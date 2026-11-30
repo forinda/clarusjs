@@ -22,18 +22,18 @@
     "clarusjs": "workspace:*"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@clarusjs/ai": "workspace:*",
     "@clarusjs/content": "workspace:*",
     "@clarusjs/eslint-plugin": "workspace:*",
-    "@iconify-json/lucide": "^1.2.158",
+    "@iconify-json/lucide": "^1.2.160",
     "@playwright/test": "1.65.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "acorn": "^8.19.0",
     "eslint": "10.15.0",
     "mermaid": "12.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }
