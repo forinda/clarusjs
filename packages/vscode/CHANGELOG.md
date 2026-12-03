@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A `<style scoped>` rule for a class only the component's top-level element has (`.card {}`) is flagged (`scoped-root`): it matches nothing, since scoped styles are `@scope` and `.card` there is below the root. The quick fix writes `:scope.card`.
+- Large components and Markdown pages (a page of highlighted code) are parsed about twice as fast, so their diagnostics come back sooner after an edit.
 
 ## 0.6.0
 
