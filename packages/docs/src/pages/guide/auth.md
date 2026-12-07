@@ -91,7 +91,10 @@ export function guard({ locals, url }: GuardContext) {
 
 - **Outer folders' guards run first:** `src/pages/+guard.ts`, then `members/+guard.ts`, and so on. The first `Response` is the answer.
 - **It gets what `load()` gets** (`params`, `locals`, `request`, `cookies`), plus `url`. It can set `locals` for the `load()` after it.
-- **A guard reads the visitor, so guard [server routes](/guide/rendering-modes).** A static route is built once for everyone: reading cookies there fails the build, as in `load()`. A client route's guard runs when its data is asked for.
+- **Guards cover [server routes](/guide/rendering-modes) only.** A static or client route is built once and served as a file, so no guard could run for it in production: a guard over one fails the build (and the dev server, so it doesn't pass there and leak later). Mark the guarded folder `'server'`.
+- **`members.tscl` is inside `members/`:** `members/+guard.ts` covers `/members` too, as its URL suggests.
+- **Guards fail closed.** A `+guard.ts` (or `.js`) that exports no `guard` function, or a `guard()` that returns anything but a `Response` or nothing (`false`, say), is an error, so the page answers 500 rather than showing.
+- **Files in `public/` are served before any route,** so a guard never sees them: keep private files out of `public/`.
 - **`+` files are never routes**, so `+guard.ts` is never an endpoint itself.
 
 This site's [/members](/members) page is guarded this way: sign in with the demo below, then open it. Signed out, it sends you back here.
