@@ -6,7 +6,7 @@
 <script lang="ts">
   import { chartLayout } from './chart-geometry.ts'
   import type { Series } from './chart-geometry.ts'
-  const props = props<{
+  const props = defProps<{
     /** Names the chart for screen readers. */
     label: string
     /** The x-axis labels, one per point. */

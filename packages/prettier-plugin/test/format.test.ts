@@ -296,8 +296,8 @@ test('<script lang="ts"> is formatted as TypeScript: a generic call stays one, t
   expect(out).toContain('interface User {')
 })
 
-test('props()/model()/events() in a <script lang="ts"> stay in the script (they declare inputs, but they are no directives)', async () => {
-  const src = '<script lang="ts">\n  const props = props<{\n    /** How many. */\n    max?: number\n  }>(() => ({ max: 5 }))\n  let open = model<boolean>(() => false)\n  const emit = events<{ rate: number }>()\n</script>\n<p>{{ props.max }}</p>\n'
+test('defProps()/model()/events() in a <script lang="ts"> stay in the script (they declare inputs, but they are no directives)', async () => {
+  const src = '<script lang="ts">\n  const props = defProps<{\n    /** How many. */\n    max?: number\n  }>(() => ({ max: 5 }))\n  let open = defModel<boolean>(() => false)\n  const emit = defEvents<{ rate: number }>()\n</script>\n<p>{{ props.max }}</p>\n'
   const out = await fmt(src, { semi: false })
   expect(out).toBe(src)
   expect(await fmt(out, { semi: false })).toBe(out)

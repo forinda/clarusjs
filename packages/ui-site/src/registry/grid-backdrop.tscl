@@ -4,7 +4,7 @@
   No JavaScript: for lines that react to the pointer, add <grid-effect> beside it. The cell is --ui-grid-cell (48px).
 --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Adds '+' marks at two crossings. */
     corners?: boolean
   }>(() => ({ corners: false }))

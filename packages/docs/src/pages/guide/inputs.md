@@ -2,18 +2,18 @@
 title: "Inputs"
 group: "Templates"
 order: 2
-description: "Declare what a component receives with props<T>() in its script: typed, documented, with defaults. Or with @input, without a script."
+description: "Declare what a component receives with defProps<T>() in its script: typed, documented, with defaults. Or with @input, without a script."
 ---
 
 # Inputs
 
-<p class="lead">A component declares what it receives in its script, with <code>props&lt;T&gt;()</code>: one input per member of a TypeScript type, with its JSDoc and defaults.</p>
+<p class="lead">A component declares what it receives in its script, with <code>defProps&lt;T&gt;()</code>: one input per member of a TypeScript type, with its JSDoc and defaults.</p>
 
 ::: code-group
 ```tscl [TypeScript]
 <script lang="ts">
   import type { User } from '../domain/user'
-  const { user, size = 'sm' } = props<{ user: User; size?: 'sm' | 'lg' }>()
+  const { user, size = 'sm' } = defProps<{ user: User; size?: 'sm' | 'lg' }>()
 </script>
 
 <p class="{{ size }}">{{ user.name }}</p>
@@ -26,7 +26,7 @@ description: "Declare what a component receives with props<T>() in its script: t
    * @property {'sm' | 'lg'} [size]
    */
   /** @type {Props} */
-  const { user, size = 'sm' } = props()
+  const { user, size = 'sm' } = defProps()
 </script>
 
 <p class="{{ size }}">{{ user.name }}</p>
@@ -40,12 +40,16 @@ description: "Declare what a component receives with props<T>() in its script: t
 ```
 :::
 
-- **By name:** `const { user, size = 'sm' } = props<T>()` declares the inputs and reads them as `user` and `size`. They stay up to date when the parent passes new values: the compiler binds the names. Each name is the prop's own (no renaming, no `...rest`).
-- **Or as one object:** `const props = props<T>(() => ({ size: 'sm' }))` reads them as `props.user` and `props.size`, also always current. The defaults are a function returning them.
+- **By name:** `const { user, size = 'sm' } = defProps<T>()` declares the inputs and reads them as `user` and `size`. They stay up to date when the parent passes new values: the compiler binds the names. Each name is the prop's own (no renaming, no `...rest`).
+- **Or as one object:** `const props = defProps<T>(() => ({ size: 'sm' }))` reads them as `props.user` and `props.size`, also always current. The defaults are a function returning them.
 - **Defaults:** only optional members take one, in the pattern or in the callback, not both for one prop. A default for a required prop, or for one that doesn't exist, is an error. An input with a default is optional for the parent.
 - **The type** is written inline or declared in the script, as an `interface` or object type: the compiler reads its members. Its members can use any type, imported ones too (`import type`). The type itself can't be imported, and the error says so.
 
 `clarusjs check` verifies every use of a component, in `.tscl` and Markdown pages, against its inputs.
+
+::: tip Renamed in 0.25
+`defProps()` was `props()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+:::
 
 ## Documenting inputs {since=0.20.0}
 
@@ -62,7 +66,7 @@ A `/** … */` comment on a member documents that input, as JSDoc does in TypeSc
      */
     age?: number
   }
-  const { name, age = 0 } = props<Props>()
+  const { name, age = 0 } = defProps<Props>()
 </script>
 ```
 
@@ -72,9 +76,9 @@ The comment is for editors and `clarusjs check`; it never reaches the page.
 
 A component's script declares the rest of its API the same way, one factory each:
 
-- **`model<T>(default?)`:** a two-way input, written back to the parent: `let open = model<boolean>(() => false)` is bound by a parent with `[(open)]`. See [Forms](./forms.md).
-- **`events<T>()`:** what it sends its parent: `const emit = events<{ pick: string }>()`, then `emit('pick', id)`. See [Events](./events.md).
-- **`context(key)`:** a value a component around it provides. See [Context](./context.md).
+- **`defModel<T>(default?)`:** a two-way input, written back to the parent: `let open = defModel<boolean>(() => false)` is bound by a parent with `[(open)]`. See [Forms](./forms.md).
+- **`defEvents<T>()`:** what it sends its parent: `const emit = defEvents<{ pick: string }>()`, then `emit('pick', id)`. See [Events](./events.md).
+- **`defContext(key)`:** a value a component around it provides. See [Context](./context.md).
 
 ## In JavaScript {since=0.21.0}
 
@@ -84,15 +88,15 @@ In a plain `<script>`, the same factories are typed with JSDoc, as checked JavaS
 <script>
   /** @typedef {{ name: string, size?: 'sm' | 'lg' }} Props */
   /** @type {Props} */
-  const props = props(() => ({ size: 'sm' }))
+  const props = defProps(() => ({ size: 'sm' }))
 </script>
 ```
 
 - **`@typedef {object}` with `@property` lines** documents each prop: the text after the name (`- Whose card it is.`) is its JSDoc, shown on hover and in API tables. `[name]` makes it optional.
 - **`@typedef {{ … }}`** or an inline `@type {{ … }}` is the shorter form, without a description per prop.
 - **Types from a `.ts` file:** an inline `import()` type (`@property {import('../domain/user').User} user`), or a JSDoc `@import` tag above the declaration: `/** @import { User } from '../domain/user' */`, then `{{ user: User }}`.
-- **Destructured, the pattern names the props:** `const { title, level = 2 } = props()` needs no type at all (they're `any`, and `level` optional).
-- `model()` takes its type the same way (`/** @type {boolean} */` above `let open = model(() => false)`), and `events()` needs one: `/** @type {{ pick: string }} */` above `const emit = events()`.
+- **Destructured, the pattern names the props:** `const { title, level = 2 } = defProps()` needs no type at all (they're `any`, and `level` optional).
+- `defModel()` takes its type the same way (`/** @type {boolean} */` above `let open = defModel(() => false)`), and `defEvents()` needs one: `/** @type {{ pick: string }} */` above `const emit = defEvents()`.
 
 They're the same inputs, typed the same way: `clarusjs check` reports a wrong type inside the component and from its parents. [`clarusjs migrate`](/reference/cli#clarusjs-migrate) keeps a JavaScript component JavaScript, and writes this form.
 
@@ -144,4 +148,4 @@ Any TypeScript type works: unions, generics, mapped and conditional types, `infe
 
 They are local to the file. Other files see them only through the component's inputs, so they never leak into anyone else's names. A type several files share belongs in a `.ts` file, brought in with `@import type`. (In a script, a `type` or `interface` is local the same way.)
 
-To convert a component from `@input` lines to `props<T>()`, run [`clarusjs migrate`](/reference/cli#clarusjs-migrate).
+To convert a component from `@input` lines to `defProps<T>()`, run [`clarusjs migrate`](/reference/cli#clarusjs-migrate).

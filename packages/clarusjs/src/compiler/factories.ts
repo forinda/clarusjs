@@ -1,8 +1,9 @@
-// A component's API declared in <script lang="ts"> with three factories, each one concern:
-//   const props = props<Props>(() => ({ age: 0 }))   inputs: one per member of Props (type, JSDoc), defaults by callback
-//   let open = model<boolean>(() => false)            a two-way input named like the variable
-//   const emit = events<{ pick: string }>()           events: one per member
-//   const theme = context(themeKey, () => fallback)    a context, through a public typed key (contextKey<T>(name, { public: true }))
+// A component's API declared in <script lang="ts"> with four factories, each one concern:
+//   const props = defProps<Props>(() => ({ age: 0 }))   inputs: one per member of Props (type, JSDoc), defaults by callback
+//   let open = defModel<boolean>(() => false)            a two-way input named like the variable
+//   const emit = defEvents<{ pick: string }>()            events: one per member
+//   const theme = defContext(themeKey, () => fallback)      a context, through a public typed key (contextKey<T>(name, { public: true }))
+// Their old names (props, model, events, context; #944) still work for a minor, each call listed in `old` for a warning.
 // They become the same declarations @input, @model and @event make, so everything after the parser is unchanged. The
 // statements themselves are turned to spaces (the parser emits what they stand for). Positions are into the script.
 // In a plain <script> (JavaScript, #734) the types come from JSDoc instead: /** @type {T} */ above the statement, T
@@ -14,10 +15,18 @@ import { StripError } from './strip-types.ts'
 type N = { type: string; start: number; end: number; [k: string]: any }
 const TS = Parser.extend(tsPlugin() as never)
 
-export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; /** Destructured, const { name } = props<T>(): where the pattern names it. */ bindingStart?: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
+export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number; doc?: string }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
-export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = events<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[] }
+export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Calls by an old name (props(), …; #944): deprecated for a minor. */ old: { name: string; start: number }[] }
+
+/** #944: each factory by its name, the old ones (one minor, deprecated) by the new name they stand for. */
+export const OLD: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { props: 'defProps', model: 'defModel', events: 'defEvents', context: 'defContext' }
+/** How each old name's statement reads with the new one, for the deprecation warning. */
+export const RENAMED: Record<string, string> = { props: 'const props = defProps<T>()', model: 'let value = defModel<T>()', events: 'const emit = defEvents<T>()', context: 'const theme = defContext(key)' }
+/** The deprecation message for a call by an old name (compile warnings, the deprecated-factory lint rule). */
+export const deprecatedFactory = (name: string) => `${name}() is now ${OLD[name]}(): ${RENAMED[name]} (clarusjs migrate renames it). The old name is an error from the next minor`
+const FACTORIES: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { defProps: 'defProps', defModel: 'defModel', defEvents: 'defEvents', defContext: 'defContext', ...OLD }
 
 /** The names an expression reads (not property names, object keys, or what's inside a type). */
 function identifiers(n: N | null | undefined): string[] {
@@ -126,7 +135,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
   }
   // How to write a factory's type, for the errors: TypeScript's <T>, or JavaScript's JSDoc
   const howTo = (what: string) => (options.js ? `/** @type {{ name: Type }} */ above it (or the name of a @typedef in this script)` : `${what}<{ … }>(), or the name of an interface in this script`)
-  const out: Factories = { inputs: [], events: [], contexts: [], blank: [], refs: [] }
+  const out: Factories = { inputs: [], events: [], contexts: [], blank: [], refs: [], old: [] }
   const body = ast.body as N[]
   let seenProps = false
   const imported = new Set(body.filter((s) => s.type === 'ImportDeclaration').flatMap((s) => (s.specifiers as N[]).map((x) => x.local.name as string)))
@@ -173,84 +182,85 @@ export function factories(code: string, js: string = code, options: { js?: boole
     if (stmt.type !== 'VariableDeclaration') continue
     const d = stmt.declarations[0] as N
     const call = d?.init as N | undefined
-    if (!call || call.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !['props', 'model', 'events', 'context'].includes(call.callee.name)) continue
-    const kind = call.callee.name as 'props' | 'model' | 'events' | 'context'
+    if (!call || call.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !Object.hasOwn(FACTORIES, call.callee.name)) continue
+    const kind = FACTORIES[call.callee.name]!
+    if (Object.hasOwn(OLD, call.callee.name)) out.old.push({ name: call.callee.name, start: call.callee.start })
     if (stmt.declarations.length > 1) fail(`${kind}(): one declaration per statement`, stmt.start)
     const t = options.js ? jsdocType(stmt.start) : ((call.typeArguments ?? call.typeParameters)?.params?.[0] as N | undefined)
     // JavaScript: its JSDoc goes with it (left alone it would type whatever statement comes next)
     const own = options.js ? commentBefore(stmt.start) : undefined
     out.blank.push([own ? own.start : stmt.start, stmt.end])
     for (const arg of call.arguments as N[]) out.refs.push(...identifiers(arg))
-    if (kind === 'props') {
-      // const props = props<T>() (read props.name), or const { name, size = 'sm' } = props<T>() (read name: the compiler
+    if (kind === 'defProps') {
+      // const props = defProps<T>() (read props.name), or const { name, size = 'sm' } = defProps<T>() (read name: the compiler
       // binds it, reactive, as it does an @input's name)
       const pattern = d.id.type === 'ObjectPattern' ? (d.id as N) : undefined
-      if (d.id.type !== 'Identifier' && !pattern) fail('props(): const props = props<Props>(…) and read props.name, or const { name } = props<Props>(…)', d.id.start)
-      if (seenProps) fail('props(): one per component', stmt.start)
+      if (d.id.type !== 'Identifier' && !pattern) fail('defProps(): const props = defProps<Props>(…) and read props.name, or const { name } = defProps<Props>(…)', d.id.start)
+      if (seenProps) fail('defProps(): one per component', stmt.start)
       seenProps = true
-      const defaults = returned(call.arguments[0], 'props()')
-      if (defaults && defaults.type !== 'ObjectExpression') fail('props(): the defaults are an object, () => ({ name: value })', defaults.start)
+      const defaults = returned(call.arguments[0], 'defProps()')
+      if (defaults && defaults.type !== 'ObjectExpression') fail('defProps(): the defaults are an object, () => ({ name: value })', defaults.start)
       const given = new Map<string, N>()
       for (const p of (defaults?.properties ?? []) as N[]) {
-        if (p.type !== 'Property' || p.computed || p.key.type !== 'Identifier') fail('props(): each default is name: value', p.start)
+        if (p.type !== 'Property' || p.computed || p.key.type !== 'Identifier') fail('defProps(): each default is name: value', p.start)
         given.set(p.key.name, p.value)
       }
       // the pattern's names, each a prop by its own name, with an optional default (= value)
       const bound = new Map<string, N | undefined>()
       const bindings = new Map<string, number>() // where the pattern names each
       for (const p of (pattern?.properties ?? []) as N[]) {
-        if (p.type === 'RestElement') fail('props(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = props<T>()', p.start)
+        if (p.type === 'RestElement') fail('defProps(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = defProps<T>()', p.start)
         const local = p.value.type === 'AssignmentPattern' ? p.value.left : p.value
-        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`props(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported`, p.start)
-        if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`props(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
+        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`defProps(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported`, p.start)
+        if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`defProps(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
         bound.set(p.key.name, p.value.type === 'AssignmentPattern' ? p.value.right : undefined)
         bindings.set(p.key.name, local.start)
       }
       // In the pattern's order (a default may read an earlier name, as in JavaScript), then the type's other members
       const order = [...bound.keys()]
-      const rank = (m: N) => { const i = order.indexOf(named(m, 'props').name); return i === -1 ? order.length : i }
+      const rank = (m: N) => { const i = order.indexOf(named(m, 'defProps').name); return i === -1 ? order.length : i }
       // JavaScript, destructured, no @type: the pattern names the props (any; optional with a default)
       const untyped = options.js && !t && pattern ? [...bound].map(([name, value]): N => {
         const p = (pattern.properties as N[]).find((x) => x.key?.name === name)!
         return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value || given.has(name), computed: false, jsdoc: true }
       }) : undefined
-      if (options.js && !t && !pattern) fail(`props(): its type is the JSDoc ${howTo('props')}; or destructure it, const { name } = props(), and the pattern names the props`, stmt.start)
-      const list = [...(untyped ?? members(t, 'props', stmt.start))].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order
-      const keys = new Set(list.map((m) => named(m, 'props').name))
-      for (const [name] of bound) if (!keys.has(name)) fail(`props(): "${name}" isn't a prop`, (pattern!.properties as N[]).find((p) => p.key?.name === name)!.start)
+      if (options.js && !t && !pattern) fail(`defProps(): its type is the JSDoc ${howTo('defProps')}; or destructure it, const { name } = defProps(), and the pattern names the props`, stmt.start)
+      const list = [...(untyped ?? members(t, 'defProps', stmt.start))].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order
+      const keys = new Set(list.map((m) => named(m, 'defProps').name))
+      for (const [name] of bound) if (!keys.has(name)) fail(`defProps(): "${name}" isn't a prop`, (pattern!.properties as N[]).find((p) => p.key?.name === name)!.start)
       for (const m of list) {
-        const decl = named(m, 'props')
+        const decl = named(m, 'defProps')
         const value = given.get(decl.name) ?? bound.get(decl.name)
-        if (value && !m.optional) fail(`props(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
+        if (value && !m.optional) fail(`defProps(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
         given.delete(decl.name)
         const doc = m.jsdoc ? m.doc : docBefore(m.start)
         out.inputs.push({ ...decl, ...(bindings.has(decl.name) ? { bindingStart: bindings.get(decl.name)! } : {}), start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
       }
-      for (const [name, value] of given) fail(`props(): "${name}" isn't a prop`, value.start)
+      for (const [name, value] of given) fail(`defProps(): "${name}" isn't a prop`, value.start)
       if (!pattern) out.props = { name: d.id.name, keys: [...keys], nameStart: d.id.start }
-    } else if (kind === 'model') {
-      if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('model(): let name = model<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
-      const value = returned(call.arguments[0], 'model()')
+    } else if (kind === 'defModel') {
+      if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('defModel(): let name = defModel<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
+      const value = returned(call.arguments[0], 'defModel()')
       const doc = docBefore(stmt.start)
       out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? typeText(t) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
-    } else if (kind === 'context') {
-      if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('context(): const name = context<Type>(() => fallback), or context(key, () => fallback)', stmt.start)
-      // context(tabsKey, …): a typed key (an imported name, or a.b); context<T>(…): the variable's name is the context's
+    } else if (kind === 'defContext') {
+      if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('defContext(): const name = defContext(key, () => fallback)', stmt.start)
+      // defContext(tabsKey, …): a typed key (an imported name, or a.b); defContext<T>(…): the variable's name is the context's
       const [first, second] = call.arguments as N[]
       const keyed = first && (first.type === 'Identifier' || first.type === 'MemberExpression')
       // A script makes an island, whose context is written into the page: only through a key made public for that.
       // An imported key (or a.b on an imported namespace): the lookup runs before the script, where a local isn't set yet.
       // keys.themeKey or keys['themeKey']; keys[which] would read a script variable before the script runs
       const root = (n: N): N | undefined => (n.type !== 'MemberExpression' ? n : n.computed && !(n.property.type === 'Literal' && typeof n.property.value === 'string') ? undefined : root(n.object))
-      if (keyed && !imported.has(root(first)?.name)) fail(`context(${code.slice(first.start, first.end)}): the key is imported from a .ts module (it's read before this script runs), e.g. import { themeKey } from './context.ts'`, first.start)
-      if (!keyed) fail("context() reads through a typed key: context(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
-      const value = returned(keyed ? second : first, 'context()')
+      if (keyed && !imported.has(root(first)?.name)) fail(`defContext(${code.slice(first.start, first.end)}): the key is imported from a .ts module (it's read before this script runs), e.g. import { themeKey } from './context.ts'`, first.start)
+      if (!keyed) fail("defContext() reads through a typed key: defContext(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
+      const value = returned(keyed ? second : first, 'defContext()')
       const doc = docBefore(stmt.start)
       out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? typeText(t) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else {
-      if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('events(): const emit = events<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
+      if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('defEvents(): const emit = defEvents<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
       out.emitStart = d.id.start
-      for (const m of members(t, 'events', stmt.start)) { const doc = m.jsdoc ? m.doc : docBefore(m.start); out.events.push({ ...named(m, 'events'), start: m.start, ...(doc ? { doc } : {}) }) }
+      for (const m of members(t, 'defEvents', stmt.start)) { const doc = m.jsdoc ? m.doc : docBefore(m.start); out.events.push({ ...named(m, 'defEvents'), start: m.start, ...(doc ? { doc } : {}) }) }
     }
   }
   return out

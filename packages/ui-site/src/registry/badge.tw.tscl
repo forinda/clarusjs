@@ -1,7 +1,7 @@
 {{-- Badge, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as badge.tscl. Copy it
      into src/components/ui/ as badge.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its look: default, secondary, outline, destructive, success or warning. */
     variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning'
   }>(() => ({ variant: 'default' }))

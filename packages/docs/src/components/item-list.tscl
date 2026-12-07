@@ -1,7 +1,7 @@
 {{-- A list whose rows the page renders (#455): the row slot passes each item and its index. Unfilled, a row shows
      the item's label. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     items: { id: string; label: string }[]
   }>()
 </script>

@@ -1,7 +1,7 @@
 {{-- A nested island: its hue input follows the parent; its pinned state is its own. --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     hue: number
   }>()
 

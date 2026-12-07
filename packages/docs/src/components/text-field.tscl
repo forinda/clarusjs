@@ -1,17 +1,17 @@
-{{-- A form field: its label is read-only, its value is a model() the form binds two ways ([(value)]). Its error shows
+{{-- A form field: its label is read-only, its value is a defModel() the form binds two ways ([(value)]). Its error shows
      under it once you've left it (or once the form says so with [show], after a submit), then follows what you type.
      It tells the form when you leave it: (blur). --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     label: string
     type?: string
     placeholder?: string
     error?: string
     show?: boolean
   }>(() => ({ type: 'text', placeholder: '', error: '', show: false }))
-  let value = model<string>(() => '')
-  const emit = events<{ blur: void }>()
+  let value = defModel<string>(() => '')
+  const emit = defEvents<{ blur: void }>()
 
   let left = state(false)
 </script>

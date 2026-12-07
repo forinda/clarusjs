@@ -14,7 +14,7 @@
   import { dismissToast, subscribeToasts, toasts } from '@clarusjs/ui-primitives'
   import { swipe } from './swipe.ts'
   import type { Toast } from './toast.ts'
-  const props = props<{
+  const props = defProps<{
     /** Names the region for screen readers; give a second region on a page its own. */
     label?: string
   }>(() => ({ label: 'Notifications' }))

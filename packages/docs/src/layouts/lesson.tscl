@@ -3,7 +3,7 @@
 <script lang="ts">
   import { theme } from '~/nav.ts'
   import type { Heading } from '@clarusjs/theme-docs/nav.ts'
-  const props = props<{
+  const props = defProps<{
     title: string
     path?: string
     description?: string

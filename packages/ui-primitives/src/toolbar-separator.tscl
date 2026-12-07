@@ -1,6 +1,6 @@
 {{-- Toolbar separator (#676): a line between groups of controls, across the toolbar (vertical in a horizontal one). --}}
 <script lang="ts">
-  const { orientation = 'vertical' } = props<{
+  const { orientation = 'vertical' } = defProps<{
     /** The line's own direction: vertical between buttons in a row. */
     orientation?: 'horizontal' | 'vertical'
   }>()

@@ -3,7 +3,7 @@
 @import './checkbox.tw.css'
 @import uiCheckbox from '@clarusjs/ui-primitives/checkbox.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The checkbox's label. */
     label: string
     /** Sends it with a form, under this name, when checked. */
@@ -12,7 +12,7 @@
     disabled?: boolean
   }>(() => ({ name: '', disabled: false }))
   /** Whether it's checked, bound two ways with [(checked)]. */
-  let checked = model<boolean>(() => false)
+  let checked = defModel<boolean>(() => false)
 </script>
 
 <uiCheckbox [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />

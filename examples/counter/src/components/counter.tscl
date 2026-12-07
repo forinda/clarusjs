@@ -1,7 +1,7 @@
 {{-- components/counter.tscl --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     start?: number
   }>(() => ({ start: 0 }))
 

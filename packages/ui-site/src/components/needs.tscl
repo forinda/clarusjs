@@ -2,7 +2,7 @@
      (its own, and its usage example's). --}}
 <script lang="ts">
   import { registry } from '~/registry.ts'
-  const props = props<{
+  const props = defProps<{
     name: string
   }>()
 </script>

@@ -2,7 +2,7 @@
      Copy it into src/components/ui/ as otp-input.tscl. --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its id, unique on the page: the label points at it. */
     id: string
     /** The field's label, shown above the boxes. */
@@ -13,8 +13,8 @@
     length?: number
   }>(() => ({ name: 'code', length: 6 }))
   /** The digits typed so far, bound two ways with [(value)]. */
-  let value = model<string>(() => '')
-  const emit = events<{ complete: string }>()
+  let value = defModel<string>(() => '')
+  const emit = defEvents<{ complete: string }>()
 
   let focused = state(false)
   const cells = () => Array.from({ length: props.length }, (_, i) => i)

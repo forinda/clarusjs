@@ -1,5 +1,5 @@
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     text: string
   }>()
 </script>

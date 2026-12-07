@@ -4,7 +4,7 @@
   scroll it. Give it a height (or a width, for horizontal) with class or style; orientation picks the direction.
 --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Names the scrolling region for screen readers. */
     label: string
     /** Which way it scrolls: vertical, horizontal or both. */

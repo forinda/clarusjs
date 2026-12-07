@@ -1,7 +1,7 @@
 {{-- Checkbox item (#674): one native checkbox and its label, inside <checkbox-group>, which names it and says whether it's checked. --}}
 <script lang="ts">
   import { checkboxGroupKey } from './checkbox-group-key.ts'
-  const { value, label, disabled = false } = props<{
+  const { value, label, disabled = false } = defProps<{
     /** What it adds to the group's value when checked. */
     value: string
     /** The checkbox's label. */
@@ -9,7 +9,7 @@
     /** Can't be used or focused. */
     disabled?: boolean
   }>()
-  const group = context(checkboxGroupKey)
+  const group = defContext(checkboxGroupKey)
 </script>
 
 <label data-part="checkbox" [data-checked]="group.value.includes(value) ? '' : false" [data-disabled]="disabled ? '' : false">

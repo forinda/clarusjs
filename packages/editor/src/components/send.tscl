@@ -10,7 +10,7 @@
 <script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
-  const props = props<{
+  const props = defProps<{
     /** The id of the <editor-field> it sends. */
     field: string
     /** The button's text. */

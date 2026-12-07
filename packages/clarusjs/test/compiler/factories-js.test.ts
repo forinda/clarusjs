@@ -70,9 +70,9 @@ test('an inline @typedef {{ … }}, an inline @type {{ … }}, and a destructure
 
 test('errors are located and say what to write in JavaScript', () => {
   const at = (src: string) => { try { parse(src, 'x.tscl'); return '' } catch (e) { return (e as Error).message } }
-  expect(at('<script>\n  const emit = events()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ events\(\): .*\/\*\* @type \{\{ name: Type \}\} \*\//)
-  expect(at('<script>\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ props\(\): .*@type/)
-  expect(at('<script>\n  /** @type {Missing} */\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ props\(\): .*@typedef/)
+  expect(at('<script>\n  const emit = events()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defEvents\(\): .*\/\*\* @type \{\{ name: Type \}\} \*\//)
+  expect(at('<script>\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defProps\(\): .*@type/)
+  expect(at('<script>\n  /** @type {Missing} */\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ defProps\(\): .*@typedef/)
   // A plain script without factories is untouched
   expect(parse('<script>\n  let n = state(0)\n</script>\n<p>{{ n }}</p>', 'y.tscl').inputs).toEqual([])
 })

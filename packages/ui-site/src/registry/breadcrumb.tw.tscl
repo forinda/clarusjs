@@ -1,7 +1,7 @@
 {{-- Breadcrumb, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as breadcrumb.tscl.
      Copy it into src/components/ui/ as breadcrumb.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The trail, in order: each a label and an optional href; the last is the current page. */
     items: { label: string; href?: string }[]
   }>()

@@ -3,7 +3,7 @@
      wrap the parts, so theirs is the API used), else its parts (@clarusjs/ui-primitives', or partsFrom's). Generated: it can't drift. --}}
 <script lang="ts">
   import { registry } from '~/registry.ts'
-  const props = props<{
+  const props = defProps<{
     name: string
   }>()
 </script>

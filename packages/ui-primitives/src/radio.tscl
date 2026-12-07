@@ -1,7 +1,7 @@
 {{-- Radio (#465): one native radio and its label, inside <radio-group>, which names it and says whether it's checked. --}}
 @context radio: { name: string; value: string }
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** What the group's value becomes when it's selected. */
     value: string
     /** The radio's label. */

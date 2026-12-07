@@ -43,7 +43,7 @@
     "description": "A page whose inputs come from its .load.ts (create it with the clarus-load snippet)",
     "body": [
       "<script lang=\"ts\">",
-      "  const { ${1:title} } = props<{ ${1:title}: string }>()",
+      "  const { ${1:title} } = defProps<{ ${1:title}: string }>()",
       "</script>",
       "",
       "<html lang=\"en\">",
@@ -64,7 +64,7 @@
     "description": "A component: typed inputs and a template, rendered on the server (no JavaScript)",
     "body": [
       "<script lang=\"ts\">",
-      "  const { ${1:label} } = props<{ ${1:label}: ${2:string} }>()",
+      "  const { ${1:label} } = defProps<{ ${1:label}: ${2:string} }>()",
       "</script>",
       "",
       "<${3:div} class=\"${4:${TM_FILENAME_BASE}}\">{{ ${1:label} }}$0</${3:div}>"
@@ -79,7 +79,7 @@
     "description": "An island: a component with a script and state, attached in the browser",
     "body": [
       "<script lang=\"ts\">",
-      "  const { ${1:start} = ${2:0} } = props<{ ${1:start}?: number }>()",
+      "  const { ${1:start} = ${2:0} } = defProps<{ ${1:start}?: number }>()",
       "  let ${3:count} = state(${1:start})",
       "  function ${4:add}() { ${3:count}++ }",
       "</script>",
@@ -93,11 +93,11 @@
       "tscl-field"
     ],
     "isFileTemplate": true,
-    "description": "A form field component: its value is a model (model()) the form binds two ways ([(value)])",
+    "description": "A form field component: its value is a model (defModel()) the form binds two ways ([(value)])",
     "body": [
       "<script lang=\"ts\">",
-      "  const { label } = props<{ label: string }>()",
-      "  let value = model<${1:string}>(() => ${2:''})",
+      "  const { label } = defProps<{ label: string }>()",
+      "  let value = defModel<${1:string}>(() => ${2:''})",
       "</script>",
       "",
       "<label>{{ label }} <input [(value)]=\"value\"></label>$0"

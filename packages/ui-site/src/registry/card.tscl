@@ -1,7 +1,7 @@
 {{-- Card: an <article> with a header, a body and a footer; a header or footer you don't fill is hidden. parts takes
      attributes (class, style, data-*) for each piece: header, body, footer. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Attributes (class, style, data-*) for its header, body and footer */
     parts?: { header?: Record<string, string | boolean>; body?: Record<string, string | boolean>; footer?: Record<string, string | boolean> }
   }>(() => ({ parts: {} }))

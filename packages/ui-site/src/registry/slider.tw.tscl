@@ -1,7 +1,7 @@
 {{-- Slider, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as slider.tscl.
      Copy it into src/components/ui/ as slider.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The current value. */
     value?: number
     /** The smallest value. */

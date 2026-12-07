@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { json, resource } from 'clarusjs/fetch'
-  const props = props<{
+  const props = defProps<{
     stats: { visits: number }
   }>()
   const live = resource(({ signal }) => json('/api/demo-stats?keys=visits', { signal }), { initial: props.stats })

@@ -7,7 +7,7 @@ description: "Whole components declaring their API in the script: a form field w
 
 # Component API recipes
 
-<p class="lead">Each recipe is a real component, its code read from this site's source as the page is built, and its result live below it. They use <a href="/reference/runtime#props"><code>props()</code></a>, <a href="/reference/runtime#model"><code>model()</code></a>, <a href="/reference/runtime#events"><code>events()</code></a> and <a href="/reference/runtime#context"><code>context()</code></a> in a <code>&lt;script lang="ts"&gt;</code>; the last one shows the same in plain JavaScript.</p>
+<p class="lead">Each recipe is a real component, its code read from this site's source as the page is built, and its result live below it. They use <a href="/reference/runtime#defprops"><code>defProps()</code></a>, <a href="/reference/runtime#defmodel"><code>defModel()</code></a>, <a href="/reference/runtime#defevents"><code>defEvents()</code></a> and <a href="/reference/runtime#defcontext"><code>defContext()</code></a> in a <code>&lt;script lang="ts"&gt;</code>; the last one shows the same in plain JavaScript.</p>
 
 ## Documented props: required, optional, defaulted
 
@@ -18,7 +18,7 @@ A badge with a label it can't do without, a count it may show, and a colour most
 <p class="api-row"><apiBadge label="New" /> <apiBadge label="Inbox" [count]="3" /> <apiBadge label="Shipped" tone="success" /> <apiBadge label="Failing" tone="danger" [count]="2" /></p>
 
 - **Why the callback for defaults:** each render gets fresh values (a default list isn't shared between uses), and a default for a required prop, or a misspelt one, is an error.
-- **Why it ships nothing:** its script only declares (types and `props()`), so the badge stays static, like one written with `@input`. A `model()`, `events()` or any other code makes it an island.
+- **Why it ships nothing:** its script only declares (types and `defProps()`), so the badge stays static, like one written with `@input`. A `defModel()`, `defEvents()` or any other code makes it an island.
 - **Variants:** with `@input label: string` and a `/** … */` above each line, the same badge works without `lang="ts"`. An optional prop with no default (`count`) is `undefined` when left out; check for it as the template does.
 
 ## A form field: a model and events
@@ -31,8 +31,8 @@ A field the parent binds with `[(value)]`, that tells the parent whether the add
 
 <apiEmailDemo />
 
-- **`model()` names the binding:** `let value = model<string>(…)` is what a parent binds as `[(value)]`. Assigning to it in the field (`value = $event.target.value`) updates the parent's `email`.
-- **`events()` lists what it sends:** `emit('invalid', problem)` is type-checked against `{ invalid: string; valid: string }`. A misspelt name or a number instead of a string is an error.
+- **`defModel()` names the binding:** `let value = defModel<string>(…)` is what a parent binds as `[(value)]`. Assigning to it in the field (`value = $event.target.value`) updates the parent's `email`.
+- **`defEvents()` lists what it sends:** `emit('invalid', problem)` is type-checked against `{ invalid: string; valid: string }`. A misspelt name or a number instead of a string is an error.
 - **Variants:** for a whole form, bind each field to a property (`[(value)]="form.email"`), or use [`clarusjs/forms`](/guide/form-validation) when rules and server errors are involved.
 
 ## A theme and a session through context
@@ -52,7 +52,7 @@ A section provides two things to everything inside it: its colour scheme, which 
 - **Provided on the server:** both `provide()` calls are in a `<script server>`, so the section is static and nothing of it is sent to the browser. A value written in an island's `<script>` would ship with the island's code, private key or not: a key only decides what may be written into the page's context.
 - **Public or not is the key's choice:** `themeKey` is public, so an island could read it too (its value travels with the island's props). `sessionKey` isn't, so only components without a script read it, and only what they render (the name) is in the page. The token never is.
 - **The readers ship nothing:** their scripts only declare, so they're static.
-- **Variants:** for tabs or an accordion, the parent provides the open item and each item reads it ([below](#an-accordion-the-parent-provides-the-items-read)). Without a fallback, `context(key)` throws if nothing provides it, which suits a value a component can't work without.
+- **Variants:** for tabs or an accordion, the parent provides the open item and each item reads it ([below](#an-accordion-the-parent-provides-the-items-read)). Without a fallback, `defContext(key)` throws if nothing provides it, which suits a value a component can't work without.
 
 ## Updating context: the provider owns it
 
@@ -142,9 +142,9 @@ And after (the file as it is now, used by the [forms guide](/guide/forms)'s exam
 
 <<< @/src/components/text-field.tscl [text-field.tscl]
 
-- **What it moves:** the `@input` lines become one `props<{…}>()` (their JSDoc and defaults kept, defaults in the callback), `@model` a `let … = model<T>()`, `@event` lines `events<{…}>()`, and `@type`, `@interface` and `@import type` TypeScript in the script. A `{{-- --}}` comment above a declaration becomes its doc.
+- **What it moves:** the `@input` lines become one `defProps<{…}>()` (their JSDoc and defaults kept, defaults in the callback), `@model` a `let … = defModel<T>()`, `@event` lines `defEvents<{…}>()`, and `@type`, `@interface` and `@import type` TypeScript in the script. A `{{-- --}}` comment above a declaration becomes its doc.
 - **What it rewrites:** each read of an input becomes `props.name`, in the template and the script; a loop item, slot parameter or local with the same name is left alone.
-- **What it leaves:** component and stylesheet `@import`s (they have no script form), `@context` (read it by name, or with `context(key)` once you add a typed key), and in an island, `@import { … }` of data (a script import would ship it to the browser). It says so for each file.
+- **What it leaves:** component and stylesheet `@import`s (they have no script form), `@context` (read it by name, or with `defContext(key)` once you add a typed key), and in an island, `@import { … }` of data (a script import would ship it to the browser). It says so for each file.
 - **Then type the script:** a `<script>` that becomes `lang="ts"` may have parameters TypeScript can't infer; `clarusjs check` lists them.
-- **Mixing both forms:** directives keep working. Components in either form use each other, and one component may keep a directive the script form has no counterpart for, like `@context` next to `props()`.
+- **Mixing both forms:** directives keep working. Components in either form use each other, and one component may keep a directive the script form has no counterpart for, like `@context` next to `defProps()`.
 

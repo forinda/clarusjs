@@ -1,6 +1,6 @@
 {{-- Navigation menu trigger (#683): the button that opens its <nav-menu-panel> (popovertarget). No JavaScript of its own. --}}
 <script lang="ts">
-  const { target } = props<{
+  const { target } = defProps<{
     /** Its panel's id. */
     target: string
   }>()

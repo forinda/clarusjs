@@ -2,7 +2,7 @@
      Give it a caption or a label: that names the region for screen readers. Attributes on the tag land on the
      scrolling region; parts.table takes them for the <table>. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** A visible caption; also names the scrolling region for screen readers. */
     caption?: string
     /** Names the scrolling region for screen readers when there's no caption. */
