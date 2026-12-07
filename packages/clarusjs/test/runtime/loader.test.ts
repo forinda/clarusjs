@@ -53,3 +53,14 @@ test('an island module loads only from this origin or the loader own: never anot
   expect(error).toHaveBeenCalledTimes(3)
   error.mockRestore()
 })
+
+test('a page with an opaque origin (a sandboxed frame) still refuses a data: island module', async () => {
+  vi.stubGlobal('location', { href: 'about:srcdoc', origin: 'null' })
+  document.body.innerHTML = '<cl-island c="c" src="data:text/javascript,export const attach=()=>{}" p="{}"></cl-island>'
+  const load = vi.fn(async (_src: string) => ({ attach: () => {} }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, load)
+  expect(load).not.toHaveBeenCalled()
+  error.mockRestore()
+  vi.unstubAllGlobals()
+})

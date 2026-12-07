@@ -93,9 +93,9 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   let state: Record<string, unknown> | undefined
   try {
     // Only from this page's origin or the loader's own (an asset origin): an injected <cl-island> can't import a module
-    // from another site or a data: URL (origin "null", as a file: loader's is).
+    // from another site or a data: URL (an opaque origin, "null", is never trusted: a sandboxed page has one too).
     const src = el.getAttribute('src')!, origin = (url: string) => new URL(url, location.href).origin, o = origin(src)
-    if (o != location.origin && (o != origin(import.meta.url) || o == 'null')) throw src
+    if (o == 'null' || o != location.origin && o != origin(import.meta.url)) throw src
     mod = await load(src)
     // Waiting (idle, visible, interaction) or loading while it started leaving (@transition: inert): it's going.
     if (el.closest('[inert]')) return
