@@ -14,8 +14,8 @@ const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
 /** A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. @internal */
 export function scopeCss(css: string, id: string): string {
   // Comments and quoted text blanked, same length: offsets stay, and the `{ , & :scope` inside them don't count
-  // An escape (`.md\:flex`, `.a\ b`) is part of a name: blanked to name characters
-  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\\[\s\S]/g, (m) => (m[0] === '\\' ? '__' : ' '.repeat(m.length)))
+  // An escape (`.md\:flex`, `.a\ b`, `.\31 a` with the space that ends it) is part of a name: blanked to name characters
+  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/g, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
   const edits: { at: number; text: string }[] = []
   const names = new Set<string>()
   // The first of `chars` from i, outside () and [], or -1

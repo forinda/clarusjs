@@ -121,3 +121,8 @@ test('#807: escapes, prefixed animations, pseudo-elements inside groups', () => 
   expect(scoped('@media (x) { p::before { a: 1 } }')).toBe(`@media (x) { p${R}::before { a: 1 } }`)
   expect(scoped('@keyframes spin { to { a: 1 } } p { -webkit-animation: spin 1s }')).toBe(`@keyframes spin-c-1 { to { a: 1 } } p${R} { -webkit-animation: spin-c-1 1s }`)
 })
+
+test('#807 review: a hex escape takes the whitespace after it (.\\31 a is the class 1a)', () => {
+  expect(scoped('.\\31 a { a: 1 }')).toBe(`.\\31 a${R} { a: 1 }`)
+  expect(scoped('.\\32 xl\\:p-4 .b { a: 1 }')).toBe(`.\\32 xl\\:p-4${R} .b { a: 1 }`)
+})
