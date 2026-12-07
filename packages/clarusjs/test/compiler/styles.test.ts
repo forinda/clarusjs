@@ -144,7 +144,15 @@ test('#809 review: a quoted animation name is the same name, renamed with its ke
     .toBe(`@keyframes spin-c-1 { to { a: 1 } } p${R} { animation-name: "spin-c-1"; } i${R} { animation: 'spin-c-1' 1s, "fade" 2s }`)
 })
 
+test('#809 review: a custom property an animation reads (var(--x)) is renamed with the keyframes; others are left alone', () => {
+  expect(scoped('@keyframes spin { to { a: 1 } } p { --motion: spin; --label: spin; animation: var(--motion, spin) 1s }'))
+    .toBe(`@keyframes spin-c-1 { to { a: 1 } } p${R} { --motion: spin-c-1; --label: spin; animation: var(--motion, spin-c-1) 1s }`)
+})
+
 test('#809 review: a brace in an unquoted url() is not a block: the rules after it still match the root', () => {
   expect(scoped('.card { background-image: url(/img/{.svg); } p { color: red }'))
     .toBe(`.card${R} { background-image: url(/img/{.svg); } p${R} { color: red }`)
+  // An escaped ) doesn't end the url(): the { after it is still inside
+  expect(scoped('.card { background-image: url(/img/\\)a{.svg); } p { color: red }'))
+    .toBe(`.card${R} { background-image: url(/img/\\)a{.svg); } p${R} { color: red }`)
 })

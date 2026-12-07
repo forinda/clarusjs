@@ -11,9 +11,9 @@ const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
 // A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
 // keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
 export function scopeCss(css: string, id: string, names: Set<string> = new Set()): string {
-  // Comments, strings, unquoted url()s (a { in one isn't a block) and escapes blanked, same length: offsets stay, and
+  // Comments, strings, unquoted url()s (a { in one isn't a block; an escaped ) doesn't end one) and escapes blanked, same length: offsets stay, and
   // what's inside them doesn't count
-  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\burl\(\s*[^\s"')][^)]*\)|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/gi, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
+  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\burl\(\s*(?:[^\s"')\\]|\\[\s\S])(?:[^)\\]|\\[\s\S])*\)|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/gi, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
   const edits: { at: number; text: string }[] = []
   // The first of `chars` from i, outside () and [], or -1
   const next = (i: number, chars: string) => {
@@ -76,13 +76,22 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
   }
   list(0, b.length)
   if (names.size) {
-    for (const m of b.matchAll(/(?<![\w.#-])(?:-\w+-)?animation(?:-name)?\s*:([^;{}]*)/g)) {
-      const from = m.index! + m[0].length - m[1]!.length
-      // Read from the CSS as written (strings are blanked in b): a quoted name ("spin") is the same name
-      for (const w of css.slice(from, from + m[1]!.length).matchAll(/(["']?)([^\s,()"']+)\1/g)) {
+    // The names in a declaration's value, read from the CSS as written (strings are blanked in b): a quoted name
+    // ("spin") is the same name
+    const rename = (m: RegExpMatchArray, value: string) => {
+      const from = m.index! + m[0].length - value.length
+      for (const w of css.slice(from, from + value.length).matchAll(/(["']?)([^\s,()"']+)\1/g)) {
         if (names.has(w[2]!)) edits.push({ at: from + w.index! + w[1]!.length + w[2]!.length, text: `-${id}` })
       }
     }
+    // The custom properties an animation reads (var(--motion)): their values name keyframes too. ponytail: one step,
+    // not a property that reads another
+    const vars = new Set<string>()
+    for (const m of b.matchAll(/(?<![\w.#-])(?:-\w+-)?animation(?:-name)?\s*:([^;{}]*)/g)) {
+      rename(m, m[1]!)
+      for (const v of m[1]!.matchAll(/var\(\s*(--[\w-]+)/g)) vars.add(v[1]!)
+    }
+    for (const m of b.matchAll(/(?<![\w-])(--[\w-]+)\s*:([^;{}]*)/g)) if (vars.has(m[1]!)) rename(m, m[2]!)
   }
   let out = css
   for (const e of edits.sort((x, y) => y.at - x.at)) out = out.slice(0, e.at) + e.text + out.slice(e.at)
