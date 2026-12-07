@@ -47,3 +47,12 @@ test('a secret from the environment written into the page fails the build, namin
   })
   await expect(build(root)).rejects.toThrow(/API_SECRET/)
 })
+
+test('a root given by another path to the same folder (a symlink; on Windows, a short 8.3 name) still matches', async () => {
+  const { serverOnly } = await import('../../src/vite/server-only.ts')
+  const real = mkdtempSync(resolve(tmpdir(), 'clarus-real-'))
+  const alias = `${real}-alias`
+  symlinkSync(real, alias, 'junction')
+  // Vite reports module ids by their real path; config.root keeps the path it was given.
+  expect(serverOnly(`${real}/src/server/keys.ts`.replace(/\\/g, '/'), alias)).toBe('src/server/keys.ts')
+})

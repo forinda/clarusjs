@@ -1,5 +1,5 @@
 // What the browser must never get: server-only modules in the client build, and secrets in the built site.
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { escape } from '../runtime/html.ts'
 
@@ -7,7 +7,9 @@ import { escape } from '../runtime/html.ts'
 export function serverOnly(id: string, root: string): string | undefined {
   const file = id.replace(/\?.*$/, '').replace(/\\/g, '/')
   if (/^clarusjs\/(server|node)(\/|$)/.test(file)) return file
-  const rel = relative(root, file).replace(/\\/g, '/')
+  // Ids are real paths; the root may be another path to the same folder (a symlink, a Windows 8.3 short name).
+  let rel = relative(root, file).replace(/\\/g, '/')
+  if (rel.startsWith('..')) try { rel = relative(realpathSync.native(root), file).replace(/\\/g, '/') } catch {}
   if (!rel.startsWith('..') && (rel.startsWith('src/server/') || /\.server\.[cm]?[jt]s$/.test(rel))) return rel
   return undefined
 }
