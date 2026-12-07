@@ -75,6 +75,8 @@ export type ComponentIR = {
 const ATTACH_MODES = ['load', 'idle', 'visible', 'interaction']
 // Elements a spread could make load something (their URL attributes are static only): no [...] on them.
 export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'base', 'link', 'script', 'meta'])
+// Elements the compiler has rules for by name (script and style content, URL loading, raw text, form binding).
+const CASE_CHECKED = new Set([...SPREAD_REFUSED, 'style', 'textarea', 'title', 'select', 'input', 'option', 'optgroup', 'slot', 'svg', 'icon'])
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
@@ -459,6 +461,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       out.push({ kind: 'slot', name, props, fallback })
       return
     }
+    // Tag names are case-insensitive in HTML: <SCRIPT> is a <script>, so the rules below (checked by lowercase name)
+    // would not see it. Elements with such rules are written in lowercase.
+    const lower = node.tag.toLowerCase()
+    if (lower !== node.tag && CASE_CHECKED.has(lower)) fail(`write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
     const outerSelect = selectModel // restored after this element: a <select>'s binding reaches its options only
     // [(value)] / [(checked)] on a form element: the property, and an event writing it back (copy-on-write).
     const tag = node.tag
