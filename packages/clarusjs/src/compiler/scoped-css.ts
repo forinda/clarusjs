@@ -1,8 +1,5 @@
-// #807: <style scoped> compiles to native @scope, where a selector without :scope or & is read as a descendant of the
-// root (`.card` = `:scope .card`), so it never matched the component's top-level element. Each such selector gets
-// :where(:scope, :scope *) in its first compound: the root or anything inside it, at no extra specificity.
-// @scope doesn't scope names, so @keyframes are renamed for the component, with the animations that use them.
-// A string scanner, not a CSS parser: it only needs rule boundaries and selector compounds.
+// #807: in @scope, `.card` reads as `:scope .card` and misses the root. Each selector without :scope or & gets
+// :where(:scope, :scope *) in its first compound (no added specificity). @keyframes, unscoped by @scope, are renamed.
 
 const ROOT = ':where(:scope, :scope *)'
 // At-rules whose block holds style rules, rewritten like the top level
@@ -13,8 +10,7 @@ const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
 
 /** A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. @internal */
 export function scopeCss(css: string, id: string): string {
-  // Comments and quoted text blanked, same length: offsets stay, and the `{ , & :scope` inside them don't count
-  // An escape (`.md\:flex`, `.a\ b`, `.\31 a` with the space that ends it) is part of a name: blanked to name characters
+  // Comments, strings and escapes blanked, same length: offsets stay, and what's inside them doesn't count
   const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/g, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
   const edits: { at: number; text: string }[] = []
   const names = new Set<string>()

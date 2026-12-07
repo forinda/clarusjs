@@ -3,7 +3,7 @@
 import { rootNodes, type TemplateNode } from './parse.ts'
 
 /** The message, compiler and lint alike. @internal */
-export const ONE_ROOT = 'a component has one root element: wrap these in one (clarusjs migrate does it). This is an error from the next minor version'
+export const ONE_ROOT: string = 'a component has one root element: wrap these in one (clarusjs migrate does it). This is an error from the next minor version'
 
 // ponytail: pages and layouts known by their folder; a config layout kept elsewhere is reported. A flag from the
 // plugin (it knows them) if that matters.

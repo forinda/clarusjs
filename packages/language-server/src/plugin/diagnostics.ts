@@ -17,7 +17,9 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
     const linted = (lint?.(text, path) ?? []).map((m) => ({ ...lintDiagnostic(m), code: m.rule }))
-    return [...warnings, ...linted]
+    // A warning lint also reports (#810: one-root) once, as lint's: that one has the rule's name and its quick fix.
+    const same = (a: Diagnostic, b: Diagnostic) => a.message === b.message && a.range.start.line === b.range.start.line && a.range.start.character === b.range.start.character
+    return [...warnings.filter((w) => !linted.some((l) => same(w, l))), ...linted]
   } catch (err) {
     if (!(err instanceof ClarusError)) return []
     // An icon error stops the compile at the first; checkIcons finds the rest, as clarusjs check reports them.

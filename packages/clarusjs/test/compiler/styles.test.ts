@@ -27,10 +27,10 @@ test('scoped styles: the CSS is wrapped in @scope on the scope class, which the 
   expect(render({}, { default: '<b>slot</b>' })).toBe('<section class="card cl-c-card-1a2b"><p>Hi</p><b>slot</b></section>')
 })
 
-test('a plain <style> is global and warns (it used to be scoped); <style global> is global and quiet', () => {
+test('a plain <style> and <style global> are global, without a warning', () => {
   const plain = compile('<p>x</p>\n<style>\nbody { margin: 0 }\n</style>', { file: 'src/g.tscl', target: 'server', scope: 'g-1' })
   expect(plain.css).toBe('\nbody { margin: 0 }\n')
-  expect(plain.warnings.map((w) => w.message)).toEqual(['src/g.tscl:2:1 a plain <style> is global: add `scoped` to scope it to this component (it used to be scoped by default), or `global` to keep it global without this warning'])
+  expect(plain.warnings).toEqual([])
   const g = compile('<p>x</p>\n<style global>\nbody { margin: 0 }\n</style>', { file: 'g.tscl', target: 'server', scope: 'g-1' })
   expect(g.css).toBe('\nbody { margin: 0 }\n')
   expect(g.warnings).toEqual([])

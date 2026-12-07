@@ -37,11 +37,12 @@ test('a correct template has none', async () => {
   expect(diagnosticsFor(project, file, '<p>hello</p>\n')).toEqual([])
 })
 
-test('#279: compile warnings are warnings at their place (a plain <style> is global now)', async () => {
+test('compile warnings are warnings at their place; one lint also reports is shown once (#810)', async () => {
   const { project, file } = await setup()
-  const [d] = diagnosticsFor(project, file, '<p>x</p>\n<style>\n  p { color: red; }\n</style>\n')
-  expect(d).toMatchObject({ message: expect.stringMatching(/^a plain <style> is global/), severity: 2, source: 'clarusjs', range: { start: { line: 1, character: 0 } } })
-  expect(diagnosticsFor(project, file, '<p>x</p>\n<style scoped>\n  p { color: red; }\n</style>\n')).toEqual([])
+  const found = diagnosticsFor(project, file, '<h2>a</h2>\n<p>b</p>\n')
+  expect(found).toHaveLength(1)
+  expect(found[0]).toMatchObject({ message: expect.stringMatching(/^a component has one root element/), severity: 2, source: 'clarusjs', code: 'one-root', range: { start: { line: 1, character: 0 } } })
+  expect(diagnosticsFor(project, file, '<p>x</p>\n<style>\n  p { color: red; }\n</style>\n')).toEqual([]) // a plain <style> is global, quietly
 })
 
 test('#304: lint findings are warnings at their place, tagged with their rule; an ignore comment skips one', async () => {
@@ -56,7 +57,7 @@ test('#304: a template that does not compile has its error only (no lint on top)
   expect(diagnosticsFor(project, file, '<form [engine]="f"></form>\n<img src="/a.png" />\n')).toHaveLength(1)
 })
 
-test('a lint finding with a fix is a quick fix: one-root wraps the top level in <fragment>', async () => {
+test('a lint finding with a fix is a quick fix: one-root wraps the top level in a <div>', async () => {
   const { quickFixes } = await import('../src/plugin/diagnostics.ts')
   const { project, file } = await setup()
   const text = '<h1>a</h1>\n<p>b</p>\n'
@@ -64,7 +65,7 @@ test('a lint finding with a fix is a quick fix: one-root wraps the top level in 
   expect(rest).toEqual([])
   expect(action).toMatchObject({ title: 'Fix one-root (clarusjs)', kind: 'quickfix' })
   const [edit] = Object.values(action!.edit!.changes!)[0]!
-  expect(edit).toEqual({ range: { start: { line: 0, character: 0 }, end: { line: 1, character: 8 } }, newText: '<fragment>\n<h1>a</h1>\n<p>b</p>\n</fragment>' })
+  expect(edit).toEqual({ range: { start: { line: 0, character: 0 }, end: { line: 1, character: 8 } }, newText: '<div>\n<h1>a</h1>\n<p>b</p>\n</div>' })
   expect(quickFixes(project, file, '<p>a</p>\n', { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } })).toEqual([])
 })
 

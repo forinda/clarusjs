@@ -101,10 +101,6 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   markRoots(parsed.nodes, `cl-c-${id}`, new Set(parsed.imports.map((imp) => imp.name)), parsed.styles.some((st) => st.mode === 'scoped'))
   let css = ''
   for (const s of parsed.styles) {
-    if (s.mode === 'plain') {
-      // ponytail: for one minor version after <style> stopped being scoped by default; drop the warning after it.
-      warnings.push(new ClarusError('a plain <style> is global: add `scoped` to scope it to this component (it used to be scoped by default), or `global` to keep it global without this warning', options.file, source, s.tag))
-    }
     if (s.mode !== 'scoped') { css += s.css; continue }
     // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
     // root), and to the top-level elements of the components it renders, not inside those.
