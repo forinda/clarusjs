@@ -11,8 +11,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Tests run with a read-only token: dependency code they run never holds the publish rights below.
+  test:
+    name: Typecheck and test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
   release:
     name: Version packages or publish
+    needs: test
     runs-on: ubuntu-latest
     # contents + pull-requests: open the "Version Packages" PR and push tags.
     # id-token: npm trusted publishing (OIDC), so there is no NPM_TOKEN secret.
@@ -34,9 +52,10 @@ jobs:
           cache: pnpm
           registry-url: 'https://registry.npmjs.org'
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
+      # Only what publishing needs: no tests here. Dependency install scripts never run (pnpm-workspace.yaml).
+      # ponytail: the build (and changeset publish's prepublishOnly build) still runs dev tools with id-token; building
+      # in the test job and publishing its artifacts would take that away, at the cost of changesets' own publish flow.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Open the Version Packages PR, or publish
         id: changesets

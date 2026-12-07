@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A file with many unclosed `{{` in attribute values, or unclosed `@if (` conditions, no longer slows the editor down on every keystroke.
+- Highlighting a line with a thousand or more opening brackets (`{`, `[`, `(`) no longer takes seconds: such a line is left plain. A line of 20,000 nested `{` took several seconds to tokenize, and now takes milliseconds.
 - `state<Row>(initial)` from a readonly input is no longer a type error.
 - A reactive `{{ }}` in `<title>`, `<textarea>` or `<style>` in an island says what to write instead.
 - `<iframe src="/stores/{{ slug }}">` (a path of your own site, values after it) is no longer flagged as a URL that can't come from data.

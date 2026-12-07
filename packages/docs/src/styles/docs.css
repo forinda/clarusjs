@@ -152,6 +152,8 @@
 .repl-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .repl-panel[hidden] { display: none; }
 .repl-preview { flex: 1; display: flex; min-height: 0; }
+.repl-held { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; font-size: 14px; border-top: 1px solid var(--rule); }
+.repl-held p { margin: 0; }
 .repl-preview iframe { flex: 1; width: 100%; border: 0; border-top: 1px solid var(--rule); color-scheme: light; }
 /* The frame's document is `color-scheme: light dark`: it follows the site's theme through its iframe's scheme. */
 :root[data-theme='dark'] .repl-preview iframe { color-scheme: dark; }
