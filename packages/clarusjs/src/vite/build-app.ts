@@ -12,9 +12,10 @@ import { writeNetlifyFunction } from './netlify.ts'
 import { writeVercelOutput } from './vercel.ts'
 import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
+import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
 import { checkHeaders, writeHeaders } from './headers.ts'
-import { baseClashes, publicFiles } from './base-clash.ts'
+import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
 import { routeParts, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
@@ -102,6 +103,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     if (options.headers !== false) writeHeaders(out, options.headers ?? {}, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.
+    checkPublicGuards(builder.config.root, builder.config.publicDir)
     for (const clash of baseClashes(builder.config.base, [...pageRoutes, ...server.map((x) => x.route)], publicFiles(builder.config.publicDir), Object.keys(options.redirects ?? {}))) {
       builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
     }
@@ -204,6 +206,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })
+    // A secret from the environment in what visitors download (island state, a bundled module): the build stops.
+    const leaked = secretsIn(out, process.env, [builder.config.envPrefix ?? 'VITE_'].flat())
+    if (leaked.length) throw new Error(`clarusjs: a secret is in the built site, readable by any visitor: ${leaked.join(', ')}. Keep it in load(), an endpoint or <script server>`)
     if (options.compress) precompress(out)
     // Adapters last: they copy dist/client as it ships (no .vite manifest). The base's path: an absolute base
     // (https://cdn.example/docs/) is served at /docs/.

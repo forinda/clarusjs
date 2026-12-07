@@ -75,6 +75,8 @@ export type ComponentIR = {
 const ATTACH_MODES = ['load', 'idle', 'visible', 'interaction']
 // Elements a spread could make load something (their URL attributes are static only): no [...] on them.
 export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'base', 'link', 'script', 'meta'])
+// Elements the compiler has rules for by name (script and style content, URL loading, raw text, form binding).
+const CASE_CHECKED = new Set([...SPREAD_REFUSED, 'style', 'textarea', 'title', 'select', 'input', 'option', 'optgroup', 'slot', 'svg', 'icon'])
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
@@ -325,6 +327,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         return
       }
       const reactive = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
+      // CSS from data: escape() makes it safe for HTML, not for CSS, so no hole in any <style> (a layout's <head>, an
+      // <svg>, a branch), as in a component's own.
+      if (rawText === 'style') fail(`{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
       // Raw text can't hold update markers (#778): say what to write instead.
       if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
       out.push({ kind: 'hole', expr: node.expr, reactive, index: reactive ? holeCount++ : -1 })
@@ -459,6 +464,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       out.push({ kind: 'slot', name, props, fallback })
       return
     }
+    // Tag names are case-insensitive in HTML: <SCRIPT> is a <script>, so the rules below (checked by lowercase name)
+    // would not see it. Elements with such rules are written in lowercase.
+    const lower = node.tag.toLowerCase()
+    if (lower !== node.tag && CASE_CHECKED.has(lower)) fail(`write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
     const outerSelect = selectModel // restored after this element: a <select>'s binding reaches its options only
     // [(value)] / [(checked)] on a form element: the property, and an event writing it back (copy-on-write).
     const tag = node.tag
@@ -780,5 +789,7 @@ function loadingUrl(tag: string, attr: string, attrs: Attr[]): string | undefine
     const rels = rel?.kind === 'static' && typeof rel.value === 'string' ? rel.value.toLowerCase().split(/\s+/).filter(Boolean) : []
     return rels.length && rels.every((r) => SAFE_RELS.has(r)) ? undefined : 'can load a stylesheet, icon or script (only rel="canonical", "alternate" and other rels that load nothing take an href from data)'
   }
+  // <meta http-equiv> is a page directive (refresh sends the visitor elsewhere): its content is written as is.
+  if (t === 'meta' && name === 'content' && attrs.some((x) => x.name.toLowerCase() === 'http-equiv')) return 'is a page directive (a refresh can send the visitor to another site)'
   return LOADS[t]?.[name]
 }

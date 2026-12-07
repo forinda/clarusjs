@@ -28,6 +28,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     html.includes('__cl_join(') && 'join as __cl_join',
     html.includes('__cl_sync(') && 'sync as __cl_sync',
     html.includes('__cl_attrs') && 'passed as __cl_passed',
+    html.includes('d: __cl_d') && 'depth as __cl_depth',
   ].filter(Boolean).join(', ')
   let out = `import { ${runtime} } from 'clarusjs/runtime/server'\n`
   for (const imp of ir.imports) out += `import { render as ${renderName(imp.name)} } from '${imp.from}${renderImports ? '?render' : ''}'\n`
@@ -60,6 +61,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
   if (html.includes('__cl_attrs')) out += `  const __cl_attrs = __cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''})\n`
   out += contextLines(ir, '__cl_opts?.cx')
+  // How deep in components this render is: nested data (or a cycle) stops at a limit with this component's name.
+  if (html.includes('d: __cl_d')) out += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)})\n`
   if (ir.script) out += indentScript(rewriteServer(ir.script))
   if (ir.server) out += indentScript(ir.server.body)
   out += ir.stateful

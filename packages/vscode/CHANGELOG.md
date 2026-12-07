@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A component has one root element: several at the top, a root `<fragment>`, or `@for` at the top are flagged once (`one-root`), and the quick fix wraps them in a `<div>`. A plain `<style>` is no longer flagged.
+- A file with many unclosed `{{` in attribute values, or unclosed `@if (` conditions, no longer slows the editor down on every keystroke.
+- Highlighting a line with a thousand or more opening brackets (`{`, `[`, `(`) no longer takes seconds: such a line is left plain. A line of 20,000 nested `{` took several seconds to tokenize, and now takes milliseconds.
 - The script form's factories are `defProps()`, `defModel()`, `defEvents()` and `defContext()` (were `props()`, `model()`, `events()`, `context()`). A call by an old name shows a warning (`deprecated-factory`) with a quick fix that renames it; the snippets use the new names.
 - `state<Row>(initial)` from a readonly input is no longer a type error.
 - A reactive `{{ }}` in `<title>`, `<textarea>` or `<style>` in an island says what to write instead.

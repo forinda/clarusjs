@@ -8,6 +8,7 @@
 //   preview.ts       vite preview, as a static host serves  output.ts     sitemap markers, compression, --watch
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
+import { serverOnly, serverOnlyMessage } from './server-only.ts'
 import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
@@ -317,6 +318,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     },
     // order 'pre': before Vite resolves the relative import itself.
     resolveId: { order: 'pre', handler(id, importer) {
+      // Server-only modules never reach the browser (a type-only import is gone before this).
+      const bare = this.environment?.config.consumer === 'client' ? serverOnly(id, root) : undefined
+      if (bare && bare === id) this.error(serverOnlyMessage(bare, importer && relative(root, importer)))
       // The navigation guard is shared in the source, but a page loads either the router or the fragment navigator,
       // never both: each gets its own copy, as a shared chunk would cost every page a request and ~200 bytes.
       if (/^\.\/navigate\.[jt]s$/.test(id) && importer && /[\\/]runtime[\\/](router|fragments)\.[jt]s$/.test(importer)) {
@@ -341,6 +345,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // order 'pre': a page source's file is read as text before Vite's asset loader can claim it (.txt,
     // assetsInclude), so the transform converts the original text, never a URL module.
     load: { order: 'pre', handler(id) {
+      const server = this.environment?.config.consumer === 'client' ? serverOnly(id, root) : undefined
+      if (server) {
+        const importer = this.getModuleInfo?.(id)?.importers?.[0]
+        this.error(serverOnlyMessage(server, importer && relative(root, importer)))
+      }
       // A component's stylesheet in dev (#728): its compiled CSS; Vite's CSS pipeline takes it from here.
       if (styleRe.test(id)) {
         const file = id.replace(/\?.*$/, '').slice(0, -STYLE_SUFFIX.length)

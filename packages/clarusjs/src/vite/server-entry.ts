@@ -84,7 +84,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // A folder layout's +layout.load.ts too (#472): a glob of its own, since the ! above would drop it.
     `  componentData: { ...import.meta.glob(['/src/**/*.load.ts', '!/src/pages/**']), ...import.meta.glob('/src/pages/**/+layout.load.ts') },\n` +
     // Endpoints: the other .ts files under src/pages, exporting GET, POST, … (see the server reference).
-    `  guards: import.meta.glob('/src/pages/**/+guard.ts'),\n` +
+    `  guards: import.meta.glob('/src/pages/**/+guard.{ts,js,mts,mjs}'),\n` +
     `  endpoints: import.meta.glob(['/src/pages/**/*.ts', '!/src/pages/**/*.load.ts', '!/src/pages/**/*.d.ts', '!/src/pages/**/+*']),\n` +
     `  modes: ${JSON.stringify(modes)},\n` +
     `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
