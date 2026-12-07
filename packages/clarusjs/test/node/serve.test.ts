@@ -289,3 +289,22 @@ test('serve(): no dotfiles (but .well-known) and nothing a link points to outsid
     await new Promise((done) => server.close(done))
   }
 }, 120_000)
+
+test('serve(): a request body over the limit ($BODY_LIMIT, else 1 MB) is refused with 413 before the route reads it', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+  })
+  await build(root, {})
+  process.env.BODY_LIMIT = '100'
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  try {
+    const big = await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(101) })
+    expect(big.status).toBe(413)
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(100) })).text()).toBe('100')
+  } finally {
+    delete process.env.BODY_LIMIT
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)

@@ -7,7 +7,7 @@ import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
-import { acceptsEncoding, sendResponse, toRequest } from '../vite/node.ts'
+import { acceptsEncoding, bodyTooLarge, sendResponse, toRequest } from '../vite/node.ts'
 
 const TEXT = 'charset=utf-8'
 const TYPES: Record<string, string> = {
@@ -143,6 +143,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
       try {
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
+        if (bodyTooLarge(req)) return void res.writeHead(413).end()
         const response = await app.fetch(toRequest(req, origin))
         withRules(res, pathname)
         return await sendResponse(res, response)

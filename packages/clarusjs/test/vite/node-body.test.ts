@@ -2,7 +2,7 @@
 import { Readable } from 'node:stream'
 import type { IncomingMessage } from 'node:http'
 import { expect, test } from 'vitest'
-import { toRequest } from '../../src/vite/node.ts'
+import { bodyTooLarge, toRequest } from '../../src/vite/node.ts'
 
 const incoming = (method: string, body?: string) =>
   Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(body)]), { method, url: '/api/x?a=1', headers: { host: 'localhost:5173', 'content-type': 'application/json' } }) as unknown as IncomingMessage
@@ -36,4 +36,21 @@ test('an absolute request target keeps its path only, and // stays a path', () =
 
 test('a trusted origin, when given, is the URL\'s origin whatever the Host header says', () => {
   expect(toRequest(get('/api/x?a=1', 'elsewhere.example'), 'https://site.example').url).toBe('https://site.example/api/x?a=1')
+})
+
+// Request bodies are bounded (1 MB unless set): a declared length over it is refused; a streamed one is cut off.
+const post = (chunks: Buffer[], length?: number) =>
+  Object.assign(Readable.from(chunks), { method: 'POST', url: '/api/up', headers: { host: 'localhost', ...(length === undefined ? {} : { 'content-length': String(length) }) } }) as unknown as IncomingMessage
+
+test('a Content-Length over the limit is too large; at or under it is not', () => {
+  expect(bodyTooLarge(post([], 1024 * 1024 + 1))).toBe(true)
+  expect(bodyTooLarge(post([], 1024 * 1024))).toBe(false)
+  expect(bodyTooLarge(post([], 11), 10)).toBe(true)
+  expect(bodyTooLarge(post([]))).toBe(false)
+})
+
+test('a body streamed past the limit fails to read instead of filling memory', async () => {
+  const chunks = Array.from({ length: 5 }, () => Buffer.alloc(4))
+  await expect(toRequest(post(chunks), undefined, 10).arrayBuffer()).rejects.toThrow()
+  expect((await toRequest(post(chunks), undefined, 20).arrayBuffer()).byteLength).toBe(20)
 })

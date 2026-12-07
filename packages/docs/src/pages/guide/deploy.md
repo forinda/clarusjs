@@ -190,6 +190,8 @@ clarusjs serve          # $PORT (default 3000), $HOST (default 0.0.0.0)
 ORIGIN=https://example.com clarusjs serve
 ```
 
+**Request bodies are capped at 1 MB.** A larger declared body is answered `413` before any route reads it, and one streamed past the limit fails to read. Raise it with `BODY_LIMIT` (in bytes) for uploads: `BODY_LIMIT=10485760 clarusjs serve`. The dev server and `vite preview` use the same limit. Serverless hosts apply their own.
+
 `clarusjs serve` serves `dist/client`'s files, sends [server routes](/guide/rendering-modes) and endpoints to the built handler, and applies your [headers](#headers). Hashed assets are cached for a year, and pages are revalidated by their ETag. It needs only `dist/` and the app's dependencies at runtime. To mount the site in a server of your own, use `createListener()`:
 
 ```ts
