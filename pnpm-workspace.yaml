@@ -20,7 +20,12 @@ allowBuilds:
 # patched below to check the parsed pattern instead (packages/vscode/test/bundle.test.ts guards it).
 # Remove both when vscode-languageclient allows minimatch 11.
 overrides:
-  'minimatch@>=7.0.0 <11.0.1': ^11.0.1
+  'minimatch@>=7.0.0 <11.0.10': ^11.0.10
+  # miniflare (dev only: the Cloudflare adapter's tests) pins versions with published advisories, even in its latest
+  # release. Remove each when miniflare's own pin reaches it.
+  'miniflare>undici': ^7.30.1
+  'miniflare>sharp': ^0.35.5
+  'miniflare>ws': ^8.23.0
 
 patchedDependencies:
   vscode-languageclient@11.0.0: patches/vscode-languageclient@11.0.0.patch
