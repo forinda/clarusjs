@@ -135,9 +135,11 @@ test('the clarusjs command is built, with a shebang', () => {
 // 850 KB unpacked: the hardening stack (#928) at 840 KB and main's #809 (scoped roots, one root per component) and #944
 // (defProps()/defEvents()/defModel()/defContext(), the old names deprecated with docs) each fit alone; merged, they take
 // it to 862,512 B (2.3 KB past 840 KB, tarball still inside).
-test('size budget: the published package stays small (tarball 240 KB, unpacked 850 KB)', () => {
+// 245 KB tarball: the stack through #952 is at 245,691 B (69 B of room); creating @for rows in linear time (#908:
+// insertHtml's row mode, forBlock under keepSlots, one island scan per update) takes it to 245,816 B, 56 B past.
+test('size budget: the published package stays small (tarball 245 KB, unpacked 850 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(240 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(245 * 1024)
   expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(850 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
