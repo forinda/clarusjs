@@ -118,6 +118,8 @@ An island calls it with `fetch('/api/items')`, and the visitor's cookies go alon
 - **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server). They are never prerendered.
 - **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. A request without an `Origin`, from a server or a script, isn't a browser acting for a visitor, so it's allowed.
 - **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does.
+- **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
+- **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
 - **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).
 
 ## redirect()

@@ -168,7 +168,7 @@ src/pages/
 
 - **The page's content** goes to the layout's default slot. A page's top-level `@slot('name') { }` fills the nearest layout's named slots.
 - **A layout's inputs** are `path` (the URL's path) and `params` (the route's, `{ step: '2' }` on `/tour/[step]`). Declare the ones it uses. A title per page goes in the page's `<cl-head><title>`, or the layout makes it from `params`.
-- **`@layout none`** at the top of a page skips its folder and config layouts: a sign-in page under a protected folder.
+- **`@layout none`** at the top of a page skips its folder and config layouts: a sign-in page that looks different from the rest of its folder. A layout never protects a page (a check in its `+layout.load.ts` doesn't run for such a page, or for endpoints): use a [guard](/guide/auth), and keep the sign-in page outside the guarded folder.
 - **`+` files are never routes**, so `+layout.tscl` is never served as a page.
 - **Its own data:** a `+layout.load.ts` next to it is its [loader](/guide/components#loading-data), like a component's `.load.ts`: `load({ params })` returns the layout's inputs, for every page it wraps, with that page's route params. Its stylesheets (`@import './admin.css'`) are linked on those pages too.
 - **Both kinds work together:** a page can still import a layout of its own, inside its folder layouts.

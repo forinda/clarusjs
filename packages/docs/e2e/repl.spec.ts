@@ -285,6 +285,40 @@ test.describe('/repl', () => {
     await expect(page.locator('.repl-errors')).toHaveCount(0)
   })
 
+  test('a share link shows its code but runs it only when the visitor chooses', async ({ page }) => {
+    await open(page)
+    const marker = '<p id="marker">shared ran</p>\n'
+    await type(page, marker)
+    await expect(preview(page).locator('#marker')).toHaveText('shared ran')
+    await page.getByRole('button', { name: 'Share' }).click()
+    await expect(page.locator('.repl-status')).toContainText('link')
+    const url = page.url()
+    await page.goto('/')
+    await open(page, url)
+    await expect(code(page)).toHaveValue(marker)
+    await expect(page.locator('.repl-held')).toContainText('This is shared code. Read it, then run it.')
+    const run = page.getByRole('button', { name: 'Run the shared code' })
+    await expect(run).toBeVisible()
+    await expect(page.locator('#repl-preview iframe')).toHaveCount(0) // nothing compiled or rendered
+    await run.press('Enter') // the keyboard works too
+    await expect(preview(page).locator('#marker')).toHaveText('shared ran')
+    await expect(run).toHaveCount(0)
+    // Editing a held share counts as the visitor's own code: it runs.
+    await page.goto('/')
+    await open(page, url)
+    await expect(page.locator('.repl-held')).toBeVisible()
+    await type(page, marker.replace('shared ran', 'edited'))
+    await expect(preview(page).locator('#marker')).toHaveText('edited')
+    await expect(page.locator('.repl-held')).toHaveCount(0)
+  })
+
+  test('without a share link, typed code still runs live', async ({ page }) => {
+    await open(page)
+    await expect(page.locator('.repl-held')).toHaveCount(0)
+    await type(page, '<p id="live">typed</p>\n')
+    await expect(preview(page).locator('#live')).toHaveText('typed')
+  })
+
   test("the preview can't read the site's storage", async ({ page }) => {
     await open(page)
     await page.evaluate(() => localStorage.setItem('secret', 'site data'))
@@ -302,6 +336,7 @@ test.describe('/repl', () => {
     await page.goto('/')
     await open(page, url)
     await expect(code(page)).toHaveValue(counter.replace('Clicked', 'Shared'))
+    await page.getByRole('button', { name: 'Run the shared code' }).click()
     await expect(preview(page).locator('button')).toHaveText('Shared 0')
     await open(page, '/repl#not-a-valid-share-link')
     await expect(preview(page).locator('button')).toBeVisible()
@@ -454,5 +489,5 @@ test('text typed before the playground attaches is kept', async ({ page }) => {
   release()
   await expect(page.locator('.repl[data-ready]')).toBeAttached({ timeout: 20_000 })
   await expect(page.locator('#repl-code')).toHaveValue('<p id="early">typed early</p>\n')
-  await expect(page.frameLocator('#repl-preview iframe').locator('#early')).toHaveText('typed early')
+  await expect(page.frameLocator('#repl-preview iframe:not([hidden])').locator('#early')).toHaveText('typed early')
 })

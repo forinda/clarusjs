@@ -44,6 +44,8 @@ export async function load({ params, request }) {
 }
 ```
 
+A server route's answers are the visitor's, so they carry `Cache-Control: private, no-store`: its page, its fragment, and a redirect from its `load()`, a [guard](/guide/auth#guarding-a-folder) or `handle()`. A shared cache (a CDN, a service worker) then never serves one visitor's page to another. To cache one anyway, return a `Response` that sets its own `Cache-Control` from `load()`. An [endpoint](/reference/server#endpoints)'s Response gets the same default only when the request carried a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, so public data stays cacheable. Any response that sets a cookie is private too.
+
 `vite build` writes static routes to `dist/client` and leaves server routes to the handler in `dist/server/index.mjs`, a `fetch(Request)` function. `vite preview` serves both, and `clarusjs explain` shows each route's mode.
 
 ## Deploying server routes

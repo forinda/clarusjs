@@ -74,8 +74,11 @@ program
   .option('--port <port>', 'port (default: $PORT, else 3000)')
   .option('--host <host>', 'interface (default: $HOST, else 0.0.0.0)')
   .option('--origin <url>', "the site's public address, the origin of request URLs (default: $ORIGIN, else site.url, else the Host header)")
-  .action(async (dir: string, options: { port?: string; host?: string; origin?: string }) => {
-    const server = await serve({ root: dir, port: options.port === undefined ? undefined : Number(options.port), host: options.host, origin: options.origin })
+  .option('--allowed-hosts <hosts>', 'without an origin, Host names served besides localhost and IPs: a,.b (subdomains), * (any); default: $ALLOWED_HOSTS')
+  .action(async (dir: string, options: { port?: string; host?: string; origin?: string; allowedHosts?: string }) => {
+    const hosts = options.allowedHosts
+    const allowedHosts = hosts === undefined ? undefined : hosts === '*' || hosts === 'true' ? true : hosts.split(',')
+    const server = await serve({ root: dir, port: options.port === undefined ? undefined : Number(options.port), host: options.host, origin: options.origin, allowedHosts })
     const address = server.address()
     console.log(`clarusjs: serving ${dir} at http://${typeof address === 'object' && address ? `${address.address === '0.0.0.0' ? 'localhost' : address.address}:${address.port}` : address}/`)
     // A container stops with SIGTERM: finish the requests in flight, then exit.

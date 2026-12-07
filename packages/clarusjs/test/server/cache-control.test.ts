@@ -1,0 +1,68 @@
+// Responses that depend on the visitor carry Cache-Control: private, no-store unless they set their own, so a shared
+// cache (a CDN, a service worker's runtime cache) never serves one visitor's page to another.
+import { expect, test } from 'vitest'
+import { createHandler, redirect } from '../../src/server/handler.ts'
+
+const h = createHandler(
+  {
+    '/src/pages/index.tscl': async () => ({ render: () => '<h1>home</h1>' }),
+    '/src/pages/me.tscl': async () => ({ render: (p: any) => `<h1>me ${p.who}</h1>` }),
+    '/src/pages/cached.tscl': async () => ({ render: () => '<h1>cached</h1>' }),
+    '/src/pages/away.tscl': async () => ({ render: () => '<h1>away</h1>' }),
+    '/src/pages/admin/index.tscl': async () => ({ render: () => '<h1>admin</h1>' }),
+  },
+  {
+    fragments: true,
+    modes: { '/me': 'server', '/cached': 'server', '/away': 'server', '/admin/*': 'server' },
+    data: {
+      '/src/pages/me.load.ts': async () => ({ load: ({ cookies }: any) => ({ who: cookies.get('user') ?? 'nobody' }) }),
+      '/src/pages/cached.load.ts': async () => ({ load: () => new Response('<h1>cached</h1>', { headers: { 'cache-control': 'public, max-age=60' } }) }),
+      '/src/pages/away.load.ts': async () => ({ load: () => redirect('/') }),
+    },
+    guards: {
+      '/src/pages/admin/+guard.ts': async () => ({ guard: ({ cookies }: any) => (cookies.get('user') ? undefined : redirect('/')) }),
+    },
+    endpoints: {
+      '/src/pages/api/public.ts': async () => ({ GET: () => Response.json({ ok: true }) }),
+      '/src/pages/api/own.ts': async () => ({ GET: () => Response.json({ ok: true }, { headers: { 'cache-control': 'max-age=30' } }) }),
+      '/src/pages/admin/api.ts': async () => ({ GET: () => Response.json({ ok: true }) }),
+    },
+    hooks: { handle: ({ request }) => (new URL(request.url).pathname === '/old' ? redirect('/me') : undefined) },
+  },
+)
+const call = (path: string, headers: Record<string, string> = {}) => h.fetch(new Request(`https://x.test${path}`, { headers }))
+const cc = async (path: string, headers?: Record<string, string>) => (await call(path, headers)).headers.get('cache-control')
+
+test('a server route: the page and its fragment are private, no-store', async () => {
+  const page = await call('/me', { cookie: 'user=ada' })
+  expect(await page.text()).toContain('me ada')
+  expect(page.headers.get('cache-control')).toBe('private, no-store')
+  expect(await cc('/me/index.frag.html', { cookie: 'user=ada' })).toBe('private, no-store')
+})
+
+test('redirects from a guard, load() or handle() are private, no-store', async () => {
+  const guard = await call('/admin')
+  expect(guard.status).toBe(302)
+  expect(guard.headers.get('cache-control')).toBe('private, no-store')
+  expect(await cc('/admin/api')).toBe('private, no-store') // an endpoint's guard too
+  expect(await cc('/away')).toBe('private, no-store')
+  const early = await call('/old')
+  expect(early.status).toBe(302)
+  expect(early.headers.get('cache-control')).toBe('private, no-store')
+})
+
+test('a response that sets its own Cache-Control keeps it', async () => {
+  expect(await cc('/cached', { cookie: 'user=ada' })).toBe('public, max-age=60')
+  expect(await cc('/api/own', { cookie: 'user=ada' })).toBe('max-age=30')
+})
+
+test('endpoints: private only when the request carries a Cookie or Authorization header', async () => {
+  expect(await cc('/api/public')).toBe(null)
+  expect(await cc('/api/public', { cookie: 'user=ada' })).toBe('private, no-store')
+  expect(await cc('/api/public', { authorization: 'Bearer t' })).toBe('private, no-store')
+})
+
+test('a page built once (not a server route) is unchanged', async () => {
+  expect(await cc('/', { cookie: 'user=ada' })).toBe(null)
+  expect(await cc('/index.frag.html')).toBe(null)
+})
