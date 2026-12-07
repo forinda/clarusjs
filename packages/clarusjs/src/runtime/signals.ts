@@ -110,7 +110,7 @@ let queue: Set<Effect> | null = null
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
 const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
-const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean } }
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean } }
 
 /**
  * Run `fn`, then the effects its writes affect, once each: they never see some of its writes without the others.
@@ -150,14 +150,17 @@ export function batch(fn: () => void): void {
 export function state<T>(initial: T): Signal<T> {
   let value = initial
   const subs = new Set<Effect>()
+  // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
+  // answering one (a component's) is that request's own already, and keeps its identity.
+  const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
   const s: Signal<T> = {
     initial, // what the server renders for a shared store: never a value another request set
     get() {
       if (current?.active) { subs.add(current); current.deps.add(subs) }
-      return server && g.__clScope ? g.__clScope.get(s, value) as T : value
+      return scope ? scope.get(s, value) as T : value
     },
     set(v) {
-      if (server && g.__clScope?.set(s, v) || Object.is(v, value)) return
+      if (scope?.set(s, v) || Object.is(v, value)) return
       value = v
       if (queue) for (const e of subs) queue.add(e) // in a batch: run once it ends
       else for (const e of [...subs]) if (e.active) e.run() // an effect disposed earlier in this loop must not run
