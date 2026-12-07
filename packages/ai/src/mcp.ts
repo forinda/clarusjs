@@ -58,7 +58,7 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
   const tools: Tool[] = [
     {
       name: 'check',
-      description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them. Run it after editing. It loads the project's vite.config and TypeScript, so it runs only on the server's folder or a clarusjs project inside it.',
+      description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them. Run it after editing. It loads the project\'s vite.config and TypeScript, so it runs only on the server\'s folder or a clarusjs project inside it.',
       inputSchema: { type: 'object', properties: { root: { type: 'string', description: "A clarusjs project's folder (its package.json lists clarusjs) inside the server's folder, not under node_modules (default: the server's folder)" } } },
       run(args) {
         const run = runClarus(['check', rootOf(args), '--json'], options.cwd)
