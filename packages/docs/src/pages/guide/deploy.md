@@ -184,6 +184,12 @@ vite build
 clarusjs serve          # $PORT (default 3000), $HOST (default 0.0.0.0)
 ```
 
+**Set the site's address.** A server route sees `request.url`, and its origin comes from, in order: `--origin` (or `serve({ origin })`), `$ORIGIN`, your config's [`site.url`](/guide/seo), and last the request's `Host` header. The client chooses that header, so a route that builds a URL from `request.url` (`fetch(new URL('/api/x', request.url))`) should run with one of the others set:
+
+```sh
+ORIGIN=https://example.com clarusjs serve
+```
+
 `clarusjs serve` serves `dist/client`'s files, sends [server routes](/guide/rendering-modes) and endpoints to the built handler, and applies your [headers](#headers). Hashed assets are cached for a year, and pages are revalidated by their ETag. It needs only `dist/` and the app's dependencies at runtime. To mount the site in a server of your own, use `createListener()`:
 
 ```ts

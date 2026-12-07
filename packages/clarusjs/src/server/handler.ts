@@ -208,7 +208,7 @@ export function createHandler(
     /** Endpoints: .ts files under src/pages (not .load.ts) exporting GET, POST, … handlers. */
     endpoints?: Record<string, () => Promise<EndpointModule>>
   } = {},
-): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id].
   const routes: Route[] = Object.entries(pages)
     .filter(([file]) => isPageFile(file))
@@ -294,6 +294,8 @@ export function createHandler(
     routes: routes.map((r) => r.path).sort(),
     /** Vite's base: a server in front strips it from request paths before calling fetch() (routes are base-free). */
     base: options.base ?? '/',
+    /** site.url, if set: a Node server takes request URLs' origin from it, not from the Host header. */
+    site: options.site?.url,
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...endpointRoutes.map((r) => r.path)].sort(),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
@@ -682,6 +684,8 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
   const write = (name: string, value: string, o: CookieOptions) => {
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
+    // An attribute value ends at ';': one with ;, a comma, whitespace or a control character would add attributes.
+    for (const [key, v] of [['path', path], ['domain', o.domain]] as const) if (v !== undefined && /[;,\s\x00-\x1f\x7f]/.test(v)) throw new Error(`cookies.set: ${key} ${JSON.stringify(v)} has a character a cookie attribute can't hold`)
     let header = `${name}=${encodeURIComponent(value)}; Path=${path}`
     if (o.domain) header += `; Domain=${o.domain}`
     if (o.maxAge !== undefined) header += `; Max-Age=${Math.floor(o.maxAge)}`
