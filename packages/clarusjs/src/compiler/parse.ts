@@ -53,7 +53,7 @@ export type TemplateNode =
  * (every position the same), `ts` is the TypeScript as written and `typeImports` its type-only imports (type checking
  * reads those).
  */
-export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** defProps()/defModel()/defEvents() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[]; /** Factory calls by an old name (defProps() for defProps(), …; #944), at the file's positions: deprecated. */ oldFactories?: { name: string; start: number }[]; /** Where `export` starts on a type that stays in the script (type checking drops the keyword). */ stayingExports?: number[] }
+export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** defProps()/defModel()/defEvents() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[]; /** Calls by a factory's old name, props() and so on (#944): deprecated. */ oldFactories?: { name: string; start: number }[]; /** Where `export` starts on a type that stays in the script (type checking drops the keyword). */ stayingExports?: number[] }
 /**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse

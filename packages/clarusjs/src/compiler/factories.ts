@@ -18,13 +18,13 @@ const TS = Parser.extend(tsPlugin() as never)
 export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number; doc?: string }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
-export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Calls by an old name (props(), …; #944): deprecated for a minor. */ old: { name: string; start: number }[] }
+export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
 
-/** #944: each factory by its name, the old ones (one minor, deprecated) by the new name they stand for. */
+// #944: each factory by its name, the old ones (one minor, deprecated) by the new name they stand for.
 export const OLD: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { props: 'defProps', model: 'defModel', events: 'defEvents', context: 'defContext' }
-/** How each old name's statement reads with the new one, for the deprecation warning. */
+// How each old name's statement reads with the new one, for the deprecation warning.
 export const RENAMED: Record<string, string> = { props: 'const props = defProps<T>()', model: 'let value = defModel<T>()', events: 'const emit = defEvents<T>()', context: 'const theme = defContext(key)' }
-/** The deprecation message for a call by an old name (compile warnings, the deprecated-factory lint rule). */
+// The deprecation message for a call by an old name (compile warnings, the deprecated-factory lint rule).
 export const deprecatedFactory = (name: string) => `${name}() is now ${OLD[name]}(): ${RENAMED[name]} (clarusjs migrate renames it). The old name is an error from the next minor`
 const FACTORIES: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { defProps: 'defProps', defModel: 'defModel', defEvents: 'defEvents', defContext: 'defContext', ...OLD }
 
