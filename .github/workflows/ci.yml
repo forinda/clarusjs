@@ -10,6 +10,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Read-only unless a job asks for more (the size report comments on PRs).
+permissions:
+  contents: read
+
 jobs:
   check:
     name: Typecheck, test, build
