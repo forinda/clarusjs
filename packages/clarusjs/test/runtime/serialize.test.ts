@@ -1,5 +1,5 @@
 // #14: island props and state survive the trip from server HTML to the browser.
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { parse, stringify } from '../../src/runtime/serialize.ts'
 
 const roundtrip = (v: unknown) => parse(stringify(v))
@@ -47,4 +47,29 @@ test('functions, symbols, class instances and cycles are rejected, naming the pa
   const loop: Record<string, unknown> = {}
   loop.self = loop
   expect(() => stringify(loop)).toThrow(/self.*circular/)
+})
+
+// A payload's `__proto__` key is dropped, as the encoder drops it: a decoded object's prototype is always
+// Object.prototype, so no property can come from a prototype the payload chose.
+test('a __proto__ key in a payload is dropped, never setting the decoded object\'s prototype', () => {
+  const out = parse('{"a":1,"__proto__":{"isAdmin":true},"o":{"$cl":"o","v":{"$cl":1,"__proto__":{"x":1}}}}') as Record<string, any>
+  expect(Object.getPrototypeOf(out)).toBe(Object.prototype)
+  expect(out.isAdmin).toBeUndefined()
+  expect(Object.keys(out)).toEqual(['a', 'o'])
+  expect(Object.getPrototypeOf(out.o)).toBe(Object.prototype)
+  expect(out.o.x).toBeUndefined()
+})
+
+test('the encoder drops an own __proto__ key, with a warning in development', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubEnv('SSR', true)
+  try {
+    expect(stringify(JSON.parse('{"a":1,"__proto__":{"isAdmin":true}}'))).toBe('{"a":1}')
+    stringify(JSON.parse('{"__proto__":1}'))
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0]![0])).toMatch(/__proto__/)
+  } finally {
+    warn.mockRestore()
+    vi.unstubAllEnvs()
+  }
 })

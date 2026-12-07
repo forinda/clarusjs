@@ -1,6 +1,8 @@
 import { modeFor, type ModeTable } from './modes.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { toBrowser } from '../runtime/server.ts'
+import { checkData, checkPage } from './data-check.ts'
+import './data-check.ts'
 import { completeHead, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
@@ -426,6 +428,8 @@ export function createHandler(
       // The request's cookies (Set-Cookie on whatever answers it) and locals, filled by handle() before pages load.
       const jar = cookieJar(request, options.dev === true)
       const locals = {} as Locals
+      // Whether the answer depends on the visitor: then it is private, no-store unless it sets its own Cache-Control.
+      const visitor = { only: false }
       if (options.hooks?.handle) {
         let early: void | Response
         try {
@@ -435,13 +439,14 @@ export function createHandler(
           console.error(`clarusjs: src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`)
           return jar.apply(failure('src/server.ts: handle() failed'))
         }
-        if (early instanceof Response) return jar.apply(early)
+        if (early instanceof Response) return privately(jar.apply(early), true)
       }
-      return jar.apply(await answer(request, jar.cookies, locals))
+      const response = jar.apply(await answer(request, jar.cookies, locals, visitor))
+      return privately(response, visitor.only || response.headers.has('set-cookie'))
     },
   }
 
-  async function answer(request: Request, cookies: Cookies, locals: Locals): Promise<Response> {
+  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response> {
     // An endpoint answers where no page does (pages win a shared path).
     if (endpointRoutes.length) {
       const path = new URL(request.url).pathname
@@ -451,11 +456,16 @@ export function createHandler(
         // Its folders' guards first (#457), per request like the endpoint.
         try {
           const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url) })
-          if (stop) return stop
+          if (stop) {
+            visitor.only = true
+            return stop
+          }
         } catch (err) {
           if (options.dev) throw err
           return failure((err as Error).message)
         }
+        // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
+        visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
         const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, options)
         if (response) return response
       }
@@ -514,6 +524,8 @@ export function createHandler(
       }
       const mode = found && modeFor(found.route.path, modes)
       if (!found) return notFound()
+      // A server route's page, fragment, redirect or error is rendered for this visitor.
+      if (mode === 'server') visitor.only = true
       // A prerendered dynamic route only has the pages its entries() lists, as on a static host.
       if (mode !== 'server' && found.route.keys.length && !(await listed(found.route, found.params))) return notFound()
       // Component loaders (#97) run on the server around the page's render; a client route renders in the browser.
@@ -581,7 +593,9 @@ export function createHandler(
         props = { ...props, ...loaded }
       }
       if (wantsData) {
-        return new Response(head ? null : safeJson(toBrowser(props)), { headers: { 'content-type': 'application/json; charset=utf-8' } })
+        const data = toBrowser(props)
+        checkData(`${found.route.path} data`, props, data)
+        return new Response(head ? null : safeJson(data), { headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
       // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()
@@ -617,6 +631,7 @@ export function createHandler(
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
+      checkPage(found.route.path, html)
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body>${html}</body></html>`
       try {
@@ -743,6 +758,14 @@ export function rootLinks(html: string, base: string): string {
 
 // A cookie name: an RFC 6265 token (no spaces, separators or controls).
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+
+/** `response` with Cache-Control: private, no-store when `personal` and it sets no Cache-Control of its own. */
+function privately(response: Response, personal: boolean): Response {
+  if (!personal || response.headers.has('cache-control')) return response
+  const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
+  headers.set('cache-control', 'private, no-store')
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
 
 /** The request's cookies, and `apply(response)`: the response with a Set-Cookie for each cookie set or deleted. */
 function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(response: Response): Response } {
