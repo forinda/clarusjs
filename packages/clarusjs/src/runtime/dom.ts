@@ -170,12 +170,13 @@ export function blocks(ctx: Ctx): Block[] {
 }
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
-export function insertHtml(html: string, end: Node): { first: Node | null; last: Node | null } {
+export function insertHtml(html: string, end: Node, row?: 1): { first: Node | null; last: Node | null } {
   const t = document.createElement('template')
   t.innerHTML = html
   const first = t.content.firstChild
   const last = t.content.lastChild
   end.parentNode!.insertBefore(t.content, end)
+  if (row) return { first, last } // a @for row: its [s and ]s balance, and forBlock attaches islands (#908)
   reshaped()
   // Child islands in the new HTML attach like the ones on the page (the loader registers this hook).
   const attachIslands = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
@@ -366,7 +367,9 @@ export function forBlock(
       }
 
       // With @transition, the update runs inside t.frame (clarusjs/motion measures rows before and after it).
-      const update = () => {
+      // keepSlots: a new row's owner() reuses the counts before it (#908).
+      let islands = false
+      const update = () => keepSlots(() => {
         const added: Row[] = []
         const old = new Map(rows.map((r) => [r.key, r]))
         const next = items.map((item, i) => {
@@ -377,7 +380,9 @@ export function forBlock(
             kept.index.set(i)
             return kept
           }
-          const { first: start, last: end } = insertHtml(`<!--[r-->${row.html(item, i, items)}<!--]-->`, f.end)
+          const html = row.html(item, i, items)
+          islands ||= html.includes('<cl-island')
+          const { first: start, last: end } = insertHtml(`<!--[r-->${html}<!--]-->`, f.end, 1)
           const r = wireRow({ start: start as Comment, end: end as Comment }, keys[i], item, i)
           added.push(r)
           return r
@@ -400,9 +405,10 @@ export function forBlock(
         }
         rows = next
         if (t) for (const r of added) t.in(rangeNodes(r.start, r.end))
-      }
+      })
       if (t) t.frame(f.start, f.end, update)
       else update()
+      if (islands) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(f.end.parentNode!)
 
       if (items.length && emptyRange) {
         emptyRange.dispose()
