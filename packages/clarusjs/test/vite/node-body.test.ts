@@ -18,3 +18,22 @@ test('GET and HEAD have no body', async () => {
   expect(toRequest(incoming('GET')).body).toBeNull()
   expect(toRequest(incoming('HEAD')).body).toBeNull()
 })
+
+const get = (url: string, host?: string) => Object.assign(Readable.from([]), { method: 'GET', url, headers: host === undefined ? {} : { host } }) as unknown as IncomingMessage
+
+test('a Host header is a host and port only: anything else is not part of the URL', () => {
+  expect(toRequest(get('/pub', 'site.test/admin?')).url).toBe('http://localhost/pub')
+  expect(toRequest(get('/pub', 'user@site.test')).url).toBe('http://localhost/pub')
+  expect(toRequest(get('/pub', 'site.test:8080')).url).toBe('http://site.test:8080/pub')
+  expect(toRequest(get('/pub', '[::1]:3000')).url).toBe('http://[::1]:3000/pub')
+  expect(toRequest(get('/pub')).url).toBe('http://localhost/pub')
+})
+
+test('an absolute request target keeps its path only, and // stays a path', () => {
+  expect(toRequest(get('http://elsewhere.example/x?y=1', 'site.test')).url).toBe('http://site.test/x?y=1')
+  expect(new URL(toRequest(get('//elsewhere.example/x', 'site.test')).url).host).toBe('site.test')
+})
+
+test('a trusted origin, when given, is the URL\'s origin whatever the Host header says', () => {
+  expect(toRequest(get('/api/x?a=1', 'elsewhere.example'), 'https://site.example').url).toBe('https://site.example/api/x?a=1')
+})

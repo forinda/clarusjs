@@ -248,3 +248,44 @@ test('serve(): a response setting several cookies sends every Set-Cookie header'
     await new Promise((done) => server.close(done))
   }
 }, 120_000)
+
+test('serve(): request URLs use the site\'s address (site.url, ORIGIN or the origin option), not the Host header', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/where.ts': 'export function GET({ request }) { return new Response(request.url) }',
+  })
+  await build(root, { site: { url: 'https://site.example' } })
+  const ask = (port: number) => new Promise<string>((done, fail) => get({ host: '127.0.0.1', port, path: '/api/where', headers: { host: 'elsewhere.example' } }, (res) => { let body = ''; res.on('data', (c) => (body += c)).on('end', () => done(body)) }).on('error', fail))
+  for (const [options, expected] of [[{}, 'https://site.example/api/where'], [{ origin: 'https://other.example' }, 'https://other.example/api/where']] as const) {
+    const server = await serve({ root, port: 0, host: '127.0.0.1', ...options })
+    try {
+      expect(await ask((server.address() as AddressInfo).port)).toBe(expected)
+    } finally {
+      await new Promise((done) => server.close(done))
+    }
+  }
+}, 120_000)
+
+test('serve(): no dotfiles (but .well-known) and nothing a link points to outside dist/client', async () => {
+  const outside = mkdtempSync(resolve(tmpdir(), 'clarus-outside-'))
+  writeFileSync(resolve(outside, 'secret.txt'), 'outside')
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'public/.env': 'KEY=1',
+    'public/.git/HEAD': 'ref: x',
+    'public/.well-known/security.txt': 'Contact: x',
+  })
+  await build(root, {})
+  symlinkSync(resolve(outside, 'secret.txt'), resolve(root, 'dist/client/linked.txt'))
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  const status = (path: string) => new Promise<number>((done, fail) => get(`http://127.0.0.1:${port}${path}`, (res) => { res.resume(); done(res.statusCode!) }).on('error', fail))
+  try {
+    expect(await status('/.env')).toBe(404)
+    expect(await status('/.git/HEAD')).toBe(404)
+    expect(await status('/linked.txt')).toBe(404)
+    expect(await status('/.well-known/security.txt')).toBe(200)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)
