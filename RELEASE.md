@@ -26,6 +26,9 @@ Commit the generated `.changeset/*.md` file with the change. Docs-, test- and CI
 
 So releasing is: review the "version packages" pull request, then merge it.
 
+Typecheck and tests run first, in a job with a read-only token. The job that versions and publishes holds the write
+token and npm's OIDC token, so it installs without install scripts and runs no tests.
+
 ## Trusted publishing
 
 Each published package needs a trusted-publisher rule on npm (done for `clarusjs`):
