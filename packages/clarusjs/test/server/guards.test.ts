@@ -66,3 +66,45 @@ test('a guard that throws is a located 500', async () => {
   const r = await bad.fetch(new Request('https://x.test/a'))
   expect(r.status).toBe(500)
 })
+
+// Guards fail closed: anything but a Response or nothing, or a guard that can't run per request, is an error (500).
+const page = async () => ({ render: () => '<h1>secret page</h1>' })
+const deny = async () => ({ guard: () => new Response('no', { status: 403 }) })
+const quietly = async (run: () => Promise<Response>) => {
+  const log = console.error
+  const errors: unknown[] = []
+  console.error = (...args: unknown[]) => { errors.push(args) }
+  try { return { response: await run(), errors: String(errors.flat().map((e) => (e as Error)?.message ?? e)) } } finally { console.error = log }
+}
+
+test('a page file beside a guarded folder is guarded by it: x.tscl is inside x/', async () => {
+  const site = createHandler({ '/src/pages/billing.tscl': page, '/src/pages/billing/invoices.tscl': page }, {
+    modes: { '/billing': 'server', '/billing/*': 'server' },
+    guards: { '/src/pages/billing/+guard.ts': deny },
+  })
+  expect((await site.fetch(new Request('https://x.test/billing'))).status).toBe(403)
+  expect((await site.fetch(new Request('https://x.test/billing/invoices'))).status).toBe(403)
+})
+
+test('a +guard.js guards like a +guard.ts', async () => {
+  const site = createHandler({ '/src/pages/ops/index.tscl': page }, { modes: { '/ops': 'server' }, guards: { '/src/pages/ops/+guard.js': deny } })
+  expect((await site.fetch(new Request('https://x.test/ops'))).status).toBe(403)
+})
+
+test.each([
+  ['no guard export (a default export)', async () => ({ default: () => new Response('no', { status: 403 }) })],
+  ['a guard returning false', async () => ({ guard: () => false })],
+  ['a guard returning a string', async () => ({ guard: () => 'no' })],
+])('%s is an error, not a pass', async (_, guard) => {
+  const site = createHandler({ '/src/pages/ops/index.tscl': page }, { modes: { '/ops': 'server' }, guards: { '/src/pages/ops/+guard.ts': guard as never } })
+  const { response } = await quietly(() => site.fetch(new Request('https://x.test/ops')))
+  expect(response.status).toBe(500)
+  expect(await response.text()).not.toContain('secret page')
+})
+
+test.each([['static', undefined], ['client', 'client']] as const)('a guard over a %s route (built once, served as a file) is an error naming the route', async (_, mode) => {
+  const site = createHandler({ '/src/pages/stat/index.tscl': page }, { ...(mode ? { modes: { '/stat': mode } } : {}), guards: { '/src/pages/stat/+guard.ts': async () => ({ guard: () => {} }) } })
+  const { response, errors } = await quietly(() => site.fetch(new Request('https://x.test/stat')))
+  expect(response.status).toBe(500)
+  expect(errors).toMatch(/\/stat.*'server'/)
+})

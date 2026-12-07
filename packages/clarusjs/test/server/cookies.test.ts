@@ -53,6 +53,18 @@ describe('cookies', () => {
     expect((await get(h)).status).toBe(500)
   })
 
+  test.each([
+    ['path', '/; Domain=other.test'],
+    ['path', '/a b'],
+    ['domain', 'x.test; SameSite=None'],
+    ['domain', 'x.test,y.test'],
+  ])('a %s that would add attributes (%s) is refused', async (key, value) => {
+    const h = make(({ cookies }) => { cookies.set('a', '1', { [key]: value }); return {} })
+    const r = await get(h)
+    expect(r.status).toBe(500)
+    expect(r.headers.get('set-cookie')).toBeNull()
+  })
+
   test('Set-Cookie goes on a redirect from load() too', async () => {
     const h = make(({ cookies, request }) => { cookies.set('seen', '1'); return new URL(request.url).searchParams.has('go') ? redirect('/home') : {} })
     const r = await get(h, 'https://x.test/account?go')

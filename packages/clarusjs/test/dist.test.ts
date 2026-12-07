@@ -130,10 +130,12 @@ test('the clarusjs command is built, with a shebang', () => {
 // and step focus (#722) to 225,404 / 797,796 B, past the tarball limit.
 // 240 KB tarball: main is at 235,016 B (504 B of room); scoped selectors that match the root, scoped keyframes and one
 // root element per component (#809, #810: scoped-css.ts, one-root.ts, migrate's wrap) take it to 236,012 B, 492 B past.
-test('size budget: the published package stays small (tarball 240 KB, unpacked 820 KB)', () => {
+// 840 KB unpacked: main is at 839,669 B (11 B of room) after the hardening stack (#928-#931: checks on island sources,
+// tag case, server-only modules, secrets in the output, guards); request-scoped stores take it to 840,948 B.
+test('size budget: the published package stays small (tarball 240 KB, unpacked 840 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(240 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(820 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(840 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {

@@ -184,6 +184,21 @@ vite build
 clarusjs serve          # $PORT (default 3000), $HOST (default 0.0.0.0)
 ```
 
+**Set the site's address.** A server route sees `request.url`, and its origin comes from, in order: `--origin` (or `serve({ origin })`), `$ORIGIN`, your config's [`site.url`](/guide/seo), and last the request's `Host` header. The client chooses that header, so a route that builds a URL from `request.url` (`fetch(new URL('/api/x', request.url))`) should run with one of the others set:
+
+```sh
+ORIGIN=https://example.com clarusjs serve
+```
+
+**Without an address, only known hosts are served.** With none of those set, the `Host` header is the site's address, so `clarusjs serve` answers only `localhost` (and `*.localhost`), IP addresses (a health check on `127.0.0.1` or a container's IP works), and the names in `allowedHosts`; any other host gets a `403`. Otherwise a page on another site, whose DNS name points at your server, could read it as if it were the site. The rules are Vite's [`server.allowedHosts`](https://vite.dev/config/server-options#server-allowedhosts): a leading `.` allows subdomains too, and `*` allows any host. Setting an address is simpler, and then any `Host` is served, as a proxy may send its own.
+
+```sh
+clarusjs serve --allowed-hosts example.com,.example.org
+ALLOWED_HOSTS=example.com clarusjs serve # the same, from the environment
+```
+
+**Request bodies are capped at 1 MB.** A larger declared body is answered `413` before any route reads it, and one streamed past the limit fails to read. Raise it with `BODY_LIMIT` (in bytes) for uploads: `BODY_LIMIT=10485760 clarusjs serve`. The dev server and `vite preview` use the same limit. Serverless hosts apply their own.
+
 `clarusjs serve` serves `dist/client`'s files, sends [server routes](/guide/rendering-modes) and endpoints to the built handler, and applies your [headers](#headers). Hashed assets are cached for a year, and pages are revalidated by their ETag. It needs only `dist/` and the app's dependencies at runtime. To mount the site in a server of your own, use `createListener()`:
 
 ```ts

@@ -3,7 +3,23 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-export function toRequest(req: IncomingMessage): Request {
+// A Host header is a host and port: a name, an IPv4 address or [an IPv6 one]. Anything else (a path, a query, userinfo)
+// would change the URL the handler sees, so it isn't used.
+const HOST = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i
+
+/** The most a request body may hold: $BODY_LIMIT bytes, else 1 MB. */
+const bodyLimit = () => Number(process.env.BODY_LIMIT) || 1024 * 1024
+
+/** Whether a request declares a body over the limit (answer it 413 without reading it). */
+export const bodyTooLarge = (req: IncomingMessage, limit = bodyLimit()): boolean => Number(req.headers['content-length']) > limit
+
+/**
+ * The fetch Request for a Node request. `origin` (the site's public address) is trusted over the Host header, which
+ * the client chooses: a URL built from the request (fetch(new URL(path, request.url))) then stays on the site.
+ * With `res`, `request.signal` aborts when the client goes away before the answer is sent, so work it started (a model
+ * call, a long query) can stop.
+ */
+export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLimit(), res?: ServerResponse): Request {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers)) {
     if (Array.isArray(value)) value.forEach((v) => headers.append(key, v))
@@ -11,8 +27,22 @@ export function toRequest(req: IncomingMessage): Request {
   }
   const method = req.method ?? 'GET'
   // A body (POST, PUT, …) is streamed through; GET and HEAD have none.
-  const body = method === 'GET' || method === 'HEAD' ? undefined : (Readable.toWeb(req) as ReadableStream)
-  return new Request(`http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`, { method, headers, body, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
+  // Counted as it comes: past the limit (a missing or false Content-Length) reading it fails, so memory stays bounded.
+  let size = 0
+  const body = method === 'GET' || method === 'HEAD' ? undefined : (Readable.toWeb(req) as ReadableStream<Uint8Array>).pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, out) {
+      if ((size += chunk.byteLength) > limit) out.error(new RangeError(`request body over ${limit} bytes`))
+      else out.enqueue(chunk)
+    },
+  }))
+  const host = req.headers.host
+  const base = origin ? new URL(origin).origin : `http://${host && HOST.test(host) ? host : 'localhost'}`
+  // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
+  let path = req.url ?? '/'
+  if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }
+  const gone = new AbortController()
+  res?.once('close', () => { if (!res.writableFinished) gone.abort() })
+  return new Request(base + path, { method, headers, body, signal: gone.signal, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
 }
 
 /**

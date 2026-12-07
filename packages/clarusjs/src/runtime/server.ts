@@ -24,6 +24,17 @@ export function island(name: string, src: string, props: Record<string, unknown>
   return `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(toBrowser(props))}"${s}${a}${d}${k}>${html}</cl-island>`
 }
 
+const DEPTH = 256
+/**
+ * A component's depth in the render, from its parent's (`opts.d`). Past the limit, an error naming the component: data
+ * nested that deep, or containing itself, would otherwise overflow the stack (or make a page of many megabytes). @internal
+ */
+export function depth(opts: { d?: number } | undefined, name: string): number {
+  const d = (opts?.d ?? 0) + 1
+  if (d > DEPTH) throw new Error(`[clarusjs] <${name}> is rendered ${DEPTH} components deep: data nested this deep, or containing itself (a node that is its own child), can't render. Cap the depth you show, or flatten the tree (https://clarusjs.com/guide/lists)`)
+  return d
+}
+
 /**
  * The parts of a template level that calls components or places slots (#430): joined into a string, or into a
  * promise of one when a part is a promise (a component that awaits in its <script server>). @internal
