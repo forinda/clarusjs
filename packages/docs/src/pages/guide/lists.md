@@ -70,3 +70,7 @@ Indexing an outer loop's list with the inner `$index`, as in `sections[$index]` 
 ```
 
 Inside an interactive component, rows with the same key keep their elements when the list changes; new rows are rendered and removed rows are cleaned up. The to-do list on the [home page](/) is built this way.
+
+### Trees: a component that renders itself
+
+A reply thread or a folder tree is often a component that renders itself for each child. Rendering stops 256 components deep with an error naming the component, which also catches data that contains itself (a node that is its own child). When the tree comes from users, cap how deep you show it (a "continue this thread" link past a few levels), or flatten it into one list of `{ node, depth }` rows and indent by `depth`: a flat list renders and updates in time proportional to its length, however deep the tree.
