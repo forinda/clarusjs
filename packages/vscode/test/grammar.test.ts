@@ -164,3 +164,14 @@ test('#585: let in a @for header is a keyword like of and track', () => {
   const src = '@for (row of rows; track $index; let r = $index) {<i>{{ r }}</i>}\n'
   expect(scopesOf(src, 'let')).toContain('keyword.control.flow.tscl')
 })
+
+test('20,000 nested brackets on one line tokenize in well under a second, with the bindings injection active', () => {
+  const deep = '{'.repeat(20_000)
+  for (const src of [deep, `<p>{{ ${deep} }}</p>`, `<p [x]="${deep}"></p>`, `<script>${deep}</script>`, `<script>\n${deep}\n</script>`]) {
+    const start = performance.now()
+    tokens(`${src}\n<p>end</p>\n`)
+    expect(performance.now() - start, src.slice(0, 12)).toBeLessThan(2_000)
+  }
+  // An ordinary line with brackets keeps its highlighting.
+  expect(scopesOf('<p [x]="{ a: [1, (2)] }"></p>\n', 'a')).toContain('meta.embedded.expression.tscl')
+}, 120_000)

@@ -45,3 +45,7 @@ test('in an island, a style property updates when state changes', async () => {
   button.click()
   expect(button.getAttribute('style') ?? '').toBe('')
 })
+
+// ponytail: styleValue's checks run on the server only (test/runtime/style-values.test.ts); a browser build drops them
+// to stay within the size budgets. An island's update writes such a value as it is.
+test.todo('in an island, a style property set to a value with ; or braces is dropped')

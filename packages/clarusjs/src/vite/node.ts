@@ -16,8 +16,10 @@ export const bodyTooLarge = (req: IncomingMessage, limit = bodyLimit()): boolean
 /**
  * The fetch Request for a Node request. `origin` (the site's public address) is trusted over the Host header, which
  * the client chooses: a URL built from the request (fetch(new URL(path, request.url))) then stays on the site.
+ * With `res`, `request.signal` aborts when the client goes away before the answer is sent, so work it started (a model
+ * call, a long query) can stop.
  */
-export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLimit()): Request {
+export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLimit(), res?: ServerResponse): Request {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers)) {
     if (Array.isArray(value)) value.forEach((v) => headers.append(key, v))
@@ -38,7 +40,9 @@ export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLim
   // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
   let path = req.url ?? '/'
   if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }
-  return new Request(base + path, { method, headers, body, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
+  const gone = new AbortController()
+  res?.once('close', () => { if (!res.writableFinished) gone.abort() })
+  return new Request(base + path, { method, headers, body, signal: gone.signal, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
 }
 
 /**

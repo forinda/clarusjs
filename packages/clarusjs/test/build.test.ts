@@ -166,10 +166,13 @@ test('size budget: all the JavaScript the fixture site ships stays within 7.25 K
   expect(total, `${total} B gzip`).toBeLessThanOrEqual(7.25 * KB)
 })
 
+// 7,712 B (7.5 KB + 32, was 7.5 KB): runtime hardening (a `__proto__` key in a decoded payload never sets the
+// prototype; a throwing effect or cleanup no longer stops a signal's other subscribers) costs 22 B in the browser,
+// and under a base the site was at 7,677 B of 7,680. The budget at '/' still holds (7,385 B of 7,424).
 // #659: under a base, an island that renders children also carries baseUrl() and baseAttrs() (the base on URL
 // attributes, each srcset candidate too): 314 B gzip, 7,506 B against 7,192 at '/'. Its own budget, 7.5 KB, rather than
 // raising the one at '/', which most sites are; docs/decisions.md has the smaller srcset parser that was set aside.
-test('size budget: the fixture site under a base (/docs/) stays within 7.5 KB gzip', async () => {
+test('size budget: the fixture site under a base (/docs/) stays within 7,712 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -180,7 +183,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 7.5 KB gz
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.5 * KB)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.5 * KB + 32)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {

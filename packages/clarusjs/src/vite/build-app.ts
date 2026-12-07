@@ -15,7 +15,7 @@ import { checkLinks } from './links.ts'
 import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
 import { checkHeaders, writeHeaders } from './headers.ts'
-import { baseClashes, publicFiles } from './base-clash.ts'
+import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
 import { routeParts, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
@@ -103,6 +103,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     if (options.headers !== false) writeHeaders(out, options.headers ?? {}, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.
+    checkPublicGuards(builder.config.root, builder.config.publicDir)
     for (const clash of baseClashes(builder.config.base, [...pageRoutes, ...server.map((x) => x.route)], publicFiles(builder.config.publicDir), Object.keys(options.redirects ?? {}))) {
       builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
     }

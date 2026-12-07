@@ -26,6 +26,9 @@
   let tab = state('preview')
   let output = state({ server: '', client: '', html: '' })
   let split = state(50) // the editor's share of the width, in %
+  // Code from a share link is shown but not run until the visitor runs it (or edits it, making it their own): a link
+  // alone never runs someone else's code in this page.
+  let held = state(false)
   const code = derived(() =>
     tab === 'server'
       ? output.server
@@ -36,6 +39,7 @@
 
   // Set in the browser below.
   let setSource = (_source) => {}
+  let runHeld = () => {}
   let currentSource = () => ''
   let loaded = '' // the source last loaded (an example, a shared link): replacing anything else asks first
 
@@ -167,14 +171,17 @@
     }
 
     setSource = (source) => {
+      held = false
       area.value = source
       paint()
       run()
     }
     currentSource = () => area.value
+    runHeld = () => setSource(area.value)
 
     area.addEventListener('input', () => {
       typed = true
+      held = false
       paint()
       clearTimeout(timer)
       timer = setTimeout(run, 250)
@@ -208,8 +215,12 @@
       setSource(area.value)
     }
     decode(location.hash.slice(1)).then((shared) => {
-      if (!typed) {
-        loaded = shared ?? starters[0].source
+      if (!typed && shared !== undefined) {
+        loaded = area.value = shared
+        paint()
+        held = true
+      } else if (!typed) {
+        loaded = starters[0].source
         setSource(loaded)
       }
       area.closest('.repl')?.setAttribute('data-ready', '')
@@ -292,6 +303,12 @@
         aria-labelledby="repl-tab-preview"
         [hidden]="tab !== 'preview'"
       >
+        @if (held) {
+          <div class="repl-held">
+            <p>This is shared code. Read it, then run it.</p>
+            <button type="button" class="repl-button" aria-label="Run the shared code" (click)="runHeld()">Run</button>
+          </div>
+        }
         <div id="repl-preview" class="repl-preview"></div>
       </div>
       <div
