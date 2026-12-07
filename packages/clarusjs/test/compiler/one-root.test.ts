@@ -87,4 +87,8 @@ test('#809 review: the <fragment> fix ends at its own closing tag; a comment or 
   // A </fragment> in a comment isn't the fragment's closing tag: the parser's is.
   expect(fix('<fragment>{{-- </fragment> --}}<p>x</p></fragment>\n')).toBe('<div>{{-- </fragment> --}}<p>x</p></div>\n')
   expect(fix('<fragment><!-- </fragment> --><p>x</p></fragment>\n')).toBe('<div><!-- </fragment> --><p>x</p></div>\n')
+  // A self-closing root <fragment /> (it renders nothing): reported, with no fix (it used to become <div /><fragment />).
+  expect(findings('<fragment />\n')).toHaveLength(1)
+  expect(findings('<fragment />\n')[0]!.fix).toBeUndefined()
+  expect(fix('<fragment />\n')).toBe('<fragment />\n')
 })

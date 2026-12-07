@@ -231,7 +231,8 @@ export const lintRules: LintRuleDef[] = [
       const fix = fragment
         // Through the fragment's own closing tag, as the parser found it (not a </fragment> in a comment): what follows
         // (a comment, a declaration) stays as it is.
-        ? { start: first!.start, end: first!.end!, text: source.slice(first!.start, first!.end).replace(/^<fragment/, '<div').replace(/<\/fragment\s*>$/, '</div>') }
+        // A self-closing one (<fragment />, no closing tag) renders nothing: no fix.
+        ? first!.end === undefined ? undefined : { start: first!.start, end: first!.end, text: source.slice(first!.start, first!.end).replace(/^<fragment/, '<div').replace(/<\/fragment\s*>$/, '</div>') }
         : { start: first!.start, end, text: `${moved}<div>${nl}${kept}${close}</div>` }
       report(at, ONE_ROOT, fix)
     },
