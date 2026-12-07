@@ -168,7 +168,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
         if (bodyTooLarge(req)) return void res.writeHead(413).end()
-        const response = await app.fetch(toRequest(req, origin))
+        const response = await app.fetch(toRequest(req, origin, undefined, res))
         withRules(res, pathname)
         return await sendResponse(res, response)
       } catch (err) {

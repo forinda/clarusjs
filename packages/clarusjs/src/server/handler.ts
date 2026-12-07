@@ -1,6 +1,8 @@
 import { modeFor, type ModeTable } from './modes.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { toBrowser } from '../runtime/server.ts'
+import { checkData, checkPage } from './data-check.ts'
+import './data-check.ts'
 import { completeHead, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
@@ -591,7 +593,9 @@ export function createHandler(
         props = { ...props, ...loaded }
       }
       if (wantsData) {
-        return new Response(head ? null : safeJson(toBrowser(props)), { headers: { 'content-type': 'application/json; charset=utf-8' } })
+        const data = toBrowser(props)
+        checkData(`${found.route.path} data`, props, data)
+        return new Response(head ? null : safeJson(data), { headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
       // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()
@@ -627,6 +631,7 @@ export function createHandler(
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
+      checkPage(found.route.path, html)
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body>${html}</body></html>`
       try {
