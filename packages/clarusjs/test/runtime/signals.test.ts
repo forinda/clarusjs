@@ -120,3 +120,33 @@ test('#720: an effect that returns nothing (or a non-function) is as before', ()
   stop()
   expect(seen).toEqual([1, 2])
 })
+
+// One effect's cleanup throwing must not stop the signal's other subscribers, nor the effect itself afterwards.
+test('a cleanup that throws: every subscriber still runs, the error is rethrown, and the effect keeps working', () => {
+  const s = state(0)
+  const first: number[] = []
+  const second: number[] = []
+  let fail = true
+  effect(() => {
+    first.push(s.get())
+    return () => { if (fail) { fail = false; throw new Error('cleanup') } }
+  })
+  effect(() => { second.push(s.get()) })
+  expect(() => s.set(1)).toThrow('cleanup')
+  expect(first).toEqual([0, 1])
+  expect(second).toEqual([0, 1])
+  s.set(2)
+  s.set(3)
+  expect(first).toEqual([0, 1, 2, 3])
+  expect(second).toEqual([0, 1, 2, 3])
+})
+
+test('an effect that throws does not stop the signal\'s other subscribers', () => {
+  const s = state(0)
+  const seen: number[] = []
+  effect(() => { if (s.get() === 1) throw new Error('run') })
+  effect(() => { seen.push(s.get()) })
+  expect(() => s.set(1)).toThrow('run')
+  s.set(2)
+  expect(seen).toEqual([0, 1, 2])
+})

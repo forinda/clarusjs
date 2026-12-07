@@ -3,7 +3,10 @@ import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { escape } from '../runtime/html.ts'
 
-/** clarusjs/server or /node, src/server/**, or *.server.ts. */
+/**
+ * clarusjs/server or /node, src/server/** and src/server.ts, *.server.ts, guards (+guard.ts) and loaders (*.load.ts).
+ * ponytail: endpoints (other .ts under src/pages) aren't listed, as an island may import a helper kept there.
+ */
 export function serverOnly(id: string, root: string): string | undefined {
   const file = id.replace(/\?.*$/, '').replace(/\\/g, '/')
   if (/^clarusjs\/(server|node)(\/|$)/.test(file)) return file
@@ -11,7 +14,7 @@ export function serverOnly(id: string, root: string): string | undefined {
   // their real paths then.
   let rel = relative(root, file).replace(/\\/g, '/')
   if (rel.startsWith('..')) rel = relative(real(root), real(file)).replace(/\\/g, '/')
-  if (!rel.startsWith('..') && (rel.startsWith('src/server/') || /\.server\.[cm]?[jt]s$/.test(rel))) return rel
+  if (!rel.startsWith('..') && (rel.startsWith('src/server/') || /(\.server|\.load|\/\+guard|^src\/server)\.[cm]?[jt]s$/.test(rel))) return rel
   return undefined
 }
 

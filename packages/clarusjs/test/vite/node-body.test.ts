@@ -54,3 +54,27 @@ test('a body streamed past the limit fails to read instead of filling memory', a
   await expect(toRequest(post(chunks), undefined, 10).arrayBuffer()).rejects.toThrow()
   expect((await toRequest(post(chunks), undefined, 20).arrayBuffer()).byteLength).toBe(20)
 })
+
+test('request.signal aborts when the client goes away before the answer, and not after a full answer', async () => {
+  const { createServer, request: send } = await import('node:http')
+  const seen: string[] = []
+  const server = createServer((req, res) => {
+    const request = toRequest(req, undefined, undefined, res)
+    request.signal.addEventListener('abort', () => seen.push(req.url!))
+    if (req.url === '/slow') return // never answers: the client gives up
+    res.end('ok')
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as import('node:net').AddressInfo
+  try {
+    await new Promise<void>((done) => send({ port, host: '127.0.0.1', path: '/fast' }, (res) => res.resume().on('end', done)).end())
+    const slow = send({ port, host: '127.0.0.1', path: '/slow' }).on('error', () => {})
+    slow.end()
+    await new Promise((done) => setTimeout(done, 100))
+    slow.destroy()
+    await expect.poll(() => seen).toEqual(['/slow'])
+  } finally {
+    server.closeAllConnections()
+    await new Promise((done) => server.close(done))
+  }
+})
