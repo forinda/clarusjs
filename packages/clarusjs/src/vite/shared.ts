@@ -1,7 +1,8 @@
 // Paths, names and small helpers the plugin's modules share: where its runtime files are, the dev URL of a component,
 // entry and output names, scope ids.
-import { realpathSync } from 'node:fs'
-import { isAbsolute, relative, sep } from 'node:path'
+import { createHash } from 'node:crypto'
+import { readFileSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { scopeId } from '../compiler/index.ts'
@@ -47,18 +48,31 @@ export const CLIENT_OUT = 'dist/client'
 // Placeholder for a nested island's chunk URL in the client build, replaced once the bundle's file names are known.
 export const CHUNK_TOKEN = '__CLARUS_CHUNK__'
 export const SERVER_OUT = 'dist/server'
-// Outside the app (a workspace package): each leading ../ becomes _/, so chunk names stay inside dist/.
 /**
  * A client entry's name, from its path: `src/components/counter.tscl` → `src/components/counter`. A file from an
  * installed package is named from the package (`_pkg/acme-theme/src/counter`), not from pnpm's `node_modules/.pnpm/…`:
  * a folder starting with a dot is hidden, and GitHub Pages' upload skips hidden folders, so a theme's stylesheet and
  * islands went missing. Any other dot folder becomes `_…` too. Two files that end up with one name stop the build (add()).
+ * A file outside the root (a workspace: or link: package) is named after its package (`_/acme-theme/src/counter`), or
+ * by a hash of its folder without one, never by the folders between the root and it: built URLs would show them.
  */
 export const sourceName = (root: string, file: string) => {
   let path = relative(root, file).split(sep).join('/')
   const pkg = path.lastIndexOf('node_modules/')
   if (pkg !== -1) path = '_pkg/' + path.slice(pkg + 'node_modules/'.length)
-  return path.replace(/^(\.\.\/)+/, (ups) => '_/'.repeat(ups.length / 3)).replace(/(^|\/)\./g, '$1_')
+  else if (path.startsWith('../') || isAbsolute(path)) path = '_/' + outsideName(file)
+  return path.replace(/(^|\/)\./g, '$1_')
+}
+
+// The nearest package.json's name plus the path inside that package; without one, a hash of the folder plus the file's name.
+function outsideName(file: string): string {
+  for (let dir = dirname(file); dir !== dirname(dir); dir = dirname(dir)) {
+    let name: unknown
+    try { name = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name } catch { continue }
+    if (typeof name === 'string' && /^(@[\w.-]+\/)?[\w.-]+$/.test(name)) return name + '/' + relative(dir, file).split(sep).join('/')
+    break
+  }
+  return createHash('sha256').update(dirname(file)).digest('hex').slice(0, 8) + '/' + basename(file)
 }
 export const entryName = (root: string, file: string) => sourceName(root, file).replace(/\.[^./]+$/, '')
 
