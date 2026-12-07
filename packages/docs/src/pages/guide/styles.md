@@ -79,7 +79,7 @@ A `<style>` without `scoped` is plain CSS for the whole page, such as custom pro
 ```
 
 ::: warning
-A plain `<style>` used to be scoped. It is global now, and the compiler warns about one, with its place. Add `scoped` to keep it scoped to its component, or `global` to keep it global without the warning.
+A plain `<style>` is global, like `<style global>`. It used to be scoped: add `scoped` to keep one scoped to its component.
 :::
 
 ## Animations

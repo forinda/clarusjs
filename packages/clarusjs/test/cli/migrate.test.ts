@@ -21,7 +21,7 @@ test('a static component: inputs with docs and defaults become props(), reads be
 })
 
 test('shadowing: a loop item, a slot parameter and a function parameter named like an input stay as they are', async () => {
-  const src = "@input item: string\n@input list: string[]\n<script>\n  const f = (item) => item + '!'\n  const g = () => f(item)\n  let n = state(0)\n</script>\n<p>{{ g() }}</p>\n@for (item of list; track item) { <i>{{ item }}</i> }\n"
+  const src = "@input item: string\n@input list: string[]\n<script>\n  const f = (item) => item + '!'\n  const g = () => f(item)\n  let n = state(0)\n</script>\n<div>\n<p>{{ g() }}</p>\n@for (item of list; track item) { <i>{{ item }}</i> }\n</div>\n"
   const code = await same(src, { item: 'x', list: ['a', 'b'] })
   expect(code).toContain("const f = (item) => item + '!'")
   expect(code).toContain('const g = () => f(props.item)')
@@ -106,4 +106,26 @@ test('review (#749): a type with */ stays TypeScript; an existing Props typedef 
   const clash = migrate(`@input user: string\n<script>\n  /** @typedef {{ x: number }} Props */\n  /** @type {Props} */\n  const point = { x: 1 }\n</script>\n<p>{{ user }} {{ point.x }}</p>\n`, 'b.tscl')
   expect(parse(clash.code, 'b.tscl').inputs.map((i) => [i.name, i.type])).toEqual([['user', 'string']])
   expect(clash.code).toMatch(/@typedef \{object\} (?!Props\b)\w+/)
+})
+
+// #810: several root elements are wrapped in a <div> (a root <fragment> becomes one), and the notes say so.
+test('several roots: wrapped in a <div>, with a note; a root <fragment> becomes a <div>', () => {
+  expect(migrate('<h2>a</h2>\n<p>b</p>\n', 'src/components/x.tscl')).toEqual({ code: '<div>\n<h2>a</h2>\n<p>b</p>\n</div>\n', notes: ['src/components/x.tscl: wrapped several root elements in a <div>: check the layout'] })
+  expect(migrate('<fragment>\n  <h2>a</h2>\n</fragment>\n', 'src/components/x.tscl').code).toBe('<div>\n  <h2>a</h2>\n</div>\n')
+})
+
+test('several roots and directives: both migrated; a <script> between the roots stays outside the <div>', () => {
+  const { code } = migrate('@input a: string = "A"\n<h2>{{ a }}</h2>\n<script>\n  let n = state(0)\n</script>\n<p>{{ n }}</p>\n', 'src/components/x.tscl')
+  expect(code).not.toMatch(/^@input/m)
+  expect(code).toMatch(/<\/script>\n<div>\n<h2>\{\{ props\.a \}\}<\/h2>\n<p>\{\{ n \}\}<\/p>\n<\/div>\n$/)
+})
+
+test('pages and one root: left as they are', () => {
+  expect(migrate('<h2>a</h2>\n<p>b</p>\n', 'src/pages/x.tscl')).toEqual({ code: '<h2>a</h2>\n<p>b</p>\n', notes: [] })
+  expect(migrate('<div><h2>a</h2></div>\n', 'src/components/x.tscl')).toEqual({ code: '<div><h2>a</h2></div>\n', notes: [] })
+})
+
+test('#810 review: wrapping roots with :scope in a <style scoped> says :scope is now the <div>', () => {
+  const { notes } = migrate('<h1 class="t">a</h1>\n<p>b</p>\n<style scoped>\n  :scope.t { color: red }\n</style>\n', 'src/components/x.tscl')
+  expect(notes).toContain('src/components/x.tscl: its <style scoped> uses :scope, now the new <div>: write :scope.x as .x')
 })

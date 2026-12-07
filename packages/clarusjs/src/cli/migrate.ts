@@ -3,7 +3,8 @@
 // rewritten to props.name. Directives keep working; this is the form the docs recommend. Strings in, strings out.
 import { parse as acornParse, parseExpressionAt } from 'acorn'
 import { parse, type TemplateNode } from '../compiler/parse.ts'
-import { compile } from '../compiler/index.ts'
+import { applyFixes, compile } from '../compiler/index.ts'
+import { lint } from '../compiler/lint.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
 type Edit = { start: number; end: number; text: string }
@@ -135,10 +136,20 @@ const indentDoc = (doc: string, indent: string) => doc.split('\n').map((l, i) =>
 const lineEnd = (source: string, at: number) => { const n = source.indexOf('\n', at); return n === -1 ? source.length : n + 1 }
 
 /**
- * `source` in the script form, or unchanged when there's nothing to move. `notes` says what it left (an @context,
+ * `source` in the script form with one root element, or unchanged when there's nothing to change. `notes` says what it left (an @context,
  * which reads by name) and what may need a hand (a script that became TypeScript may need parameter types).
  */
 export function migrate(source: string, file: string): { code: string; notes: string[] } {
+  const out = scriptForm(source, file)
+  // #810: several root elements in a <div>, by the one-root lint rule's fix
+  const roots = lint(out.code, file).filter((m) => m.rule === 'one-root' && m.fix)
+  if (!roots.length) return out
+  const notes = [...out.notes, `${file}: wrapped several root elements in a <div>: check the layout`]
+  if (parse(out.code, file).styles.some((st) => st.mode === 'scoped' && st.css.includes(':scope'))) notes.push(`${file}: its <style scoped> uses :scope, now the new <div>: write :scope.x as .x`)
+  return { code: applyFixes(out.code, roots), notes }
+}
+
+function scriptForm(source: string, file: string): { code: string; notes: string[] } {
   const parsed = parse(source, file)
   const notes: string[] = []
   const inputs = parsed.inputs.filter((i) => !i.model)

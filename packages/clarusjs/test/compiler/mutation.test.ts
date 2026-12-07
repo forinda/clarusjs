@@ -27,8 +27,8 @@ test('a property written, incremented or deleted, at any depth', () => {
 })
 
 test('in a template event handler too (only [(value)] is copy-on-write)', () => {
-  const found = warnings('', '<button type="button" (click)="items.push(1)">Add</button>\n<input [(value)]="form.a" />\n<p>{{ items.length }}</p>')
-  expect(found).toEqual(["a.tscl:7:32 items.push() changes items in place, so the page won't update: assign a new value instead (items = [...items, …])"])
+  const found = warnings('', '<div>\n<button type="button" (click)="items.push(1)">Add</button>\n<input [(value)]="form.a" />\n<p>{{ items.length }}</p>\n</div>')
+  expect(found).toEqual(["a.tscl:8:32 items.push() changes items in place, so the page won't update: assign a new value instead (items = [...items, …])"])
 })
 
 test('no warning for new values, copies, locals, shadowing names, or non-mutating calls', () => {
