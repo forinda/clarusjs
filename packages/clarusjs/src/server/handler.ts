@@ -18,6 +18,28 @@ const loadedStore = new AsyncLocalStorage<Map<string, object>>()
 ;(globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore = loadedStore
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
+/**
+ * Each request's store values (SEC: stores are module-level, so one process serves them to every visitor). Inside a
+ * request a store reads and writes its own copy; outside one (module set-up, a timer), the one shared value.
+ * runtime/signals.ts reads this through `__clScope`, so the browser runtime carries no Node API.
+ */
+const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unknown>> }).__clStores ??= new AsyncLocalStorage())
+// The shared value is read-only inside a request: changing it in place (cart.get().push()) would change it for everyone.
+// ponytail: plain objects and arrays only; a Map or class instance kept in a store can still be changed in place.
+const freeze = (v: unknown): unknown => {
+  if (v && typeof v === 'object' && !Object.isFrozen(v) && (Array.isArray(v) || [Object.prototype, null].includes(Object.getPrototypeOf(v)))) {
+    Object.freeze(v)
+    for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k])
+  }
+  return v
+}
+;(globalThis as { __clScope?: object }).__clScope ??= {
+  get: (s: object, shared: unknown) => { const own = stores.getStore(); return !own ? shared : own.has(s) ? own.get(s) : freeze(shared) },
+  set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
+}
+/** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */
+const detached = <M>(loaders: Record<string, () => Promise<M>> | undefined) =>
+  loaders && Object.fromEntries(Object.entries(loaders).map(([k, load]) => [k, () => stores.exit(load)]))
 type Params = Record<string, string>
 /**
  * `[page].load.ts`: data for a route, server only. entries() lists a dynamic route's pages to prerender; load()
@@ -218,6 +240,8 @@ export function createHandler(
     endpoints?: Record<string, () => Promise<EndpointModule>>
   } = {},
 ): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+  pages = detached(pages)!
+  options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id].
   const routes: Route[] = Object.entries(pages)
     .filter(([file]) => isPageFile(file))
@@ -588,7 +612,7 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request) => viewBase.run(base, () => respond(request))
+  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map(), () => respond(request)))
   return handler
 }
 
