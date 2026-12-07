@@ -12,7 +12,7 @@ export { parse } from './parse.ts'
 export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type ComponentNames, type Library } from './components.ts'
 import { foldClass } from './class-style.ts'
 import { scopeCss } from './scoped-css.ts'
-import { ONE_ROOT, oneRoot } from './one-root.ts'
+import { ONE_ROOT, oneRoot, roots } from './one-root.ts'
 export { checkIcons, type IconResolver } from './icon.ts'
 import type { IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
@@ -232,16 +232,17 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
 function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
-  const meaningfulOf = (nodes: typeof parsed.nodes) => nodes.filter((n) => !(n.type === 'text' && !n.value.replace(/<!--[\s\S]*?-->/g, '').trim()) && !(n.type === 'element' && UNMARKED.has(n.tag)))
+  // The root oneRoot accepts (#810): past what renders no box; an @if chain, with or without @else
+  const meaningfulOf = (nodes: typeof parsed.nodes) => roots(nodes).filter((n) => !(n.type === 'element' && UNMARKED.has(n.tag)))
   const meaningful = meaningfulOf(parsed.nodes)
   if (meaningful.length !== 1) return
   const top = meaningful[0]!
-  // @if … @else, one element per branch: each is the root (not in an island: its browser render lacks them).
+  // An @if chain, one element per branch: each is the root (not in an island: its browser render lacks them).
   if (top.type === 'if') {
-    const roots = top.branches.map((b) => meaningfulOf(b.children))
+    const branches = top.branches.map((b) => meaningfulOf(b.children))
     // An island, not any script: a script that only declares (props(), imports, types) ships nothing (#720).
-    if (island || top.branches.at(-1)!.cond !== null || roots.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
-    for (const [r] of roots) fallOnto(parsed, r as El, island)
+    if (island || branches.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
+    for (const [r] of branches) fallOnto(parsed, r as El, island)
     return
   }
   if (top.type === 'element') fallOnto(parsed, top, island)

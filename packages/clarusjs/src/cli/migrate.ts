@@ -144,7 +144,9 @@ export function migrate(source: string, file: string): { code: string; notes: st
   // #810: several root elements in a <div>, by the one-root lint rule's fix
   const roots = lint(out.code, file).filter((m) => m.rule === 'one-root' && m.fix)
   if (!roots.length) return out
-  return { code: applyFixes(out.code, roots), notes: [...out.notes, `${file}: wrapped several root elements in a <div>: check the layout`] }
+  const notes = [...out.notes, `${file}: wrapped several root elements in a <div>: check the layout`]
+  if (parse(out.code, file).styles.some((st) => st.mode === 'scoped' && st.css.includes(':scope'))) notes.push(`${file}: its <style scoped> uses :scope, now the new <div>: write :scope.x as .x`)
+  return { code: applyFixes(out.code, roots), notes }
 }
 
 function scriptForm(source: string, file: string): { code: string; notes: string[] } {

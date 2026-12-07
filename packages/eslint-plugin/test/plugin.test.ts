@@ -52,7 +52,7 @@ test('the template rules of clarusjs check, through clarusjs/template', () => {
   const messages = run('<img src="/a.png" />\n<p>\n  <button></button>\n</p>\n', {})
   expect(messages.map((m) => `${m.line}:${m.column} ${m.ruleId} ${m.severity} ${m.message}`)).toEqual([
     '1:1 clarusjs/template 1 <img> without alt: describe the image, or use alt="" when it is decoration (img-alt)',
-    '2:1 clarusjs/template 1 a component has one root element: wrap these in one (clarusjs migrate does it). This is an error from the next minor version (one-root)',
+    '2:1 clarusjs/template 1 a component has one root element: wrap these in one (clarusjs migrate does it); an error from the next minor version (one-root)',
     '3:3 clarusjs/template 1 <button> has no accessible name: give it text, aria-label or title (accessible-name)',
   ])
   // Levels as the rule's option; an ignore comment works as in check.

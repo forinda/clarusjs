@@ -1,1 +1,1 @@
-6:1 one-root a component has one root element: wrap these in one (clarusjs migrate does it). This is an error from the next minor version
+6:1 one-root a component has one root element: wrap these in one (clarusjs migrate does it); an error from the next minor version

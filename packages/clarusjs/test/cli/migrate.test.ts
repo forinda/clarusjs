@@ -124,3 +124,8 @@ test('pages and one root: left as they are', () => {
   expect(migrate('<h2>a</h2>\n<p>b</p>\n', 'src/pages/x.tscl')).toEqual({ code: '<h2>a</h2>\n<p>b</p>\n', notes: [] })
   expect(migrate('<div><h2>a</h2></div>\n', 'src/components/x.tscl')).toEqual({ code: '<div><h2>a</h2></div>\n', notes: [] })
 })
+
+test('#810 review: wrapping roots with :scope in a <style scoped> says :scope is now the <div>', () => {
+  const { notes } = migrate('<h1 class="t">a</h1>\n<p>b</p>\n<style scoped>\n  :scope.t { color: red }\n</style>\n', 'src/components/x.tscl')
+  expect(notes).toContain('src/components/x.tscl: its <style scoped> uses :scope, now the new <div>: write :scope.x as .x')
+})

@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { applyFixes, compile } from '../../src/compiler/index.ts'
 import { lint } from '../../src/compiler/lint.ts'
 
-const MSG = 'a component has one root element: wrap these in one (clarusjs migrate does it). This is an error from the next minor version'
+const MSG = 'a component has one root element: wrap these in one (clarusjs migrate does it); an error from the next minor version'
 const warn = (src: string, file = 'src/components/x.tscl') => compile(src, { file, target: 'server', clientUrl: '/x.js' }).warnings.map((w) => w.message)
 
 test('one root: one element, one child component, or an @if … @else of one element each', () => {
