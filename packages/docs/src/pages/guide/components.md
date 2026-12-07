@@ -80,7 +80,7 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 
 ### One root element {since=0.25.0}
 
-A component renders one root element, with everything else inside it. What a parent passes (`class`, attributes, events) lands there, and in its [`<style scoped>`](/guide/styles), `:scope` is that element.
+A component renders one root element, with everything else inside it. What a parent passes (`class`, attributes, events) lands there, and in its [`<style scoped>`](/guide/styles), `:scope` is that element (when the root is another component, its own scoped styles apply there instead: see [Styles](/guide/styles)).
 
 The root is one element (a component there counts), or an `@if` chain whose branches each hold one element. These don't count: whitespace, comments, `<script>`, `<style>`, `<cl-head>`, and what renders no box: head tags (`<meta>`, `<title>`, `<link>`), `<input type="hidden">` and an element written with `hidden`. Pages, layouts and whole `<html>` documents are exempt.
 

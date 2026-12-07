@@ -114,6 +114,10 @@ test('several roots: wrapped in a <div>, with a note; a root <fragment> becomes 
   expect(migrate('<fragment>\n  <h2>a</h2>\n</fragment>\n', 'src/components/x.tscl').code).toBe('<div>\n  <h2>a</h2>\n</div>\n')
   // #809 review: a comment after the <fragment> stays after its (renamed) closing tag.
   expect(migrate('<fragment>\n  <h2>a</h2>\n</fragment>\n{{-- note --}}\n', 'src/components/x.tscl').code).toBe('<div>\n  <h2>a</h2>\n</div>\n{{-- note --}}\n')
+  // …and a declaration after it (migrated to the script form, the <div> intact), with </fragment > closing it.
+  const declared = migrate('<fragment><p>{{ a }}</p></fragment >\n@input a: string\n', 'src/components/x.tscl').code
+  expect(declared).toMatch(/^<div><p>\{\{ props\.a \}\}<\/p><\/div>/m)
+  expect(declared).not.toContain('fragment')
 })
 
 test('several roots and directives: both migrated; a <script> between the roots stays outside the <div>', () => {

@@ -83,4 +83,5 @@ test('#809 review: a root <fragment> closed with whitespace (</fragment >) becom
 test('#809 review: the <fragment> fix ends at its own closing tag; a comment or declaration after it stays as it is', () => {
   expect(fix('<fragment>\n  <h2>a</h2>\n  <p>b</p>\n</fragment>\n{{-- note --}}\n')).toBe('<div>\n  <h2>a</h2>\n  <p>b</p>\n</div>\n{{-- note --}}\n')
   expect(fix('<fragment><fragment><i>x</i></fragment><p>b</p></fragment>\n@input a: string\n')).toBe('<div><fragment><i>x</i></fragment><p>b</p></div>\n@input a: string\n')
+  expect(fix('<fragment><p>x</p></fragment >\n{{-- note --}}\n')).toBe('<div><p>x</p></div>\n{{-- note --}}\n')
 })
