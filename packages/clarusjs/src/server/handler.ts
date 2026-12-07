@@ -24,17 +24,35 @@ const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> })._
  * runtime/signals.ts reads this through `__clScope`, so the browser runtime carries no Node API.
  */
 const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unknown>> }).__clStores ??= new AsyncLocalStorage())
-// The shared value is read-only inside a request: changing it in place (cart.get().push()) would change it for everyone.
-// ponytail: plain objects and arrays only; a Map or class instance kept in a store can still be changed in place.
-const freeze = (v: unknown): unknown => {
-  if (v && typeof v === 'object' && !Object.isFrozen(v) && (Array.isArray(v) || [Object.prototype, null].includes(Object.getPrototypeOf(v)))) {
+// Data a structured clone copies exactly: primitives, plain objects, arrays, Map, Set, Date.
+const plain = (v: unknown, seen = new Set<unknown>()): boolean => {
+  if (typeof v === 'function') return false
+  if (!v || typeof v !== 'object' || seen.has(v)) return true
+  seen.add(v)
+  const proto = Object.getPrototypeOf(v)
+  if (Array.isArray(v) || proto === Object.prototype || proto === null) return Object.values(v).every((x) => plain(x, seen))
+  if (v instanceof Map) return [...v].every(([k, x]) => plain(k, seen) && plain(x, seen))
+  if (v instanceof Set) return [...v].every((x) => plain(x, seen))
+  return v instanceof Date
+}
+// What else a store holds (class instances, functions) is frozen while requests read it, everywhere in it.
+// ponytail: freezing can't stop a class's own Map or private fields changing; keep stores to plain data.
+const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
+  if (v && (typeof v === 'object' || typeof v === 'function') && !seen.has(v)) {
+    seen.add(v)
     Object.freeze(v)
-    for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k])
+    for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k], seen)
   }
   return v
 }
 ;(globalThis as { __clScope?: object }).__clScope ??= {
-  get: (s: object, shared: unknown) => { const own = stores.getStore(); return !own ? shared : own.has(s) ? own.get(s) : freeze(shared) },
+  // A request's first read takes its own copy, so changing it in place (cart.get().push(x)) stays in that request.
+  get: (s: object, shared: unknown) => {
+    const own = stores.getStore()
+    if (!own) return shared
+    if (!own.has(s)) own.set(s, plain(shared) ? structuredClone(shared) : freeze(shared))
+    return own.get(s)
+  },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
 }
 /** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */

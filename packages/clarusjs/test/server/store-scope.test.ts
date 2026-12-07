@@ -58,3 +58,22 @@ test('outside a request (module set-up, a timer) a store keeps one value, as in 
   expect(user.get()).toBe('boot')
   user.set(null)
 })
+
+// Review: a value frozen at its top keeps nested parts mutable, and a Map or Set can't be frozen: neither leaks.
+const settings = state(Object.freeze({ tags: [] as string[] }))
+const seen = state(new Map<string, string>())
+const ids = state(new Set<string>())
+const change = createHandler({
+  '/src/pages/[who].tscl': async () => ({
+    render: (p: any) => {
+      if (p.who === 'eve') { settings.get().tags.push('eve-tag'); seen.get().set('eve', 'secret'); ids.get().add('eve-id') }
+      return `<b>${settings.get().tags.join()} ${[...seen.get().values()].join()} ${[...ids.get()].join()}</b>`
+    },
+  }),
+}, { modes: { '/[who]': 'server' } })
+
+test('nested parts of a frozen value, and a Map or Set store, changed in place stay in that request', async () => {
+  await quiet(() => change.fetch(new Request('https://x.test/eve')))
+  const bob = await (await change.fetch(new Request('https://x.test/bob'))).text()
+  expect(bob).not.toMatch(/eve/)
+})
