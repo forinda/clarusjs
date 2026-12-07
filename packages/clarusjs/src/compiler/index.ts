@@ -11,6 +11,7 @@ export { ClarusError } from './errors.ts'
 export { parse } from './parse.ts'
 export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type ComponentNames, type Library } from './components.ts'
 import { foldClass } from './class-style.ts'
+import { scopeCss } from './scoped-css.ts'
 export { checkIcons, type IconResolver } from './icon.ts'
 import type { IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
@@ -100,12 +101,12 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
       warnings.push(new ClarusError('a plain <style> is global: add `scoped` to scope it to this component (it used to be scoped by default), or `global` to keep it global without this warning', options.file, source, s.tag))
     }
     if (s.mode !== 'scoped') { css += s.css; continue }
-    // Native @scope: rules apply inside the component's top-level elements (style those with :scope) and to the
-    // top-level elements of the components it renders, not inside those.
+    // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
+    // root), and to the top-level elements of the components it renders, not inside those.
     // Statements that must be top-level (@reference for Tailwind's @apply, @import) go before the @scope block.
     const head = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/.exec(s.css)?.[0] ?? ''
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
-    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${s.css.slice(head.length).replace(/\s*$/, '')}\n}\n`
+    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id).replace(/\s*$/, '')}\n}\n`
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)

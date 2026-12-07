@@ -21,7 +21,7 @@ test('top-level <style> blocks are the component stylesheet: scoped, global or p
 
 test('scoped styles: the CSS is wrapped in @scope on the scope class, which the top-level elements carry', async () => {
   const out = compile(card, { file: 'src/components/card.tscl', target: 'server', scope: 'card-1a2b' })
-  expect(out.css).toBe(`${scope('card-1a2b')}\n  :scope { border: 1px solid; }\n  p { color: teal; }\n}\n`)
+  expect(out.css).toBe(`${scope('card-1a2b')}\n  :scope { border: 1px solid; }\n  p:where(:scope, :scope *) { color: teal; }\n}\n`)
   expect(out.warnings).toEqual([])
   const { render } = await importCode(out.code, 'styles-card', {}, true)
   expect(render({}, { default: '<b>slot</b>' })).toBe('<section class="card cl-c-card-1a2b"><p>Hi</p><b>slot</b></section>')
@@ -71,4 +71,53 @@ test('head elements (title, meta, link, base) and the document element aren\'t m
   const src = '<html><head><title>t</title></head><body></body></html>\n<title>x</title>\n<meta name="a" content="b">\n<link rel="icon" href="/i.png">\n<base href="/">\n'
   const { render } = await importCode(compile(src, { file: 'h.tscl', target: 'server', scope: 'h-1' }).code, 'styles-head', {}, true)
   expect(render()).toBe('<html><head><title>t</title></head><body></body></html><title>x</title><meta name="a" content="b"><link rel="icon" href="/i.png"><base href="/">')
+})
+
+// #807: in <style scoped>, a selector without :scope or & also matches the top-level element: `.card` styles the root
+// as in Vue and Svelte. `:where()` adds no specificity, so `.card` weighs what it says.
+const R = ':where(:scope, :scope *)'
+const scoped = (css: string) => compile(`<div class="card"><p>x</p></div>\n<style scoped>${css}</style>`, { file: 'c.tscl', target: 'server', scope: 'c-1' }).css.slice(scope('c-1').length, -3)
+
+test('#807: a selector without :scope or & gets :where(:scope, :scope *) in its first compound', () => {
+  expect(scoped('.card { a: 1 }')).toBe(`.card${R} { a: 1 }`)
+  expect(scoped('.card h2 > a { a: 1 }')).toBe(`.card${R} h2 > a { a: 1 }`)
+  expect(scoped('p,.card+.x, ul li{a:1}')).toBe(`p${R},.card${R}+.x, ul${R} li{a:1}`)
+  expect(scoped('* { a: 1 }')).toBe(`*${R} { a: 1 }`)
+  expect(scoped(':is(.a, .b) p { a: 1 }')).toBe(`:is(.a, .b)${R} p { a: 1 }`)
+  expect(scoped('[data-x="a b, c{"] i { a: 1 }')).toBe(`[data-x="a b, c{"]${R} i { a: 1 }`)
+  expect(scoped('/* a, b { */ .card { a: 1 }')).toBe(`/* a, b { */ .card${R} { a: 1 }`)
+})
+
+test('#807: before a pseudo-element, double or legacy single colon', () => {
+  expect(scoped('p::before { a: 1 }')).toBe(`p${R}::before { a: 1 }`)
+  expect(scoped('p:hover::after { a: 1 }')).toBe(`p:hover${R}::after { a: 1 }`)
+  expect(scoped('p:first-line { a: 1 }')).toBe(`p${R}:first-line { a: 1 }`)
+  expect(scoped('::selection { a: 1 }')).toBe(`${R}::selection { a: 1 }`)
+})
+
+test('#807: left as written: selectors with :scope or &, relative ones (> p), nested rules, non-style at-rules', () => {
+  expect(scoped(':scope.card { a: 1 }')).toBe(':scope.card { a: 1 }')
+  expect(scoped('.a + :scope.a, & p, > p { a: 1 }')).toBe('.a + :scope.a, & p, > p { a: 1 }')
+  expect(scoped('[href*="&"] { a: 1 }')).toBe(`[href*="&"]${R} { a: 1 }`)
+  expect(scoped('.card { a: 1; .x { b: 2 } &:hover { c: 3 } }')).toBe(`.card${R} { a: 1; .x { b: 2 } &:hover { c: 3 } }`)
+  expect(scoped('@font-face { font-family: x; } @page :first { margin: 0 }')).toBe('@font-face { font-family: x; } @page :first { margin: 0 }')
+})
+
+test('#807: rules inside @media, @supports, @container and @layer are rewritten too', () => {
+  expect(scoped('@media (width > 1px) { @supports (display: grid) { .card { a: 1 } } } @layer x { p { a: 1 } } @container (width > 1px) { p { a: 1 } }'))
+    .toBe(`@media (width > 1px) { @supports (display: grid) { .card${R} { a: 1 } } } @layer x { p${R} { a: 1 } } @container (width > 1px) { p${R} { a: 1 } }`)
+})
+
+test('#807: @keyframes in a scoped block are renamed for the component, with the animations that use them', () => {
+  expect(scoped('@keyframes spin { from { a: 0 } to { a: 1 } } .card { animation: spin 1s linear, fade 2s; } p { animation-name: spin; }'))
+    .toBe(`@keyframes spin-c-1 { from { a: 0 } to { a: 1 } } .card${R} { animation: spin-c-1 1s linear, fade 2s; } p${R} { animation-name: spin-c-1; }`)
+  // A keyframes name defined elsewhere (a global <style>) is left alone
+  expect(scoped('p { animation: fade 1s }')).toBe(`p${R} { animation: fade 1s }`)
+})
+
+test('#807: escapes, prefixed animations, pseudo-elements inside groups', () => {
+  expect(scoped('.md\\:flex p { a: 1 }')).toBe(`.md\\:flex${R} p { a: 1 }`)
+  expect(scoped('.a\\ b { a: 1 }')).toBe(`.a\\ b${R} { a: 1 }`)
+  expect(scoped('@media (x) { p::before { a: 1 } }')).toBe(`@media (x) { p${R}::before { a: 1 } }`)
+  expect(scoped('@keyframes spin { to { a: 1 } } p { -webkit-animation: spin 1s }')).toBe(`@keyframes spin-c-1 { to { a: 1 } } p${R} { -webkit-animation: spin-c-1 1s }`)
 })
