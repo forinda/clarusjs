@@ -521,8 +521,9 @@ visitor's values to the next. Two rules stop that. `shared(store)` in an island
 renders a copy of the store's initial value. Any other server read or write of
 a store goes through the request's own map (an `AsyncLocalStorage` in
 `server/handler.ts`, reached by `runtime/signals.ts` through `__clScope`): a
-write lands in that request only, a read falls back to the store's shared value,
-frozen while a request reads it. Modules the handler loads (pages, loaders,
+write lands in that request only, and a request's first read takes a structured
+clone of the store's shared value (a value that can't be cloned exactly, such as
+a class instance, is deeply frozen instead). Modules the handler loads (pages, loaders,
 guards, endpoints) load outside the request, so a store set as its module loads
 is everyone's. A `derived()` store on the server is computed on read. The
 browser build drops the branch (`import.meta.env.SSR` is false there).
