@@ -68,10 +68,13 @@ export type Cookies = {
 }
 
 /**
- * What a page's `load()` gets: its route params, the request, its cookies and the locals `handle()` filled.
+ * What a page's `load()` gets: its route params, the request, its cookies, the locals `handle()` filled, and `url`,
+ * the page's URL (#782): with the query, and without `/index.frag.html` or `/__data.json` when the page is asked for
+ * as a fragment or as data. A route built once (not 'server') reads its path but not its query: it is built without
+ * one, for everyone.
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals }
+export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL }
 
 /**
  * What a folder's `+guard.ts` gets (#457): the page's load() context plus the URL. Return a `Response` (such as
@@ -85,7 +88,7 @@ export type LoadContext = { params: Params; request: Request; cookies: Cookies; 
  * ```
  * @see https://clarusjs.com/guide/auth
  */
-export type GuardContext = LoadContext & { url: URL }
+export type GuardContext = LoadContext
 type GuardModule = { guard?(context: GuardContext): Response | void | undefined | Promise<Response | void | undefined> }
 
 /**
@@ -239,7 +242,7 @@ export function createHandler(
       try {
         const mod = await guards[key]!()
         const route = routeFromFile(`/${file.replace(/^\//, '')}`)
-        const answer = await mod.guard?.({ ...context, url: new URL(context.request.url), ...(once ? builtOnce(route, context.request) : {}) })
+        const answer = await mod.guard?.({ ...context, ...(once ? builtOnce(route, context.request) : {}), url: context.url })
         if (answer instanceof Response) return answer
       } catch (err) {
         throw new Error(`${key.slice(1)}: guard() failed: ${(err as Error)?.message ?? err}`, { cause: err })
@@ -376,13 +379,13 @@ export function createHandler(
       if (found) {
         // Its folders' guards first (#457), per request like the endpoint.
         try {
-          const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals })
+          const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url) })
           if (stop) return stop
         } catch (err) {
           if (options.dev) throw err
           return failure((err as Error).message)
         }
-        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals }, options)
+        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, options)
         if (response) return response
       }
     }
@@ -412,8 +415,9 @@ export function createHandler(
         }
       }
       // The page's own request, for its guards, load() and components: a fragment's address is how it travels, not where
-      // the page is (#774). Method, headers and cookies are the visitor's.
-      const pageRequest = wantsFrag ? new Request(pageUrl(request.url), request) : request
+      // the page is (#774), nor is a client route's data address (#782). Method, headers and cookies are the visitor's.
+      const pageRequest = wantsFrag ? new Request(pageUrl(request.url, FRAG), request) : wantsData ? new Request(pageUrl(request.url, DATA), request) : request
+      const url = new URL(pageRequest.url)
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
@@ -471,7 +475,7 @@ export function createHandler(
       // The 500 page is told its status, whether a failure shows it or it is visited (or prerendered) at /500.
       // The folders' guards (#457), before load(): for a client route, when its data is asked for.
       try {
-        const stop = await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request: pageRequest, cookies })
+        const stop = await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request: pageRequest, cookies, url })
         if (stop) return stop
       } catch (err) {
         return fail((err as Error).message, err)
@@ -484,7 +488,7 @@ export function createHandler(
         try {
           // A route that isn't 'server' is built once for everyone: its load() can't use a visitor's cookies or headers.
           const once = modeFor(found.route.path, modes) !== 'server'
-          loaded = await mod.load({ params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest) : { request: pageRequest, cookies }) })
+          loaded = await mod.load({ params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
         } catch (err) {
           return fail(`${dataFile}: load() failed: ${(err as Error)?.message ?? err}`, err)
         }
@@ -504,7 +508,7 @@ export function createHandler(
       let componentData = new Map<string, object>()
       if (componentFiles.length) {
         const once = mode !== 'server'
-        const context = { params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest) : { request: pageRequest, cookies }) }
+        const context = { params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
         try {
           componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
             const name = file.replace(/^\//, '')
@@ -574,10 +578,10 @@ function pagePath(pathname: string, fragment: boolean): string {
   return path.replace(/(.)\/+$/, '$1') || '/'
 }
 
-/** A fragment request's URL as its page's: without /index.frag.html (the query kept). */
-function pageUrl(url: string): URL {
+/** A fragment's or a data request's URL as its page's: without /index.frag.html or /__data.json (the query kept). */
+function pageUrl(url: string, file: string): URL {
   const page = new URL(url)
-  page.pathname = page.pathname.slice(0, -FRAG.length).replace(/(.)\/+$/, '$1') || '/'
+  page.pathname = page.pathname.slice(0, -file.length).replace(/(.)\/+$/, '$1') || '/'
   return page
 }
 
@@ -718,7 +722,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
  * A static or client route's view of the request: built once for everyone, so a visitor's cookies and headers aren't
  * there to read. Using either throws, naming the route and the fix; the rest (the URL) is fine.
  */
-function builtOnce(route: string, request: Request): { request: Request; cookies: Cookies } {
+function builtOnce(route: string, request: Request, page = new URL(request.url)): { request: Request; cookies: Cookies; url: URL } {
   const refuse = (what: string) => () => { throw new Error(`${route} reads ${what}, but static routes are built once for everyone: make it 'server' (routes in vite.config.ts)`) }
   const cookies: Cookies = { get: refuse('cookies'), getAll: refuse('cookies'), set: refuse('cookies'), delete: refuse('cookies') }
   const headers = new Proxy(request.headers, { get: refuse("the request's headers") })
@@ -729,7 +733,19 @@ function builtOnce(route: string, request: Request): { request: Request; cookies
       return typeof value === 'function' ? value.bind(target) : value
     },
   })
-  return { request: proxied, cookies }
+  // Its URL without the query: a visitor's ?tab=2 would otherwise be built into the page everyone gets.
+  const query = refuse('the query')
+  const bare = () => page.origin + page.pathname + page.hash
+  const url = new Proxy(page, {
+    get(target, key) {
+      if (key === 'search' || key === 'searchParams') return query()
+      if (key === 'href') return bare()
+      if (key === 'toString' || key === 'toJSON') return bare
+      const value = Reflect.get(target, key, target)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+  return { request: proxied, cookies, url }
 }
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const

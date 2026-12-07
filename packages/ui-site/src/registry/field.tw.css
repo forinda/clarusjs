@@ -48,6 +48,15 @@
   :where([data-part='error']) {
     @apply m-0 text-(color:--ui-danger) text-[calc(var(--ui-font-size)_-_1px)];
   }
+  /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
+     it moves nothing below, and a press on a button there still clicks it. One line: a longer message ends in an
+     ellipsis on screen (role="alert" reads it whole). */
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) {
+    @apply relative pb-[calc(var(--ui-font-size)_*_1.5_+_var(--ui-space-1))];
+  }
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error']) {
+    @apply absolute [inset:auto_0_0] overflow-hidden leading-[1.5] whitespace-nowrap [text-overflow:ellipsis];
+  }
   :where([data-part='option']) {
     @apply py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-[calc(var(--ui-radius)_-_2px)];
   }

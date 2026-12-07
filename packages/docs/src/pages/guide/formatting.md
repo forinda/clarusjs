@@ -69,6 +69,41 @@ The indentation reaches your HTML, since whitespace inside elements is kept: on 
 
 Whitespace is kept where it shows on the page: `<b>a</b> <i>b</i>` keeps its space, and `<b>a</b><i>b</i>` stays without one.
 
+### Long inline tags
+
+To keep whitespace where it shows, a long inline tag (`<a>`, `<span>`, `<b>`) that has to break is wrapped by hugging its text, as in Vue and Svelte files. This is Prettier's HTML printer and its default, `htmlWhitespaceSensitivity: "css"`:
+
+```tscl
+<a
+  href="/vendor/products"
+  class="text-sm text-stone-600 hover:text-stone-900 underline-offset-4"
+  >← Products</a
+>
+```
+
+With `"ignore"`, tags break the usual way, but whitespace may then be added or removed between and inside inline elements, which shows on the page: here, a space inside the link before and after its text.
+
+```tscl
+<a
+  href="/vendor/products"
+  class="text-sm text-stone-600 hover:text-stone-900 underline-offset-4"
+>
+  ← Products
+</a>
+```
+
+If your layout doesn't depend on that whitespace (flex and grid ignore it, and a link styled as a button rarely shows it), a common setup, also in Vue and Svelte projects, is `"ignore"` for templates:
+
+```json
+// .prettierrc
+{
+  "plugins": ["@clarusjs/prettier-plugin"],
+  "overrides": [{ "files": "*.tscl", "options": { "htmlWhitespaceSensitivity": "ignore" } }]
+}
+```
+
+Keep the default where text runs through inline elements, such as in a paragraph.
+
 ## In your editor
 
 With the [language server](/guide/editor), **Format Document** (and format on save) formats `.tscl` files with your project's Prettier and the plugin, using the same config as the command line. It needs both installed in the project, and a trusted workspace, since formatting runs your project's code. Only a Prettier config inside the workspace folder is used (one in a parent folder could load plugins from outside it). If a file can't be formatted (a block isn't closed, say), nothing changes, and the reason is in the clarusjs output.

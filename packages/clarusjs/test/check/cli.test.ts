@@ -331,6 +331,27 @@ test('#217: inputs are deeply readonly: mutating one (or its arrays) is a type e
   ])
 })
 
+test('#779: state<T>() starts from a readonly input without a clone or a cast; without <T> it stays readonly', () => {
+  const root = project({
+    'src/components/c.tscl': [
+      '<script lang="ts">',
+      '  type Row = { name: string; tags: string[] }',
+      '  const { initial } = props<{ initial: Row }>()',
+      '  let row = state<Row>(initial)',
+      "  function edit() { row = { ...row, name: 'b', tags: [...row.tags, 'x'] } }",
+      '  let same = state(initial)',
+      "  function bad() { same.tags.push('x') }",
+      '</script>',
+      '<input [(value)]="row.name" /><button (click)="edit()">{{ row.tags.length }} {{ same.name }}</button>',
+      '',
+    ].join('\n'),
+  })
+  const result = check({ root, typescript })
+  expect(result.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual([
+    'src/components/c.tscl:7 TS2339', // push: same is still readonly (no <Row> given)
+  ])
+})
+
 test('#219: [(x)] needs @model x and a writable target; a child may assign its @model but not change inside it', () => {
   const root = project({
     'src/components/field.tscl': "@input label: string\n@model value: { text: string } = { text: '' }\n<script>\n  function clear() { value = { text: '' } }\n  function bad() { value.text = 'x' }\n</script>\n<p>{{ label }} {{ value.text }}</p>\n",

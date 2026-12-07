@@ -46,6 +46,10 @@ Give the message element its space even when it's empty, so a message appearing 
 
 By default a field's error appears once the field has been left (`show: 'blur'`), and then updates as it's typed in, not on the first keystroke. `show: 'input'` shows them while typing; `show: 'submit'` waits for the first submit. "Next" and submit show the errors they check regardless.
 
+::: tip An error that appears on leaving can move the button under the pointer
+Pressing a button below a field leaves the field first: its error appears, everything under it moves down a line, and the release lands somewhere else, so the click is lost. A stepped form's "Next" under its last field hits this most. Keep a line for each error so showing it moves nothing: with `@clarusjs/ui`, add `data-reserve-error` to the form (or a field). In your own styles, give the error a fixed place, or use `show: 'submit'` for that form.
+:::
+
 `f.touched(path)` (left once) and `f.changed(path)` (differs from the starting value) are there for your own styling. `f.dirty` is the whole form differing from its start, compared by value, so a field typed into and back is clean again: for an "unsaved changes" note, or a confirm before leaving.
 
 A field that shows its own error (a component, a custom control) asks `f.shown(path)`: whether that field's error shows now, by the same rule. `f.error(path)` already returns `''` until then; `shown` is for the field's other states, such as a red border only once the error is shown.

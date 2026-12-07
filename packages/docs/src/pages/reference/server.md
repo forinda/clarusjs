@@ -12,10 +12,19 @@ description: "Server code: load()'s context (cookies, locals), handle() in src/s
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), and the [locals](#locals) that [`handle()`](#handle) filled.
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, and `url` {since=0.25.0}.
+
+`url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
+
+```ts
+// src/pages/stores/[slug].load.ts (a server route)
+export function load({ params, url }: LoadContext) {
+  return { slug: params.slug, tab: url.searchParams.get('tab') ?? 'overview' }
+}
+```
 
 ```ts
 // src/pages/account.load.ts (a server route)
@@ -88,7 +97,7 @@ If `handle()` throws, the request gets a 500, and the error goes to the server's
 type RequestHandler = (context: LoadContext) => Response | Promise<Response>
 ```
 
-A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, params, [cookies](#cookies) and [locals](#locals)) and returns a `Response`.
+A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)) and returns a `Response`.
 
 ```ts
 // src/pages/api/items.ts

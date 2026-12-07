@@ -37,6 +37,22 @@ A signal updates the page when it is assigned. Changing the value inside it, as 
 
 `toSorted()`, `toReversed()` and `toSpliced()` return new arrays where `sort()`, `reverse()` and `splice()` change one; for a `Map` or `Set`, copy it first (`new Map(m).set(k, v)`). The compiler warns about changes in place, in scripts and in event handlers, with the line to write instead. Two-way bindings such as `[(value)]="form.name"` already write a copy.
 
+## Editing a copy of an input {since=0.25.0}
+
+An island's inputs are read-only: a parent's object isn't the child's to change. To edit what the parent passed (a form seeded from a row), start a state from it and name its type:
+
+```tscl
+<script lang="ts">
+  type Row = { name: string; tags: string[] }
+  const { initial } = props<{ initial: Row }>()
+  let row = state<Row>(initial)   // writable; state(initial) alone stays read-only
+</script>
+
+<input [(value)]="row.name" />
+```
+
+No clone is needed: writing the state never reaches the parent's object, because assignments and two-way bindings write a new value (see above), and a change in place is a warning.
+
 ## Starting from the server's values
 
 An island's state is rendered on the server first. Its values travel with the HTML, so the browser picks up exactly where the server left off: an initial value like `Date.now()` isn't computed a second time. Values can be plain JSON, `Date`, `Map`, `Set`, `BigInt` and `undefined`; functions and class instances can't be sent.

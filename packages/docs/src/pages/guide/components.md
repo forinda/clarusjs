@@ -167,7 +167,7 @@ export async function load({ locals }) {
 The Release notes page shows this one, as `<latestRelease />`.
 
 - **In parallel:** before a page renders, every component loader it uses runs at once, however deeply the components are nested, then the page renders with their results. A slow loader doesn't wait for another.
-- **The route's context:** a loader gets the same `{ params, request, cookies, locals }` as a page's `load()` (see [LoadContext](/reference/server#loadcontext)), but not its parent's props, so loaders can't depend on each other.
+- **The route's context:** a loader gets the same `{ params, request, url, cookies, locals }` as a page's `load()` (see [LoadContext](/reference/server#loadcontext)), but not its parent's props, so loaders can't depend on each other.
 - **When it runs:** like the page: once at build for a static page (no cookies there), on every request for a server route.
 - **The parent's props win:** what a page passes to the component overrides what its loader returned.
 - **Islands:** a component with a `<script>` gets its loaded inputs in the browser too, like any other props.

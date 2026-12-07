@@ -33,6 +33,14 @@ A line under the label saying what goes in, linked to the input.
 
 <<< ../../registry/field-error-demo.tscl
 
+### Keeping the error's line
+
+An error that appears when a field is left pushes everything under it down a line, and a button under it moves away from the pointer between the press and the release: the click is lost. Add `data-reserve-error` to the field, or to the form around it, to keep a line for each error, so showing it moves nothing. A message longer than the line ends in "…" on screen, and is still read out in full.
+
+<fieldReserveDemo />
+
+<<< ../../registry/field-reserve-demo.tscl
+
 ### Types
 
 Any input type: the keyboard on phones follows it (email, tel, number, date, url).

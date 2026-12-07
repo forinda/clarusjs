@@ -1,0 +1,28 @@
+@import uiField from './field.tscl'
+{{-- data-reserve-error (here on the form; or on one field) keeps a line for each field's error: showing it moves
+     nothing, so pressing Next right after typing still clicks Next. --}}
+
+<script lang="ts">
+  let email = state('')
+  let steps = state(0)
+</script>
+
+<form class="demo example reserve-demo" data-reserve-error>
+  <uiField id="reserve-email" label="Email" type="email" placeholder="you@example.com" [error]="email.includes('@') ? '' : 'Enter a full email address.'" [(value)]="email" />
+  <button type="button" data-part="button" (click)="steps++">Next</button>
+  <p data-part="description" role="status">Next pressed {{ steps }} times</p>
+</form>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-2);
+    justify-items: start;
+    max-width: 28rem;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

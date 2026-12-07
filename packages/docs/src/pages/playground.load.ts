@@ -2,8 +2,7 @@
 import { h, render } from 'clarusjs/views'
 import { redirect, type LoadContext } from 'clarusjs/server'
 
-export async function load({ request, cookies }: LoadContext) {
-  const url = new URL(request.url)
+export async function load({ request, url, cookies }: LoadContext) {
   // A name of only spaces is no name: send the visitor to the plain page (a redirect, see the Routing guide).
   if (url.searchParams.has('name') && !(url.searchParams.get('name') ?? '').trim()) {
     cookies.delete('playground-name')

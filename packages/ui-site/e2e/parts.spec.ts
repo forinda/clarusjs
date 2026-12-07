@@ -43,6 +43,22 @@ test('field: shows its error after an invalid submit', async ({ page }) => {
   await expect(error).toHaveText('Enter an email address.')
 })
 
+test('field: with data-reserve-error, the error shown on leaving moves nothing, so a press on the button below lands (#780)', async ({ page }) => {
+  await page.goto('/components/field')
+  const demo = page.locator('.reserve-demo')
+  await demo.locator('cl-island[data-cl-ready]').first().waitFor()
+  await demo.getByLabel('Email').fill('ada')
+  const next = demo.getByRole('button', { name: 'Next' })
+  await next.scrollIntoViewIfNeeded()
+  const before = (await next.boundingBox())!
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+  await page.mouse.down() // the field is left: its error appears
+  await expect(demo.locator('[data-part="error"]')).toBeVisible()
+  expect((await next.boundingBox())!.y).toBe(before.y)
+  await page.mouse.up()
+  await expect(demo.getByRole('status')).toHaveText('Next pressed 1 times')
+})
+
 test('dialog: opens from its trigger; Escape closes it and focus returns to the trigger', async ({ page }) => {
   await page.goto('/components/dialog')
   const trigger = page.locator('.demo:not(.example) [data-part="trigger"]')

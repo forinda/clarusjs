@@ -772,6 +772,21 @@
     color: var(--ui-danger);
     font-size: calc(var(--ui-font-size) - 1px);
   }
+  /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
+     it moves nothing below, and a press on a button there still clicks it. One line: a longer message ends in an
+     ellipsis on screen (role="alert" reads it whole). */
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) {
+    position: relative;
+    padding-bottom: calc(var(--ui-font-size) * 1.5 + var(--ui-space-1));
+  }
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error']) {
+    position: absolute;
+    inset: auto 0 0;
+    overflow: hidden;
+    line-height: 1.5;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   :where([data-part='option']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
     border-radius: calc(var(--ui-radius) - 2px);

@@ -227,6 +227,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
 
   // Elements whose content is raw text: comment markers inside them would be literal text, not Comment nodes.
   const RAW_TEXT = new Set(['textarea', 'title', 'style'])
+  const RAW_TEXT_INSTEAD: Record<string, string> = {
+    title: "compute the title in the page's load() and pass it as an input, or put <title> in a component without a <script> (a layout or the page)",
+    textarea: 'bind its value instead: <textarea [value]="text"> (or [(value)] to write it back)',
+    style: 'set a CSS custom property from the template ([style.--x]="value") and use var(--x) in the <style>',
+  }
 
   // A whitespace run (not \u00a0) becomes one character, \n if it had one.
   const KEEP_WHITESPACE = new Set(['pre', 'textarea', 'script', 'style'])
@@ -320,7 +325,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         return
       }
       const reactive = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
-      if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported yet (it cannot hold update markers)`, node.start)
+      // Raw text can't hold update markers (#778): say what to write instead.
+      if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
       out.push({ kind: 'hole', expr: node.expr, reactive, index: reactive ? holeCount++ : -1 })
       return
     }
