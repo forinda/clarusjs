@@ -15,7 +15,7 @@
   <label>Hue <input type="range" min="0" max="360" [(value)]="hue" /></label>
 </div>
 <style scoped>
-  :scope.attr-demo {
+  .attr-demo {
     display: flex;
     align-items: center;
     gap: 16px;

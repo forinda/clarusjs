@@ -166,8 +166,8 @@ describe('starters', () => {
     const { compile, lint } = await import('clarusjs/compiler')
     expect(starters.map((s) => s.name)).toEqual(['Counter', 'Todo list', 'Form', 'Checkout', 'Combobox', 'Attributes', 'Conditional'])
     for (const s of starters) {
-      const server = compile(s.source, { file: 'App.tscl', target: 'server', clientUrl: '/app.js' })
-      const client = compile(s.source, { file: 'App.tscl', target: 'client' })
+      const server = compile(s.source, { file: 'src/pages/App.tscl', target: 'server', clientUrl: '/app.js' })
+      const client = compile(s.source, { file: 'src/pages/App.tscl', target: 'client' })
       expect(server.warnings, s.name).toEqual([])
       expect(client.stateful, s.name).toBe(true)
       expect(lint(s.source, 'src/pages/App.tscl'), s.name).toEqual([]) // the playground's App is the page

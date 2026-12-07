@@ -482,7 +482,19 @@ test('fix: lint fixes are written to the .tscl files, and what they fixed is no 
   const result = check({ root, typescript, fix: true })
   expect(result.diagnostics).toEqual([])
   expect(result.fixed).toEqual(['src/components/pair.tscl'])
-  expect(readFileSync(resolve(root, 'src/components/pair.tscl'), 'utf8')).toBe('@input a: string\n<fragment>\n<dt>{{ a }}</dt>\n<dd><slot /></dd>\n</fragment>\n')
+  expect(readFileSync(resolve(root, 'src/components/pair.tscl'), 'utf8')).toBe('@input a: string\n<div>\n<dt>{{ a }}</dt>\n<dd><slot /></dd>\n</div>\n')
+})
+
+test('#809 review: fix: a root <fragment> becomes a <div> through its own closing tag; a comment and a declaration after it stay', () => {
+  const root = project({
+    'src/components/note.tscl': '<fragment><p>x</p></fragment >\n{{-- note --}}\n',
+    'src/components/named.tscl': '<fragment>{{-- </fragment> --}}<p>{{ a }}</p></fragment>\n@input a: string\n',
+  })
+  const result = check({ root, typescript, fix: true })
+  expect(result.fixed?.sort()).toEqual(['src/components/named.tscl', 'src/components/note.tscl'])
+  expect(result.diagnostics).toEqual([])
+  expect(readFileSync(resolve(root, 'src/components/note.tscl'), 'utf8')).toBe('<div><p>x</p></div>\n{{-- note --}}\n')
+  expect(readFileSync(resolve(root, 'src/components/named.tscl'), 'utf8')).toBe('<div>{{-- </fragment> --}}<p>{{ a }}</p></div>\n@input a: string\n')
 })
 
 test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('#review: fix: a file it cannot write is reported, with its path', async () => {

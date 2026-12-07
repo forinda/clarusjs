@@ -18,7 +18,7 @@ description: "Give components their own CSS with <style scoped>, scoped with nat
 </section>
 
 <style scoped>
-  :scope { border: 1px solid var(--rule); border-radius: 8px; }
+  .card { border: 1px solid var(--rule); border-radius: 8px; }
   h2 { margin-top: 0; }
 </style>
 ```
@@ -27,7 +27,8 @@ description: "Give components their own CSS with <style scoped>, scoped with nat
 
 clarusjs uses the browser's own `@scope`. Every component's top-level elements carry a class unique to it, like `cl-c-card-1a2b`, merged with their own `class`. A `<style scoped>` block applies inside those elements.
 
-- **`:scope` is the component's own top-level element.** It's CSS, not clarusjs syntax: a rule like `section {}` matches elements *inside* the component, not the top-level one.
+- **A rule matches the component's top-level element and everything inside it.** `.card {}` styles `<section class="card">` itself, as in Vue and Svelte, and `p {}` styles a top-level `<p>` too. `:scope` is CSS for the top-level element, and still works: `:scope {}` styles it whatever its class.
+- **The weight is what you write.** `.card` weighs one class, and a scoped rule still wins over a global rule of the same weight in the same layer, wherever that one comes: the browser prefers the rule whose scope is nearest. Layers count first: a scoped rule in an `@layer` loses to an unlayered global one.
 - **Slot content** sits inside the component, so the component's rules apply to it too.
 - **A child component's top-level element is styled by its parent; its inside isn't.** This is Vue's rule. A parent can give a child component a margin or a border through the child's own class, but can't reach the elements inside it, whether or not the child has a `<style>`.
 
@@ -78,8 +79,19 @@ A `<style>` without `scoped` is plain CSS for the whole page, such as custom pro
 ```
 
 ::: warning
-A plain `<style>` used to be scoped. It is global now, and the compiler warns about one, with its place. Add `scoped` to keep it scoped to its component, or `global` to keep it global without the warning.
+A plain `<style>` is global, like `<style global>`. It used to be scoped: add `scoped` to keep one scoped to its component.
 :::
+
+## Animations
+
+`@keyframes` in a `<style scoped>` block belong to the component: two components can each have a `spin` without clashing. The component's `animation` and `animation-name` in its scoped blocks use its own (quoted or not). Name the keyframes unquoted: `@keyframes "spin"` isn't renamed and stays global. A custom property an `animation` reads directly is followed too: with `--anim: spin` and `animation: var(--anim)` in the component's scoped blocks (the same one or another), `--anim` is set to the component's `spin`. One step only: a property that reads another (`--anim: var(--base)`) isn't followed, and neither is a property set outside the component's scoped blocks. A name in a `style` attribute isn't followed and still names the global keyframes: give such a name a `<style global>` block or a stylesheet. To share keyframes between components, put them in a `<style global>` block or a stylesheet.
+
+```tscl
+<style scoped>
+  @keyframes spin { to { rotate: 1turn; } }
+  .icon { animation: spin 1s linear infinite; }
+</style>
+```
 
 ## Values from the template
 

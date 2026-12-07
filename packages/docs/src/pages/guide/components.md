@@ -75,23 +75,40 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 - **Which names:** `id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`, and any `data-*` or `aria-*`, written as is or bound (`[aria-controls]="panelId"`). Other names are inputs, and `clarusjs check` reports one the component doesn't declare. `class` is passed too, and [merges](/guide/styles) with the component's own.
 - **The component's own attribute wins.** Except `style`, which is added after a written `style`, and ARIA id lists (`aria-describedby`, `aria-labelledby`, `aria-controls`, `aria-owns`), which are joined: both ids are kept.
 - **A declared input is never an attribute:** a component with `@input id: string` gets `id` as its input.
-- **One root:** they land when the component has a single top-level element (or component, which passes them on), or one `@if` … `@else` whose branches each hold one element (outside islands): the branch that renders gets them. A component renders one root: `clarusjs check` warns about one with several top-level elements (the `one-root` rule; an error in a later release), since there is no root to choose.
+- **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, outside islands, on the branch that renders.
 - **Server HTML only:** they ship no JavaScript. In an island they're in the first HTML; an island whose root has its own `[...]` spread, or is a component, takes none yet.
+
+### One root element {since=0.25.0}
+
+A component renders one root element, with everything else inside it. What a parent passes (`class`, attributes, events) lands there, and in its [`<style scoped>`](/guide/styles), `:scope` is that element (when the root is another component, its own scoped styles apply there instead: see [Styles](/guide/styles)).
+
+The root is one element (a component there counts), or an `@if` chain whose branches each hold one element. These don't count: whitespace, comments, `<script>`, `<style>`, `<cl-head>`, and what renders no box: head tags (`<meta>`, `<title>`, `<link>`), `<input type="hidden">` and an element written with `hidden`. Pages, layouts and whole `<html>` documents are exempt.
+
+Several elements at the top, a root `<fragment>`, an `@for` or `@await` at the top, a lone `<slot />` or text are warned about now, by the compiler and `clarusjs check` (the `one-root` rule), and are an error from the next minor version. [`clarusjs migrate`](/reference/cli#clarusjs-migrate) wraps them in a `<div>`; pick the element that fits.
+
+```tscl
+{{-- components/term.tscl: a term and its definition, for a <dl> (a <div> may group them) --}}
+@input word: string
+<div class="term">
+  <dt>{{ word }}</dt>
+  <dd><slot /></dd>
+</div>
+```
 
 ### Several elements without a wrapper: `<fragment>` {since=0.16.0}
 
-`<fragment>` groups elements without rendering one: only its children reach the page. Use it anywhere: as a component's root, in an `@if` branch, a `@for` row, or a slot.
+`<fragment>` groups elements without rendering one: only its children reach the page. Use it inside the component: in an `@if` branch, a `@for` row, or a slot's content. It isn't a component's root: that's [one element](#one-root-element).
 
 ```tscl
-{{-- components/term.tscl: a <dt> and its <dd>, for a <dl> --}}
-@input word: string
-<fragment>
-  <dt>{{ word }}</dt>
-  <dd><slot /></dd>
-</fragment>
+@for (item of items; track item.id) {
+  <fragment>
+    <dt>{{ item.word }}</dt>
+    <dd>{{ item.meaning }}</dd>
+  </fragment>
+}
 ```
 
-A fragment takes no attributes, and a component whose root is one takes none from its parent either (no `class`, `id` or `(click)`): there is no element for them to land on, and `clarusjs check` reports each one.
+A fragment takes no attributes.
 
 ### A component that stands for an element: `@extends` {since=0.16.0}
 

@@ -18,7 +18,7 @@
   <icon name="lucide:volume-2" /> Hear “clarus”
 </button>
 <style scoped>
-  :scope.pronounce {
+  .pronounce {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -34,10 +34,10 @@
     vertical-align: 1px;
     cursor: pointer;
   }
-  :scope.pronounce:hover {
+  .pronounce:hover {
     border-color: var(--accent);
   }
-  :scope.pronounce[hidden] {
+  .pronounce[hidden] {
     display: none;
   }
 </style>

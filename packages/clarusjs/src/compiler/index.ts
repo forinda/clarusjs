@@ -12,6 +12,8 @@ export { ClarusError } from './errors.ts'
 export { parse } from './parse.ts'
 export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type ComponentNames, type Library } from './components.ts'
 import { foldClass } from './class-style.ts'
+import { scopeCss } from './scoped-css.ts'
+import { ONE_ROOT, oneRoot, roots } from './one-root.ts'
 export { checkIcons, type IconResolver } from './icon.ts'
 import type { IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
@@ -82,10 +84,14 @@ export function compile(source: string, options: CompileOptions): CompileResult 
 /** compile(), from the parsed template. */
 function compileParsed(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): CompileResult {
   checkExtends(parsed, options.file, source)
+  // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
+  // ponytail: a warning in this minor; throw it as a ClarusError from the next
+  const severalRoots = oneRoot(parsed.nodes, options.file)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
   if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts)
   const warnings: ClarusError[] = []
+  if (severalRoots !== undefined) warnings.push(new ClarusError(ONE_ROOT, options.file, source, severalRoots))
   // Every component's top-level elements carry its scope class, styled or not: a parent's scope then takes in a
   // child's top-level element and stops inside it.
   const id = options.scope ?? scopeId(options.file)
@@ -95,20 +101,20 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   // paragraph of every Markdown page otherwise.
   markRoots(parsed.nodes, `cl-c-${id}`, new Set(parsed.imports.map((imp) => imp.name)), parsed.styles.some((st) => st.mode === 'scoped'))
   let css = ''
+  // The keyframes every scoped block defines, and the custom properties an animation reads, first: one block may use
+  // another's
+  const names = new Set<string>(), vars = new Set<string>()
+  for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names, vars)
   // ponytail: #944, for one minor after the factories were renamed; an error after it (Breaking), then drop the old names.
   for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
   for (const s of parsed.styles) {
-    if (s.mode === 'plain') {
-      // ponytail: for one minor version after <style> stopped being scoped by default; drop the warning after it.
-      warnings.push(new ClarusError('a plain <style> is global: add `scoped` to scope it to this component (it used to be scoped by default), or `global` to keep it global without this warning', options.file, source, s.tag))
-    }
     if (s.mode !== 'scoped') { css += s.css; continue }
-    // Native @scope: rules apply inside the component's top-level elements (style those with :scope) and to the
-    // top-level elements of the components it renders, not inside those.
+    // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
+    // root), and to the top-level elements of the components it renders, not inside those.
     // Statements that must be top-level (@reference for Tailwind's @apply, @import) go before the @scope block.
     const head = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/.exec(s.css)?.[0] ?? ''
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
-    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${s.css.slice(head.length).replace(/\s*$/, '')}\n}\n`
+    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)
@@ -233,16 +239,18 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
 function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
-  const meaningfulOf = (nodes: typeof parsed.nodes) => nodes.filter((n) => !(n.type === 'text' && !n.value.replace(/<!--[\s\S]*?-->/g, '').trim()) && !(n.type === 'element' && UNMARKED.has(n.tag)))
+  // The root oneRoot accepts (#810): past what renders no box (unless that's all there is: a lone hidden input is the
+  // root); an @if chain, with or without @else
+  const meaningfulOf = (nodes: typeof parsed.nodes) => { const r = roots(nodes); return (r.length ? r : rootNodes(nodes)).filter((n) => !(n.type === 'element' && UNMARKED.has(n.tag))) }
   const meaningful = meaningfulOf(parsed.nodes)
   if (meaningful.length !== 1) return
   const top = meaningful[0]!
-  // @if … @else, one element per branch: each is the root (not in an island: its browser render lacks them).
+  // An @if chain, one element per branch: each is the root (not in an island: its browser render lacks them).
   if (top.type === 'if') {
-    const roots = top.branches.map((b) => meaningfulOf(b.children))
+    const branches = top.branches.map((b) => meaningfulOf(b.children))
     // An island, not any script: a script that only declares (defProps(), imports, types) ships nothing (#720).
-    if (island || top.branches.at(-1)!.cond !== null || roots.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
-    for (const [r] of roots) fallOnto(parsed, r as El, island)
+    if (island || branches.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
+    for (const [r] of branches) fallOnto(parsed, r as El, island)
     return
   }
   if (top.type === 'element') fallOnto(parsed, top, island)

@@ -71,7 +71,7 @@ clarusjs migrate [paths...] [--write]
 | `paths` | `.tscl` files or folders (default: `src`) |
 | `--write` | change the files; without it, only lists what would change |
 
-It prints a note for each thing it leaves (an `@context`, an island's data `@import`) and for each script that became TypeScript.
+It also wraps a component's several root elements in a `<div>` (a root `<fragment>` becomes one), since a component has [one root element](/guide/components#one-root-element). It prints a note for each thing it leaves (an `@context`, an island's data `@import`), for each script that became TypeScript, and for each `<div>` it added (check the layout).
 
 ## clarusjs serve {since=0.17.0}
 
