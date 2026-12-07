@@ -2,6 +2,9 @@
 // Shared by the server (stringify) and the browser (parse).
 
 const TAG = '$cl'
+// Warned once (development, server): Vite replaces import.meta.env.SSR and .DEV, so a browser build drops the warning.
+let warned = false
+type Env = { env?: { DEV?: boolean; SSR?: boolean } }
 type Tagged = { [TAG]: string; v?: unknown }
 
 /**
@@ -47,7 +50,16 @@ function encode(value: unknown, path: string, seen: Set<object>): unknown {
           return fail(`it is a ${proto?.constructor?.name ?? 'class instance'}; only plain objects, arrays, Date, Map and Set can be sent`)
         }
         const out: Record<string, unknown> = {}
-        for (const [k, v] of Object.entries(value)) out[k] = encode(v, at(k), seen)
+        for (const [k, v] of Object.entries(value)) {
+          // An own __proto__ key (JSON.parse makes them) never reaches the browser, whose parse() drops one too. In a
+          // browser build (SSR false, so this goes) assigning it sets out's prototype, which JSON leaves out as well.
+          if ((import.meta as Env).env?.SSR && k === '__proto__') {
+            if ((import.meta as Env).env?.DEV && !warned) console.warn(`[clarusjs] dropped the __proto__ key of ${path || 'the value'} sent to the browser`)
+            warned = true
+            continue
+          }
+          out[k] = encode(v, at(k), seen)
+        }
         return TAG in out ? { [TAG]: 'o', v: out } : out
       } finally {
         seen.delete(value)
@@ -83,6 +95,7 @@ function decode(value: unknown): unknown {
 
 function decodeObject(value: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(value)) out[k] = decode(v)
+  // __proto__ is dropped, as stringify() drops it: assigning it would set the object's prototype.
+  for (const [k, v] of Object.entries(value)) if (k !== '__proto__') out[k] = decode(v)
   return out
 }

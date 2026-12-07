@@ -4,9 +4,9 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
 import { routeFromFile } from '../server/handler.ts'
-import { baseClashes, publicFiles } from './base-clash.ts'
+import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
-import { sendResponse, toRequest } from './node.ts'
+import { bodyTooLarge, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
 import { redirectFor } from './redirects.ts'
 import { ENTRY } from './shared.ts'
@@ -16,6 +16,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
   const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`))
+  checkPublicGuards(server.config.root, server.config.publicDir)
   for (const clash of baseClashes(server.config.base, devRoutes, publicFiles(server.config.publicDir), Object.keys(options.redirects ?? {}))) {
     server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
   }
@@ -47,7 +48,8 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           if (to !== undefined) return void res.writeHead(301, { location: to }).end()
         }
         const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response> } }>(ENTRY)
-        let response = await app.default.fetch(toRequest(req))
+        if (bodyTooLarge(req)) return void res.writeHead(413).end()
+        let response = await app.default.fetch(toRequest(req, undefined, undefined, res))
         const html = response.headers.get('content-type')?.startsWith('text/html')
         // The 404 page (HTML) is the answer; a plain 404 falls through to Vite.
         if (response.status === 404 && !html) return next()

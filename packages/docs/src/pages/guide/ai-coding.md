@@ -49,7 +49,7 @@ It speaks the [Model Context Protocol](https://modelcontextprotocol.io) over std
 | `compile` | One component, without a project: whether it's an island, its server and client output, warnings and lint findings |
 | `docs_search` | The sections of these docs that match a query, with their URLs |
 
-The server tells the agent to run `check` after editing `.tscl` files. `docs_search` reads this site's `llms-full.txt` ([what it is](/docs-sites/llms-txt)), fetched once a day and cached in `~/.cache/clarusjs`.
+The server tells the agent to run `check` after editing `.tscl` files. `check` and `explain` load the project's `vite.config` and TypeScript, so they run only on the folder the server was started in, or one of its workspace packages that uses clarusjs (matched by `pnpm-workspace.yaml` or `package.json` `workspaces`, with a `package.json` listing `clarusjs`, not under `node_modules`): an agent can't be talked into running a vendored or downloaded folder's config. `docs_search` reads this site's `llms-full.txt` ([what it is](/docs-sites/llms-txt)), fetched once a day and cached in `~/.cache/clarusjs`.
 
 ### Claude Code
 
