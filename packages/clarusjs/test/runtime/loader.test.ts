@@ -64,3 +64,29 @@ test('a page with an opaque origin (a sandboxed frame) still refuses a data: isl
   error.mockRestore()
   vi.unstubAllGlobals()
 })
+
+test('the default loader imports src resolved against the page, as the origin check resolved it', async () => {
+  // A scheme-relative src resolved against the loader's own URL instead could name another origin than the one approved.
+  vi.resetModules()
+  const fresh = await import('../../src/runtime/loader.ts') // no loader passed before: the default one
+  vi.stubGlobal('location', { href: 'http://page.example/', origin: 'http://page.example' })
+  document.body.innerHTML = '<cl-island c="w" src="//page.example/w.js" p="{}"></cl-island>'
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await fresh.attachAll(document)
+  // The import tried http://page.example/w.js (Node refuses http: imports); against the loader's file: URL it wouldn't be http:.
+  expect(String(error.mock.calls[0]?.[1])).toContain("Received protocol 'http:'")
+  error.mockRestore()
+  vi.unstubAllGlobals()
+})
+
+test('an island holding a parent\'s content that is refused its module fails the parent too (and both retry)', async () => {
+  document.body.innerHTML =
+    '<cl-island c="a" src="/a.js" p="{}"><cl-island c="b" src="https://elsewhere.example/b.js" p="{}"><!--[s--><b>x</b><!--]s--></cl-island></cl-island>'
+  const attach = vi.fn()
+  const load = vi.fn(async (_src: string) => ({ attach }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, load)
+  expect(attach).not.toHaveBeenCalled()
+  expect(document.querySelector('cl-island')!.hasAttribute('data-cl-ready')).toBe(false)
+  error.mockRestore()
+})
