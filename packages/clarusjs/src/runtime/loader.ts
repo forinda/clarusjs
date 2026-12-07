@@ -12,7 +12,7 @@ type Load = (src: string) => Promise<IslandModule>
 const loading = new WeakSet<Element>()
 // Islands attaching now (attach="load"), so an island holding them waits for them (#465): content it re-renders
 // inside them reads what they provide.
-const pending = new WeakMap<Element, Promise<void>>()
+const pending = new WeakMap<Element, Promise<1 | void>>()
 
 /** Does `inner` hold content of `el` in one of its slot ranges? */
 function holds(inner: Element, el: Element): true | void {
@@ -27,7 +27,8 @@ const attached = new Map<Element, () => void>()
 const rendered = new WeakMap<Element, Map<string, string>>()
 const rootAttrs = (island: Element) => new Map([...(island.firstElementChild?.attributes ?? [])].filter((a) => !a.name.startsWith('data-cl-')).map((a) => [a.name, a.value]))
 
-let lastLoad: Load = (src) => import(/* @vite-ignore */ src)
+// Resolved against the page, as the origin check resolves it (import() alone would resolve against this module).
+let lastLoad: Load = (src) => (src = new URL(src, location.href).href, import(/* @vite-ignore */ src))
 
 // Events recorded until an island attaches, then replayed. Clicks and submits are held back (no navigation, no
 // form post) so the island can handle them once it is ready.
@@ -87,7 +88,7 @@ function schedule(el: Element, go: () => void): void {
   }
 }
 
-async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof record>): Promise<void> {
+async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof record>): Promise<1 | void> {
   let mod: IslandModule
   let props: Record<string, unknown>
   let state: Record<string, unknown> | undefined
@@ -103,8 +104,7 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     // failing to load fails this one too (both retry). ponytail: later ones (idle, visible, interaction) aren't waited for.
     for (const inner of el.querySelectorAll('cl-island')) {
       if (!pending.has(inner) || !holds(inner, el)) continue
-      await pending.get(inner)
-      if (!pending.has(inner)) throw 0
+      if (await pending.get(inner)) throw 0 // it failed to load (even before its first await: a refused src)
     }
     // Read last: a parent may have passed new props meanwhile (#524).
     props = parse(el.getAttribute('p') ?? '{}') as Record<string, unknown>
@@ -113,9 +113,8 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   } catch (err) {
     recorded.stop()
     loading.delete(el) // network or parse failure: the next attachAll() retries
-    pending.delete(el)
     console.error(`[clarusjs] island "${el.getAttribute('c')}" failed to load`, err)
-    return
+    return 1 // to islands it holds content for
   }
   try {
     rendered.set(el, rootAttrs(el))
@@ -157,7 +156,7 @@ export async function attachAll(root: ParentNode = document, load: Load = lastLo
     }
   }
   const islands = [...root.querySelectorAll('cl-island:not([data-cl-ready]):not([data-cl-error])')].filter((el) => !loading.has(el))
-  const now: Promise<void>[] = []
+  const now: Promise<unknown>[] = []
   for (const el of islands) {
     loading.add(el)
     const recorded = record(el)
