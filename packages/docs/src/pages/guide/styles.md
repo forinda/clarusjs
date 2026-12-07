@@ -84,7 +84,7 @@ A plain `<style>` is global, like `<style global>`. It used to be scoped: add `s
 
 ## Animations
 
-`@keyframes` in a `<style scoped>` block belong to the component: two components can each have a `spin` without clashing. The component's `animation` and `animation-name` in its scoped blocks use its own (quoted or not). Name the keyframes unquoted: `@keyframes "spin"` isn't renamed and stays global. So is a custom property they read (`--anim: spin` with `animation: var(--anim)`). A name in a `style` attribute isn't followed and still names the global keyframes: give such a name a `<style global>` block or a stylesheet. To share keyframes between components, put them in a `<style global>` block or a stylesheet.
+`@keyframes` in a `<style scoped>` block belong to the component: two components can each have a `spin` without clashing. The component's `animation` and `animation-name` in its scoped blocks use its own (quoted or not). Name the keyframes unquoted: `@keyframes "spin"` isn't renamed and stays global. A custom property an `animation` reads directly is followed too: with `--anim: spin` and `animation: var(--anim)` in the component's scoped blocks (the same one or another), `--anim` is set to the component's `spin`. One step only: a property that reads another (`--anim: var(--base)`) isn't followed, and neither is a property set outside the component's scoped blocks. A name in a `style` attribute isn't followed and still names the global keyframes: give such a name a `<style global>` block or a stylesheet. To share keyframes between components, put them in a `<style global>` block or a stylesheet.
 
 ```tscl
 <style scoped>

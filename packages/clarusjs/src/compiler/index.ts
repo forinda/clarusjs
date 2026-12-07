@@ -101,9 +101,10 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   // paragraph of every Markdown page otherwise.
   markRoots(parsed.nodes, `cl-c-${id}`, new Set(parsed.imports.map((imp) => imp.name)), parsed.styles.some((st) => st.mode === 'scoped'))
   let css = ''
-  // The keyframes every scoped block defines, first: one block may use another's
-  const names = new Set<string>()
-  for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names)
+  // The keyframes every scoped block defines, and the custom properties an animation reads, first: one block may use
+  // another's
+  const names = new Set<string>(), vars = new Set<string>()
+  for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names, vars)
   // ponytail: #944, for one minor after the factories were renamed; an error after it (Breaking), then drop the old names.
   for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
   for (const s of parsed.styles) {
@@ -113,7 +114,7 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
     // Statements that must be top-level (@reference for Tailwind's @apply, @import) go before the @scope block.
     const head = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/.exec(s.css)?.[0] ?? ''
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
-    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names).replace(/\s*$/, '')}\n}\n`
+    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)

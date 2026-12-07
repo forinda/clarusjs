@@ -112,6 +112,8 @@ test('review (#749): a type with */ stays TypeScript; an existing Props typedef 
 test('several roots: wrapped in a <div>, with a note; a root <fragment> becomes a <div>', () => {
   expect(migrate('<h2>a</h2>\n<p>b</p>\n', 'src/components/x.tscl')).toEqual({ code: '<div>\n<h2>a</h2>\n<p>b</p>\n</div>\n', notes: ['src/components/x.tscl: wrapped several root elements in a <div>: check the layout'] })
   expect(migrate('<fragment>\n  <h2>a</h2>\n</fragment>\n', 'src/components/x.tscl').code).toBe('<div>\n  <h2>a</h2>\n</div>\n')
+  // #809 review: a comment after the <fragment> stays after its (renamed) closing tag.
+  expect(migrate('<fragment>\n  <h2>a</h2>\n</fragment>\n{{-- note --}}\n', 'src/components/x.tscl').code).toBe('<div>\n  <h2>a</h2>\n</div>\n{{-- note --}}\n')
 })
 
 test('several roots and directives: both migrated; a <script> between the roots stays outside the <div>', () => {

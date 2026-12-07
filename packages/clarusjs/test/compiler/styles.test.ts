@@ -164,3 +164,14 @@ test('#809 review: a brace in an unquoted url() is not a block: the rules after 
   expect(scoped('.card { background-image: u\\72\r\nl(/img/{.svg); } p { color: red }'))
     .toBe(`.card${R} { background-image: u\\72\r\nl(/img/{.svg); } p${R} { color: red }`)
 })
+
+test('#809 review: a legacy pseudo-element in capitals (p:BEFORE) ends the compound as in lowercase', () => {
+  expect(scoped('p:BEFORE { a: 1 } p:First-Letter { b: 2 }')).toBe(`p${R}:BEFORE { a: 1 } p${R}:First-Letter { b: 2 }`)
+})
+
+test('#809 review: a custom property set in one scoped block and read by an animation in another names the keyframes too', () => {
+  const css = compile('<div><p>x</p></div>\n<style scoped>@keyframes spin { to { a: 1 } } p { --motion: spin }</style>\n<style scoped>p { animation: var(--motion) 1s }</style>', { file: 'c.tscl', target: 'server', scope: 'c-1' }).css
+  expect(css).toContain('--motion: spin-c-1')
+  const reverse = compile('<div><p>x</p></div>\n<style scoped>p { --motion: spin }</style>\n<style scoped>@keyframes spin { to { a: 1 } } p { animation: var(--motion) 1s }</style>', { file: 'c.tscl', target: 'server', scope: 'c-1' }).css
+  expect(reverse).toContain('--motion: spin-c-1')
+})

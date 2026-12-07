@@ -6,11 +6,11 @@ const ROOT = ':where(:scope, :scope *)'
 const GROUPS = /^(?:media|supports|container|layer|starting-style)$/i
 const KEYFRAMES = /^(?:-\w+-)?keyframes$/i
 // Pseudo-elements still written with one colon
-const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
+const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/i
 
 // A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
 // keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
-export function scopeCss(css: string, id: string, names: Set<string> = new Set()): string {
+export function scopeCss(css: string, id: string, names: Set<string> = new Set(), vars: Set<string> = new Set()): string {
   // Comments, strings, unquoted url()s and escapes blanked, same length: offsets stay, and what's inside them doesn't
   // count. A { in a url() isn't a block; an escaped ) doesn't end one; its name may be written with escapes (u\72l).
   // A hex escape ends at one whitespace, CRLF counting as one (CSS reads it as a newline).
@@ -85,9 +85,8 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
         if (names.has(w[2]!)) edits.push({ at: from + w.index! + w[1]!.length + w[2]!.length, text: `-${id}` })
       }
     }
-    // The custom properties an animation reads (var(--motion)): their values name keyframes too. ponytail: one step,
-    // not a property that reads another
-    const vars = new Set<string>()
+    // The custom properties an animation reads (var(--motion)), in any scoped block (vars, like names, collects across
+    // them): their values name keyframes too. ponytail: one step, not a property that reads another
     for (const m of b.matchAll(/(?<![\w.#-])(?:-\w+-)?animation(?:-name)?\s*:([^;{}]*)/g)) {
       rename(m, m[1]!)
       for (const v of m[1]!.matchAll(/var\(\s*(--[\w-]+)/g)) vars.add(v[1]!)
