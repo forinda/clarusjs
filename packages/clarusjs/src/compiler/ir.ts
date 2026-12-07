@@ -327,6 +327,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         return
       }
       const reactive = stateful && (referencesNames(node.expr, scriptScope) || referencesNames(node.expr, loopNames))
+      // CSS from data: escape() makes it safe for HTML, not for CSS, so no hole in any <style> (a layout's <head>, an
+      // <svg>, a branch), as in a component's own.
+      if (rawText === 'style') fail(`{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
       // Raw text can't hold update markers (#778): say what to write instead.
       if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
       out.push({ kind: 'hole', expr: node.expr, reactive, index: reactive ? holeCount++ : -1 })
@@ -786,5 +789,7 @@ function loadingUrl(tag: string, attr: string, attrs: Attr[]): string | undefine
     const rels = rel?.kind === 'static' && typeof rel.value === 'string' ? rel.value.toLowerCase().split(/\s+/).filter(Boolean) : []
     return rels.length && rels.every((r) => SAFE_RELS.has(r)) ? undefined : 'can load a stylesheet, icon or script (only rel="canonical", "alternate" and other rels that load nothing take an href from data)'
   }
+  // <meta http-equiv> is a page directive (refresh sends the visitor elsewhere): its content is written as is.
+  if (t === 'meta' && name === 'content' && attrs.some((x) => x.name.toLowerCase() === 'http-equiv')) return 'is a page directive (a refresh can send the visitor to another site)'
   return LOADS[t]?.[name]
 }

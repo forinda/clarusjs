@@ -21,3 +21,21 @@ test('lowercase elements, other mixed-case HTML and components are unchanged', (
   expect(server('<div><svg><linearGradient id="g"></linearGradient></svg></div>').code).toContain('<linearGradient id=')
   expect(() => server("@import Script from './script.tscl'\n<div><Script /></div>\n")).not.toThrow()
 })
+
+// Content the browser reads as CSS, or as a page directive, takes no data: escape() makes it safe for HTML, not there.
+test.each([
+  ['a layout <head>', '<html><head><style>.a { color: {{ props.c }} }</style></head><body></body></html>'],
+  ['an <svg>', '<div><svg><style>.a { fill: {{ props.c }} }</style></svg></div>'],
+  ['an @if branch', '<div>@if (props.on) { <style>.a { color: {{ props.c }} }</style> }</div>'],
+])('a {{ }} hole in a <style> inside %s is refused', (_, source) => {
+  expect(() => server(source)).toThrow(/custom property/)
+})
+
+test.each(['refresh', 'Refresh', 'set-cookie'])('content on <meta http-equiv="%s"> takes no data', (equiv) => {
+  expect(() => server(`<html><head><meta http-equiv="${equiv}" [content]="props.v"></head><body></body></html>`)).toThrow(/static/)
+  expect(() => server(`<html><head><meta http-equiv="${equiv}" content="0;url={{ props.v }}"></head><body></body></html>`)).toThrow(/static/)
+})
+
+test('content on other <meta> tags still takes data', () => {
+  expect(() => server('<html><head><meta name="description" [content]="props.v"></head><body></body></html>')).not.toThrow()
+})
