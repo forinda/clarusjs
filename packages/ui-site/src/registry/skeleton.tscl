@@ -1,6 +1,6 @@
 {{-- Skeleton: a placeholder while content loads. Hidden from assistive technology: say "Loading" elsewhere. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its width (a CSS length). */
     width?: string
     /** Its height (a CSS length). */

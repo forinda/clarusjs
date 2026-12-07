@@ -15,13 +15,13 @@
 --}}
 <script lang="ts">
   import { rovingFocus, typeahead } from '@clarusjs/ui-primitives'
-  const { id, longPress = 500 } = props<{
+  const { id, longPress = 500 } = defProps<{
     /** Names its list (`<id>-list`) and items. */
     id: string
     /** How long a touch press opens it, in ms (where the browser doesn't open it on its own); 0: never. */
     longPress?: number
   }>()
-  const emit = events<{ select: string }>()
+  const emit = defEvents<{ select: string }>()
   provide('menu', { id })
 
   function wire(el: HTMLElement): () => void {

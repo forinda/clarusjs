@@ -1,7 +1,7 @@
 {{-- The view transitions demo's card: the same view-transition-name on both demo pages, small on one, wide on the
      other, so the browser moves and resizes it between them as the page changes. No JavaScript of its own. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     size?: string
   }>(() => ({ size: 'small' }))
 </script>

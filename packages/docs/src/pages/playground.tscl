@@ -1,7 +1,7 @@
 @import docsLayout from '~/layouts/docs.tscl'
 @import docsCallout from '@clarusjs/theme-docs/callout.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     name?: string
     renderedAt?: string
     agent?: string

@@ -25,4 +25,6 @@ pnpm add @clarusjs/ui @clarusjs/ui-primitives
 - **Accessible defaults:** a visible focus ring on every part, an invalid field marked by its border (not colour
   alone), and no transitions with reduced motion.
 
+Styled modal dialogs and sheets prevent background page scrolling while open. Their own content remains scrollable.
+
 Every component, live: https://clarusjs.com/components/dialog

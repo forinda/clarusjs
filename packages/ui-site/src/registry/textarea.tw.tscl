@@ -1,7 +1,7 @@
 {{-- Textarea, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as textarea.tscl.
      Copy it into src/components/ui/ as textarea.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** How many text lines tall it is. */
     rows?: number
     /** Its text. */

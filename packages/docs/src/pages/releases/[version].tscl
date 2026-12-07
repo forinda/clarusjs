@@ -1,7 +1,7 @@
 @import docsLayout from '~/layouts/docs.tscl'
 <script lang="ts">
   import type { Release } from '~/releases.ts'
-  const props = props<{
+  const props = defProps<{
     version: string
     release: Release
   }>()

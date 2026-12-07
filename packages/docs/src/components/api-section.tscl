@@ -2,7 +2,7 @@
   components without a script read it). Both are provided on the server, in its <script server>, so the section is
   static: nothing of it, the token included, is sent to the browser; only what its readers render is in the page. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The section's colour scheme, for everything inside it. */
     theme?: 'light' | 'dark'
   }>(() => ({ theme: 'light' }))

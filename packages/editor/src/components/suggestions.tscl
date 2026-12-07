@@ -18,7 +18,7 @@
   import { searchEmoji, suggestion } from '@clarusjs/editor/suggestion'
   type Item = { id: string; label: string }
   type Command = { id: string; label: string; keywords?: string[] }
-  const props = props<{
+  const props = defProps<{
     /** The id of the <editor-field> it opens in. */
     field: string
     /** The character that opens it: @ for people, / for commands, : for emoji. */
@@ -28,7 +28,7 @@
     /** The / list's commands: an id, a label and optional keywords to match. */
     commands?: Command[]
   }>(() => ({ char: '@', label: '', commands: [] }))
-  const emit = events<{ search: { query: string; signal: AbortSignal; respond: (items: Item[] | Promise<Item[]>) => void }; command: { id: string; editor: any } }>()
+  const emit = defEvents<{ search: { query: string; signal: AbortSignal; respond: (items: Item[] | Promise<Item[]>) => void }; command: { id: string; editor: any } }>()
   const names = { '@': 'People', '/': 'Commands', ':': 'Emoji' }
   // (search): whoever listens answers with respond().
   function ask(query, signal) {

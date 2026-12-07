@@ -2,7 +2,7 @@
 title: "Events"
 group: "Interactivity"
 order: 6
-description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with events() and emit(), and listen to the window or document."
+description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with defEvents() and emit(), and listen to the window or document."
 ---
 
 # Events
@@ -68,13 +68,17 @@ Events that happen before an island's code has loaded are not lost. A click, key
 
 ## From a child island to its parent
 
-Inputs go down; events go up. A component declares what it sends in its script with `events<T>()`, one event per member of `T`, and sends one with `emit()`. The parent handles it on the component's tag, like an element's event:
+::: tip Renamed in 0.25
+`defEvents()` was `events()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+:::
+
+Inputs go down; events go up. A component declares what it sends in its script with `defEvents<T>()`, one event per member of `T`, and sends one with `emit()`. The parent handles it on the component's tag, like an element's event:
 
 ::: code-group
 ```tscl [TypeScript]
 {{-- star-rating.tscl --}}
 <script lang="ts">
-  const emit = events<{ rate: number; close: void }>()
+  const emit = defEvents<{ rate: number; close: void }>()
   let stars = state(0)
   function pick(n: number, event: MouseEvent) {
     if (emit('rate', n, { reason: 'click', event })) stars = n
@@ -93,7 +97,7 @@ Inputs go down; events go up. A component declares what it sends in its script w
 {{-- star-rating.tscl --}}
 <script>
   /** @type {{ rate: number, close: void }} */
-  const emit = events()
+  const emit = defEvents()
   let stars = state(0)
   function pick(n, event) {
     if (emit('rate', n, { reason: 'click', event })) stars = n
@@ -129,7 +133,7 @@ Inputs go down; events go up. A component declares what it sends in its script w
 ```
 :::
 
-- **`$event` is the value** the child sent (typed by its member in `events<T>()`), and **`$info`** has the rest: `reason` (why it happened, as the child names it), `event` (the DOM event behind it, if any) and `cancel()`.
+- **`$event` is the value** the child sent (typed by its member in `defEvents<T>()`), and **`$info`** has the rest: `reason` (why it happened, as the child names it), `event` (the DOM event behind it, if any) and `cancel()`.
 - **`$info.cancel()` vetoes it:** the child's `emit()` returns `false`, so the child can skip the change. The parent says no without taking the value over (no two-way binding needed).
 - **`close: void`** sends no value: `emit('close')`.
 - An event goes to the parent island and stops there. It isn't a DOM event the page sees: a child's `(change)` is never confused with an `<input>`'s inside it.
@@ -141,7 +145,7 @@ The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the
 
 ### Without a script
 
-In a JavaScript `<script>`, `events()` is typed with JSDoc: `/** @type {{ rate: number }} */` above it (the second tab). Or declare the events with `@event` lines at the top of the file, and send them with `emit()` (the third tab). They're the same events to the parent. `@event close`, without a type, sends no value.
+In a JavaScript `<script>`, `defEvents()` is typed with JSDoc: `/** @type {{ rate: number }} */` above it (the second tab). Or declare the events with `@event` lines at the top of the file, and send them with `emit()` (the third tab). They're the same events to the parent. `@event close`, without a type, sends no value.
 
 ## Events on what a component renders
 
@@ -162,7 +166,7 @@ A `(name)` the component doesn't declare as an event is the DOM event on what it
 - **Checked:** `clarusjs check` types `$event` as that DOM event and reports a name that is neither one of its events nor a DOM event (`(clik)`).
 - The parent must be an island; the component itself needs no script.
 
-For a value the child edits, like a form field, bind it two ways with a model instead (`model<T>()`, see [Forms](./forms.md)). Use both together when the parent needs the value and to hear what happened.
+For a value the child edits, like a form field, bind it two ways with a model instead (`defModel<T>()`, see [Forms](./forms.md)). Use both together when the parent needs the value and to hear what happened.
 
 ## On an element: `[use]`
 

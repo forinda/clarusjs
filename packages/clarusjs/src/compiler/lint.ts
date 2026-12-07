@@ -5,6 +5,7 @@
 import { ClarusError } from './errors.ts'
 import { awaitLists, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
 import { scriptDeclarations, scriptNames } from './script.ts'
+import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
 
@@ -12,7 +13,7 @@ import { ONE_ROOT, oneRoot } from './one-root.ts'
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'server-env-in-browser'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -247,7 +248,7 @@ export const lintRules: LintRuleDef[] = [
   {
     name: 'unused-input',
     check({ parsed, source, reads, report }) {
-      // A props<T>() prop is read as props.name, or with props as a whole (passed on, spread).
+      // A defProps<T>() prop is read as props.name, or with props as a whole (passed on, spread).
       const via = parsed.props
       const whole = via && new RegExp(`\\b${via.name}\\b(?!\\s*\\??\\.)`).test(source.replace(/\b(const|let|var)\s+\w+\s*=\s*props\s*</, ''))
       const viaProps = (name: string) => !!via && via.keys.includes(name) && (whole || new RegExp(`\\b${via.name}\\s*\\??\\.\\s*${name}\\b`).test(source))
@@ -286,14 +287,14 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
-    // props()/model()/events()/context() are read by name: a script's own `model` (an import, a function) doesn't
+    // defProps()/defModel()/defEvents()/defContext() (and the old props()/model()/events()/context()) are read by name: a script's own `defProps` (an import, a function) doesn't
     // change that, so the call is still the factory and the script's name is never what it calls.
     name: 'factory-shadow',
     check({ parsed, report }) {
       const script = parsed.script
       if (!script?.factories?.length) return
       const source = script.ts ?? script.code
-      const called = new Set(script.factories.map(([s, e]) => /=\s*(props|model|events|context)\s*[<(]/.exec(source.slice(s, e))?.[1]).filter(Boolean))
+      const called = new Set(script.factories.map(([s, e]) => /=\s*(defProps|defModel|defEvents|defContext|props|model|events|context)\s*[<(]/.exec(source.slice(s, e))?.[1]).filter(Boolean))
       let declared: ReturnType<typeof scriptDeclarations>
       try { declared = scriptDeclarations(script.code) } catch { return } // the compiler reports it
       const KIND = { import: 'an import', function: 'a function', class: 'a class', variable: 'a variable' }
@@ -301,6 +302,18 @@ export const lintRules: LintRuleDef[] = [
       for (const d of declared) {
         if (called.has(d.name)) report(script.start + d.start, `the script's ${d.name} (${KIND[d.kind]}) hides the factory: ${d.name}(…) here is still the factory, so the ${d.kind === 'import' ? 'import' : d.kind} is never what it calls. Rename it (${how[d.kind](d.name)})`)
       }
+    },
+  },
+  {
+    // #944: props(), model(), events() and context() are defProps(), defModel(), defEvents() and defContext(); the old names work for
+    // one minor. The fix renames the call, unless the script declares the new name itself (it would hide the factory).
+    name: 'deprecated-factory',
+    check({ parsed, report }) {
+      const old = parsed.script?.oldFactories
+      if (!old?.length) return
+      let declared: Set<string>
+      try { declared = new Set(scriptDeclarations(parsed.script!.code).map((d) => d.name)) } catch { declared = new Set(Object.values(OLD)) }
+      for (const o of old) report(o.start, deprecatedFactory(o.name), declared.has(OLD[o.name]!) ? undefined : { start: o.start, end: o.start + o.name.length, text: OLD[o.name]! })
     },
   },
   {

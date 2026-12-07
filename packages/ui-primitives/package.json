@@ -14,6 +14,7 @@
     "components": "./src",
     "prefix": "ui"
   },
+  "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
     "./*.js": "./src/*.ts",

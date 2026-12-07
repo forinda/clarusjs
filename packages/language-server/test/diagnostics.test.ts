@@ -73,7 +73,7 @@ test('components used by name (own, and from libraries via components.json) are 
   const { project, file } = await setup()
   const root = resolve(file, '../..')
   mkdirSync(resolve(root, 'src/components'), { recursive: true })
-  writeFileSync(resolve(root, 'src/components/text-field.tscl'), '<script lang="ts">\n  let value = model<string>(() => \'\')\n</script>\n<input [(value)]="value" />\n')
+  writeFileSync(resolve(root, 'src/components/text-field.tscl'), '<script lang="ts">\n  let value = defModel<string>(() => \'\')\n</script>\n<input [(value)]="value" />\n')
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
   writeFileSync(resolve(root, '.clarusjs/components.json'), JSON.stringify({ dirs: ['src/components'], names: { 'ui-field': '@clarusjs/ui-primitives/field.tscl' } }))
   await project.load()

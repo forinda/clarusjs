@@ -5,14 +5,14 @@
    * @property {number} [max] - How many stars.
    */
   /** @type {Props} */
-  const props = props(() => ({ max: 5 }))
+  const props = defProps(() => ({ max: 5 }))
   /**
    * The rating, bound two ways with [(value)].
    * @type {number}
    */
-  let value = model(() => 0)
+  let value = defModel(() => 0)
   /** @type {{ rate: number }} */
-  const emit = events()
+  const emit = defEvents()
   /** What a screen reader says for the star. */
   const label = (n) => (n === 1 ? '1 star' : `${n} stars`)
 </script>

@@ -8,7 +8,7 @@
   <preview-card id="repo-card">…</preview-card>
 --}}
 <script lang="ts">
-  const { id, side = 'bottom' } = props<{
+  const { id, side = 'bottom' } = defProps<{
     /** Its id, unique on the page: a <preview-card-trigger> targets it. */
     id: string
     /** Which side of the link it opens on (the other one when there's no room). */

@@ -16,7 +16,7 @@ const same = async (src: string, props: object) => {
 test('a static component: inputs with docs and defaults become props(), reads become props.name', async () => {
   const src = "{{-- A badge. --}}\n/** What it says. */\n@input label: string\n@input tone: 'a' | 'b' = 'a'\n\n<span [data-tone]=\"tone\">{{ label }}</span>\n"
   const code = await same(src, { label: 'Hi' })
-  expect(code).toBe("{{-- A badge. --}}\n<script lang=\"ts\">\n  const props = props<{\n    /** What it says. */\n    label: string\n    tone?: 'a' | 'b'\n  }>(() => ({ tone: 'a' }))\n</script>\n\n<span [data-tone]=\"props.tone\">{{ props.label }}</span>\n")
+  expect(code).toBe("{{-- A badge. --}}\n<script lang=\"ts\">\n  const props = defProps<{\n    /** What it says. */\n    label: string\n    tone?: 'a' | 'b'\n  }>(() => ({ tone: 'a' }))\n</script>\n\n<span [data-tone]=\"props.tone\">{{ props.label }}</span>\n")
   expect(compile(code, { file: 'c.tscl', target: 'client' }).code.trim()).toBe('export {}') // still static
 })
 
@@ -37,7 +37,7 @@ test('a shorthand property, a member name and an object key named like an input'
 test('a model, events, @type and @import type move to the script; the script becomes TypeScript after its imports', () => {
   const src = "@import type { Item } from './types.ts'\n@type Size = 'sm' | 'lg'\n/** Open or not. */\n@model open: boolean = false\n@event pick: Item\n@input size: Size = 'sm'\n<script>\n  import { thing } from './thing.ts'\n  function go() { open = !open; emit('pick', thing) }\n</script>\n<button (click)=\"go()\">{{ size }}</button>\n"
   const { code, notes } = migrate(src, 'c.tscl')
-  expect(code).toBe("<script lang=\"ts\">\n  import { thing } from './thing.ts'\n  import type { Item } from './types.ts'\n  type Size = 'sm' | 'lg'\n  const props = props<{\n    size?: Size\n  }>(() => ({ size: 'sm' }))\n  /** Open or not. */\n  let open = model<boolean>(() => false)\n  const emit = events<{ pick: Item }>()\n  function go() { open = !open; emit('pick', thing) }\n</script>\n<button (click)=\"go()\">{{ props.size }}</button>\n")
+  expect(code).toBe("<script lang=\"ts\">\n  import { thing } from './thing.ts'\n  import type { Item } from './types.ts'\n  type Size = 'sm' | 'lg'\n  const props = defProps<{\n    size?: Size\n  }>(() => ({ size: 'sm' }))\n  /** Open or not. */\n  let open = defModel<boolean>(() => false)\n  const emit = defEvents<{ pick: Item }>()\n  function go() { open = !open; emit('pick', thing) }\n</script>\n<button (click)=\"go()\">{{ props.size }}</button>\n")
   expect(notes.join('\n')).toMatch(/now TypeScript/)
   expect(() => compile(code, { file: 'c.tscl', target: 'client' })).not.toThrow()
 })
@@ -52,7 +52,7 @@ test('nothing to move: unchanged; an @context is kept, and said so', () => {
 test('a static component\'s @import { … } moves into the script; a template comment before an input becomes its doc', () => {
   const src = "{{-- A footer. --}}\n@import type { Config } from '../nav.ts'\n@input config: Config\n@import { editHref, pager } from '../nav.ts'\n{{-- The page's own route. --}}\n@input source: string = ''\n\n<footer>{{ editHref(config, source) }}{{ pager(source) }}</footer>\n"
   const { code } = migrate(src, 'c.tscl')
-  expect(code).toBe("{{-- A footer. --}}\n<script lang=\"ts\">\n  import { editHref, pager } from '../nav.ts'\n  import type { Config } from '../nav.ts'\n  const props = props<{\n    config: Config\n    /** The page's own route. */\n    source?: string\n  }>(() => ({ source: '' }))\n</script>\n\n<footer>{{ editHref(props.config, props.source) }}{{ pager(props.source) }}</footer>\n")
+  expect(code).toBe("{{-- A footer. --}}\n<script lang=\"ts\">\n  import { editHref, pager } from '../nav.ts'\n  import type { Config } from '../nav.ts'\n  const props = defProps<{\n    config: Config\n    /** The page's own route. */\n    source?: string\n  }>(() => ({ source: '' }))\n</script>\n\n<footer>{{ editHref(props.config, props.source) }}{{ pager(props.source) }}</footer>\n")
 })
 
 test('in an island, @import { … } data stays a directive (a script import would ship to the browser), and says so', () => {
@@ -84,13 +84,13 @@ test('#734: a component with a JavaScript <script> stays JavaScript: its directi
    * @property {number} [age]
    */
   /** @type {Props} */
-  const props = props(() => ({ age: 0 }))`)
+  const props = defProps(() => ({ age: 0 }))`)
   expect(code).toContain(`  /**
    * Whether the details show.
    * @type {boolean}
    */
-  let open = model(() => false)`)
-  expect(code).toContain('  /** @type {{ pick: string }} */\n  const emit = events()')
+  let open = defModel(() => false)`)
+  expect(code).toContain('  /** @type {{ pick: string }} */\n  const emit = defEvents()')
   expect(code).toContain("const label = () => props.name + ' (' + props.age + ')'")
   expect(notes.join('\n')).not.toMatch(/TypeScript/)
   // The result declares the same API
@@ -128,4 +128,31 @@ test('pages and one root: left as they are', () => {
 test('#810 review: wrapping roots with :scope in a <style scoped> says :scope is now the <div>', () => {
   const { notes } = migrate('<h1 class="t">a</h1>\n<p>b</p>\n<style scoped>\n  :scope.t { color: red }\n</style>\n', 'src/components/x.tscl')
   expect(notes).toContain('src/components/x.tscl: its <style scoped> uses :scope, now the new <div>: write :scope.x as .x')
+})
+
+test('#944: a script with the old factory names gets the new ones; only the factory calls change', async () => {
+  const src = `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  const props = props<{ title: string }>()
+  let value = model<string>(() => '')
+  const emit = events<{ go: string }>()
+  const theme = context(themeKey, () => 'light')
+  const model2 = { props: (x: string) => x }
+  const shout = () => model2.props(props.title) + 'props()'
+</script>
+<p (click)="emit('go', value)">{{ shout() }} {{ theme }}</p>
+`
+  const { code, notes } = migrate(src, 'c.tscl')
+  expect(code).toBe(src.replace('props<', 'defProps<').replace('model<', 'defModel<').replace('events<', 'defEvents<').replace('context(themeKey', 'defContext(themeKey'))
+  expect(notes).toEqual([])
+  expect(compile(code, { file: 'c.tscl', target: 'server', clientUrl: '/c.js' }).warnings).toEqual([])
+  expect(migrate(code, 'c.tscl')).toEqual({ code, notes: [] }) // idempotent
+})
+
+test('#944: a script that declares a new name itself keeps that factory\'s old name, and says so', () => {
+  const src = "<script lang=\"ts\">\n  import { defProps } from './t.ts'\n  const props = props<{ a: string }>()\n  const emit = events<{ go: string }>()\n</script>\n<p (click)=\"emit('go', defProps)\">{{ props.a }}</p>\n"
+  const { code, notes } = migrate(src, 'c.tscl')
+  expect(code).toContain('const props = props<{ a: string }>()')
+  expect(code).toContain('const emit = defEvents<{ go: string }>()')
+  expect(notes.join('\n')).toMatch(/c\.tscl: the script declares its own defProps.*props\(\) left as it is/)
 })

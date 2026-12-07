@@ -2,7 +2,7 @@
 title: "Context"
 group: "Templates"
 order: 8
-description: "A component provides values with provide(); components inside it read them with context(), without props on every one."
+description: "A component provides values with provide(); components inside it read them with defContext(), without props on every one."
 ---
 
 # Context
@@ -19,7 +19,7 @@ export const tabsKey = contextKey<{ value: string }>('tabs')
 {{-- components/tab-group.tscl --}}
 <script lang="ts">
   import { tabsKey } from '../context.ts'
-  const { value } = props<{ value: string }>()
+  const { value } = defProps<{ value: string }>()
   provide(tabsKey, { value })
 </script>
 <div class="tabs"><slot /></div>
@@ -27,8 +27,8 @@ export const tabsKey = contextKey<{ value: string }>('tabs')
 {{-- components/tab-panel.tscl --}}
 <script lang="ts">
   import { tabsKey } from '../context.ts'
-  const { value } = props<{ value: string }>()
-  const tabs = context(tabsKey)
+  const { value } = defProps<{ value: string }>()
+  const tabs = defContext(tabsKey)
 </script>
 <section [hidden]="value !== tabs.value"><slot /></section>
 
@@ -43,17 +43,17 @@ export const tabsKey = contextKey<{ value: string }>('tabs')
 <script>
   import { tabsKey } from '../context.ts'
   /** @type {{ value: string }} */
-  const { value } = props()
+  const { value } = defProps()
   provide(tabsKey, { value })
 </script>
 <div class="tabs"><slot /></div>
 
-{{-- components/tab-panel.tscl: the key carries the type, so context() needs no JSDoc --}}
+{{-- components/tab-panel.tscl: the key carries the type, so defContext() needs no JSDoc --}}
 <script>
   import { tabsKey } from '../context.ts'
   /** @type {{ value: string }} */
-  const { value } = props()
-  const tabs = context(tabsKey)
+  const { value } = defProps()
+  const tabs = defContext(tabsKey)
 </script>
 <section [hidden]="value !== tabs.value"><slot /></section>
 
@@ -86,7 +86,7 @@ export const tabsKey = contextKey<{ value: string }>('tabs')
 
 The server renders the panels with `hidden` already right: context is there while the page renders, not only once JavaScript runs. The panel's script only declares (an import, its props, its context), so it ships no JavaScript.
 
-The key, from [`contextKey()`](/reference/runtime#contextkey), gives the provider and the readers one name and one type: providing a value of another type is a type error, and `context(tabsKey)` is typed `{ value: string }`.
+The key, from [`contextKey()`](/reference/runtime#contextkey), gives the provider and the readers one name and one type: providing a value of another type is a type error, and `defContext(tabsKey)` is typed `{ value: string }`.
 
 ## Providing
 
@@ -96,8 +96,8 @@ The key, from [`contextKey()`](/reference/runtime#contextkey), gives the provide
 
 ## Reading
 
-- **`context(key)`** in a component's script reads the value the nearest provider of `key` gave.
-- **`context(key, () => fallback)`** uses the fallback outside any provider. Without one, rendering outside a provider is an error that names the component and the key.
+- **`defContext(key)`** in a component's script reads the value the nearest provider of `key` gave.
+- **`defContext(key, () => fallback)`** uses the fallback outside any provider. Without one, rendering outside a provider is an error that names the component and the key.
 - **Content passed through other components** still sees the context where it lands: a wrapper that places your content inside `<tab-group>` hands it the group's context.
 
 ### Without a script
@@ -110,6 +110,10 @@ A component without a script reads a context by its key's name with `@context`, 
 A string key lets the provider and the reader disagree about the value's type; a typed key doesn't.
 
 ## In islands {since=0.20.0}
+
+::: tip Renamed in 0.25
+`defContext()` was `context()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+:::
 
 An island's context is written into the page's HTML, like its props, so islands read context only through a [typed key](#public-keys) made public for that: the key says the value may be in the page. Reading a context by name (`@context`) in an island is a build error that says how to fix it; a component without a script reads any context, since nothing of it reaches the browser.
 
@@ -137,12 +141,12 @@ export const sessionKey = contextKey<Session>('session') // not islands: compone
 </script>
 ```
 
-In an island, read it with [`context()`](/reference/runtime#context):
+In an island, read it with [`defContext()`](/reference/runtime#defcontext):
 
 ```tscl
 <script lang="ts">
   import { themeKey } from '../context.ts'
-  const theme = context(themeKey, () => 'light')   // typed 'light' | 'dark'
+  const theme = defContext(themeKey, () => 'light')   // typed 'light' | 'dark'
 </script>
 ```
 

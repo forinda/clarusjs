@@ -8,13 +8,13 @@
 --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Names the 📎 button for screen readers. */
     label?: string
     /** The file types the picker offers (as the accept attribute: 'image/*', '.pdf'). */
     accept?: string
   }>(() => ({ label: 'Attach files', accept: '' }))
-  const emit = events<{ files: { files: File[] } }>()
+  const emit = defEvents<{ files: { files: File[] } }>()
 
   let input
   function picked(event) {

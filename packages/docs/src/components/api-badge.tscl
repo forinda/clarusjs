@@ -8,7 +8,7 @@
     /** Its colour. Defaulted: most badges are neutral. */
     tone?: 'neutral' | 'success' | 'danger'
   }
-  const props = props<Props>(() => ({ tone: 'neutral' }))
+  const props = defProps<Props>(() => ({ tone: 'neutral' }))
 </script>
 
 <span class="api-badge" [data-tone]="props.tone">

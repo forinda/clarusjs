@@ -1,7 +1,7 @@
 {{-- Recipe: an accordion that opens one item at first, by name (from the URL, a load function or a prop). It provides
   the name on the server; each item reads it. Nothing ships: the browser's own <details> opens and closes them. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The item open at first, by its name; none when left out. */
     open?: string
   }>(() => ({ open: '' }))

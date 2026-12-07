@@ -5,6 +5,7 @@ import { emitServer } from './emit-server.ts'
 import { isIsland, lower, SPREAD_REFUSED } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS } from './element-attrs.ts'
+import { deprecatedFactory } from './factories.ts'
 import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
 
 export { ClarusError } from './errors.ts'
@@ -103,6 +104,8 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   // The keyframes every scoped block defines, first: one block may use another's
   const names = new Set<string>()
   for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names)
+  // ponytail: #944, for one minor after the factories were renamed; an error after it (Breaking), then drop the old names.
+  for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
   for (const s of parsed.styles) {
     if (s.mode !== 'scoped') { css += s.css; continue }
     // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a
@@ -243,7 +246,7 @@ function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
   // An @if chain, one element per branch: each is the root (not in an island: its browser render lacks them).
   if (top.type === 'if') {
     const branches = top.branches.map((b) => meaningfulOf(b.children))
-    // An island, not any script: a script that only declares (props(), imports, types) ships nothing (#720).
+    // An island, not any script: a script that only declares (defProps(), imports, types) ships nothing (#720).
     if (island || branches.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
     for (const [r] of branches) fallOnto(parsed, r as El, island)
     return

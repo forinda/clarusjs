@@ -2,7 +2,7 @@
      <iframe> written in the page, since its src is never data). --}}
 <script lang="ts">
   import { SECTION_KINDS, blocks, sections } from '~/registry.ts'
-  const props = props<{
+  const props = defProps<{
     name: string
   }>()
 </script>

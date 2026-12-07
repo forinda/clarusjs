@@ -5,7 +5,7 @@
 --}}
 @import quizChoices from './quiz-choices.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     name: string
     question: string
     options: string[]

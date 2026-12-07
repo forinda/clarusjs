@@ -4,7 +4,7 @@
 --}}
 <script lang="ts">
   import type { ThemeConfig } from '../nav.ts'
-  const props = props<{
+  const props = defProps<{
     config: ThemeConfig
   }>()
 </script>

@@ -60,7 +60,7 @@ Exits with 1 when the route doesn't exist or the site hasn't been built.
 
 ## clarusjs migrate
 
-Moves each component's `@input`, `@model` and `@event` lines (and `@type`, `@interface` and `@import type`) into its `<script lang="ts">`, as `props()`, `model()` and `events()`, and rewrites reads of an input to `props.name`. See [converting from directives](/guide/component-api-recipes#converting-from-directives).
+Moves each component's `@input`, `@model` and `@event` lines (and `@type`, `@interface` and `@import type`) into its `<script lang="ts">`, as `defProps()`, `defModel()` and `defEvents()`, and rewrites reads of an input to `props.name`. See [converting from directives](/guide/component-api-recipes#converting-from-directives). A script that calls the factories by their old names (`props()`, `model()`, `events()`, `context()`, renamed in 0.25) gets the new ones: only those calls change, and a call whose new name the script already declares for itself is left as it is and listed.
 
 ```sh
 clarusjs migrate [paths...] [--write]

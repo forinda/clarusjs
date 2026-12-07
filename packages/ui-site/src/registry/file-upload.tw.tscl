@@ -2,7 +2,7 @@
      Copy it into src/components/ui/ as file-upload.tscl. --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its file input's id, unique on the page. */
     id: string
     /** The drop zone's label. */
@@ -20,7 +20,7 @@
     /** Help text in the drop zone, under its prompt (file types, size limits). */
     description?: string
   }>(() => ({ label: 'Upload files', name: 'files', accept: '', multiple: true, maxSize: 0, maxFiles: 0, description: '' }))
-  const emit = events<{ change: File[] }>()
+  const emit = defEvents<{ change: File[] }>()
 
   let files = state([])
   let problem = state('')

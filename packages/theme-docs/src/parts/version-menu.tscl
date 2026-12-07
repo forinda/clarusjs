@@ -5,7 +5,7 @@
 --}}
 <script lang="ts">
   import type { Versions } from '../nav.ts'
-  const { versions, path = '/' } = props<{
+  const { versions, path = '/' } = defProps<{
     /** The menu's data: themeDocs({ versions }) serves it as virtual:theme-docs/versions. */
     versions: Versions
     /** The page being read: each version's link goes to it. */

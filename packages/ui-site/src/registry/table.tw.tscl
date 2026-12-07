@@ -1,7 +1,7 @@
 {{-- Table, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as table.tscl.
      Copy it into src/components/ui/ as table.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** A visible caption; also names the scrolling region for screen readers. */
     caption?: string
     /** Names the scrolling region for screen readers when there's no caption. */

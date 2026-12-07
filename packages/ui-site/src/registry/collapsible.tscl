@@ -1,6 +1,6 @@
 {{-- Collapsible: a native <details>: the trigger slot shows, the rest opens and closes. No JavaScript. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Opens it to start with. */
     open?: boolean
   }>(() => ({ open: false }))

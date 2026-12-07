@@ -115,22 +115,22 @@ test("a script name read only in @transition's arguments around a @for is used",
   expect(run(source, { 'no-unused-vars': 'error' })).toEqual([])
 })
 
-test('props()/model()/events() in <script lang="ts">: props, the model and emit are known names (no-undef)', () => {
-  const src = '<script lang="ts">\n  const props = props<{ name?: string }>(() => ({ name: "x" }))\n  let open = model<boolean>(() => false)\n  const emit = events<{ pick: string }>()\n  function go() { open = !open; emit("pick", props.name) }\n</script>\n<button (click)="go()">{{ props.name }}</button>\n'
+test('defProps()/model()/events() in <script lang="ts">: props, the model and emit are known names (no-undef)', () => {
+  const src = '<script lang="ts">\n  const props = defProps<{ name?: string }>(() => ({ name: "x" }))\n  let open = defModel<boolean>(() => false)\n  const emit = defEvents<{ pick: string }>()\n  function go() { open = !open; emit("pick", props.name) }\n</script>\n<button (click)="go()">{{ props.name }}</button>\n'
   expect(run(src, { 'no-undef': 'error' })).toEqual([])
 })
 
-test('a key used only by context(), and state<T>() assigned in the template, are neither unused nor prefer-const', () => {
-  const src = "<script lang=\"ts\">\n  import { themeKey } from './keys.ts'\n  const theme = context(themeKey, () => 'light')\n  let mode = state<'a' | 'b'>('a')\n</script>\n<button (click)=\"mode = 'b'\">{{ theme }} {{ mode }}</button>\n"
+test('a key used only by defContext(), and state<T>() assigned in the template, are neither unused nor prefer-const', () => {
+  const src = "<script lang=\"ts\">\n  import { themeKey } from './keys.ts'\n  const theme = defContext(themeKey, () => 'light')\n  let mode = state<'a' | 'b'>('a')\n</script>\n<button (click)=\"mode = 'b'\">{{ theme }} {{ mode }}</button>\n"
   expect(run(src, { 'no-unused-vars': 'error', 'prefer-const': 'error', 'clarusjs/template': 'error' } as never).map((m) => `${m.ruleId}: ${m.message}`)).toEqual([])
 })
 
-test('review (#670): a type member named like a variable (events<{ pick }>) doesn\'t count as using it', () => {
-  const src = "<script lang=\"ts\">\n  import { size } from './s.ts'\n  const pick = 1\n  const emit = events<{ pick: string }>()\n  const props = props<{ w?: number }>(() => ({ w: size }))\n</script>\n<p>{{ props.w }}</p>\n"
+test('review (#670): a type member named like a variable (defEvents<{ pick }>) doesn\'t count as using it', () => {
+  const src = "<script lang=\"ts\">\n  import { size } from './s.ts'\n  const pick = 1\n  const emit = defEvents<{ pick: string }>()\n  const props = defProps<{ w?: number }>(() => ({ w: size }))\n</script>\n<p>{{ props.w }}</p>\n"
   expect(run(src, { 'no-unused-vars': 'error' }).map((m) => m.message)).toEqual(["'pick' is assigned a value but never used."])
 })
 
 test('review (#670): a name inside a type assertion in a factory default (size as number, x!, y satisfies T) counts as used', () => {
-  const src = "<script lang=\"ts\">\n  import { size, gap, pad } from './s.ts'\n  const props = props<{ w?: number; g?: number; p?: number }>(() => ({ w: size as number, g: gap!, p: pad satisfies number }))\n</script>\n<p>{{ props.w }}{{ props.g }}{{ props.p }}</p>\n"
+  const src = "<script lang=\"ts\">\n  import { size, gap, pad } from './s.ts'\n  const props = defProps<{ w?: number; g?: number; p?: number }>(() => ({ w: size as number, g: gap!, p: pad satisfies number }))\n</script>\n<p>{{ props.w }}{{ props.g }}{{ props.p }}</p>\n"
   expect(run(src, { 'no-unused-vars': 'error' }).map((m) => m.message)).toEqual([])
 })

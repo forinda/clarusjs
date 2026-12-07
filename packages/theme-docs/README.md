@@ -17,7 +17,7 @@ pnpm add -D @clarusjs/theme-docs
 @import docsTheme from '@clarusjs/theme-docs/layout.tscl'
 <script lang="ts">
   import { config } from '../theme.config.ts'
-  const { title, path = '/' } = props<{ title: string; path?: string }>()
+  const { title, path = '/' } = defProps<{ title: string; path?: string }>()
 </script>
 
 <docs-theme [config]="config" [title]="title" [path]="path"><slot /></docs-theme>

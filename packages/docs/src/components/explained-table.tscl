@@ -3,7 +3,7 @@
 <script lang="ts">
   import { SECTIONS, kb } from '~/explained.ts'
   import type { Row } from '~/explained.ts'
-  const props = props<{
+  const props = defProps<{
     stats: { pages: number; noJs: number; withIslands: number; heaviest: string }
     rows: Row[]
   }>()

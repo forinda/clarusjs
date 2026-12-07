@@ -2,7 +2,7 @@
   ships nothing. --}}
 <script lang="ts">
   import { themeKey } from '../context-keys.ts'
-  const theme = context(themeKey, () => 'light')
+  const theme = defContext(themeKey, () => 'light')
 </script>
 
 <p class="api-note">This note was rendered for the <strong>{{ theme }}</strong> theme.</p>

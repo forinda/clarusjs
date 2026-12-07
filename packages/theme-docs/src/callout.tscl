@@ -1,6 +1,6 @@
 <script lang="ts">
   type Kind = 'tip' | 'info' | 'warning' | 'danger'
-  const props = props<{
+  const props = defProps<{
     type?: Kind
   }>(() => ({ type: 'info' }))
 </script>

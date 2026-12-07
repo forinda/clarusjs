@@ -3,7 +3,7 @@
 <script lang="ts">
   import { resource } from 'clarusjs/fetch'
   import { stats } from '~/stores/dashboard.ts'
-  const props = props<{
+  const props = defProps<{
     key: string
     label: string
     money?: boolean

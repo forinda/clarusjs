@@ -8,7 +8,7 @@
   import { withoutBase } from 'clarusjs/navigation'
   import { load, stats } from './progress.ts'
   import { browser } from 'clarusjs/runtime'
-  const props = props<{
+  const props = defProps<{
     lessons: string[]
     progress: string
   }>()

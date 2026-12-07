@@ -1,7 +1,7 @@
 {{-- The newest clarusjs release, from the changelog. Its data comes from its own loader (latest-release.load.ts): the
 page that shows it doesn't pass anything. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     version?: string
     changes?: number
   }>(() => ({ version: '', changes: 0 }))

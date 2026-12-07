@@ -20,7 +20,7 @@
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     part: 'dialog' | 'popover' | 'accordion' | 'switch' | 'field' | 'select' | 'combobox' | 'radio' | 'tooltip' | 'menu'
   }>()
 

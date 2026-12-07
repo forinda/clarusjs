@@ -1,10 +1,11 @@
 // clarusjs migrate: a component's @input, @model and @event lines (and @type, @interface, @import type) into its
-// <script lang="ts">, as props(), model() and events(), with every read of an input in the template and the script
-// rewritten to props.name. Directives keep working; this is the form the docs recommend. Strings in, strings out.
+// <script lang="ts">, as defProps(), defModel() and defEvents(), with every read of an input in the template and the
+// script rewritten to props.name. Directives keep working; this is the form the docs recommend. A script already in
+// that form with the factories' old names (props(), model(), events(), context(); #944) gets the new ones: only the
+// factory calls change. Strings in, strings out.
 import { parse as acornParse, parseExpressionAt } from 'acorn'
 import { parse, type TemplateNode } from '../compiler/parse.ts'
-import { applyFixes, compile } from '../compiler/index.ts'
-import { lint } from '../compiler/lint.ts'
+import { applyFixes, compile, lint, lintRules } from '../compiler/index.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
 type Edit = { start: number; end: number; text: string }
@@ -154,9 +155,15 @@ function scriptForm(source: string, file: string): { code: string; notes: string
   const notes: string[] = []
   const inputs = parsed.inputs.filter((i) => !i.model)
   const models = parsed.inputs.filter((i) => i.model)
+  if (parsed.props || parsed.script?.factories?.length) {
+    // The deprecated-factory rule's fixes are the rename; a call it can't fix (the script declares the new name) stays.
+    const only = Object.fromEntries(lintRules.map((r) => [r.name, r.name === 'deprecated-factory' ? 'warn' : 'off'] as const))
+    const found = lint(source, file, only)
+    for (const m of found) if (!m.fix) { const [old, now] = /^(\w+)\(\) is now (\w+)/.exec(m.message)!.slice(1); notes.push(`${file}: the script declares its own ${now}, which would hide the factory: ${old}() left as it is (rename yours, then migrate again)`) }
+    return { code: applyFixes(source, found), notes }
+  }
   if (!inputs.length && !models.length && !parsed.events.length && !parsed.types.length && !parsed.typeImports.length) return { code: source, notes }
-  if (parsed.contexts.length) notes.push(`${file}: @context ${parsed.contexts.map((c) => c.name).join(', ')} kept (context() reads through a typed key; see the context guide)`)
-  if (parsed.props || parsed.script?.factories?.length) return { code: source, notes: [...notes, `${file}: already uses props()/model()/events(); left as it is`] }
+  if (parsed.contexts.length) notes.push(`${file}: @context ${parsed.contexts.map((c) => c.name).join(', ')} kept (defContext() reads through a typed key; see the context guide)`)
 
   const edits: Edit[] = []
   // A static component (no island): its @import { … } data can move into the script, which then ships nothing either.
@@ -213,20 +220,20 @@ function scriptForm(source: string, file: string): { code: string; notes: string
   if (js) {
     if (inputs.length) {
       const lines = inputs.map((i) => { const d = proseOf(i.doc); return `   * @property {${i.type}} ${i.default !== undefined ? `[${i.name}]` : i.name}${d ? ` - ${d}` : ''}` })
-      decl.push(`/**\n   * @typedef {object} ${propsType}\n${lines.join('\n')}\n   */`, `/** @type {${propsType}} */`, `const props = props(${defaultsOf(inputs)})`)
+      decl.push(`/**\n   * @typedef {object} ${propsType}\n${lines.join('\n')}\n   */`, `/** @type {${propsType}} */`, `const props = defProps(${defaultsOf(inputs)})`)
     }
     for (const m of models) {
       const d = proseOf(m.doc)
-      decl.push(d ? `/**\n   * ${d}\n   * @type {${m.type}}\n   */` : `/** @type {${m.type}} */`, `let ${m.name} = model(${modelDefault(m)})`)
+      decl.push(d ? `/**\n   * ${d}\n   * @type {${m.type}}\n   */` : `/** @type {${m.type}} */`, `let ${m.name} = defModel(${modelDefault(m)})`)
     }
-    if (parsed.events.length) decl.push(`/** @type {{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join(', ')} }} */`, 'const emit = events()')
+    if (parsed.events.length) decl.push(`/** @type {{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join(', ')} }} */`, 'const emit = defEvents()')
   } else {
     if (inputs.length) {
       const members = inputs.map((i) => `${i.doc ? `    ${indentDoc(i.doc, '    ')}\n` : ''}    ${i.name}${i.default !== undefined ? '?' : ''}: ${i.type}`)
-      decl.push(`const props = props<{\n${members.join('\n')}\n  }>(${defaultsOf(inputs)})`)
+      decl.push(`const props = defProps<{\n${members.join('\n')}\n  }>(${defaultsOf(inputs)})`)
     }
-    for (const m of models) decl.push(...(m.doc ? [indentDoc(m.doc, '  ')] : []), `let ${m.name} = model<${m.type}>(${modelDefault(m)})`)
-    if (parsed.events.length) decl.push(`const emit = events<{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join('; ')} }>()`)
+    for (const m of models) decl.push(...(m.doc ? [indentDoc(m.doc, '  ')] : []), `let ${m.name} = defModel<${m.type}>(${modelDefault(m)})`)
+    if (parsed.events.length) decl.push(`const emit = defEvents<{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join('; ')} }>()`)
   }
   const block = decl.map((l) => `  ${l}`).join('\n')
 

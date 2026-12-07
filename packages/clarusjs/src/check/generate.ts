@@ -205,7 +205,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('export interface Events {\n')
   for (const e of parsed.events) {
     if (e.doc) emit(`  ${e.doc}\n`) // its doc: hovers show it
-    // The name as written, where it can be (an identifier): it hovers in events<{ name: T }>()
+    // The name as written, where it can be (an identifier): it hovers in defEvents<{ name: T }>()
     if (/^[A-Za-z_$][\w$]*$/.test(e.name)) {
       emit('  ')
       copy(e.name, e.nameStart)
@@ -218,13 +218,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('}\n')
   // provide(key, value) (#465). It's reserved: a script's own provide clashes with it, as in the build.
   if (provides) emit('declare function provide<T>(key: string | { readonly name: string; readonly __clContext?: T }, value: NoInfer<T>): void\n')
-  // context(tabsKey): the value's type, from the key
+  // defContext(tabsKey): the value's type, from the key
   if (parsed.contexts.length) emit('declare function __cl_context<T>(fallback?: () => T): T\n')
   if (parsed.contexts.some((c) => c.key)) emit('declare function __cl_publicKey(key: { readonly public: true }): void\n')
   if (parsed.contexts.some((c) => c.key)) emit('type __cl_ContextOf<K> = K extends { readonly __clContext?: infer T } ? T : unknown\n')
   if (parsed.events.length) {
     emit('declare const ')
-    if (parsed.emitStart !== undefined) copy('emit', parsed.emitStart) // hovers where it's declared, const emit = events<T>()
+    if (parsed.emitStart !== undefined) copy('emit', parsed.emitStart) // hovers where it's declared, const emit = defEvents<T>()
     else emit('emit')
   }
   if (parsed.events.length) emit(': <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
@@ -260,7 +260,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     list.forEach((input, i) => {
       if (i) emit(', ')
       copy(input.name, input.nameStart)
-      // const { name } = props<T>(): name: name, the key at its member, the variable where the pattern names it (each hovers)
+      // const { name } = defProps<T>(): name: name, the key at its member, the variable where the pattern names it (each hovers)
       if (input.bindingStart !== undefined) {
         emit(': ')
         copy(input.name, input.bindingStart)
@@ -275,12 +275,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(`  __cl_use([${list.map((x) => x.name).join(', ')}])\n`)
   }
   if (parsed.props) {
-    // props<T>(): read as props.name; a prop with a default is always there.
+    // defProps<T>(): read as props.name; a prop with a default is always there.
     const defaulted = parsed.inputs.filter((i) => parsed.props!.keys.includes(i.name) && i.default !== undefined).map((i) => JSON.stringify(i.name))
     const keys = parsed.props.keys.map((k) => JSON.stringify(k)).join(' | ') || 'never'
     const d = defaulted.join(' | ') || 'never'
     emit('  const ')
-    copy(parsed.props.name, parsed.props.nameStart) // hovers where it's declared, const props = props<T>()
+    copy(parsed.props.name, parsed.props.nameStart) // hovers where it's declared, const props = defProps<T>()
     emit(`: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
@@ -315,7 +315,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // lang="ts": the TypeScript as written, wherever the JavaScript is (same positions). What moved to the top is a
     // blank cut, so the pieces around it stay verbatim copies (hovers need those).
     const moved = from.ts ? [...(from.typeImports ?? []), ...(from.typeDecls ?? [])].filter((t) => from.ts!.startsWith(t.text, t.start)) : []
-    // props()/model()/events() statements: declared above, from what they stand for
+    // defProps()/defModel()/defEvents() statements: declared above, from what they stand for
     // (in JavaScript, #734, the code already has them as spaces: the cut is the same length)
     for (const [s, e] of from.factories ?? []) moved.push({ text: (from.ts ?? from.code).slice(s, e), start: s })
     if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
@@ -653,7 +653,7 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     const ns = `__cl_v${i}`
     const body: string[] = []
     const renames = new Map<string, string>() // default type imports: local name → mod.default
-    // A <script lang="ts">'s type-only imports count as @import type lines (props<T>() may use what they bring in).
+    // A <script lang="ts">'s type-only imports count as @import type lines (defProps<T>() may use what they bring in).
     const scriptImports = [parsed.script, parsed.serverScript].flatMap((s) => s?.typeImports ?? [])
       .map((imp) => /^import\s+type\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/.exec(imp.text))
       .filter((m): m is RegExpExecArray => !!m).map((m) => ({ clause: m[1]!, from: m[3]! }))
@@ -693,7 +693,7 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
       else renames.set(clause, `${mod}.default`)
     }
     // @type aliases stay inside this view's namespace.
-    // and its top-level interfaces and type aliases, which inputs from props<T>() may name (interface User…)
+    // and its top-level interfaces and type aliases, which inputs from defProps<T>() may name (interface User…)
     for (const s of [parsed.script, parsed.serverScript]) for (const d of s?.typeDecls ?? []) body.push(`  ${d.text}`)
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)

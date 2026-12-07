@@ -4,7 +4,7 @@
      aria-label). An icon goes where you put it in the content, before or after the text. In a button group, its inner
      corners square off. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its look: default, secondary, outline, dashed, ghost, destructive or link. */
     variant?: 'default' | 'secondary' | 'outline' | 'dashed' | 'ghost' | 'destructive' | 'link'
     /** Its height: sm, md or lg. */

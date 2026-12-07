@@ -1,7 +1,7 @@
 {{-- Shown when a page fails on the server (the playground runs on every request): nothing internal, links from the site root. --}}
 @import docsLayout from '~/layouts/docs.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     status?: number
   }>(() => ({ status: 500 }))
 </script>

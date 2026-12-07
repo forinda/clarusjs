@@ -2,7 +2,7 @@
 @import siteLayout from '~/layouts/site.tscl'
 <script lang="ts">
   import type { Heading } from '@clarusjs/theme-docs/nav.ts'
-  const props = props<{
+  const props = defProps<{
     title: string
     path?: string
     description?: string

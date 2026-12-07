@@ -1,15 +1,15 @@
 {{-- Recipe: a form field. Its value is a model (the parent binds it with [(value)]); it tells the parent when it leaves
   the field valid or not. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The field's label. */
     label: string
     /** Whether it must be filled. */
     required?: boolean
   }>(() => ({ required: false }))
   /** The address, two-way: the parent binds it with [(value)]. */
-  let value = model<string>(() => '')
-  const emit = events<{ invalid: string; valid: string }>()
+  let value = defModel<string>(() => '')
+  const emit = defEvents<{ invalid: string; valid: string }>()
   let touched = state(false)
   const problem = derived((): string => {
     if (!value) return props.required ? 'Enter an address.' : ''

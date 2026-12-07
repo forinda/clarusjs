@@ -21,6 +21,12 @@ test('every published export points at a built file with types', () => {
   }
 })
 
+test('a top-level types field, for registries that look only there (TypeScript reads exports)', () => {
+  const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
+  expect(pkg.publishConfig.types).toBe(pkg.publishConfig.exports['./vite'].types)
+  expect(existsSync(`${pkgDir}/${pkg.publishConfig.types}`)).toBe(true)
+})
+
 test('built JS carries no comments (size); the declarations keep their docs (editor hovers)', () => {
   expect(readFileSync(`${dist}/server/head.js`, 'utf8')).not.toMatch(/\/\*\*|^\s*\/\/ /m)
   expect(readFileSync(`${dist}/server/head.d.ts`, 'utf8')).toContain('/** The site\'s public address')

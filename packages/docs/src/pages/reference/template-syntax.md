@@ -11,12 +11,12 @@ description: "Every directive and binding in .tscl templates, on one page."
 
 | Syntax | What it does | Guide |
 |---|---|---|
-| `props<T>()` (`<script lang="ts">`) | the component's typed inputs, by name (`const { a, b = 1 } = props<T>()`) or as `props.a` | [Inputs](/guide/inputs) |
-| `model<T>(default?)` (`<script lang="ts">`) | an input the parent binds two ways (`[(name)]`), named like its variable | [Forms](/guide/forms#field-components) |
-| `events<T>()`, `emit('name', value)` (`<script lang="ts">`) | the events the component sends its parent, and sending one | [Events](/guide/events#from-a-child-island-to-its-parent) |
-| `context(key, fallback?)` (`<script lang="ts">`) | read a value a component around this one provides, by [typed key](/reference/runtime#contextkey) | [Context](/guide/context#reading) |
+| `defProps<T>()` (`<script lang="ts">`) | the component's typed inputs, by name (`const { a, b = 1 } = defProps<T>()`) or as `props.a` | [Inputs](/guide/inputs) |
+| `defModel<T>(default?)` (`<script lang="ts">`) | an input the parent binds two ways (`[(name)]`), named like its variable | [Forms](/guide/forms#field-components) |
+| `defEvents<T>()`, `emit('name', value)` (`<script lang="ts">`) | the events the component sends its parent, and sending one | [Events](/guide/events#from-a-child-island-to-its-parent) |
+| `defContext(key, fallback?)` (`<script lang="ts">`) | read a value a component around this one provides, by [typed key](/reference/runtime#contextkey) | [Context](/guide/context#reading) |
 | `provide(key, value)` (script) | provide a value to the components inside this one, by typed key or name | [Context](/guide/context#providing) |
-| `@input name: Type = default` | an input, without a script (the same input as `props<T>()`'s) | [Inputs](/guide/inputs#without-a-script) |
+| `@input name: Type = default` | an input, without a script (the same input as `defProps<T>()`'s) | [Inputs](/guide/inputs#without-a-script) |
 | `@model name: Type = default` | a two-way input, without a script | [Forms](/guide/forms#without-a-script) |
 | `@event name: Type` | an event, without a script (sent with `emit()` from a JavaScript `<script>`) | [Events](/guide/events#without-a-script) |
 | `@context name: Type = default` | read a context by name, without a script (not in islands) | [Context](/guide/context#without-a-script) |

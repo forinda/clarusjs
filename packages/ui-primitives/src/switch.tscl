@@ -4,7 +4,7 @@
   data-disabled on the label are for styling.
 --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The switch's label. */
     label: string
     /** Sends the value with a form, under this name. */
@@ -13,7 +13,7 @@
     disabled?: boolean
   }>(() => ({ name: '', disabled: false }))
   /** Whether it's on, bound two ways with [(checked)]. */
-  let checked = model<boolean>(() => false)
+  let checked = defModel<boolean>(() => false)
 </script>
 
 <label data-part="switch" [data-checked]="checked ? '' : false" [data-disabled]="props.disabled ? '' : false">

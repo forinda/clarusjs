@@ -2,7 +2,7 @@
   reaches the page, never the token. --}}
 <script lang="ts">
   import { sessionKey } from '../context-keys.ts'
-  const session = context(sessionKey, () => ({ name: 'guest', token: '' }))
+  const session = defContext(sessionKey, () => ({ name: 'guest', token: '' }))
 </script>
 
 <p class="api-greeting">Signed in as <strong>{{ session.name }}</strong>.</p>

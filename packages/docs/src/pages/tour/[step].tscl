@@ -1,7 +1,7 @@
 <script lang="ts">
   import { href } from 'clarusjs/navigation'
   import type { Step } from '~/tour.ts'
-  const props = props<{
+  const props = defProps<{
     step: string
     current: Step
     total: number

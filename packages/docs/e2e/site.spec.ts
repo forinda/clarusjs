@@ -970,7 +970,7 @@ test('events: a custom event from a child island, mouseenter, keys, focus and bl
   await note.press('Enter')
   await note.blur()
   await expect(demo.locator('.event-log li')).toHaveText(['blur', 'submit: kept', 'focus', 'rate: 3 (click)'])
-  // the child reads max by its destructured name (const { max = 5 } = props<…>()): a new [max] from the parent shows
+  // the child reads max by its destructured name (const { max = 5 } = defProps<…>()): a new [max] from the parent shows
   await expect(demo.locator('.star')).toHaveCount(5)
   await demo.getByRole('button', { name: 'More stars' }).click()
   await expect(demo.locator('.star')).toHaveCount(7)
@@ -3312,7 +3312,7 @@ test('component API recipes (#694): each recipe works live, below the code it is
   const res = await page.goto('/guide/component-api-recipes')
   const html = (await res!.text()).replace(/<pre[\s\S]*?<\/pre>/g, '') // the page, without the source it shows
   // the code shown is the component's own source
-  await expect(page.locator('.code-block').filter({ hasText: 'const props = props<Props>(() => ({ tone: \'neutral\' }))' })).toHaveCount(1)
+  await expect(page.locator('.code-block').filter({ hasText: 'const props = defProps<Props>(() => ({ tone: \'neutral\' }))' })).toHaveCount(1)
   // documented props: static badges (a script that only declares ships nothing)
   const badges = page.locator('.api-badge')
   await expect(badges).toHaveCount(4)
@@ -3358,7 +3358,7 @@ test('component API recipes (#694): each recipe works live, below the code it is
   await items.nth(0).locator('summary').click() // the browser's own toggle
   await expect(items.nth(0)).toHaveAttribute('open', '')
   // converting from directives: the after is the converted component's own source
-  await expect(page.locator('.code-block').filter({ hasText: "let value = model<string>(() => '')" }).filter({ hasText: 'text-field.tscl' })).toHaveCount(1)
+  await expect(page.locator('.code-block').filter({ hasText: "let value = defModel<string>(() => '')" }).filter({ hasText: 'text-field.tscl' })).toHaveCount(1)
   expect(errors).toEqual([])
 })
 

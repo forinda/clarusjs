@@ -16,7 +16,7 @@
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
   import { checkboxGroupKey } from './checkbox-group-key.ts'
-  const { name, label, all = '', allValues = [] } = props<{
+  const { name, label, all = '', allValues = [] } = defProps<{
     /** The checkboxes' name, for forms. */
     name: string
     /** The group's label (its legend). */
@@ -27,8 +27,8 @@
     allValues?: string[]
   }>()
   /** The checked items' values, in the order they were checked. */
-  let value = model<string[]>(() => [])
-  const emit = events<{ change: string[] }>()
+  let value = defModel<string[]>(() => [])
+  const emit = defEvents<{ change: string[] }>()
   provide(checkboxGroupKey, { name, value })
 
   const every = derived(() => allValues.length > 0 && allValues.every((v) => value.includes(v)))

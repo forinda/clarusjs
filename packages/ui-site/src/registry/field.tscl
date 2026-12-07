@@ -3,7 +3,7 @@
      @clarusjs/ui-primitives directly: the styles apply the same. --}}
 @import uiField from '@clarusjs/ui-primitives/field.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its input's id, unique on the page: the label, description and error are linked to it. */
     id: string
     /** The field's label. */
@@ -28,7 +28,7 @@
     inputmode?: string
   }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '' }))
   /** The field's text, bound two ways with [(value)]. */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
 </script>
 
 <uiField

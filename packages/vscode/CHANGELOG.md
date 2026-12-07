@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A component has one root element: several at the top, a root `<fragment>`, or `@for` at the top are flagged once (`one-root`), and the quick fix wraps them in a `<div>`. A plain `<style>` is no longer flagged.
+- The script form's factories are `defProps()`, `defModel()`, `defEvents()` and `defContext()` (were `props()`, `model()`, `events()`, `context()`). A call by an old name shows a warning (`deprecated-factory`) with a quick fix that renames it; the snippets use the new names.
 - `state<Row>(initial)` from a readonly input is no longer a type error.
 - A reactive `{{ }}` in `<title>`, `<textarea>` or `<style>` in an island says what to write instead.
 - `<iframe src="/stores/{{ slug }}">` (a path of your own site, values after it) is no longer flagged as a URL that can't come from data.

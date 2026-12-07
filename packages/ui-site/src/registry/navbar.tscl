@@ -8,7 +8,7 @@
 @import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Names the navigation for screen readers (the sheet's gets ', menu' added). */
     label?: string
     /** Id of the mobile menu sheet; unique on the page, so give each navbar its own. */
