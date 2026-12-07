@@ -28,7 +28,7 @@ description: "Give components their own CSS with <style scoped>, scoped with nat
 clarusjs uses the browser's own `@scope`. Every component's top-level elements carry a class unique to it, like `cl-c-card-1a2b`, merged with their own `class`. A `<style scoped>` block applies inside those elements.
 
 - **A rule matches the component's top-level element and everything inside it.** `.card {}` styles `<section class="card">` itself, as in Vue and Svelte, and `p {}` styles a top-level `<p>` too. `:scope` is CSS for the top-level element, and still works: `:scope {}` styles it whatever its class.
-- **The weight is what you write.** `.card` weighs one class, and a scoped rule still wins over a global rule of the same weight, wherever that one comes: the browser prefers the rule whose scope is nearest.
+- **The weight is what you write.** `.card` weighs one class, and a scoped rule still wins over a global rule of the same weight in the same layer, wherever that one comes: the browser prefers the rule whose scope is nearest. Layers count first: a scoped rule in an `@layer` loses to an unlayered global one.
 - **Slot content** sits inside the component, so the component's rules apply to it too.
 - **A child component's top-level element is styled by its parent; its inside isn't.** This is Vue's rule. A parent can give a child component a margin or a border through the child's own class, but can't reach the elements inside it, whether or not the child has a `<style>`.
 
@@ -84,7 +84,7 @@ A plain `<style>` is global, like `<style global>`. It used to be scoped: add `s
 
 ## Animations
 
-`@keyframes` in a `<style scoped>` block belong to the component: two components can each have a `spin` without clashing. The block's `animation` and `animation-name` use its own. To share keyframes between components, put them in a `<style global>` block or a stylesheet.
+`@keyframes` in a `<style scoped>` block belong to the component: two components can each have a `spin` without clashing. The component's `animation` and `animation-name` in its scoped blocks use its own. Write the names unquoted: a quoted name (`@keyframes "spin"`, `animation-name: "spin"`) isn't renamed and stays global. To share keyframes between components, put them in a `<style global>` block or a stylesheet.
 
 ```tscl
 <style scoped>

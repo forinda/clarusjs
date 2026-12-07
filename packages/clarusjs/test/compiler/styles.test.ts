@@ -126,3 +126,15 @@ test('#807 review: a hex escape takes the whitespace after it (.\\31 a is the cl
   expect(scoped('.\\31 a { a: 1 }')).toBe(`.\\31 a${R} { a: 1 }`)
   expect(scoped('.\\32 xl\\:p-4 .b { a: 1 }')).toBe(`.\\32 xl\\:p-4${R} .b { a: 1 }`)
 })
+
+test('#809 review: at-rule names in any case; a form feed ends a compound; a name is matched whole, non-ASCII too', () => {
+  expect(scoped('@MEDIA (min-width: 1px) { .a { b: 1 } }')).toBe(`@MEDIA (min-width: 1px) { .a${R} { b: 1 } }`)
+  expect(scoped('@KEYFRAMES spin { to { a: 1 } } p { animation: spin 1s }')).toBe(`@KEYFRAMES spin-c-1 { to { a: 1 } } p${R} { animation: spin-c-1 1s }`)
+  expect(scoped('.a\f.x { b: 1 }')).toBe(`.a${R}\f.x { b: 1 }`)
+  expect(scoped('@keyframes spin { to { a: 1 } } p { animation: spiné 1s, spin 2s }')).toBe(`@keyframes spin-c-1 { to { a: 1 } } p${R} { animation: spiné 1s, spin-c-1 2s }`)
+})
+
+test('#809 review: keyframes one scoped block defines are renamed where another scoped block of the component uses them', () => {
+  const { css } = compile('<div class="a"></div>\n<style scoped>.a { animation: spin 1s }</style>\n<style scoped>@keyframes spin { to { opacity: 1 } }</style>\n', { file: 'k.tscl', target: 'server', scope: 'k' })
+  expect(css).toMatch(/animation: spin-k 1s/)
+})

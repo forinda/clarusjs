@@ -3,17 +3,17 @@
 
 const ROOT = ':where(:scope, :scope *)'
 // At-rules whose block holds style rules, rewritten like the top level
-const GROUPS = /^(?:media|supports|container|layer|starting-style)$/
-const KEYFRAMES = /^(?:-\w+-)?keyframes$/
+const GROUPS = /^(?:media|supports|container|layer|starting-style)$/i
+const KEYFRAMES = /^(?:-\w+-)?keyframes$/i
 // Pseudo-elements still written with one colon
 const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
 
-// A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id.
-export function scopeCss(css: string, id: string): string {
+// A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
+// keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
+export function scopeCss(css: string, id: string, names: Set<string> = new Set()): string {
   // Comments, strings and escapes blanked, same length: offsets stay, and what's inside them doesn't count
   const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/g, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
   const edits: { at: number; text: string }[] = []
-  const names = new Set<string>()
   // The first of `chars` from i, outside () and [], or -1
   const next = (i: number, chars: string) => {
     for (let d = 0; i < b.length; i++) {
@@ -39,7 +39,7 @@ export function scopeCss(css: string, id: string): string {
       if (lead !== -1 && !/:scope(?![\w-])|&/.test(sel) && !'>+~'.includes(sel[lead]!)) {
         const start = s + lead
         // The first compound ends at whitespace or a combinator, or earlier at a pseudo-element
-        let end = next(start, ' \t\n\r>+~')
+        let end = next(start, ' \t\n\r\f>+~')
         if (end === -1 || end > comma) end = comma
         for (let k = start, d = 0; k < end; k++) {
           const c = b[k]
@@ -67,19 +67,17 @@ export function scopeCss(css: string, id: string): string {
       else if (GROUPS.test(at[1]!)) list(stop + 1, after - 1)
       else if (KEYFRAMES.test(at[1]!)) {
         // ponytail: an identifier name only; a quoted one (@keyframes "spin") stays global
-        const name = /^[\w-]+/.exec(b.slice(i + at[0].length, stop))?.[0]
+        const name = /^[^\s{]+/.exec(b.slice(i + at[0].length, stop))?.[0]
         if (name) { names.add(name); edits.push({ at: i + at[0].length + name.length, text: `-${id}` }) }
       }
       i = after
     }
   }
   list(0, b.length)
-  // ponytail: names are renamed where this block defines them; keyframes in another scoped block of the same
-  // component aren't seen. Collect them per component if that is ever wanted.
   if (names.size) {
     for (const m of b.matchAll(/(?<![\w.#-])(?:-\w+-)?animation(?:-name)?\s*:([^;{}]*)/g)) {
       const from = m.index! + m[0].length - m[1]!.length
-      for (const w of m[1]!.matchAll(/[\w-]+/g)) if (names.has(w[0])) edits.push({ at: from + w.index! + w[0].length, text: `-${id}` })
+      for (const w of m[1]!.matchAll(/[^\s,()]+/g)) if (names.has(w[0])) edits.push({ at: from + w.index! + w[0].length, text: `-${id}` })
     }
   }
   let out = css
