@@ -2,7 +2,7 @@
      params from the router, here in the browser (the tour's steps are client routes). --}}
 @import docsLayout from '~/layouts/docs.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     params?: { step?: string }
   }>(() => ({ params: {} }))
 </script>

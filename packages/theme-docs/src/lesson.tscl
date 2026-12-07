@@ -12,7 +12,7 @@
 <script lang="ts">
   import { lessonOf, lessonsOf, lessonLayoutOf } from './nav.ts'
   import type { ThemeConfig, Heading } from './nav.ts'
-  const props = props<{
+  const props = defProps<{
     config: ThemeConfig
     title: string
     description?: string

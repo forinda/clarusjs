@@ -2,7 +2,7 @@
 <script lang="ts">
   import { ICONS } from './icons.ts'
   import type { GroupIcon } from '../nav.ts'
-  const props = props<{
+  const props = defProps<{
     name: GroupIcon
   }>()
 </script>

@@ -6,7 +6,7 @@
   @if (tried) { <form-errors [errors]="f.errors" [ids]="{ email: 'signup-email' }" /> }
 --}}
 <script lang="ts">
-  const { errors, title = 'There is a problem', ids = {} } = props<{
+  const { errors, title = 'There is a problem', ids = {} } = defProps<{
     /** The errors being shown, as the forms engine's f.errors has them. */
     errors: { path: string; message: string }[]
     /** Its heading. */

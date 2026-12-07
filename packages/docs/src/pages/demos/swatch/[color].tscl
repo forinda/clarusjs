@@ -2,7 +2,7 @@
      no docs layout, nothing to swap or animate inside the frame. --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     color: string
     hex: string
   }>()

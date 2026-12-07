@@ -23,16 +23,16 @@ const CARD = `@input title: string
 <h2>{{ title }}</h2>
 `
 
-// The same API in the script form (#670): props() destructured, model(), events().
+// The same API in the script form (#670): defProps() destructured, defModel(), defEvents().
 const CHIP = `<script lang="ts">
-  const { label, size = 'sm' } = props<{
+  const { label, size = 'sm' } = defProps<{
     /** What the chip says. */
     label: string
     size?: 'sm' | 'lg'
     note?: string
   }>()
-  let selected = model<boolean>(() => false)
-  const emit = events<{ remove: string }>()
+  let selected = defModel<boolean>(() => false)
+  const emit = defEvents<{ remove: string }>()
 </script>
 <button (click)="emit('remove', label)">{{ label }}</button>
 `
@@ -210,7 +210,7 @@ test('kebab tags: hover and go to definition on <my-card> for @import MyCard', a
   expect(at(`@import MyCard from '../components/card.tscl'\n<my-ca§rd />\n`, definition)?.[0]?.targetUri).toMatch(/card\.tscl$/)
 })
 
-test('#670: a component declaring its API in <script lang="ts"> (props(), model(), events()) is completed and hovered the same', async () => {
+test('#670: a component declaring its API in <script lang="ts"> (defProps(), defModel(), defEvents()) is completed and hovered the same', async () => {
   const { at } = await setup()
   const chip = "@import chip from '../components/chip.tscl'\n"
   expect(labels(at(`${chip}<chip §`, completions))).toEqual(expect.arrayContaining(['[label]', '[size]', '[selected]', '[(selected)]', '(remove)']))
@@ -221,7 +221,7 @@ test('#670: a component declaring its API in <script lang="ts"> (props(), model(
   expect(shown).toContain('`(remove)`')
   const prop = (at(`${chip}<chip [la§bel]="'x'" />\n`, hover)?.contents as { value: string } | undefined)?.value ?? ''
   expect(prop).toContain('What the chip says.')
-  // Optional without a default (props<{ note?: string }>()): still optional
+  // Optional without a default (defProps<{ note?: string }>()): still optional
   expect((at(`${chip}<chip [no§te]="'x'" />\n`, hover)?.contents as { value: string }).value).toContain('note?: string')
 })
 

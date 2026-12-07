@@ -4,7 +4,7 @@
 --}}
 @context tabs: { id: string; value: string }
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The value of the <tab> it belongs to; it shows while that tab is selected. */
     value: string
   }>()

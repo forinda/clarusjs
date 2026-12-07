@@ -7,7 +7,7 @@
   import { load, reset, save, stats } from './progress.ts'
   import { browser } from 'clarusjs/runtime'
   interface Lesson { title: string; href: string }
-  const props = props<{
+  const props = defProps<{
     lessons: Lesson[]
   }>()
   let xp = state(0)

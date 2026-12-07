@@ -5,7 +5,7 @@
   kept open while the pointer is on the card; closed [closeDelay] ms after it leaves both, on Escape, or on blur.
 --}}
 <script lang="ts">
-  const { target, href, openDelay = 600, closeDelay = 300 } = props<{
+  const { target, href, openDelay = 600, closeDelay = 300 } = defProps<{
     /** The card's id. */
     target: string
     /** Where the link goes. */

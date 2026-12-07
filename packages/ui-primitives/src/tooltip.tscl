@@ -7,7 +7,7 @@
   <tooltip id="copy-tip">Copy the link</tooltip>
 --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its id, unique on the page: a <tooltip-trigger> targets it. */
     id: string
     /** Which side of its trigger it shows on (the opposite one when there's no room). */

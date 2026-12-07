@@ -11,7 +11,7 @@
   </dialog>
 --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its id, unique on the page: a <dialog-trigger> or <dialog-close> targets it, and its title id is made from it. */
     id: string
     /** A click outside closes it (Escape always does). */

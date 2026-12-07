@@ -1,7 +1,7 @@
 {{-- Toggle item: one toggle inside <toggle-group>; [value] is what it adds to the group's value. --}}
 @context toggleGroup: { type: string; value: string; values: string[] }
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** What it adds to the group's value when pressed. */
     value: string
     /** Can't be pressed or focused. */

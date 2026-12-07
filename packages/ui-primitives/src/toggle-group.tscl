@@ -12,16 +12,16 @@
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
   import { rovingFocus } from '@clarusjs/ui-primitives'
-  const props = props<{
+  const props = defProps<{
     /** Names the group for screen readers. */
     label: string
     /** single keeps one toggle pressed (bind [(value)]); multiple lets each toggle on its own (bind [(values)]). */
     type?: 'single' | 'multiple'
   }>(() => ({ type: 'single' }))
   /** The pressed toggle's value (single), bound two ways with [(value)]. */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
   /** The pressed toggles' values (multiple), bound two ways with [(values)]. */
-  let values = model<string[]>(() => [])
+  let values = defModel<string[]>(() => [])
   provide('toggleGroup', { type: props.type, value, values })
   const isOn = (v: string) => (props.type === 'multiple' ? values.includes(v) : value === v)
   function wire(el: HTMLElement) {

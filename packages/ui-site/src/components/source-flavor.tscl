@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { FLAVOR_KEY } from '~/theme/apply.ts'
-  const props = props<{
+  const props = defProps<{
     name: string
   }>()
   let flavor = state('css')

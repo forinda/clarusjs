@@ -6,7 +6,7 @@
 --}}
 <script lang="ts">
   import type { Versions } from './nav.ts'
-  const { versions } = props<{
+  const { versions } = defProps<{
     /** The versions, as themeDocs({ versions }) serves them (virtual:theme-docs/versions). */
     versions: Versions
   }>()

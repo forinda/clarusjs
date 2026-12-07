@@ -14,7 +14,7 @@
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
   import { toolbar } from '@clarusjs/editor/toolbar'
-  const props = props<{
+  const props = defProps<{
     /** The id of the <editor-field> its buttons act on. */
     field: string
     /** Names the toolbar for screen readers. */

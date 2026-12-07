@@ -1,7 +1,7 @@
 {{-- Button, in Tailwind classes (needs tailwind.css after theme.css): the same inputs, markup and look as button.tscl.
      Copy it into src/components/ui/ as button.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its look: default, secondary, outline, dashed, ghost, destructive or link. */
     variant?: 'default' | 'secondary' | 'outline' | 'dashed' | 'ghost' | 'destructive' | 'link'
     /** Its height: sm, md or lg. */

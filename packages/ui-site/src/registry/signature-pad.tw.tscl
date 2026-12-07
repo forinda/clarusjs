@@ -2,7 +2,7 @@
      Copy it into src/components/ui/ as signature-pad.tscl. --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Sends the signature (a PNG data URL) with a form, under this name; also makes its ids. */
     name?: string
     /** Names the drawing area for screen readers. */
@@ -10,7 +10,7 @@
     /** The height of the drawing area, in px. */
     height?: number
   }>(() => ({ name: 'signature', label: 'Signature', height: 160 }))
-  const emit = events<{ change: string }>()
+  const emit = defEvents<{ change: string }>()
 
   // Strokes as lists of points (CSS pixels), kept to redraw sharply at any size and to undo.
   let strokes = state([[{ x: 0, y: 0 }]].slice(0, 0))

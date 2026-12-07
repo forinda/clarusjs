@@ -217,10 +217,14 @@ Everything an island starts in the browser (a timer, a listener, a subscription)
 
 An island's script already runs in a scope, as does each `@if` branch and `@for` row, so in a component you rarely call `scope()` yourself: `onDispose`, effects and `[use]` are undone with the part of the page they belong to.
 
-## props() {since=0.20.0}
+## defProps() {since=0.20.0}
+
+::: tip Renamed in 0.25
+`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` until 0.25. The old names still work for one minor, with a warning (the [`deprecated-factory`](/guide/lint#rules) rule); `clarusjs migrate` renames the calls.
+:::
 
 ```ts
-props<T>(defaults?: () => Partial<T>): Readonly<T>
+defProps<T>(defaults?: () => Partial<T>): Readonly<T>
 ```
 
 The component's inputs, declared in a `<script lang="ts">`: one per member of `T`, with its type and JSDoc. The same as an `@input` line per member. In a plain `<script>`, `T` is the JSDoc `@type` above the statement ([In JavaScript](/guide/inputs#in-javascript)).
@@ -234,7 +238,7 @@ The component's inputs, declared in a `<script lang="ts">`: one per member of `T
 
 The inputs, read as `props.name`. They stay up to date when the parent passes new values.
 
-Or destructure them by name: `const { name, size = 'sm' } = props<Props>()`. The names stay up to date too (the compiler binds them, as it does an `@input`'s), and a default in the pattern counts like one from the callback.
+Or destructure them by name: `const { name, size = 'sm' } = defProps<Props>()`. The names stay up to date too (the compiler binds them, as it does an `@input`'s), and a default in the pattern counts like one from the callback.
 
 ### Caveats
 
@@ -252,18 +256,18 @@ Or destructure them by name: `const { name, size = 'sm' } = props<Props>()`. The
     name: string
     age?: number
   }
-  const props = props<Props>(() => ({ age: 0 }))
+  const props = defProps<Props>(() => ({ age: 0 }))
 </script>
 <p>{{ props.name }} ({{ props.age }})</p>
 ```
 
-## model() {since=0.20.0}
+## defModel() {since=0.20.0}
 
 ```ts
-model<T>(fallback?: () => T): T
+defModel<T>(fallback?: () => T): T
 ```
 
-A two-way input, named like the variable: `let open = model<boolean>(() => false)` is the model `open`, which a parent binds with `[(open)]`. Assigning to it updates the parent. The same as `@model open: boolean = false`.
+A two-way input, named like the variable: `let open = defModel<boolean>(() => false)` is the model `open`, which a parent binds with `[(open)]`. Assigning to it updates the parent. The same as `@model open: boolean = false`.
 
 ### Caveats
 
@@ -273,15 +277,15 @@ A two-way input, named like the variable: `let open = model<boolean>(() => false
 
 ```tscl
 <script lang="ts">
-  let open = model<boolean>(() => false)
+  let open = defModel<boolean>(() => false)
 </script>
 <button (click)="open = !open">{{ open ? 'Hide' : 'Show' }}</button>
 ```
 
-## events() {since=0.20.0}
+## defEvents() {since=0.20.0}
 
 ```ts
-events<T>(): (name: keyof T, value: T[keyof T]) => boolean
+defEvents<T>(): (name: keyof T, value: T[keyof T]) => boolean
 ```
 
 The events the component sends its parent, one per member of `T` (`name: Type`). The same as an `@event` line per member. Send one with `emit('name', value)`.
@@ -289,28 +293,28 @@ The events the component sends its parent, one per member of `T` (`name: Type`).
 ### Caveats
 
 - **The variable is `emit`.**
-- **`T` is written inline or declared in the script,** like `props()`'s.
+- **`T` is written inline or declared in the script,** like `defProps()`'s.
 
 ### Usage
 
 ```tscl
 <script lang="ts">
-  const emit = events<{ pick: string; close: void }>()
+  const emit = defEvents<{ pick: string; close: void }>()
 </script>
 <button (click)="emit('pick', 'a')">A</button>
 ```
 
-## context() {since=0.20.0}
+## defContext() {since=0.20.0}
 
 ```ts
-context<T>(key: ContextKey<T> & { public: true }, fallback?: () => T): T
+defContext<T>(key: ContextKey<T> & { public: true }, fallback?: () => T): T
 ```
 
 A value a component around this one provides, read through a [typed key](#contextkey). Without a fallback, a missing provider is an error that names the context.
 
 ### Caveats
 
-- **In an island, the key must be public.** An island's context is written into the page, so an island reads it only through a key made with `{ public: true }`. A static component (one whose script only declares: types, `props()`, `context()`) reads any key, public or not, as does one without a script (`@context`).
+- **In an island, the key must be public.** An island's context is written into the page, so an island reads it only through a key made with `{ public: true }`. A static component (one whose script only declares: types, `defProps()`, `defContext()`) reads any key, public or not, as does one without a script (`@context`).
 - **The value at render.** An island gets the value it was rendered with, sent with its props. If a providing island changes it later in the browser, the reading island keeps the value it started with.
 
 ### Usage
@@ -318,7 +322,7 @@ A value a component around this one provides, read through a [typed key](#contex
 ```tscl
 <script lang="ts">
   import { themeKey } from '../context.ts'
-  const theme = context(themeKey, () => 'light')
+  const theme = defContext(themeKey, () => 'light')
 </script>
 <p [class]="theme">…</p>
 ```
@@ -329,7 +333,7 @@ A value a component around this one provides, read through a [typed key](#contex
 provide<T>(key: string | ContextKey<T>, value: T): void
 ```
 
-Provides a value to every component inside this one, in a component's script. A component reads it with `@context name` (by name) or `context(key)` (by typed key). It's read when a child renders, so children see current values.
+Provides a value to every component inside this one, in a component's script. A component reads it with `@context name` (by name) or `defContext(key)` (by typed key). It's read when a child renders, so children see current values.
 
 ### Caveats
 

@@ -11,7 +11,7 @@
 --}}
 <script lang="ts">
   import { rovingFocus } from '@clarusjs/ui-primitives'
-  const { label } = props<{
+  const { label } = defProps<{
     /** What the menubar is for, as its accessible name. */
     label: string
   }>()

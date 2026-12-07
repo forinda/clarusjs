@@ -10,7 +10,7 @@
   </fieldset>
 --}}
 <script lang="ts">
-  const { legend, description = '', disabled = false, id = '' } = props<{
+  const { legend, description = '', disabled = false, id = '' } = defProps<{
     /** What the fields are, as the group's name. */
     legend: string
     /** More about the group, under the legend. */

@@ -1,6 +1,6 @@
 {{-- Closes the dialog whose id is `target` (command="close"): no JavaScript. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The id of the dialog it closes. */
     target: string
   }>()

@@ -590,8 +590,8 @@ test('review: the editor blocks take their field\'s id as an input and give it t
   for (const name of ['chat-composer', 'comment-box']) {
     const file = registry.find((e) => e.name === name)!.files[0]!
     const s = source(file)
-    // An optional id input with a default, in the script form: props<{ id?: string }>(() => ({ id: '…' }))
-    expect(s, name).toMatch(/props<\{[^}]*\bid\?: string[^}]*\}>\(\(\) => \(\{[^)]*\bid: '[\w-]+'/)
+    // An optional id input with a default, in the script form: defProps<{ id?: string }>(() => ({ id: '…' }))
+    expect(s, name).toMatch(/defProps<\{[^}]*\bid\?: string[^}]*\}>\(\(\) => \(\{[^)]*\bid: '[\w-]+'/)
     const fields = [...s.matchAll(/\[field\]="([^"]+)"/g)].map((m) => m[1])
     expect(fields.length, name).toBeGreaterThan(2)
     expect(new Set(fields), name).toEqual(new Set(['props.id']))

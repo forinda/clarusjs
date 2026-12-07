@@ -8,14 +8,14 @@
 --}}
 <script lang="ts">
   import { dragDrop } from './drag-drop.ts'
-  const { label, labels = {} } = props<{
+  const { label, labels = {} } = defProps<{
     /** What the list is, as its accessible name (and the zone's name in announcements). */
     label: string
     /** Each value's text. */
     labels?: Record<string, string>
   }>()
   /** The values, in their order. */
-  let value = model<string[]>(() => [])
+  let value = defModel<string[]>(() => [])
 
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   function wire(el: HTMLElement): () => void {

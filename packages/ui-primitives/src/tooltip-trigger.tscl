@@ -5,7 +5,7 @@
 --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The id of the tooltip it describes. */
     target: string
   }>()

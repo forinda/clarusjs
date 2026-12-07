@@ -11,7 +11,7 @@
 --}}
 <script lang="ts">
   import { rovingFocus } from '@clarusjs/ui-primitives'
-  const { label, orientation = 'horizontal', loop = true } = props<{
+  const { label, orientation = 'horizontal', loop = true } = defProps<{
     /** What the toolbar is for, as its accessible name. */
     label: string
     /** Which arrow keys move: left and right, or up and down. */

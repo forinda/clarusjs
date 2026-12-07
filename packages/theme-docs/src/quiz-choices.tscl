@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { browser } from 'clarusjs/runtime'
-  const props = props<{
+  const props = defProps<{
     name: string
     options: string[]
     answer: number

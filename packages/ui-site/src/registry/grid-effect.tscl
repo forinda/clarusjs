@@ -9,7 +9,7 @@
 
 <script lang="ts">
   import { gridEffect } from './grid-effect.ts'
-  const props = props<{
+  const props = defProps<{
     /** How the grid reacts to the pointer: spotlight, trail or lean. */
     effect?: 'spotlight' | 'trail' | 'lean'
   }>(() => ({ effect: 'spotlight' }))

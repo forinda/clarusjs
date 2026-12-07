@@ -2,12 +2,12 @@
 title: "Forms"
 group: "Interactivity"
 order: 7
-description: "Bind form fields two ways with [(value)] and model(), keep one state object, and reset or undo without cloning."
+description: "Bind form fields two ways with [(value)] and defModel(), keep one state object, and reset or undo without cloning."
 ---
 
 # Forms
 
-<p class="lead">A form is one piece of state, written back as people type. <code>[(value)]</code> binds a field two ways; field components declare the input they may write with <code>model&lt;T&gt;()</code>.</p>
+<p class="lead">A form is one piece of state, written back as people type. <code>[(value)]</code> binds a field two ways; field components declare the input they may write with <code>defModel&lt;T&gt;()</code>.</p>
 
 ## Native fields
 
@@ -36,15 +36,19 @@ The target is a state variable or a property path of one. A write replaces the s
 
 ## Field components
 
-Inputs are read-only: a component never writes what its parent gives it. The one exception is a model, declared in its script with `model<T>()`, which a parent binds with `[(…)]`:
+::: tip Renamed in 0.25
+`defModel()` was `model()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
+:::
+
+Inputs are read-only: a component never writes what its parent gives it. The one exception is a model, declared in its script with `defModel<T>()`, which a parent binds with `[(…)]`:
 
 ::: code-group
 ```tscl [TypeScript]
 {{-- text-field.tscl --}}
 <script lang="ts">
-  const { label } = props<{ label: string }>()
+  const { label } = defProps<{ label: string }>()
   /** The field's text. */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
 </script>
 <label>{{ label }} <input [(value)]="value"></label>
 
@@ -55,12 +59,12 @@ Inputs are read-only: a component never writes what its parent gives it. The one
 {{-- text-field.tscl --}}
 <script>
   /** @type {{ label: string }} */
-  const { label } = props()
+  const { label } = defProps()
   /**
    * The field's text.
    * @type {string}
    */
-  let value = model(() => '')
+  let value = defModel(() => '')
 </script>
 <label>{{ label }} <input [(value)]="value"></label>
 
@@ -160,7 +164,7 @@ The same pieces scale: one state object for the whole form, sections as nested o
 - **Derived values** such as totals are `derived()`. They recompute when the parts they read change, and nothing else does.
 - **Validation** is the forms engine's: `form(order, { schema })` on `[engine]` puts each error on the field with its path, once the field was left or after a submit ([Form validation](/guide/form-validation)). Keep the schema in a `.ts` module so the server can run the same rules. A component that shows its own error, like `text-field`, gets the message from `f.error(path)` and when to show it from `f.shown(path)`. `f.dirty` says whether anything differs from the start, for an "unsaved changes" note.
 - **Text in, numbers out.** `[(value)]` writes the field's text, as the browser gives it. Convert where you compute (`Number(line.qty)`), or keep a number in state with `(input)="qty = $event.target.valueAsNumber"`.
-- **Sections as components.** A section with many fields can be its own component with an object model (`let value = model<Address>()`): `<address-fields [(value)]="order.shipping" />`, where its fields bind `[(value)]="value.street"`. Each write replaces the section, which writes it back to the order.
+- **Sections as components.** A section with many fields can be its own component with an object model (`let value = defModel<Address>()`): `<address-fields [(value)]="order.shipping" />`, where its fields bind `[(value)]="value.street"`. Each write replaces the section, which writes it back to the order.
 - **Submitting.** With the engine, its `submit` gets the one object once everything is valid, and server errors it returns land on their fields. Without it, `(submit.prevent)="send(order)"` posts the object as JSON and keeps the page where it is (`.prevent`: [Events](/guide/events#modifiers)). Without JavaScript the form still posts the usual way.
 - **Unbound fields.** A form whose fields aren't bound one by one reads them on submit with `$values`: `(submit.prevent)="send($values)"` gets `{ email: '…', tags: ['a', 'b'] }`, by each field's `name`. A name used more than once gives a list, and the button that submitted counts, as when the form posts.
 

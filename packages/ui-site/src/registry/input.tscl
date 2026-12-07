@@ -2,7 +2,7 @@
      and id, class, style, aria-* and data-*, land on it. size sm or lg, or a data-size around it, sets its height.
      variant: outline (the default), filled, borderless or underlined. Error is aria-invalid; status="warning" warns. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The input's type attribute (text, email, password…). */
     type?: string
     /** Its height: sm, md or lg (empty follows a surrounding data-size). */

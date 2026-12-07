@@ -1,7 +1,7 @@
 {{-- Accordion item: a native <details>, exclusive by group (opening one closes the others in it). --}}
 @import uiAccordionItem from '@clarusjs/ui-primitives/accordion-item.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Items with the same group are exclusive: opening one closes the others. */
     group?: string
     /** Opens it to start with. */

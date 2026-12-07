@@ -53,7 +53,7 @@ Your layout wraps the theme's, passing it your settings and each page's title, d
 <script lang="ts">
   import type { Heading } from '@clarusjs/theme-docs/nav.ts'
   import { config } from '../theme.config.ts'
-  const props = props<{
+  const props = defProps<{
     title: string
     path?: string
     description?: string

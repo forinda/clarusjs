@@ -1,6 +1,6 @@
 {{-- Separator: a line between content. [decorative]="true" hides it from assistive technology. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Whether the line runs across (horizontal) or down (vertical). */
     orientation?: 'horizontal' | 'vertical'
     /** Hides it from assistive technology when it only decorates. */

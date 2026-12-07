@@ -27,7 +27,7 @@
 <script lang="ts">
   import { json, resource } from 'clarusjs/fetch'
   type Option = { value: string; label: string }
-  const props = props<{
+  const props = defProps<{
     /** Its id, unique on the page: its parts' ids are made from it. */
     id?: string
     /** The field's label. */
@@ -51,10 +51,10 @@
   { value: 'pear', label: 'Pear' },
 ], multiple: false, placeholder: 'Search…', src: '' }))
   /** The picked option's value, bound two ways with [(value)] (single mode). */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
   /** The picked options' values, bound two ways with [(values)] (with multiple). */
-  let values = model<string[]>(() => [])
-  const emit = events<{ change: { value: string; label: string; selected: boolean }; search: { term: string; signal: AbortSignal; respond: (options: Option[] | Promise<Option[]>) => void } }>()
+  let values = defModel<string[]>(() => [])
+  const emit = defEvents<{ change: { value: string; label: string; selected: boolean }; search: { term: string; signal: AbortSignal; respond: (options: Option[] | Promise<Option[]>) => void } }>()
   let query = state('')
   let term = state('') // the search sent to src: the query, 200 ms after the last key
   let known = state<Record<string, string>>({}) // labels of remote options picked, by value (the next search may not list them)

@@ -1,7 +1,7 @@
 {{-- The Slots guide's scoped slots demo: the same list, filled three ways. Rendered on the server; no JavaScript.
      <item-list> is components/item-list.tscl, used by its name (no @import). --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     steps?: { id: string; label: string }[]
   }>(() => ({ steps: [
   { id: 'first-page', label: 'Make a page' },

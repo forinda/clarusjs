@@ -1,6 +1,6 @@
 {{-- Opens the dialog whose id is `target`, as a modal (command="show-modal"): no JavaScript. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The id of the dialog it opens. */
     target: string
   }>()

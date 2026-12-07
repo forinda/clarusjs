@@ -1,7 +1,7 @@
 {{-- Scroll area, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as scroll-area.tscl.
      Copy it into src/components/ui/ as scroll-area.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Names the scrolling region for screen readers. */
     label: string
     /** Which way it scrolls: vertical, horizontal or both. */

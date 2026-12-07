@@ -1,6 +1,6 @@
 {{-- Spinner: a turning mark that says "Loading" (or label) to screen readers. Still under reduced motion. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** What screen readers announce; it is not shown. */
     label?: string
   }>(() => ({ label: 'Loading' }))

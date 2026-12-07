@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { parseIso } from './calendar-dates.ts'
-  const props = props<{
+  const props = defProps<{
     /** Its id, unique on the page: its parts' ids are made from it. */
     id: string
     /** The field's label, shown on its button. */
@@ -25,9 +25,9 @@
     firstDay?: number
   }>(() => ({ name: 'date', placeholder: 'Pick a date', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
   /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
   /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
-  let end = model<string>(() => '')
+  let end = defModel<string>(() => '')
   const format = new Intl.DateTimeFormat(props.locale, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
   const text = () => {
     const a = parseIso(value)

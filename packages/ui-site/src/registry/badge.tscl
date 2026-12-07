@@ -1,6 +1,6 @@
 {{-- Badge: a short label in a <span>, in six variants. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its look: default, secondary, outline, destructive, success or warning. */
     variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning'
   }>(() => ({ variant: 'default' }))

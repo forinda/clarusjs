@@ -1,7 +1,7 @@
 {{-- Spinner, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as spinner.tscl.
      Copy it into src/components/ui/ as spinner.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** What screen readers announce; it is not shown. */
     label?: string
   }>(() => ({ label: 'Loading' }))

@@ -1,7 +1,7 @@
 {{-- Input, in Tailwind classes (needs tailwind.css after theme.css, which also holds the size rules): the same inputs
      and look as input.tscl. Copy it into src/components/ui/ as input.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The input's type attribute (text, email, password…). */
     type?: string
     /** Its height: sm, md or lg (empty follows a surrounding data-size). */
