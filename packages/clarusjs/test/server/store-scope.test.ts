@@ -104,3 +104,16 @@ const parsedSite = createHandler({
 test('an own __proto__ key stays a key in the request\'s copy', async () => {
   expect(await (await parsedSite.fetch(new Request('https://x.test/eve'))).text()).toContain('<b>undefined true true</b>')
 })
+
+test('state made while answering a request is that request\'s own: read back as the same object, not a copy', async () => {
+  const local = createHandler({
+    '/src/pages/same.tscl': async () => ({
+      render: () => {
+        const stats = { visits: 12400 }
+        const live = state(stats) // a component's state (a resource's initial value), made during the render
+        return `<b>${live.get() === stats ? 'same' : 'copy'}</b>`
+      },
+    }),
+  }, { modes: { '/same': 'server' } })
+  expect(await (await local.fetch(new Request('https://x.test/same'))).text()).toContain('<b>same</b>')
+})

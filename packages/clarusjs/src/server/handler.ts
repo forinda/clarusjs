@@ -69,6 +69,7 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
     return own.get(s)
   },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
+  busy: () => !!stores.getStore(),
 }
 /** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */
 const detached = <M>(loaders: Record<string, () => Promise<M>> | undefined) =>
