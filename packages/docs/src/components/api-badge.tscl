@@ -19,9 +19,9 @@
 </span>
 
 <style scoped>
-  :scope.api-badge { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--rule); }
+  .api-badge { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--rule); }
   /* readable on both themes (the theme sets color-scheme) */
-  :scope.api-badge[data-tone='success'] { border-color: currentColor; color: light-dark(#1a7f37, #3fb950); }
-  :scope.api-badge[data-tone='danger'] { border-color: currentColor; color: light-dark(#cf222e, #ff7b72); }
-  :scope.api-badge b { font-variant-numeric: tabular-nums; }
+  .api-badge[data-tone='success'] { border-color: currentColor; color: light-dark(#1a7f37, #3fb950); }
+  .api-badge[data-tone='danger'] { border-color: currentColor; color: light-dark(#cf222e, #ff7b72); }
+  .api-badge b { font-variant-numeric: tabular-nums; }
 </style>

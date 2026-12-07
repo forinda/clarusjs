@@ -14,6 +14,6 @@
 </div>
 
 <style scoped>
-  :scope.api-switch { padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px; }
-  :scope.api-switch[data-theme='dark'] { background: #1f2328; color: #f0f6fc; }
+  .api-switch { padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px; }
+  .api-switch[data-theme='dark'] { background: #1f2328; color: #f0f6fc; }
 </style>

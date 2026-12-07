@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest'
 import { lint, type LintRuleDef } from '../../src/compiler/index.ts'
 
-const file = 'src/pages/x.tscl' // a page: several top-level elements are fine (one-root has its own test)
+const file = 'src/pages/x.tscl' // a page: several top-level elements are fine (one-root: test/compiler/one-root.test.ts)
 // One-word names (card) in these sources: multi-word-name is off here but in its own test.
 const rules = (source: string, config?: Parameters<typeof lint>[2]) => lint(source, file, { 'multi-word-name': 'off', ...config }).map((m) => `${m.line}:${m.column} ${m.severity} ${m.rule}`)
 
@@ -113,47 +113,6 @@ test('a rule that throws is reported as its own finding, not a crash', () => {
   expect(lint('<p></p>\n', file, {}, [broken])).toEqual([expect.objectContaining({ rule: 'broken', severity: 'error', line: 1, column: 1, message: 'the rule failed: oops' })])
 })
 
-test('one-root: a component renders one root element (or a fragment, a slot, an @if chain of one each)', () => {
-  const component = 'src/components/x.tscl'
-  const one = (source: string, f = component) => lint(source, f).filter((m) => m.rule === 'one-root').map((m) => `${m.line}:${m.column} ${m.severity}`)
-  expect(one('<h1>a</h1>\n<p>b</p>\n')).toEqual(['2:1 warning'])
-  expect(one('text <b>x</b>\n')).toEqual(['1:1 warning'])
-  expect(one('@for (n of [1]; track n) { <i>{{ n }}</i> }\n')).toEqual(['1:1 warning'])
-  expect(one('<div><h1>a</h1><p>b</p></div>\n<style scoped>div {}</style>\n')).toEqual([])
-  expect(one('<fragment><h1>a</h1><p>b</p></fragment>\n')).toEqual([])
-  expect(one('<slot />\n')).toEqual([])
-  expect(one('@input a: boolean\n@if (a) { <a href="/">x</a> } @else { <span>x</span> }\n')).toEqual([])
-  expect(one('@input a: boolean\n@if (a) { <a href="/">x</a> }\n')).toEqual(['2:1 warning'])
-  // Pages, layouts and whole documents are exempt.
-  expect(one('<h1>a</h1>\n<p>b</p>\n', 'src/pages/index.tscl')).toEqual([])
-  expect(one('<header /><slot /><footer />\n', 'src/layouts/docs.tscl')).toEqual([])
-  expect(one('<html><body><slot /></body></html>\n')).toEqual([])
-  expect(lint('<h1>a</h1>\n<p>b</p>\n', component, { 'one-root': 'error' })[0]?.severity).toBe('error')
-})
-
-test('#review: one-root: a fragment in an @if branch is not one element', () => {
-  const one = (source: string) => lint(source, 'src/components/x.tscl').filter((m) => m.rule === 'one-root').length
-  expect(one('@input a: boolean\n@if (a) { <fragment><b>1</b><i>2</i></fragment> } @else { <p>3</p> }\n')).toBe(1)
-})
-
-test('#review: one-root: an HTML comment beside the root is not another root', () => {
-  expect(lint('<!-- note -->\n<p>x</p>\n<!-- end -->\n', 'src/components/x.tscl').filter((m) => m.rule === 'one-root')).toEqual([])
-})
-
-test('one-root fix: wraps the top level in <fragment>, leaving the rest of the file; the HTML is the same', async () => {
-  const { applyFixes, compile } = await import('../../src/compiler/index.ts')
-  const { importCode } = await import('../helpers.ts')
-  const component = 'src/components/x.tscl'
-  const source = '@input a: string = "A"\n<script>\n  let n = state(0)\n</script>\n\n<h1>{{ a }}</h1>\n<pre>  keep\n  this</pre>\n<button (click)="n++">{{ n }}</button>\n<!-- end -->\n\n<style scoped>\n  h1 { color: red; }\n</style>\n'
-  const [m] = lint(source, component).filter((x) => x.rule === 'one-root')
-  expect(m!.fix).toBeDefined()
-  const fixed = applyFixes(source, [m!])
-  expect(fixed).toBe('@input a: string = "A"\n<script>\n  let n = state(0)\n</script>\n\n<fragment>\n<h1>{{ a }}</h1>\n<pre>  keep\n  this</pre>\n<button (click)="n++">{{ n }}</button>\n</fragment>\n<!-- end -->\n\n<style scoped>\n  h1 { color: red; }\n</style>\n')
-  expect(lint(fixed, component).filter((x) => x.rule === 'one-root')).toEqual([])
-  const html = async (src: string) => ((await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js', scope: 's' }).code, 'fix')).render({}) as string)
-  expect(await html(fixed)).toBe(await html(source))
-})
-
 test('applyFixes: several edits, from the end, skipping any that overlap; messages without one are ignored', async () => {
   const { applyFixes } = await import('../../src/compiler/index.ts')
   const at = (start: number, end: number, text: string) => ({ rule: 'r', severity: 'warning' as const, message: '', file: 'f', line: 1, column: 1, start, fix: { start, end, text } })
@@ -161,56 +120,6 @@ test('applyFixes: several edits, from the end, skipping any that overlap; messag
   expect(applyFixes('abcdef', [at(0, 3, 'X'), at(2, 4, 'Y')])).toBe('Xdef')
 })
 
-test('#review: one-root fix: none when a <script> or <style> sits between the roots; text and CRLF keep their rendering', async () => {
-  const { applyFixes, compile } = await import('../../src/compiler/index.ts')
-  const { importCode } = await import('../helpers.ts')
-  const component = 'src/components/x.tscl'
-  const fixOf = (src: string) => lint(src, component).find((m) => m.rule === 'one-root')?.fix
-  const html = async (src: string) => (await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js', scope: 's' }).code, 'fixr')).render({}) as string
-  for (const src of ['hello {{ 1 }}\n', 'Hi <b>there</b> friend\n', '<b>a</b>\r\n<i>b</i>\r\n']) {
-    const [m] = lint(src, component).filter((x) => x.rule === 'one-root')
-    const fixed = applyFixes(src, [m!])
-    expect(await html(fixed), src).toBe(await html(src))
-    if (src.includes('\r\n')) expect(fixed.replace(/\r\n/g, '')).not.toContain('\n')
-  }
-})
-
-test('#review 2: no fix around a declaration between the roots; a final text keeps its ending', async () => {
-  const { applyFixes, compile } = await import('../../src/compiler/index.ts')
-  const { importCode } = await import('../helpers.ts')
-  const component = 'src/components/x.tscl'
-  const fixOf = (src: string) => lint(src, component).find((m) => m.rule === 'one-root')?.fix
-  const html = async (src: string) => (await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js', scope: 's' }).code, 'fixr2')).render({}) as string
-  for (const src of ['Hello <b>x</b>', 'Hello <b>x</b> there', '<b>x</b>\nHello']) {
-    const fixed = applyFixes(src, lint(src, component).filter((m) => m.rule === 'one-root'))
-    expect(await html(fixed), src).toBe(await html(src))
-  }
-})
-
-test('one-root fix: declarations, <script> and <style> between the roots move above them, in order; the HTML is the same', async () => {
-  const { applyFixes, compile } = await import('../../src/compiler/index.ts')
-  const { importCode } = await import('../helpers.ts')
-  const component = 'src/components/x.tscl'
-  const fix = (src: string) => applyFixes(src, lint(src, component).filter((m) => m.rule === 'one-root'))
-  expect(fix("<p>a</p>\n@import './card.css'\n<script>\n  let n = state(0)\n</script>\n<p>{{ n }}</p>\n")).toBe("@import './card.css'\n<script>\n  let n = state(0)\n</script>\n<fragment>\n<p>a</p>\n<p>{{ n }}</p>\n</fragment>\n")
-  const html = async (src: string) => (await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js', scope: 's' }).code, 'hoist')).render({}) as string
-  const cases = [
-    'a\n@input name: string = "Ada"\n{{ name }}\n',
-    '<a>1</a>\n<script>\n  let c = state(0)\n</script>\n<b (click)="c++">{{ c }}</b>\n',
-    '<a>1</a>\n<script server>\n  const x = 1\n</script>\n<b>{{ x }}</b>\n',
-    '<a>1</a>\n<style scoped>\n  a { color: red; }\n</style>\n<b>2</b>\n',
-    '<p>a</p>\n@input u: string = "y"\n<!-- note -->\n@input t: string = "x"\n<p>{{ t }}{{ u }}</p>\n',
-  ]
-  for (const src of cases) {
-    const fixed = fix(src)
-    expect(lint(fixed, component).filter((m) => m.rule === 'one-root'), fixed).toEqual([])
-    expect(await html(fixed), src).toBe(await html(src))
-  }
-  expect(fix(cases[4]!)).toContain('<fragment>\n<p>a</p>\n<!-- note -->\n<p>{{ t }}{{ u }}</p>') // a comment renders: it stays
-})
-
-// #543: a loop variable named like something the component declares hides it inside the loop: `[class]="item"`
-// there reads the row, not the script's item (ui.clarusjs.com's Breadcrumb lost its separators to this).
 test('for-shadow: an @for item named like a script name, an input, a model or an import', () => {
   const source = `@import badge from './badge.tscl'
 @import { site } from '../site.ts'
@@ -311,50 +220,6 @@ test('unused-import: a name spread into an array or object (...name) is used', (
   expect(lint(source, file).filter((m) => m.rule === 'unused-import')).toEqual([])
   // A property of that name on something else still isn't a read of it.
   expect(lint("@import { base } from '../data.ts'\n<script>\n  let x = state(obj.base)\n</script>\n<p>{{ x }}</p>\n", file).filter((m) => m.rule === 'unused-import')).toHaveLength(1)
-})
-
-test('scoped-root: a <style scoped> rule for a class only the top-level element has matches nothing; it says :scope, with a fix', () => {
-  const source = `<div class="card">
-  <p class="title">A card</p>
-</div>
-
-<style scoped>
-  .card { padding: 16px; }
-  .card.selected, .other { color: red; }
-  .card .title { margin: 0; }
-  .title { font-weight: 700; }
-  :scope.card.big { padding: 28px; }
-</style>
-`
-  const found = lint(source, 'src/components/user-card.tscl', { 'multi-word-name': 'off' })
-  const mine = found.filter((m) => m.rule === 'scoped-root')
-  // .card three times (alone, compound, before a descendant); .title is inside (fine); :scope.card is right
-  expect(mine.map((m) => `${m.line}:${m.column}`)).toEqual(['6:3', '7:3', '8:3'])
-  expect(mine[0]!.message).toMatch(/:scope\.card/)
-  // The fix: :scope.card, nothing else changed
-  let fixed = source
-  for (const m of [...mine].reverse()) fixed = fixed.slice(0, m.fix!.start) + m.fix!.text + fixed.slice(m.fix!.end)
-  expect(fixed).toContain('  :scope.card { padding: 16px; }\n  :scope.card.selected, .other { color: red; }\n  :scope.card .title { margin: 0; }\n  .title { font-weight: 700; }')
-  // A class also used inside the component may match there: not reported; a global <style> isn't scoped: not reported
-  expect(lint(`<div class="box"><div class="box">x</div></div>\n<style scoped>\n  .box { padding: 1px; }\n</style>\n`, 'src/components/box-pair.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root')).toEqual([])
-  expect(lint(`<div class="card">x</div>\n<style global>\n  .card { padding: 1px; }\n</style>\n`, 'src/components/card-g.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root')).toEqual([])
-  // A root inside <fragment> or a top-level @if is a root too
-  expect(lint(`@if (a) {<section class="panel">x</section>} @else {<p>none</p>}\n<style scoped>\n  .panel { padding: 1px; }\n</style>\n`, 'src/components/maybe-panel.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root').length).toBe(1)
-})
-
-test('review (#753): scoped-root counts interpolated and toggled classes inside, ignores quoted text, and leaves a selector with :scope alone', () => {
-  const at = (source: string) => lint(source, 'src/components/card-box.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root')
-  // An inner element's class from an interpolation, or a [class.card] toggle: .card may be meant for it
-  expect(at(`<div class="card"><p class="card {{ extra }}">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)).toEqual([])
-  expect(at(`<div class="card"><p [class.card]="on">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)).toEqual([])
-  // A quoted value that mentions .card isn't a selector for it
-  expect(at(`<div class="card"><p data-label="example .card">x</p></div>\n<style scoped>\n  [data-label="example .card"] { color: red; }\n</style>\n`)).toEqual([])
-  // .card + :scope.card (a separator between two of them): already written with :scope
-  expect(at(`<div class="card">x</div>\n<style scoped>\n  .card + :scope.card { border-top: 1px solid; }\n</style>\n`)).toEqual([])
-  // An inner element's classes from an expression it can't read: still reported, but no fix (it may hold "card")
-  const unknown = at(`<div class="card"><p [class]="names">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)
-  expect(unknown.length).toBe(1)
-  expect(unknown[0]!.fix).toBeUndefined()
 })
 
 test('factory-shadow: a script name that hides a factory it calls (the compiler reads the call as the factory)', () => {

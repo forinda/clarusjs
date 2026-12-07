@@ -583,6 +583,14 @@ test('#279: <style scoped>: the scope class; a parent styles a child component\'
   expect(await child.locator('p').evaluate(color)).not.toBe('rgb(11, 110, 112)')
 })
 
+test('#807: in <style scoped>, a plain .class rule styles the component\'s own top-level element', async ({ page }) => {
+  await page.goto('/guide/component-api-recipes')
+  // api-badge.tscl: `.api-badge { display: inline-flex; … }`, the class of its root, written without :scope
+  const badge = page.locator('.api-badge').first()
+  await expect(badge).toHaveCSS('display', 'inline-flex')
+  await expect(badge).toHaveCSS('border-top-style', 'solid')
+})
+
 test('component styles: scoped with @scope, from one stylesheet, not leaking', async ({ page }) => {
   await page.goto('/guide/state')
   const warning = page.locator('aside.callout.warning')

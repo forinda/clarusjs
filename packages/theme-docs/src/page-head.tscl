@@ -17,25 +17,23 @@
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
   } catch (e) {}
 </script>
-<fragment>
-  <meta charset="utf-8" />
-  {{--
-    Versioned docs: each version is its own build, so a link into another version loads the page instead of the
-    site's navigator swapping it in (LATEST_GUARD in versions.js; a test keeps the two the same). Before the module scripts.
-  --}}
-  @if (props.config.versions) {
-    <script inline>
-      window.navigation&&navigation.addEventListener('navigate',function(e){var p=new URL(e.destination.url).pathname;var v=function(x){var r=/\/(v\d+(?:\.\d+)?)(?:\/|$)/.exec(x);return r?r[1]:''};if(v(p)!==v(location.pathname))e.stopImmediatePropagation()})
-    </script>
-  }
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  @if (props.description) {
-    <meta name="description" content="{{ props.description }}" />
-  }
-  <title>{{ props.title }}</title>
-  @if (props.config.siteUrl) {
-    <script type="application/ld+json">
-      {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}` } }}
-    </script>
-  }
-</fragment>
+<meta charset="utf-8" />
+{{--
+  Versioned docs: each version is its own build, so a link into another version loads the page instead of the
+  site's navigator swapping it in (LATEST_GUARD in versions.js; a test keeps the two the same). Before the module scripts.
+--}}
+@if (props.config.versions) {
+  <script inline>
+    window.navigation&&navigation.addEventListener('navigate',function(e){var p=new URL(e.destination.url).pathname;var v=function(x){var r=/\/(v\d+(?:\.\d+)?)(?:\/|$)/.exec(x);return r?r[1]:''};if(v(p)!==v(location.pathname))e.stopImmediatePropagation()})
+  </script>
+}
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+@if (props.description) {
+  <meta name="description" content="{{ props.description }}" />
+}
+<title>{{ props.title }}</title>
+@if (props.config.siteUrl) {
+  <script type="application/ld+json">
+    {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}` } }}
+  </script>
+}

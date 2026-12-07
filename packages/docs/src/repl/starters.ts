@@ -214,9 +214,9 @@ export const starters: Starter[] = [
 <p><a [...]="link">A link from data</a> (look at its href)</p>
 
 <style scoped>
-  :scope.card { padding: 16px; border: 2px solid hsl(var(--hue) 60% 45%); border-radius: 12px; }
-  :scope.card.selected { background: hsl(var(--hue) 60% 45%); }
-  :scope.card.big { padding: 28px; }
+  .card { padding: 16px; border: 2px solid hsl(var(--hue) 60% 45%); border-radius: 12px; }
+  .card.selected { background: hsl(var(--hue) 60% 45%); }
+  .card.big { padding: 28px; }
   .title { margin: 0 0 8px; font-weight: 700; }
 </style>
 `,

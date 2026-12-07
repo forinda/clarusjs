@@ -11,28 +11,26 @@
   }>(() => ({ headings: [], inline: false }))
 </script>
 
-<fragment>
-  @if (props.headings.length && props.inline) {
-    <details class="toc-inline">
-      <summary>On this page</summary>
-      <ul>
-        @for (h of props.headings; track h.id) {
-          <li [class]="h.level === 3 ? 'sub' : false">
-            <a [href]="'#' + h.id">{{ h.text }}</a>
-          </li>
-        }
-      </ul>
-    </details>
-  } @else if (props.headings.length) {
-    <aside class="toc" aria-label="On this page">
-      <p>On this page</p>
-      <ul>
-        @for (h of props.headings; track h.id) {
-          <li [class]="h.level === 3 ? 'sub' : false">
-            <a [href]="'#' + h.id">{{ h.text }}</a>
-          </li>
-        }
-      </ul>
-    </aside>
-  }
-</fragment>
+@if (props.headings.length && props.inline) {
+  <details class="toc-inline">
+    <summary>On this page</summary>
+    <ul>
+      @for (h of props.headings; track h.id) {
+        <li [class]="h.level === 3 ? 'sub' : false">
+          <a [href]="'#' + h.id">{{ h.text }}</a>
+        </li>
+      }
+    </ul>
+  </details>
+} @else if (props.headings.length) {
+  <aside class="toc" aria-label="On this page">
+    <p>On this page</p>
+    <ul>
+      @for (h of props.headings; track h.id) {
+        <li [class]="h.level === 3 ? 'sub' : false">
+          <a [href]="'#' + h.id">{{ h.text }}</a>
+        </li>
+      }
+    </ul>
+  </aside>
+}

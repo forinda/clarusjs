@@ -7,6 +7,7 @@ import { awaitLists, importNames, kebabOf, parse, rootNodes, type Attr, type Par
 import { scriptDeclarations, scriptNames } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
+import { ONE_ROOT, oneRoot } from './one-root.ts'
 
 /**
  * The built-in rules' names.
@@ -181,32 +182,25 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
-    // A component renders one root, so what a parent passes (attributes, class, events) has one place to land (Vue's
-    // rule): one element, a <fragment>, a <slot />, or an @if … @else whose branches are one element each. Pages,
-    // layouts and whole documents are exempt. ponytail: a warning for now; an error in the next minor. Layouts are known
-    // by their folder: a config layout kept elsewhere is warned about; pass lint the layout list when one needs it.
+    // #810: one root element (see one-root.ts). The compiler warns too, but only a build shows that: this is what
+    // clarusjs check, editors and the ESLint plugin report. The fix (`check --fix`, `clarusjs migrate`) wraps the roots in a <div>.
     name: 'one-root',
     check({ file, source, parsed, report }) {
-      if (/(^|[\\/])(pages|layouts)[\\/]/.test(file)) return
-      const top = rootNodes
-      const nodes = top(parsed.nodes)
-      if (nodes.some((n) => n.type === 'element' && n.tag === 'html')) return
-      const element = (list: TemplateNode[]) => list.length === 1 && list[0]!.type === 'element'
-      if (element(nodes)) return
-      // In a branch, a <fragment> is several elements, not one.
-      const one = (list: TemplateNode[]) => element(list) && (list[0] as { tag: string }).tag !== 'fragment'
+      const at = oneRoot(parsed.nodes, file)
+      if (at === undefined) return
+      const nodes = rootNodes(parsed.nodes)
       const [first] = nodes
-      if (nodes.length === 1 && first!.type === 'if' && first!.branches.at(-1)!.cond === null && first!.branches.every((b) => one(top(b.children)))) return
-      const at = nodes.length > 1 && (first!.type === 'element') ? nodes[1]! : first
-      if (!at) return
-      // The fix wraps the roots in <fragment>: the same HTML. Not re-indented (that would change a <pre>'s text).
+      // A <fragment> inside an @if branch: no fix (which element the branch should be is the author's call).
+      if (nodes.length === 1 && first!.type === 'if') return report(at, ONE_ROOT)
+      // The fix wraps the roots in a <div> (a root <fragment> becomes one). Not re-indented (that would change a
+      // <pre>'s text). A <div> may change the layout: clarusjs migrate says so.
       const last = nodes.at(-1)!
       const blocks = [...parsed.styles.map((st) => st.tag), parsed.serverScript?.tag ?? -1, parsed.script ? source.lastIndexOf('<script', parsed.script.start) : -1]
       const after = [...parsed.nodes.map((n) => n.start), ...blocks].filter((x) => x > last.start)
       const rawEnd = after.length ? Math.min(...after) : source.length
       const end = source.slice(0, rawEnd).trimEnd().length
       // A <script>, <style> or declaration (@input, any @import, @event…) between the roots moves above them, in order:
-      // inside a <fragment> it would no longer be the component's, and at the top level its place doesn't matter.
+      // inside the <div> it would no longer be the component's, and at the top level its place doesn't matter.
       // Every declaration the parser keeps: each field but the template (scripts and styles by their tags, above).
       const declared = Object.entries(parsed).flatMap(([key, value]) => {
         if (['nodes', 'script', 'serverScript', 'styles'].includes(key)) return []
@@ -222,7 +216,7 @@ export const lintRules: LintRuleDef[] = [
       const nl = source.includes('\r\n') ? '\r\n' : '\n'
       const moved = pieces.filter((p) => moving.has(p.c)).map((p) => p.text.trimEnd() + nl).join('')
       // The whitespace before a declaration or <script> isn't part of the template: it goes with what moves. A line
-      // break takes its place between two nodes that aren't text (a root <fragment> drops it); next to text it'd join it.
+      // break takes its place between two nodes that aren't text (as the top level drops it); next to text it'd join it.
       const typeAt = new Map(parsed.nodes.map((n) => [n.start, n.type]))
       const stay = pieces.filter((p) => !moving.has(p.c))
       const kept = stay.map((p, i) => {
@@ -231,70 +225,16 @@ export const lintRules: LintRuleDef[] = [
         const text = p.text.trimEnd()
         return typeAt.get(p.c) !== 'text' && typeAt.get(next.c) !== 'text' ? text + nl : text
       }).join('').trimEnd()
-      // A line break before </fragment>, except after text that had none: it would become part of that text.
+      // A line break before </div>, except after text that had none: it would become part of that text.
       const close = last.type !== 'text' || source.slice(end, rawEnd).includes('\n') ? nl : ''
-      const fix = { start: first!.start, end, text: `${moved}<fragment>${nl}${kept}${close}</fragment>` }
-      report(at.start, 'a component renders one root element, for what a parent passes it (attributes, class, events) to land on: wrap these in an element, or in <fragment> if no element is wanted', fix)
-    },
-  },
-  {
-    // <style scoped> is native @scope, rooted at the component's top-level elements: inside it, `.card` matches only
-    // elements *below* a root, so a rule for a class that only a top-level element has matches nothing (`:scope.card`
-    // does). Not reported when the class is also used inside (the rule may be meant for that one).
-    name: 'scoped-root',
-    check({ source, parsed, report }) {
-      const scoped = parsed.styles.filter((st) => st.mode === 'scoped')
-      if (!scoped.length) return
-      // An element's classes: static ones, the literal parts of an interpolation (class="a {{ b }}"), toggles
-      // ([class.a]), and the words of a bound [class] expression (its 'a' or { a: … }); `unread` when an expression
-      // names none (a variable, a call): it may hold any class.
-      let unread = false
-      const classesOf = (el: LintElement) => el.attrs.flatMap((a) => {
-        if (a.kind === 'prop' && a.name.startsWith('class.')) return [a.name.slice('class.'.length)]
-        if (a.name !== 'class') return []
-        if (a.kind === 'static') return typeof a.value === 'string' ? a.value.split(/\s+/) : []
-        if (a.kind === 'interp') return a.parts.flatMap((part) => (typeof part === 'string' ? part.split(/\s+/) : words(part.expr)))
-        if (a.kind === 'prop') return words(a.expr)
-        return []
-      }).filter(Boolean)
-      const words = (expr: string) => {
-        const found = [...expr.matchAll(/['"`]([^'"`]*)['"`]|([\w-]+)\s*:/g)].flatMap((m) => (m[1] ?? m[2] ?? '').split(/\s+/))
-        if (!found.length) unread = true
-        return found
-      }
-      // The top-level elements: through <fragment>, top-level @if branches and @for rows (each is a root where it renders)
-      const roots: LintElement[] = []
-      const collect = (nodes: TemplateNode[]) => {
-        for (const n of rootNodes(nodes)) {
-          if (n.type === 'element') { if (n.tag === 'fragment') collect(n.children); else roots.push(n) }
-          else if (n.type === 'if') for (const b of n.branches) collect(b.children)
-          else if (n.type === 'for') { collect(n.children); if (n.empty) collect(n.empty) }
-          else if (n.type === 'await') for (const kids of awaitLists(n)) collect(kids)
-        }
-      }
-      collect(parsed.nodes)
-      const top = new Set(roots.flatMap((r) => classesOf(r)))
-      unread = false // only an inner element's unreadable classes matter
-      for (const el of elements(parsed.nodes)) if (!roots.includes(el)) for (const c of classesOf(el)) top.delete(c)
-      for (const st of scoped) {
-        // Comments and quoted text ([data-label=".card"]) blanked, same length: offsets stay
-        const css = st.css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, (m) => ' '.repeat(m.length))
-        for (const c of top) {
-          const re = new RegExp(`(^|[},;\\s(])\\.${c.replace(/[.*+?^${}()|[\]\\\-:&/]/g, '\\$&')}(?![\\w-])(?=[^{};]*\\{)`, 'gm')
-          for (const m of css.matchAll(re)) {
-            const i = m.index! + m[1]!.length
-            const at = st.start + i
-            // The selector it's in (between , { } and the next , or {): one written with :scope is left alone
-            // (.card + :scope.card: the card before this one, outside the scope)
-            const from = Math.max(css.lastIndexOf(',', i), css.lastIndexOf('{', i), css.lastIndexOf('}', i)) + 1
-            const ends = [css.indexOf(',', i), css.indexOf('{', i)].filter((x) => x !== -1)
-            if (css.slice(from, Math.min(...ends)).includes(':scope')) continue
-            const message = `.${c} is this component's top-level element: in <style scoped> it's :scope, so write :scope.${c} (a plain .${c} matches only elements inside it, so this rule applies to nothing)`
-            // An inner element's classes we couldn't read may include this one: say so, but don't rewrite it
-            report(at, message, unread ? undefined : { start: at, end: at, text: ':scope' })
-          }
-        }
-      }
+      const fragment = nodes.length === 1 && first!.type === 'element' && first!.tag === 'fragment'
+      const fix = fragment
+        // Through the fragment's own closing tag, as the parser found it (not a </fragment> in a comment): what follows
+        // (a comment, a declaration) stays as it is.
+        // A self-closing one (<fragment />, no closing tag) renders nothing: no fix.
+        ? first!.end === undefined ? undefined : { start: first!.start, end: first!.end, text: source.slice(first!.start, first!.end).replace(/^<fragment/, '<div').replace(/<\/fragment\s*>$/, '</div>') }
+        : { start: first!.start, end, text: `${moved}<div>${nl}${kept}${close}</div>` }
+      report(at, ONE_ROOT, fix)
     },
   },
   {

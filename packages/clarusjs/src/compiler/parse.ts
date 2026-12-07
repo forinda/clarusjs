@@ -31,7 +31,7 @@ export type Transition = { name: string | null; nameStart: number; options: stri
  * @see https://clarusjs.com/reference/compiler#parse
  */
 export type TemplateNode =
-  | { type: 'element'; tag: string; attrs: Attr[]; children: TemplateNode[]; start: number }
+  | { type: 'element'; tag: string; attrs: Attr[]; children: TemplateNode[]; start: number; end?: number } // end: after its closing tag (one that has one)
   | { type: 'text'; value: string; start: number }
   | { type: 'expr'; expr: string; start: number; json?: true } // {{ expr }}; json: written as JSON (JSON-LD)
   | { type: 'raw'; value: string; start: number } // content of a `verbatim` element, shown as text
@@ -818,7 +818,7 @@ export function parse(source: string, file: string): ParsedFile {
           nodes.push({ type: 'element', tag, attrs: list.filter((a) => a !== attr), children: kids, start })
         } else {
           const kids = selfClosing || VOID.has(tag) ? [] : children({ tag, start })
-          nodes.push({ type: 'element', tag, attrs: list, children: kids, start })
+          nodes.push({ type: 'element', tag, attrs: list, children: kids, start, ...(selfClosing || VOID.has(tag) ? {} : { end: i }) })
         }
         textStart = i
       } else {

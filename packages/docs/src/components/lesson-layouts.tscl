@@ -36,7 +36,7 @@
 </div>
 
 <style scoped>
-  :scope.lesson-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
+  .lesson-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
   figure { margin: 0; }
   .ll-page { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; min-height: 150px; align-content: start; }
   .ll-split .ll-page { grid-template-columns: 1fr 1fr; }

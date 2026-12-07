@@ -11,7 +11,7 @@
 </div>
 
 <style scoped>
-  :scope.fallthrough-demo {
+  .fallthrough-demo {
     display: flex;
     gap: 12px;
     align-items: center;

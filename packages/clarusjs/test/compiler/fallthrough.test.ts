@@ -75,9 +75,9 @@ test('a top-level @if / @else with one element in each branch: the passed attrib
   expect(tag(link, 'a')).toBe('<a href="/d" data-part="b" aria-pressed="true" data-x="1" style="margin: 0">')
   const button = await render(child, "@import child from './child.tscl'\n<child aria-pressed=\"true\">x</child>\n")
   expect(tag(button, 'button')).toBe('<button type="button" data-part="b" aria-pressed="true">')
-  // Without an @else there may be no element at all: nothing falls through.
+  // Without an @else (#810: one root at most): on the branch shown, when one is.
   const maybe = await render("@input on: boolean = false\n@if (on) { <i>x</i> }\n", "@import child from './child.tscl'\n<child [on]=\"true\" data-x=\"1\" />\n")
-  expect(maybe).not.toContain('data-x')
+  expect(tag(maybe, 'i')).toBe('<i data-x="1">')
 })
 
 test('#783: data-cl-persist on a component tag: on a static root as written, on an island\'s <cl-island> (kept whole across swaps)', async () => {
@@ -93,4 +93,17 @@ test('#783: data-cl-persist on a component tag: on a static root as written, on 
   // Other data-cl- names stay reserved: passed data can't spoof the runtime's wiring.
   const spoof = await render('<section></section>\n', "@import child from './child.tscl'\n<child data-cl-e=\"0\" data-cl-u=\"1\" />\n")
   expect(tag(spoof, 'section')).not.toMatch(/data-cl-[eu]=/)
+})
+
+test('#810 review: the root is the one oneRoot accepts: past what renders no box, and an @if without @else', async () => {
+  const page = "@import child from './child.tscl'\n<child id=\"x\" />\n"
+  expect(tag(await render('<input type="hidden" name="a" />\n<div>x</div>\n', page), 'div')).toContain('id="x"')
+  expect(tag(await render('<div hidden>panel</div>\n<button>b</button>\n', page), 'button')).toContain('id="x"')
+  expect(tag(await render('@if (true) { <p>a</p> }\n', page), 'p')).toContain('id="x"')
+})
+
+test('#809 review: a lone root that renders no box is still the root: what a parent passes lands on it', async () => {
+  const page = "@import child from './child.tscl'\n<child id=\"x\" data-test=\"t\" />\n"
+  expect(tag(await render('<input type="hidden" name="a" />\n', page), 'input')).toBe('<input type="hidden" name="a" id="x" data-test="t">')
+  expect(tag(await render('<div hidden>panel</div>\n', page), 'div')).toContain('id="x"')
 })
