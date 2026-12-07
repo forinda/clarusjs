@@ -31,7 +31,7 @@ test('built JS carries no comments (size); the declarations keep their docs (edi
   expect(readFileSync(`${dist}/server/head.js`, 'utf8')).not.toMatch(/\/\*\*|^\s*\/\/ /m)
   expect(readFileSync(`${dist}/server/head.d.ts`, 'utf8')).toContain('/** The site\'s public address')
   // The browser runtime keeps its comments: Vite reads /* @vite-ignore */ in apps that bundle it (and minifies it).
-  for (const file of ['router', 'loader']) expect(readFileSync(`${dist}/runtime/${file}.js`, 'utf8')).toMatch(/import\([^\n]*\/\* @vite-ignore \*\/ src\)/)
+  for (const file of ['router', 'loader']) expect(readFileSync(`${dist}/runtime/${file}.js`, 'utf8')).toMatch(/import\([^\n]*\/\* @vite-ignore \*\/ \w/)
 })
 
 test('built JS has no .ts import specifiers', () => {

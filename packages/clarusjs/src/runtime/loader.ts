@@ -27,7 +27,10 @@ const attached = new Map<Element, () => void>()
 const rendered = new WeakMap<Element, Map<string, string>>()
 const rootAttrs = (island: Element) => new Map([...(island.firstElementChild?.attributes ?? [])].filter((a) => !a.name.startsWith('data-cl-')).map((a) => [a.name, a.value]))
 
-let lastLoad: Load = (src) => import(/* @vite-ignore */ src)
+// The URL resolved against the page, as the origin check in attachOne() resolves it: import() alone would resolve it
+// against this module's URL, another origin when the loader is on an asset origin with another scheme (//host/x.js).
+const page = (url: string) => new URL(url, location.href)
+let lastLoad: Load = (src) => import(/* @vite-ignore */ page(src).href)
 
 // Events recorded until an island attaches, then replayed. Clicks and submits are held back (no navigation, no
 // form post) so the island can handle them once it is ready.
@@ -94,8 +97,8 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   try {
     // Only from this page's origin or the loader's own (an asset origin): an injected <cl-island> can't import a module
     // from another site or a data: URL (an opaque origin, "null", is never trusted: a sandboxed page has one too).
-    const src = el.getAttribute('src')!, origin = (url: string) => new URL(url, location.href).origin, o = origin(src)
-    if (o == 'null' || o != location.origin && o != origin(import.meta.url)) throw src
+    const src = el.getAttribute('src')!, o = page(src).origin
+    if (o == 'null' || o != location.origin && o != page(import.meta.url).origin) throw src
     mod = await load(src)
     // Waiting (idle, visible, interaction) or loading while it started leaving (@transition: inert): it's going.
     if (el.closest('[inert]')) return
@@ -104,7 +107,9 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     for (const inner of el.querySelectorAll('cl-island')) {
       if (!pending.has(inner) || !holds(inner, el)) continue
       await pending.get(inner)
-      if (!pending.has(inner)) throw 0
+      // Never got to attach: it didn't load (its source refused, or a network error). A refusal fails before the island's
+      // pending entry is even set, so the entry alone can't say it (#928 review).
+      if (!rendered.has(inner)) throw 0
     }
     // Read last: a parent may have passed new props meanwhile (#524).
     props = parse(el.getAttribute('p') ?? '{}') as Record<string, unknown>

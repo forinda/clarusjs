@@ -64,3 +64,18 @@ test('a page with an opaque origin (a sandboxed frame) still refuses a data: isl
   error.mockRestore()
   vi.unstubAllGlobals()
 })
+
+test('review (#928): a holding island whose source is refused fails the island whose content it holds', async () => {
+  // inner holds outer's slot content (the [s range is outer's), so outer waits for it, and fails with it
+  document.body.innerHTML = '<cl-island c="outer" src="/outer.js" p="{}"><div><cl-island c="inner" src="https://elsewhere.example/inner.js" p="{}"><!--[s--><span>x</span><!--]s--></cl-island></div></cl-island>'
+  const attach = vi.fn()
+  const load = vi.fn(async (_src: string) => ({ attach }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, load)
+  const outer = document.querySelector('cl-island[c="outer"]')!
+  expect(load.mock.calls.map((c) => c[0])).toEqual(['/outer.js']) // inner's source never loads
+  expect(attach).not.toHaveBeenCalled()
+  expect(outer.hasAttribute('data-cl-ready')).toBe(false)
+  expect(outer.hasAttribute('data-cl-error')).toBe(false) // retried by the next attachAll()
+  error.mockRestore()
+})
