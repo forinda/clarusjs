@@ -33,6 +33,23 @@ export type ServeOptions = {
   host?: string
   /** The site's public address, request URLs' origin. Default: $ORIGIN, else site.url, else the Host header (client-chosen). */
   origin?: string
+  /**
+   * With no origin, the Host names served besides localhost and IP addresses (Vite's `server.allowedHosts` rules:
+   * `.example.com` allows its subdomains too; `true` allows any). Default: $ALLOWED_HOSTS (comma-separated, `*` for any).
+   */
+  allowedHosts?: string[] | true
+}
+
+/**
+ * Whether a request's Host may be served when no origin is known: request URLs are built from it, so another name
+ * that resolves to this server must not look like this site.
+ */
+function hostAllowed(header: string | undefined, allowed: string[] | true): boolean {
+  if (allowed === true || header === undefined) return true
+  let name: string
+  try { name = new URL(`http://${header}`).hostname } catch { return false }
+  if (name.startsWith('[') || /^[\d.]+$/.test(name) || name === 'localhost' || name.endsWith('.localhost')) return true
+  return allowed.some((h) => (h = h.trim().toLowerCase()).startsWith('.') ? name === h.slice(1) || name.endsWith(h) : name === h)
 }
 
 /**
@@ -43,7 +60,7 @@ export type ServeOptions = {
  * createServer((req, res) => (req.url === '/healthz' ? res.end('ok') : site(req, res))).listen(3000)
  * @see https://clarusjs.com/guide/deploy#node
  */
-export async function createListener(root = '.', options: Pick<ServeOptions, 'origin'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
+export async function createListener(root = '.', options: Pick<ServeOptions, 'origin' | 'allowedHosts'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
   const client = resolve(root, 'dist/client')
   const entry = resolve(root, 'dist/server/index.mjs')
   if (!existsSync(client)) throw new Error(`clarusjs serve: no ${client}; run vite build first`)
@@ -53,6 +70,8 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
   const rules = readHeaders(client)
   const realClient = realpathSync(client)
   const origin = options.origin ?? process.env.ORIGIN ?? app?.site
+  const env = process.env.ALLOWED_HOSTS
+  const allowedHosts = options.allowedHosts ?? (env === '*' || env === 'true' ? true : env?.split(',') ?? [])
 
   // A file under dist/client: the path itself, else its page.
   const fileFor = (path: string): string | undefined => {
@@ -113,6 +132,11 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
   }
 
   return async (req, res) => {
+    if (!origin && !hostAllowed(req.headers.host, allowedHosts)) {
+      res.statusCode = 403
+      res.setHeader('content-type', `text/plain; ${TEXT}`)
+      return void res.end('Forbidden: unknown host. Set ORIGIN to the site URL, or allow the host with --allowed-hosts or ALLOWED_HOSTS.')
+    }
     const bad = () => {
       res.statusCode = 400
       res.setHeader('content-type', `text/plain; ${TEXT}`)
@@ -144,7 +168,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
         if (bodyTooLarge(req)) return void res.writeHead(413).end()
-        const response = await app.fetch(toRequest(req, origin))
+        const response = await app.fetch(toRequest(req, origin, undefined, res))
         withRules(res, pathname)
         return await sendResponse(res, response)
       } catch (err) {
