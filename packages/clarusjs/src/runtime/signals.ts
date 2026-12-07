@@ -107,6 +107,11 @@ export function untrack<T>(fn: () => T): T {
 // Effects waiting for the current batch to end (null outside a batch).
 let queue: Set<Effect> | null = null
 
+// On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
+// A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
+const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean } }
+
 /**
  * Run `fn`, then the effects its writes affect, once each: they never see some of its writes without the others.
  * @example
@@ -145,19 +150,20 @@ export function batch(fn: () => void): void {
 export function state<T>(initial: T): Signal<T> {
   let value = initial
   const subs = new Set<Effect>()
-  return {
+  const s: Signal<T> = {
     initial, // what the server renders for a shared store: never a value another request set
     get() {
       if (current?.active) { subs.add(current); current.deps.add(subs) }
-      return value
+      return server && g.__clScope ? g.__clScope.get(s, value) as T : value
     },
     set(v) {
-      if (Object.is(v, value)) return
+      if (server && g.__clScope?.set(s, v) || Object.is(v, value)) return
       value = v
       if (queue) for (const e of subs) queue.add(e) // in a batch: run once it ends
       else for (const e of [...subs]) if (e.active) e.run() // an effect disposed earlier in this loop must not run
     },
   }
+  return s
 }
 
 /**
@@ -211,6 +217,7 @@ export function effect(fn: () => void | (() => void)): () => void {
  * @see https://clarusjs.com/reference/runtime#derived
  */
 export function derived<T>(fn: () => T): ReadSignal<T> {
+  if (server && g.__clScope) return { get: fn } // on the server: computed when read, from the request's values
   const s = state<T>(undefined as T)
   effect(() => s.set(fn()))
   return { get: s.get }

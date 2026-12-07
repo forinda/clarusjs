@@ -23,3 +23,5 @@ export const cart = state([])
 ```
 
 On the server, a shared value is rendered from the store's initial value, never its current one, and each render gets its own copy: a server keeps modules alive across requests, so anything else could show one visitor's data to another. Store values must therefore be plain data that can be copied.
+
+Server code that reads or writes a store directly (`get()` and `set()` in a `<script server>`, a `load()` or an endpoint) works on that request's own value: what one request sets, another never reads, even while both are rendering. A store set while its module loads, or outside any request (a timer refreshing a cache), sets the value every request starts from. During a request that starting value is read-only: change it with `set()`, not in place (`items.get().push(x)` throws). A `derived()` store is computed when the server reads it, from the request's values.

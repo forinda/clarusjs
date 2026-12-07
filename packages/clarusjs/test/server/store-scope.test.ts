@@ -1,0 +1,60 @@
+// A store (a module-level state()) read or written while the server answers a request holds that request's value:
+// one visitor's data never renders in another's page, even when requests interleave.
+import { expect, test } from 'vitest'
+import { createHandler } from '../../src/server/handler.ts'
+import { derived, state } from '../../src/runtime/signals.ts'
+
+const user = state<string | null>(null)
+const cart = state<string[]>([])
+const count = derived(() => cart.get().length)
+const tick = () => new Promise((r) => setTimeout(r, 5))
+
+const quiet = async <T>(run: () => Promise<T>) => {
+  const log = console.error
+  console.error = () => {}
+  try { return await run() } finally { console.error = log }
+}
+const site = createHandler({
+  '/src/pages/[who].tscl': async () => ({
+    render: async (p: any) => {
+      user.set(p.who)
+      if (p.who === 'alice') cart.set(['alice-secret'])
+      if (p.who === 'mallory') cart.get().push('pushed-secret')
+      await tick() // renders pause (#430): another request runs meanwhile
+      return `<b>${user.get()} ${cart.get().join(',')} ${count.get()}</b>`
+    },
+  }),
+  '/src/pages/theme.tscl': async () => {
+    const { theme } = await import('../fixtures/stores/init-store.ts')
+    return { render: () => `<i>${theme.get()}</i>` }
+  },
+}, { modes: { '/[who]': 'server', '/theme': 'server' } })
+const page = async (path: string) => (await site.fetch(new Request(`https://x.test${path}`))).text()
+
+test('a store written while answering one request is not what the next request reads', async () => {
+  expect(await page('/alice')).toContain('<b>alice alice-secret 1</b>')
+  expect(await page('/bob')).toContain('<b>bob  0</b>')
+})
+
+test('requests that interleave each read their own values', async () => {
+  const [a, b] = await Promise.all([page('/alice'), page('/bob')])
+  expect(a).toContain('<b>alice alice-secret 1</b>')
+  expect(b).toContain('<b>bob  0</b>')
+})
+
+test('a store value changed in place during a request does not reach the next one', async () => {
+  await quiet(() => page('/mallory'))
+  expect(await page('/bob')).not.toContain('pushed-secret')
+  expect(cart.get()).toEqual([])
+})
+
+test('a store module that sets itself when it loads sets it for everyone', async () => {
+  expect(await page('/theme')).toContain('<i>dark</i>')
+  expect(await page('/theme')).toContain('<i>dark</i>')
+})
+
+test('outside a request (module set-up, a timer) a store keeps one value, as in the browser', () => {
+  user.set('boot')
+  expect(user.get()).toBe('boot')
+  user.set(null)
+})
