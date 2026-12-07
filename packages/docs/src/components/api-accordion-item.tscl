@@ -17,6 +17,6 @@
 
 <style scoped>
   .api-accordion-item + :scope.api-accordion-item { border-top: 1px solid var(--rule); }
-  :scope.api-accordion-item summary { padding: 8px 12px; cursor: pointer; font-weight: 600; }
-  :scope.api-accordion-item div { padding: 0 12px 8px; }
+  .api-accordion-item summary { padding: 8px 12px; cursor: pointer; font-weight: 600; }
+  .api-accordion-item div { padding: 0 12px 8px; }
 </style>

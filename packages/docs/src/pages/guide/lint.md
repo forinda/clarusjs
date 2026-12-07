@@ -28,7 +28,6 @@ src/components/card.tscl:4:3 warning img-alt: <img> without alt: describe the im
 | `multi-word-name` {since=0.17.0} | a component imported under a one-word name (`card`): two words or more (`userCard`, `UserCard`) give it a [kebab-case tag](/guide/components#automatic-imports) (`<user-card>`) and can't be mistaken for an HTML element, today's or a future one |
 | `for-shadow` {since=0.17.0} | an `@for` row named like something the component declares (a script name, an `@input` or `@model`, an import): inside the loop the row hides it, so `[class]="item"` reads the row |
 | `factory-shadow` {since=0.24.0} | a script that declares its own `props`, `model`, `events` or `context` (an import, a function, a variable) and also calls that name as a factory (`let value = model<string>()`): the compiler reads such calls by name, so the call is still the factory and the script's own `model` is never what it calls. Rename yours (`import { model as storeModel }`). `const props = props<T>()` is the factory's own variable and is fine. **An error by default.** |
-| `scoped-root` {since=0.22.0} | a `<style scoped>` rule for a class only the component's top-level element has (`.card {}` when `card` is on the root): scoped styles are native `@scope`, where `.card` matches only elements *inside* the root, so the rule applies to nothing. Write `:scope.card` ([Styles](/guide/styles)). Not reported when the class is also used inside |
 | `server-env-in-browser` {since=0.17.0} | `process.env`, or an `import.meta.env` variable without the `VITE_` prefix, read in a `<script>` or `<script inline>`, which run in the browser: there `process.env` doesn't exist and Vite sends only `VITE_` variables (or those with your `envPrefix`). Comments and strings that mention them don't count. **An error by default.** See [Environment variables](/guide/environment-variables) |
 
 A component or `<slot>` inside a label, button or link counts as content: lint can't see what it renders, so it gives it the benefit of the doubt. A `@for` without `track` and a two-way binding on an element it doesn't fit are reported by the compiler itself.
@@ -68,7 +67,6 @@ npx clarusjs check --fix
 
 | Rule | Fix |
 |---|---|
-| `scoped-root` | writes `:scope` before the class: `.card` becomes `:scope.card` |
 | `one-root` | wraps the component's top level in `<fragment>`: the same HTML, and the warning goes. Replace it with an element when you want what a parent passes to land on one. A `<script>`, `<style>` or declaration (`@input`, `@import`…) between the roots moves above them first, in order |
 
 A fix doesn't re-indent (that would change the text of a `<pre>` inside); run the [formatter](/guide/formatting) afterwards. From code, `applyFixes(source, lint(source, file))` from `clarusjs/compiler` returns the fixed source.

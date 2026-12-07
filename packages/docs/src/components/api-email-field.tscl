@@ -38,8 +38,8 @@
 </label>
 
 <style scoped>
-  :scope.api-field { display: grid; gap: 4px; max-width: 320px; }
-  :scope.api-field input { padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
-  :scope.api-field input[aria-invalid='true'] { border-color: light-dark(#cf222e, #ff7b72); }
-  :scope.api-field small { color: light-dark(#cf222e, #ff7b72); }
+  .api-field { display: grid; gap: 4px; max-width: 320px; }
+  .api-field input { padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
+  .api-field input[aria-invalid='true'] { border-color: light-dark(#cf222e, #ff7b72); }
+  .api-field small { color: light-dark(#cf222e, #ff7b72); }
 </style>

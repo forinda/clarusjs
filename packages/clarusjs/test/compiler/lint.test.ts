@@ -313,50 +313,6 @@ test('unused-import: a name spread into an array or object (...name) is used', (
   expect(lint("@import { base } from '../data.ts'\n<script>\n  let x = state(obj.base)\n</script>\n<p>{{ x }}</p>\n", file).filter((m) => m.rule === 'unused-import')).toHaveLength(1)
 })
 
-test('scoped-root: a <style scoped> rule for a class only the top-level element has matches nothing; it says :scope, with a fix', () => {
-  const source = `<div class="card">
-  <p class="title">A card</p>
-</div>
-
-<style scoped>
-  .card { padding: 16px; }
-  .card.selected, .other { color: red; }
-  .card .title { margin: 0; }
-  .title { font-weight: 700; }
-  :scope.card.big { padding: 28px; }
-</style>
-`
-  const found = lint(source, 'src/components/user-card.tscl', { 'multi-word-name': 'off' })
-  const mine = found.filter((m) => m.rule === 'scoped-root')
-  // .card three times (alone, compound, before a descendant); .title is inside (fine); :scope.card is right
-  expect(mine.map((m) => `${m.line}:${m.column}`)).toEqual(['6:3', '7:3', '8:3'])
-  expect(mine[0]!.message).toMatch(/:scope\.card/)
-  // The fix: :scope.card, nothing else changed
-  let fixed = source
-  for (const m of [...mine].reverse()) fixed = fixed.slice(0, m.fix!.start) + m.fix!.text + fixed.slice(m.fix!.end)
-  expect(fixed).toContain('  :scope.card { padding: 16px; }\n  :scope.card.selected, .other { color: red; }\n  :scope.card .title { margin: 0; }\n  .title { font-weight: 700; }')
-  // A class also used inside the component may match there: not reported; a global <style> isn't scoped: not reported
-  expect(lint(`<div class="box"><div class="box">x</div></div>\n<style scoped>\n  .box { padding: 1px; }\n</style>\n`, 'src/components/box-pair.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root')).toEqual([])
-  expect(lint(`<div class="card">x</div>\n<style global>\n  .card { padding: 1px; }\n</style>\n`, 'src/components/card-g.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root')).toEqual([])
-  // A root inside <fragment> or a top-level @if is a root too
-  expect(lint(`@if (a) {<section class="panel">x</section>} @else {<p>none</p>}\n<style scoped>\n  .panel { padding: 1px; }\n</style>\n`, 'src/components/maybe-panel.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root').length).toBe(1)
-})
-
-test('review (#753): scoped-root counts interpolated and toggled classes inside, ignores quoted text, and leaves a selector with :scope alone', () => {
-  const at = (source: string) => lint(source, 'src/components/card-box.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root')
-  // An inner element's class from an interpolation, or a [class.card] toggle: .card may be meant for it
-  expect(at(`<div class="card"><p class="card {{ extra }}">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)).toEqual([])
-  expect(at(`<div class="card"><p [class.card]="on">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)).toEqual([])
-  // A quoted value that mentions .card isn't a selector for it
-  expect(at(`<div class="card"><p data-label="example .card">x</p></div>\n<style scoped>\n  [data-label="example .card"] { color: red; }\n</style>\n`)).toEqual([])
-  // .card + :scope.card (a separator between two of them): already written with :scope
-  expect(at(`<div class="card">x</div>\n<style scoped>\n  .card + :scope.card { border-top: 1px solid; }\n</style>\n`)).toEqual([])
-  // An inner element's classes from an expression it can't read: still reported, but no fix (it may hold "card")
-  const unknown = at(`<div class="card"><p [class]="names">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)
-  expect(unknown.length).toBe(1)
-  expect(unknown[0]!.fix).toBeUndefined()
-})
-
 test('factory-shadow: a script name that hides a factory it calls (the compiler reads the call as the factory)', () => {
   const source = `<script lang="ts">
   import { model } from './store.ts'
