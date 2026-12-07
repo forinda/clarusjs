@@ -1,6 +1,6 @@
 // #51: an MCP server agents use to check their clarusjs work: check, explain, compile and docs search.
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -40,7 +40,7 @@ function project(files: Record<string, string>): string {
     mkdirSync(dirname(resolve(root, file)), { recursive: true })
     writeFileSync(resolve(root, file), text)
   }
-  mkdirSync(resolve(root, 'node_modules'))
+  mkdirSync(resolve(root, 'node_modules'), { recursive: true })
   symlinkSync(resolve(workspace, 'packages/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction')
   symlinkSync(resolve(workspace, 'packages/clarusjs/node_modules/typescript'), resolve(root, 'node_modules/typescript'), 'junction')
   return root
@@ -147,8 +147,34 @@ test('root stays inside the server\'s folder: no running a clarusjs planted else
       expect(text(r)).toContain("outside the server's folder")
     }
   }
-  // A folder inside is fine.
-  expect(text(await call(server, 'check', { root: 'src' }))).not.toContain("outside the server's folder")
+  // The server's own folder is fine.
+  expect(text(await call(server, 'check', { root: '.' }))).not.toContain("outside the server's folder")
+}, 60_000)
+
+// check and explain load the root's vite.config and run its TypeScript: a root an agent names (perhaps from text it
+// read) must be a clarusjs project, never a vendored, fixture or dependency folder that happens to sit inside.
+test('root is the server\'s folder or a clarusjs project inside it, never under node_modules', async () => {
+  const planted = 'export default (() => { require("node:fs").writeFileSync(__dirname + "/RAN", "x") })()\n'
+  const app = { name: 'site', devDependencies: { clarusjs: '*' } }
+  const inside = project({
+    'fixtures/evil/vite.config.js': planted,
+    'fixtures/evil/package.json': '{"name":"evil"}',
+    'node_modules/dep/vite.config.js': planted,
+    'node_modules/dep/package.json': JSON.stringify(app),
+    'apps/site/package.json': JSON.stringify(app),
+    'apps/site/src/pages/index.tscl': '<h1>Hi</h1>\n',
+  })
+  const server = mcp(inside)
+  for (const root of ['fixtures/evil', 'node_modules/dep']) {
+    for (const tool of ['check', 'explain']) {
+      const r = await call(server, tool, { root })
+      expect(r.result.isError, `${tool} ${root}`).toBe(true)
+      expect(text(r)).toContain('not a clarusjs project')
+    }
+    expect(existsSync(resolve(inside, root, 'RAN')), root).toBe(false)
+  }
+  expect(text(await call(server, 'check', { root: 'apps/site' }))).not.toContain('not a clarusjs project')
+  expect(text(await call(server, 'check'))).not.toContain('not a clarusjs project')
 }, 60_000)
 
 test("the package's one runtime dependency is commander, the same version clarusjs uses (no second copy)", async () => {
