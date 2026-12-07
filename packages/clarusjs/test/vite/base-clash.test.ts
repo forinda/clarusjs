@@ -38,3 +38,11 @@ test('review: parameters anywhere across a base of several segments, matched seg
     'route /[...rest] starts with the base /en/guide/ when rest starts with "en/guide"',
   ])
 })
+
+test('a public file under a guarded folder is named: it is served before any route, so the guard never sees it', async () => {
+  const { publicUnderGuards } = await import('../../src/vite/base-clash.ts')
+  const guards = ['src/pages/+guard.ts', 'src/pages/members/+guard.ts', 'src/pages/shop/admin/+guard.mjs']
+  const files = ['/favicon.svg', '/members/report.pdf', '/members.css', '/shop/admin/x/y.json', '/shop/logo.png']
+  // The site-wide guard is left out: every public file would be under it, and that is what public/ is for.
+  expect(publicUnderGuards(files, guards)).toEqual(['/members/report.pdf (members/+guard.ts)', '/shop/admin/x/y.json (shop/admin/+guard.mjs)'])
+})
