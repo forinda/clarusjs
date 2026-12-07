@@ -11,8 +11,9 @@ const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
 // A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
 // keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
 export function scopeCss(css: string, id: string, names: Set<string> = new Set()): string {
-  // Comments, strings and escapes blanked, same length: offsets stay, and what's inside them doesn't count
-  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/g, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
+  // Comments, strings, unquoted url()s (a { in one isn't a block) and escapes blanked, same length: offsets stay, and
+  // what's inside them doesn't count
+  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\burl\(\s*[^\s"')][^)]*\)|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/gi, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
   const edits: { at: number; text: string }[] = []
   // The first of `chars` from i, outside () and [], or -1
   const next = (i: number, chars: string) => {
@@ -77,7 +78,10 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
   if (names.size) {
     for (const m of b.matchAll(/(?<![\w.#-])(?:-\w+-)?animation(?:-name)?\s*:([^;{}]*)/g)) {
       const from = m.index! + m[0].length - m[1]!.length
-      for (const w of m[1]!.matchAll(/[^\s,()]+/g)) if (names.has(w[0])) edits.push({ at: from + w.index! + w[0].length, text: `-${id}` })
+      // Read from the CSS as written (strings are blanked in b): a quoted name ("spin") is the same name
+      for (const w of css.slice(from, from + m[1]!.length).matchAll(/(["']?)([^\s,()"']+)\1/g)) {
+        if (names.has(w[2]!)) edits.push({ at: from + w.index! + w[1]!.length + w[2]!.length, text: `-${id}` })
+      }
     }
   }
   let out = css

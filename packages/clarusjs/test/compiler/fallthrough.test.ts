@@ -101,3 +101,9 @@ test('#810 review: the root is the one oneRoot accepts: past what renders no box
   expect(tag(await render('<div hidden>panel</div>\n<button>b</button>\n', page), 'button')).toContain('id="x"')
   expect(tag(await render('@if (true) { <p>a</p> }\n', page), 'p')).toContain('id="x"')
 })
+
+test('#809 review: a lone root that renders no box is still the root: what a parent passes lands on it', async () => {
+  const page = "@import child from './child.tscl'\n<child id=\"x\" data-test=\"t\" />\n"
+  expect(tag(await render('<input type="hidden" name="a" />\n', page), 'input')).toBe('<input type="hidden" name="a" id="x" data-test="t">')
+  expect(tag(await render('<div hidden>panel</div>\n', page), 'div')).toContain('id="x"')
+})

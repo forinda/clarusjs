@@ -229,7 +229,7 @@ export const lintRules: LintRuleDef[] = [
       const close = last.type !== 'text' || source.slice(end, rawEnd).includes('\n') ? nl : ''
       const fragment = nodes.length === 1 && first!.type === 'element' && first!.tag === 'fragment'
       const fix = fragment
-        ? { start: first!.start, end, text: source.slice(first!.start, end).replace(/^<fragment/, '<div').replace(/<\/fragment>$/, '</div>') }
+        ? { start: first!.start, end, text: source.slice(first!.start, end).replace(/^<fragment/, '<div').replace(/<\/fragment\s*>$/, '</div>') }
         : { start: first!.start, end, text: `${moved}<div>${nl}${kept}${close}</div>` }
       report(at, ONE_ROOT, fix)
     },

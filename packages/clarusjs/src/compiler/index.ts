@@ -238,8 +238,9 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
 function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
-  // The root oneRoot accepts (#810): past what renders no box; an @if chain, with or without @else
-  const meaningfulOf = (nodes: typeof parsed.nodes) => roots(nodes).filter((n) => !(n.type === 'element' && UNMARKED.has(n.tag)))
+  // The root oneRoot accepts (#810): past what renders no box (unless that's all there is: a lone hidden input is the
+  // root); an @if chain, with or without @else
+  const meaningfulOf = (nodes: typeof parsed.nodes) => { const r = roots(nodes); return (r.length ? r : rootNodes(nodes)).filter((n) => !(n.type === 'element' && UNMARKED.has(n.tag))) }
   const meaningful = meaningfulOf(parsed.nodes)
   if (meaningful.length !== 1) return
   const top = meaningful[0]!

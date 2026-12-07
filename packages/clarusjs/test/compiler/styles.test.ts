@@ -138,3 +138,13 @@ test('#809 review: keyframes one scoped block defines are renamed where another 
   const { css } = compile('<div class="a"></div>\n<style scoped>.a { animation: spin 1s }</style>\n<style scoped>@keyframes spin { to { opacity: 1 } }</style>\n', { file: 'k.tscl', target: 'server', scope: 'k' })
   expect(css).toMatch(/animation: spin-k 1s/)
 })
+
+test('#809 review: a quoted animation name is the same name, renamed with its keyframes', () => {
+  expect(scoped('@keyframes spin { to { a: 1 } } p { animation-name: "spin"; } i { animation: \'spin\' 1s, "fade" 2s }'))
+    .toBe(`@keyframes spin-c-1 { to { a: 1 } } p${R} { animation-name: "spin-c-1"; } i${R} { animation: 'spin-c-1' 1s, "fade" 2s }`)
+})
+
+test('#809 review: a brace in an unquoted url() is not a block: the rules after it still match the root', () => {
+  expect(scoped('.card { background-image: url(/img/{.svg); } p { color: red }'))
+    .toBe(`.card${R} { background-image: url(/img/{.svg); } p${R} { color: red }`)
+})

@@ -75,3 +75,7 @@ test('its fix: a root <fragment> becomes a <div>; text and CRLF keep their rende
   expect(fix('<b>a</b>\r\n<i>b</i>\r\n')).toBe('<div>\r\n<b>a</b>\r\n<i>b</i>\r\n</div>\r\n')
   expect(findings('@input a: boolean\n@if (a) { <fragment><b>1</b><i>2</i></fragment> } @else { <p>3</p> }\n')[0]!.fix).toBeUndefined()
 })
+
+test('#809 review: a root <fragment> closed with whitespace (</fragment >) becomes a <div> too', () => {
+  expect(fix('<fragment>\n  <h2>a</h2>\n  <p>b</p>\n</fragment >\n')).toBe('<div>\n  <h2>a</h2>\n  <p>b</p>\n</div>\n')
+})
