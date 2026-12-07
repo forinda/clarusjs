@@ -42,8 +42,10 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # The extension and the workspace packages it bundles only: less third-party code runs in the job that ends with
+      # the publish tokens (given to the last step alone).
       - if: steps.version.outputs.skip != 'true'
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --filter 'clarusjs-vscode...'
       # The same command as a local release (RELEASE.md): builds what it bundles, packages, publishes where a token is
       # set. No VSCE_PAT (releases uploaded by hand): it only packages, and the .vsix still goes on the GitHub release.
       - name: Package and publish

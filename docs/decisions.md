@@ -25,7 +25,9 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   of it the `srcset` parser that adds the base to each candidate). Raising the '/' budget would hide growth on the
   sites most people build, so under a base got its own, 7.5 KB. Set aside: splitting `srcset` on commas instead of
   parsing it, estimated (not measured) at about 100 B saved, too little on its own, and wrong for URLs with commas.
-
+  Raised by 32 B (7,712) for runtime hardening that had to reach the browser (prototype-safe decoding, signals that
+  survive a throwing effect): the 3 B left could not hold either; the style-value check went server-only instead
+  (about 157 B, or 10 B for a `;`/brace-only check, in the browser).
 - **Drag and drop in 1 KB** (#684). `drag-drop.js` (pointer and keyboard dragging between zones, live announcements, a
   default status region for them) measured 1,438 B gzip; a tighter rewrite (one listener table) saved 15 B. Under 1 KB
   only by dropping the default announcer, so every app would have to add one to be accessible. It got its own budget,

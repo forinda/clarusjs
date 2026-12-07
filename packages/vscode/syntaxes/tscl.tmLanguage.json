@@ -4,6 +4,9 @@
   "scopeName": "text.html.tscl",
   "patterns": [
     {
+      "include": "#bracket-heavy-line"
+    },
+    {
       "include": "#comment"
     },
     {
@@ -26,6 +29,10 @@
     }
   ],
   "repository": {
+    "bracket-heavy-line": {
+      "comment": "A line with 1,000 or more opening brackets is left plain. Each bracket in embedded TypeScript nests a scope, and with the bindings injection active the engine reads the whole scope stack at every token, so tokenizing such a line grows with the square of its nesting (seconds for 20,000). ponytail: only lines that start at the template's top level (or at the top level of a <script>); nesting built up across many lines, or inside a multi-line TypeScript block, is not capped (moving the bindings into this grammar, with no injection, would be the full fix).",
+      "match": "^(?=(?:[^{(\\[]*+[{(\\[]){1000}).*"
+    },
     "comment": {
       "name": "comment.block.tscl",
       "begin": "\\{\\{--",
@@ -180,6 +187,9 @@
       },
       "contentName": "source.ts",
       "patterns": [
+        {
+          "include": "#bracket-heavy-line"
+        },
         {
           "include": "source.ts"
         }

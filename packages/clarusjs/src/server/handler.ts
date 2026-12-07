@@ -1,6 +1,8 @@
 import { modeFor, type ModeTable } from './modes.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { toBrowser } from '../runtime/server.ts'
+import { checkData, checkPage } from './data-check.ts'
+import './data-check.ts'
 import { completeHead, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
@@ -18,6 +20,62 @@ const loadedStore = new AsyncLocalStorage<Map<string, object>>()
 ;(globalThis as { __clLoadedStore?: AsyncLocalStorage<Map<string, object>> }).__clLoadedStore = loadedStore
 /** Each request's site base, for h() (server/views.ts): per handler, across awaits. */
 const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> }).__clViewBase ??= new AsyncLocalStorage<string>())
+/**
+ * Each request's store values (SEC: stores are module-level, so one process serves them to every visitor). Inside a
+ * request a store reads and writes its own copy; outside one (module set-up, a timer), the one shared value.
+ * runtime/signals.ts reads this through `__clScope`, so the browser runtime carries no Node API.
+ */
+const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unknown>> }).__clStores ??= new AsyncLocalStorage())
+// A request's own copy of a store's value: plain objects, arrays, Map, Set and Date copied all the way down. A class
+// instance or function can't be copied faithfully: it stays shared, frozen.
+// ponytail: freezing can't stop a class's own Map or private fields changing; keep stores to plain data.
+const copy = (v: unknown, seen = new Map<object, unknown>()): unknown => {
+  if (typeof v === 'function') return freeze(v)
+  if (!v || typeof v !== 'object') return v
+  if (seen.has(v)) return seen.get(v)
+  if (v instanceof Date) return new Date(v)
+  if (v instanceof Map) {
+    const out = new Map()
+    seen.set(v, out)
+    for (const [k, x] of v) out.set(copy(k, seen), copy(x, seen))
+    return out
+  }
+  if (v instanceof Set) {
+    const out = new Set()
+    seen.set(v, out)
+    for (const x of v) out.add(copy(x, seen))
+    return out
+  }
+  const proto = Object.getPrototypeOf(v)
+  if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return freeze(v)
+  const out: Record<string, unknown> = Array.isArray(v) ? [] as never : Object.create(proto)
+  seen.set(v, out)
+  // Defined, not assigned: an own __proto__ key (JSON.parse makes one) stays a key, not the copy's prototype.
+  for (const k of Object.keys(v)) Object.defineProperty(out, k, { value: copy((v as Record<string, unknown>)[k], seen), enumerable: true, writable: true, configurable: true })
+  return out
+}
+const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
+  if (v && (typeof v === 'object' || typeof v === 'function') && !seen.has(v)) {
+    seen.add(v)
+    Object.freeze(v)
+    for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k], seen)
+  }
+  return v
+}
+;(globalThis as { __clScope?: object }).__clScope ??= {
+  // A request's first read takes its own copy, so changing it in place (cart.get().push(x)) stays in that request.
+  get: (s: object, shared: unknown) => {
+    const own = stores.getStore()
+    if (!own) return shared
+    if (!own.has(s)) own.set(s, copy(shared))
+    return own.get(s)
+  },
+  set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
+  busy: () => !!stores.getStore(),
+}
+/** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */
+const detached = <M>(loaders: Record<string, () => Promise<M>> | undefined) =>
+  loaders && Object.fromEntries(Object.entries(loaders).map(([k, load]) => [k, () => stores.exit(load)]))
 type Params = Record<string, string>
 /**
  * `[page].load.ts`: data for a route, server only. entries() lists a dynamic route's pages to prerender; load()
@@ -90,6 +148,15 @@ export type LoadContext = { params: Params; request: Request; cookies: Cookies; 
  */
 export type GuardContext = LoadContext
 type GuardModule = { guard?(context: GuardContext): Response | void | undefined | Promise<Response | void | undefined> }
+
+const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
+/** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
+export function guardFiles(file: string): string[][] {
+  const parts = file.replace(/^\/?src\/pages\//, '').split('/')
+  const stem = parts.pop()!.replace(/\.[^.]+$/, '')
+  const folders = stem === 'index' ? parts : [...parts, stem]
+  return folders.map((_, i) => i).concat(folders.length).map((i) => GUARD_EXTENSIONS.map((ext) => ['src/pages', ...folders.slice(0, i), `+guard.${ext}`].join('/')))
+}
 
 /**
  * `handle()` in src/server.ts: runs once per request before any page loads, to resolve the session into `locals`.
@@ -209,6 +276,8 @@ export function createHandler(
     endpoints?: Record<string, () => Promise<EndpointModule>>
   } = {},
 ): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+  pages = detached(pages)!
+  options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id].
   const routes: Route[] = Object.entries(pages)
     .filter(([file]) => isPageFile(file))
@@ -235,15 +304,17 @@ export function createHandler(
    * built once (not 'server') can't read cookies or headers in its guards, as in load(). Throws naming the guard.
    */
   async function guarded(file: string, once: boolean, context: LoadContext): Promise<Response | undefined> {
-    const folders = file.replace(/^\/?src\/pages\//, '').split('/').slice(0, -1)
-    for (let i = 0; i <= folders.length; i++) {
-      const key = `/src/pages/${[...folders.slice(0, i), '+guard.ts'].join('/')}`
-      if (!guards[key]) continue
+    const route = routeFromFile(`/${file.replace(/^\//, '')}`)
+    for (const names of guardFiles(file)) {
+      const key = names.map((name) => `/${name}`).find((name) => guards[name])
+      if (!key) continue
+      if (once) throw new Error(`${key.slice(1)}: a guard runs per request on 'server' routes only; ${route} is built once (a public file): make it 'server'`)
       try {
         const mod = await guards[key]!()
-        const route = routeFromFile(`/${file.replace(/^\//, '')}`)
-        const answer = await mod.guard?.({ ...context, ...(once ? builtOnce(route, context.request) : {}), url: context.url })
+        if (typeof mod.guard !== 'function') throw new Error('it exports no function named guard')
+        const answer: unknown = await mod.guard({ ...context, url: context.url })
         if (answer instanceof Response) return answer
+        if (answer !== undefined) throw new Error(`it returned ${JSON.stringify(answer) ?? typeof answer}: return a Response to answer, or nothing to go on`)
       } catch (err) {
         throw new Error(`${key.slice(1)}: guard() failed: ${(err as Error)?.message ?? err}`, { cause: err })
       }
@@ -294,7 +365,7 @@ export function createHandler(
     routes: routes.map((r) => r.path).sort(),
     /** Vite's base: a server in front strips it from request paths before calling fetch() (routes are base-free). */
     base: options.base ?? '/',
-    /** site.url, if set: a Node server takes request URLs' origin from it, not from the Host header. */
+    /** site.url: request URLs' origin on Node. */
     site: options.site?.url,
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...endpointRoutes.map((r) => r.path)].sort(),
@@ -357,6 +428,8 @@ export function createHandler(
       // The request's cookies (Set-Cookie on whatever answers it) and locals, filled by handle() before pages load.
       const jar = cookieJar(request, options.dev === true)
       const locals = {} as Locals
+      // Whether the answer depends on the visitor: then it is private, no-store unless it sets its own Cache-Control.
+      const visitor = { only: false }
       if (options.hooks?.handle) {
         let early: void | Response
         try {
@@ -366,13 +439,14 @@ export function createHandler(
           console.error(`clarusjs: src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`)
           return jar.apply(failure('src/server.ts: handle() failed'))
         }
-        if (early instanceof Response) return jar.apply(early)
+        if (early instanceof Response) return privately(jar.apply(early), true)
       }
-      return jar.apply(await answer(request, jar.cookies, locals))
+      const response = jar.apply(await answer(request, jar.cookies, locals, visitor))
+      return privately(response, visitor.only || response.headers.has('set-cookie'))
     },
   }
 
-  async function answer(request: Request, cookies: Cookies, locals: Locals): Promise<Response> {
+  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response> {
     // An endpoint answers where no page does (pages win a shared path).
     if (endpointRoutes.length) {
       const path = new URL(request.url).pathname
@@ -382,11 +456,16 @@ export function createHandler(
         // Its folders' guards first (#457), per request like the endpoint.
         try {
           const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url) })
-          if (stop) return stop
+          if (stop) {
+            visitor.only = true
+            return stop
+          }
         } catch (err) {
           if (options.dev) throw err
           return failure((err as Error).message)
         }
+        // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
+        visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
         const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, options)
         if (response) return response
       }
@@ -445,12 +524,22 @@ export function createHandler(
       }
       const mode = found && modeFor(found.route.path, modes)
       if (!found) return notFound()
+      // A server route's page, fragment, redirect or error is rendered for this visitor.
+      if (mode === 'server') visitor.only = true
       // A prerendered dynamic route only has the pages its entries() lists, as on a static host.
       if (mode !== 'server' && found.route.keys.length && !(await listed(found.route, found.params))) return notFound()
       // Component loaders (#97) run on the server around the page's render; a client route renders in the browser.
       const componentFiles = options.componentLoaders?.[found.route.path] ?? []
       if (mode === 'client' && componentFiles.length) {
         return fail(`${found.route.file}: component loaders don't run in client routes yet (${componentFiles.map((f) => f.replace(/^\//, '')).join(', ')}); make the route 'static' or 'server'`)
+      }
+      // A guard over a route built once would never run in production: an error.
+      if (mode !== 'server') {
+        try {
+          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
+        } catch (err) {
+          return fail((err as Error).message, err)
+        }
       }
       if (mode === 'client' && !wantsData) {
         // In matching order (static before dynamic, as on the server): the router takes the first match.
@@ -504,7 +593,9 @@ export function createHandler(
         props = { ...props, ...loaded }
       }
       if (wantsData) {
-        return new Response(head ? null : safeJson(toBrowser(props)), { headers: { 'content-type': 'application/json; charset=utf-8' } })
+        const data = toBrowser(props)
+        checkData(`${found.route.path} data`, props, data)
+        return new Response(head ? null : safeJson(data), { headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
       // Every component loader the page uses, side by side; then a synchronous render that reads their results.
       let componentData = new Map<string, object>()
@@ -540,6 +631,7 @@ export function createHandler(
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
+      checkPage(found.route.path, html)
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body>${html}</body></html>`
       try {
@@ -569,7 +661,7 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request) => viewBase.run(base, () => respond(request))
+  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map(), () => respond(request)))
   return handler
 }
 
@@ -666,6 +758,14 @@ export function rootLinks(html: string, base: string): string {
 
 // A cookie name: an RFC 6265 token (no spaces, separators or controls).
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+
+/** `response` with Cache-Control: private, no-store when `personal` and it sets no Cache-Control of its own. */
+function privately(response: Response, personal: boolean): Response {
+  if (!personal || response.headers.has('cache-control')) return response
+  const headers = new Headers(response.headers) // a redirect's headers are immutable: copy them
+  headers.set('cache-control', 'private, no-store')
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
 
 /** The request's cookies, and `apply(response)`: the response with a Set-Cookie for each cookie set or deleted. */
 function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(response: Response): Response } {
