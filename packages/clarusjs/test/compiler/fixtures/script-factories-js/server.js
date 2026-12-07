@@ -2,7 +2,7 @@ import { escape as __cl_escape, island as __cl_island, attr as __cl_attrHtml, pa
 
 export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <script-factories-js> has no <slot /> for the content passed to it" : "[clarusjs] <script-factories-js> has no slot \"" + __cl_k + '"')
-  const { max = 5, value = 0 } = __cl_props
+  let { max = 5, value = 0 } = __cl_props
   const props = { max }
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
   const __cl_attrs = __cl_passed(__cl_props, ["max","value","data-cl-persist"])

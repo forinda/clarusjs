@@ -1,0 +1,6 @@
+{{-- #901: a model reassigned in a function: the server output declares it with let --}}
+<script lang="ts">
+  let value = defModel<string>(() => '')
+  function pick(v: string) { value = v }
+</script>
+<button (click)="pick('a')">{{ value }}</button>
