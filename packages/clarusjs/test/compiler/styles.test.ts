@@ -155,4 +155,9 @@ test('#809 review: a brace in an unquoted url() is not a block: the rules after 
   // An escaped ) doesn't end the url(): the { after it is still inside
   expect(scoped('.card { background-image: url(/img/\\)a{.svg); } p { color: red }'))
     .toBe(`.card${R} { background-image: url(/img/\\)a{.svg); } p${R} { color: red }`)
+  // nor does a name written with escapes (u\72l is url, and so is \55 R\l)
+  expect(scoped('.card { background-image: u\\72l(/img/{.svg); } p { color: red }'))
+    .toBe(`.card${R} { background-image: u\\72l(/img/{.svg); } p${R} { color: red }`)
+  expect(scoped('.card { background-image: \\55 R\\l(/img/{.svg); } p { color: red }'))
+    .toBe(`.card${R} { background-image: \\55 R\\l(/img/{.svg); } p${R} { color: red }`)
 })

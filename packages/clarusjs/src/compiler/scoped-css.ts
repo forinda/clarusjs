@@ -11,9 +11,9 @@ const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
 // A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
 // keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
 export function scopeCss(css: string, id: string, names: Set<string> = new Set()): string {
-  // Comments, strings, unquoted url()s (a { in one isn't a block; an escaped ) doesn't end one) and escapes blanked, same length: offsets stay, and
-  // what's inside them doesn't count
-  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\burl\(\s*(?:[^\s"')\\]|\\[\s\S])(?:[^)\\]|\\[\s\S])*\)|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/gi, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
+  // Comments, strings, unquoted url()s and escapes blanked, same length: offsets stay, and what's inside them doesn't
+  // count. A { in a url() isn't a block; an escaped ) doesn't end one; its name may be written with escapes (u\72l).
+  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|(?<![\w\\-])(?:u|\\0{0,4}[57]5\s?|\\u)(?:r|\\0{0,4}[57]2\s?|\\r)(?:l|\\0{0,4}[46]c\s?|\\l)\(\s*(?:[^\s"')\\]|\\[\s\S])(?:[^)\\]|\\[\s\S])*\)|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/gi, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
   const edits: { at: number; text: string }[] = []
   // The first of `chars` from i, outside () and [], or -1
   const next = (i: number, chars: string) => {
