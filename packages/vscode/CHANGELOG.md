@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A file with many unclosed `{{` in attribute values, or unclosed `@if (` conditions, no longer slows the editor down on every keystroke.
 - `state<Row>(initial)` from a readonly input is no longer a type error.
 - A reactive `{{ }}` in `<title>`, `<textarea>` or `<style>` in an island says what to write instead.
 - `<iframe src="/stores/{{ slug }}">` (a path of your own site, values after it) is no longer flagged as a URL that can't come from data.
