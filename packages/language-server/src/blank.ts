@@ -14,40 +14,40 @@ export const FOLLOWER = /^@(else\s+if(?=[\s(])|else(?=[\s{])|empty(?=[\s{])|then
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** Index after the quote that closes the string starting at `i` (s[i] is the quote), or the end. */
-function skipString(s: string, i: number): number {
+function skipString(s: string, i: number, limit = s.length): number {
   const q = s[i]
-  for (let j = i + 1; j < s.length; j++) {
+  for (let j = i + 1; j < limit; j++) {
     if (s[j] === '\\') j++
     else if (s[j] === q) return j + 1
   }
-  return s.length
+  return limit
 }
 
 /** Index after the bracket closing the one at `i`, strings skipped, or the end. */
-function closeBracket(s: string, i: number): number {
+function closeBracket(s: string, i: number, limit = s.length): number {
   let depth = 0
-  for (let j = i; j < s.length; j++) {
+  for (let j = i; j < limit; j++) {
     const c = s[j]!
-    if (c === '"' || c === "'" || c === '`') { j = skipString(s, j) - 1; continue }
+    if (c === '"' || c === "'" || c === '`') { j = skipString(s, j, limit) - 1; continue }
     if (c === '(' || c === '[' || c === '{') depth++
     else if (c === ')' || c === ']' || c === '}') if (--depth === 0) return j + 1
   }
-  return s.length
+  return limit
 }
 
-/** Index after the `}}` closing the hole at `i` (`{{`), strings and nested braces skipped, or the end. */
-export function closeHole(s: string, i: number): number {
+/** Index after the `}}` closing the hole at `i` (`{{`), strings and nested braces skipped, or `limit` (the end). */
+export function closeHole(s: string, i: number, limit = s.length): number {
   let depth = 0 // braces the expression opened: `{{ {x: {}}.x }}` closes at the last `}}`
-  for (let j = i + 2; j < s.length; j++) {
+  for (let j = i + 2; j < limit; j++) {
     const c = s[j]!
-    if (c === '"' || c === "'" || c === '`') { j = skipString(s, j) - 1; continue }
+    if (c === '"' || c === "'" || c === '`') { j = skipString(s, j, limit) - 1; continue }
     if (c === '{') depth++
     else if (c === '}') {
       if (depth === 0 && s[j + 1] === '}') return j + 2
       if (depth > 0) depth--
     }
   }
-  return s.length
+  return limit
 }
 
 /**
@@ -101,7 +101,7 @@ function tag(s: string, i: number, out: Scan): { end: number; depth: number } {
     const stop = end === -1 ? s.length : end
     // [prop], (event), [(model)]: the value is code. Elsewhere only its {{ }} holes are.
     if (attr.startsWith('[') || attr.startsWith('(')) out.blank.push([j + 1, stop])
-    else for (let k = j + 1; k < stop; k++) if (s[k] === '{' && s[k + 1] === '{') { const e = Math.min(closeHole(s, k), stop); out.blank.push([k, e]); k = e - 1 }
+    else for (let k = j + 1; k < stop; k++) if (s[k] === '{' && s[k + 1] === '{') { const e = closeHole(s, k, stop); out.blank.push([k, e]); k = e - 1 }
     j = stop + 1
   }
   j = Math.min(j + 1, s.length)
@@ -119,9 +119,11 @@ function tag(s: string, i: number, out: Scan): { end: number; depth: number } {
 function blockHead(s: string, i: number, j: number, condition: boolean): { end: number; opened: boolean } {
   if (condition) {
     j = skipSpace(s, j)
-    // An unclosed `(` (being typed) ends with its line, not the file.
-    const close = s[j] === '(' ? closeBracket(s, j) : -1
-    j = close !== -1 && close < s.length ? close : lineEnd(s, i)
+    // An unclosed `(` (being typed) ends with its line, not the file. A condition may span lines, but not a thousand
+    // characters: each unclosed one scanning to the end of the file made a crafted file take seconds per keystroke.
+    const limit = Math.min(s.length, j + 1024)
+    const close = s[j] === '(' ? closeBracket(s, j, limit) : -1
+    j = close !== -1 && close < limit ? close : lineEnd(s, i)
   }
   const k = skipSpace(s, j)
   return s[k] === '{' ? { end: k + 1, opened: true } : { end: j, opened: false }

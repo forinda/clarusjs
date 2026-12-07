@@ -107,6 +107,11 @@ export function untrack<T>(fn: () => T): T {
 // Effects waiting for the current batch to end (null outside a batch).
 let queue: Set<Effect> | null = null
 
+// On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
+// A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
+const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean } }
+
 /**
  * Run `fn`, then the effects its writes affect, once each: they never see some of its writes without the others.
  * @example
@@ -121,13 +126,17 @@ let queue: Set<Effect> | null = null
 export function batch(fn: () => void): void {
   if (queue) return fn()
   queue = new Set()
+  let error: [unknown] | undefined
   try {
     fn()
   } finally {
     const waiting = queue
     queue = null
-    for (const e of waiting) if (e.active) e.run()
+    // Every effect runs even if one throws (a store's other islands keep updating); the first error is rethrown after.
+    // run() skips an effect stopped in the meantime (one disposed earlier in this loop).
+    for (const e of waiting) try { e.run() } catch (x) { error ??= [x] }
   }
+  if (error) throw error[0]
 }
 
 /**
@@ -145,19 +154,22 @@ export function batch(fn: () => void): void {
 export function state<T>(initial: T): Signal<T> {
   let value = initial
   const subs = new Set<Effect>()
-  return {
+  // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
+  // answering one (a component's) is that request's own already, and keeps its identity.
+  const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
+  const s: Signal<T> = {
     initial, // what the server renders for a shared store: never a value another request set
     get() {
       if (current?.active) { subs.add(current); current.deps.add(subs) }
-      return value
+      return scope ? scope.get(s, value) as T : value
     },
     set(v) {
-      if (Object.is(v, value)) return
+      if (scope?.set(s, v) || Object.is(v, value)) return
       value = v
-      if (queue) for (const e of subs) queue.add(e) // in a batch: run once it ends
-      else for (const e of [...subs]) if (e.active) e.run() // an effect disposed earlier in this loop must not run
+      batch(() => { for (const e of subs) queue!.add(e) }) // its effects run once the batch (this one, or the one running) ends
     },
   }
+  return s
 }
 
 /**
@@ -178,22 +190,28 @@ export function state<T>(initial: T): Signal<T> {
  */
 export function effect(fn: () => void | (() => void)): () => void {
   let cleanup: unknown
-  const clean = () => { if (typeof cleanup == 'function') untrack(cleanup as () => void); cleanup = undefined }
+  // The cleanup is cleared before it is called: one that throws runs once, and the effect still runs again.
+  // Unsubscribes, then runs the cleanup (untracked, so the order doesn't matter).
+  const clean = () => {
+    for (const subs of e.deps) subs.delete(e)
+    e.deps.clear()
+    const c = cleanup
+    cleanup = undefined
+    if (typeof c == 'function') untrack(c as () => void)
+  }
   const e: Effect = {
     deps: new Set(),
     active: true,
     run() {
-      if (!e.active) return
-      clean()
-      for (const subs of e.deps) subs.delete(e)
-      e.deps.clear()
-      const prev = current
-      current = e
-      try { cleanup = fn() } finally { current = prev }
+      if (e.active) try { clean() } finally {
+        const prev = current
+        current = e
+        try { cleanup = fn() } finally { current = prev }
+      }
     },
   }
   e.run()
-  const stop = () => { e.active = false; for (const subs of e.deps) subs.delete(e); e.deps.clear(); clean() }
+  const stop = () => { e.active = false; clean() }
   onDispose(stop)
   return stop
 }
@@ -211,6 +229,7 @@ export function effect(fn: () => void | (() => void)): () => void {
  * @see https://clarusjs.com/reference/runtime#derived
  */
 export function derived<T>(fn: () => T): ReadSignal<T> {
+  if (server && g.__clScope) return { get: fn } // on the server: computed when read, from the request's values
   const s = state<T>(undefined as T)
   effect(() => s.set(fn()))
   return { get: s.get }

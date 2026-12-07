@@ -32,7 +32,7 @@ Mark the region with `data-cl-swap`; without one, the whole `<body>` is swapped.
 
 ## Keeping elements
 
-An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are.
+An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are. A kept element crosses sign-in and sign-out too: put who it's for in the key (`data-cl-persist="account-{{ user?.id ?? 'anon' }}"`), or sign out with a full page load.
 
 ```tscl
 <span data-cl-persist="theme"><themeToggle /></span>

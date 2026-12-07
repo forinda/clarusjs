@@ -13,7 +13,7 @@ description: "Sort (by several columns), search, filter, page and count rows, an
 
 ## Usage
 
-`data-table.ts` is a handful of pure functions over plain rows (after [TanStack Table](https://tanstack.com/table)'s sorting, filtering, pagination and faceting, without its table object). Put them behind a [Table](/components/table): the rows are yours, the markup is yours, and they run the same in an island or on the server.
+`data-table.ts` is a handful of pure functions over plain rows (after [TanStack Table](https://tanstack.com/table)'s sorting, filtering, pagination and faceting, without its table object). Put them behind a [Table](/components/table): the rows are yours, the markup is yours, and they run the same in an island or on the server. Rows given to an island are written into the page whole, every column and every page of them, so pick the fields the table shows, and page large tables on the server.
 
 - **`sortRows(rows, sort)`:** a sorted copy by each `{ id, desc }` in turn. Text in natural order (`item 2` before `item 10`), numbers by value, missing values last; rows that tie keep their order.
 - **`nextSort(sort, id, { multi, descFirst })`:** the sort after a header click: ascending, descending, then off. With `multi` (Shift-click) the column is added to the others.

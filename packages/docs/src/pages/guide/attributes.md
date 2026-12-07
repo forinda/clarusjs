@@ -67,6 +67,7 @@ Set one property with `[style.prop]`, or bind `[style]` to an object:
 - `null`, `undefined` and `false` leave a property out.
 - Values are written as they are: no units are added, so `width: 50` is not `50px` (write `'50px'` or `n + 'px'`).
 - Written `style="…"`, `[style]` and the properties merge, in that order.
+- In server-rendered HTML, a property's value stays one value: one containing `;`, `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the [URL check](#safety) refuses is left out, so data can't add other declarations. A bound declaration string (`[style]="'--split: ' + n + '%'"`) keeps its `;` but not the rest. A `data:` URL holds a `;`: put it in a declaration string, not in one property. An island's updates in the browser write values as they are.
 
 ## Spread
 
@@ -94,7 +95,7 @@ On a component tag, `[...]="props"` passes every key as a prop, and props writte
 
 ## Safety
 
-URL attributes such as `href` and `src` only accept relative URLs and `http:`, `https:`, `mailto:` and `tel:` (plus, for image attributes such as `<img src>`, raster `data:` images and object URLs, `blob:`, as for a preview of a picked file); anything else becomes `about:invalid#unsafe`. A bound `style` is escaped but not checked, so don't put untrusted data in it.
+URL attributes such as `href` and `src` only accept relative URLs and `http:`, `https:`, `mailto:` and `tel:` (plus, for image attributes such as `<img src>`, raster `data:` images and object URLs, `blob:`, as for a preview of a picked file); anything else becomes `about:invalid#unsafe`. A bound `style` is escaped, and on the server a value that could reach past its place is left out (see [Style](#style)), but data still chooses what its own properties say, so don't put untrusted data in it.
 
 Some attributes load a whole page, plugin, stylesheet or base URL into yours, so a URL from data there could embed anyone's page or restyle your site. These take static values only, and binding them is a build error naming the place:
 
