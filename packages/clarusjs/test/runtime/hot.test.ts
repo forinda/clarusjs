@@ -26,7 +26,7 @@ const serve = (html: string, ok = true) => vi.stubGlobal('fetch', vi.fn(async ()
 beforeEach(async () => {
   calls = []
   reload = vi.fn()
-  vi.stubGlobal('location', { href: 'http://localhost/', reload })
+  vi.stubGlobal('location', { href: 'http://localhost/', origin: 'http://localhost', reload })
   document.body.innerHTML =
     '<cl-island c="counter" src="/src/counter.tscl?import" p="{&quot;start&quot;:1}"><button>old</button></cl-island>' +
     '<cl-island c="other" src="/src/other.tscl?import"><i>other</i></cl-island>'

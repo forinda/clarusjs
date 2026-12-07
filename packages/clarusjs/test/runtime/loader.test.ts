@@ -38,3 +38,18 @@ test('review: islands no longer in the document are released the next time islan
   store.set(1)
   expect(runs).toEqual(['/b.js:1']) // the removed island no longer reacts; the other one does
 })
+
+test('an island module loads only from this origin or the loader own: never another site or a data: URL', async () => {
+  document.body.innerHTML =
+    '<cl-island c="a" src="https://elsewhere.example/a.js" p="{}"></cl-island>' +
+    '<cl-island c="b" src="//elsewhere.example/b.js" p="{}"></cl-island>' +
+    '<cl-island c="c" src="data:text/javascript,export const attach=()=>{}" p="{}"></cl-island>' +
+    `<cl-island c="d" src="${location.origin}/d.js" p="{}"></cl-island>` +
+    '<cl-island c="e" src="/e.js" p="{}"></cl-island>'
+  const load = vi.fn(async (_src: string) => ({ attach: () => {} }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, load)
+  expect(load.mock.calls.map((c) => c[0])).toEqual([`${location.origin}/d.js`, '/e.js'])
+  expect(error).toHaveBeenCalledTimes(3)
+  error.mockRestore()
+})
