@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { escape } from '../runtime/html.ts'
 
-/** clarusjs's server and Node entries, a file under src/server/, or one named *.server.ts (or .js, .mts, …). */
+/** clarusjs/server or /node, src/server/**, or *.server.ts. */
 export function serverOnly(id: string, root: string): string | undefined {
   const file = id.replace(/\?.*$/, '').replace(/\\/g, '/')
   if (/^clarusjs\/(server|node)(\/|$)/.test(file)) return file
@@ -18,13 +18,13 @@ export function serverOnly(id: string, root: string): string | undefined {
 const real = (path: string) => { try { return realpathSync.native(path) } catch { return path } }
 
 export const serverOnlyMessage = (name: string, importer?: string) =>
-  `clarusjs: ${name} is server-only (src/server/, *.server.ts, clarusjs/server and clarusjs/node are), and code that runs in the browser imports it${importer ? ` (${importer})` : ''}. Use it from load(), an endpoint or <script server>, and pass the browser only what it needs.`
+  `clarusjs: ${name} is server-only, but browser code imports it${importer ? ` (${importer})` : ''}: use it in load(), an endpoint or <script server>`
 
 // ponytail: secrets are found by name (KEY, SECRET, TOKEN, …) and length; one under another name isn't looked for.
 const SECRET = /KEY|SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE|CREDENTIAL|AUTH/i
 const TEXT = /\.(html|js|mjs|json|css|txt|xml|svg|map|webmanifest)$/
 
-/** Each environment variable named like a secret whose value is in a built file: "NAME (path)". */
+/** Secret-named env values found in built files: "NAME (path)". */
 export function secretsIn(dir: string, env: Record<string, string | undefined>, browserPrefixes: string[]): string[] {
   const secrets = Object.entries(env).filter((e): e is [string, string] => !!e[1] && e[1].length >= 8 && SECRET.test(e[0]) && !browserPrefixes.some((p) => e[0].startsWith(p)))
   if (!secrets.length) return []

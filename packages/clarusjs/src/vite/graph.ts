@@ -9,7 +9,7 @@ import { resolvePackage } from './build.ts'
 import type { RouteParts } from './manifest.ts'
 import { resolveAlias, type Alias } from './aliases.ts'
 import { modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
-import { isPageFile, routeFromFile } from '../server/handler.ts'
+import { guardFiles, isPageFile, routeFromFile } from '../server/handler.ts'
 import { iconsFor, real } from './shared.ts'
 
 /** How the plugin finds and reads component files: .tscl, plus the extensions of its page sources. */
@@ -126,12 +126,7 @@ export function pageLayouts(root: string, file: string, files: Files): string[] 
 export function routeParts(root: string, files: Files): RouteParts[] {
   return files.pages(root).map((file) => {
     const rel = relative(root, file).split(sep).join('/')
-    const folders = rel.replace(/^src\/pages\//, '').split('/').slice(0, -1)
-    const guards: string[] = []
-    for (let i = 0; i <= folders.length; i++) {
-      const guard = ['src/pages', ...folders.slice(0, i), '+guard.ts'].join('/')
-      if (existsSync(resolve(root, guard))) guards.push(guard)
-    }
+    const guards = guardFiles(rel).flatMap((names) => names.find((name) => existsSync(resolve(root, name))) ?? [])
     return { route: routeFromFile(`/${rel}`), layouts: pageLayouts(root, file, files).map((l) => l.replace(/^\//, '')), guards }
   })
 }

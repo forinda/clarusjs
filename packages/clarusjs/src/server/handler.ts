@@ -91,6 +91,15 @@ export type LoadContext = { params: Params; request: Request; cookies: Cookies; 
 export type GuardContext = LoadContext
 type GuardModule = { guard?(context: GuardContext): Response | void | undefined | Promise<Response | void | undefined> }
 
+const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
+/** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
+export function guardFiles(file: string): string[][] {
+  const parts = file.replace(/^\/?src\/pages\//, '').split('/')
+  const stem = parts.pop()!.replace(/\.[^.]+$/, '')
+  const folders = stem === 'index' ? parts : [...parts, stem]
+  return folders.map((_, i) => i).concat(folders.length).map((i) => GUARD_EXTENSIONS.map((ext) => ['src/pages', ...folders.slice(0, i), `+guard.${ext}`].join('/')))
+}
+
 /**
  * `handle()` in src/server.ts: runs once per request before any page loads, to resolve the session into `locals`.
  * Returning a Response (such as `redirect('/login')`) answers the request instead.
@@ -235,15 +244,17 @@ export function createHandler(
    * built once (not 'server') can't read cookies or headers in its guards, as in load(). Throws naming the guard.
    */
   async function guarded(file: string, once: boolean, context: LoadContext): Promise<Response | undefined> {
-    const folders = file.replace(/^\/?src\/pages\//, '').split('/').slice(0, -1)
-    for (let i = 0; i <= folders.length; i++) {
-      const key = `/src/pages/${[...folders.slice(0, i), '+guard.ts'].join('/')}`
-      if (!guards[key]) continue
+    const route = routeFromFile(`/${file.replace(/^\//, '')}`)
+    for (const names of guardFiles(file)) {
+      const key = names.map((name) => `/${name}`).find((name) => guards[name])
+      if (!key) continue
+      if (once) throw new Error(`${key.slice(1)}: a guard runs per request on 'server' routes only; ${route} is built once (a public file): make it 'server'`)
       try {
         const mod = await guards[key]!()
-        const route = routeFromFile(`/${file.replace(/^\//, '')}`)
-        const answer = await mod.guard?.({ ...context, ...(once ? builtOnce(route, context.request) : {}), url: context.url })
+        if (typeof mod.guard !== 'function') throw new Error('it exports no function named guard')
+        const answer: unknown = await mod.guard({ ...context, url: context.url })
         if (answer instanceof Response) return answer
+        if (answer !== undefined) throw new Error(`it returned ${JSON.stringify(answer) ?? typeof answer}: return a Response to answer, or nothing to go on`)
       } catch (err) {
         throw new Error(`${key.slice(1)}: guard() failed: ${(err as Error)?.message ?? err}`, { cause: err })
       }
@@ -294,7 +305,7 @@ export function createHandler(
     routes: routes.map((r) => r.path).sort(),
     /** Vite's base: a server in front strips it from request paths before calling fetch() (routes are base-free). */
     base: options.base ?? '/',
-    /** site.url, if set: a Node server takes request URLs' origin from it, not from the Host header. */
+    /** site.url: request URLs' origin on Node. */
     site: options.site?.url,
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...endpointRoutes.map((r) => r.path)].sort(),
@@ -451,6 +462,14 @@ export function createHandler(
       const componentFiles = options.componentLoaders?.[found.route.path] ?? []
       if (mode === 'client' && componentFiles.length) {
         return fail(`${found.route.file}: component loaders don't run in client routes yet (${componentFiles.map((f) => f.replace(/^\//, '')).join(', ')}); make the route 'static' or 'server'`)
+      }
+      // A guard over a route built once would never run in production: an error.
+      if (mode !== 'server') {
+        try {
+          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
+        } catch (err) {
+          return fail((err as Error).message, err)
+        }
       }
       if (mode === 'client' && !wantsData) {
         // In matching order (static before dynamic, as on the server): the router takes the first match.

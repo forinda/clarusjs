@@ -31,11 +31,7 @@ export type ServeOptions = {
   port?: number
   /** Default: $HOST, else 0.0.0.0 (every interface, as a container needs). */
   host?: string
-  /**
-   * The site's public address (https://example.com), the origin of every request URL a server route or page sees.
-   * Default: $ORIGIN, else the build's site.url, else the request's Host header (which the client chooses: set one of
-   * these when a route builds URLs from request.url).
-   */
+  /** The site's public address, request URLs' origin. Default: $ORIGIN, else site.url, else the Host header (client-chosen). */
   origin?: string
 }
 
