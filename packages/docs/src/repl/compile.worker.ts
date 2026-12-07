@@ -14,8 +14,9 @@ addEventListener('message', (event: MessageEvent<CompileRequest>) => {
   const { id, source } = event.data
   let reply: CompileReply
   try {
-    const server = compile(source, { file: 'App.tscl', target: 'server', clientUrl: '/app.js' }).code
-    const c = compile(source, { file: 'App.tscl', target: 'client' })
+    // The playground's App is the page (pages may have several top-level elements)
+    const server = compile(source, { file: 'src/pages/App.tscl', target: 'server', clientUrl: '/app.js' }).code
+    const c = compile(source, { file: 'src/pages/App.tscl', target: 'client' })
     const client = c.stateful ? c.code : null
     reply = { id, server, client, preparedServer: prepare(server), preparedClient: client && prepare(client), css: c.css ?? '' }
   } catch (err) {
