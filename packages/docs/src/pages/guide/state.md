@@ -44,7 +44,7 @@ An island's inputs are read-only: a parent's object isn't the child's to change.
 ```tscl
 <script lang="ts">
   type Row = { name: string; tags: string[] }
-  const { initial } = props<{ initial: Row }>()
+  const { initial } = defProps<{ initial: Row }>()
   let row = state<Row>(initial)   // writable; state(initial) alone stays read-only
 </script>
 

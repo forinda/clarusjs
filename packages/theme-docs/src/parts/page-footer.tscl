@@ -5,7 +5,7 @@
 <script lang="ts">
   import { editHref, updatedOf, pager } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
-  const props = props<{
+  const props = defProps<{
     config: ThemeConfig
     path?: string
     /** The page's own route, when it differs from its sidebar entry (see the layout's source input). */

@@ -4,7 +4,7 @@
   and cards; for a list whose order matters across rows, use a grid.
 --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The least width of a column (a CSS length); as many columns as fit are used. */
     width?: string
   }>(() => ({ width: '14rem' }))

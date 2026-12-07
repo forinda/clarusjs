@@ -1,7 +1,7 @@
 {{-- Tab (#465): one tab inside <tab-list>; [value] names the <tab-panel> it shows. Selected state comes from <tabs>. --}}
 @context tabs: { id: string; value: string }
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its value: names the <tab-panel> it shows and is what <tabs>' value becomes when it's selected. */
     value: string
   }>()

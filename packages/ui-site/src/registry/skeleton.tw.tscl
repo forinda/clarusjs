@@ -1,7 +1,7 @@
 {{-- Skeleton, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as skeleton.tscl.
      Copy it into src/components/ui/ as skeleton.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its width (a CSS length). */
     width?: string
     /** Its height (a CSS length). */

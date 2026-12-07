@@ -1,7 +1,7 @@
 {{-- Masonry, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as masonry.tscl.
      Copy it into src/components/ui/ as masonry.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The least width of a column (a CSS length); as many columns as fit are used. */
     width?: string
   }>(() => ({ width: '14rem' }))

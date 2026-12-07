@@ -1,7 +1,7 @@
 {{-- Menu item (#465): one choice in a <menu-list>; its value goes to the menu's (select). data-menu names its menu. --}}
 @context menu: { id: string }
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** What the menu's (select) event sends when it's chosen. */
     value: string
     /** Can't be chosen. */

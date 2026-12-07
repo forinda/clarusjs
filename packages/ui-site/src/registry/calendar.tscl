@@ -9,7 +9,7 @@
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
   import { addDays, addMonths, clamp, inRange, monthGrid, parseIso, today, weekStart } from './calendar-dates.ts'
-  const props = props<{
+  const props = defProps<{
     /** Prefixes its days' ids: unique on the page. */
     id?: string
     /** Names the calendar for screen readers, with the month shown. */
@@ -26,10 +26,10 @@
     firstDay?: number
   }>(() => ({ id: 'calendar', label: 'Calendar', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
   /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
   /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
-  let end = model<string>(() => '')
-  const emit = events<{ select: string }>()
+  let end = defModel<string>(() => '')
+  const emit = defEvents<{ select: string }>()
   // The day the keyboard is on; its month is the one shown. Today is known in the browser only (a static page's
   // "today" would be the day it was built), so it's set once the calendar is live.
   // min and max may be 'today': the visitor's day, worked out in the browser (a static page's build day goes stale).

@@ -9,7 +9,7 @@
   import { browser } from 'clarusjs/runtime'
   import { withBase } from 'clarusjs/navigation'
   import type { LessonLayout } from './nav.ts'
-  const props = props<{
+  const props = defProps<{
     lesson?: string
     prev?: string
     next?: string

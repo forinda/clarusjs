@@ -1,6 +1,6 @@
 {{-- Avatar: a round picture of someone, or their initials when there's no picture. alt names them either way. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Attributes (class, style, data-*) for its image and fallback */
     parts?: { image?: Record<string, string | boolean>; fallback?: Record<string, string | boolean> }
     /** The picture's URL; without it the fallback shows. */

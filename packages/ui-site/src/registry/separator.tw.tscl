@@ -1,7 +1,7 @@
 {{-- Separator, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as separator.tscl.
      Copy it into src/components/ui/ as separator.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Whether the line runs across (horizontal) or down (vertical). */
     orientation?: 'horizontal' | 'vertical'
     /** Hides it from assistive technology when it only decorates. */

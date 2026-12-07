@@ -1,7 +1,7 @@
 {{-- Label, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as label.tscl.
      Copy it into src/components/ui/ as label.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The id of the field this labels (its for); leave empty to wrap the field inside it. */
     control?: string
   }>(() => ({ control: '' }))

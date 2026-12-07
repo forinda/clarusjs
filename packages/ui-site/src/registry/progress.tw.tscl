@@ -1,7 +1,7 @@
 {{-- Progress, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as progress.tscl.
      Copy it into src/components/ui/ as progress.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** How much is done, from 0 to max; null shows it as indeterminate (amount unknown). */
     value?: number | null
     /** The value that means done. */

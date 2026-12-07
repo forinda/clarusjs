@@ -1,7 +1,7 @@
 {{-- A page only signed-in visitors see: ./+guard.ts protects the whole folder (the Auth guide's demo signs you in). --}}
 @import docsLayout from '~/layouts/docs.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     name: string
   }>()
 </script>

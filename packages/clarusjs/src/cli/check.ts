@@ -104,7 +104,7 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   const fixed: string[] = []
   // Children of islands render in the browser too: the build compiles them as render modules (?render), which can't
   // hold a <script server>. They are what an island reaches, the island itself aside. An island as the compiler decides
-  // it (isIsland): a script that only declares (imports, types, props()) is not one, and ships nothing (#767).
+  // it (isIsland): a script that only declares (imports, types, defProps()) is not one, and ships nothing (#767).
   const readRaw = (p: string) => readFileSync(p, 'utf8')
   const islands = pageFiles.filter((p) => {
     if (!p.endsWith('.tscl')) return false

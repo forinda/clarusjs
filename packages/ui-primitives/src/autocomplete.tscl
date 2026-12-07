@@ -11,7 +11,7 @@
 --}}
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
-  const { id, label, name = '', placeholder = '', suggestions = [], inline = false } = props<{
+  const { id, label, name = '', placeholder = '', suggestions = [], inline = false } = defProps<{
     /** Its id, unique on the page: its input and list ids are made from it. */
     id: string
     /** The field's label. */
@@ -26,7 +26,7 @@
     inline?: boolean
   }>()
   /** The text in the field. */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
   const initial = value
 
   let query = state('') // what was typed, before any inline completion

@@ -1,7 +1,7 @@
 {{-- Textarea: a native <textarea>. Every <textarea> attribute you pass (name, placeholder, required, disabled…),
      and id, class, style, aria-* and data-*, land on it. value is its text. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** How many text lines tall it is. */
     rows?: number
     /** Its text. */

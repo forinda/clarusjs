@@ -1,6 +1,6 @@
 {{-- Meter: a native <meter> for a value in a known range (storage used, a score); low, high and optimum colour it. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The current amount, between min and max. */
     value: number
     /** The smallest value on the scale. */

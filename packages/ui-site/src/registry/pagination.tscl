@@ -2,7 +2,7 @@
      neighbours of the current page, with ellipses between. Plain links: no JavaScript. Two on one page need
      different labels. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The current page, starting at 1. */
     page: number
     /** How many pages there are in all. */

@@ -1,11 +1,11 @@
 {{-- Navigation menu panel (#683): a popover under the whole <nav-menu> bar (anchored to it, as wide as it), opened by its trigger. --}}
 <script lang="ts">
   import { navMenuKey } from './nav-menu-key.ts'
-  const { id } = props<{
+  const { id } = defProps<{
     /** Its trigger's target. */
     id: string
   }>()
-  const menu = context(navMenuKey)
+  const menu = defContext(navMenuKey)
 </script>
 
 <div [id]="id" popover="auto" data-part="nav-panel" [style]="'position-anchor: --' + menu.id + '; position-area: bottom span-all; width: anchor-size(width)'"><slot /></div>

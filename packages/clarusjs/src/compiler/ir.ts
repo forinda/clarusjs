@@ -44,7 +44,7 @@ export type ComponentIR = {
   file: string
   name: string // basename without .tscl
   inputs: InputDecl[]
-  /** props<T>() in the script: the object it's read through (props.name) and its keys. */
+  /** defProps<T>() in the script: the object it's read through (props.name) and its keys. */
   props?: { name: string; keys: string[] }
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
@@ -81,7 +81,7 @@ const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input'
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
 /**
- * An island: a script with code (more than imports, and the types and props()/context() declarations that are spaces
+ * An island: a script with code (more than imports, and the types and defProps()/defContext() declarations that are spaces
  * by now), events it sends, browser work in its template, or a @model input (which it writes, even from a handler alone).
  */
 export function isIsland(parsed: ParsedFile, file: string, source: string): boolean {
@@ -143,7 +143,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const provides = (parsed.script ? providesIn(split, file, source, parsed.script.start) : false) || serverProvides
   // A hole is reactive if it reads anything the script declares: a signal directly, or a function/value that may read one.
   // text()'s effect tracks the real dependencies, so over-marking only costs a pair of comment markers.
-  // props<T>()'s object too: its statement is spaces in the script, and reading it reads inputs
+  // defProps<T>()'s object too: its statement is spaces in the script, and reading it reads inputs
   const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : [])]) : new Set<string>()
   // An island's inputs are read-only signals its parent updates in place: what reads them is reactive, and writing
   // to one is an error (to change a value locally, copy it into state()).

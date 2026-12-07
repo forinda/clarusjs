@@ -54,7 +54,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
   if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props }\n`
   out += inputsLine(ir)
-  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.join(', ')} }\n` // props<T>(): read as props.name
+  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.join(', ')} }\n` // defProps<T>(): read as props.name
   out += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""\n`
   // What the parent passed as attributes (#463), for the root element.
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.

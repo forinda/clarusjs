@@ -1,7 +1,7 @@
 {{-- Input group: a field with text or icons before (start) and after (end) it, as one box. variant as Input's:
      outline (the default), filled, borderless or underlined; it turns red when its input is aria-invalid. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its look: outline, filled, borderless or underlined. */
     variant?: 'outline' | 'filled' | 'borderless' | 'underlined'
   }>(() => ({ variant: 'outline' }))

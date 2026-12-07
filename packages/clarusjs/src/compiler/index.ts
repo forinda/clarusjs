@@ -5,6 +5,7 @@ import { emitServer } from './emit-server.ts'
 import { isIsland, lower, SPREAD_REFUSED } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS } from './element-attrs.ts'
+import { deprecatedFactory } from './factories.ts'
 import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
 
 export { ClarusError } from './errors.ts'
@@ -94,6 +95,8 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   // paragraph of every Markdown page otherwise.
   markRoots(parsed.nodes, `cl-c-${id}`, new Set(parsed.imports.map((imp) => imp.name)), parsed.styles.some((st) => st.mode === 'scoped'))
   let css = ''
+  // ponytail: #944, for one minor after the factories were renamed; an error after it (Breaking), then drop the old names.
+  for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
   for (const s of parsed.styles) {
     if (s.mode === 'plain') {
       // ponytail: for one minor version after <style> stopped being scoped by default; drop the warning after it.
@@ -237,7 +240,7 @@ function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
   // @if … @else, one element per branch: each is the root (not in an island: its browser render lacks them).
   if (top.type === 'if') {
     const roots = top.branches.map((b) => meaningfulOf(b.children))
-    // An island, not any script: a script that only declares (props(), imports, types) ships nothing (#720).
+    // An island, not any script: a script that only declares (defProps(), imports, types) ships nothing (#720).
     if (island || top.branches.at(-1)!.cond !== null || roots.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
     for (const [r] of roots) fallOnto(parsed, r as El, island)
     return

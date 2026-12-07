@@ -1,6 +1,6 @@
 {{-- Progress: a native <progress>. Without a value it is indeterminate (still working, amount unknown). --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** How much is done, from 0 to max; null shows it as indeterminate (amount unknown). */
     value?: number | null
     /** The value that means done. */

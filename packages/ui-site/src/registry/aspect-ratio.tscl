@@ -1,6 +1,6 @@
 {{-- Aspect ratio: a box that keeps its shape (ratio, '16/9' by default) as its width changes. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Width over height, as '16/9' or '1/1'. */
     ratio?: string
   }>(() => ({ ratio: '16/9' }))

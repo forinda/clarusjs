@@ -2,7 +2,7 @@
      Copy it into src/components/ui/ as resizable.tscl. --}}
 
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its id, unique on the page: the first panel's id is made from it. */
     id: string
     /** Names the drag handle for screen readers. */
@@ -17,7 +17,7 @@
     step?: number
   }>(() => ({ label: 'Resize', orientation: 'horizontal', min: 10, max: 90, step: 5 }))
   /** The first panel's share, in percent, bound two ways with [(size)]. */
-  let size = model<number>(() => 50)
+  let size = defModel<number>(() => 50)
 
   let dragging = state(false)
   const fit = (n) => Math.round(Math.min(props.max, Math.max(props.min, n)))

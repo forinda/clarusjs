@@ -3,7 +3,7 @@
 @import './switch.tw.css'
 @import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** The switch's label. */
     label: string
     /** Sends the state with a form, under this name. */
@@ -12,7 +12,7 @@
     disabled?: boolean
   }>(() => ({ name: '', disabled: false }))
   /** Whether it is on, bound two ways with [(checked)]. */
-  let checked = model<boolean>(() => false)
+  let checked = defModel<boolean>(() => false)
 </script>
 
 <uiSwitch [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />

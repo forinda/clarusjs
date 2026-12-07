@@ -1,7 +1,7 @@
 {{-- Alert: a message box with a title. [live]="true" makes it role="alert", for a message that appears after the page loads.
      parts takes attributes (class, style, data-*) for its title and description. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Its look: default, destructive, success or warning. */
     variant?: 'default' | 'destructive' | 'success' | 'warning'
     /** Makes it role="alert", for a message that appears after the page loads. */

@@ -5,7 +5,7 @@
 --}}
 <script lang="ts">
   /** Whether it's on, bound two ways with [(pressed)]. */
-  let pressed = model<boolean>(() => false)
+  let pressed = defModel<boolean>(() => false)
 </script>
 
 <button type="button" [aria-pressed]="String(pressed)" [data-state]="pressed ? 'on' : 'off'" data-part="toggle" (click)="pressed = !pressed">

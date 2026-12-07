@@ -34,11 +34,11 @@ test('a reactive island reads destructured names that follow new props', async (
 
 test('mistakes are located errors: a renamed or rest element, a default for a required prop, two defaults for one', () => {
   const at = (script: string) => { try { compile(`<script lang="ts">\n${script}\n</script>\n<p></p>`, { file: 'a.tscl', target: 'client' }); return 'compiled' } catch (e) { return (e as Error).message } }
-  expect(at('  const { label: text } = props<{ label: string }>()')).toMatch(/a\.tscl:2:\d+ props\(\): .*renam/)
-  expect(at('  const { a, ...rest } = props<{ a: string; b?: number }>()')).toMatch(/a\.tscl:2:\d+ props\(\): .*\.\.\.rest/)
-  expect(at("  const { label = 'x' } = props<{ label: string }>()")).toMatch(/props\(\): "label" is required/)
-  expect(at('  const { n = 1 } = props<{ n?: number }>(() => ({ n: 2 }))')).toMatch(/props\(\): "n" has a default twice/)
-  expect(at('  const { nope } = props<{ a?: string }>()')).toMatch(/props\(\): "nope" isn't a prop/)
+  expect(at('  const { label: text } = props<{ label: string }>()')).toMatch(/a\.tscl:2:\d+ defProps\(\): .*renam/)
+  expect(at('  const { a, ...rest } = props<{ a: string; b?: number }>()')).toMatch(/a\.tscl:2:\d+ defProps\(\): .*\.\.\.rest/)
+  expect(at("  const { label = 'x' } = props<{ label: string }>()")).toMatch(/defProps\(\): "label" is required/)
+  expect(at('  const { n = 1 } = props<{ n?: number }>(() => ({ n: 2 }))')).toMatch(/defProps\(\): "n" has a default twice/)
+  expect(at('  const { nope } = props<{ a?: string }>()')).toMatch(/defProps\(\): "nope" isn't a prop/)
 })
 
 test('a pattern default may read an earlier name in the pattern, whatever order the type declares them in', async () => {

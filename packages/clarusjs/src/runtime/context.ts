@@ -2,7 +2,7 @@
 
 /**
  * A context's name, with its value's type (type checking only). Provide with it, `provide(tabs, { value })`, and read
- * with it, `const tabs = context(tabsKey)`; a value of another shape is a type error on either side.
+ * with it, `const tabs = defContext(tabsKey)`; a value of another shape is a type error on either side.
  * @see https://clarusjs.com/guide/context
  */
 export interface ContextKey<T> {

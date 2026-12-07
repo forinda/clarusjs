@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { addDays, parseIso, today } from './calendar-dates.ts'
-  const props = props<{
+  const props = defProps<{
     /** Its id, unique on the page: its parts' ids are made from it. */
     id: string
     /** The field's label, shown on its button. */
@@ -29,7 +29,7 @@
     firstDay?: number
   }>(() => ({ name: 'appointment', placeholder: 'Pick a date and time', min: '', max: '', from: '09:00', to: '17:00', interval: 30, locale: 'en-US', firstDay: 0 }))
   /** The chosen day and time ('YYYY-MM-DDTHH:MM'), bound two ways with [(value)]. */
-  let value = model<string>(() => '')
+  let value = defModel<string>(() => '')
   let day = state(value.slice(0, 10))
   let time = state(value.slice(11, 16))
   const SHORTCUTS = [

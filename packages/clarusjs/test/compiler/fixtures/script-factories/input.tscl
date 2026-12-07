@@ -1,10 +1,10 @@
 {{-- A child island that tells its parent something happened: its rate event, sent with emit() from its buttons. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** How many stars. */
     max?: number
   }>(() => ({ max: 5 }))
-  const emit = events<{ rate: number }>()
+  const emit = defEvents<{ rate: number }>()
   /** The star under the pointer; 0 for none. */
   let hovered = state(0)
   /** What a screen reader says for the star. */

@@ -7,7 +7,7 @@
   Headless: data-part="tool".
 --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** What it runs: bold, italic, code, link, codeBlock, undo, redo, or one an extension adds. */
     command: string
     /** Names the button for screen readers (its content is often an icon). */

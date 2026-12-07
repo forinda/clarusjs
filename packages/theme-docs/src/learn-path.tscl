@@ -10,7 +10,7 @@
   import type { Heading } from './nav.ts'
   import { browser } from 'clarusjs/runtime'
   interface Lesson { title: string; href: string; xp?: number; minutes?: number }
-  const props = props<{
+  const props = defProps<{
     lessons: Lesson[]
     path: string
     eyebrow?: string

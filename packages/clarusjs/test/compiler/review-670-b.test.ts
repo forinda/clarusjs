@@ -39,7 +39,7 @@ test('a callback passed to a parameter JSDoc types keeps its contextual type (no
 })
 
 test('context() takes an imported key (or a member of one): a key declared in the script is a located error', () => {
-  expect(error("<script lang=\"ts\">\n  const localKey = { name: 'x', public: true }\n  const v = context(localKey)\n</script>\n<p></p>")).toMatch(/a\.tscl:3:\d+ context\(localKey\).*imported/)
+  expect(error("<script lang=\"ts\">\n  const localKey = { name: 'x', public: true }\n  const v = context(localKey)\n</script>\n<p></p>")).toMatch(/a\.tscl:3:\d+ defContext\(localKey\).*imported/)
   expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const v = context(keys.themeKey)\n</script>\n<p></p>")).toBe('compiled')
 })
 
@@ -52,7 +52,7 @@ test('export { type A } and import { type A, b }: type specifiers go with their 
 })
 
 test('review (#670): context(keys[which]) with a computed key is a located error; a literal member is fine', () => {
-  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const which = 'themeKey'\n  const theme = context(keys[which], () => 'light')\n</script>\n<p></p>")).toMatch(/a\.tscl:4:\d+ context\(keys\[which\]\).*imported/)
+  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const which = 'themeKey'\n  const theme = context(keys[which], () => 'light')\n</script>\n<p></p>")).toMatch(/a\.tscl:4:\d+ defContext\(keys\[which\]\).*imported/)
   expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const theme = context(keys['themeKey'], () => 'light')\n</script>\n<p></p>")).toBe('compiled')
 })
 

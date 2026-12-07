@@ -12,14 +12,14 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
    * @property {number} [max] - How many stars.
    */
                       
-                                         
+                                            
      
                                                
                    
      
-                            
+                               
                                  
-                       
+                          
   /** What a screen reader says for the star. */
   const label = (n) => (n === 1 ? '1 star' : `${n} stars`)
 

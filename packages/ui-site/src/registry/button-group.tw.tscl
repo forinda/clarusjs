@@ -1,7 +1,7 @@
 {{-- Button group, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as button-group.tscl.
      Copy it into src/components/ui/ as button-group.tscl. --}}
 <script lang="ts">
-  const props = props<{
+  const props = defProps<{
     /** Names the group for screen readers. */
     label: string
   }>()
