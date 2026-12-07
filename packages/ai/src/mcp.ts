@@ -25,6 +25,28 @@ class Refused extends Error {}
 const reply = (text: string, isError = false): Result => ({ content: [{ type: 'text', text }], ...(isError ? { isError } : {}) })
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
 
+/**
+ * Whether `path` (relative to `base`, with /) is one of `base`'s workspace packages: a pattern of pnpm-workspace.yaml's
+ * `packages:` or package.json's `workspaces` matches it, and no `!` pattern does.
+ * ponytail: `*` and `**` only (no braces or character classes), which is what workspace globs use in practice.
+ */
+function inWorkspace(base: string, path: string): boolean {
+  const patterns: string[] = []
+  try {
+    let list = false
+    for (const line of readFileSync(resolve(base, 'pnpm-workspace.yaml'), 'utf8').split('\n')) {
+      if (/^\S/.test(line)) list = /^packages:\s*$/.test(line)
+      else if (list) { const m = /^\s*-\s*['"]?([^'"#]+?)['"]?\s*(#.*)?$/.exec(line); if (m) patterns.push(m[1]!) }
+    }
+  } catch {}
+  try {
+    const ws = (JSON.parse(readFileSync(resolve(base, 'package.json'), 'utf8')) as { workspaces?: string[] | { packages?: string[] } }).workspaces
+    patterns.push(...(Array.isArray(ws) ? ws : ws?.packages ?? []))
+  } catch {}
+  const matches = (glob: string) => new RegExp(`^${glob.replace(/^\.\//, '').replace(/\/$/, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\0/g, '.*')}$`).test(path)
+  return patterns.some((p) => !p.startsWith('!') && matches(p)) && !patterns.some((p) => p.startsWith('!') && matches(p.slice(1)))
+}
+
 /** Whether `dir`'s package.json lists clarusjs as a dependency. */
 function usesClarus(dir: string): boolean {
   try {
@@ -49,7 +71,10 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
     if (rel.startsWith('..') || isAbsolute(rel)) throw new Refused(`root ${String(args.root)} is outside the server's folder (${base})`)
     // check and explain load the root's vite.config and run its TypeScript: below the server's folder, only a project
     // that uses clarusjs (its package.json says so), and nothing under node_modules (a dependency, not a project).
-    if (rel && (rel.split(sep).includes('node_modules') || !usesClarus(root))) throw new Refused(`root ${String(args.root)} is not a clarusjs project (no package.json listing clarusjs, or under node_modules): pass the folder of a project that uses it`)
+    // The folder's own package.json alone can't vouch for it (a downloaded example ships one): it must also be one of the
+    // server folder's workspace packages. node_modules in any case (case-insensitive file systems).
+    const path = rel.split(sep).join('/')
+    if (rel && (rel.split(sep).some((p) => p.toLowerCase() === 'node_modules') || !inWorkspace(base, path) || !usesClarus(root))) throw new Refused(`root ${String(args.root)} is not a clarusjs project of this workspace (a package of pnpm-workspace.yaml or package.json workspaces, whose package.json lists clarusjs, not under node_modules)`)
     return root
   }
   const cacheDir = options.cacheDir ?? resolve(homedir(), '.cache', 'clarusjs')
@@ -58,8 +83,8 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
   const tools: Tool[] = [
     {
       name: 'check',
-      description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them. Run it after editing. It loads the project\'s vite.config and TypeScript, so it runs only on the server\'s folder or a clarusjs project inside it.',
-      inputSchema: { type: 'object', properties: { root: { type: 'string', description: "A clarusjs project's folder (its package.json lists clarusjs) inside the server's folder, not under node_modules (default: the server's folder)" } } },
+      description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them. Run it after editing. It loads the project\'s vite.config and TypeScript, so it runs only on the server\'s folder or one of its workspace packages that uses clarusjs.',
+      inputSchema: { type: 'object', properties: { root: { type: 'string', description: "The server's folder (the default) or one of its workspace packages whose package.json lists clarusjs" } } },
       run(args) {
         const run = runClarus(['check', rootOf(args), '--json'], options.cwd)
         let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string }[]
