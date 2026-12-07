@@ -8,13 +8,17 @@ import { blocks, marked } from '../../src/runtime/dom.ts'
 import { importCode } from '../helpers.ts'
 
 let frames: (() => void)[] = []
-let running: Map<Element, { finished: Promise<void>; finish(): void }[]>
+let running: Map<Element, { finished: Promise<void>; finish(): void; effect: { target: Element } }[]>
+// Calls to the page's getAnimations() and to an element's (#912: one per element is quadratic in Chromium).
+let calls: { document: number; element: number }
 beforeEach(() => {
   frames = []
   running = new Map()
+  calls = { document: 0, element: 0 }
   vi.stubGlobal('requestAnimationFrame', (fn: () => void) => frames.push(fn))
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  ;(Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations = function (this: Element) { return running.get(this) ?? [] }
+  ;(Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations = function (this: Element) { calls.element++; return running.get(this) ?? [] }
+  ;(document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => { calls.document++; return [...running.values()].flat().filter((a) => a.effect.target.isConnected) }
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
@@ -31,7 +35,7 @@ async function frame(n = 2) {
 /** An animation on `el` the test finishes. */
 function animate(el: Element) {
   let finish!: () => void
-  const a = { finished: new Promise<void>((done) => (finish = done)), finish: () => finish() }
+  const a = { finished: new Promise<void>((done) => (finish = done)), finish: () => finish(), effect: { target: el } }
   running.set(el, [...(running.get(el) ?? []), a])
   return a
 }
@@ -469,5 +473,36 @@ test('a finished transition leaves no timer behind, and the loader is asked once
     expect(asked.length - before).toBe(2) // B's insert, then one clean-up for both leaving elements
   } finally {
     delete (globalThis as Record<string, unknown>).__clAttach
+  }
+})
+
+test('#912: a list update reads the running animations once for all its rows, not once per row', async () => {
+  const restore = stubLayout()
+  try {
+    const island = await mount(`<script>
+  let xs = state(Array.from({ length: 20 }, (_, i) => i))
+</script>
+<div>
+  <button type="button" class="rev" (click)="xs = [...xs].reverse()">Reverse</button>
+  <button type="button" class="clear" (click)="xs = []">Clear</button>
+  <ul>@transition ('list') { @for (x of xs; track x) { <li>{{ x }}</li> } }</ul>
+</div>`)
+    const rows = [...island.querySelectorAll('li')]
+    animate(rows[0]!) // row 0 still animates after the frame
+    press(island, 'rev')
+    await frame()
+    await settle()
+    expect(calls).toEqual({ document: 1, element: 0 })
+    expect(rows.some((li) => li.classList.contains('list-move'))).toBe(true) // row 0's animation still runs
+    running.get(rows[0]!)![0]!.finish()
+    await settle()
+    expect(rows.some((li) => li.classList.contains('list-move'))).toBe(false)
+    press(island, 'clear')
+    await frame()
+    await settle()
+    expect(calls).toEqual({ document: 2, element: 0 })
+    expect(island.querySelectorAll('li')).toHaveLength(0)
+  } finally {
+    restore()
   }
 })
