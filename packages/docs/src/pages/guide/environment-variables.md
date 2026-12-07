@@ -22,7 +22,7 @@ Server code reads `process.env`. That covers `<script server>`, `load()`, endpoi
 <h1>Hello, {{ me.name }}</h1>
 ```
 
-When a value is read depends on the route. A prerendered page reads it once, at `vite build`, and its value is baked into the HTML. A server route reads it on every request, from the host's environment. Either way, a secret read on the server never reaches the browser unless you render it.
+When a value is read depends on the route. A prerendered page reads it once, at `vite build`, and its value is baked into the HTML. A server route reads it on every request, from the host's environment. Either way, a secret read on the server reaches the browser only if you render it, or pass it to an island (see [below](#in-the-browser)).
 
 ## In the browser
 
@@ -36,6 +36,11 @@ A component's `<script>` runs in the browser, and so does `<script inline>`. The
 ```
 
 `clarusjs check` reports reading `process.env`, or an unprefixed `import.meta.env` variable, in a browser script. The rule is [`server-env-in-browser`](/guide/lint#rules), an error by default, because the value would be `undefined` there.
+
+A value read on the server and handed to an island still reaches the browser: an island's props and state are written into the page. So is a module an island imports, with everything in it. Two build checks catch the common cases:
+
+- **Server-only modules.** A file under `src/server/`, one named `*.server.ts`, and `clarusjs/server` and `clarusjs/node` can't be imported by code that runs in the browser. The build (and the dev server, as an error overlay) names the module and what imports it. Use them from `load()`, an endpoint or `<script server>`, and pass the island only what it needs.
+- **Secrets in the built site.** `vite build` fails when the value of a variable named like a secret (its name holds `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE`, `CREDENTIAL` or `AUTH`, and it doesn't start with `VITE_`) appears in any file under `dist/client`, naming the variable and the file.
 
 ## .env files
 
