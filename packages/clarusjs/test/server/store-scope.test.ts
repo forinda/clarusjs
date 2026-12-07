@@ -94,3 +94,13 @@ test('a value holding a class instance still gets its Map, Set and plain parts c
   expect(await (await mixedSite.fetch(new Request('https://x.test/eve'))).text()).toContain('<b>eve true</b>')
   expect(await (await mixedSite.fetch(new Request('https://x.test/bob'))).text()).toContain('<b> true</b>')
 })
+
+// Review: an own __proto__ key (JSON.parse makes one) is copied as a key, not as the copy's prototype.
+const parsed = state(JSON.parse('{"__proto__": {"admin": true}, "name": "x"}'))
+const parsedSite = createHandler({
+  '/src/pages/[who].tscl': async () => ({ render: () => { const v = parsed.get(); return `<b>${v.admin} ${Object.getPrototypeOf(v) === Object.prototype} ${Object.hasOwn(v, '__proto__')}</b>` } }),
+}, { modes: { '/[who]': 'server' } })
+
+test('an own __proto__ key stays a key in the request\'s copy', async () => {
+  expect(await (await parsedSite.fetch(new Request('https://x.test/eve'))).text()).toContain('<b>undefined true true</b>')
+})

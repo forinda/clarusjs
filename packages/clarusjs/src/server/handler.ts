@@ -48,7 +48,8 @@ const copy = (v: unknown, seen = new Map<object, unknown>()): unknown => {
   if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return freeze(v)
   const out: Record<string, unknown> = Array.isArray(v) ? [] as never : Object.create(proto)
   seen.set(v, out)
-  for (const k of Object.keys(v)) out[k] = copy((v as Record<string, unknown>)[k], seen)
+  // Defined, not assigned: an own __proto__ key (JSON.parse makes one) stays a key, not the copy's prototype.
+  for (const k of Object.keys(v)) Object.defineProperty(out, k, { value: copy((v as Record<string, unknown>)[k], seen), enumerable: true, writable: true, configurable: true })
   return out
 }
 const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
