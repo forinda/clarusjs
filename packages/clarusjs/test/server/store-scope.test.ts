@@ -77,3 +77,20 @@ test('nested parts of a frozen value, and a Map or Set store, changed in place s
   const bob = await (await change.fetch(new Request('https://x.test/bob'))).text()
   expect(bob).not.toMatch(/eve/)
 })
+
+// Review: a value holding a class instance beside a Map: the Map is still copied per request.
+class Client { name = 'db' }
+const mixed = state({ client: new Client(), hits: new Map<string, number>() })
+const mixedSite = createHandler({
+  '/src/pages/[who].tscl': async () => ({
+    render: (p: any) => {
+      if (p.who === 'eve') mixed.get().hits.set('eve', 1)
+      return `<b>${[...mixed.get().hits.keys()].join()} ${mixed.get().client instanceof Client}</b>`
+    },
+  }),
+}, { modes: { '/[who]': 'server' } })
+
+test('a value holding a class instance still gets its Map, Set and plain parts copied per request', async () => {
+  expect(await (await mixedSite.fetch(new Request('https://x.test/eve'))).text()).toContain('<b>eve true</b>')
+  expect(await (await mixedSite.fetch(new Request('https://x.test/bob'))).text()).toContain('<b> true</b>')
+})

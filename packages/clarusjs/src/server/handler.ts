@@ -24,19 +24,33 @@ const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> })._
  * runtime/signals.ts reads this through `__clScope`, so the browser runtime carries no Node API.
  */
 const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unknown>> }).__clStores ??= new AsyncLocalStorage())
-// Data a structured clone copies exactly: primitives, plain objects, arrays, Map, Set, Date.
-const plain = (v: unknown, seen = new Set<unknown>()): boolean => {
-  if (typeof v === 'function') return false
-  if (!v || typeof v !== 'object' || seen.has(v)) return true
-  seen.add(v)
-  const proto = Object.getPrototypeOf(v)
-  if (Array.isArray(v) || proto === Object.prototype || proto === null) return Object.values(v).every((x) => plain(x, seen))
-  if (v instanceof Map) return [...v].every(([k, x]) => plain(k, seen) && plain(x, seen))
-  if (v instanceof Set) return [...v].every((x) => plain(x, seen))
-  return v instanceof Date
-}
-// What else a store holds (class instances, functions) is frozen while requests read it, everywhere in it.
+// A request's own copy of a store's value: plain objects, arrays, Map, Set and Date copied all the way down. A class
+// instance or function can't be copied faithfully: it stays shared, frozen.
 // ponytail: freezing can't stop a class's own Map or private fields changing; keep stores to plain data.
+const copy = (v: unknown, seen = new Map<object, unknown>()): unknown => {
+  if (typeof v === 'function') return freeze(v)
+  if (!v || typeof v !== 'object') return v
+  if (seen.has(v)) return seen.get(v)
+  if (v instanceof Date) return new Date(v)
+  if (v instanceof Map) {
+    const out = new Map()
+    seen.set(v, out)
+    for (const [k, x] of v) out.set(copy(k, seen), copy(x, seen))
+    return out
+  }
+  if (v instanceof Set) {
+    const out = new Set()
+    seen.set(v, out)
+    for (const x of v) out.add(copy(x, seen))
+    return out
+  }
+  const proto = Object.getPrototypeOf(v)
+  if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return freeze(v)
+  const out: Record<string, unknown> = Array.isArray(v) ? [] as never : Object.create(proto)
+  seen.set(v, out)
+  for (const k of Object.keys(v)) out[k] = copy((v as Record<string, unknown>)[k], seen)
+  return out
+}
 const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   if (v && (typeof v === 'object' || typeof v === 'function') && !seen.has(v)) {
     seen.add(v)
@@ -50,7 +64,7 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   get: (s: object, shared: unknown) => {
     const own = stores.getStore()
     if (!own) return shared
-    if (!own.has(s)) own.set(s, plain(shared) ? structuredClone(shared) : freeze(shared))
+    if (!own.has(s)) own.set(s, copy(shared))
     return own.get(s)
   },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
