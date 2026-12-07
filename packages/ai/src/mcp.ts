@@ -28,7 +28,7 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
 /**
  * Whether `path` (relative to `base`, with /) is one of `base`'s workspace packages: a pattern of pnpm-workspace.yaml's
  * `packages:` or package.json's `workspaces` matches it, and no `!` pattern does.
- * ponytail: `*` and `**` only (no braces or character classes), which is what workspace globs use in practice.
+ * ponytail: `*`, `**` and `?` only (no braces or character classes), which is what workspace globs use in practice.
  */
 function inWorkspace(base: string, path: string): boolean {
   const patterns: string[] = []
@@ -43,7 +43,7 @@ function inWorkspace(base: string, path: string): boolean {
     const ws = (JSON.parse(readFileSync(resolve(base, 'package.json'), 'utf8')) as { workspaces?: string[] | { packages?: string[] } }).workspaces
     patterns.push(...(Array.isArray(ws) ? ws : ws?.packages ?? []))
   } catch {}
-  const matches = (glob: string) => new RegExp(`^${glob.replace(/^\.\//, '').replace(/\/$/, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\0/g, '.*')}$`).test(path)
+  const matches = (glob: string) => new RegExp(`^${glob.replace(/^\.\//, '').replace(/\/$/, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\0/g, '.*')}$`).test(path)
   return patterns.some((p) => !p.startsWith('!') && matches(p)) && !patterns.some((p) => p.startsWith('!') && matches(p.slice(1)))
 }
 
@@ -64,9 +64,10 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
   // `root` comes from the agent (so possibly from text it read): only a folder inside the server's own, by real path, so
   // .. and symlinks can't lead out. The clarusjs that runs is always the server folder's.
   const rootOf = (args: Record<string, unknown>): string => {
-    const base = realpathSync(options.cwd)
+    // .native: the casing on disk, so `apps/OLD` can't slip past `!apps/old` on a case-insensitive file system.
+    const base = realpathSync.native(options.cwd)
     let root: string
-    try { root = realpathSync(resolve(base, str(args.root) ?? '.')) } catch { throw new Refused(`root ${String(args.root)} doesn't exist`) }
+    try { root = realpathSync.native(resolve(base, str(args.root) ?? '.')) } catch { throw new Refused(`root ${String(args.root)} doesn't exist`) }
     const rel = relative(base, root)
     if (rel.startsWith('..') || isAbsolute(rel)) throw new Refused(`root ${String(args.root)} is outside the server's folder (${base})`)
     // check and explain load the root's vite.config and run its TypeScript: below the server's folder, only a project
