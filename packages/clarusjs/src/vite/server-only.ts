@@ -7,12 +7,15 @@ import { escape } from '../runtime/html.ts'
 export function serverOnly(id: string, root: string): string | undefined {
   const file = id.replace(/\?.*$/, '').replace(/\\/g, '/')
   if (/^clarusjs\/(server|node)(\/|$)/.test(file)) return file
-  // Ids are real paths; the root may be another path to the same folder (a symlink, a Windows 8.3 short name).
+  // The root and an id may name the same folder by different paths (a symlink, a Windows 8.3 short name): compare
+  // their real paths then.
   let rel = relative(root, file).replace(/\\/g, '/')
-  if (rel.startsWith('..')) try { rel = relative(realpathSync.native(root), file).replace(/\\/g, '/') } catch {}
+  if (rel.startsWith('..')) rel = relative(real(root), real(file)).replace(/\\/g, '/')
   if (!rel.startsWith('..') && (rel.startsWith('src/server/') || /\.server\.[cm]?[jt]s$/.test(rel))) return rel
   return undefined
 }
+
+const real = (path: string) => { try { return realpathSync.native(path) } catch { return path } }
 
 export const serverOnlyMessage = (name: string, importer?: string) =>
   `clarusjs: ${name} is server-only (src/server/, *.server.ts, clarusjs/server and clarusjs/node are), and code that runs in the browser imports it${importer ? ` (${importer})` : ''}. Use it from load(), an endpoint or <script server>, and pass the browser only what it needs.`
