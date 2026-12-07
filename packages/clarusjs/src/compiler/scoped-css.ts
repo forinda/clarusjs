@@ -76,23 +76,22 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
     }
   }
   list(0, b.length)
-  if (names.size) {
-    // The names in a declaration's value, read from the CSS as written (strings are blanked in b): a quoted name
-    // ("spin") is the same name
-    const rename = (m: RegExpMatchArray, value: string) => {
-      const from = m.index! + m[0].length - value.length
-      for (const w of css.slice(from, from + value.length).matchAll(/(["']?)([^\s,()"']+)\1/g)) {
-        if (names.has(w[2]!)) edits.push({ at: from + w.index! + w[1]!.length + w[2]!.length, text: `-${id}` })
-      }
+  // The names in a declaration's value, read from the CSS as written (strings are blanked in b): a quoted name
+  // ("spin") is the same name
+  const rename = (m: RegExpMatchArray, value: string) => {
+    const from = m.index! + m[0].length - value.length
+    for (const w of css.slice(from, from + value.length).matchAll(/(["']?)([^\s,()"']+)\1/g)) {
+      if (names.has(w[2]!)) edits.push({ at: from + w.index! + w[1]!.length + w[2]!.length, text: `-${id}` })
     }
-    // The custom properties an animation reads (var(--motion)), in any scoped block (vars, like names, collects across
-    // them): their values name keyframes too. ponytail: one step, not a property that reads another
-    for (const m of b.matchAll(/(?<![\w.#-])(?:-\w+-)?animation(?:-name)?\s*:([^;{}]*)/g)) {
-      rename(m, m[1]!)
-      for (const v of m[1]!.matchAll(/var\(\s*(--[\w-]+)/g)) vars.add(v[1]!)
-    }
-    for (const m of b.matchAll(/(?<![\w-])(--[\w-]+)\s*:([^;{}]*)/g)) if (vars.has(m[1]!)) rename(m, m[2]!)
   }
+  // The custom properties an animation reads (var(--motion)), in any scoped block (vars, like names, collects across
+  // them, even before any keyframes are known): their values name keyframes too. ponytail: one step, not a property
+  // that reads another
+  for (const m of b.matchAll(/(?<![\w.#-])(?:-\w+-)?animation(?:-name)?\s*:([^;{}]*)/g)) {
+    rename(m, m[1]!)
+    for (const v of m[1]!.matchAll(/var\(\s*(--[\w-]+)/g)) vars.add(v[1]!)
+  }
+  for (const m of b.matchAll(/(?<![\w-])(--[\w-]+)\s*:([^;{}]*)/g)) if (vars.has(m[1]!)) rename(m, m[2]!)
   let out = css
   for (const e of edits.sort((x, y) => y.at - x.at)) out = out.slice(0, e.at) + e.text + out.slice(e.at)
   return out

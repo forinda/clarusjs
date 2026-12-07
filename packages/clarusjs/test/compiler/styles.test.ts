@@ -174,4 +174,7 @@ test('#809 review: a custom property set in one scoped block and read by an anim
   expect(css).toContain('--motion: spin-c-1')
   const reverse = compile('<div><p>x</p></div>\n<style scoped>p { --motion: spin }</style>\n<style scoped>@keyframes spin { to { a: 1 } } p { animation: var(--motion) 1s }</style>', { file: 'c.tscl', target: 'server', scope: 'c-1' }).css
   expect(reverse).toContain('--motion: spin-c-1')
+  // The property set first, read next, the keyframes last: no keyframe name is known while the first pass reads it.
+  const last = compile('<div></div>\n<style scoped>div { --motion: spin }</style>\n<style scoped>div { animation: var(--motion) 1s }</style>\n<style scoped>@keyframes spin { to { opacity: 1 } }</style>', { file: 'c.tscl', target: 'server', scope: 'c-1' }).css
+  expect(last).toContain('--motion: spin-c-1')
 })

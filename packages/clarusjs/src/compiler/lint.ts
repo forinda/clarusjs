@@ -229,7 +229,9 @@ export const lintRules: LintRuleDef[] = [
       const close = last.type !== 'text' || source.slice(end, rawEnd).includes('\n') ? nl : ''
       const fragment = nodes.length === 1 && first!.type === 'element' && first!.tag === 'fragment'
       const fix = fragment
-        ? fragmentFix(source, first!.start, end)
+        // Through the fragment's own closing tag, as the parser found it (not a </fragment> in a comment): what follows
+        // (a comment, a declaration) stays as it is.
+        ? { start: first!.start, end: first!.end!, text: source.slice(first!.start, first!.end).replace(/^<fragment/, '<div').replace(/<\/fragment\s*>$/, '</div>') }
         : { start: first!.start, end, text: `${moved}<div>${nl}${kept}${close}</div>` }
       report(at, ONE_ROOT, fix)
     },
@@ -421,19 +423,4 @@ export function applyFixes(source: string, messages: readonly LintMessage[]): st
   const kept: LintFix[] = []
   for (const f of fixes) if (!kept.length || f.start >= kept.at(-1)!.end) kept.push(f)
   return kept.reduceRight((text, f) => text.slice(0, f.start) + f.text + text.slice(f.end), source)
-}
-
-/** A root <fragment> renamed <div>, through its own closing tag (nested ones counted): what follows it (a comment, a
- * declaration) is left as it is. */
-function fragmentFix(source: string, start: number, end: number) {
-  const tags = /<(\/?)fragment\b[^>]*>/g
-  tags.lastIndex = start
-  let depth = 0
-  for (let m; (m = tags.exec(source)) && m.index < end; ) {
-    if (!m[1]) depth++
-    else if (--depth === 0) {
-      const close = m.index + m[0].length
-      return { start, end: close, text: source.slice(start, close).replace(/^<fragment/, '<div').replace(/<\/fragment\s*>$/, '</div>') }
-    }
-  }
 }
