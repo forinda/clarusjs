@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A component has one root element: several at the top, a root `<fragment>`, or `@for` at the top are flagged once (`one-root`), and the quick fix wraps them in a `<div>`. A plain `<style>` is no longer flagged.
 - `<iframe src="/stores/{{ slug }}">` (a path of your own site, values after it) is no longer flagged as a URL that can't come from data.
 - New lint rule `factory-shadow`: a script's own `props`, `model`, `events` or `context` (an import, a function) is an error when the script also calls that name as a factory, which the compiler always reads as the factory.
 - With TypeScript 7.1, hovering where a script declares a component's API shows its type and doc: `const props = props<T>()`, the names of `const { label } = props<T>()`, `const emit = events<T>()` and each event in `events<{ … }>()`. Only their uses hovered before.

@@ -24,10 +24,22 @@ test('also warned: a <fragment> root, @for or @await at the top, a lone <slot />
     '@for (x of [1]) { <li>{{ x }}</li> }',
     '@await (p) { <p>…</p> } @then (v) { <p>{{ v }}</p> }',
     '<slot />',
-    '@if (a) { <p>x</p> }',
     '@if (a) { <p>x</p><p>y</p> } @else { <p>z</p> }',
     'Hello',
   ]) expect(warn(src), src).toEqual([`src/components/x.tscl:1:1 ${MSG}`])
+})
+
+test('one root at most: an @if chain without @else, of one element each', () => {
+  expect(warn('@if (a) { <p>x</p> }')).toEqual([])
+  expect(warn('@if (a) { <p>x</p> } @else if (b) { <aside>y</aside> }')).toEqual([])
+})
+
+test('not roots: what renders no box (head tags, hidden inputs, a static hidden), and @if of only those', () => {
+  expect(warn('<meta charset="utf-8" />\n@if (a) { <meta name="d" content="x" /> }\n<title>t</title>\n<link rel="icon" href="/i.png" />\n<script inline>1</script>\n')).toEqual([])
+  expect(warn('<button>a</button>\n<input type="file" hidden />\n')).toEqual([])
+  expect(warn('@if (a) { <div>x</div>\n@if (n) { <input type="hidden" name="n" /> } } @else { <textarea></textarea><input type="hidden" name="f" /> }')).toEqual([])
+  // a [hidden] binding can show it: still a root
+  expect(warn('<button>a</button>\n<p [hidden]="h">b</p>\n')).toEqual([`src/components/x.tscl:2:1 ${MSG}`])
 })
 
 test('exempt: pages, layouts, whole documents, an empty template', () => {

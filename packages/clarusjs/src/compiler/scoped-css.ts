@@ -8,7 +8,7 @@ const KEYFRAMES = /^(?:-\w+-)?keyframes$/
 // Pseudo-elements still written with one colon
 const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/
 
-/** A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. @internal */
+// A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id.
 export function scopeCss(css: string, id: string): string {
   // Comments, strings and escapes blanked, same length: offsets stay, and what's inside them doesn't count
   const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\\(?:[\da-fA-F]{1,6}\s?|[\s\S])/g, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
