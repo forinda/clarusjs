@@ -59,3 +59,12 @@ test('a root given by another path to the same folder (a symlink; on Windows, a 
   expect(serverOnly(resolve(real, 'src/server/keys.ts').replace(/\\/g, '/'), alias)).toBe('src/server/keys.ts')
   expect(serverOnly(resolve(alias, 'src/server/keys.ts').replace(/\\/g, '/'), real)).toBe('src/server/keys.ts')
 })
+
+test('guards, loaders and src/server.ts are server-only too (the dev server would otherwise serve their source)', async () => {
+  const { serverOnly } = await import('../../src/vite/server-only.ts')
+  const root = '/app'
+  for (const file of ['src/pages/admin/+guard.ts', 'src/pages/+guard.mjs', 'src/pages/blog/+layout.load.ts', 'src/components/card.load.ts', 'src/server.ts'])
+    expect(serverOnly(`${root}/${file}`, root), file).toBe(file)
+  for (const file of ['src/pages/guard.ts', 'src/lib/load.ts', 'src/lib/server.ts', 'src/server.css'])
+    expect(serverOnly(`${root}/${file}`, root), file).toBeUndefined()
+})

@@ -44,7 +44,7 @@ export function configurePreview(server: PreviewServer): () => void {
         const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request): Promise<Response>; isServerPath(p: string): boolean } }
         if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!)) return next()
         if (bodyTooLarge(req)) return void res.writeHead(413).end()
-        const response = await app.default.fetch(toRequest(req))
+        const response = await app.default.fetch(toRequest(req, undefined, undefined, res))
         if (response.status === 404) return next()
         await sendResponse(res, response)
       } catch (err) {

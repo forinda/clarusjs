@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs'
-import { sep } from 'node:path'
+import { join, sep } from 'node:path'
 import { basePath } from '../server/head.ts'
 
 /**
@@ -44,4 +44,28 @@ export function publicFiles(dir: string | false): string[] {
   } catch {
     return [] // no public folder
   }
+}
+
+/**
+ * Public files under a folder a +guard protects, with the guard ("/members/a.pdf (members/+guard.ts)"): public/ is
+ * served before any route, so no guard runs for them. The site-wide src/pages/+guard isn't counted.
+ */
+export function publicUnderGuards(files: readonly string[], guards: readonly string[]): string[] {
+  const folders = guards.map((g) => g.replace(/^src\/pages\//, '')).filter((g) => g.includes('/'))
+  return files.flatMap((file) => folders.filter((g) => file.startsWith(`/${g.slice(0, g.lastIndexOf('/'))}/`)).map((g) => `${file} (${g})`))
+}
+
+/** The guards under src/pages, as root-relative paths. */
+export function guardsIn(root: string): string[] {
+  try {
+    return readdirSync(join(root, 'src/pages'), { recursive: true, encoding: 'utf8' }).map((f) => `src/pages/${f.split(sep).join('/')}`).filter((f) => /(^|\/)\+guard\.[cm]?[jt]s$/.test(f))
+  } catch {
+    return []
+  }
+}
+
+/** Throws when a public file sits under a guarded folder (build and dev alike, so it can't pass in dev and leak later). */
+export function checkPublicGuards(root: string, publicDir: string | false): void {
+  const found = publicUnderGuards(publicFiles(publicDir), guardsIn(root))
+  if (found.length) throw new Error(`clarusjs: public files are served before any route, so their folder's guard never runs for them: ${found.join(', ')}. Move them out of public/ and serve them from an endpoint under the guard.`)
 }
