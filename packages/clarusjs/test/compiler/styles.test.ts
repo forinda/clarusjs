@@ -160,4 +160,7 @@ test('#809 review: a brace in an unquoted url() is not a block: the rules after 
     .toBe(`.card${R} { background-image: u\\72l(/img/{.svg); } p${R} { color: red }`)
   expect(scoped('.card { background-image: \\55 R\\l(/img/{.svg); } p { color: red }'))
     .toBe(`.card${R} { background-image: \\55 R\\l(/img/{.svg); } p${R} { color: red }`)
+  // CRLF is one newline (CSS preprocesses it so): it ends a hex escape as one character
+  expect(scoped('.card { background-image: u\\72\r\nl(/img/{.svg); } p { color: red }'))
+    .toBe(`.card${R} { background-image: u\\72\r\nl(/img/{.svg); } p${R} { color: red }`)
 })
