@@ -97,20 +97,20 @@
     "@clarusjs/ui-primitives": "workspace:^",
     "linkedom": "^0.18.15",
     "prosemirror-commands": "^1.7.2",
-    "prosemirror-history": "^1.5.2",
+    "prosemirror-history": "^1.5.3",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-transform": "^1.12.7",
-    "prosemirror-view": "^1.44.0"
+    "prosemirror-transform": "^1.12.8",
+    "prosemirror-view": "^1.44.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "clarusjs": "workspace:^",
     "happy-dom": "^21.0.4",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.0",
+    "typescript": "^7.1.0-dev.20261202.1",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "sideEffects": false
