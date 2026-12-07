@@ -25,12 +25,12 @@ const set: string[] = []
 afterEach(() => { for (const k of set.splice(0)) delete process.env[k] })
 
 test('.env files: server code reads every variable from process.env; the browser gets only VITE_ ones', async () => {
-  set.push('CL_ENV_SECRET', 'CL_ENV_MODE_ONLY')
+  set.push('CL_ENV_GREETING', 'CL_ENV_MODE_ONLY')
   const root = site({
-    '.env': 'CL_ENV_SECRET=from-dotenv\nVITE_CL_PUBLIC=public-value\n',
+    '.env': 'CL_ENV_GREETING=from-dotenv\nVITE_CL_PUBLIC=public-value\n',
     '.env.staging': 'CL_ENV_MODE_ONLY=staging-value\n',
     'src/pages/index.tscl': `<script server>
-  const secret = process.env.CL_ENV_SECRET
+  const secret = process.env.CL_ENV_GREETING
   const staged = process.env.CL_ENV_MODE_ONLY
 </script>
 <p>{{ secret }} {{ staged }}</p>

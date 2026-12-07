@@ -12,6 +12,7 @@ import { writeNetlifyFunction } from './netlify.ts'
 import { writeVercelOutput } from './vercel.ts'
 import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
+import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
 import { checkHeaders, writeHeaders } from './headers.ts'
 import { baseClashes, publicFiles } from './base-clash.ts'
@@ -204,6 +205,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })
+    // A secret from the environment in what visitors download (island state, a bundled module): the build stops.
+    const leaked = secretsIn(out, process.env, [builder.config.envPrefix ?? 'VITE_'].flat())
+    if (leaked.length) throw new Error(`clarusjs: a secret from the environment is in the built site, which every visitor can read: ${leaked.join(', ')}. Keep it on the server (load(), an endpoint, <script server>) and pass the browser only what it needs.`)
     if (options.compress) precompress(out)
     // Adapters last: they copy dist/client as it ships (no .vite manifest). The base's path: an absolute base
     // (https://cdn.example/docs/) is served at /docs/.
