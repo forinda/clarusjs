@@ -122,9 +122,11 @@ test('the clarusjs command is built, with a shebang', () => {
 // 230 KB tarball, 820 KB unpacked: main is at 224,884 / 796,031 B (396 B and 2.7 KB of room); effect() cleanups and the
 // signal and context-key interfaces (#731, #732) take it to 225,227 / 797,141 B, and the forms engine's native submit
 // and step focus (#722) to 225,404 / 797,796 B, past the tarball limit.
-test('size budget: the published package stays small (tarball 230 KB, unpacked 820 KB)', () => {
+// 240 KB tarball: main is at 235,016 B (504 B of room); scoped selectors that match the root, scoped keyframes and one
+// root element per component (#809, #810: scoped-css.ts, one-root.ts, migrate's wrap) take it to 236,012 B, 492 B past.
+test('size budget: the published package stays small (tarball 240 KB, unpacked 820 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(230 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(240 * 1024)
   expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(820 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 

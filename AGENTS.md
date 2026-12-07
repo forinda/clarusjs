@@ -71,7 +71,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
   `UPDATE=1 pnpm --filter clarusjs exec vitest run test/compiler/fixtures.test.ts` and review the diff. A new
   compiler feature adds a fixture folder.
 - **Tests first.** Write the failing test, watch it fail, then implement. Bug fixes start with a reproducing test.
-- **Size budgets are tests.** Browser runtime ≤ 5 KB gzip, a fixture site's JavaScript ≤ 7.25 KB gzip (≤ 7.5 KB under a base), published tarball ≤ 230 KB (unpacked ≤ 820 KB), dependencies exactly `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
+- **Size budgets are tests.** Browser runtime ≤ 5 KB gzip, a fixture site's JavaScript ≤ 7.25 KB gzip (≤ 7.5 KB under a base), published tarball ≤ 240 KB (unpacked ≤ 820 KB), dependencies exactly `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
 - **Read [docs/decisions.md](docs/decisions.md) first** before changing size budgets, bundling, module resolution,
   formatting or the docs playground: it lists approaches already measured and rejected, and why. Add to it when you
   measure and reject one.
