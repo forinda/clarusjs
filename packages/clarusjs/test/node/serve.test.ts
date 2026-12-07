@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 import { createBuilder, preview } from 'vite'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { serve } from '../../src/node/serve.ts'
-import { headersFor, parseHeaders } from '../../src/vite/headers.ts'
+import { headersCode, headersFor, parseHeaders } from '../../src/vite/headers.ts'
 import clarusjs, { type ClarusOptions } from '../../src/vite/plugin.ts'
 import { unscoped } from '../helpers.ts'
 
@@ -37,7 +37,7 @@ describe('serve(): a built site', () => {
   let close: () => Promise<void>
   beforeAll(async () => {
     root = site(pages)
-    await build(root, { routes: { '/time': 'server' }, compress: true, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/api/*': { 'Cache-Control': 'no-store' }, '/notes.txt': { 'X-Robots-Tag': 'noindex' }, '/time': { 'X-Rendered': 'per-request' } } })
+    await build(root, { routes: { '/time': 'server' }, compress: true, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/api/*': { 'Cache-Control': 'no-store' }, '/notes.txt': { 'X-Robots-Tag': 'noindex' }, '/time': { 'X-Rendered': 'per-request', 'Cache-Control': 'public, max-age=60' } } })
     const server = await serve({ root, port: 0, host: '127.0.0.1' })
     const { port } = server.address() as AddressInfo
     url = (path) => `http://127.0.0.1:${port}${path}`
@@ -110,6 +110,8 @@ describe('serve(): a built site', () => {
     expect(page.headers.get('x-frame-options')).toBe('DENY')
     // A rule's headers on its path's slash form too, which is answered the same.
     for (const path of ['/time', '/time/']) expect((await fetch(url(path))).headers.get('x-rendered'), path).toBe('per-request')
+    // A rule's Cache-Control doesn't replace the private one a server route's answer carries.
+    expect(page.headers.get('cache-control')).toBe('private, no-store')
     const api = await fetch(url('/api/ping'))
     expect(await api.json()).toEqual({ pong: true })
     expect(api.headers.get('x-from')).toBe('endpoint')
@@ -287,5 +289,79 @@ test('serve(): no dotfiles (but .well-known) and nothing a link points to outsid
     expect(await status('/.well-known/security.txt')).toBe(200)
   } finally {
     await new Promise((done) => server.close(done))
+  }
+}, 120_000)
+
+test('serve(): a request body over the limit ($BODY_LIMIT, else 1 MB) is refused with 413 before the route reads it', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+  })
+  await build(root, {})
+  process.env.BODY_LIMIT = '100'
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  try {
+    const big = await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(101) })
+    expect(big.status).toBe(413)
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(100) })).text()).toBe('100')
+  } finally {
+    delete process.env.BODY_LIMIT
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)
+
+test("adapters' withHeaders(): a response's own Cache-Control wins over a _headers rule", async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-headers-'))
+  writeFileSync(resolve(dir, '_headers'), '/*\n  Cache-Control: public, max-age=60\n')
+  const withHeaders = new Function(`${headersCode(dir)}\nreturn withHeaders`)() as (r: Response, path: string) => Response
+  expect(withHeaders(new Response('x', { headers: { 'cache-control': 'private, no-store' } }), '/me').headers.get('cache-control')).toBe('private, no-store')
+  expect(withHeaders(new Response('x'), '/about').headers.get('cache-control')).toBe('public, max-age=60')
+})
+
+
+// Hardening: with no origin configured, request URLs come from the Host header, so only expected hosts are served.
+test('serve(): without an origin, only localhost, IP addresses and allowedHosts are served; with one, any Host', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/api/ping.ts': 'export function GET() { return new Response("pong") }' })
+  await build(root, {})
+  const statusFor = (port: number, host: string, path = '/') =>
+    new Promise<number | undefined>((done, fail) => get({ host: '127.0.0.1', port, path, headers: { host } }, (res) => { res.resume(); done(res.statusCode) }).on('error', fail))
+  const run = async (options: Parameters<typeof serve>[0], check: (port: number) => Promise<void>) => {
+    const server = await serve({ root, port: 0, host: '127.0.0.1', ...options })
+    try { await check((server.address() as AddressInfo).port) } finally { await new Promise((done) => server.close(done)) }
+  }
+  const env = { ALLOWED_HOSTS: process.env.ALLOWED_HOSTS, ORIGIN: process.env.ORIGIN }
+  delete process.env.ALLOWED_HOSTS
+  delete process.env.ORIGIN
+  try {
+    await run({}, async (port) => {
+      for (const host of ['localhost', `localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`, '10.0.0.5', 'app.localhost']) {
+        expect(await statusFor(port, host), host).toBe(200)
+      }
+      expect(await statusFor(port, 'example.com')).toBe(403)
+      expect(await statusFor(port, `other.test:${port}`, '/api/ping')).toBe(403)
+    })
+    await run({ allowedHosts: ['example.com', '.example.org'] }, async (port) => {
+      expect(await statusFor(port, 'example.com')).toBe(200)
+      expect(await statusFor(port, 'www.example.com')).toBe(403)
+      expect(await statusFor(port, 'example.org')).toBe(200)
+      expect(await statusFor(port, 'docs.example.org:8080', '/api/ping')).toBe(200)
+      expect(await statusFor(port, 'example.net')).toBe(403)
+    })
+    await run({ allowedHosts: true }, async (port) => expect(await statusFor(port, 'anything.test')).toBe(200))
+    process.env.ALLOWED_HOSTS = 'a.test, b.test'
+    await run({}, async (port) => {
+      expect(await statusFor(port, 'b.test')).toBe(200)
+      expect(await statusFor(port, 'c.test')).toBe(403)
+    })
+    process.env.ALLOWED_HOSTS = '*'
+    await run({}, async (port) => expect(await statusFor(port, 'c.test')).toBe(200))
+    delete process.env.ALLOWED_HOSTS
+    // An origin is the trusted URL; Host isn't read for it (a proxy may send its own).
+    await run({ origin: 'https://example.com' }, async (port) => expect(await statusFor(port, 'internal.test', '/api/ping')).toBe(200))
+    process.env.ORIGIN = 'https://example.com'
+    await run({}, async (port) => expect(await statusFor(port, 'internal.test')).toBe(200))
+  } finally {
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
 }, 120_000)

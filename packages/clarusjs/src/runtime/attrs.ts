@@ -52,9 +52,26 @@ export function classValue(value: unknown): string {
   return [...new Set(names(value).filter(Boolean))].join(' ')
 }
 
+// ponytail: server-rendered HTML only. A browser build drops these checks (Vite sets import.meta.env.SSR to false
+// there): even a ';'-only check cost more than the fixture site's budgets had left (3 B under a base). Bring them to the
+// browser (attrValue and styleValue run there for island updates) when a budget change pays for it.
+const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
+
+/**
+ * Whether bound data stays in its place in a style attribute: no braces, comments or escapes, quotes and parens in
+ * pairs, every url() a URL the URL check allows (as an image's), and for one property's value (`one`) no ';', so it
+ * can't add declarations. A whole declaration list keeps its ';' (and so a url(data:…;base64,…)).
+ */
+function cssOk(s: string, one?: boolean): boolean {
+  const n = (c: string) => s.split(c).length
+  return !(one ? /[;{}\\]|\/\*/ : /[{}\\]|\/\*/).test(s) && n('"') % 2 > 0 && n("'") % 2 > 0 && n('(') == n(')') && s.split(/url\(\s*['"]?/i).slice(1).every((u) => safeUrl(u, true))
+}
+
 /**
  * A style from a string (as written), an object (camelCase keys to kebab-case, custom properties as they are; null,
- * undefined, false and '' left out; no units added) or an array of those. Templates use it for `[style]` values and
+ * undefined, false and '' left out; no units added) or an array of those. On the server, a value that could reach
+ * past its place is left out too: an object's value with a ';' (it could add declarations), and a string or value with
+ * braces, a comment, an escape, an unpaired quote or paren, or a url() the URL check refuses. Templates use it for `[style]` values and
  * `[style.prop]` bindings.
  * @example
  * styleValue({ fontSize: '2em', '--accent': c, color: null }) // 'font-size: 2em; --accent: …;'
@@ -66,8 +83,13 @@ export function styleValue(value: unknown): string {
     !v ? [] : typeof v === 'string' ? [v.trim().replace(/;\s*$/, '')].filter(Boolean) : Array.isArray(v) ? v.flatMap(decls) : typeof v === 'object'
       ? Object.entries(v).filter(([, x]) => x != null && x !== false && x !== '').map(([k, x]) => `${k.startsWith('--') ? k : k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}: ${x}`)
       : []
-  return decls(value).map((d) => d + ';').join(' ')
+  return decls(server ? checked(value) : value).map((d) => d + ';').join(' ')
 }
+
+// What styleValue() takes on the server: strings and objects' values that cssOk() refuses left out.
+const checked = (v: unknown): unknown =>
+  typeof v === 'string' ? cssOk(v) && v : Array.isArray(v) ? v.map(checked) : v && typeof v === 'object'
+    ? Object.fromEntries(Object.entries(v).filter(([, x]) => x == null || cssOk(String(x), true))) : v
 
 /**
  * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute, a string is its value.
@@ -91,6 +113,7 @@ export function attrValue(name: string, value: unknown, tag?: string): string | 
   if (value === false) return null
   if (value === true) return true
   const s = String(value)
+  if (server && n === 'style' && !cssOk(s)) return null
   // List-valued URL attributes: every entry must be safe, not just the first.
   if (n === 'srcset') {
     // "url 1x, url 2x"

@@ -460,7 +460,10 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
       for (let el = e.target as Element | null; el && el !== root.parentElement; el = e.bubbles ? el.parentElement : null) {
         const i = el.getAttribute?.('data-cl-e')
         if (i === null || i === undefined || owner(el) !== root) continue
-        for (const h of [...(own.get(Number(i)) ?? [])]) if (inside(h.ctx, el)) h.fn(e, el)
+        // A handler may remove rows: once el has left the page, or a handler's row is gone (disposed), position checks
+        // against detached nodes answer arbitrarily, and another row's handler could run for this click.
+        const list = own.get(Number(i)) ?? []
+        for (const h of [...list]) if (el.isConnected && list.includes(h) && inside(h.ctx, el)) h.fn(e, el)
         if (e.cancelBubble) break
       }
     }, CAPTURE.has(type))
