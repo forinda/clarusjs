@@ -12,6 +12,7 @@ export { parse } from './parse.ts'
 export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type ComponentNames, type Library } from './components.ts'
 import { foldClass } from './class-style.ts'
 import { scopeCss } from './scoped-css.ts'
+import { ONE_ROOT, oneRoot } from './one-root.ts'
 export { checkIcons, type IconResolver } from './icon.ts'
 import type { IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
@@ -82,10 +83,14 @@ export function compile(source: string, options: CompileOptions): CompileResult 
 /** compile(), from the parsed template. */
 function compileParsed(parsed: ReturnType<typeof parse>, source: string, options: CompileOptions): CompileResult {
   checkExtends(parsed, options.file, source)
+  // #810, before <fragment>s are unwrapped: a root <fragment> is several roots
+  // ponytail: a warning in this minor; throw it as a ClarusError from the next
+  const severalRoots = oneRoot(parsed.nodes, options.file)
   const fragmentRoot = unwrapFragments(parsed, options.file, source)
   if (options.components) autoImport(parsed, options.components, options.file, source)
   if (options.layouts?.length && parsed.layout !== 'none') wrapInLayouts(parsed, options.layouts)
   const warnings: ClarusError[] = []
+  if (severalRoots !== undefined) warnings.push(new ClarusError(ONE_ROOT, options.file, source, severalRoots))
   // Every component's top-level elements carry its scope class, styled or not: a parent's scope then takes in a
   // child's top-level element and stops inside it.
   const id = options.scope ?? scopeId(options.file)

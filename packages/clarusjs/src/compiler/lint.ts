@@ -6,6 +6,7 @@ import { ClarusError } from './errors.ts'
 import { awaitLists, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
 import { scriptDeclarations, scriptNames } from './script.ts'
 import { tokenizer } from 'acorn'
+import { ONE_ROOT, oneRoot } from './one-root.ts'
 
 /**
  * The built-in rules' names.
@@ -180,32 +181,25 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
-    // A component renders one root, so what a parent passes (attributes, class, events) has one place to land (Vue's
-    // rule): one element, a <fragment>, a <slot />, or an @if … @else whose branches are one element each. Pages,
-    // layouts and whole documents are exempt. ponytail: a warning for now; an error in the next minor. Layouts are known
-    // by their folder: a config layout kept elsewhere is warned about; pass lint the layout list when one needs it.
+    // #810: one root element (see one-root.ts). The compiler warns too, but only a build shows that: this is what
+    // clarusjs check, editors and the ESLint plugin report. The fix (`check --fix`, `clarusjs migrate`) wraps the roots in a <div>.
     name: 'one-root',
     check({ file, source, parsed, report }) {
-      if (/(^|[\\/])(pages|layouts)[\\/]/.test(file)) return
-      const top = rootNodes
-      const nodes = top(parsed.nodes)
-      if (nodes.some((n) => n.type === 'element' && n.tag === 'html')) return
-      const element = (list: TemplateNode[]) => list.length === 1 && list[0]!.type === 'element'
-      if (element(nodes)) return
-      // In a branch, a <fragment> is several elements, not one.
-      const one = (list: TemplateNode[]) => element(list) && (list[0] as { tag: string }).tag !== 'fragment'
+      const at = oneRoot(parsed.nodes, file)
+      if (at === undefined) return
+      const nodes = rootNodes(parsed.nodes)
       const [first] = nodes
-      if (nodes.length === 1 && first!.type === 'if' && first!.branches.at(-1)!.cond === null && first!.branches.every((b) => one(top(b.children)))) return
-      const at = nodes.length > 1 && (first!.type === 'element') ? nodes[1]! : first
-      if (!at) return
-      // The fix wraps the roots in <fragment>: the same HTML. Not re-indented (that would change a <pre>'s text).
+      // A <fragment> inside an @if branch: no fix (which element the branch should be is the author's call).
+      if (nodes.length === 1 && first!.type === 'if') return report(at, ONE_ROOT)
+      // The fix wraps the roots in a <div> (a root <fragment> becomes one). Not re-indented (that would change a
+      // <pre>'s text). A <div> may change the layout: clarusjs migrate says so.
       const last = nodes.at(-1)!
       const blocks = [...parsed.styles.map((st) => st.tag), parsed.serverScript?.tag ?? -1, parsed.script ? source.lastIndexOf('<script', parsed.script.start) : -1]
       const after = [...parsed.nodes.map((n) => n.start), ...blocks].filter((x) => x > last.start)
       const rawEnd = after.length ? Math.min(...after) : source.length
       const end = source.slice(0, rawEnd).trimEnd().length
       // A <script>, <style> or declaration (@input, any @import, @event…) between the roots moves above them, in order:
-      // inside a <fragment> it would no longer be the component's, and at the top level its place doesn't matter.
+      // inside the <div> it would no longer be the component's, and at the top level its place doesn't matter.
       // Every declaration the parser keeps: each field but the template (scripts and styles by their tags, above).
       const declared = Object.entries(parsed).flatMap(([key, value]) => {
         if (['nodes', 'script', 'serverScript', 'styles'].includes(key)) return []
@@ -221,7 +215,7 @@ export const lintRules: LintRuleDef[] = [
       const nl = source.includes('\r\n') ? '\r\n' : '\n'
       const moved = pieces.filter((p) => moving.has(p.c)).map((p) => p.text.trimEnd() + nl).join('')
       // The whitespace before a declaration or <script> isn't part of the template: it goes with what moves. A line
-      // break takes its place between two nodes that aren't text (a root <fragment> drops it); next to text it'd join it.
+      // break takes its place between two nodes that aren't text (as the top level drops it); next to text it'd join it.
       const typeAt = new Map(parsed.nodes.map((n) => [n.start, n.type]))
       const stay = pieces.filter((p) => !moving.has(p.c))
       const kept = stay.map((p, i) => {
@@ -230,10 +224,13 @@ export const lintRules: LintRuleDef[] = [
         const text = p.text.trimEnd()
         return typeAt.get(p.c) !== 'text' && typeAt.get(next.c) !== 'text' ? text + nl : text
       }).join('').trimEnd()
-      // A line break before </fragment>, except after text that had none: it would become part of that text.
+      // A line break before </div>, except after text that had none: it would become part of that text.
       const close = last.type !== 'text' || source.slice(end, rawEnd).includes('\n') ? nl : ''
-      const fix = { start: first!.start, end, text: `${moved}<fragment>${nl}${kept}${close}</fragment>` }
-      report(at.start, 'a component renders one root element, for what a parent passes it (attributes, class, events) to land on: wrap these in an element, or in <fragment> if no element is wanted', fix)
+      const fragment = nodes.length === 1 && first!.type === 'element' && first!.tag === 'fragment'
+      const fix = fragment
+        ? { start: first!.start, end, text: source.slice(first!.start, end).replace(/^<fragment/, '<div').replace(/<\/fragment>$/, '</div>') }
+        : { start: first!.start, end, text: `${moved}<div>${nl}${kept}${close}</div>` }
+      report(at, ONE_ROOT, fix)
     },
   },
   {
