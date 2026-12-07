@@ -3587,3 +3587,18 @@ test('navigation guide: a search started elsewhere leaves focus on a control the
   // The same element, kept through the swap, still has focus
   expect(await page.evaluate(() => document.activeElement === (window as { __kept?: Element | null }).__kept && document.activeElement !== document.body)).toBe(true)
 })
+
+test('#905: Back after a fragment navigation lands where the visitor was, not near the top', async ({ page }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => window.scrollTo(0, 2000))
+  await page.waitForFunction(() => Math.abs(scrollY - 2000) < 2)
+  // A link the page has, followed as a click would (the fragment navigator intercepts it).
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page).toHaveURL(/\/guide\/components$/)
+  await expect(page.locator('h1')).toContainText('Components')
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await page.goBack()
+  await expect(page).toHaveURL(/\/guide\/styles$/)
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
+})

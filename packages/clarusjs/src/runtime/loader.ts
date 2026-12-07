@@ -180,11 +180,12 @@ function arrive(): void {
   let id = ''
   try { id = decodeURIComponent(location.hash.slice(1)) } catch {}
   // In this order: a selector list would return the first match in the document, such as a heading in the header.
-  const target = (id && document.getElementById(id)) || document.querySelector('main h1') || document.querySelector('h1') || document.querySelector('main')
-  if (target instanceof HTMLElement) {
+  const target = ((id && document.getElementById(id)) || document.querySelector('main h1') || document.querySelector('h1') || document.querySelector('main')) as HTMLElement | null
+  if (target) { // an HTML or SVG element: both take tabindex and focus()
     // Not natively focusable (a heading, <main>, an <a> without href, whose tabIndex still reads 0): tabindex -1.
     if (!target.matches('a[href],area[href],button,input,select,textarea,iframe,summary,[tabindex],[contenteditable]')) target.setAttribute('tabindex', '-1')
-    target.focus()
+    // Without scrolling (#905): a focus scroll here stops the browser restoring the position on Back and Forward.
+    target.focus({ preventScroll: true })
   }
   let live = document.getElementById('cl-live')
   if (!live) {
