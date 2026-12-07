@@ -46,11 +46,11 @@ test('the server renders props.name, with defaults; the client reads props throu
 
 test('mistakes are errors at their place', () => {
   const at = (script: string) => { try { compile(`<script lang="ts">\n${script}\n</script>\n<p></p>`, { file: 'a.tscl', target: 'client' }); return 'compiled' } catch (e) { return (e as Error).message } }
-  expect(at('  const props = props<{ name: string }>(() => ({ name: "x" }))')).toMatch(/a\.tscl:2:\d+ props\(\): "name" is required, so it takes no default/)
-  expect(at('  const props = props<{ name?: string }>(() => ({ nmae: "x" }))')).toMatch(/props\(\): "nmae" isn't a prop/)
-  expect(at("  import type { P } from './p.ts'\n  const props = props<P>()")).toMatch(/a\.tscl:3:\d+ props<T>\(\): the compiler reads T's members/)
-  expect(at('  const open = model<boolean>()')).toMatch(/model\(\): let name = model/)
-  expect(at('  const send = events<{ a: 1 }>()')).toMatch(/events\(\): const emit = events/)
+  expect(at('  const props = defProps<{ name: string }>(() => ({ name: "x" }))')).toMatch(/a\.tscl:2:\d+ defProps\(\): "name" is required, so it takes no default/)
+  expect(at('  const props = defProps<{ name?: string }>(() => ({ nmae: "x" }))')).toMatch(/defProps\(\): "nmae" isn't a prop/)
+  expect(at("  import type { P } from './p.ts'\n  const props = defProps<P>()")).toMatch(/a\.tscl:3:\d+ defProps<T>\(\): the compiler reads T's members/)
+  expect(at('  const open = defModel<boolean>()')).toMatch(/defModel\(\): let name = defModel/)
+  expect(at('  const send = defEvents<{ a: 1 }>()')).toMatch(/defEvents\(\): const emit = defEvents/)
 })
 
 test('lint: a prop read as props.name is used; one never read is reported as a prop', async () => {
@@ -88,7 +88,7 @@ test('context(): an island reads context through a public key; the value at rend
 test('option 1: an island reading context by name, or context() without a key, is a build error that says how', () => {
   const at = (src: string) => { try { compile(src, { file: 'a.tscl', target: 'client' }); return 'compiled' } catch (e) { return (e as Error).message } }
   expect(at('@context tabs: string\n<script>\n  let n = state(0)\n</script>\n<p>{{ tabs }}</p>')).toMatch(/a\.tscl:1:1 context "tabs" is read in an island.*contextKey<T>\('tabs', \{ public: true \}\)/)
-  expect(at('<script lang="ts">\n  const tabs = context<string>(() => "")\n</script>\n<p></p>')).toMatch(/a\.tscl:2:\d+ context\(\) reads through a typed key/)
+  expect(at('<script lang="ts">\n  const tabs = defContext<string>(() => "")\n</script>\n<p></p>')).toMatch(/a\.tscl:2:\d+ defContext\(\) reads through a typed key/)
   expect(at('@context tabs: string\n<p>{{ tabs }}</p>')).toBe('compiled') // no script: not in the page, any context
 })
 
@@ -134,4 +134,51 @@ test('a script holding only props(), context() and types leaves the component st
   expect(html).toMatch(/<span data-tone="neutral" class="dark[^"]*">New<\/span>/) // a private key is fine: nothing reaches the page but the HTML
   // model() or events() still make an island (the parent binds it, or it sends)
   expect(compile('<script lang="ts">\n  let open = model<boolean>(() => false)\n</script>\n<p>{{ open }}</p>', { file: 'm.tscl', target: 'client' }).code).toContain('export function attach')
+})
+
+// #944: the factories are named defProps(), defEvents(), defModel() and defContext(); the old names compile for one minor, with a
+// located warning naming the new one.
+const renamed = `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  interface Props {
+    /** The person's name. */
+    name: string
+    age?: number
+  }
+  const props = defProps<Props>(() => ({ age: 0 }))
+  let open = defModel<boolean>(() => false)
+  const emit = defEvents<{ pick: string }>()
+  const theme = defContext(themeKey, () => 'light')
+</script>
+<button (click)="open = !open; emit('pick', props.name)">{{ props.name }} {{ props.age }} {{ theme }}</button>
+`
+const old = renamed.replace('defProps<', 'props<').replace('defModel<', 'model<').replace('defEvents<', 'events<').replace('defContext(', 'context(')
+
+test('#944: defProps(), defModel(), defEvents() and defContext() declare what props(), model(), events() and context() did', () => {
+  const p = parse(renamed, 'card.tscl'), q = parse(old, 'card.tscl')
+  const api = (x: typeof p) => [x.inputs.map((i) => [i.name, i.type, i.default ?? null, i.model ?? false, i.doc ?? null]), x.events.map((e) => [e.name, e.type]), x.contexts.map((c) => [c.name, c.key]), x.props?.keys]
+  expect(api(p)).toEqual(api(q))
+  expect(p.inputs.map((i) => i.name)).toEqual(['name', 'age', 'open'])
+  expect(p.script!.code).not.toMatch(/defProps<|defModel<|defEvents<|defContext\(/)
+  expect(compile(renamed, { file: 'card.tscl', target: 'server', clientUrl: '/c.js' }).warnings).toEqual([])
+  expect(compile(renamed, { file: 'card.tscl', target: 'client' }).code).toBe(compile(old, { file: 'card.tscl', target: 'client' }).code)
+})
+
+test('#944: the old names still compile, each with a located warning naming the new one', () => {
+  const { warnings } = compile(old, { file: 'card.tscl', target: 'server', clientUrl: '/c.js' })
+  expect(warnings.map((w) => w.message)).toEqual([
+    'card.tscl:8:17 props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it). The old name is an error from the next minor',
+    'card.tscl:9:14 model() is now defModel(): let value = defModel<T>() (clarusjs migrate renames it). The old name is an error from the next minor',
+    'card.tscl:10:16 events() is now defEvents(): const emit = defEvents<T>() (clarusjs migrate renames it). The old name is an error from the next minor',
+    'card.tscl:11:17 context() is now defContext(): const theme = defContext(key) (clarusjs migrate renames it). The old name is an error from the next minor',
+  ])
+  // The JavaScript form too
+  const js = compile('<script>\n  /** @type {{ a: string }} */\n  const props = props()\n</script>\n<p>{{ props.a }}</p>\n', { file: 'j.tscl', target: 'server', clientUrl: '/j.js' })
+  expect(js.warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^j\.tscl:3:17 props\(\) is now defProps\(\)/)])
+})
+
+test('#944: the factories\' messages name the new factories', () => {
+  const at = (src: string) => { try { parse(src, 'a.tscl'); return '' } catch (e) { return (e as Error).message } }
+  expect(at('<script lang="ts">\n  const go = defEvents<{ a: string }>()\n</script>\n<p></p>')).toMatch(/defEvents\(\): const emit = defEvents</)
+  expect(at('<script lang="ts">\n  const a = defProps<{ a: string }>()\n  const b = defProps<{ b: string }>()\n</script>\n<p></p>')).toMatch(/defProps\(\): one per component/)
 })

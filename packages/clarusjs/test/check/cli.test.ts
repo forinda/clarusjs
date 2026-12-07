@@ -336,7 +336,7 @@ test('#779: state<T>() starts from a readonly input without a clone or a cast; w
     'src/components/c.tscl': [
       '<script lang="ts">',
       '  type Row = { name: string; tags: string[] }',
-      '  const { initial } = props<{ initial: Row }>()',
+      '  const { initial } = defProps<{ initial: Row }>()',
       '  let row = state<Row>(initial)',
       "  function edit() { row = { ...row, name: 'b', tags: [...row.tags, 'x'] } }",
       '  let same = state(initial)',
@@ -677,11 +677,11 @@ test('#734: a JavaScript component\'s props(), model() and events() are typed by
    * @property {number} [age]
    */
   /** @type {Props} */
-  const { name, age = 0 } = props()
+  const { name, age = 0 } = defProps()
   /** @type {boolean} */
-  let open = model(() => false)
+  let open = defModel(() => false)
   /** @type {{ pick: string }} */
-  const emit = events()
+  const emit = defEvents()
 </script>
 <button (click)="open = !open; emit('pick', name)">{{ name.toUpperCase() }} {{ age.toFixed(0) }}</button>
 `
@@ -696,8 +696,8 @@ test('#734: a JavaScript component\'s props(), model() and events() are typed by
 
 test('#734: a JavaScript component types its props from a .ts file: an inline import() type, or a JSDoc @import tag', () => {
   for (const card of [
-    `<script>\n  /**\n   * @typedef {object} Props\n   * @property {import('../domain/user').User} user\n   */\n  /** @type {Props} */\n  const { user } = props()\n</script>\n<p>{{ user.name.toUpperCase() }}</p>\n`,
-    `<script>\n  /** @import { User } from '../domain/user' */\n  /** @type {{ user: User }} */\n  const { user } = props()\n</script>\n<p>{{ user.name.toUpperCase() }}</p>\n`,
+    `<script>\n  /**\n   * @typedef {object} Props\n   * @property {import('../domain/user').User} user\n   */\n  /** @type {Props} */\n  const { user } = defProps()\n</script>\n<p>{{ user.name.toUpperCase() }}</p>\n`,
+    `<script>\n  /** @import { User } from '../domain/user' */\n  /** @type {{ user: User }} */\n  const { user } = defProps()\n</script>\n<p>{{ user.name.toUpperCase() }}</p>\n`,
   ]) {
     const files = { 'src/domain/user.ts': 'export interface User { name: string }\n', 'src/components/user-card.tscl': card }
     expect(check({ root: project({ ...files, 'src/pages/index.tscl': `<user-card [user]="{ name: 'Ada' }" />\n` }), typescript }).diagnostics).toEqual([])
@@ -715,7 +715,7 @@ test('#768: a TypeScript package whose command isn\'t named tsc (TypeScript 6 as
 test('#769: under noUnusedParameters, a handler that doesn\'t read $event, $values or $info is not an error', () => {
   const root = project({
     'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, noUnusedParameters: true, noUnusedLocals: true, noEmit: true, target: 'ES2023', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, skipLibCheck: true } }),
-    'src/components/click-counter.tscl': '<script lang="ts">\n  const emit = events<{ bump: number }>()\n  let count = state(0)\n</script>\n\n<div><button (click)="count++; emit(\'bump\', count)">{{ count }}</button>\n<form (submit.prevent)="count = 0"><button>Reset</button></form></div>\n',
+    'src/components/click-counter.tscl': '<script lang="ts">\n  const emit = defEvents<{ bump: number }>()\n  let count = state(0)\n</script>\n\n<div><button (click)="count++; emit(\'bump\', count)">{{ count }}</button>\n<form (submit.prevent)="count = 0"><button>Reset</button></form></div>\n',
     'src/pages/index.tscl': '<script lang="ts">\n  let total = state(0)\n</script>\n\n<click-counter (bump)="total++" />\n<p>{{ total }}</p>\n',
   })
   mkdirSync(resolve(root, 'node_modules'))
@@ -725,7 +725,7 @@ test('#769: under noUnusedParameters, a handler that doesn\'t read $event, $valu
 
 test('#767: a component whose script only declares props is not an island: its <script server> child checks clean', () => {
   const root = project({
-    'src/components/site-shell.tscl': '<script lang="ts">\n  const { path = \'/\' } = props<{ path?: string }>()\n</script>\n\n<main><p>{{ path }}</p><slot /><site-footer /></main>\n',
+    'src/components/site-shell.tscl': '<script lang="ts">\n  const { path = \'/\' } = defProps<{ path?: string }>()\n</script>\n\n<main><p>{{ path }}</p><slot /><site-footer /></main>\n',
     'src/components/site-footer.tscl': '<script server lang="ts">\n  const year = new Date().getFullYear()\n</script>\n\n<footer>© {{ year }}</footer>\n',
     'src/pages/index.tscl': '<site-shell path="/"><h1>Home</h1></site-shell>\n',
   })

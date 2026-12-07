@@ -11,14 +11,14 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
    * @property {number} [max] - How many stars.
    */
                       
-                                         
+                                            
      
                                                
                    
      
-                            
+                               
                                  
-                       
+                          
   /** What a screen reader says for the star. */
   const label = (n) => (n === 1 ? '1 star' : `${n} stars`)
   return __cl_island("script-factories-js", "/src/components/script-factories-js.tscl?import", { max, value, ...(__cl_opts?.class && { __cl_class: __cl_opts.class }) }, "<span" + __cl_attrHtml("class", ["stars cl-c-script-factories-js-x7achf", (__cl_class)].join("")) + " role=\"group\" aria-label=\"Rate\"" + __cl_passedHtml(__cl_attrs, ["class","role","aria-label","style"]) + __cl_attrHtml("style", (__cl_attrs.style)) + ">\n  " + __cl_forHtml(0, Array.from({ length: props.max }, (_, i) => i + 1), (n, $index) => "\n    <button type=\"button\" class=\"star\"" + __cl_attrHtml("aria-label", (label(n))) + __cl_attrHtml("aria-pressed", (n <= value)) + " data-cl-a=\"0\" data-cl-e=\"0\">★</button>\n  ", null) + "\n</span>", undefined, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"])

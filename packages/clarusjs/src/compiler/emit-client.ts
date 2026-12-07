@@ -94,7 +94,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
       : `  const ${i.name} = state(${value(i, '__cl_props')})\n`
   }
   out += inputsLine({ ...ir, inputs: ir.inputs.filter((i) => !inputs.includes(i)) })
-  // props<T>(): an object of getters, so props.name reads the input's current value (and tracks it in effects)
+  // defProps<T>(): an object of getters, so props.name reads the input's current value (and tracks it in effects)
   if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => `get ${k}() { return ${rewriteClientExpr(k, ir.signals)} }`).join(', ')} }\n`
   if (ir.script) out += indentScript(rewriteClient(ir.script, ir.signals, { stateFromServer: true, forms: formName(ir.scriptImports) }))
   const lines = wiring(ir, ir.nodes, undefined, '__cl_root', ir.signals, 0)

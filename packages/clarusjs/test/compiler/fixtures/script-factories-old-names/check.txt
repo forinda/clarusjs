@@ -1,0 +1,2 @@
+3:17 deprecated-factory props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it). The old name is an error from the next minor
+7:16 deprecated-factory events() is now defEvents(): const emit = defEvents<T>() (clarusjs migrate renames it). The old name is an error from the next minor

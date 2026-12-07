@@ -400,3 +400,42 @@ test('factory-shadow: an import is judged by its local name (renamed, default an
   expect(found("import model from './x.ts'")).toEqual(['2:10'])
   expect(found("import * as model from './x.ts'")).toEqual(['2:15'])
 })
+
+test('factory-shadow (#944): the new names too, defProps(), defModel(), defEvents() and defContext()', () => {
+  const source = `<script lang="ts">
+  import { defProps } from './store.ts'
+  function defEvents(): void {}
+  const props = defProps<{ a: string }>()
+  let value = defModel<string>(() => '')
+  const emit = defEvents<{ go: number }>()
+</script>
+<p (click)="emit('go', 1)">{{ props.a }} {{ value }}</p>
+`
+  const found = lint(source, file).filter((m) => m.rule === 'factory-shadow')
+  expect(found.map((m) => `${m.line}:${m.column} ${m.severity}`)).toEqual(['2:12 error', '3:12 error'])
+  expect(found[0]!.message).toContain("the script's defProps (an import) hides the factory")
+})
+
+test('deprecated-factory (#944): an old factory name warns where it is called, naming the new one, with a fix', async () => {
+  const { applyFixes, compile } = await import('../../src/compiler/index.ts')
+  const source = `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  const props = props<{ a: string }>()
+  let value = model<string>(() => '')
+  const emit = events<{ go: number }>()
+  const theme = context(themeKey, () => 'light')
+</script>
+<p (click)="emit('go', 1)">{{ props.a }} {{ value }} {{ theme }}</p>
+`
+  const found = lint(source, file).filter((m) => m.rule === 'deprecated-factory')
+  expect(found.map((m) => `${m.line}:${m.column} ${m.severity}`)).toEqual(['3:17 warning', '4:15 warning', '5:16 warning', '6:17 warning'])
+  expect(found[0]!.message).toBe('props() is now defProps(): const props = defProps<T>() (clarusjs migrate renames it). The old name is an error from the next minor')
+  const fixed = applyFixes(source, found)
+  expect(fixed).toContain('const props = defProps<{ a: string }>()\n  let value = defModel<string>(() => \'\')\n  const emit = defEvents<{ go: number }>()\n  const theme = defContext(themeKey')
+  expect(lint(fixed, file).filter((m) => m.rule === 'deprecated-factory')).toEqual([])
+  expect(compile(fixed, { file, target: 'server', clientUrl: '/x.js' }).warnings).toEqual([])
+  // A script that declares the new name itself: no fix (it would hide the factory)
+  const own = lint('<script lang="ts">\n  import { defProps } from \'./t.ts\'\n  const props = props<{ a: string }>()\n</script>\n<p>{{ props.a }}{{ defProps }}</p>\n', file).filter((m) => m.rule === 'deprecated-factory')
+  expect(own.length).toBe(1)
+  expect(own[0]!.fix).toBeUndefined()
+})

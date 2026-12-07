@@ -53,12 +53,12 @@ export type TemplateNode =
  * (every position the same), `ts` is the TypeScript as written and `typeImports` its type-only imports (type checking
  * reads those).
  */
-export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** props()/model()/events() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[]; /** Where `export` starts on a type that stays in the script (type checking drops the keyword). */ stayingExports?: number[] }
+export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** defProps()/defModel()/defEvents() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[]; /** Factory calls by an old name (defProps() for defProps(), …; #944), at the file's positions: deprecated. */ oldFactories?: { name: string; start: number }[]; /** Where `export` starts on a type that stays in the script (type checking drops the keyword). */ stayingExports?: number[] }
 /**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
  */
-export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (context(tabsKey)). */ key?: string; /** props<{ a?: T }>() without a default: optional all the same. */ optional?: true; /** Destructured, const { name } = props<T>(): where the pattern names it. */ bindingStart?: number; /** A factory default as written, TypeScript (`default` is it stripped, for the compiler). */ defaultTs?: string }
+export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (defContext(tabsKey)). */ key?: string; /** defProps<{ a?: T }>() without a default: optional all the same. */ optional?: true; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; /** A factory default as written, TypeScript (`default` is it stripped, for the compiler). */ defaultTs?: string }
 // @import type { A, B } from '…': types for @input declarations (erased from compiled output, used by type checking).
 export type TypeImport = { clause: string; from: string; start: number; clauseStart: number }
 // @import { a, b } from '…' or @import data from './x.json': values a template uses. Server-only in components
@@ -73,7 +73,7 @@ export type ImportDecl = { name: string; from: string; start: number }
  * An `@event` declaration (#442): the event's name and the type of the value it sends, with their offsets.
  * @see https://clarusjs.com/guide/events#from-a-child-island-to-its-parent
  */
-export type EventDecl = { name: string; type: string; start: number; nameStart: number; typeStart: number; /** The `/** … *\/` right before it (events<T>() members). */ doc?: string }
+export type EventDecl = { name: string; type: string; start: number; nameStart: number; typeStart: number; /** The `/** … *\/` right before it (defEvents<T>() members). */ doc?: string }
 // @type Name = … and @interface Name { … }: types for the file's @input props. Local: other files see them only
 // through the component's props; types to share go in a .ts file. Erased from compiled output, used by type checking.
 // `type`: what follows the name (and its type parameters): the aliased type, or the interface's `extends … { … }`.
@@ -95,9 +95,9 @@ export type ParsedFile = {
   script?: Script // start = offset of the first char inside <script>
   /** <script server> (#430): runs at render on the server only. `tag` = offset of `<script`. */
   serverScript?: Script & { tag: number }
-  /** props<T>() in the script: the variable it's read through (props.name), and the props it holds. */
+  /** defProps<T>() in the script: the variable it's read through (props.name), and the props it holds. */
   props?: { name: string; keys: string[]; nameStart: number }
-  /** const emit = events<T>() in the script: where it names emit. */
+  /** const emit = defEvents<T>() in the script: where it names emit. */
   emitStart?: number
   // Top-level <style> blocks: `scoped` ones are scoped to the component; `global` and `plain` (no attribute) aren't.
   // `tag`: where the <style> tag starts.
@@ -185,7 +185,7 @@ export function parse(source: string, file: string): ParsedFile {
     return next && /\n/.test(next[0]) ? { text: source.slice(at, close + 2), end: close + 2 } : undefined
   }
   // <script> or <script lang="ts"> (types turned to spaces: the compiler reads JavaScript at the same positions).
-  // The declarations the factories make (props()/model()/events()/context()), into the parse, at the file's positions
+  // The declarations the factories make (defProps()/defModel()/defEvents()/defContext()), into the parse, at the file's positions
   const declare = (made: ReturnType<typeof factories>, start: number) => {
     for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}), ...(i.bindingStart !== undefined ? { bindingStart: start + i.bindingStart } : {}) })
     for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
@@ -193,6 +193,7 @@ export function parse(source: string, file: string): ParsedFile {
     if (made.props) out.props = { ...made.props, nameStart: start + made.props.nameStart }
     if (made.emitStart !== undefined) out.emitStart = start + made.emitStart
   }
+  const old = (made: ReturnType<typeof factories>, start: number) => (made.old.length ? { oldFactories: made.old.map((o) => ({ name: o.name, start: start + o.start })) } : {})
   const blanked = (code: string, made: ReturnType<typeof factories>) => {
     for (const [from, to] of made.blank) code = code.slice(0, from) + code.slice(from, to).replace(/[^\n]/g, ' ') + code.slice(to)
     return code
@@ -202,12 +203,12 @@ export function parse(source: string, file: string): ParsedFile {
     if (!lang) {
       // JavaScript (#734): the factories typed with JSDoc; a script without them is as it was
       // (only whether a name is there: the reader decides from the syntax, comments and all)
-      if (!/\b(props|model|events|context)\b/.test(code)) return { code, start }
+      if (!/\b(defProps|defModel|defEvents|defContext|props|model|events|context)\b/.test(code)) return { code, start }
       try {
         const made = factories(code, code, { js: true })
         if (!made.blank.length) return { code, start }
         declare(made, start)
-        return { code: blanked(code, made), start, factories: made.blank, factoryRefs: made.refs }
+        return { code: blanked(code, made), start, factories: made.blank, factoryRefs: made.refs, ...old(made, start) }
       } catch (e) {
         if (e instanceof StripError) fail(e.message, start + e.pos)
         // not JavaScript the factories' reader parses: left to the compiler's own errors, as before
@@ -217,11 +218,11 @@ export function parse(source: string, file: string): ParsedFile {
     if (lang.kind !== 'static' || !['ts', 'typescript'].includes(String(lang.value))) fail('<script lang> takes "ts"', lang.start)
     try {
       const js = stripTypes(code)
-      // props()/model()/events(): the declarations @input, @model and @event make; their statements turn to spaces.
+      // defProps()/defModel()/defEvents(): the declarations @input, @model and @event make; their statements turn to spaces.
       const made = factories(code, js.code) // defaults read from the JavaScript: 1 as number is 1
       const jsCode = blanked(js.code, made)
       declare(made, start)
-      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(js.stayingExports.length ? { stayingExports: js.stayingExports } : {}), ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs } : {}) }
+      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(js.stayingExports.length ? { stayingExports: js.stayingExports } : {}), ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs } : {}), ...old(made, start) }
     } catch (e) {
       if (e instanceof StripError) fail(e.message, start + e.pos)
       throw e
