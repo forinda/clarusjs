@@ -53,7 +53,7 @@ Each is its own module, so an island ships only the ones it imports (all six are
 
 ### enter and exit
 
-`enter(el)` marks an element `data-open`, with `data-starting-style` for its first frame; `exit(el)` marks it `data-closed` with `data-ending-style` until its animations finish (await it, then remove the element). Style the transition from those attributes:
+`enter(el)` marks an element `data-open`, with `data-starting-style` for its first frame; `exit(el)` marks it `data-closed` with `data-ending-style` until its and its children's animations finish, infinite ones (a spinner) aside. It resolves `true` once closed (then remove or hide the element) and `false` if `enter(el)` opened it again meanwhile: `if (await exit(el)) el.hidden = true`. Style the transition from those attributes:
 
 ```css
 .popup { transition: opacity 150ms; }

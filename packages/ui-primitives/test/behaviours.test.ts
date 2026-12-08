@@ -118,6 +118,44 @@ test('enter / exit: data-starting-style for a frame, data-open; then data-ending
   expect(el.hasAttribute('data-ending-style')).toBe(false)
 })
 
+/** Stub getAnimations: `running` lists each element's animations (with their end time; Infinity never ends). */
+function animations(running: Map<Element, { endTime: number; finished: Promise<unknown> }[]>) {
+  const proto = Element.prototype as unknown as { getAnimations?: (o?: { subtree?: boolean }) => unknown[] }
+  const real = proto.getAnimations
+  proto.getAnimations = function (this: Element, o?: { subtree?: boolean }) {
+    const els = o?.subtree ? [this, ...this.querySelectorAll('*')] : [this]
+    return els.flatMap((e) => (running.get(e) ?? []).map((a) => ({ finished: a.finished, effect: { getComputedTiming: () => ({ endTime: a.endTime }) } })))
+  }
+  return () => { proto.getAnimations = real }
+}
+const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+
+test('#910: exit waits for its children, not for an infinite animation, and resolves false when enter() came meanwhile', async () => {
+  const el = html('<div><span class="fade"></span><span class="spin"></span></div>')
+  let end!: () => void
+  const fade = new Promise<void>((r) => (end = r))
+  const restore = animations(new Map([[el.firstElementChild!, [{ endTime: 300, finished: fade }]], [el.lastElementChild!, [{ endTime: Infinity, finished: new Promise(() => {}) }]]]))
+  try {
+    let done = false
+    const closing = exit(el).then((v) => { done = true; return v })
+    await frames()
+    expect(done).toBe(false) // the child's fade still runs
+    end()
+    expect(await closing).toBe(true) // the spinner doesn't hold it
+    expect(el.hasAttribute('data-ending-style')).toBe(false)
+    // Closed, then opened again before the close ends: the caller must not hide it.
+    let end2!: () => void
+    const restore2 = animations(new Map([[el.firstElementChild!, [{ endTime: 300, finished: new Promise<void>((r) => (end2 = r)) }]]]))
+    try {
+      const again = exit(el)
+      void enter(el)
+      end2()
+      expect(await again).toBe(false)
+      expect(el.hasAttribute('data-open')).toBe(true)
+    } finally { restore2() }
+  } finally { restore() }
+})
+
 test('focusReturn: focus goes back to what had it when the element goes', () => {
   document.body.innerHTML = '<button id="t">t</button><div id="d"><input id="i"></div>'
   const trigger = document.getElementById('t') as HTMLElement
