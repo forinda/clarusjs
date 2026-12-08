@@ -331,7 +331,9 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
 // clarusjs/motion from 1,842 B to 2,332 B on its own. forBlock's hook for it leaves the runtime and the fixture site as
 // they were (4,819 and 7,108 B), so only islands using @transition pay.
 // Before: 1,920 B for @transition on @if (#641: 1,842 B).
-test('size budget: clarusjs/motion stays within 2,432 B gzip on its own, and a site without @transition ships none of it', async () => {
+// 2,624 B: the chunk is at 2,407 B; reading running animations once per batch, the read-then-write move and one reflow
+// for leaving rows (#912) take it to 2,573 B.
+test('size budget: clarusjs/motion stays within 2,624 B gzip on its own, and a site without @transition ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -339,7 +341,7 @@ test('size budget: clarusjs/motion stays within 2,432 B gzip on its own, and a s
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2432)
+  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2624)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)

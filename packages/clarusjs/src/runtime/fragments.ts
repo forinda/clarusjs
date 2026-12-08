@@ -10,6 +10,7 @@ export function fragmentUrl(url: URL): string {
 }
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
+const build = (doc: Document) => doc.querySelector('meta[name=cl-build]')?.getAttribute('content')
 
 /** Fetch the page's fragment and swap it in. Throws when there is none (the caller then loads the page normally). */
 export async function swap(
@@ -24,11 +25,13 @@ export async function swap(
   // Redirected: the page moved, and the address bar would keep the old URL. Failing loads the page normally.
   if (!res.ok || res.redirected) throw new Error(`${res.status}: ${src}`)
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
+  // Another deploy's page: its islands would import that build's modules beside this one's (#923). Loaded normally.
+  if (build(doc) != build(document)) throw new Error('another build')
   const next = region(doc)
   const old = region(document)
   // A body can only replace a body, and a marked region a marked region: otherwise load the page normally.
   if ((next === doc.body) !== (old === document.body)) throw new Error('different swap regions')
-  for (const title of next.querySelectorAll('title')) title.remove() // some parsers leave the leading <title> in the body
+  for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
   // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
   // second, stale copy added after it would win the cascade on every later update.

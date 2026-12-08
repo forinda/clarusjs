@@ -3587,3 +3587,62 @@ test('navigation guide: a search started elsewhere leaves focus on a control the
   // The same element, kept through the swap, still has focus
   expect(await page.evaluate(() => document.activeElement === (window as { __kept?: Element | null }).__kept && document.activeElement !== document.body)).toBe(true)
 })
+
+test('#905: Back after a fragment navigation lands where the visitor was, not near the top', async ({ page }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => window.scrollTo(0, 2000))
+  await page.waitForFunction(() => Math.abs(scrollY - 2000) < 2)
+  // A link the page has, followed as a click would (the fragment navigator intercepts it).
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page).toHaveURL(/\/guide\/components$/)
+  await expect(page.locator('h1')).toContainText('Components')
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await page.goBack()
+  await expect(page).toHaveURL(/\/guide\/styles$/)
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
+})
+
+test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  // This tab's page now looks like it came from an earlier deploy.
+  await page.evaluate(() => {
+    document.querySelector('meta[name="cl-build"]')!.setAttribute('content', 'earlier')
+    ;(window as { __old?: boolean }).__old = true
+  })
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page).toHaveURL(/\/guide\/components$/)
+  await expect(page.locator('h1')).toContainText('Components')
+  expect(await page.evaluate(() => (window as { __old?: boolean }).__old)).toBeUndefined() // a new document
+  expect(await page.locator('meta[name="cl-build"]').getAttribute('content')).not.toBe('earlier')
+})
+
+test('#898: under a strict style-src (no unsafe-inline), style bindings still apply', async ({ page }) => {
+  // The island style's hash is the only inline style allowed: style="" attributes from the server are not applied.
+  await page.route('**/guide/attributes', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "style-src 'self' 'sha256-PsVgZyNoKa02lu+CiZOlNNAw6t25tUX615OjUd7aCZg='" } })
+  })
+  await page.goto('/guide/attributes')
+  const button = page.locator('.attr-demo-button')
+  await expect(page.locator('cl-island[c="attr-demo"]')).toHaveAttribute('data-cl-ready', '')
+  await expect.poll(() => button.evaluate((el) => getComputedStyle(el).getPropertyValue('--hue').trim())).toBe('180')
+  await page.locator('.attr-demo input[type="range"]').fill('90')
+  await expect.poll(() => button.evaluate((el) => getComputedStyle(el).getPropertyValue('--hue').trim())).toBe('90')
+})
+
+test('#898: the site\'s Content-Security-Policy (report only) is sent, and pages with islands, code and navigation break none of it', async ({ page }) => {
+  const violations: string[] = []
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) violations.push(m.text()) })
+  const response = await page.goto('/guide/attributes')
+  expect(response!.headers()['content-security-policy-report-only']).toContain("script-src 'self'")
+  await expect(page.locator('cl-island[c="attr-demo"]')).toHaveAttribute('data-cl-ready', '')
+  await page.locator('.attr-demo-button').click()
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Components')
+  await page.goto('/')
+  await page.goto('/tour/1') // a client route's shell
+  await expect(page.locator('h1')).toBeVisible()
+  expect(violations).toEqual([])
+})
