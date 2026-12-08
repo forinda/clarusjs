@@ -419,3 +419,18 @@ test('review: initial data JSON writes alike (NaN and null, -0 and 0, undefined,
   await flush()
   expect(r.value).toBe(answer)
 })
+
+test('review: an initial object with its own $cl key is not taken for a written-out Map', async () => {
+  const name = uniq()
+  const older = new Map([['count', 1]])
+  const first = resource(() => Promise.resolve(older), { key: () => [name], initial: older })
+  await flush()
+  const newer = { $cl: ['m', ['count', 1]] }
+  resource(() => Promise.resolve(older), { key: () => [name], initial: newer })
+  await flush()
+  expect(first.value).toBe(newer)
+  const nested = { $cl: { $cl: ['o', []] } }
+  resource(() => Promise.resolve(older), { key: () => [name], initial: nested })
+  await flush()
+  expect(first.value).toBe(nested)
+})

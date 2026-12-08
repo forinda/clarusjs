@@ -11,3 +11,5 @@ An `action()` call whose function cancels it at once (disposing its island) reje
 A keyed `resource()` whose `initial` is a different `Map`, `Set` or `BigInt`-holding value than the cached answer now replaces it; before, two Maps compared equal.
 
 Calls to an `action()` running at the same time are joined only when their inputs are the same data: `NaN` and `null`, a `Date` and its string, or two Maps with different entries no longer share one request (each got the first call's answer), and equal BigInt inputs now join.
+
+A keyed `resource()` whose `initial` is an object with its own `$cl` key is no longer taken for an equal `Map`, `Set` or other written-out value (and an `action()` input with one no longer joins a call with such an input).

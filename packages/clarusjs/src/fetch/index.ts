@@ -409,15 +409,17 @@ const cache = new Map<string, Entry>()
  */
 // The same data: by its JSON with what JSON loses written out (the data the page sends, runtime/serialize.ts: Map,
 // Set, BigInt, Date, undefined, NaN, ±Infinity, -0), or for what that can't write (a cycle), as the same value.
-// ponytail: an object with its own `$cl` key can match a written-out value; serialize.ts escapes those, not worth it here.
+// An object with its own `$cl` key is written out too (as serialize.ts escapes it), so it never matches one.
 const same = (a: unknown, b: unknown) => { try { return hash(a, 1) === hash(b, 1) } catch { return Object.is(a, b) } }
 const hash = (v: unknown, data?: 1) => JSON.stringify(v, function (this: Record<string, unknown>, k, x) {
   const raw = this[k] // before toJSON: a Date, not its string
   if (data && (raw === undefined || raw instanceof Date || typeof raw === 'bigint' || (typeof raw === 'number' && (!Number.isFinite(raw) || Object.is(raw, -0))))) {
     return { $cl: [typeof raw, raw instanceof Date ? raw.getTime() : Object.is(raw, -0) ? '-0' : String(raw)] }
   }
-  return data && (x instanceof Map || x instanceof Set) ? { $cl: [x instanceof Map ? 'm' : 's', ...x] }
-    : x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x
+  if (data && (x instanceof Map || x instanceof Set)) return { $cl: [x instanceof Map ? 'm' : 's', ...x] }
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return x
+  const o = Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return data && '$cl' in x ? { $cl: ['o', o] } : Object.fromEntries(o) // entries: an array, not escaped again
 })
 const entryOf = (key: unknown[]): Entry => {
   const h = hash(key)
