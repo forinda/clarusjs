@@ -8,12 +8,13 @@ import { scriptDeclarations, scriptNames } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
+import { splitEvent, targetWarning } from './events.ts'
 
 /**
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -245,6 +246,16 @@ export const lintRules: LintRuleDef[] = [
       for (const i of parsed.imports) {
         if (kebabOf(i.name).includes('-')) continue
         report(i.start, `'${i.name}' is one word: give components two or more (e.g. app${i.name[0]!.toUpperCase()}${i.name.slice(1)}), so the tag has a kebab-case form and can't be mistaken for an HTML element`)
+      }
+    },
+  },
+  {
+    // #832: (window:resize) listens on the element (the compiler warns too, but only a build shows that).
+    name: 'event-name',
+    check({ elements, report }) {
+      for (const el of elements) for (const a of el.attrs) {
+        const target = a.kind === 'event' && targetWarning(splitEvent(a.name).type)
+        if (target) report(a.start, target)
       }
     },
   },

@@ -21,7 +21,8 @@ export function modifierError(type: string, mods: string[]): string | null {
     const key = m.toLowerCase()
     if (ORDER.includes(key)) continue
     if (KEYS[key] || SYSTEM.includes(key) || /^[a-z0-9]$/.test(key)) {
-      if (!KEY_EVENTS.has(type)) return `.${m} is a key: for (keydown) and (keyup)`
+      // (document:keydown.esc): targetWarning says what's wrong with it
+      if (!KEY_EVENTS.has(type.replace(/^(window|document):/i, ''))) return `.${m} is a key: for (keydown) and (keyup)`
       continue
     }
     return `unknown modifier .${m}: use ${ORDER.join(', ')}, a key (enter, esc, space, tab, up, down, left, right, a letter…) or ctrl, shift, alt, meta`
@@ -42,4 +43,12 @@ export function guardCode(mods: string[]): string {
   if (keys.includes('prevent')) code += '$event.preventDefault(); '
   if (keys.includes('stop')) code += '$event.stopPropagation(); '
   return code
+}
+
+// #832: (window:resize) listens on the element for an event of that name. What to write instead, or null.
+export function targetWarning(type: string): string | null {
+  const m = /^(window|document):/i.exec(type)
+  if (!m) return null
+  const target = m[1]!.toLowerCase()
+  return `(${type}) never fires: it listens on this element. Add the listener to ${target} in the script, see https://clarusjs.com/guide/events#the-window-and-the-document`
 }

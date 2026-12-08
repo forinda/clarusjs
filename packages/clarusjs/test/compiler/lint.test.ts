@@ -304,3 +304,17 @@ test('deprecated-factory (#944): an old factory name warns where it is called, n
   expect(own.length).toBe(1)
   expect(own[0]!.fix).toBeUndefined()
 })
+
+test('#832 event-name: (window:x) and (document:x) listen on the element, and never fire', () => {
+  const source = `<script>
+  let n = state(0)
+</script>
+<div (window:resize)="n++" (document:keydown.esc)="n = 0" (cl:dismiss)="n++">
+  <button (click)="n++">a</button>
+</div>
+`
+  expect(lint(source, file).filter((m) => m.rule === 'event-name').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)).toEqual([
+    '4:6 warning (window:resize) never fires: it listens on this element. Add the listener to window in the script, see https://clarusjs.com/guide/events#the-window-and-the-document',
+    '4:28 warning (document:keydown) never fires: it listens on this element. Add the listener to document in the script, see https://clarusjs.com/guide/events#the-window-and-the-document',
+  ])
+})
