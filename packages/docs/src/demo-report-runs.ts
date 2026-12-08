@@ -2,7 +2,7 @@
 const runs = new Map<string, string[]>()
 
 /** The run's key, as recorded, linked and looked up: ?run=, at most 40 characters. */
-export const runKey = (url: URL) => url.searchParams.get('run')?.slice(0, 40) ?? ''
+export const runKey = (url: URL) => [...(url.searchParams.get('run') ?? '')].slice(0, 40).join('') // by code point: a cut emoji can't be encoded
 
 export function step(url: URL, name: string) {
   const run = runKey(url)

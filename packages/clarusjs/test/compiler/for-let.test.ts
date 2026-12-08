@@ -131,3 +131,10 @@ test('#589 review: rows of a table (the parser puts a <tbody> between a row’s 
   expect(document.querySelector('output')!.textContent).toBe('A,b,C')
   expect([...document.querySelectorAll('.v')].map((c) => c.textContent)).toEqual(['A', 'b', 'C'])
 })
+
+test('#864 review: a __cl_ item or alias in a loop that renders only on the server still compiles (no browser row to collide with)', async () => {
+  const src = '@for (__cl_x of [1, 2]; track $index; let __cl_i = $index) {<i>{{ __cl_x }}{{ __cl_i }}</i>}\n'
+  expect(error(src)).toBe('')
+  const { render } = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code, 'clname-s')
+  expect(await render({})).toContain('<i>10</i><i>21</i>')
+})

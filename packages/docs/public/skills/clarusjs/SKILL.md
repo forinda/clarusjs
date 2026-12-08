@@ -133,10 +133,10 @@ For data the page needs when it loads, use `load()` on the server instead.
   const f = form(signup, {
     submit: async (values) => {
       failed = ''
-      const r = await fetch('/api/signup', { method: 'POST', body: JSON.stringify(values) })
-      // A failed request resolves too. Say so apart from the fields: a field error would block sending the same
-      // values again, and a 503 is worth a retry. Return { errors } only for what the server rejected (a taken email).
-      if (!r.ok) failed = "Couldn't sign up. Try again."
+      // A failed request (a 503) resolves; no network rejects. Say either apart from the fields: a field error would
+      // block sending the same values again. Return { errors } only for what the server rejected (a taken email).
+      const r = await fetch('/api/signup', { method: 'POST', body: JSON.stringify(values) }).catch(() => null)
+      if (!r?.ok) failed = "Couldn't sign up. Try again."
     },
   })
 </script>

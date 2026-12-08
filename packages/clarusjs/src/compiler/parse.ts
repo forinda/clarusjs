@@ -633,7 +633,6 @@ export function parse(source: string, file: string): ParsedFile {
     let track: string | null = null
     let trackStart = -1
     const aliases: ForAlias[] = []
-    if (m![1]!.trim().startsWith('__cl_')) fail(`"${m![1]!.trim()}": names starting with __cl_ are reserved for the compiler; pick another`, itemStart)
     for (const clause of rest) {
       // let s = $index, n = $count (#585): the row's implicit names, named for nested loops.
       if (/^let\s/.test(clause.text)) {
@@ -649,7 +648,6 @@ export function parse(source: string, file: string): ParsedFile {
           if (FOR_IMPLICIT.includes(name!)) fail(`"${name}" is an implicit @for variable: name the alias something else`, start)
           if (name === m![1]!.trim()) fail(`"${name}" is this @for's item: name the alias something else`, start)
           if (aliases.some((x) => x.name === name)) fail(`"${name}" is named twice in this @for`, start)
-          if (name!.startsWith('__cl_')) fail(`"${name}": names starting with __cl_ are reserved for the compiler; pick another`, start)
           aliases.push({ name: name!, of: of!, start })
         }
         continue
