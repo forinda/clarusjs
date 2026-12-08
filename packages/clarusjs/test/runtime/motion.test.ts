@@ -615,3 +615,17 @@ test('#912 P3: rows removed together each leave from their own place (pinned the
   expect(leaving.map((li) => [li.style.position, li.style.top])).toEqual([['absolute', '40px'], ['absolute', '60px'], ['absolute', '80px'], ['absolute', '100px']])
   expect(rows[6]!.style.position).toBe('') // staying rows stay in the flow
 })
+
+test('#1017 review: a pinned leaving row keeps its own width, not its on-screen one (a scaled list doubles that)', async () => {
+  const island = await mount(keyed)
+  const rows = [...island.querySelectorAll('li')] as HTMLElement[]
+  // In a list under transform: scale(2): 100px wide, 200px on screen.
+  for (const li of rows) {
+    Object.defineProperty(li, 'offsetWidth', { configurable: true, get: () => 100 })
+    li.getBoundingClientRect = () => new DOMRect(0, 0, 200, 40)
+  }
+  animate(rows[2]!)
+  press(island, 'cut')
+  await frame()
+  expect(rows[2]!.style.width).toBe('100px')
+})
