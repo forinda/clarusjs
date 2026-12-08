@@ -2117,14 +2117,15 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
 test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it, Escape returns to ☰', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
   const menu = page.getByRole('button', { name: 'Open menu' })
   const drawer = page.locator('#sidebar')
   const inert = (selector: string) => page.locator(selector).first().evaluate((el) => !!el.closest('[inert]'))
   await menu.click()
   await expect(drawer).toBeVisible()
   // Everything but the drawer is out of reach, for the keyboard and for assistive tech.
-  for (const selector of ['main', '.site-header', '.skip-link', 'footer']) expect(await inert(selector), selector).toBe(true)
+  // Polled: inert follows the popover's toggle event, which is queued.
+  for (const selector of ['main', '.site-header', '.skip-link', 'footer']) await expect.poll(() => inert(selector), selector).toBe(true)
   expect(await inert('#sidebar a')).toBe(false)
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab')
@@ -2145,7 +2146,7 @@ test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it
 test('#916 review: the open phone drawer is a modal dialog named Menu; closed, and from 1024px, it is the Pages navigation', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
   const drawer = page.locator('#sidebar')
   await expect(drawer).toHaveAttribute('role', 'navigation')
   await page.getByRole('button', { name: 'Open menu' }).click()
@@ -2163,7 +2164,7 @@ test('#916 review: the open phone drawer is a modal dialog named Menu; closed, a
 test('#916 review: widening the page to 1024px with the phone drawer open closes it and frees the page', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
   const drawer = page.locator('#sidebar')
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(drawer).toBeVisible()
@@ -2190,7 +2191,7 @@ test('#916 review: a phone drawer opened before its island attached is made moda
 test('#916 review: opening the phone drawer from the keyboard moves focus into it, on its close button; Escape returns to ☰', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/islands')
-  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
   const menu = page.getByRole('button', { name: 'Open menu' })
   await menu.focus()
   await page.keyboard.press('Enter')
