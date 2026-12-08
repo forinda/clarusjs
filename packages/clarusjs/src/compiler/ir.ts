@@ -573,15 +573,16 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const late = (x: { kind: string; name: string }) => x.kind !== 'event' && (x.name === 'value' || x.name === 'checked')
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))
     // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value, or
-    // without one its text, as the browser reads it (trimmed, spaces collapsed; not with entities in it): written, or
-    // with {{ }} in it, rendered.
+    // without one its text, as the browser reads it (entities decoded, ASCII white space trimmed and collapsed):
+    // written, or with {{ }} in it, rendered.
     if (tag === 'option' && selectModel !== undefined) {
       const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
       const kids = node.children
-      const plain = kids.every((c) => c.type === 'text' || (c.type === 'expr' && !c.json)) && !kids.some((c) => c.type === 'text' && c.value.includes('&'))
+      const parts = kids.map((c) => (c.type === 'text' ? decodeText(c.value) : undefined))
+      const plain = kids.every((c, i) => (c.type === 'text' && parts[i] !== undefined) || (c.type === 'expr' && !c.json))
       const text = !plain ? undefined
-        : kids.every((c) => c.type === 'text') ? JSON.stringify(kids.map((c) => (c as { value: string }).value).join('').trim().replace(/\s+/g, ' '))
-          : `[${kids.map((c) => (c.type === 'text' ? JSON.stringify(c.value) : `(${(c as { expr: string }).expr})`)).join(', ')}].join('').trim().replace(/\s+/g, ' ')`
+        : kids.every((c) => c.type === 'text') ? JSON.stringify(optionText(parts.join('')))
+          : `[${kids.map((c, i) => (c.type === 'text' ? JSON.stringify(parts[i]) : `(${(c as { expr: string }).expr})`)).join(', ')}].join('').replace(/^[ \\t\\n\\f\\r]+|[ \\t\\n\\f\\r]+$/g, '').replace(/[ \\t\\n\\f\\r]+/g, ' ')`
       const mine = own ? (own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`) : text
       // An attribute, not the property: the select's own value already picks the option in the browser.
       if (mine !== undefined) {
@@ -840,4 +841,24 @@ function loadingUrl(tag: string, attr: string, attrs: Attr[]): string | undefine
   // <meta http-equiv> is a page directive (refresh sends the visitor elsewhere): its content is written as is.
   if (t === 'meta' && name === 'content' && attrs.some((x) => x.name.toLowerCase() === 'http-equiv')) return 'is a page directive (a refresh can send the visitor to another site)'
   return LOADS[t]?.[name]
+}
+
+// An option's text as the browser reads it: ASCII white space trimmed and collapsed (not &nbsp;).
+const optionText = (text: string) => text.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]+$/g, '').replace(/[ \t\n\f\r]+/g, ' ')
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }
+/**
+ * Written text with its character references decoded, or undefined when it has one this can't be sure of.
+ * ponytail: numeric references and the six common names only; another name (&copy;), or one without its `;`, gives
+ * no match. The full table (2,000+ names) would cost the package more than it is worth here.
+ */
+function decodeText(text: string): string | undefined {
+  let sure = true
+  const out = text.replace(/&(?:#(\d+)|#[xX]([\da-fA-F]+)|([a-zA-Z][a-zA-Z\d]*));?|&[#a-zA-Z]/g, (ref, dec?: string, hex?: string, name?: string) => {
+    const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : undefined
+    if (code !== undefined && ref.endsWith(';') && code > 0 && code <= 0x10ffff) return String.fromCodePoint(code)
+    if (name && ref.endsWith(';') && name in NAMED) return NAMED[name]!
+    sure = false
+    return ref
+  })
+  return sure ? out : undefined
 }

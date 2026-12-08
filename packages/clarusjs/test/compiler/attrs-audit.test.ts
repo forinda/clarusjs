@@ -207,6 +207,21 @@ test('#831: <select [value]> matches an option by its rendered text when the tex
   expect(html).not.toContain('<option selected>a')
 })
 
+test('#831 review: <select [value]> matches an option whose text has entities by the text the browser reads', async () => {
+  const src = `<script lang="ts">
+  const { v, b } = defProps<{ v: string; b: string }>()
+</script>
+<select [value]="v"><option>Other</option><option>A &amp; B</option><option>&lt;{{ b }}&#62;</option><option>&#x41;&nbsp;Z</option><option>&copy; x</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-e')).render as (p: object) => string
+  expect(render({ v: 'A & B', b: 'b' })).toContain('<option selected>A &amp; B</option>')
+  expect(render({ v: '<b>', b: 'b' })).toContain('<option selected>&lt;b&#62;</option>')
+  // &nbsp; is not white space the browser trims or collapses
+  expect(render({ v: 'A\u00a0Z', b: 'b' })).toContain('<option selected>&#x41;&nbsp;Z</option>')
+  expect(render({ v: 'A Z', b: 'b' })).not.toContain('selected')
+  // A named entity outside the few the compiler knows: no match rather than a wrong one
+  expect(render({ v: '\u00a9 x', b: 'b' })).not.toContain('selected')
+})
+
 const SVG = 'http://www.w3.org/2000/svg'
 
 test('#831: @if and @for inside <svg> in an island create SVG elements; <foreignObject> content stays HTML', async () => {
