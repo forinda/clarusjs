@@ -9,14 +9,15 @@ type Hot = Element & { __cl_hot?: () => Record<string, unknown> }
 
 // The page as the dev server renders it now, shared by the swaps one edit sets off (a .ts several islands import),
 // so the page is rendered once, not once per island module (#889). One edit's modules carry its time (`t=`); a swap
-// for another edit, or starting after the render arrived, fetches again.
-let rendering: { t: string | null; html: Promise<string> } | undefined
+// for another edit, for another page (the URL changed meanwhile), or starting after the render arrived, fetches again.
+let rendering: { key: string; html: Promise<string> } | undefined
 const render = (t: string | null) => {
-  if (rendering?.t !== t) {
+  const key = `${t} ${location.href}`
+  if (rendering?.key !== key) {
     const html = fetch(location.href, { headers: { accept: 'text/html' } })
       .then((res) => { if (!res.ok) throw new Error(`${res.status}`); return res.text() })
       .finally(() => { if (rendering?.html === html) rendering = undefined })
-    rendering = { t, html }
+    rendering = { key, html }
   }
   return rendering.html
 }

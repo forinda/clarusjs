@@ -117,3 +117,12 @@ test('#889 review: a swap from a later edit does not reuse a render still in fli
   await Promise.all([swap('http://localhost/src/counter.tscl?import&t=8'), swap('http://localhost/src/other.tscl?import&t=9')])
   expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2)
 })
+
+test('#889 review: a render is shared only for the same page: the URL changing meanwhile renders it again', async () => {
+  serve(page('<cl-island c="counter" src="/src/counter.tscl?import" p="{&quot;start&quot;:1}" s="{}"><button>new</button></cl-island><cl-island c="other" src="/src/other.tscl?import"><i>new other</i></cl-island>'))
+  const first = swap('http://localhost/src/counter.tscl?import&t=5')
+  location.href = 'http://localhost/elsewhere' // location is a stub here: the page changed (a fragment swap)
+  const second = swap('http://localhost/src/other.tscl?import&t=5')
+  await Promise.all([first, second])
+  expect(vi.mocked(fetch).mock.calls.map((c) => new URL(String(c[0])).pathname)).toEqual(['/', '/elsewhere'])
+})
