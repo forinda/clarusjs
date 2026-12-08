@@ -115,7 +115,7 @@ test("vite preview: a malformed URL is a 400 (no stack); a path can't reach a si
     await server.close()
     rmSync(sibling, { recursive: true, force: true })
   }
-})
+}, 30_000) // starts a preview server: slow on Windows CI
 
 test('vite preview serves the built pages at their routes, with or without a trailing slash', async () => {
   const { preview } = await import('vite')
@@ -134,7 +134,7 @@ test('vite preview serves the built pages at their routes, with or without a tra
   } finally {
     await server.close()
   }
-})
+}, 30_000) // starts a preview server: slow on Windows CI
 
 test('an island that renders a nested island in the browser points it at the nested chunk\'s real URL', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
