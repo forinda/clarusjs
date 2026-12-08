@@ -215,7 +215,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
     }
     // Before precompressing, so the copies get their .br/.gz too.
-    if (options.adapter === 'netlify') writeFlatPages(out, routes)
+    if (options.adapter === 'netlify' || options.adapter === 'cloudflare') writeFlatPages(out, routes)
     if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })

@@ -166,8 +166,8 @@ test('a full-URL (CDN) base moves only the assets: the worker answers at the sit
   expect(JSON.parse(readFileSync(resolve(cdn, 'dist/client/_routes.json'), 'utf8')).include).toEqual(['/api/ping', '/api/ping/']) // at the root, not under /docs
 }, 120_000)
 
-test('#917: under a base, a static file redirect (a page without its trailing slash) stays under the base; a missing one gets 404.html', async () => {
-  const docs = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/install.tscl': '<h1>Install</h1>', 'src/pages/404.tscl': '<h1>Not here</h1>', 'public/_redirects': '/legacy /docs/guide/install/ 301\n' })
+test('#917: under a base, a page answers at its canonical URL and a static file redirect stays under the base; a missing one gets 404.html', async () => {
+  const docs = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/install.tscl': '<h1>Install</h1>', 'src/pages/404.tscl': '<h1>Not here</h1>', 'public/_redirects': '/legacy /docs/guide/install/ 301\n', 'public/manual/index.html': '<h1>Manual</h1>' })
   await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
   const out = resolve(docs, 'dist/client')
   const mf = new Miniflare({
@@ -176,10 +176,17 @@ test('#917: under a base, a static file redirect (a page without its trailing sl
     assets: { directory: out, binding: 'ASSETS', routerConfig: { has_user_worker: true, static_routing: { user_worker: ['/docs', '/docs/*'] } } },
   })
   try {
-    const r = await mf.dispatchFetch('https://site.example/docs/guide/install?x=1', { redirect: 'manual' })
+    // #1026: the page's canonical URL (no trailing slash) answers with the page, not a redirect (to the slash form,
+    // which also answers: guide/install.html and guide/install/index.html are both there).
+    for (const path of ['/docs/guide/install?x=1', '/docs/guide/install/?x=1']) {
+      const page = await mf.dispatchFetch(`https://site.example${path}`, { redirect: 'manual' })
+      expect(page.status, path).toBe(200)
+      expect(unscoped(await page.text())).toContain('<h1>Install</h1>')
+    }
+    // A folder of public files has only its index.html: the assets' slash redirect keeps the base.
+    const r = await mf.dispatchFetch('https://site.example/docs/manual?x=1', { redirect: 'manual' })
     expect(r.status).toBe(307)
-    expect(r.headers.get('location')).toBe('/docs/guide/install/?x=1')
-    expect(unscoped(await (await mf.dispatchFetch('https://site.example/docs/guide/install/')).text())).toContain('<h1>Install</h1>')
+    expect(r.headers.get('location')).toBe('/docs/manual/?x=1')
     // A _redirects rule's target is written with the base already: kept as it is (#917 review).
     const moved = await mf.dispatchFetch('https://site.example/docs/legacy', { redirect: 'manual' })
     expect(moved.headers.get('location')).toBe('/docs/guide/install/')
