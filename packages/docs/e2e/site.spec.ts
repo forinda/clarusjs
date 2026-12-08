@@ -2097,6 +2097,30 @@ test('code blocks have line numbers, except shell commands', async ({ page }) =>
   await expect(sh).not.toHaveClass(/line-numbers/)
 })
 
+test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility; its reset does not', async ({ page }) => {
+  await page.goto('/guide/tailwind')
+  // What a Tailwind v4 site adds: its layers, a reset in base, utilities in utilities.
+  await page.addStyleTag({
+    content: `@layer theme, base, components, utilities;
+      @layer base { h1, h2 { font-size: inherit; margin: 0 } }
+      @layer utilities { .text-6xl { font-size: 60px } .lg\\:hidden { display: none } }`,
+  })
+  const css = await page.evaluate(() => {
+    const content = document.querySelector('#content')!
+    const h1 = content.querySelector('h1')!
+    h1.classList.add('text-6xl')
+    content.insertAdjacentHTML('beforeend', '<div id="t-mobile" class="flex lg:hidden">phones</div><div id="t-flex" class="flex">x</div>')
+    const style = (el: Element) => getComputedStyle(el)
+    return {
+      h1: style(h1).fontSize,
+      h2: style(content.querySelector('h2')!).fontSize,
+      mobile: style(document.querySelector('#t-mobile')!).display,
+      flex: style(document.querySelector('#t-flex')!).display,
+    }
+  })
+  expect(css).toEqual({ h1: '60px', h2: '22px', mobile: 'none', flex: 'flex' })
+})
+
 test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, and a links row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/guide/islands')

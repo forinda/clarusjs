@@ -2,8 +2,10 @@
    built one; a test fails when they differ. Sites using the theme get the built, plain CSS: they need no Tailwind.
 
    - No preflight: the theme keeps its own base styles below, and a site its own.
-   - Utilities are unlayered, like the rules below: ordinary specificity decides, so a utility (a class) wins over a
-     base rule for an element (a, li). In a layer, every unlayered rule would win over it.
+   - Everything is in one cascade layer, components.theme-docs (#915), after Tailwind's base and before its utilities:
+     a site's Tailwind utilities, and any CSS of its own outside layers, win over the theme; Tailwind's reset doesn't.
+     The order statement names Tailwind's layers, so it holds whichever stylesheet loads first. Inside the layer,
+     ordinary specificity decides, so the theme's own utility (a class) wins over its base rule for an element (a, li).
    - The tokens (--bg, --accent…) stay the public way to restyle the theme; Tailwind's colours and fonts are built on
      them (bg-surface, text-muted, border-rule, bg-accent-soft, font-mono…), so utilities follow light and dark.
    - Classes come from the theme's own templates only, and only from their class="…" attributes: scripts/classes.js
@@ -12,9 +14,9 @@
    - Rules below use @apply for keywords and token colours (flex items-center border border-rule text-muted), and
      plain declarations for sizes: Tailwind's spacing and radii are in rem, the theme's sizes in px. No hover: variant
      either (it adds @media (hover: hover)); :hover rules @apply instead. */
-@layer theme;
+@layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme) source(none);
-@import 'tailwindcss/utilities.css' source(none);
+@import 'tailwindcss/utilities.css' layer(components.theme-docs) source(none);
 @source '../../node_modules/.cache/theme-docs/classes.txt'; /* the templates' class names: scripts/classes.js */
 
 @theme inline {
@@ -30,7 +32,8 @@
   --font-mono: var(--mono);
 }
 
-/* The theme's own rules: unlayered, as before (in a layer, any rule of a site's would win over them). */
+/* The theme's own rules, in its layer (closed at the end of the file). */
+@layer components.theme-docs {
 /* @clarusjs/theme-docs: a quiet reading layout. Every colour, font and size is a custom property on :root (tokens). */
 :root {
   --header-height: 64px;
@@ -436,3 +439,5 @@ html[data-cl-navigating]::before {
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
 }
+
+} /* @layer components.theme-docs */
