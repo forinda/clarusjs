@@ -65,7 +65,7 @@ Handlers are delegated: an island listens once per event type on its own element
 
 Handlers run innermost first, along the path the event took when it started: a handler that removes its own element (a row's delete button) doesn't stop the ones further out. A handler that throws is reported, as an uncaught error is (`window.onerror` and error trackers see it), and the handlers further out still run.
 
-Because of delegation, `$event.currentTarget` is the island, not the element with the handler. Use `$event.target`, or `$event.target.closest('…')` when the event can start in a child of the element.
+While a handler runs, `$event.currentTarget` is the element the handler is on, as with a listener of its own (`$event.target` is where the event started, which can be a child of it). Read it in the handler, before any `await`: afterwards it is `null`, as for any event once it has been dispatched.
 
 Events that happen before an island's code has loaded are not lost. A click, key press or submit on an island that attaches later (`attach="interaction"`, `"idle"` or `"visible"`) is replayed once it's ready.
 
