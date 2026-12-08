@@ -99,3 +99,15 @@ test('a copy still leaving (@transition: inert, no longer the page\'s) is not on
   expect(reload).not.toHaveBeenCalled()
   expect(calls).toEqual([{ src: '/src/counter.tscl?import&t=9', state: { count: 2 }, html: '<button>new</button>', p: '{"start":1}' }])
 })
+
+test('#889: islands swapped by one edit (a shared .ts) render the page once, not once each', async () => {
+  serve(page('<cl-island c="counter" src="/src/counter.tscl?import" p="{&quot;start&quot;:1}" s="{}"><button>new</button></cl-island><cl-island c="other" src="/src/other.tscl?import"><i>new other</i></cl-island>'))
+  await Promise.all([swap('http://localhost/src/counter.tscl?import&t=6'), swap('http://localhost/src/other.tscl?import&t=6')])
+  expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+  expect(document.querySelector('cl-island[c="counter"]')!.innerHTML).toBe('<button>new</button>')
+  expect(document.querySelector('cl-island[c="other"]')!.innerHTML).toBe('<i>new other</i>')
+  expect(reload).not.toHaveBeenCalled()
+  // A later edit renders the page again.
+  await swap('http://localhost/src/counter.tscl?import&t=7')
+  expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2)
+})

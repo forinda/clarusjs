@@ -7,6 +7,13 @@ import { parse, stringify } from './serialize.ts'
 
 type Hot = Element & { __cl_hot?: () => Record<string, unknown> }
 
+// The page as the dev server renders it now, shared by the swaps one edit sets off (a .ts several islands import),
+// so the page is rendered once, not once per island module (#889). A swap starting after it arrived fetches again.
+let rendering: Promise<string> | undefined
+const render = () => (rendering ??= fetch(location.href, { headers: { accept: 'text/html' } })
+  .then((res) => { if (!res.ok) throw new Error(`${res.status}`); return res.text() })
+  .finally(() => { rendering = undefined }))
+
 /** Swap the islands of the component at `url` (the new module's URL, `…?import&t=…`) in place. */
 export async function swap(url: string): Promise<void> {
   const next = new URL(url, location.href)
@@ -17,9 +24,7 @@ export async function swap(url: string): Promise<void> {
   const old = mine(document)
   if (!old.length) return
   try {
-    const res = await fetch(location.href, { headers: { accept: 'text/html' } })
-    if (!res.ok) throw new Error(`${res.status}`)
-    const fresh = mine(new DOMParser().parseFromString(await res.text(), 'text/html'))
+    const fresh = mine(new DOMParser().parseFromString(await render(), 'text/html'))
     if (fresh.length !== old.length) throw new Error('the islands moved')
     old.forEach((el, i) => {
       // The island's own attributes (props a parent island may have changed, attach mode), the new markup and module.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Writing to a prop declared with `defProps()` says "prop count is read-only", not "@input count is read-only".
 - A component has one root element: several at the top, a root `<fragment>`, or `@for` at the top are flagged once (`one-root`), and the quick fix wraps them in a `<div>`. A plain `<style>` is no longer flagged.
 - A file with many unclosed `{{` in attribute values, or unclosed `@if (` conditions, no longer slows the editor down on every keystroke.
 - Highlighting a line with a thousand or more opening brackets (`{`, `[`, `(`) no longer takes seconds: such a line is left plain. A line of 20,000 nested `{` took several seconds to tokenize, and now takes milliseconds.
