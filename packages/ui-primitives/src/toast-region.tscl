@@ -107,7 +107,9 @@
     const place = () => {
       if (!('showPopover' in list)) return
       const modal = (d: Element) => d.isConnected && d.matches(':modal')
-      const top = opened.filter(modal).pop() ?? [...document.querySelectorAll('dialog')].filter(modal).pop()
+      // Modals open before the region attached have no recorded order: the one with focus is on top (#863 review).
+      const open = [...document.querySelectorAll('dialog')].filter(modal)
+      const top = opened.filter(modal).pop() ?? open.find((d) => d.contains(document.activeElement)) ?? open.pop()
       const host = top ?? el
       if (list.parentElement === host) return
       if (list.matches(':popover-open')) list.hidePopover()

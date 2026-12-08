@@ -75,3 +75,30 @@ test('#863 review: a region taken out of the page takes its list with it, out of
   await dialog.getByRole('button', { name: 'Delete project' }).click() // a render: the region sees it's gone
   await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(0)
 })
+
+test('#863 review: a region attaching with modals already open puts the list in the one that has focus, not the last in the page', async ({ page }) => {
+  // Hold the region's module so it attaches only after the dialogs are open.
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  await page.route(/toast-region[^/]*\.js/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  // B, after the demo's dialog in the page, opens first; the demo's dialog opens last and takes focus.
+  await page.evaluate(() => {
+    const b = document.createElement('dialog')
+    b.id = 'dlg-b'
+    b.innerHTML = '<button>B</button>'
+    document.body.append(b)
+    b.showModal()
+    ;(document.querySelector('dialog#toast-dialog') as HTMLDialogElement).showModal()
+  })
+  release()
+  await page.locator('cl-island[c="toast-region"][data-cl-ready]').waitFor({ state: 'attached' })
+  const dialog = page.locator('dialog#toast-dialog')
+  await dialog.getByRole('button', { name: 'Delete project' }).click()
+  await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(1)
+  await expect(page.locator('#dlg-b [data-part="toast-list"]')).toHaveCount(0)
+})
