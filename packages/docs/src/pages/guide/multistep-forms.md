@@ -116,6 +116,81 @@ Submit checks every step, not only the last one. With an error anywhere, it goes
 
 **Errors from the server** land the same way: `submit` returns `{ errors }` by path, and they go on their fields, in the summary, and take the user to their step. `f.setErrors(errors)` does the same from anywhere else. In the demo, sign up as `taken@example.com` to see one.
 
+## Steps as components
+
+A long form reads better as a component per step. Write `id` and `data-cl-step` on the component's tag: they land on its root element, which becomes the step. Bind its part of the values with `[(value)]`, and declare that part in the component with `defModel()`. The state and the engine stay in the parent, so it's still one form.
+
+```tscl
+{{-- apply-form.tscl --}}
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  let application = state({ applicant: { name: '', email: '' }, addresses: [{ id: 1, street: '', city: '', postcode: '', main: true }] })
+  const f = form(application, { submit: (values) => send(values) })
+</script>
+
+<form [engine]="f">
+  <applyApplicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
+  <applyAddresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
+  <fieldset id="apply-review" data-cl-step>…</fieldset>
+</form>
+```
+
+```tscl
+{{-- apply-applicant.tscl --}}
+<script lang="ts">
+  let value = defModel<{ name: string; email: string }>()
+</script>
+
+<fieldset>
+  <legend>Step 1 of 3: About you</legend>
+  <label>Full name <input required [(value)]="value.name"> <small data-cl-message></small></label>
+  <label>Email <input type="email" required [(value)]="value.email"> <small data-cl-message></small></label>
+</fieldset>
+```
+
+The parent's binding gives each field its whole path: the name is `applicant.name`, the second address's city `addresses.1.city`. A schema, server errors and the error summary all use those paths.
+
+A step can hold a list. The addresses step keeps one to five addresses, and exactly one is the default. Its rules are plain functions that assign the model, and a row's fields bind by index (`[(value)]="value[$index].street"`):
+
+```tscl
+{{-- apply-addresses.tscl --}}
+<script lang="ts">
+  import { MAX_ADDRESSES, newAddress, type Address } from '~/application.ts'
+  let value = defModel<Address[]>()
+  function add() {
+    if (value.length < MAX_ADDRESSES) value = [...value, newAddress(Math.max(0, ...value.map((a) => a.id)) + 1)]
+  }
+  function remove(id: number) {
+    if (value.length <= 1) return // at least one
+    const rest = value.filter((a) => a.id !== id)
+    value = rest.some((a) => a.main) ? rest : rest.map((a, i) => ({ ...a, main: i === 0 }))
+  }
+  function makeDefault(id: number) {
+    value = value.map((a) => ({ ...a, main: a.id === id }))
+  }
+</script>
+
+<fieldset>
+  <legend>Step 2 of 3: Your addresses</legend>
+  @for (address of value; track address.id) {
+    <fieldset>
+      <legend>Address {{ $index + 1 }}{{ address.main ? ' (default)' : '' }}</legend>
+      <label>Street <input required [(value)]="value[$index].street"> <small data-cl-message></small></label>
+      …
+      <label><input type="radio" name="default" [checked]="address.main" (change)="makeDefault(address.id)"> Default address</label>
+      <button type="button" [disabled]="value.length <= 1" (click)="remove(address.id)">Remove</button>
+    </fieldset>
+  }
+  <button type="button" [disabled]="value.length >= MAX_ADDRESSES" (click)="add()">Add an address</button>
+</fieldset>
+```
+
+<applyForm />
+
+Try it: add addresses up to five, remove them down to one, make the second one the default, then remove it.
+
+A parent's `<style scoped>` doesn't reach inside its child components ([Styles](/guide/styles)). Steps that share a look import one stylesheet: `@import '../styles/steps-demo.css'`.
+
 ## Steps in separate islands
 
 The steps can be islands of their own, for a long form whose steps load as they're needed. Keep the form's state and its engine in a [store](/guide/stores), and connect each step's section with `[engine]`; they're all one form:
@@ -141,6 +216,10 @@ export const f = form(signup, { submit: (values) => send(values) })
 ```
 
 Each step connects the closest `<form>` around it (one form in the page holds them all), so Next, the hash and submit work across islands.
+
+Here each step is an island of its own, on one store. The `<form>` around them is a component without a script, so it ships nothing:
+
+<bookingForm />
 
 ## Accessibility
 

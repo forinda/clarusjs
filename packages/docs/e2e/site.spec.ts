@@ -1621,7 +1621,7 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   expect(violations).toEqual([])
 })
 
-test('multistep forms: steps as components in one island; each binds its part with [(value)], the parent marks it a step', async ({ page }) => {
+test('multistep forms: steps as components in one island; each binds its part with [(value)], the parent marks it a step; addresses: 1 to 5, one default', async ({ page }) => {
   await page.goto('/guide/multistep-forms')
   const demo = page.locator('cl-island[c="apply-form"]')
   await expect(demo).toHaveAttribute('data-cl-ready', '')
@@ -1631,19 +1631,40 @@ test('multistep forms: steps as components in one island; each binds its part wi
   await demo.getByLabel('Full name').fill('Ada Lovelace')
   await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
   await demo.getByRole('button', { name: 'Next' }).click()
-  await expect(demo.locator('#apply-address legend')).toBeFocused()
-  await expect(page).toHaveURL(/#apply-address$/)
-  await demo.getByLabel('Street').fill('12 St James Square')
-  await demo.getByLabel('City').fill('London')
+  const step = demo.locator('#apply-addresses')
+  await expect(step.locator('legend').first()).toBeFocused()
+  await expect(page).toHaveURL(/#apply-addresses$/)
+  const rows = step.locator('fieldset.address')
+  await expect(rows).toHaveCount(1)
+  await expect(step.getByRole('button', { name: 'Remove address 1' })).toBeDisabled() // at least one
+  const add = step.getByRole('button', { name: 'Add an address' })
+  for (let i = 0; i < 4; i++) await add.click()
+  await expect(rows).toHaveCount(5)
+  await expect(add).toBeDisabled() // at most five
+  await step.getByRole('button', { name: 'Remove address 5' }).click()
+  await step.getByRole('button', { name: 'Remove address 4' }).click()
+  await step.getByRole('button', { name: 'Remove address 3' }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(add).toBeEnabled()
+  await rows.nth(0).getByLabel('Street').fill('12 St James Square')
+  await rows.nth(0).getByLabel('City').fill('London')
+  await rows.nth(0).getByLabel('Postcode').fill('SW1Y 4LB')
+  await rows.nth(1).getByLabel('Street').fill('1 Marylebone Road')
+  await rows.nth(1).getByLabel('City').fill('London')
   await demo.getByRole('button', { name: 'Next' }).click()
-  await expect(demo.getByLabel('Postcode')).toBeFocused()
-  await expect(demo.getByLabel('Postcode')).toHaveAttribute('data-cl-path', '@value.postcode') // its full path: address.postcode
-  await demo.getByLabel('Postcode').fill('SW1Y 4LB')
+  await expect(rows.nth(1).getByLabel('Postcode')).toBeFocused() // a row's empty field stops Next
+  await rows.nth(1).getByLabel('Postcode').fill('NW1 5LR')
+  await rows.nth(1).getByLabel('Default address').check()
+  await expect(rows.nth(1).locator('legend')).toHaveText('Address 2 (default)')
+  await expect(rows.nth(0).locator('legend')).toHaveText('Address 1')
+  await step.getByRole('button', { name: 'Remove address 2' }).click() // the default goes: the one left becomes it
+  await expect(rows.nth(0).locator('legend')).toHaveText('Address 1 (default)')
   await demo.getByRole('button', { name: 'Next' }).click()
   const review = demo.locator('#apply-review')
   await expect(review.locator('legend')).toBeFocused()
   await expect(review).toContainText('Ada Lovelace') // the components wrote their parts back to the parent's state
-  await expect(review).toContainText('SW1Y 4LB')
+  await expect(review).toContainText('12 St James Square, London SW1Y 4LB')
+  await expect(review).not.toContainText('Marylebone')
   await review.getByRole('button', { name: 'Send application' }).click()
   await expect(demo.getByRole('status')).toHaveText('Thanks, Ada Lovelace: we got your application.')
   const { violations } = await (await axe(page)).include('cl-island[c="apply-form"]').disableRules(['color-contrast']).analyze() // contrast: #122
