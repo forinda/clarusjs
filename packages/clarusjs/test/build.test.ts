@@ -372,7 +372,9 @@ test('size budget: clarusjs/motion stays within 2,624 B gzip on its own, and a s
 
 // 4 KB: clarusjs/forms is at 3,582 B of 3,584 after #585 (one pass over the fields per change, dirty, shown); its
 // review fixes (dirty telling arrays from objects, slot counts kept per refresh for long lists) take it to 3,609 B.
-test('size budget: clarusjs/forms stays within 4 KB gzip on its own, and a site without forms ships none of it', async () => {
+// 4 KB + 64 (4,160 B): per-step remote checks (form()'s steps option: run, abort, land their errors) take it from 3,819 B
+// to 4,142 B. Trimming further would cost the code's clarity (passing the AbortController as the context, for one).
+test('size budget: clarusjs/forms stays within 4,160 B gzip on its own, and a site without forms ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -380,7 +382,7 @@ test('size budget: clarusjs/forms stays within 4 KB gzip on its own, and a site 
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4 * KB)
+  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4 * KB + 64)
   // The fixture site has no [engine]: none of the engine is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   // Engine-only text: its message ids, the steps marker, and the schema failure notice.
