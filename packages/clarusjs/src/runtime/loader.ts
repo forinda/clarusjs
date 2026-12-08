@@ -52,9 +52,10 @@ function record(el: Element): { events: Recorded[]; stop(): void } {
   return { events, stop: () => { for (const type of REPLAY) el.removeEventListener(type, listener, true) } }
 }
 
-/** Do again what the visitor did before the island attached, now that its handlers are listening. */
-function replay(events: Recorded[]): void {
-  for (const { type, target, key } of events) {
+/** Stop recording, then do again what the visitor did before the island attached (or failed to load). */
+function replay(recorded: ReturnType<typeof record>): void {
+  recorded.stop()
+  for (const { type, target, key } of recorded.events) {
     if (!target.isConnected) continue
     if (type === 'click') (target as HTMLElement).click?.()
     else if (type === 'submit') {
@@ -111,7 +112,7 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     const s = el.getAttribute('s')
     state = s === null ? undefined : (parse(s) as Record<string, unknown>)
   } catch (err) {
-    recorded.stop()
+    replay(recorded) // no longer held: a link click or a form post happens as without the island (#923)
     loading.delete(el) // network or parse failure: the next attachAll() retries
     console.error(`[clarusjs] island "${el.getAttribute('c')}" failed to load`, err)
     return 1 // to islands it holds content for
@@ -131,14 +132,12 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     loading.delete(el)
   }
   recorded.stop()
-  if (el.hasAttribute('data-cl-ready')) {
-    // Fields filled before attach with no input to replay (form restore, autofill: the value differs from the
-    // server's) send one now, before a replayed submit reads state; a field typed in gets its recorded input, once.
-    for (const f of el.querySelectorAll<HTMLInputElement>('input,textarea'))
-      // the value check first: owner() walks siblings, too slow to run for every row's field
-      if (f.value !== f.defaultValue && owner(f) === el && !recorded.events.some((e) => e.target === f && e.type === 'input')) f.dispatchEvent(new Event('input', { bubbles: true }))
-    replay(recorded.events)
-  }
+  // Fields filled before attach with no input to replay (form restore, autofill: the value differs from the
+  // server's) send one now, before a replayed submit reads state; a field typed in gets its recorded input, once.
+  if (el.hasAttribute('data-cl-ready')) for (const f of el.querySelectorAll<HTMLInputElement>('input,textarea'))
+    // the value check first: owner() walks siblings, too slow to run for every row's field
+    if (f.value !== f.defaultValue && owner(f) === el && !recorded.events.some((e) => e.target === f && e.type === 'input')) f.dispatchEvent(new Event('input', { bubbles: true }))
+  replay(recorded) // attached, or failed to: either way, what was held back happens now (#923)
 }
 
 /**
