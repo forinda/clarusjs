@@ -707,6 +707,24 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
 })
 
+test('#916: search results pass axe: each result is the option itself, not a link inside one', async ({ page }) => {
+  await page.goto('/guide/holes')
+  await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
+  await page.keyboard.press('Control+k')
+  const dialog = page.locator('dialog.search-dialog')
+  await dialog.getByRole('combobox', { name: 'Search the docs' }).fill('fragment navig')
+  await expect(dialog.getByRole('option').first()).toContainText('Fragment navigation')
+  expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
+})
+
+test('#916: an in-page jump puts its heading below the sticky header, not under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/guide/islands#cleaning-up')
+  const header = (await page.locator('header.site-header').boundingBox())!
+  const heading = (await page.locator('#cleaning-up').boundingBox())!
+  expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
+})
+
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')

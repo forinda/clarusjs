@@ -497,6 +497,7 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-height) + 16px);
 }
 body {
   margin: 0;

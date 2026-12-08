@@ -90,7 +90,8 @@
 :root[data-theme='light'] { color-scheme: light; }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* In-page jumps (#hash links, permalinks, search results to a section) stop below the sticky header, not under it. */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-height) + 16px); }
 body {
   margin: 0;
   background: var(--bg);
