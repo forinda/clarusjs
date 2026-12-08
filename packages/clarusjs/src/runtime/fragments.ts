@@ -10,7 +10,7 @@ export function fragmentUrl(url: URL): string {
 }
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
-const build = (doc: Document) => doc.querySelector('meta[name=cl-build]')?.getAttribute('content')
+const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
 /** Fetch the page's fragment and swap it in. Throws when there is none (the caller then loads the page normally). */
 export async function swap(

@@ -16,11 +16,11 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
       const want = p.split('/')
       const params: Record<string, string> = {}
       // Segment by segment: a [param] takes any one non-empty segment, anything else must be equal.
-      const hit = want.length === got.length && want.every((w, i) => {
+      const hit = want.length == got.length && want.every((w, i) => {
         const key = /^\[([A-Za-z_$][\w$]*)\]$/.exec(w)?.[1]
-        if (key === undefined) return w === got[i]
+        if (key == undefined) return w == got[i]
         params[key] = decodeURIComponent(got[i]!)
-        return got[i] !== ''
+        return got[i] != ''
       })
       if (hit) return { r, params }
     }
