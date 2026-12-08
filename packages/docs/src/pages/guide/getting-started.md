@@ -1,7 +1,7 @@
 ---
 title: "Getting started"
 group: "Introduction"
-order: 2
+order: 3
 description: "Create a clarusjs project with Vite (or from a Vite template), write your first page and run it."
 ---
 
