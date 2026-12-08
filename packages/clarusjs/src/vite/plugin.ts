@@ -23,7 +23,7 @@ import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { checkModes } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
-import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, renderEntry, scopeFor, sourceName } from './shared.ts'
+import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 import { clientPages, componentLoaderOf, isStateful, layoutsFor, pageGraph, type Files } from './graph.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -133,7 +133,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (!names.has(key)) names.set(key, componentNames(root, options.components))
       return names.get(key)
     },
-    forget: () => (names.clear(), walks.clear()),
+    forget: () => (names.clear(), walks.clear(), forgetReal()),
     components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),
     read: (file, appRoot) => {
       const code = readFileSync(file, 'utf8')
@@ -388,7 +388,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
         if (/[?&](raw|url|inline)\b/.test(id)) return null
         const file = id.replace(/\?.*$/, '')
-        edits.compiled(file, raw)
+        // The baseline is the file as on disk, as the next edit is read (hmr.ts): `raw` comes after `enforce: 'pre'`
+        // plugins (highlightTemplates), which made every style-only edit look like a markup change (#889).
+        edits.compiled(file, ((): string => { try { return readFileSync(file, 'utf8') } catch { return raw } })())
         // A page source's file is compiled from the .tscl text it produces: only under src/pages, and never when it is
         // imported as text or a URL (CHANGELOG.md?raw stays a string).
         const src = sources.find((x) => file.endsWith(x.extension))
