@@ -385,3 +385,37 @@ test('review: a different Map (or Set, or BigInt inside data) as initial replace
   await flush()
   expect(s.value).toBe(kept)
 })
+
+test('review: initial data JSON writes alike (NaN and null, -0 and 0, undefined, a Date and its ISO string) still replaces the cached one; the same again keeps a refetch', async () => {
+  const pairs: [unknown, unknown][] = [
+    [new Map([['count', null]]), new Map([['count', NaN]])],
+    [{ n: null }, { n: Infinity }],
+    [{ n: Infinity }, { n: -Infinity }],
+    [[0], [-0]],
+    [[null], [undefined]],
+    [{}, { a: undefined }],
+    [{ at: '2026-12-09T00:00:00.000Z' }, { at: new Date('2026-12-09T00:00:00.000Z') }],
+  ]
+  for (const [older, newer] of pairs) {
+    const name = uniq()
+    const first = resource(() => Promise.resolve(older), { key: () => [name], initial: older })
+    await flush()
+    const next = resource(() => Promise.resolve(older), { key: () => [name], initial: newer })
+    await flush()
+    expect(next.value, `${String(older)} then ${String(newer)}`).toBe(newer)
+    expect(first.value).toBe(newer)
+  }
+  // An equal snapshot (NaN in it) again leaves a refetch in flight the newest
+  const name = uniq()
+  const d = deferred<Map<string, number>>()
+  const r = resource(() => d.promise, { key: () => [name], initial: new Map([['count', NaN]]) })
+  await flush()
+  const p = r.refetch()
+  await flush()
+  resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', NaN]]) })
+  const answer = new Map([['count', 1]])
+  d.resolve(answer)
+  await p
+  await flush()
+  expect(r.value).toBe(answer)
+})

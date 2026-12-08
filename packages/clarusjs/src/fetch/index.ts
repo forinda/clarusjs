@@ -407,11 +407,18 @@ const cache = new Map<string, Entry>()
  * A key's hash: JSON with object keys sorted, so { page, q } and { q, page } are one key. Keys are plain values:
  * like JSON, undefined properties drop out, and Maps and Sets are all `{}`.
  */
-// The same data: by its JSON with Maps, Sets and BigInts written out (data the page sends: runtime/serialize.ts), or
-// for what that can't write (a cycle), as the same value.
+// The same data: by its JSON with what JSON loses written out (the data the page sends, runtime/serialize.ts: Map,
+// Set, BigInt, Date, undefined, NaN, ±Infinity, -0), or for what that can't write (a cycle), as the same value.
+// ponytail: an object with its own `$cl` key can match a written-out value; serialize.ts escapes those, not worth it here.
 const same = (a: unknown, b: unknown) => { try { return hash(a, 1) === hash(b, 1) } catch { return Object.is(a, b) } }
-const hash = (v: unknown, data?: 1) => JSON.stringify(v, (_, x) => (data && (typeof x === 'bigint' || x instanceof Map || x instanceof Set) ? { $cl: typeof x === 'bigint' ? `${x}` : [x instanceof Map ? 'm' : 's', ...x] }
-  : x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x))
+const hash = (v: unknown, data?: 1) => JSON.stringify(v, function (this: Record<string, unknown>, k, x) {
+  const raw = this[k] // before toJSON: a Date, not its string
+  if (data && (raw === undefined || raw instanceof Date || typeof raw === 'bigint' || (typeof raw === 'number' && (!Number.isFinite(raw) || Object.is(raw, -0))))) {
+    return { $cl: [typeof raw, raw instanceof Date ? raw.getTime() : Object.is(raw, -0) ? '-0' : String(raw)] }
+  }
+  return data && (x instanceof Map || x instanceof Set) ? { $cl: [x instanceof Map ? 'm' : 's', ...x] }
+    : x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x
+})
 const entryOf = (key: unknown[]): Entry => {
   const h = hash(key)
   let e = cache.get(h)
