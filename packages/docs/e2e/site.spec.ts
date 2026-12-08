@@ -2187,6 +2187,36 @@ test('#916 review: a phone drawer opened before its island attached is made moda
   await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
 })
 
+test('#916 review: opening the phone drawer from the keyboard moves focus into it, on its close button; Escape returns to ☰', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  // At once, before any Tab: the first control in the dialog (the WAI-ARIA modal dialog pattern), not the inert ☰.
+  await expect(page.getByRole('button', { name: 'Close the menu' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#sidebar')).toBeHidden()
+  await expect(menu).toBeFocused()
+})
+
+test('#916 review: a phone drawer opened before its island attached gets focus once it attaches', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((done) => { release = done })
+  await page.route('**/drawer-modal*.js', async (route) => { await held; await route.continue() })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#sidebar')).toBeVisible()
+  release()
+  await expect(page.getByRole('button', { name: 'Close the menu' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+})
+
 test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its steps following the bar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   // Lessons 1 and 2 done: 3 is the one to do, 4 is next, 5 and 6 are locked.
