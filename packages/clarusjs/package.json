@@ -85,10 +85,10 @@
     "happy-dom": "^21.0.4",
     "miniflare": "^4.20260730.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.0-dev.20261202.1",
     "typescript-beta": "npm:typescript@7.1.0-beta",
     "typescript6": "npm:@typescript/typescript6@6.0.2",
-    "vite": "^8.4.0",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "publishConfig": {
