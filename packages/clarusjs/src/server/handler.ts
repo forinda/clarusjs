@@ -573,7 +573,7 @@ export function createHandler(
           // A built client page: its shell's load() is its __data.json's too (prerender asks for both, in that order),
           // so the shell's head and the data describe the same page. The data request takes it; the next one loads.
           const key = mode === 'client' && !options.dev ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
-          const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, run()).get(key)
+          const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, (async () => run())()).get(key)
           if (key !== undefined && wantsData) shellLoads.delete(key)
           loaded = await (shell ?? run())
         } catch (err) {
