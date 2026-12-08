@@ -118,7 +118,7 @@ Submit checks every step, not only the last one. With an error anywhere, it goes
 
 ## Steps as components
 
-A long form reads better as a component per step. The component marks its root element a step with `data-cl-step`, and the parent names it with an `id` on its tag, which lands on that root: the same step component can sit in two forms under different ids. (`data-cl-step` itself isn't passed through a tag: `data-cl-` attributes are the framework's, so passed data can't fake them.) Bind its part of the values with `[(value)]`, and declare that part in the component with `defModel()`. The state and the engine stay in the parent, so it's still one form.
+A long form reads better as a component per step. Write `id` and `data-cl-step` on the component's tag: they land on its root element, which becomes the step, so the parent decides what its steps are and names them, and one component can be a step in one form and a plain section in another. (A spread `[...]` can't carry `data-cl-step`: only what's written on the tag counts.) Bind its part of the values with `[(value)]`, and declare that part in the component with `defModel()`. The state and the engine stay in the parent, so it's still one form.
 
 ```tscl
 {{-- apply-form.tscl --}}
@@ -129,8 +129,8 @@ A long form reads better as a component per step. The component marks its root e
 </script>
 
 <form [engine]="f">
-  <applyApplicant id="apply-applicant" [(value)]="application.applicant" />
-  <applyAddresses id="apply-addresses" [(value)]="application.addresses" />
+  <applyApplicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
+  <applyAddresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
   <fieldset id="apply-review" data-cl-step>…</fieldset>
 </form>
 ```
@@ -141,7 +141,7 @@ A long form reads better as a component per step. The component marks its root e
   let value = defModel<{ name: string; email: string }>()
 </script>
 
-<fieldset data-cl-step>
+<fieldset>
   <legend>Step 1 of 3: About you</legend>
   <label>Full name <input required [(value)]="value.name"> <small data-cl-message></small></label>
   <label>Email <input type="email" required [(value)]="value.email"> <small data-cl-message></small></label>
@@ -170,7 +170,7 @@ A step can hold a list. The addresses step keeps one to five addresses, and exac
   }
 </script>
 
-<fieldset data-cl-step>
+<fieldset>
   <legend>Step 2 of 3: Your addresses</legend>
   @for (address of value; track address.id) {
     <fieldset>

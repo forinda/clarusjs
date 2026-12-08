@@ -17,8 +17,8 @@
 </script>
 
 <form class="steps-demo" [engine]="f">
-  <applyApplicant id="apply-applicant" [(value)]="application.applicant" />
-  <applyAddresses id="apply-addresses" [(value)]="application.addresses" />
+  <applyApplicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
+  <applyAddresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
   <fieldset id="apply-review" data-cl-step>
     <legend>Step 3 of 3: Check and send</legend>
     <dl class="steps-review">

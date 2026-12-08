@@ -1,12 +1,12 @@
 {{-- Step 1 of the application demo (apply-form): a component bound to its part of the application with [(value)].
-     It marks its root a step (data-cl-step); the parent names it with the id on its tag, which lands on this <fieldset>. --}}
+     The parent makes it a step: the id and data-cl-step written on its tag land on this <fieldset>. --}}
 @import '../styles/steps-demo.css'
 <script lang="ts">
   import type { Applicant } from '~/application.ts'
   let value = defModel<Applicant>()
 </script>
 
-<fieldset data-cl-step>
+<fieldset>
   <legend>Step 1 of 3: About you</legend>
   <div class="field" data-cl-field>
     <label for="apply-name">Full name</label>

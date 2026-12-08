@@ -21,7 +21,7 @@
   }
 </script>
 
-<fieldset data-cl-step>
+<fieldset>
   <legend>Step 2 of 3: Your addresses</legend>
   @for (address of value; track address.id) {
     <fieldset class="address">

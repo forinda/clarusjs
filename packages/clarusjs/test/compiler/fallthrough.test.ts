@@ -107,3 +107,27 @@ test('#809 review: a lone root that renders no box is still the root: what a par
   expect(tag(await render('<input type="hidden" name="a" />\n', page), 'input')).toBe('<input type="hidden" name="a" id="x" data-test="t">')
   expect(tag(await render('<div hidden>panel</div>\n', page), 'div')).toContain('id="x"')
 })
+
+test('the forms markers written on a component\'s tag (data-cl-step, -field, -message, -swap) land on its root; from a spread, and the runtime\'s own markers, they never do', async () => {
+  const child = '<fieldset><legend>x</legend></fieldset>\n'
+  const html = await render(child, `@import child from './child.tscl'
+<script>
+  let fake = state({ 'data-cl-step': '', 'data-cl-e': '0', 'data-kept': 'yes' })
+</script>
+<form>
+  <child id="a" data-cl-step />
+  <child id="b" [data-cl-field]="true" data-cl-message="x" data-cl-swap />
+  <child id="c" [...]="fake" />
+  <child id="d" data-cl-e="0" data-cl-path="x" />
+</form>
+`)
+  expect(tag(html, 'fieldset id="a"')).toMatch(/data-cl-step/)
+  const b = html.match(/<fieldset[^>]*id="b"[^>]*>/)![0]
+  expect(b).toMatch(/data-cl-field/)
+  expect(b).toMatch(/data-cl-message="x"/)
+  expect(b).toMatch(/data-cl-swap/)
+  const c = html.match(/<fieldset[^>]*id="c"[^>]*>/)![0]
+  expect(c).toContain('data-kept="yes"')
+  expect(c).not.toMatch(/data-cl-/) // a spread's data can't mark a step, or fake wiring
+  expect(html.match(/<fieldset[^>]*id="d"[^>]*>/)![0]).not.toMatch(/data-cl-/) // the runtime's markers stay the runtime's
+})

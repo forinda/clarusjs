@@ -4,7 +4,7 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <counter> has no <slot /> for the content passed to it" : "[clarusjs] <counter> has no slot \"" + __cl_k + '"')
   const { start = 0 } = __cl_props
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
-  const __cl_attrs = __cl_passed(__cl_props, ["start","data-cl-persist"])
+  const __cl_attrs = { ...__cl_passed(__cl_props, ["start","data-cl-persist"]), ...__cl_opts?.marks }
   let count = (start)
   const double = (() => count * 2)()
   function add() { count++ }

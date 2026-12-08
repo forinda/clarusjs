@@ -1621,11 +1621,11 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   expect(violations).toEqual([])
 })
 
-test('multistep forms: steps as components in one island; each binds its part with [(value)] and marks its root a step, the parent names it; addresses: 1 to 5, one default', async ({ page }) => {
+test('multistep forms: steps as components in one island; each binds its part with [(value)], data-cl-step on the tag makes it a step; addresses: 1 to 5, one default', async ({ page }) => {
   await page.goto('/guide/multistep-forms')
   const demo = page.locator('cl-island[c="apply-form"]')
   await expect(demo).toHaveAttribute('data-cl-ready', '')
-  await expect(demo.locator('cl-island[c="apply-applicant"] > fieldset#apply-applicant[data-cl-step]')).toHaveCount(1) // the component marks its root a step; the id comes from the parent's tag
+  await expect(demo.locator('cl-island[c="apply-applicant"] > fieldset#apply-applicant[data-cl-step]')).toHaveCount(1) // the id and data-cl-step written on the parent's tag, on the component's root
   await demo.getByRole('button', { name: 'Next' }).click()
   await expect(demo.getByLabel('Full name')).toBeFocused() // checked: the step's first error
   await demo.getByLabel('Full name').fill('Ada Lovelace')

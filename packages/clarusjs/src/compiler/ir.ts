@@ -16,7 +16,7 @@ export type IRNode =
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
   // models: [(name)]="path" bindings: each write from the child runs `set` (a statement using __cl_v).
-  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string }
+  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; marks?: { name: string; expr: string }[] }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
   | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[] }
@@ -77,6 +77,8 @@ const ATTACH_MODES = ['load', 'idle', 'visible', 'interaction']
 export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'base', 'link', 'script', 'meta'])
 // Elements the compiler has rules for by name (script and style content, URL loading, raw text, form binding).
 const CASE_CHECKED = new Set([...SPREAD_REFUSED, 'style', 'textarea', 'title', 'select', 'input', 'option', 'optgroup', 'slot', 'svg', 'icon'])
+// The forms engine's markers an author may write on a component's tag (see the component case below).
+const TAG_MARKS = new Set(['data-cl-step', 'data-cl-field', 'data-cl-message', 'data-cl-swap'])
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
@@ -358,6 +360,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const models: { name: string; set: string }[] = []
       let attach: string | undefined
       let cls: string | undefined
+      const marks: { name: string; expr: string }[] = [] // forms markers written on the tag, for the child's root
       const paths: { name: string; expr: string }[] = []
       const listens: { name: string; handler: string }[] = []
       for (const a of node.attrs) {
@@ -368,6 +371,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           if (props.some((p) => p.name === '...')) fail('one [...] per element', a.start)
           checkExpr(a.expr, file, source, a.start)
           props.unshift({ name: '...', expr: a.expr })
+          continue
+        }
+        // The forms markers an author writes (data-cl-step, -field, -message, -swap) go to the child's root by the render
+        // options, not as props: passed() drops every data-cl-* prop, so a spread's data can't mark a step or fake the
+        // runtime's wiring, while what is written on the tag here is the author's.
+        if (TAG_MARKS.has(a.name.toLowerCase()) && (a.kind === 'static' || a.kind === 'prop')) {
+          if (a.kind === 'prop') checkExpr(a.expr, file, source, a.start)
+          marks.push({ name: a.name.toLowerCase(), expr: a.kind === 'static' ? JSON.stringify(a.value) : a.expr })
           continue
         }
         if (a.name === 'class') {
@@ -449,7 +460,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const children = rest.every((c) => c.type === 'text' && !c.value.trim()) ? [] : lowerList(rest)
       if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
-      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}) })
+      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(marks.length ? { marks } : {}) })
       return
     }
     if (node.tag === 'slot') {
