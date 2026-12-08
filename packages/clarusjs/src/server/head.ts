@@ -28,12 +28,8 @@ export type SiteOptions = { url: string; name?: string; image?: string }
 
 const VOID = new Set(['meta', 'link', 'base'])
 
-// Open Graph array properties: repeated to give several values (#1025), so each value is its own tag (keyed by its
-// content: an exact duplicate still merges). og:image stays one per page: canonical and social defaults rely on it.
-const MANY = new Set(['article:tag', 'article:author', 'og:locale:alternate', 'book:tag', 'book:author', 'video:tag', 'video:actor',
-  'video:director', 'video:writer', 'music:song', 'music:album', 'music:musician'])
-// Their structured parts belong to the value before them and may repeat with the same content: never merged.
-const PARTS = new Set(['video:actor:role', 'music:song:disc', 'music:song:track', 'music:album:disc', 'music:album:track'])
+// repeated Open Graph properties (#1025)
+const MANY = /^(article:(tag|author)|og:locale:alternate|book:(tag|author)|video:(tag|actor|director|writer)|music:(song|album|musician))$/
 
 export function renderTag([tag, attrs, content]: HeadTag, base = '/'): string {
   // a root-relative URL (an icon, a stylesheet, a script) gets the site's base, as in templates
@@ -51,9 +47,7 @@ function key(tag: string): string | undefined {
   if (name === 'title' || name === 'base') return name
   if (name === 'meta') {
     if (/\scharset\b/i.test(tag)) return 'meta:charset'
-    const property = attr('property')
-    if (property !== undefined && PARTS.has(property)) return undefined
-    if (property !== undefined && MANY.has(property)) return `meta:property:${property}:${attr('content') ?? ''}`
+    if (MANY.test(attr('property') ?? '')) return `meta:property:${attr('property')}:${attr('content')}`
     for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}`
   }
   if (name === 'link' && attr('rel') === 'canonical') return 'link:canonical'
