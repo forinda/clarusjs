@@ -102,3 +102,14 @@ test('a derived that throws while pulled leaves what reads it able to run again 
   raw.set('2')
   expect(seen).toEqual([1, 2])
 })
+
+test('a derived that throws during an effect\'s run stays a dependency: fixing its input runs the effect again', () => {
+  const raw = state('1')
+  const tick = state(0)
+  const d = derived(() => JSON.parse(raw.get()) as number)
+  const seen: number[] = []
+  effect(() => { tick.get(); seen.push(d.get()) })
+  expect(() => batch(() => { tick.set(1); raw.set('{') })).toThrow()
+  raw.set('2')
+  expect(seen).toEqual([1, 2])
+})
