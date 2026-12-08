@@ -212,7 +212,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let attrElementCount = 0
   let formCount = 0
   let useCount = 0
-  let selectModel: string | undefined // inside a <select [(value)]>: its bound value, for its options' `selected`
+  let selectModel: string | undefined // inside a <select [value]> or [(value)]: its bound value, for its options' `selected`
   // Under an [engine] element: the object its fields bind (one per form, so a path can't silently miss).
   let engineScope: { root: string | null } | null = null
   const sameRoot = (path: string, at: number) => {
@@ -530,7 +530,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // A <select>: its value, or (multiple, static or bound) the selected values as an array. Its options render
       // `selected` on the server (see the option case below), so the page shows the choice before any JavaScript.
       if (a.name === 'value' && tag === 'select') {
-        selectModel = a.expr
         return [
           { kind: 'prop', name: a.name, expr: a.expr, start: a.start },
           { kind: 'event', name: 'change', expr: writeBack(a.expr, '($event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value)', a.name, a.start), start: a.start },
@@ -572,13 +571,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // A field's value and checked go last: a browser clamps a value to the min/max/step (and type) already set.
     const late = (x: { kind: string; name: string }) => x.kind !== 'event' && (x.name === 'value' || x.name === 'checked')
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))
-    // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value.
+    // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value, or
+    // without one its written text, as the browser reads it (trimmed, spaces collapsed; not with entities in it).
     if (tag === 'option' && selectModel !== undefined) {
       const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
-      if (own) {
-        const mine = own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`
-        attrs.push({ kind: 'prop', name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own.start })
-      }
+      const written = node.children.every((c) => c.type === 'text') ? node.children.map((c) => (c as { value: string }).value).join('') : '&'
+      const text = written.includes('&') ? undefined : written
+      const mine = own ? (own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`) : text !== undefined ? JSON.stringify(text.trim().replace(/\s+/g, ' ')) : undefined
+      if (mine !== undefined) attrs.push({ kind: 'prop', name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own?.start ?? node.start })
     }
     // Spread (#405): one per element, never where it could set what loads; and the forms that look like a binding.
     for (const a of node.attrs) {
@@ -592,6 +592,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const elementEvents = attrs.filter((a) => a.kind === 'event')
     const dynamic: Extract<IRNode, { kind: 'attr' }>[] = []
     let textareaValue: string | undefined
+    let selectValue: string | undefined
     let engine = false
     for (const a of attrs) {
       if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
@@ -647,9 +648,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const written = a.kind === 'prop' ? { expr: a.expr } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${p.expr}) ?? '')` : p.expr })) }
         // Under a base, a URL attribute carries it (the emitters pass its value through baseUrl(): the base once, for a
         // root-relative URL); the value keeps the shape it has without one.
-        const content = node.tag === 'textarea' && a.name === 'value'
+        // A textarea's value is its text; a select's is the option marked `selected` (#831): neither has a value attribute.
+        const content = (node.tag === 'textarea' || node.tag === 'select') && a.name === 'value'
         const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}) }
-        if (content) textareaValue = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        const joined = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        if (content && node.tag === 'textarea') textareaValue = joined
+        else if (content) selectValue = joined
         if (reactive) dynamic.push(node_)
         out.push(node_)
       }
@@ -681,7 +685,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (iconBody !== undefined) emitStatic(iconBody)
     const outer = engineScope
     if (engine) engineScope = { root: null }
-    if (tag !== 'select' || !node.attrs.some((x) => x.kind === 'model')) selectModel = tag === 'optgroup' || tag === 'option' ? selectModel : undefined
+    selectModel = tag === 'select' ? selectValue : tag === 'optgroup' || tag === 'option' ? selectModel : undefined
     const keeps = KEEP_WHITESPACE.has(node.tag)
     if (keeps) keep++
     node.children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))

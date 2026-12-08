@@ -175,3 +175,24 @@ test('#831: the media booleans disableremoteplayback and disablepictureinpicture
     expect(attrValue(name, true)).toBe(true)
   }
 })
+
+test('#831: <select [value]> marks the matching option selected on the server, by its value or its text', async () => {
+  const src = (opts: string) => `<script lang="ts">
+  const { v } = defProps<{ v: string }>()
+</script>
+<select [value]="v">${opts}</select>`
+  const render = async (opts: string) => (await importCode(compile(src(opts), { file: 'x.tscl', target: 'server' }).code, 'sel-s')).render({ v: 'b' }) as string
+  const text = await render('<option>a</option><option> b </option>')
+  expect(text).not.toContain('value="b"')
+  expect(text).toContain('<option selected> b </option>')
+  expect(text).not.toContain('<option selected>a')
+  expect(await render('<option value="a">A</option><option [value]="\'b\'">B</option>')).toMatch(/<option value="b" selected>B/)
+  const { $, html } = await mount(`<script>
+  let v = state('b')
+</script>
+<div><select [value]="v"><option>a</option><option>b</option></select><button (click)="v = 'a'">a</button></div>`)
+  expect(html).toMatch(/<option[^>]* selected[^>]*>b</)
+  expect($<HTMLSelectElement>('select').value).toBe('b')
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($<HTMLSelectElement>('select').value).toBe('a')
+})
