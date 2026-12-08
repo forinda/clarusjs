@@ -76,7 +76,7 @@ test('header-end slot: what a site adds to the header, before the theme toggle, 
 })
 
 test('sidebar: a popover nav with the current page, slots, and the header links for phones', () => {
-  expect(html).toMatch(/<nav id="sidebar" class="sidebar" aria-label="Pages" popover>/)
+  expect(html).toMatch(/<div id="sidebar" class="sidebar" role="navigation" aria-label="Pages" popover>/)
   expect(html).toMatch(/<a [^>]*href="\/guide\/start" aria-current="page"[^>]*>\s*(?:<span[^>]*>)?Start/)
   expect(html).toContain('<p class="promo">Promo</p>')
   expect(html).toMatch(/<div class="sidebar-links[^"]*">.*GitHub/s)
@@ -156,7 +156,7 @@ test('app: the header and a full-height main for a tool (a playground), without 
 test('#360: the layout is made of public parts, each usable on its own', () => {
   const parts = unscoped(readFileSync(resolve(root, 'dist/client/guide/parts/index.html'), 'utf8'))
   expect(parts).toMatch(/<header class="site-header">[\s\S]*<a href="\/guide\/start" aria-current="true">Guide<\/a>/)
-  expect(parts).toMatch(/<nav id="sidebar" class="sidebar" aria-label="Pages" popover>[\s\S]*<p class="top">Top<\/p>[\s\S]*<a [^>]*href="\/guide\/start" aria-current="page"[^>]*>\s*(?:<span[^>]*>)?Start/)
+  expect(parts).toMatch(/<div id="sidebar" class="sidebar" role="navigation" aria-label="Pages" popover>[\s\S]*<p class="top">Top<\/p>[\s\S]*<a [^>]*href="\/guide\/start" aria-current="page"[^>]*>\s*(?:<span[^>]*>)?Start/)
   expect(parts).toMatch(/<details class="toc-inline">\s*<summary>On this page<\/summary>[\s\S]*<a href="#a">A<\/a>/)
   expect(parts).toMatch(/<footer class="page-footer">[\s\S]*<a class="next" href="\/guide\/next">/)
   expect(parts).toMatch(/<footer class="site-footer">\s*<p>Acme footer<\/p>\s*<\/footer>/)
@@ -165,7 +165,7 @@ test('#360: the layout is made of public parts, each usable on its own', () => {
 })
 
 test('#369: the docs sidebar as designed: search, groups with an icon and a chevron that collapse, a guide line, the current page marked, badges', () => {
-  const sidebar = /<nav id="sidebar"[\s\S]*?<\/nav>/.exec(html)![0]
+  const sidebar = /<div id="sidebar"[\s\S]*?(?=<main)/.exec(html)![0]
   // Search at the top, opening the same dialog as the header's button (and Ctrl/⌘K).
   expect(sidebar).toMatch(/<button type="button" [^>]*data-search-open[^>]*>[\s\S]*Search[\s\S]*<kbd[^>]*>⌘K<\/kbd>/)
   // Groups are <details>: the current page's group open, a collapsed one closed, each with its icon.
@@ -181,7 +181,7 @@ test('#369: a collapsed group holding the current page is open', () => {
 })
 
 test('#370: the phone drawer as designed: "Menu", a switch between sections, and a links row (menuLinks, then social)', () => {
-  const sidebar = /<nav id="sidebar"[\s\S]*?<\/nav>/.exec(html)![0]
+  const sidebar = /<div id="sidebar"[\s\S]*?(?=<main)/.exec(html)![0]
   expect(sidebar).toMatch(/<div class="sidebar-head[^"]*">\s*<span[^>]*>Menu<\/span>/)
   const sw = /<div class="sidebar-switch[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(sidebar)![1]!
   expect(sw).toMatch(/<a [^>]*href="\/learn\/one"(?![^>]*aria-current)[^>]*>Learn<\/a>/)

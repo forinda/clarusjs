@@ -2142,6 +2142,51 @@ test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it
   expect(await page.locator('[inert]').count()).toBe(0)
 })
 
+test('#916 review: the open phone drawer is a modal dialog named Menu; closed, and from 1024px, it is the Pages navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  const drawer = page.locator('#sidebar')
+  await expect(drawer).toHaveAttribute('role', 'navigation')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
+  const { violations } = await (await axe(page)).include('#sidebar').disableRules(['color-contrast']).analyze() // contrast: #122
+  expect(violations).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(drawer).toBeHidden()
+  await expect(drawer).toHaveAttribute('role', 'navigation')
+  await expect(drawer).not.toHaveAttribute('aria-modal')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
+})
+
+test('#916 review: widening the page to 1024px with the phone drawer open closes it and frees the page', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  const drawer = page.locator('#sidebar')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(drawer).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(() => page.locator('[inert]').count()).toBe(0)
+  expect(await drawer.evaluate((el) => el.matches(':popover-open'))).toBe(false)
+  await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
+  await expect(drawer).not.toHaveAttribute('aria-modal')
+})
+
+test('#916 review: a phone drawer opened before its island attached is made modal once it attaches', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((done) => { release = done })
+  await page.route('**/drawer-modal*.js', async (route) => { await held; await route.continue() })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(page.locator('#sidebar')).toBeVisible()
+  release()
+  await expect.poll(() => page.locator('main').evaluate((el) => !!el.closest('[inert]'))).toBe(true)
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
+})
+
 test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its steps following the bar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   // Lessons 1 and 2 done: 3 is the one to do, 4 is next, 5 and 6 are locked.
