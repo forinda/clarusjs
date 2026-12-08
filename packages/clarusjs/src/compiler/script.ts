@@ -646,11 +646,23 @@ export function rewriteServer(code: string, browser = false): string {
   // A top-level derived is computed again once the script has run, from the final state (#883): at its own line it
   // misses the writes after it. Only one written inline (derived(() => …), a function the client has too, not a name
   // that may hold another later) that reads a written name, or a derived that does: the others keep their value.
+  // A name counts when it can't hold another function later: a const function, or a function declaration never assigned.
   const { written } = topLevelWrites(ast)
   const reads = new Set(written)
+  const named = (name: string): N | undefined => {
+    for (const n of ast.body as N[]) {
+      if (n.type === 'FunctionDeclaration' && n.id?.name === name) return writesTo(code, new Set([name])).length ? undefined : n
+      if (n.type === 'VariableDeclaration' && n.kind === 'const') {
+        const d = (n.declarations as N[]).find((d) => d.id.type === 'Identifier' && d.id.name === name)
+        if (d) return /FunctionExpression/.test(d.init?.type) ? d.init : undefined
+      }
+    }
+    return undefined
+  }
   const isDerived = (d: N) => {
-    const fn = d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'derived' ? (d.init.arguments as N[])[0] : undefined
-    if (!fn || !/FunctionExpression/.test(fn.type) || !referencesNames(code.slice(fn.start, fn.end), reads)) return false
+    const arg = d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'derived' ? (d.init.arguments as N[])[0] : undefined
+    const fn = arg?.type === 'Identifier' ? named(arg.name) : arg && /FunctionExpression/.test(arg.type) ? arg : undefined
+    if (!fn || !readsNames(fn, code, reads)) return false
     reads.add(d.id.name)
     return true
   }
@@ -747,6 +759,27 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
     return undefined
   }
   print(parseScript(code), code, visit(names, new WeakSet()))
+  return found
+}
+
+/** Does `node` (in `code`) read any of `names` as they are where it stands, past names its own scopes declare? */
+function readsNames(node: N, code: string, names: Set<string>): boolean {
+  let found = false
+  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
+    if (found) return ''
+    if (!entered.has(n)) {
+      const shadowed = [...scopeNames(n)].filter((name) => active.has(name))
+      if (shadowed.length) {
+        entered.add(n)
+        print(n, code, visit(new Set([...active].filter((name) => !shadowed.includes(name))), entered), parent, key)
+        return ''
+      }
+    }
+    if (n.type === 'Identifier' && active.has(n.name) && !isBinding(parent, key)) found = true
+    if (n.type === 'Property' && n.shorthand && active.has(n.value?.name)) found = true
+    return undefined
+  }
+  print(node, code, visit(names, new WeakSet()))
   return found
 }
 

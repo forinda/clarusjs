@@ -85,3 +85,14 @@ test('#883 review: a derived that reads no written state keeps its value (and id
   document.body.innerHTML = s.render({})
   expect(document.querySelector('p')!.textContent!.trim()).toBe('1 found')
 })
+
+test('#883 review: a derived of a named function that reads written state is recomputed with that function', async () => {
+  expect(await after("  let n = state(0)\n  const calculate = () => n * 10\n  const value = derived(calculate)\n  n++", '<b (click)="n++">{{ n }} {{ value }}</b>', 'rv6')).toEqual({ server: '1 10', browser: '1 10' })
+})
+
+test('#883 review: a derived whose own local shadows a written name keeps its identity', async () => {
+  const src = "<script>\n  let n = state(0)\n  const key = derived(() => { const n = 5; return { n } })\n  const map = new Map([[key, 'found']])\n  n++\n</script>\n<p (click)=\"n++\">{{ n }} {{ map.get(key) }}</p>"
+  const s = await importCode(compile(src, { file: 'rv7.tscl', target: 'server', clientUrl: '/rv7' }).code, 'rv7-s')
+  document.body.innerHTML = s.render({})
+  expect(document.querySelector('p')!.textContent!.trim()).toBe('1 found')
+})
