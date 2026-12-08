@@ -1,7 +1,7 @@
 // Build-time helpers for the Vite plugin: find components, and prerender every route to static HTML.
 import { resolveAlias, type Alias } from './aliases.ts'
 import { spawn } from 'node:child_process'
-import { readdirSync, realpathSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import type { ComponentNames } from '../compiler/components.ts'
@@ -32,6 +32,21 @@ export function routeToFile(route: string): string {
   // A page's fragment, likewise.
   if (path === 'index.frag.html' || path.endsWith('/index.frag.html')) return path
   return path ? `${path}/index.html` : 'index.html'
+}
+
+/**
+ * Each page's `<path>/index.html` copied to `<path>.html` (not /, not over a file already there), for hosts that serve
+ * a folder's index.html at `/path/` and redirect `/path` to it (Netlify, Cloudflare): with `path.html` they serve the
+ * canonical `/path` and redirect `/path/` to it (#1026). Doubles the HTML on disk; both hosts upload by content hash.
+ */
+export function writeFlatPages(outDir: string, routes: string[]): void {
+  for (const route of routes) {
+    const file = routeToFile(route)
+    if (!file.endsWith('/index.html')) continue // '/', a data file, a fragment
+    const from = resolve(outDir, file)
+    const to = resolve(outDir, `${file.slice(0, -'/index.html'.length)}.html`)
+    if (existsSync(from) && !existsSync(to)) copyFileSync(from, to)
+  }
 }
 
 /**
