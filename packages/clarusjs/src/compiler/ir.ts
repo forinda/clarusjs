@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, isBooleanExpr, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, isBooleanExpr, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -395,7 +395,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
           if (a.name.includes('.')) fail(`(${a.name}): modifiers are for elements' DOM events; handle it in the handler`, a.start)
           checkHandler(a.expr, file, source, a.start)
-          listens.push({ name: a.name, handler: a.expr })
+          listens.push({ name: a.name, handler: handlerStatements(a.expr) })
         }
         else if (a.kind === 'interp') {
           // name="a {{ b }}": the text, as a string prop.
@@ -653,7 +653,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       emitStatic(` data-cl-e="${index}"`)
       for (const a of elementEvents) {
         const { type, mods } = splitEvent(a.name)
-        events.push({ index, type, handler: a.kind === 'event' ? a.expr : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
+        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(a.expr) : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
       }
     }
     emitStatic('>')

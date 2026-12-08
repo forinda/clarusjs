@@ -10,7 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -73,6 +73,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const point = (text: string, sourceStart: number, sourceLength = 1) => { mappings.push([code.length, text.length, sourceStart, false, sourceLength]); code += text }
   // Where a trimmed expression starts in the source, searching from `from`.
   const at = (text: string, from: number) => source.indexOf(text, from)
+  // A handler's statements; one written as a function (`inc`, `(e) => f(e)`) is called with $event, as it runs (#832).
+  const handler = (text: string, start: number) => {
+    const f = handlerFunction(text)
+    if (!f) return copy(text, start)
+    point('(', start + f.start) // an error on the call (not callable) is at the function
+    copy(text.slice(f.start, f.end), start + f.start)
+    emit(')($event)')
+  }
   const components = new Map(parsed.imports.map((imp) => [imp.name, imp]))
   const alias = (name: string) => `__cl_I_${name.replace(/-/g, '$')}`
 
@@ -535,7 +543,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             emit(`  ;(($event: __cl_Ev<${alias(node.tag)}_E, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
             guarded()
             emit('{ ')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            handler(a.expr, at(a.expr, attrValueStart(a)))
             emit(' } __cl_use([$event, $info]) });\n') // used, for noUnusedParameters: a handler may read neither (#769)
           }
           const outer = owner
@@ -595,7 +603,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             emit(`  ;(($event: ${eventType(type, node.tag.toLowerCase())}, $values: Record<string, any>) => { `)
             guarded()
             emit('{ ')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            handler(a.expr, at(a.expr, attrValueStart(a)))
             emit(' } __cl_use([$event, $values]) });\n') // used, for noUnusedParameters: a handler may read neither (#769)
           }
         }

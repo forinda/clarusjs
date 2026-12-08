@@ -519,3 +519,12 @@ test('effect() without an import type-checks, as state() and derived() do; its c
     'a.tscl': '<script lang="ts">\n  let n = state(0)\n  function wire(el: HTMLElement): () => void {\n    const stop = effect(() => { el.textContent = String(n); return () => {} })\n    return stop\n  }\n</script>\n<p [use]="wire" (click)="n++">x</p>\n',
   })).toEqual([])
 })
+
+test('#832: a handler written as a function is checked as called with $event', () => {
+  expect(check({ 'src/components/h.tscl': `<script>
+  let n = state(0)
+  const inc = (e) => { n = n + e.clientX }
+</script>
+<b (click)="inc">{{ n }}</b><i (click)="(e) => inc(e)">x</i><u (click)="n">y</u>
+` })).toEqual([expect.stringMatching(/^src\/components\/h\.tscl:5:73 This expression is not callable/)])
+})

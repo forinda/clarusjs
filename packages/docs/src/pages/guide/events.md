@@ -7,7 +7,7 @@ description: "Handle DOM events in islands with (event), use $event, send events
 
 # Events
 
-<p class="lead"><code>(event)="…"</code> runs code when an element in an island gets that event. The handler is a statement, or several separated by <code>;</code>, and <code>$event</code> is the event.</p>
+<p class="lead"><code>(event)="…"</code> runs code when an element in an island gets that event. The handler is a statement, or several separated by <code>;</code>, or a function to call; <code>$event</code> is the event.</p>
 
 ```tscl
 <script>
@@ -21,6 +21,7 @@ description: "Handle DOM events in islands with (event), use $event, send events
 
 - **Any event:** `(click)`, `(input)`, `(keydown)`, `(submit)`, `(focus)`, `(mouseenter)`, `(toggle)` and custom names like `(rate)`.
 - **Typed:** `clarusjs check` types `$event` from the event name, a `KeyboardEvent` for `(keydown)` and a `SubmitEvent` for `(submit)`. `$event.target` is left loose, so `$event.target.value` reads without a cast.
+- **A function:** a handler that is only a function, `(click)="increment"`, `(click)="cart.add"` or `(click)="(e) => pick(e.target)"`, is called with `$event`, as in Vue.
 - **Modifiers** after the name, like `(submit.prevent)` and `(keydown.enter)`: see [below](#modifiers).
 
 ## Modifiers {since=0.17.0}
