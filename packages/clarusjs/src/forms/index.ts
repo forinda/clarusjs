@@ -290,11 +290,13 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     if (native) return
     e.preventDefault()
     const form = e.currentTarget, by = (e as SubmitEvent).submitter
-    void engine.submit().then((ok) => {
+    // A task later (#859): while the browser fires submit, requestSubmit() is ignored, and a check that is only
+    // microtasks would still be inside it.
+    void engine.submit().then((ok) => setTimeout(() => {
       if (!ok || options.submit || !(form instanceof HTMLFormElement) || !form.isConnected) return
       native = true
       try { form.requestSubmit(by?.isConnected ? by : null) } finally { native = false }
-    })
+    }))
   }
   const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit]] as const
   /** Go to the first error (document order): its step, its field. */

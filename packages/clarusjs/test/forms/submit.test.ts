@@ -165,6 +165,27 @@ test('review #233 (2): a server error for a value changed during submit is dropp
   expect(f.error('name')).toBe('Bad.')
 })
 
+test('#859: the native submission waits a task, past the browser ignoring requestSubmit() while it fires submit', async () => {
+  document.body.innerHTML = `<form data-cl-form="0" action="/subscribe" method="post">
+    <input required data-cl-path="email" name="email" value="ada@example.com"><button>Go</button>
+  </form>`
+  const f = form(state({ email: 'ada@example.com' }))
+  scope(() => connect(document.body, 0, () => f))
+  const formEl = document.querySelector('form')!
+  // Chromium: requestSubmit() does nothing while the form is firing submission events, and microtasks queued by a
+  // submit listener run before that ends (happy-dom has no such flag: modelled here, until the next task).
+  const real = HTMLFormElement.prototype.requestSubmit
+  let firing = false
+  const spy = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(function (this: HTMLFormElement, by) { if (!firing) real.call(this, by) })
+  let posted = 0
+  formEl.addEventListener('submit', (e) => { if (!e.defaultPrevented) posted++ })
+  firing = true
+  formEl.dispatchEvent(new SubmitEvent('submit', { cancelable: true, submitter: document.querySelector('button') }))
+  setTimeout(() => (firing = false))
+  await vi.waitFor(() => expect(posted).toBe(1))
+  spy.mockRestore()
+})
+
 test('#722: without a submit option, a valid form submits natively (its action), with the button that sent it', async () => {
   document.body.innerHTML = `<form data-cl-form="0" action="/subscribe" method="post">
     <label>Email <input required data-cl-path="email" name="email" value="ada@example.com"></label>
