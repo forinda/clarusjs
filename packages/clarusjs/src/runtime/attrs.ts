@@ -92,7 +92,7 @@ const checked = (v: unknown): unknown =>
     ? Object.fromEntries(Object.entries(v).filter(([, x]) => x == null || cssOk(String(x), true))) : v
 
 // HTML's boolean attributes (Vue's list, plus playsinline), for attrValue() (#831).
-const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
+const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled disablepictureinpicture disableremoteplayback formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
 
 /**
  * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute (`"true"` on `aria-*`), a string is its value.

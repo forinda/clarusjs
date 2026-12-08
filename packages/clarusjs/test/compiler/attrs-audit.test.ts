@@ -5,6 +5,7 @@
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { importCode } from '../helpers.ts'
+import { attrValue } from '../../src/runtime/attrs.ts'
 
 async function mount(source: string) {
   const s = await importCode(compile(source, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code, 'audit-s')
@@ -164,4 +165,13 @@ test('#831: a falsy value on a boolean attribute is removed in a spread or a pas
   expect(html).toContain('<button class="b" data-cl-a="0">x</button>')
   $('button.u').dispatchEvent(new Event('click', { bubbles: true }))
   expect([$('button.b').getAttribute('disabled'), $('button.b').hasAttribute('hidden')]).toEqual(['1', false])
+})
+
+test('#831: the media booleans disableremoteplayback and disablepictureinpicture go off for a falsy value, as the others do', () => {
+  for (const name of ['disableremoteplayback', 'disablepictureinpicture']) {
+    expect(attrValue(name, 0)).toBe(null)
+    expect(attrValue(name, false)).toBe(null)
+    expect(attrValue(name, '')).toBe('')
+    expect(attrValue(name, true)).toBe(true)
+  }
 })
