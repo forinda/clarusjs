@@ -15,3 +15,4 @@ Calls to an `action()` running at the same time are joined only when their input
 A keyed `resource()` whose `initial` is an object with its own `$cl` key is no longer taken for an equal `Map`, `Set` or other written-out value (and an `action()` input with one no longer joins a call with such an input).
 
 `abort()` on an `action()` (and its island going away) cancels only the calls in flight when it's called: a call started from an abort listener runs and keeps `pending` true, where before cancelling never ended.
+A bound `<select [value]>` or `[(value)]` reads its value once, where the select is: an option inside a `@for` whose item has the same name is compared with the select's value, not with itself. An option's `{{ }}` text (and a bound or interpolated `value`) is evaluated once, for its `selected` and for what it renders, and an option with an interpolated `value="{{ … }}"` is matched by that value instead of its text.

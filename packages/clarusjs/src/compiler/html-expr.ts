@@ -35,6 +35,8 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
       return ctx?.island ? `__cl_join(["<!--[s-->", ${placed}, "<!--]s-->"])` : placed
     }
     if (n.kind === 'connect' || n.kind === 'use') return '""' // its marker is static; the browser connects it
+    // Read once, by its name, for the nodes inside (a plain value there, even where the browser's wiring has a signal).
+    if (n.kind === 'let') return `((${n.name}) => ${htmlExpr(n.nodes, rw.without([n.name]), ctx)})(${wrapExpr(rw.expr(n.expr))})`
     // The attributes passed to this component (#463), on its root.
     if (n.kind === 'attr' && n.name === '...' && 'expr' in n.value && n.value.expr === '__cl_attrs') return `__cl_passedHtml(${n.base ? `__cl_baseAttrs(${JSON.stringify(n.base)}, __cl_attrs)` : '__cl_attrs'}, ${JSON.stringify((n.skip ?? []).filter((x) => x !== 'engine' && x !== 'use' && !x.includes('.')))})` // the root's own attributes win (@extends passes any of its element's); [engine], [use], [class.x] aren't attributes
     if (n.kind === 'attr' && n.name === '...') return `__cl_spreadHtml(${n.base ? `__cl_baseAttrs(${JSON.stringify(n.base)}, ${attrValueExpr(n.value, rw.expr)})` : attrValueExpr(n.value, rw.expr)}, ${JSON.stringify(n.skip ?? [])}, ${JSON.stringify(n.tag)}${rw === asWritten && n.where ? `, ${JSON.stringify(n.where)}` : ''})` // the place, for warnings: server code only
@@ -137,6 +139,7 @@ export function walk(nodes: IRNode[]): IRNode[] {
       : n.kind === 'for' ? [...walk(n.nodes), ...walk(n.empty ?? [])]
       : n.kind === 'component' ? [...walk(n.children), ...n.fills.flatMap((f) => walk(f.nodes))]
       : n.kind === 'slot' ? walk(n.fallback)
+      : n.kind === 'let' ? walk(n.nodes)
       : []),
   ])
 }

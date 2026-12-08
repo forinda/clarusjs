@@ -38,7 +38,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     all.some((n) => ((n.kind === 'if' && !n.transition) || n.kind === 'await') && n.block >= 0) && 'block as __cl_block',
     all.some((n) => n.kind === 'await' && n.block >= 0) && 'awaited as __cl_awaited',
     all.some((n) => n.kind === 'for' && !n.transition && n.block >= 0) && 'forBlock as __cl_for',
-    all.some((n) => n.kind === 'for' && n.block >= 0 && rowNames(n, ir.events).some((x) => x !== '$count')) && 'derived as __cl_derived',
+    all.some((n) => (n.kind === 'for' && n.block >= 0 && rowNames(n, ir.events).some((x) => x !== '$count')) || n.kind === 'let') && 'derived as __cl_derived',
     hasRegions && 'region as __cl_region',
     placed(all) && 'contextAt as __cl_cxAt',
     all.some((n) => n.kind === 'component' && (n.children.length > 0 || n.fills.some((f) => !f.params))) && 'untrack as __cl_untrack',
@@ -134,9 +134,14 @@ function rewriter(signals: Signals): Rewriter {
  * events directly in `nodes` are wired here; nested blocks and lists get their own calls, whose branches and rows
  * wire themselves. `ctx` names the island (top level) or the row range the scope's markers are looked up in.
  */
-function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx: string, signals: Signals, depth: number): string[] {
+function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ctx: string, outer: Signals, depth: number): string[] {
+  // A value read once (a `let`) is a derived signal here, and what's inside it is wired in this scope.
+  const lets: Extract<IRNode, { kind: 'let' }>[] = []
+  const flat = (list: IRNode[]): IRNode[] => list.flatMap((n) => (n.kind === 'let' ? (lets.push(n), flat(n.nodes)) : [n]))
+  const nodes = flat(scoped)
+  const signals: Signals = lets.length ? new Map([...outer, ...lets.map((l) => [l.name, 'derived'] as const)]) : outer
   const rw = rewriter(signals)
-  const lines: string[] = []
+  const lines: string[] = lets.map((l) => `const ${l.name} = __cl_derived(() => ${wrapExpr(rw.expr(l.expr))})`)
   const holes = nodes.filter((n) => n.kind === 'hole' && n.reactive) as Extract<IRNode, { kind: 'hole' }>[]
   if (holes.length) lines.push(`const __cl_h = __cl_holes(${ctx})`)
   for (const h of [...holes].sort((a, b) => a.index - b.index)) lines.push(`__cl_text(__cl_h[${h.index}], () => ${wrapExpr(rw.expr(h.expr))})`)
