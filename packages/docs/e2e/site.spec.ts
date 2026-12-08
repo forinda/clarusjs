@@ -1560,6 +1560,21 @@ async function stepsDemo(page: import('@playwright/test').Page, path = '/guide/f
   return demo
 }
 
+test('forms without a submit option (#859): the engine checks, then the browser sends the form to its action', async ({ page }) => {
+  await page.goto('/reference/forms')
+  const island = page.locator('cl-island[c="native-search"]')
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  const button = island.getByRole('button', { name: 'Search' })
+  await button.click()
+  // Empty: the engine's error, and no request.
+  await expect(island.getByRole('textbox', { name: 'Search' })).toHaveAttribute('aria-invalid', 'true')
+  await expect(island.locator('[data-cl-message]')).not.toBeEmpty()
+  expect(page.url()).not.toContain('q=')
+  await island.getByRole('textbox', { name: 'Search' }).fill('signals')
+  await button.click()
+  await expect(page).toHaveURL(/\/reference\/forms\?q=signals$/)
+})
+
 test('multistep forms (#722): each step legend takes focus as it shows; the review lists the values and Edit goes back; axe passes', async ({ page }) => {
   const demo = await stepsDemo(page, '/guide/multistep-forms')
   await demo.getByLabel('Name', { exact: true }).fill('Ada')
@@ -1579,6 +1594,16 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   await expect(page).toHaveURL(/#signup-account$/)
   const { violations } = await (await axe(page)).disableRules(['color-contrast']).analyze() // contrast: #122
   expect(violations).toEqual([])
+})
+
+test('multistep forms (#858): Enter in a field of the first step means Next: no later step is checked or sent', async ({ page }) => {
+  const demo = await stepsDemo(page, '/guide/multistep-forms')
+  await demo.getByLabel('Name', { exact: true }).fill('Ada')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByLabel('Email', { exact: true }).press('Enter')
+  await expect(demo.locator('#signup-account legend')).toBeFocused()
+  await expect(page).toHaveURL(/#signup-account$/)
+  await expect(demo.locator('#signup-account [aria-invalid="true"]')).toHaveCount(0) // not checked before it's seen
 })
 
 test('form validation: Next stays on a step with errors, shown on their fields and focused; then moves on, in the hash', async ({ page }) => {

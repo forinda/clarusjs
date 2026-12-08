@@ -626,7 +626,8 @@ export function provideGetters(code: string): string {
   return code.slice(0, ast.start) + print(ast, code, hook) + code.slice(ast.end)
 }
 
-export function rewriteServer(code: string): string {
+/** `browser`: a render module that runs in the browser (a client route, a child an island re-renders). */
+export function rewriteServer(code: string, browser = false): string {
   const ast = parseScript(code)
   // A top-level derived is computed again once the script has run, from the final state (#883): at its own line it
   // misses the writes after it.
@@ -642,8 +643,9 @@ export function rewriteServer(code: string): string {
     if (node.callee.name === 'state') return `(${inner})`
     if (node.callee.name === 'derived') return `(${inner})()`
     // A store's current value lives across requests on the server; render from its initial value instead, and from
-    // a copy, so a render that mutates it can't change what the next request sees.
-    if (node.callee.name === 'shared') return `structuredClone((${inner}).initial)`
+    // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
+    // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
+    if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
     return undefined
   }
   const again = late.flatMap((n) => (n.declarations as N[]).filter(isDerived).map((d) => `${d.id.name} = ${print(d.init, code, hook)}`))

@@ -263,3 +263,31 @@ test('review: <style> text inside a <script> is script: changing it is not a sty
     await s.close()
   }
 }, 30_000)
+
+test('#889: a style-only edit stays CSS-only when another plugin transforms .tscl before clarusjs (highlightTemplates)', async () => {
+  const st = app()
+  st.w('src/components/note.tscl', '<p>note</p>\n<style scoped>\n  p { color: rgb(1, 1, 1); }\n</style>\n')
+  const pre: Plugin = { name: 'pre', enforce: 'pre', transform: (code, id) => (id.endsWith('.tscl') ? code.replace('<p>note</p>', '<p>note!</p>') : null) }
+  const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [pre, clarusjs()], server: { port: 0 } })
+  await s.listen()
+  try {
+    const address = s.httpServer!.address()
+    const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+    const got: HotPayload[] = []
+    const hot = s.environments.client.hot
+    const send = hot.send.bind(hot)
+    hot.send = ((p: HotPayload) => { got.push(p); send(p) }) as typeof hot.send
+    const html = await (await fetch(`${url}/`)).text()
+    expect(html).toContain('note!')
+    const link = html.match(/<link rel="stylesheet" href="([^"]+)"/)![1]!.replaceAll('&amp;', '&')
+    await fetch(url + link, { headers: { accept: 'text/css' } }) // the browser loads the page's stylesheet
+    got.length = 0
+    st.w('src/components/note.tscl', '<p>note</p>\n<style scoped>\n  p { color: rgb(9, 9, 9); }\n</style>\n')
+    await until(() => got.some((p) => p.type === 'update' || p.type === 'full-reload'))
+    await new Promise((r) => setTimeout(r, 200))
+    expect(got.some((p) => p.type === 'full-reload')).toBe(false)
+    expect(got.flatMap((p) => (p.type === 'update' ? p.updates : []))).toContainEqual(expect.objectContaining({ type: 'css-update' }))
+  } finally {
+    await s.close()
+  }
+}, 30_000)

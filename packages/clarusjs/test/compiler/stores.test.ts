@@ -78,3 +78,13 @@ test('each server render gets its own copy of a store\'s initial value', async (
   expect(render()).toContain('<!--[0-->2<!--]-->')
   expect(todos.initial).toEqual(['seed'])
 })
+
+test('#904: a render module that runs in the browser renders a store whose value can\'t be cloned (a URL), at its current value', async () => {
+  const url = state<URL | null>(new URL('http://x.test/one'))
+  ;(globalThis as any).__testUrl = url
+  const src = `<script>\n  import { here as at } from '/url.js'\n  let here = shared(at)\n</script>\n<a [class]="here?.pathname === '/two' ? 'on' : ''" (click)="here = null">x</a>`
+  const deps = { '/url.js': 'export const here = globalThis.__testUrl' }
+  url.set(new URL('http://x.test/two'))
+  const browser = await importCode(compile(src, { file: 'u.tscl', target: 'server', clientUrl: '/u.js', renderImports: true }).code, 'st-url-b', deps)
+  expect(browser.render({})).toContain('class="on"')
+})

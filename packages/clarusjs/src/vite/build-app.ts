@@ -234,5 +234,5 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     readMs = 0
   }
   await once()
-  if (watching) watchApp(builder, once)
+  if (watching) watchApp(builder, () => (files.forget?.(), once()))
 }
