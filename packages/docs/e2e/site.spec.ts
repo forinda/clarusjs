@@ -723,6 +723,7 @@ test('#916: an in-page jump puts its heading below the sticky header, not under 
   const header = (await page.locator('header.site-header').boundingBox())!
   const heading = (await page.locator('#cleaning-up').boundingBox())!
   expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
+  expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
 })
 
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
