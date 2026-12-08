@@ -83,3 +83,10 @@ test('#852: the 404 and 500 pages are noindex with no canonical or og:url, whate
   expect(await headOf(bare, '/404')).toContain('<meta name="robots" content="noindex, nofollow">')
   expect(await headOf(bare, '/404')).not.toContain('content="noindex">')
 })
+
+test('#852: a page without a title gets no empty og:title (a card with a blank title)', async () => {
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => doc('<meta name="description" content="About">') }) }, { site: { url: 'https://example.com' } })
+  const head = await headOf(h)
+  expect(head).not.toContain('og:title')
+  expect(head).toContain('<meta property="og:description" content="About">')
+})

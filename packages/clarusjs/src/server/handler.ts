@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { toBrowser } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
 import './data-check.ts'
-import { completeHead, type HeadOptions, type SiteOptions } from './head.ts'
+import { completeHead, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
 const DATA = '__data.json'
@@ -548,28 +548,6 @@ export function createHandler(
           return fail((err as Error).message, err)
         }
       }
-      if (mode === 'client' && !wantsData) {
-        // In matching order (static before dynamic, as on the server): the router takes the first match.
-        const client = options.client ?? {}
-        const prefix = (options.base ?? '/').replace(/\/$/, '')
-        const table = routes.filter((r) => client[r.path]).map((r) => ({ p: (prefix + r.path).replace(/(.)\/$/, '$1'), r: client[r.path]! }))
-        const shell = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-          // Every client page's stylesheets: the router keeps the head, so this is all they get.
-          // ...and the 404 and 500 pages', which the router shows when a first render fails (data-base: where they are).
-          links(routes.filter((r) => client[r.path] || r.path === '/404' || r.path === '/500').flatMap((r) => options.css?.[r.path] ?? [])) +
-          `<style>cl-island{display:contents}</style><script type="application/json" id="cl-routes" data-title="${escape(options.head?.titleTemplate ?? '%s')}" data-base="${escape(options.base ?? '/')}">${safeJson(JSON.stringify(table))}</script>` +
-          `<script type="module" src="${loaderUrl}"></script><script type="module" src="${options.routerUrl ?? '/cl-router.js'}"></script>` +
-          '</head><body><noscript>This page is rendered in the browser and needs JavaScript.</noscript></body></html>'
-        // Site tags and transformHead apply to the shell; the router applies the title template to each page's title.
-        const { titleTemplate: _, ...siteHead } = options.head ?? {}
-        let page: string
-        try {
-          page = completeHead(shell, maskComments, { ...siteHead, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, false) })
-        } catch (err) {
-          return fail(`${found.route.file}: ${(err as Error).message}`, err)
-        }
-        return new Response(head ? null : page, { headers: { 'content-type': 'text/html; charset=utf-8' } })
-      }
       // The 500 page is told its status, whether a failure shows it or it is visited (or prerendered) at /500.
       // The folders' guards (#457), before load(): for a client route, when its data is asked for.
       try {
@@ -651,6 +629,34 @@ export function createHandler(
         html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
+      }
+      if (mode === 'client') {
+        // The page rendered here, with its built-once load(), only for its head: the shell takes its own tags (title,
+        // description, social card) and <html> attributes (lang), so a shared link unfurls without JavaScript (#852).
+        // The router renders the page itself in the browser.
+        const masked = maskComments(html)
+        const open = /<html\b[^>]*>/i.exec(masked)
+        const attrs = open ? html.slice(open.index + 5, open.index + open[0].length - 1) : ''
+        // In matching order (static before dynamic, as on the server): the router takes the first match.
+        const client = options.client ?? {}
+        const prefix = (options.base ?? '/').replace(/\/$/, '')
+        const table = routes.filter((r) => client[r.path]).map((r) => ({ p: (prefix + r.path).replace(/(.)\/$/, '$1'), r: client[r.path]! }))
+        const shell = `<!doctype html><html${attrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
+          // Every client page's stylesheets: the router keeps the head, so this is all they get.
+          // ...and the 404 and 500 pages', which the router shows when a first render fails (data-base: where they are).
+          links(routes.filter((r) => client[r.path] || r.path === '/404' || r.path === '/500').flatMap((r) => options.css?.[r.path] ?? [])) +
+          `<style>cl-island{display:contents}</style><script type="application/json" id="cl-routes" data-title="${escape(options.head?.titleTemplate ?? '%s')}" data-base="${escape(options.base ?? '/')}">${safeJson(JSON.stringify(table))}</script>` +
+          `<script type="module" src="${loaderUrl}"></script><script type="module" src="${options.routerUrl ?? '/cl-router.js'}"></script>` +
+          '</head><body><noscript>This page is rendered in the browser and needs JavaScript.</noscript></body></html>'
+        // Site tags and transformHead apply to the shell; then its page's tags (titled already) replace the same keys.
+        const { titleTemplate: _, ...siteHead } = options.head ?? {}
+        let page: string
+        try {
+          page = withPageTags(completeHead(shell, maskComments, { ...siteHead, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, false) }), html, maskComments)
+        } catch (err) {
+          return fail(`${found.route.file}: ${(err as Error).message}`, err)
+        }
+        return new Response(head ? null : page, { headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       if (wantsFrag) {
         // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing.

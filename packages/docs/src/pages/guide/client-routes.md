@@ -15,7 +15,7 @@ clarusjs({ routes: { '/app/*': 'client' } })
 
 ## How it works
 
-1. The first request returns a shell: the island loader, the router, and a table of the client routes.
+1. The first request returns a shell: the island loader, the router, and a table of the client routes. Its head is the page's own (title, description, `<html lang>`, and the social card from `site`), from the page rendered on the server with its `load()`, so a shared link shows the right card without JavaScript.
 1. The router loads the page's render module and its data, `<path>/__data.json`, and renders the page.
 1. Clicks to other client routes are handled by the router through the Navigation API, without a reload. Browsers without it load each page normally.
 

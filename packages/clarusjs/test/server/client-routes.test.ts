@@ -102,3 +102,28 @@ test('#196: the shell tells the router the base and links the error pages\' styl
   expect(shell).toContain('data-base="/docs/"')
   for (const href of ['/app.css', '/err.css', '/five.css']) expect(shell.split(`href="${href}"`)).toHaveLength(2) // each once
 })
+
+test("#852: a client route's shell carries its page's own title, description, social card and <html> attributes", async () => {
+  const tour = async () => ({
+    render: (p: Record<string, unknown>) => `<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Step ${p.step}</title>` +
+      `<meta name="description" content="Step ${p.step} of ${p.total}"></head><body><h1>Step ${p.step}</h1></body></html>`,
+  })
+  const h = createHandler({ '/src/pages/tour/[step].tscl': tour }, {
+    modes: { '/tour/*': 'client' }, client: { '/tour/[step]': '/r/tour.js' },
+    head: { titleTemplate: '%s · Site', transform: (h) => `${h}<meta name="generator" content="clarusjs">` }, site: { url: 'https://example.com', name: 'Site' },
+    data: { '/src/pages/tour/[step].load.ts': async () => ({ entries: () => [{ step: '1' }, { step: '2' }], load: () => ({ total: 2 }) }) },
+  })
+  const html = await (await h.fetch(new Request('http://x/tour/2'))).text()
+  expect(html).toMatch(/^<!doctype html><html lang="en"><head>/)
+  expect(html).toContain('<title>Step 2 · Site</title>')
+  expect(html).toContain('<meta name="description" content="Step 2 of 2">')
+  expect(html).toContain('<meta property="og:title" content="Step 2">')
+  expect(html).toContain('<meta property="og:description" content="Step 2 of 2">')
+  expect(html).toContain('<link rel="canonical" href="https://example.com/tour/2">')
+  expect(html.match(/<meta charset/g)).toHaveLength(1)
+  expect(html.match(/name="viewport"/g)).toHaveLength(1)
+  expect(html.match(/name="generator"/g)).toHaveLength(1) // the transform's tag, on the page and the shell: once
+  expect(html.match(/og:title/g)).toHaveLength(1)
+  expect(html).not.toContain('<h1>') // still nothing rendered: the router renders the page
+  expect(html).toContain('id="cl-routes" data-title="%s · Site"') // the router's own title template, as before
+})
