@@ -3631,3 +3631,18 @@ test('#898: under a strict style-src (no unsafe-inline), style bindings still ap
   await page.locator('.attr-demo input[type="range"]').fill('90')
   await expect.poll(() => button.evaluate((el) => getComputedStyle(el).getPropertyValue('--hue').trim())).toBe('90')
 })
+
+test('#898: the site\'s Content-Security-Policy (report only) is sent, and pages with islands, code and navigation break none of it', async ({ page }) => {
+  const violations: string[] = []
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) violations.push(m.text()) })
+  const response = await page.goto('/guide/attributes')
+  expect(response!.headers()['content-security-policy-report-only']).toContain("script-src 'self'")
+  await expect(page.locator('cl-island[c="attr-demo"]')).toHaveAttribute('data-cl-ready', '')
+  await page.locator('.attr-demo-button').click()
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Components')
+  await page.goto('/')
+  await page.goto('/tour/1') // a client route's shell
+  await expect(page.locator('h1')).toBeVisible()
+  expect(violations).toEqual([])
+})
