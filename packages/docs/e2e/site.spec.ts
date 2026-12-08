@@ -3789,7 +3789,7 @@ test('#905: Back after a fragment navigation lands where the visitor was, not ne
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
 })
 
-test('#905: with scroll-behavior: smooth on <html>, a navigation to another page scrolls at once and the page keeps it otherwise', async ({ page }) => {
+test('#905: with scroll-behavior: smooth on <html>, navigations (Back included) scroll at once and the page keeps it otherwise', async ({ page }) => {
   await page.goto('/guide/styles')
   await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
   // The author's smooth scrolling (Tailwind's scroll-smooth), and every position the page scrolls through: a jump has
@@ -3811,8 +3811,12 @@ test('#905: with scroll-behavior: smooth on <html>, a navigation to another page
   await page.waitForFunction(() => scrollY === 0)
   await page.waitForTimeout(300) // a smooth scroll would still be passing through
   expect(await between(0, 2000)).toEqual([])
-  // ponytail: Back still restores smoothly: Chromium restores a few ms after navigatesuccess, once scroll-behavior is
-  // the page's again (#905 item 3 stays open for it).
+  await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }))
+  await track()
+  await page.goBack()
+  await page.waitForFunction(() => scrollY > 1900)
+  await page.waitForTimeout(300)
+  expect(await between(600, 1900)).toEqual([])
   // The author's smooth scrolling is back for everything else.
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('smooth')
 })
