@@ -37,13 +37,13 @@ export async function swap(
   // second, stale copy added after it would win the cascade on every later update.
   const sheet = (href: string) => href.replace(/[?&]t=\d+$/, '')
   const loading: Promise<unknown>[] = []
-  for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
+  for (const link of doc.querySelectorAll('link[rel=stylesheet]')) {
     link.remove()
     const added = document.createElement('link')
     added.rel = 'stylesheet'
     added.href = link.getAttribute('href')!
     // Resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative
-    if ([...document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some((l) => sheet(l.href) === sheet(added.href))) continue
+    if ([...document.head.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some((l) => sheet(l.href) === sheet(added.href))) continue
     loading.push(new Promise((done) => { added.onload = added.onerror = done }))
     document.head.append(added)
   }

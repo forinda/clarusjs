@@ -3760,6 +3760,30 @@ test('#905: Back after a fragment navigation lands where the visitor was, not ne
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
 })
 
+test('#905: with scroll-behavior: smooth on <html>, navigations scroll at once and the page keeps it otherwise', async ({ page }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  // The author's smooth scrolling (Tailwind's scroll-smooth), and where the page is once each navigation has ended.
+  await page.evaluate(() => {
+    document.head.append(Object.assign(document.createElement('style'), { textContent: 'html { scroll-behavior: smooth }' }))
+    const w = window as { __at?: number[] }
+    w.__at = []
+    // A task after it ends: the browser has scrolled by then (Back restores just after navigatesuccess), so a smooth
+    // scroll would still be near where it started.
+    ;(navigation as EventTarget).addEventListener('navigatesuccess', () => setTimeout(() => w.__at!.push(Math.round(scrollY))))
+    window.scrollTo({ top: 2000, behavior: 'instant' })
+  })
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Components')
+  await expect.poll(() => page.evaluate(() => (window as { __at?: number[] }).__at)).toEqual([0])
+  await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }))
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => (window as { __at?: number[] }).__at!.length)).toBe(2)
+  expect(await page.evaluate(() => (window as { __at?: number[] }).__at![1])).toBeGreaterThan(1900)
+  // The author's smooth scrolling is back for everything else.
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('smooth')
+})
+
 test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {
   await page.goto('/guide/styles')
   await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
