@@ -23,7 +23,7 @@ import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { checkModes } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
-import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, renderEntry, scopeFor, sourceName } from './shared.ts'
+import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 import { clientPages, componentLoaderOf, isStateful, layoutsFor, pageGraph, type Files } from './graph.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -133,7 +133,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (!names.has(key)) names.set(key, componentNames(root, options.components))
       return names.get(key)
     },
-    forget: () => (names.clear(), walks.clear()),
+    forget: () => (names.clear(), walks.clear(), forgetReal()),
     components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),
     read: (file, appRoot) => {
       const code = readFileSync(file, 'utf8')
