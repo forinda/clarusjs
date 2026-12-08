@@ -111,3 +111,9 @@ test('#889: islands swapped by one edit (a shared .ts) render the page once, not
   await swap('http://localhost/src/counter.tscl?import&t=7')
   expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2)
 })
+
+test('#889 review: a swap from a later edit does not reuse a render still in flight for an earlier one', async () => {
+  serve(page('<cl-island c="counter" src="/src/counter.tscl?import" p="{&quot;start&quot;:1}" s="{}"><button>new</button></cl-island><cl-island c="other" src="/src/other.tscl?import"><i>new other</i></cl-island>'))
+  await Promise.all([swap('http://localhost/src/counter.tscl?import&t=8'), swap('http://localhost/src/other.tscl?import&t=9')])
+  expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2)
+})
