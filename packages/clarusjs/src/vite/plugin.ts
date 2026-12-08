@@ -388,7 +388,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
         if (/[?&](raw|url|inline)\b/.test(id)) return null
         const file = id.replace(/\?.*$/, '')
-        edits.compiled(file, raw)
+        // The baseline is the file as on disk, as the next edit is read (hmr.ts): `raw` comes after `enforce: 'pre'`
+        // plugins (highlightTemplates), which made every style-only edit look like a markup change (#889).
+        edits.compiled(file, ((): string => { try { return readFileSync(file, 'utf8') } catch { return raw } })())
         // A page source's file is compiled from the .tscl text it produces: only under src/pages, and never when it is
         // imported as text or a URL (CHANGELOG.md?raw stays a string).
         const src = sources.find((x) => file.endsWith(x.extension))
