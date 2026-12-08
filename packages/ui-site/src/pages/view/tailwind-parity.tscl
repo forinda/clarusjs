@@ -239,6 +239,7 @@
     >
   </div>
   <div data-pair="progress"><uiProgress [value]="40" label="a" /><twProgress [value]="40" label="a" /></div>
+  <div data-pair="progress-indeterminate"><uiProgress label="a" /><twProgress label="a" /></div>
   <div data-pair="meter"><uiMeter [value]="0.4" label="a" /><twMeter [value]="0.4" label="a" /></div>
   <div data-pair="slider"><uiSlider [value]="30" aria-label="a" /><twSlider [value]="30" aria-label="a" /></div>
   <div data-pair="slider-disabled">

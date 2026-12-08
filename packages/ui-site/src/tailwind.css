@@ -74,6 +74,14 @@
     transform: rotate(1turn);
   }
 }
+@keyframes ui-progress-slide {
+  from {
+    background-position: -70% 0;
+  }
+  to {
+    background-position: 170% 0;
+  }
+}
 @keyframes ui-skeleton-pulse {
   50% {
     opacity: 0.5;
