@@ -1567,7 +1567,8 @@ test('forms without a submit option (#859): the engine checks, then the browser 
   const button = island.getByRole('button', { name: 'Search' })
   await button.click()
   // Empty: the engine's error, and no request.
-  await expect(island.getByRole('textbox', { name: 'Search' })).toHaveAttribute('aria-invalid', 'true')
+  // The message is outside the label: the field's name stays "Search", not "Search" plus the error.
+  await expect(island.getByRole('textbox', { name: 'Search', exact: true })).toHaveAttribute('aria-invalid', 'true')
   await expect(island.locator('[data-cl-message]')).not.toBeEmpty()
   expect(page.url()).not.toContain('q=')
   await island.getByRole('textbox', { name: 'Search' }).fill('signals')

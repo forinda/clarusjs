@@ -14,7 +14,8 @@ islands of JavaScript only for components with state or browser work. Vite runs 
   the page goes. A page can also wrap itself in a layout it imports.
 - `src/pages/members/+guard.ts`: `export function guard({ locals, url }: GuardContext)` runs before every page and
   endpoint under its folder (outer folders first). Return a `Response` (`redirect('/sign-in')` from
-  `clarusjs/server`) to answer instead; return nothing to go on.
+  `clarusjs/server`) to answer instead; return nothing to go on. The routes it guards must be `'server'` (in
+  `vite.config.ts`, `routes: { '/members/*': 'server' }`): a page built once can't be guarded per visitor.
 - `src/pages/api/items.ts`: an endpoint, at its file's route. It exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`:
   `export const POST: RequestHandler = async ({ request, locals }) => Response.json(await save(await request.json()))`.
   Islands call it with `fetch('/api/items')`; secrets and tokens stay there.
@@ -95,7 +96,11 @@ or `@catch` when it settles, and starts again when what the promise reads change
 ```tscl
 <script lang="ts">
   let page = state(1)
-  const items = (n: number) => fetch(`/api/items?page=${n}`).then((r) => r.json())
+  const items = (n: number) =>
+    fetch(`/api/items?page=${n}`).then((r) => {
+      if (!r.ok) throw new Error(`${r.status}`) // a 404 or 500 resolves too: @catch shows it
+      return r.json()
+    })
 </script>
 <section>
   @await (items(page)) {
@@ -122,7 +127,9 @@ For data the page needs when it loads, use `load()` on the server instead.
   let signup = state({ email: '' })
   const f = form(signup, {
     submit: async (values) => {
-      await fetch('/api/signup', { method: 'POST', body: JSON.stringify(values) })
+      const r = await fetch('/api/signup', { method: 'POST', body: JSON.stringify(values) })
+      // A failed request resolves too: say so on a field, or the form counts as sent.
+      if (!r.ok) return { errors: { email: "Couldn't sign up. Try again." } }
     },
   })
 </script>

@@ -6,6 +6,10 @@
   const f = form(search)
 </script>
 <form class="native-search" [engine]="f" action="/reference/forms" method="get">
-  <label>Search <input name="q" required [(value)]="search.q"> <small data-cl-message></small></label>
+  <div data-cl-field>
+    <label for="native-search-q">Search</label>
+    <input id="native-search-q" name="q" required [(value)]="search.q" />
+    <small data-cl-message></small>
+  </div>
   <button>Search</button>
 </form>
