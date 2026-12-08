@@ -102,7 +102,7 @@ To animate what leaves too, wrap an island's `@if` in `@transition`, with a name
 | `fade-enter-to` | from the second frame until its enter ends |
 | `fade-leave-from`, `fade-leave-active`, `fade-leave-to` | the same for leaving; once it ends, the element is removed |
 
-An enter or leave ends when the element's animations do (CSS transitions, CSS animations and the Web Animations API alike), and after 5 seconds at most. `@transition { … }` without a name uses `cl-enter-from` and the rest. A leaving element can't be focused or clicked, and it no longer belongs to the island. If the branch changes again while it's leaving, the branch that's back is a fresh copy.
+An enter or leave ends when the element's animations do (CSS transitions, CSS animations and the Web Animations API alike), and after 5 seconds at most. `@transition { … }` without a name uses `cl-enter-from` and the rest. A leaving element can't be focused or clicked, and it no longer belongs to the island. If a branch comes back while its old copy is still leaving, the old copy goes at once and a fresh one enters, so fast toggling never stacks more than two.
 
 <transitionDemo />
 

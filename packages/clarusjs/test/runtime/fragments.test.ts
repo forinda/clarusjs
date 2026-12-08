@@ -86,3 +86,14 @@ test('review (#186): swap() resolves once the arriving islands that attach right
   await swap(new URL('http://x/next'), async () => new Response('<title>Next</title><p>new</p>'))
   expect(attached).toBe(true)
 })
+
+// #923: a tab opened before a deploy, swapping in a page from after it, would import the new build's modules next to
+// the old ones (two copies of a shared store, two runtimes).
+test('a fragment from another build is refused (the page then loads normally); the same build swaps', async () => {
+  document.head.innerHTML = '<meta name="cl-build" content="v1">'
+  document.body.innerHTML = '<h1>Old</h1>'
+  await expect(swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v2"><body><h1>B</h1></body>'))).rejects.toThrow('another build')
+  expect(document.body.innerHTML).toBe('<h1>Old</h1>')
+  await swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v1"><body><h1>B</h1></body>'))
+  expect(document.body.innerHTML).toBe('<h1>B</h1>')
+})
