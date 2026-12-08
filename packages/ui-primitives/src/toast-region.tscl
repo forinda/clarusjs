@@ -101,7 +101,37 @@
       clearTimeout(timers.get(id))
       delete item.dataset.timing
     }
-    let stop = () => {}
+    // A modal dialog makes the rest of the page inert, and the top layer it's in covers the region: while one is open,
+    // the list moves into the topmost one as a popover, shown above it, and comes back when it closes (#863).
+    const opened: HTMLDialogElement[] = [] // modal dialogs in the order they opened
+    const place = () => {
+      if (!('showPopover' in list)) return
+      const modal = (d: Element) => d.isConnected && d.matches(':modal')
+      const top = opened.filter(modal).pop() ?? [...document.querySelectorAll('dialog')].filter(modal).pop()
+      const host = top ?? el
+      if (list.parentElement === host) return
+      if (list.matches(':popover-open')) list.hidePopover()
+      host.append(list)
+      if (top) {
+        list.popover = 'manual'
+        list.showPopover()
+      } else list.removeAttribute('popover')
+    }
+    const onDialog = (event: Event) => {
+      const d = event.target
+      if (!(d instanceof HTMLDialogElement)) return
+      opened.splice(opened.indexOf(d) >>> 0, 1)
+      if ((event as ToggleEvent).newState === 'open') opened.push(d)
+      place()
+    }
+    document.addEventListener('toggle', onDialog, true)
+    document.addEventListener('close', onDialog, true)
+    let unsubscribe = () => {}
+    const stop = () => {
+      unsubscribe()
+      document.removeEventListener('toggle', onDialog, true)
+      document.removeEventListener('close', onDialog, true)
+    }
     const render = () => {
       // A region taken out of the page (a fragment swap, a re-render) stops listening.
       if (!el.isConnected) {
@@ -157,15 +187,18 @@
         item.addEventListener('pointerleave', resume)
         item.addEventListener('focusout', () => setTimeout(resume))
         item.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape') leave(t.id, item)
+          if (event.key !== 'Escape') return
+          event.preventDefault() // in a dialog: the toast goes, not the dialog
+          leave(t.id, item)
         })
         // Swiped sideways, it's dismissed (a shortcut for its close button and Escape)
         swipe(item, { onSwipe: () => leave(t.id, item) })
         list.append(item)
         start(t, item)
       }
+      place() // a dialog opened without a toggle event (older browsers)
     }
-    stop = subscribeToasts(render)
+    unsubscribe = subscribeToasts(render)
     return () => {
       stop()
       for (const id of timers.values()) clearTimeout(id)
