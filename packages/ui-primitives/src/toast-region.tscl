@@ -129,6 +129,9 @@
     let unsubscribe = () => {}
     const stop = () => {
       unsubscribe()
+      // A list moved into a dialog comes back, so it leaves with its region (#863 review).
+      if (list.matches(':popover-open')) list.hidePopover()
+      el.append(list)
       document.removeEventListener('toggle', onDialog, true)
       document.removeEventListener('close', onDialog, true)
     }

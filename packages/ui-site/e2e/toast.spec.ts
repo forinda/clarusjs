@@ -63,3 +63,15 @@ test('#863: a toast raised in an open modal dialog shows above it, and its actio
   await page.getByRole('button', { name: 'Undo' }).click({ timeout: 3000 })
   await expect(page.locator('.demo .out')).toHaveText('0')
 })
+
+test('#863 review: a region taken out of the page takes its list with it, out of the dialog', async ({ page }) => {
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  await page.locator('.demo').getByRole('button', { name: 'In a dialog…' }).click()
+  const dialog = page.locator('dialog#toast-dialog')
+  await dialog.getByRole('button', { name: 'Delete project' }).click()
+  await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(1) // moved in
+  await page.evaluate(() => document.querySelector('[data-part="toast-region"]')!.remove())
+  await dialog.getByRole('button', { name: 'Delete project' }).click() // a render: the region sees it's gone
+  await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(0)
+})
