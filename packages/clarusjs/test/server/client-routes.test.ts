@@ -127,3 +127,23 @@ test("#852: a client route's shell carries its page's own title, description, so
   expect(html).not.toContain('<h1>') // still nothing rendered: the router renders the page
   expect(html).toContain('id="cl-routes" data-title="%s · Site"') // the router's own title template, as before
 })
+
+test("review: a client page's shell and its __data.json share one load() when prerendered; in dev each request loads", async () => {
+  for (const dev of [false, true]) {
+    let calls = 0
+    const h = createHandler({ '/src/pages/app/index.tscl': page }, {
+      modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' }, ...(dev ? { dev } : {}),
+      data: { '/src/pages/app/index.load.ts': async () => ({ load: () => ({ n: ++calls }) }) },
+    })
+    await h.fetch(new Request('http://x/app'))
+    expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual({ n: 1 + Number(dev) })
+    // The next data request (a later navigation) loads again.
+    expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual({ n: 2 + Number(dev) })
+  }
+})
+
+test("review: the shell keeps every <html> attribute, even after a quoted '>'", async () => {
+  const doc = async () => ({ render: () => '<html data-rule="width > 800" lang="fr"><head><title>t</title></head><body></body></html>' })
+  const h = createHandler({ '/src/pages/app/index.tscl': doc }, { modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' } })
+  expect(await (await h.fetch(new Request('http://x/app'))).text()).toMatch(/^<!doctype html><html data-rule="width > 800" lang="fr"><head>/)
+})

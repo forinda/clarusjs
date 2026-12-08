@@ -349,6 +349,8 @@ export function createHandler(
   const links = (urls: string[]) => [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])].map((u) => `<link rel="stylesheet" href="${u}">`).join('')
   const pageLinks = (route: Route) => links(options.css?.[route.path] ?? [])
 
+  // A client page's load() from its shell, until its __data.json takes it (see below).
+  const shellLoads = new Map<string, Promise<unknown>>()
   // entries() per route, asked once: prerendering and requests see the same list. null when there is none.
   const entriesCache = new Map<Route, Promise<Params[] | null>>()
   function entriesOf(route: Route): Promise<Params[] | null> {
@@ -567,7 +569,13 @@ export function createHandler(
         try {
           // A route that isn't 'server' is built once for everyone: its load() can't use a visitor's cookies or headers.
           const once = modeFor(found.route.path, modes) !== 'server'
-          loaded = await mod.load({ params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
+          const run = () => mod.load!({ params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
+          // A built client page: its shell's load() is its __data.json's too (prerender asks for both, in that order),
+          // so the shell's head and the data describe the same page. The data request takes it; the next one loads.
+          const key = mode === 'client' && !options.dev ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
+          const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, run()).get(key)
+          if (key !== undefined && wantsData) shellLoads.delete(key)
+          loaded = await (shell ?? run())
         } catch (err) {
           return fail(`${dataFile}: load() failed: ${(err as Error)?.message ?? err}`, err)
         }
@@ -635,7 +643,7 @@ export function createHandler(
         // description, social card) and <html> attributes (lang), so a shared link unfurls without JavaScript (#852).
         // The router renders the page itself in the browser.
         const masked = maskComments(html)
-        const open = /<html\b[^>]*>/i.exec(masked)
+        const open = /<html\b(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(masked)
         const attrs = open ? html.slice(open.index + 5, open.index + open[0].length - 1) : ''
         // In matching order (static before dynamic, as on the server): the router takes the first match.
         const client = options.client ?? {}
