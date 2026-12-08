@@ -116,3 +116,25 @@ test('[(value)] on <select multiple> binds an array of the selected values', asy
   fire(select, 'change')
   expect($('p.out').textContent).toBe('b,c')
 })
+
+test('#831: true on any aria-* attribute writes "true" (an empty value is ARIA\'s default), on the server and in the browser', async () => {
+  const { $, html } = await mount(`<script>
+  let open = state(false)
+</script>
+<div><p class="p" [aria-hidden]="!open" [aria-modal]="open" [aria-invalid]="open" [aria-current]="open">x</p>
+<button (click)="open = !open">t</button></div>`)
+  expect(html).toContain('aria-hidden="true"')
+  expect($('p').hasAttribute('aria-modal')).toBe(false) // false still removes it: absent and "false" mean the same
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  const p = $('p')
+  expect(p.hasAttribute('aria-hidden')).toBe(false)
+  expect([p.getAttribute('aria-modal'), p.getAttribute('aria-invalid'), p.getAttribute('aria-current')]).toEqual(['true', 'true', 'true'])
+})
+
+test('#831: a spread or passed aria-* attribute set to true is "true" too', async () => {
+  const { attrValue } = await import('../../src/runtime/attrs.ts')
+  expect(attrValue('aria-busy', true)).toBe('true')
+  expect(attrValue('ARIA-Hidden', true)).toBe('true')
+  expect(attrValue('aria-busy', false)).toBe(null)
+  expect(attrValue('disabled', true)).toBe(true)
+})

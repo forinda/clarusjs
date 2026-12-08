@@ -92,7 +92,7 @@ const checked = (v: unknown): unknown =>
     ? Object.fromEntries(Object.entries(v).filter(([, x]) => x == null || cssOk(String(x), true))) : v
 
 /**
- * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute, a string is its value.
+ * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute (`"true"` on `aria-*`), a string is its value.
  * URL attributes (`href`, `src`…) are checked: a relative URL or a safe scheme passes, anything else becomes
  * `UNSAFE_URL`. The same check templates use, for packages that write attributes themselves (`@clarusjs/editor`).
  * @example
@@ -105,13 +105,11 @@ export function attrValue(name: string, value: unknown, tag?: string): string | 
   if (value == null) return null
   const n = name.toLowerCase()
   // A class from an object or an array (a spread's class, or one bound directly): its classes, never [object Object].
-  if (n === 'class' && typeof value === 'object') return classValue(value) || null
-  if (n === 'style' && typeof value === 'object') return styleValue(value) || null
   // An empty class or style adds nothing (a spread without one, a class whose toggles are all off).
-  if ((n === 'class' || n === 'style') && value === '') return null
-  if (typeof value === 'boolean' && ENUMERATED.has(n)) return n === 'translate' ? (value ? 'yes' : 'no') : String(value) // translate: yes/no
-  if (value === false) return null
-  if (value === true) return true
+  if ((n === 'class' || n === 'style') && (typeof value === 'object' || value === '')) return (n === 'class' ? classValue : styleValue)(value) || null
+  // translate: yes/no. Otherwise false removes it, and true makes it bare, except on aria-*: ARIA reads an empty value
+  // as its default ("not set"), so aria-hidden="" doesn't hide (#831).
+  if (typeof value === 'boolean') return ENUMERATED.has(n) ? (n === 'translate' ? (value ? 'yes' : 'no') : String(value)) : value && (n.startsWith('aria-') ? 'true' : value) || null
   const s = String(value)
   if (server && n === 'style' && !cssOk(s)) return null
   // List-valued URL attributes: every entry must be safe, not just the first.
