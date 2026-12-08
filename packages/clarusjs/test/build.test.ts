@@ -149,10 +149,12 @@ test('an island that renders a nested island in the browser points it at the nes
 const KB = 1024
 const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 
-test('size budget: the browser runtime every island shares stays within 5 KB gzip', () => {
+// 5 KB + 16 B: the runtime was at 5,119 B (1 B of room); an effect not running again from inside its own run (#885
+// review: a write to what it read last run recursed until the stack overflowed) takes it to 5,128 B.
+test('size budget: the browser runtime every island shares stays within 5 KB + 16 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js') && !f.startsWith('src'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(5 * KB)
+  expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(5 * KB + 16)
 })
 
 // 7,488 B (7.25 KB + 64, was 7.25 KB): #864, @for rows and @if branches rendered in the browser read the context
@@ -181,7 +183,8 @@ test('size budget: all the JavaScript the fixture site ships stays within 7,488 
 // #659: under a base, an island that renders children also carries baseUrl() and baseAttrs() (the base on URL
 // attributes, each srcset candidate too): 314 B gzip, 7,506 B against 7,192 at '/'. Its own budget, 7.5 KB, rather than
 // raising the one at '/', which most sites are; docs/decisions.md has the smaller srcset parser that was set aside.
-test('size budget: the fixture site under a base (/docs/) stays within 7,792 B gzip', async () => {
+// 7,808 B (7.5 KB + 128): the same effect fix (#885 review) takes it from 7,792 B (at the limit) to 7,794 B.
+test('size budget: the fixture site under a base (/docs/) stays within 7,808 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -192,7 +195,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 7,792 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.5 * KB + 112)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.5 * KB + 128)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {

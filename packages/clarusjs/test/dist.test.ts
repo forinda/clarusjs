@@ -141,10 +141,12 @@ test('the clarusjs command is built, with a shebang', () => {
 // insertHtml's row mode, forBlock under keepSlots, one island scan per update) takes it to 245,816 B, 56 B past.
 // 250 KB tarball: the stack through #986 is at 250,855 B (25 B of room); keeping real paths between dev edits (#889:
 // a template edit on a 200-page app went from ~95 to ~70 ms) needs ~60 B. Unpacked stays 860 KB.
-test('size budget: the published package stays small (tarball 250 KB, unpacked 860 KB)', () => {
+// 880 KB unpacked: the review fixes on #970 (resumed state, cancellation after every await, rows' place, forms,
+// caches per build) take it from 879,088 B to 882,085 B. The tarball stays inside 250 KB.
+test('size budget: the published package stays small (tarball 250 KB, unpacked 880 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(250 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(860 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(880 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
