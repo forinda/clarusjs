@@ -19,3 +19,6 @@ updates:
       # @types/vscode must not be newer than the extension's engines.vscode (the oldest VS Code it supports), or
       # packaging fails. It moves with engines.vscode, by hand.
       - dependency-name: "@types/vscode"
+      # TypeScript is pinned to a 7.1 prerelease for content mappers (#342), and Dependabot offers nightlies past it
+      # (7.1.0-dev.*), which change the compiler's flags and checks under us. It moves by hand, to a beta or a release.
+      - dependency-name: "typescript"
