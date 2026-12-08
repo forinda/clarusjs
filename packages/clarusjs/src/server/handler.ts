@@ -570,9 +570,10 @@ export function createHandler(
           // A route that isn't 'server' is built once for everyone: its load() can't use a visitor's cookies or headers.
           const once = modeFor(found.route.path, modes) !== 'server'
           const run = () => mod.load!({ params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
-          // A built client page: its shell's load() is its __data.json's too (prerender asks for both, in that order),
-          // so the shell's head and the data describe the same page. The data request takes it; the next one loads.
-          const key = mode === 'client' && !options.dev ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
+          // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
+          // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
+          // loads on every request: a shell nobody asks the data for would otherwise stay here.
+          const key = mode === 'client' && (globalThis as { __clPrerender?: boolean }).__clPrerender ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
           const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, (async () => run())()).get(key)
           if (key !== undefined && wantsData) shellLoads.delete(key)
           loaded = await (shell ?? run())
