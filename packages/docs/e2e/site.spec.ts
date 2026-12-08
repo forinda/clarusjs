@@ -3749,6 +3749,7 @@ test('attributes guide: an iframe shows a page of the site whose path comes from
   await expect(page.locator('cl-island[c="frame-demo"]')).toHaveAttribute('data-cl-ready', '')
   const frame = page.locator('.frame-demo iframe')
   await expect(frame).toHaveAttribute('src', '/demos/swatch/teal')
+  await frame.scrollIntoViewIfNeeded() // loading="lazy": it loads near the viewport
   await expect(page.frameLocator('.frame-demo iframe').getByRole('heading', { name: 'teal' })).toBeVisible()
   await page.locator('.frame-demo').getByLabel('Color').selectOption('amber')
   await expect(frame).toHaveAttribute('src', '/demos/swatch/amber')
