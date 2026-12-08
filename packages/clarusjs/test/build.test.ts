@@ -358,6 +358,8 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
 // clarusjs/motion from 1,842 B to 2,332 B on its own. forBlock's hook for it leaves the runtime and the fixture site as
 // they were (4,819 and 7,108 B), so only islands using @transition pay.
 // Before: 1,920 B for @transition on @if (#641: 1,842 B).
+// 2,720 B (was 2,624): pinning rows that leave together where they were (#912 P3) takes the chunk from 2,604 B to
+// 2,706 B.
 // 2,624 B: the chunk is at 2,407 B; reading running animations once per batch, the read-then-write move and one reflow
 // for leaving rows (#912) take it to 2,573 B.
 // A runtime module built on its own, minified, without the modules every island page already loads (dom, signals, the
@@ -371,9 +373,9 @@ async function moduleSize(file: string): Promise<number> {
   return gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
 }
 
-test('size budget: clarusjs/motion stays within 2,624 B gzip on its own, and a site without @transition ships none of it', async () => {
+test('size budget: clarusjs/motion stays within 2,720 B gzip on its own, and a site without @transition ships none of it', async () => {
   const size = await moduleSize('motion.ts')
-  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2624)
+  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2720)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)

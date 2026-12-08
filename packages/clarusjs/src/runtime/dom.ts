@@ -295,11 +295,11 @@ type Row = Range & { key: unknown; item: Signal<unknown>; index: Signal<number>;
 
 /**
  * @transition around a @for (clarusjs/motion): `in` gets each new row's nodes (`initial` for the server's rows on
- * attach), `out` a removed row's (instead of removing them), and the update runs inside `frame` so moves can be
- * measured before and after.
+ * attach), `out` a removed row's (instead of removing them), both with the row's key, and the update runs inside
+ * `frame` so moves can be measured before and after.
  * @internal
  */
-export type ForTransition = { in(nodes: Node[], initial?: boolean): void; out(nodes: Node[]): void; frame(start: Node, end: Node, run: () => void): void }
+export type ForTransition = { in(nodes: Node[], initial?: boolean, key?: unknown): void; out(nodes: Node[], key: unknown): void; frame(start: Node, end: Node, run: () => void): void }
 
 /**
  * A @for list. Rows the server rendered are adopted in place. When the list changes, rows are matched by key:
@@ -396,7 +396,7 @@ export function forBlock(
           islands = true // the loader's pass releases islands that left with it
           r.dispose()
           // With @transition, a removed row leaves first (clarusjs/motion), else it goes now.
-          if (t) t.out(rangeNodes(r.start, r.end))
+          if (t) t.out(rangeNodes(r.start, r.end), r.key)
           else for (const n of rangeNodes(r.start, r.end)) n.parentNode?.removeChild(n)
         }
         reshaped()
@@ -410,7 +410,7 @@ export function forBlock(
           anchor = r.end
         }
         rows = next
-        if (t) for (const r of added) t.in(rangeNodes(r.start, r.end))
+        if (t) for (const r of added) t.in(rangeNodes(r.start, r.end), false, r.key)
       })
       if (t) t.frame(f.start, f.end, update)
       else update()
