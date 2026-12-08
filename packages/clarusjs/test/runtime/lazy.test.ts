@@ -200,3 +200,37 @@ test('PR #647 review: a restored field reaches state before a replayed submit ru
   await flush(); await flush()
   expect(document.querySelector('.out')!.textContent).toBe('restored')
 })
+
+// #923: a chunk deleted by a deploy, or first needed offline: the held click or submit was dropped.
+test('a chunk that fails to load: what was held back happens as it would without the island (the click is not lost)', async () => {
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, async () => { throw new TypeError('Failed to fetch dynamically imported module') })
+  const formEl = document.querySelector('form')!
+  const natively = vi.fn((e: Event) => e.preventDefault()) // a listener after the loader's: sees the native submit
+  const first = new Event('submit', { bubbles: true, cancelable: true })
+  formEl.dispatchEvent(first)
+  expect(first.defaultPrevented).toBe(true) // held while the chunk loads
+  document.addEventListener('submit', natively)
+  await flush(); await flush()
+  expect(natively).toHaveBeenCalledTimes(1) // submitted again, now not held: the browser posts the form
+  document.removeEventListener('submit', natively)
+  error.mockRestore()
+})
+
+test('an island whose attach throws: what was held back happens as it would without the island', async () => {
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, async () => ({ attach() { throw new Error('broken') } }))
+  const formEl = document.querySelector('form')!
+  const first = new Event('submit', { bubbles: true, cancelable: true })
+  formEl.dispatchEvent(first)
+  expect(first.defaultPrevented).toBe(true)
+  const natively = vi.fn((e: Event) => e.preventDefault())
+  document.addEventListener('submit', natively)
+  await flush(); await flush()
+  expect(document.querySelector('cl-island')!.hasAttribute('data-cl-error')).toBe(true)
+  expect(natively).toHaveBeenCalledTimes(1)
+  document.removeEventListener('submit', natively)
+  error.mockRestore()
+})
