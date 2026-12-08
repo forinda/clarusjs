@@ -3711,3 +3711,14 @@ test('cancellation (#868): a visitor who leaves during a page\'s guard stops its
   await page.waitForTimeout(1500) // past the guard's second: load() would have run by now
   expect(await steps('leave')).toEqual(['guard'])
 })
+
+test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the sidebar', async ({ page }) => {
+  await page.goto('/guide/zen')
+  const items = page.locator('ol.zen > li')
+  await expect(items).toHaveCount(14)
+  await expect(items.first().locator('strong')).toHaveText('Clear beats clever.')
+  for (const href of await page.locator('ol.zen a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
+    expect((await page.request.get(href)).ok(), href).toBe(true)
+  }
+  await expect(page.locator('nav a[href="/guide/zen"]').first()).toBeAttached()
+})

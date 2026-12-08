@@ -1,7 +1,7 @@
 ---
 title: "Pages and routes"
 group: "Introduction"
-order: 4
+order: 5
 description: "File-based routes in clarusjs, dynamic routes with [param] segments, entries() to list their pages and load() for their data."
 ---
 

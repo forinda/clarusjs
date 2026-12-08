@@ -21,13 +21,13 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@clarusjs/content": "workspace:*",
-    "@iconify-json/lucide": "^1.2.160",
-    "@playwright/test": "1.65.1",
+    "@iconify-json/lucide": "^1.2.164",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^26.6.11",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.0-beta",
-    "vite": "^8.4.0",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }
 }
