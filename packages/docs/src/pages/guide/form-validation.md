@@ -40,6 +40,8 @@ It's headless: the engine finds fields, decides errors and moves focus; how fiel
 
 When several apply to a field, the server's wins, then the schema's, then the constraint's.
 
+The schema lives where `form()` is called; for a form split into steps, see [where the schema lives](/guide/multistep-forms#where-the-schema-lives).
+
 Give the message element its space even when it's empty, so a message appearing as a field is left doesn't move the buttons under the pointer: `[data-cl-message] { display: block; min-height: 1.4em } [data-cl-message][hidden] { visibility: hidden }`.
 
 ## When errors show

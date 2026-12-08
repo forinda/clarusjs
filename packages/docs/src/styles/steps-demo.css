@@ -23,3 +23,4 @@
 .steps-demo fieldset.address { padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
 .steps-demo .check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .steps-demo .hint { align-self: center; color: var(--muted); font-size: 14px; }
+.steps-demo .steps-error { margin: 0; font-size: 14px; color: var(--bad); }
