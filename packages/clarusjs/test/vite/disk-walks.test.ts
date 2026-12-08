@@ -52,3 +52,17 @@ test('a parse is kept while the text and the names object are the same, and redo
   const renamed = { 'my-badge': '/src/parts/my-badge.tscl' }
   expect(parseFile(file, text, renamed)).not.toBe(first)
 })
+
+test('real paths are kept until a file is added or removed, then read again (a symlink moved)', async () => {
+  const { real, forgetReal } = await import('../../src/vite/shared.ts')
+  const { renameSync, realpathSync } = await import('node:fs')
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-real-'))
+  mkdirSync(resolve(dir, 'a')); mkdirSync(resolve(dir, 'b'))
+  symlinkSync(resolve(dir, 'a'), resolve(dir, 'link'), 'junction')
+  expect(real(resolve(dir, 'link'))).toBe(realpathSync(resolve(dir, 'a')))
+  renameSync(resolve(dir, 'link'), resolve(dir, 'old'))
+  symlinkSync(resolve(dir, 'b'), resolve(dir, 'link'), 'junction')
+  expect(real(resolve(dir, 'link'))).toBe(realpathSync(resolve(dir, 'a'))) // kept
+  forgetReal()
+  expect(real(resolve(dir, 'link'))).toBe(realpathSync(resolve(dir, 'b')))
+})
