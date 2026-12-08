@@ -3617,3 +3617,32 @@ test('#923: a tab from another build loads the next page normally instead of swa
   expect(await page.evaluate(() => (window as { __old?: boolean }).__old)).toBeUndefined() // a new document
   expect(await page.locator('meta[name="cl-build"]').getAttribute('content')).not.toBe('earlier')
 })
+
+test('#898: under a strict style-src (no unsafe-inline), style bindings still apply', async ({ page }) => {
+  // The island style's hash is the only inline style allowed: style="" attributes from the server are not applied.
+  await page.route('**/guide/attributes', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "style-src 'self' 'sha256-PsVgZyNoKa02lu+CiZOlNNAw6t25tUX615OjUd7aCZg='" } })
+  })
+  await page.goto('/guide/attributes')
+  const button = page.locator('.attr-demo-button')
+  await expect(page.locator('cl-island[c="attr-demo"]')).toHaveAttribute('data-cl-ready', '')
+  await expect.poll(() => button.evaluate((el) => getComputedStyle(el).getPropertyValue('--hue').trim())).toBe('180')
+  await page.locator('.attr-demo input[type="range"]').fill('90')
+  await expect.poll(() => button.evaluate((el) => getComputedStyle(el).getPropertyValue('--hue').trim())).toBe('90')
+})
+
+test('#898: the site\'s Content-Security-Policy (report only) is sent, and pages with islands, code and navigation break none of it', async ({ page }) => {
+  const violations: string[] = []
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) violations.push(m.text()) })
+  const response = await page.goto('/guide/attributes')
+  expect(response!.headers()['content-security-policy-report-only']).toContain("script-src 'self'")
+  await expect(page.locator('cl-island[c="attr-demo"]')).toHaveAttribute('data-cl-ready', '')
+  await page.locator('.attr-demo-button').click()
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Components')
+  await page.goto('/')
+  await page.goto('/tour/1') // a client route's shell
+  await expect(page.locator('h1')).toBeVisible()
+  expect(violations).toEqual([])
+})
