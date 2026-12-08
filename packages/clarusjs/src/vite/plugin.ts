@@ -113,8 +113,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     return out
   }
   const names = new Map<string, ComponentNames | undefined>()
+  // Folder walks, kept until a file is added or removed (forget): a build walked src 17 times (#889).
+  const walks = new Map<string, string[]>()
   const files: Files = {
-    find: (dir) => findClarusFiles(dir, extensions).filter((f) => f.endsWith('.tscl') || f.includes(`${sep}src${sep}pages${sep}`)),
+    find: (dir) => {
+      if (!walks.has(dir)) walks.set(dir, findClarusFiles(dir, extensions).filter((f) => f.endsWith('.tscl') || f.includes(`${sep}src${sep}pages${sep}`)))
+      return walks.get(dir)!
+    },
     pages: (root) => files.find(resolve(root, 'src/pages')).filter((f) => isPageFile(f.split(sep).join('/'))),
     layouts: (file, root) => layoutsFor(root, file, options.layouts ?? []),
     // Worked out once per root (#887: a docs build asked 1,428 times, ~13 s), again in dev once a file is added or
@@ -126,7 +131,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (!names.has(key)) names.set(key, componentNames(root, options.components))
       return names.get(key)
     },
-    forget: () => names.clear(),
+    forget: () => (names.clear(), walks.clear()),
     components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),
     read: (file, appRoot) => {
       const code = readFileSync(file, 'utf8')
@@ -308,7 +313,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       base = config.base
       // Component files the automatic imports can't name (#458), said once.
       if (options.components?.auto !== false) {
-        const found = findClarusFiles(resolve(root, 'src'), ['.tscl']).map((f) => relative(root, f).split(sep).join('/'))
+        const found = files.find(resolve(root, 'src')).filter((f) => f.endsWith('.tscl')).map((f) => relative(root, f).split(sep).join('/'))
         for (const file of componentIndex(found, options.components?.dirs ?? COMPONENT_DIRS).skipped) {
           config.logger.warn(`clarusjs: ${file} isn't imported automatically: its name isn't kebab-case (rename it, or @import it)`)
         }
