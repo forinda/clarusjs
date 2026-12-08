@@ -3321,6 +3321,26 @@ test('animations guide: @transition on a list: rows enter, leave before they go,
   await expect(demo.locator('li.list-move')).toHaveCount(0)
 })
 
+test('#912 review: in a scaled list, a leaving row keeps the box it had (pinned at its own width, not the scaled one)', async ({ page }) => {
+  await page.goto('/guide/animations')
+  const demo = page.locator('cl-island[c="transition-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await page.addStyleTag({ content: '.transition-list { transform: scale(2); transform-origin: 0 0 } li.list-leave-active { transition-delay: 5s }' })
+  const apple = demo.locator('li[data-fruit="Apple"]')
+  // Its box within the list, as drawn (scaled): the page may scroll to click.
+  const box = async () => (await apple.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const list = el.parentElement!.getBoundingClientRect()
+    return [r.left - list.left, r.top - list.top, r.width]
+  }))
+  const before = await box()
+  await demo.getByRole('button', { name: 'Remove the first' }).click()
+  await expect(apple).toHaveClass(/list-leave-active/)
+  await expect(apple).toHaveCSS('position', 'absolute')
+  const during = await box()
+  for (const i of [0, 1, 2]) expect(Math.abs(during[i]! - before[i]!), `left, top, width: ${before} → ${during}`).toBeLessThan(1)
+})
+
 test('animations guide: the flip clock shows the time and flips only the digits that change', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 10, 26, 10, 59, 58) })
   await page.goto('/guide/animations')
