@@ -129,3 +129,20 @@ test('#832 item 4: an event that doesn\'t bubble (a default CustomEvent, beforet
   t.dispatchEvent(new CustomEvent('my-event', { bubbles: true }))
   expect(document.querySelector('.log')!.textContent).toBe('custom,beforetoggle,playing,custom,outer')
 })
+
+test('#1017 review: a slot placed twice by a stateless component: both copies of a marked element run the handler, once each', async () => {
+  const { on } = await import('../../src/runtime/dom.ts')
+  const { scope } = await import('../../src/runtime/signals.ts')
+  // As a stateless child placing the parent island's <slot name="x" /> fill twice renders it: one marker, two elements.
+  document.body.innerHTML = '<cl-island c="p"><div><button class="a" data-cl-e="0">+</button><button class="b" data-cl-e="0">+</button></div></cl-island>'
+  const island = document.querySelector('cl-island')!
+  const log: string[] = []
+  const dispose = scope(() => on(island, 0, 'click', (_e, el) => log.push(el.className)))
+  ;(document.querySelector('.a') as HTMLElement).click()
+  ;(document.querySelector('.b') as HTMLElement).click()
+  expect(log).toEqual(['a', 'b'])
+  dispose()
+  ;(document.querySelector('.a') as HTMLElement).click()
+  ;(document.querySelector('.b') as HTMLElement).click()
+  expect(log).toEqual(['a', 'b'])
+})

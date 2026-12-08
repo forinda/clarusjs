@@ -10,7 +10,7 @@ export function fragmentUrl(url: URL): string {
 }
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
-const build = (doc: Document) => doc.querySelector('meta[name=cl-build]')?.getAttribute('content')
+const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
 /** Fetch the page's fragment and swap it in. Throws when there is none (the caller then loads the page normally). */
 export async function swap(
@@ -42,8 +42,9 @@ export async function swap(
     const added = document.createElement('link')
     added.rel = 'stylesheet'
     added.href = link.getAttribute('href')!
-    // Resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative
-    if ([...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some((l) => sheet(l.href) === sheet(added.href))) continue
+    // Resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative. Only
+    // <head>'s: a link in the outgoing region leaves with it.
+    if ([...document.head.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some((l) => sheet(l.href) === sheet(added.href))) continue
     loading.push(new Promise((done) => { added.onload = added.onerror = done }))
     document.head.append(added)
   }
