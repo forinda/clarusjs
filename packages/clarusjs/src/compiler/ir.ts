@@ -1,5 +1,5 @@
 // Syntax tree → IR: static HTML chunks, holes (reactive or not), child components, events. Build-time checks live here.
-import { modifierError, splitEvent } from './events.ts'
+import { modifierError, splitEvent, targetWarning } from './events.ts'
 import { extendedAttrs, propertyOf } from './element-attrs.ts'
 import { parseExpressionAt } from 'acorn'
 import { iconElement, type IconResolver } from './icon.ts'
@@ -639,6 +639,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const { type, mods } = splitEvent(a.name)
         const wrong = modifierError(type, mods)
         if (wrong) fail(wrong, a.start)
+        const target = targetWarning(type)
+        if (target) warnings.push(new ClarusError(target, file, source, a.start))
         checkHandler(a.expr, file, source, a.start)
         const found = source.indexOf(a.expr, a.start)
         const exprStart = found === -1 ? a.start : found // a generated handler ([(value)]): at the binding

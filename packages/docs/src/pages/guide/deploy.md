@@ -152,13 +152,13 @@ clarusjs({ adapter: 'cloudflare', routes: { '/account/*': 'server' } })
 }
 ```
 
-A site with no server routes (and no base) gets no worker: deploy the folder as static assets alone.
+A site with no server routes (and no base) gets no worker: deploy the folder as static assets alone. `not_found_handling` sends `404.html` for unknown paths; without it they get an empty 404. (With a worker, an unknown path goes to the worker, which answers with the 404 page itself.)
 
 ```jsonc [wrangler.jsonc]
 {
   "name": "my-site",
   "compatibility_date": "2025-09-01",
-  "assets": { "directory": "dist/client" }
+  "assets": { "directory": "dist/client", "not_found_handling": "404-page" }
 }
 ```
 

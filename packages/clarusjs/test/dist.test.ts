@@ -148,10 +148,14 @@ test('the clarusjs command is built, with a shebang', () => {
 // client route's own shell head (#852 defect 1) adds about 0.6 / 2 KB more.
 // 900 KB unpacked: #1017's second review round (HTML's numeric references for option text, fetch comparing Map, Set
 // and BigInt data, a slot placed twice binding every copy) takes it from 910,652 to 911,940 B, past 890 KB.
-test('size budget: the published package stays small (tarball 255 KB, unpacked 900 KB)', () => {
+// 265 KB tarball, 920 KB unpacked (batch 5): main is at 260,777 / 915,106 B (343 B of tarball room); the window:/
+// document: event warning and the misspelled event check (#832 item 9: lint's DOM event names and edit distance) take
+// it to 262,033 / 919,026 B, and Netlify's and Cloudflare's flat pages, Open Graph array tags and the font-preload
+// warning (their own commits in this batch) add more.
+test('size budget: the published package stays small (tarball 265 KB, unpacked 920 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(255 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(900 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(265 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(920 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
