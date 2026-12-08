@@ -59,6 +59,21 @@ test('interaction: nothing loads until the island is used, then the first click 
   expect(button().textContent).toBe('Clicked 1 times (double: 2)')
 })
 
+// #1024: the click's target was the icon (an <svg> or a <path> in it), which has no click(): the replay did nothing.
+test('a click on an SVG icon inside a button before attach is replayed on the button', async () => {
+  const iconSrc = `<script>let n = state(0)</script>
+<button (click)="n++"><svg viewBox="0 0 1 1"><path d="M0 0h1"/></svg><span>{{ n }}</span></button>`
+  const { render } = await importCode(compile(`@import icon from './icon.tscl'\n<icon attach="interaction" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-icon-page', {
+    './icon.tscl': compile(iconSrc, { file: 'icon.tscl', target: 'server', clientUrl: '/icon.js' }).code,
+  })
+  document.body.innerHTML = render()
+  const mod = await importCode(compile(iconSrc, { file: 'icon.tscl', target: 'client' }).code, 'lazy-icon')
+  await attachAll(document, async () => mod)
+  document.querySelector('path')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await flush(); await flush()
+  expect(document.querySelector('button span')!.textContent).toBe('1')
+})
+
 test('a click while the chunk is still loading is replayed after attach (load mode)', async () => {
   const mods = await page(`@import counter from './counter.tscl'\n<counter />`)
   let release!: () => void

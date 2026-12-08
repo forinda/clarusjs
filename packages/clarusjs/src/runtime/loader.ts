@@ -57,8 +57,13 @@ function replay(recorded: ReturnType<typeof record>): void {
   recorded.stop()
   for (const { type, target, key } of recorded.events) {
     if (!target.isConnected) continue
-    if (type === 'click') (target as HTMLElement).click?.()
-    else if (type === 'submit') {
+    if (type === 'click') {
+      // An icon's <svg> or <path> has no click() (#1024): the nearest element out from it that does (its button or
+      // link), so a link still navigates and a submit button submits.
+      let at = target as HTMLElement
+      while (!at.click) at = at.parentElement!
+      at.click()
+    } else if (type === 'submit') {
       const form = target as HTMLFormElement
       if (typeof form.requestSubmit === 'function') form.requestSubmit()
       else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
