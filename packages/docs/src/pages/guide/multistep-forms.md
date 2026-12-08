@@ -116,6 +116,134 @@ Submit checks every step, not only the last one. With an error anywhere, it goes
 
 **Errors from the server** land the same way: `submit` returns `{ errors }` by path, and they go on their fields, in the summary, and take the user to their step. `f.setErrors(errors)` does the same from anywhere else. In the demo, sign up as `taken@example.com` to see one.
 
+## Steps as components
+
+A long form reads better as a component per step. Write `id` and `data-cl-step` on the component's tag: they land on its root element, which becomes the step, so the parent decides what its steps are and names them, and one component can be a step in one form and a plain section in another. (A spread `[...]` can't carry `data-cl-step`: only what's written on the tag counts.) Bind its part of the values with `[(value)]`, and declare that part in the component with `defModel()`. The state and the engine stay in the parent, so it's still one form.
+
+```tscl
+{{-- apply-form.tscl --}}
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  import { applicationSchema, emptyApplication } from '~/application.ts'
+  let application = state(emptyApplication())
+  const f = form(application, { schema: applicationSchema, submit: (values) => send(values) })
+</script>
+
+<form [engine]="f">
+  <applyApplicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
+  <applyAddresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
+  <fieldset id="apply-review" data-cl-step>…</fieldset>
+</form>
+```
+
+```tscl
+{{-- apply-applicant.tscl --}}
+<script lang="ts">
+  let value = defModel<{ name: string; email: string }>()
+</script>
+
+<fieldset>
+  <legend>Step 1 of 3: About you</legend>
+  <label>Full name <input required [(value)]="value.name"> <small data-cl-message></small></label>
+  <label>Email <input type="email" required [(value)]="value.email"> <small data-cl-message></small></label>
+</fieldset>
+```
+
+The parent's binding gives each field its whole path: the name is `applicant.name`, the second address's city `addresses.1.city`. A schema, server errors and the error summary all use those paths.
+
+A step can hold a list. The addresses step keeps one to five addresses, and exactly one is the default. Its rules are plain functions that assign the model, and a row's fields bind by index (`[(value)]="value[$index].street"`):
+
+```tscl
+{{-- apply-addresses.tscl --}}
+<script lang="ts">
+  import { MAX_ADDRESSES, newAddress, type Address } from '~/application.ts'
+  let value = defModel<Address[]>()
+  function add() {
+    if (value.length < MAX_ADDRESSES) value = [...value, newAddress(Math.max(0, ...value.map((a) => a.id)) + 1)]
+  }
+  function remove(id: number) {
+    if (value.length <= 1) return // at least one
+    const rest = value.filter((a) => a.id !== id)
+    value = rest.some((a) => a.main) ? rest : rest.map((a, i) => ({ ...a, main: i === 0 }))
+  }
+  function makeDefault(id: number) {
+    value = value.map((a) => ({ ...a, main: a.id === id }))
+  }
+</script>
+
+<fieldset>
+  <legend>Step 2 of 3: Your addresses</legend>
+  @for (address of value; track address.id) {
+    <fieldset>
+      <legend>Address {{ $index + 1 }}{{ address.main ? ' (default)' : '' }}</legend>
+      <label>Street <input required [(value)]="value[$index].street"> <small data-cl-message></small></label>
+      …
+      <label><input type="radio" name="default" [checked]="address.main" (change)="makeDefault(address.id)"> Default address</label>
+      <button type="button" [disabled]="value.length <= 1" (click)="remove(address.id)">Remove</button>
+    </fieldset>
+  }
+  <button type="button" [disabled]="value.length >= MAX_ADDRESSES" (click)="add()">Add an address</button>
+</fieldset>
+```
+
+<applyForm />
+
+Try it: add addresses up to five, remove them down to one, make the second one the default, then remove it.
+
+A parent's `<style scoped>` doesn't reach inside its child components ([Styles](/guide/styles)). Steps that share a look import one stylesheet: `@import '../styles/steps-demo.css'`.
+
+## Where the schema lives
+
+`form()` takes the values and the schema, so the schema lives where `form()` is called, and nowhere else:
+
+- **Steps as components, one island:** the parent that calls `form()` (`apply-form.tscl` above).
+- **Steps in separate islands:** the store that calls `form()` (below).
+- **A step component:** never. It binds its part with `[(value)]` and knows nothing of the rules.
+
+Keep the schema in a plain module beside the type it checks (`src/application.ts` here), so the endpoint the form posts to imports the same rules: a post that skips the browser meets them too.
+
+```ts
+// src/application.ts: the type, its rules, and step 1's server check
+export const applicationSchema = z.object({
+  applicant: z.object({ name: z.string().min(2), email: z.email() }),
+  addresses: z.array(address).min(1).max(5)
+    .refine((list) => list.filter((a) => a.main).length === 1, 'Pick one default address.'),
+})
+export type Application = z.infer<typeof applicationSchema>
+```
+
+- **One schema for the whole object.** Its issue paths are the fields' paths (`applicant.email`, `addresses.1.postcode`), so each message lands on its field inside the step component that shows it.
+- **Later steps wait.** `next()` stops only on the current step's issues; a later step's show once the visitor gets there, or on submit.
+- **Rules no field holds** (an issue on `addresses` itself) have no field to show on: render them from `f.errors`, where their `id` is empty. The demo shows them under the buttons.
+- **Field attributes stay.** `required` and `type="email"` work before JavaScript and give the browser's own messages; the schema adds what they can't say (a postcode's form, how many addresses).
+
+The demo's schema is written by hand, so the docs site needs no schema library; with Zod it is the few lines above. Try `!!` as a postcode: the field is filled, so `required` passes, and the schema's message shows.
+
+## Checking a step on the server
+
+Some checks need your server: is this username taken, has this email applied already? Give the form a check for that step, by its id. It runs when Next leaves the step, once the step's own fields are valid, so an empty field never reaches the server. Submit runs it once more, because a value can change after its step was left. It never runs as the visitor types.
+
+```ts
+const f = form(signup, {
+  steps: {
+    account: async (values, { signal }) => {
+      const r = await fetch(`/api/username?u=${encodeURIComponent(values.username)}`, { signal })
+      return (await r.json()).taken ? { username: 'That username is taken.' } : undefined
+    },
+  },
+  submit: (values) => send(values),
+})
+```
+
+- **What it returns:** errors by path, or nothing when the step is fine. They land like the server's: on their fields, focused, in the summary, and gone once that field changes.
+- **While it runs**, `f.pending` is true: `{{ f.pending ? 'Checking…' : 'Next' }}` on the button.
+- **A newer move wins:** going back or to another step aborts it through `signal` (pass it to `fetch`), and a late answer is ignored.
+- **When it fails** (the network, an error thrown), the visitor stays on the step with a form-level error, "This step couldn't be checked. Try again.", or your `messages.step`. The next Next tries again.
+
+The application demo checks step 1 this way: enter `taken@example.com` as the email and press Next.
+
+To check as the visitor types instead, put the rule in the [schema](/guide/form-validation#where-errors-come-from), which may be async.
+
 ## Steps in separate islands
 
 The steps can be islands of their own, for a long form whose steps load as they're needed. Keep the form's state and its engine in a [store](/guide/stores), and connect each step's section with `[engine]`; they're all one form:
@@ -141,6 +269,10 @@ export const f = form(signup, { submit: (values) => send(values) })
 ```
 
 Each step connects the closest `<form>` around it (one form in the page holds them all), so Next, the hash and submit work across islands.
+
+Here each step is an island of its own, on one store. The `<form>` around them is a component without a script, so it ships nothing:
+
+<bookingForm />
 
 ## Accessibility
 

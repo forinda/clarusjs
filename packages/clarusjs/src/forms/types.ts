@@ -34,11 +34,21 @@ export type FormOptions<T> = {
   schema?: StandardSchema<T>
   /** When a field's error appears: after it's been left once ('blur', the default), on input, or on submit. */
   show?: 'blur' | 'input' | 'submit'
+  /**
+   * Remote checks by step id, such as "is this username taken?": run when next() leaves that step (once its own checks
+   * pass) and once per step on submit, never per keystroke. Return errors by path (they land like the server's); a
+   * newer move aborts it through `signal`. One that throws keeps the visitor on the step, with `messages.step` (or "This
+   * step couldn't be checked. Try again.") as a form-level error.
+   */
+  steps?: Record<string, (values: T, context: { signal: AbortSignal }) => StepErrors | Promise<StepErrors>>
   /** Messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`…). */
   messages?: Record<string, string>
   /** Called with the values once everything is valid; may return server errors by path. */
   submit?(values: T): void | { errors?: Record<string, string> } | Promise<void | { errors?: Record<string, string> }>
 }
+
+/** What a step check returns: errors by path, or nothing when the step is fine. */
+export type StepErrors = Record<string, string> | void | undefined
 
 /**
  * An error being shown, for a summary: its path, message, its message element's id, and its step.
@@ -68,7 +78,7 @@ export type Form<T> = {
   shown(path: Path<T>): boolean
   /** No errors at all (shown or not). */
   readonly valid: boolean
-  /** An async schema check is running. */
+  /** An async schema check, or a step check (options.steps), is running. */
   readonly pending: boolean
   /** Server errors by path (they show until that field's value changes). */
   setErrors(errors: Record<string, string>): void

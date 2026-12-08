@@ -112,6 +112,8 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   const current = state('') // the step shown (multi-step forms)
   const submitting = state(false)
   const passed = new Set<string>() // steps left with next()
+  let run: AbortController | undefined // the step checks running (options.steps), from next() or submit()
+  const checking = state(false)
 
   const now = () => untrack(() => current.get())
   /**
@@ -216,6 +218,8 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   // Steps: [data-cl-step][id] sections of the covered form, one shown at a time, the current one in the URL hash.
   const steps = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll<HTMLElement>('[data-cl-step][id]')])
   function showStep(id: string, push: boolean): void {
+    // Another step: a step check still running is about a move that is no longer happening.
+    if (run) { run.abort(); run = undefined; checking.set(false) }
     current.set(id)
     for (const step of steps()) {
       step.hidden = step.id !== id
@@ -304,6 +308,45 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     }))
   }
   const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit]] as const
+  /**
+   * Run the step checks of these steps (options.steps) on the values as they are, all at once: their errors by path,
+   * null when one failed (thrown, rejected: a network error), undefined when a newer move or check superseded them.
+   */
+  async function stepChecks(ids: string[]): Promise<Record<string, string> | null | undefined> {
+    const checks = ids.flatMap((id) => options.steps?.[id] ?? [])
+    delete server[''] // a failure said before is retried now
+    if (!checks.length) return {}
+    run?.abort()
+    const mine = (run = new AbortController())
+    checking.set(true)
+    const sent = untrack(() => signal.get())
+    try {
+      const answers = await Promise.all(checks.map((check) => check(sent, { signal: mine.signal })))
+      if (run !== mine) return undefined
+      // Errors for values changed while the server answered are about values no longer there: dropped.
+      const now = untrack(() => signal.get())
+      return Object.fromEntries(answers.flatMap((a) => Object.entries(a ?? {})).filter(([path]) => !path || read(now, path) === read(sent, path)))
+    } catch (err) {
+      if (run !== mine) return undefined
+      console.error('[clarusjs] a step check failed', err)
+      return null
+    } finally {
+      if (run === mine) { run = undefined; checking.set(false) }
+    }
+  }
+  /** A step check's answer, applied: its errors land like the server's (shown, on their fields). False: stay. */
+  const land = (errors: Record<string, string> | null | undefined) => {
+    if (errors === undefined) return false
+    const found = errors ?? { '': options.messages?.step ?? "This step couldn't be checked. Try again." }
+    if (!Object.keys(found).length) return true
+    server = { ...server, ...found }
+    for (const path of Object.keys(found)) forced.add(path)
+    refresh()
+    // To the first field it names (its step opens): not to another step's empty field, not shown yet.
+    const first = fields().find((f) => f.path in found)
+    if (first) engine.focus(first.path as never)
+    return false
+  }
   /** Go to the first error (document order): its step, its field. */
   const toFirstError = () => {
     const first = fields().find((f) => errorsNow[f.path])
@@ -334,7 +377,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     get dirty() { return !same(signal.get(), initial) },
     shown(path) { version.get(); return shown(path) },
     get valid() { version.get(); return !Object.keys(errorsNow).length },
-    get pending() { return pending.get() },
+    get pending() { return pending.get() || checking.get() },
     setErrors(errors) { server = { ...errors }; for (const path of Object.keys(errors)) forced.add(path); refresh() },
     focus(path) {
       const group = fields().filter((f) => f.path === path).map((f) => f.el)
@@ -360,6 +403,8 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
       // The step's fields as they are now: rows may have moved while the check ran.
       const bad = fields().find((f) => step.contains(f.el) && errorsNow[f.path])
       if (bad) { bad.el.focus(); return false }
+      // Its own checks pass: now the remote one (is this username taken?), if the step has one.
+      if (!land(await stepChecks([step.id]))) return false
       passed.add(step.id)
       if (list[at + 1]) go(list[at + 1]!.id)
       return true
@@ -379,6 +424,8 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
         await settle()
         refresh()
         if (!toFirstError()) return false
+        // Every step's remote check, once: a value may have changed since its step was left.
+        if (!land(await stepChecks(steps().map((s) => s.id)))) return false
         const sent = untrack(() => signal.get())
         const answer = await options.submit?.(sent)
         // Errors for values changed while the server answered are about values no longer there: dropped.

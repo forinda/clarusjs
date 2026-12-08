@@ -4,7 +4,7 @@ import { render as __cl_render_step$counter } from '/src/components/step-counter
 export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <events> has no <slot /> for the content passed to it" : "[clarusjs] <events> has no slot \"" + __cl_k + '"')
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
-  const __cl_attrs = __cl_passed(__cl_props, ["data-cl-persist"])
+  const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks }
   const __cl_cx = __cl_opts?.cx
   const __cl_d = __cl_depth(__cl_opts, "events")
   let total = (0)

@@ -1,0 +1,26 @@
+/* The multistep demos whose steps are components (apply-form, booking-form). A parent's <style scoped> stops at a
+   child component's inside, so the steps' look is a stylesheet each part imports. */
+.steps-demo { display: grid; gap: 12px; max-width: 460px; margin: 16px 0; padding: 16px; border: 1px solid var(--rule); border-radius: 12px; }
+.steps-demo fieldset { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; }
+/* The engine hides the other steps with [hidden]: display: grid above would show them again */
+.steps-demo fieldset[hidden] { display: none; }
+.steps-demo legend { font-weight: 600; margin-bottom: 4px; }
+.steps-demo .field { display: grid; gap: 4px; }
+.steps-demo .field > label { font-size: 14px; color: var(--muted); }
+.steps-demo input, .steps-demo select { min-height: 32px; font: 14px var(--sans); padding: 0 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.steps-demo button { min-height: 32px; padding: 0 12px; font: 500 14px var(--sans); border: 1px solid var(--rule); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+.steps-demo button.primary { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.steps-demo button:disabled { opacity: 0.6; cursor: default; }
+.steps-demo [aria-invalid='true'] { border-color: var(--bad); }
+/* A message keeps its space while hidden: appearing as a field is left must not move the buttons under the pointer. */
+.steps-demo [data-cl-message] { display: block; min-height: 1.4em; color: var(--bad); font-size: 14px; }
+.steps-demo [data-cl-message][hidden] { visibility: hidden; }
+.steps-demo .steps-nav { display: flex; gap: 8px; }
+.steps-demo .steps-review { display: grid; grid-template-columns: 6em 1fr; gap: 4px 8px; margin: 0; }
+.steps-demo .steps-review dt { color: var(--muted); }
+.steps-demo .steps-review dd { margin: 0; }
+.steps-demo [role='status'] { margin: 0; color: var(--ok); }
+.steps-demo fieldset.address { padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.steps-demo .check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.steps-demo .hint { align-self: center; color: var(--muted); font-size: 14px; }
+.steps-demo .steps-error { margin: 0; font-size: 14px; color: var(--bad); }
