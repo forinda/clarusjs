@@ -441,45 +441,44 @@ export function text(hole: Hole, fn: () => unknown): void {
   })
 }
 
-type Handler = { fn: (e: Event, el: Element) => void; ctx: Ctx }
-const registry = new WeakMap<Element, Map<string, Map<number, Handler[]>>>()
+type Handlers = ((e: Event, el: Element) => void)[]
+// Per island, per event type: each marked element's handlers (#832: found through the element, not by checking every row).
+const registry = new WeakMap<Element, Map<string, WeakMap<EventTarget, Handlers>>>()
 
 /**
- * Register a handler for elements marked `data-cl-e="index"` inside `ctx`.
- * One listener per island per event type; it walks from the target up to the island root, running handlers
- * innermost first and stopping when one calls `stopPropagation()`. A handler registered for a @for row only fires
- * for elements in that row.
+ * Register a handler for the element marked `data-cl-e="index"` inside `ctx`.
+ * One listener per island per event type; it goes along the event's path from the target to the island root, running
+ * each element's handlers innermost first and stopping when one calls `stopPropagation()`. A handler that throws is
+ * reported (`reportError`) and the rest still run.
  * @internal Compiled components call this; apps don't.
  */
 export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Element) => void): void {
   const root = rootOf(ctx)
+  const el = marked(ctx, `[data-cl-e="${index}"]`)
+  if (!el) return
   let types = registry.get(root)
   if (!types) registry.set(root, (types = new Map()))
   let handlers = types.get(type)
   if (!handlers) {
-    const own: Map<number, Handler[]> = (handlers = new Map())
+    const own: WeakMap<EventTarget, Handlers> = (handlers = new WeakMap())
     types.set(type, own)
     // Two listeners (#832): one catching events that don't bubble (focus, mouseenter, a default CustomEvent, media
     // events) on the way down, one for the rest as they bubble.
     for (const c of [0, 1]) root.addEventListener(type, (e) => {
       if (e.bubbles == !!c) return
-      // An event that doesn't bubble (mouseenter, focus) is its target's alone, not its ancestors'.
-      for (let el = e.target as Element | null; el && el !== root.parentElement; el = e.bubbles ? el.parentElement : null) {
-        const i = el.getAttribute?.('data-cl-e')
-        if (i === null || i === undefined || owner(el) !== root) continue
-        // A handler may remove rows: once el has left the page, or a handler's row is gone (disposed), position checks
-        // against detached nodes answer arbitrarily, and another row's handler could run for this click.
-        const list = own.get(Number(i)) ?? []
-        for (const h of [...list]) if (el.isConnected && list.includes(h) && inside(h.ctx, el)) h.fn(e, el)
-        if (e.cancelBubble) break
+      // The path as dispatched (#832): a handler that removes its own element (a row's delete button) doesn't cut off
+      // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone.
+      for (const at of e.bubbles ? e.composedPath() : [e.target!]) {
+        // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
+        for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
+        if (at === root || e.cancelBubble) break
       }
     }, !!c)
   }
-  if (!handlers.has(index)) handlers.set(index, [])
-  const list = handlers.get(index)!
-  const handler = { fn, ctx }
-  list.push(handler)
-  onDispose(() => { const at = list.indexOf(handler); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
+  let list = handlers.get(el)
+  if (!list) handlers.set(el, (list = []))
+  list.push(fn)
+  onDispose(() => { const at = list.indexOf(fn); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
 }
 
 /**

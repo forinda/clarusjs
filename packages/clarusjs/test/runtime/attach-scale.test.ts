@@ -61,6 +61,32 @@ test('attaching 4 times the rows costs about 4 times the DOM work, not 16', asyn
   expect(big / small).toBeLessThan(6)
 }, 60_000)
 
+// #832 item 1: a click finds its handlers through the element, not by checking every row's (467 ms on row 5,000).
+test('a click on the last row costs the same DOM work with 400 rows as with 50', async () => {
+  const cost = async (rows: number) => {
+    const code = `<script>
+  let rows = state(Array.from({ length: ${rows} }, (_, i) => i))
+  let picked = state(-1)
+</script>
+<div><p class="p">{{ picked }}</p><ul>
+@for (r of rows; track r) { <li><button (click)="picked = r">{{ r }}</button></li> }
+</ul></div>
+`
+    const s = await importCode(compile(code, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code, `click${rows}-s`)
+    const c = await importCode(compile(code, { file: 'x.tscl', target: 'client' }).code, `click${rows}-c`)
+    document.body.innerHTML = s.render({})
+    await attachAll(document, async () => c)
+    const buttons = document.querySelectorAll('button')
+    const n = await work(async () => { buttons[rows - 1]!.click() })
+    expect(document.querySelector('.p')!.textContent).toBe(String(rows - 1))
+    document.body.innerHTML = ''
+    return n
+  }
+  const small = await cost(50)
+  const big = await cost(400)
+  expect(big).toBeLessThanOrEqual(small + 10)
+}, 60_000)
+
 test('openSlots: counted from the left inside a batch, the same as from the right outside one', async () => {
   const { keepSlots, openSlots } = await import('../../src/runtime/dom.ts')
   let seed = 7
