@@ -534,7 +534,8 @@ function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } 
     const n = node as N
     if (/Function/.test(n.type)) return
     // A write that depends on the browser (under `if (browser)`, `browser && …`, or with `browser ? … : …` as its value).
-    const test = n.type === 'IfStatement' || n.type === 'ConditionalExpression' ? n.test : n.type === 'LogicalExpression' ? n.left : n.type === 'AssignmentExpression' ? n.right : null
+    // (or a switch on it, or a loop whose condition is: `switch (typeof window)`, `while (browser && …)`).
+    const test = /^(If|While|DoWhile|For)Statement$|ConditionalExpression/.test(n.type) ? n.test : n.type === 'SwitchStatement' ? n.discriminant : n.type === 'LogicalExpression' ? n.left : n.type === 'AssignmentExpression' ? n.right : null
     const to = test && browserTest(test) ? guarded : into
     const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : null
     // An in-place write (`items.push(2)`, already warned about) mutates the seeded value itself: a re-seed can't undo it.
@@ -648,9 +649,10 @@ export function rewriteServer(code: string, browser = false): string {
   // misses the writes after it. Only one written inline (derived(() => …), a function the client has too, not a name
   // that may hold another later) that reads a written name, or a derived that does: the others keep their value.
   // A name counts when it can't hold another function later: a const function, or a function declaration never assigned.
-  // Only states: a plain variable the script changes is no signal, so the browser's derived doesn't follow it either.
+  // Only signals (state() and shared() bindings): a plain variable the script changes is no signal, so the browser's
+  // derived doesn't follow it either.
   const { written } = topLevelWrites(ast)
-  const states = (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter((d) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'state').map((d) => d.id.name as string)
+  const states = (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter((d) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && /^(state|shared)$/.test(d.init.callee.name)).map((d) => d.id.name as string)
   const reads = new Set(states.filter((n) => written.has(n)))
   const named = (name: string): N | undefined => {
     for (const n of ast.body as N[]) {

@@ -105,3 +105,17 @@ test('#883 review: states are restored together, so a derived never reads half o
 test('#883 review: a plain variable the script changes is not state: a derived of it is not recomputed on the server', async () => {
   expect(await after("  let plain = 0\n  let n = state(0)\n  const value = derived(() => plain)\n  plain++", '<b (click)="n++">{{ value }}</b>', 'rv9')).toEqual({ server: '0', browser: '0' })
 })
+
+test("#883 review: a write under switch (typeof window) is the browser's own", async () => {
+  expect(await after("  let n = state(0)\n  switch (typeof window) { case 'object': n = 5 }", '<b (click)="n++">{{ n }}</b>', 'rv10', { n: 0 })).toMatchObject({ browser: '5' })
+})
+
+test("#883 review: a write in a loop whose condition is the browser's is the browser's own", async () => {
+  expect(await after("  let n = state(0)\n  while (typeof document !== 'undefined' && n < 3) n++", '<b (click)="n++">{{ n }}</b>', 'rv11', { n: 0 })).toMatchObject({ browser: '3' })
+})
+
+test('#883 review: a written shared() store counts as state: the server recomputes a derived of it', async () => {
+  const { rewriteServer } = await import('../../src/compiler/script.ts')
+  const out = rewriteServer("let items = shared(store)\nconst count = derived(() => items.length)\nitems = [...items, 'a']\n")
+  expect(out).toMatch(/\ncount = \(\(\) => items\.length\)\(\)/)
+})
