@@ -42,3 +42,19 @@ test('#832: a component event handler written as a function is called with $even
   const code = compile(`@import stepper from './stepper.tscl'\n<script>\n  let n = state(0)\n  const set = (v) => { n = v }\n</script>\n<div><stepper (change)="set" /></div>\n`, { file: 'x.tscl', target: 'client' }).code
   expect(code).toContain('($event, $info) => { (set)($event) }')
 })
+
+test('#832: await in a handler: the handler is async (it compiled to a syntax error before)', async () => {
+  const src = `<script>
+  let n = state(0)
+  const later = (v) => Promise.resolve(v)
+</script>
+<div><button class="a" (click.prevent)="n = await later(n + 1); n++">a</button><p class="n">{{ n }}</p></div>
+`
+  const s = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code, 'ev832a-s')
+  const c = await importCode(compile(src, { file: 'x.tscl', target: 'client' }).code, 'ev832a-c')
+  document.body.innerHTML = s.render({})
+  c.attach(document.querySelector('cl-island')!, {})
+  ;(document.querySelector('.a') as HTMLElement).click()
+  await new Promise((r) => setTimeout(r))
+  expect(document.querySelector('.n')!.textContent).toBe('2')
+})

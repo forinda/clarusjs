@@ -51,7 +51,7 @@ In a handler on a form, or on a field in one, `$values` is the form's fields as 
 
 ## Async handlers
 
-A handler may call an `async` function, but nothing waits for it: the island doesn't know it's running, and if it fails, the browser reports an unhandled rejection. For a call from a button (save, delete, like), use [`action()`](/guide/fetching#actions-save-delete-like): `pending` while it runs, `error` when it fails (its `run()` never rejects), and a second click joins the first instead of sending it twice.
+A handler may `await` (`(click)="saved = await save(note)"`): it then runs as an `async` function. Modifiers still run first, so `.prevent` happens before the wait. Nothing waits for an async handler, though, or for an async function a handler calls: the island doesn't know it's running, and if it fails, the browser reports an unhandled rejection. For a call from a button (save, delete, like), use [`action()`](/guide/fetching#actions-save-delete-like): `pending` while it runs, `error` when it fails (its `run()` never rejects), and a second click joins the first instead of sending it twice.
 
 ```tscl
 <button (click)="remove.run(post.id)" [disabled]="remove.pending">Delete</button>

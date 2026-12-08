@@ -186,6 +186,11 @@ export const handlerStatements = (code: string): string => {
   return f ? `(${code.slice(f.start, f.end)})($event)` : code
 }
 
+/** A handler that awaits outside any function of its own: it runs as an async function (#832). */
+export function handlerAwaits(code: string): boolean {
+  try { return !!topLevelAwait(acornParse(code, OPTS) as unknown as N) } catch { return false }
+}
+
 /** Throw a located ClarusError unless `code` parses as statements (event handlers may hold several). */
 export function checkHandler(code: string, file: string, source: string, offset: number): void {
   const ast = located(() => acornParse(code, OPTS) as unknown as N, 'invalid event handler', file, source, offset)

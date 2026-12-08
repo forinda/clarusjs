@@ -3,7 +3,7 @@ import { guardCode } from './events.ts'
 import type { ComponentIR, IRNode } from './ir.ts'
 import { FOR_IMPLICIT, valueClause } from './parse.ts'
 import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived, AT } from './html-expr.ts'
-import { formName, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
+import { formName, handlerAwaits, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
 import { contextLines, indentScript, inputsLine, renderName } from './shared.ts'
 
 // #864: a @for row or @if branch rendered in the browser sits where islands around it (a menu holding the list) may
@@ -151,7 +151,7 @@ function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx
     if (/\$values\b/.test(e.handler) && !/\b(?:const|let|var)\s+\$values\b/.test(e.handler)) body = `const $values = __cl_values(__cl_el, $event); ${body}`
     const guard = guardCode(e.mods ?? [])
     const end = body.includes('//') ? '\n  ' : ' ' // a trailing line comment must not swallow the closing `})`
-    const fn = `(${/__cl_el\b/.test(guard + body) ? '$event, __cl_el' : '$event'}) => { ${guard}${body}${end}}`
+    const fn = `${handlerAwaits(e.handler) ? 'async ' : ''}(${/__cl_el\b/.test(guard + body) ? '$event, __cl_el' : '$event'}) => { ${guard}${body}${end}}`
     lines.push(`__cl_on(${ctx}, ${e.index}, ${JSON.stringify(e.type)}, ${e.mods?.some((m) => m.toLowerCase() === 'once') ? `((__cl_done) => ${fn})(false)` : fn})`)
   }
   const fn = (args: string, inner: string[]) =>
@@ -169,7 +169,7 @@ function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx
         // The bound component's island name (its file's, as the server writes it in c): its contract decides.
         const from = ir.imports.find((i) => i.name === n.name)?.from ?? ''
         const bound = (from.split(/[\\/]/).pop() ?? '').replace(/\.tscl$/, '').replace(/[^\w-]/g, '')
-        lines.push(`__cl_listen(${ctx}, ${n.region}, ${JSON.stringify(l.name)}, ($event, $info) => { ${body}${body.includes('//') ? '\n  ' : ' '}}, ${JSON.stringify(bound)})`)
+        lines.push(`__cl_listen(${ctx}, ${n.region}, ${JSON.stringify(l.name)}, ${handlerAwaits(l.handler) ? 'async ' : ''}($event, $info) => { ${body}${body.includes('//') ? '\n  ' : ' '}}, ${JSON.stringify(bound)})`)
       }
     }
     if (n.kind === 'if' && n.block >= 0) {

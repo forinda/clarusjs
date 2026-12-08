@@ -10,7 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerAwaits, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -540,7 +540,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             emit('  { const ')
             point('__cl_ev', a.start, a.name.length + 2) // the binding's name: `(change)`
             emit(`: keyof ${alias(node.tag)}_E | ${alias(node.tag)}_D = ${name}; __cl_use(__cl_ev) }\n`)
-            emit(`  ;(($event: __cl_Ev<${alias(node.tag)}_E, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
+            emit(`  ;(${handlerAwaits(a.expr) ? 'async ' : ''}($event: __cl_Ev<${alias(node.tag)}_E, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
             guarded()
             emit('{ ')
             handler(a.expr, at(a.expr, attrValueStart(a)))
@@ -600,7 +600,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             const { type, mods } = splitEvent(a.name)
             const wrong = modifierError(type, mods)
             if (wrong) throw new ClarusError(wrong, file, source, a.start)
-            emit(`  ;(($event: ${eventType(type, node.tag.toLowerCase())}, $values: Record<string, any>) => { `)
+            emit(`  ;(${handlerAwaits(a.expr) ? 'async ' : ''}($event: ${eventType(type, node.tag.toLowerCase())}, $values: Record<string, any>) => { `)
             guarded()
             emit('{ ')
             handler(a.expr, at(a.expr, attrValueStart(a)))

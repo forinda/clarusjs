@@ -528,3 +528,12 @@ test('#832: a handler written as a function is checked as called with $event', (
 <b (click)="inc">{{ n }}</b><i (click)="(e) => inc(e)">x</i><u (click)="n">y</u>
 ` })).toEqual([expect.stringMatching(/^src\/components\/h\.tscl:5:73 This expression is not callable/)])
 })
+
+test('#832: await in a handler type-checks (the handler is async); in a nested function that isn\'t, it\'s still an error', () => {
+  expect(check({ 'src/components/a.tscl': `<script>
+  let n = state(0)
+  const later = (v) => Promise.resolve(v)
+</script>
+<b (click)="n = await later(1)">{{ n }}</b><i (click)="[1].forEach((x) => { await later(x) })">x</i>
+` })).toEqual([expect.stringMatching(/^src\/components\/a\.tscl:5:77 'await' expressions are only allowed/)])
+})
