@@ -28,6 +28,9 @@ export type SiteOptions = { url: string; name?: string; image?: string }
 
 const VOID = new Set(['meta', 'link', 'base'])
 
+// repeated Open Graph properties (#1025)
+const MANY = /^(article:(tag|author)|og:locale:alternate|book:(tag|author)|video:(tag|actor|director|writer)|music:(song|album|musician))$/
+
 export function renderTag([tag, attrs, content]: HeadTag, base = '/'): string {
   // a root-relative URL (an icon, a stylesheet, a script) gets the site's base, as in templates
   const a = Object.entries(attrs).map(([k, v]) => (v === true ? ` ${k}` : ` ${k}="${escape(baseUrl(base, k, v) as string)}"`)).join('')
@@ -44,6 +47,7 @@ function key(tag: string): string | undefined {
   if (name === 'title' || name === 'base') return name
   if (name === 'meta') {
     if (/\scharset\b/i.test(tag)) return 'meta:charset'
+    if (MANY.test(attr('property') ?? '')) return `meta:property:${attr('property')}:${attr('content')}`
     for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}`
   }
   if (name === 'link' && attr('rel') === 'canonical') return 'link:canonical'

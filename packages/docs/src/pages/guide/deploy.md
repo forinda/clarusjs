@@ -328,6 +328,20 @@ Set response headers in the plugin's [`headers`](/reference/vite-plugin#headers)
 
 Set `Strict-Transport-Security` and the like there. For a Content-Security-Policy, use the `csp` option below.
 
+### Caching files from public/
+
+Only Vite's hashed assets (`/assets/*`) are cached for a year. Files in `public/` keep their names, so they get the host's default, which on Netlify is to revalidate on every load. For fonts this shows: with `font-display: swap`, a page draws in fallback fonts until every font's revalidation comes back.
+
+Load a font from CSS under `src/` with a relative `url()` and Vite hashes it into `/assets/`. A font that stays in `public/` can be cached with a `headers` rule:
+
+```ts
+clarusjs({
+  headers: { '/fonts/*': { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+})
+```
+
+Browsers then keep the file for a year without asking again, so give a changed font a new name. `vite build` warns about a `<link rel="preload" as="font">` that points at a file in `public/` which no rule caches.
+
 ### Content-Security-Policy {since=0.25.0}
 
 The [`csp`](/reference/vite-plugin#csp) option adds a policy to `_headers`' `/*` rule, so it reaches every target the same way:

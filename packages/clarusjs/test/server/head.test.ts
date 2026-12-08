@@ -97,3 +97,15 @@ test('under a base, site head tags with root-relative URLs get it (an icon, a st
   expect(head).toContain('<link rel="preconnect" href="https://fonts.example">')
   expect(head).toContain('<script src="/docs/a.js"></script>')
 })
+
+test('#1025: Open Graph array properties repeat (article:tag); exact duplicates and single-valued ones merge', async () => {
+  const tags = ['kickjs', 'nodejs', 'cron'].map((t) => `<meta property="article:tag" content="${t}">`).join('')
+  const page = doc('<meta property="article:tag" content="cron"><meta property="og:title" content="layout">',
+    `<cl-head>${tags}<meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="de_DE"><meta property="og:title" content="page"></cl-head>`)
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => page }) }, {
+    head: { tags: [['meta', { property: 'article:author', content: 'Site' }], ['meta', { property: 'og:title', content: 'site' }]] },
+  })
+  expect(headOf(await get(h))).toBe('<meta charset="utf-8"><meta property="article:tag" content="cron"><meta property="og:title" content="page">'
+    + '<meta property="article:tag" content="kickjs"><meta property="article:tag" content="nodejs">'
+    + '<meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="de_DE"><meta property="article:author" content="Site">')
+})
