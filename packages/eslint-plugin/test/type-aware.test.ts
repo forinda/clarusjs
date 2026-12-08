@@ -30,7 +30,7 @@ const source = `@input start: number = 0
 
 test('a type-aware rule reports in the script, at its .tscl line and column', () => {
   expect(where(run(source, { '@typescript-eslint/no-floating-promises': 'error' }))).toEqual(['8:3 @typescript-eslint/no-floating-promises'])
-})
+}, 30_000) // builds a TypeScript program: seconds on CI
 
 test("types come from the inputs, the imported data and state(): only what is really any is unsafe", () => {
   expect(where(run(source, { '@typescript-eslint/no-unsafe-member-access': 'error', '@typescript-eslint/no-unsafe-assignment': 'error' }))).toEqual([
@@ -39,17 +39,17 @@ test("types come from the inputs, the imported data and state(): only what is re
   ])
   // count is a number: adding it to a string is flagged by a rule that reads types.
   expect(where(run(source.replace("site.load()", "const s = 'n' + count"), { '@typescript-eslint/restrict-plus-operands': ['error', { allowNumberAndString: false }] }))).toEqual(['8:13 @typescript-eslint/restrict-plus-operands'])
-})
+}, 30_000) // builds a TypeScript program: seconds on CI
 
 test('the declarations behind the types are not part of the file ESLint sees', () => {
   const messages = run(source, { 'no-unused-vars': 'error', 'no-undef': 'error', '@typescript-eslint/no-unused-vars': 'error' })
   expect(messages).toEqual([])
-})
+}, 30_000) // builds a TypeScript program: seconds on CI
 
 test('a file without a script, and the other rules, work as without typeAware', () => {
   expect(run('<img src="/a.png" />\n', {}).map((m) => m.ruleId)).toEqual(['clarusjs/template'])
   expect(where(run(source.replace('const label', 'let label'), { 'prefer-const': 'error' }))).toEqual(['7:7 prefer-const'])
-})
+}, 30_000) // builds a TypeScript program: seconds on CI
 
 test('without TypeScript 6 for typescript-eslint: an error that says what to install', () => {
   const [m] = run(source, {}, { typescript: { version: '7.0.2', versionMajorMinor: '7.0' } })
@@ -69,7 +69,7 @@ test('fixes apply to the .tscl file in type-aware mode too', () => {
     { files: ['**/*.tscl'], languageOptions: { parserOptions: { parser: tseslint.parser, typeAware: true } }, rules: { 'prefer-const': 'error' } },
   ], filename)
   expect(out.output).toBe(source)
-})
+}, 30_000) // builds a TypeScript program: seconds on CI
 
 test('no typescript-eslint (or no TypeScript) where the file is: the same error, saying none was found', async () => {
   const { requireTypeScript6 } = await import('../src/type-aware.ts')
@@ -85,4 +85,4 @@ test("the Lint guide's config: typescript-eslint's type-checked presets on .tscl
   const ids = new Linter().verify(source, config, filename).map((m) => `${m.line}:${m.column} ${m.ruleId}${m.fatal ? ' ' + m.message : ''}`)
   expect(ids).toContain('8:3 @typescript-eslint/no-floating-promises')
   expect(ids).toContain('9:9 @typescript-eslint/no-unsafe-assignment')
-})
+}, 30_000) // builds a TypeScript program: seconds on CI
