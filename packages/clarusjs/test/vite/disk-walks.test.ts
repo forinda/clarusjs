@@ -1,6 +1,6 @@
 // #889: the page and component lists are walked from disk once per folder in a build, and again in dev only after a
 // file is added or removed (as the component names, #887).
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { relative, resolve, sep } from 'node:path'
 import { createBuilder } from 'vite'
@@ -66,3 +66,16 @@ test('real paths are kept until a file is added or removed, then read again (a s
   forgetReal()
   expect(real(resolve(dir, 'link'))).toBe(realpathSync.native(resolve(dir, 'b')))
 })
+
+test('a second buildApp() on the same builder sees a component added since the first', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-rebuild-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/pages/index.tscl', '<main><my-tag>x</my-tag></main>\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const builder = await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })
+  await builder.buildApp()
+  w('src/components/my-tag.tscl', '<i class="tag"><slot /></i>\n')
+  await builder.buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toContain('class="tag')
+}, 60_000)

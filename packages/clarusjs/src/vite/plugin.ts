@@ -330,6 +330,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         await buildApp(builder, options, files, readMs)
       } finally {
         buildConversions = undefined
+        // A builder can run buildApp() again: the next build lists folders, names and real paths afresh (a component
+        // added, a symlink moved). Not before this one: the config hooks filled them for it.
+        files.forget!()
       }
     },
     // order 'pre': before Vite resolves the relative import itself.
