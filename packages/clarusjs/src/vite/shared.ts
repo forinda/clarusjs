@@ -30,8 +30,14 @@ export function clientUrlFor(root: string, file: string, path: Pick<typeof impor
   return `/${slashes(rel)}?import`
 }
 
+const reals = new Map<string, string>()
 /** A path as the file system names it (symlinks and Windows short names resolved), or as given if it doesn't exist. */
-export const real = (path: string) => { try { return realpathSync.native(path) } catch { return path } }
+export const real = (path: string) => {
+  let r = reals.get(path)
+  if (!r) { try { r = realpathSync.native(path) } catch { r = path } reals.set(path, r) }
+  return r
+}
+export const forgetReal = () => reals.clear()
 
 export const LOADER_ENTRY = 'cl-loader'
 export const ROUTER_ENTRY = 'cl-router'
