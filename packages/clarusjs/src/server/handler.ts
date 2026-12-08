@@ -308,11 +308,13 @@ export function createHandler(
   async function guarded(file: string, once: boolean, context: LoadContext): Promise<Response | undefined> {
     const route = routeFromFile(`/${file.replace(/^\//, '')}`)
     for (const names of guardFiles(file)) {
+      if (context.request.signal.aborted) return gone() // the client gone (#868): no next guard
       const key = names.map((name) => `/${name}`).find((name) => guards[name])
       if (!key) continue
       if (once) throw new Error(`${key.slice(1)}: a guard runs per request on 'server' routes only; ${route} is built once (a public file): make it 'server'`)
       try {
         const mod = await guards[key]!()
+        if (context.request.signal.aborted) return gone()
         if (typeof mod.guard !== 'function') throw new Error('it exports no function named guard')
         const answer: unknown = await mod.guard({ ...context, url: context.url })
         if (answer instanceof Response) return answer
@@ -515,6 +517,7 @@ export function createHandler(
       // A failing page: in development its error is thrown, for the dev server to show. Otherwise the details go to the
       // log and the visitor gets the site's 500 page (src/pages/500.tscl, given { status: 500 }), or plain text.
       const fail = async (message: string, err?: unknown): Promise<Response> => {
+        if (request.signal.aborted) return gone() // a loader given the signal fails with it: no 500 page to render
         if (options.dev) throw err ?? new Error(message)
         const plain500 = failure(message)
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
@@ -576,11 +579,11 @@ export function createHandler(
         return fail((err as Error).message, err)
       }
       // The client gone (#868): request.signal aborts, and no phase after the one that was running starts.
-      const gone = () => new Response(null, { status: 499 }) // nobody reads it: nginx's "client closed request"
       if (request.signal.aborted) return gone()
       let props: object = found.route.path === '/500' ? { status: 500, ...found.params } : found.params
       const dataFile = found.route.file.replace(/\.[^./]+$/, '.load.ts')
       const mod = data[`/${dataFile}`] ? await data[`/${dataFile}`]!() : undefined
+      if (request.signal.aborted) return gone()
       if (mod?.load) {
         let loaded: unknown
         try {
@@ -616,7 +619,7 @@ export function createHandler(
             const mod = await options.componentData?.[file]?.()
             let value: unknown
             try {
-              value = await mod?.load?.(context)
+              value = request.signal.aborted ? {} : await mod?.load?.(context) // gone: answered below
             } catch (err) {
               throw Object.assign(new Error(`${name}: load() failed: ${(err as Error)?.message ?? err}`), { cause: err })
             }
@@ -633,6 +636,7 @@ export function createHandler(
       let html: string
       try {
         const module = await found.route.load()
+        if (request.signal.aborted) return gone()
         // Awaited: a page or a component in it may await in its <script server> (#430). Component loaders' data is
         // this render's, even while it waits (see loaded() in runtime/server.ts).
         // The route goes to the page's folder and config layouts (#456): their path and params.
@@ -687,6 +691,9 @@ function pageUrl(url: string, file: string): URL {
   page.pathname = page.pathname.slice(0, -file.length).replace(/(.)\/+$/, '$1') || '/'
   return page
 }
+
+/** The answer to a request whose client has gone (#868): nobody reads it. nginx's "client closed request". */
+const gone = () => new Response(null, { status: 499 })
 
 function failure(message: string): Response {
   console.error(`[clarusjs] ${message}`)
