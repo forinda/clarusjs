@@ -173,16 +173,19 @@ export function blocks(ctx: Ctx): Block[] {
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
 export function insertHtml(html: string, end: Node, row?: 1): { first: Node | null; last: Node | null } {
+  const p = end.parentNode!
   const t = document.createElement('template')
-  t.innerHTML = html
-  const first = t.content.firstChild
-  const last = t.content.lastChild
-  end.parentNode!.insertBefore(t.content, end)
+  // Inside <svg> (not in a <foreignObject>), the HTML only parses as SVG within an <svg> of its own (#831).
+  const svg = p instanceof SVGElement && p.localName != 'foreignObject'
+  t.innerHTML = svg ? '<svg>' + html : html
+  const c = svg ? t.content.firstChild! : t.content
+  const first = c.firstChild
+  const last = c.lastChild
+  ;(end as ChildNode).before(...c.childNodes)
   if (row) return { first, last } // a @for row: its [s and ]s balance, and forBlock attaches islands (#908)
   reshaped()
   // Child islands in the new HTML attach like the ones on the page (the loader registers this hook).
-  const attachIslands = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
-  if (attachIslands && end.parentNode) attachIslands(end.parentNode)
+  ;(globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p)
   return { first, last }
 }
 
@@ -590,6 +593,22 @@ export function attr(ctx: Ctx, index: number, name: string, fn: () => unknown, t
       if (field.value !== next && !(/^(number|range)$/.test(field.type) && field.value !== '' && Number(field.value) === Number(raw))) field.value = next
     }
     if (name === 'checked' && 'checked' in el) (el as HTMLInputElement).checked = v !== null
+  })
+}
+
+/**
+ * Keep property `name` of the element marked `data-cl-a="index"` in sync with `fn()` (#831): one its attribute
+ * doesn't control (`indeterminate`, an option's `selected` once picked, a media element's `muted`). On a custom
+ * element (`custom`) only an object or a function is a property; any other value stays an attribute.
+ * @internal Compiled components call this; apps don't.
+ */
+export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, custom?: 1): void {
+  const el = marked(ctx, `[data-cl-a="${index}"]`)
+  if (!el) return
+  effect(() => {
+    const v = fn()
+    if (!custom || (v !== null && typeof v === 'object') || typeof v === 'function') (el as unknown as Record<string, unknown>)[name] = v
+    else put(el, name, attrValue(name, v, el.localName))
   })
 }
 
