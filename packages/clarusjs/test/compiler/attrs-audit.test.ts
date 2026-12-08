@@ -212,6 +212,18 @@ test('#831: @if and @for inside <svg> in an island create SVG elements; <foreign
   expect(rects.map((r) => [r.namespaceURI, r.getAttribute('width')])).toEqual([[SVG, '1'], [SVG, '2']])
 })
 
+test('#1017 review: <desc> and <title> inside <svg> are HTML integration points: @if content in them stays HTML', async () => {
+  const { $ } = await mount(`<script>
+  let on = state(false)
+</script>
+<div><svg><desc>@if (on) {<span class="d">x</span>}</desc><title>@if (on) {<b class="t">y</b>}</title><g>@if (on) {<circle r="5"/>}</g></svg>
+<button (click)="on = !on">go</button></div>`)
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('span.d').namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  expect($('b.t').namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  expect($('circle').namespaceURI).toBe(SVG)
+})
+
 test('#831: [indeterminate], an option\'s [selected], a media element\'s [muted] and [srcObject] set the property', async () => {
   const { $ } = await mount(`<script>
   let some = state(true); let pick = state('b'); let quiet = state(false); let stream = state(null)

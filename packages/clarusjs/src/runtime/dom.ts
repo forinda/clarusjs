@@ -175,8 +175,9 @@ export function blocks(ctx: Ctx): Block[] {
 export function insertHtml(html: string, end: Node, row?: 1): { first: Node | null; last: Node | null } {
   const p = end.parentNode!
   const t = document.createElement('template')
-  // Inside <svg> (not in a <foreignObject>), the HTML only parses as SVG within an <svg> of its own (#831).
-  const svg = p instanceof SVGElement && p.localName != 'foreignObject'
+  // Inside <svg>, the HTML only parses as SVG within an <svg> of its own (#831); not in the HTML integration points
+  // (<foreignObject>, <desc>, <title>), whose content is HTML.
+  const svg = p instanceof SVGElement && !/^(foreignObject|desc|title)$/.test(p.localName)
   t.innerHTML = svg ? '<svg>' + html : html
   const c = svg ? t.content.firstChild! : t.content
   const first = c.firstChild
