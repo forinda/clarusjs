@@ -174,7 +174,7 @@ The form starts from the saved profile, and the page shows the new values as soo
 
 <form [engine]="f">
   <fieldset [disabled]="saving">{{-- no edits while it saves: the answer would overwrite them --}}
-    <label>Name <input required [(value)]="edit.name"> <small data-cl-message></small></label>
+    <div data-cl-field><label>Name <input required [(value)]="edit.name"></label> <small data-cl-message></small></div>
   </fieldset>
   <button [disabled]="f.submitting || !f.dirty">Save</button>
   <button type="button" [disabled]="!f.dirty" (click)="f.reset()">Undo changes</button>

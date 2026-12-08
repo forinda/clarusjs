@@ -27,13 +27,13 @@ A step is a section of the form marked `data-cl-step`, with an `id`. Make each a
 <form [engine]="f">
   <fieldset id="details" data-cl-step>
     <legend>Step 1 of 2: Your details</legend>
-    <label>Name <input required [(value)]="signup.name"> <small data-cl-message></small></label>
-    <label>Email <input type="email" required [(value)]="signup.email"> <small data-cl-message></small></label>
+    <div data-cl-field><label>Name <input required [(value)]="signup.name"></label> <small data-cl-message></small></div>
+    <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
     <button type="button" (click)="f.next()">Next</button>
   </fieldset>
   <fieldset id="plan" data-cl-step>
     <legend>Step 2 of 2: Your plan</legend>
-    <label>Plan <select required [(value)]="signup.plan">…</select> <small data-cl-message></small></label>
+    <div data-cl-field><label>Plan <select required [(value)]="signup.plan">…</select></label> <small data-cl-message></small></div>
     <button type="button" (click)="f.back()">Back</button>
     <button>Sign up</button>
   </fieldset>
@@ -144,8 +144,8 @@ A long form reads better as a component per step. Write `id` and `data-cl-step` 
 
 <fieldset>
   <legend>Step 1 of 3: About you</legend>
-  <label>Full name <input required [(value)]="value.name"> <small data-cl-message></small></label>
-  <label>Email <input type="email" required [(value)]="value.email"> <small data-cl-message></small></label>
+  <div data-cl-field><label>Full name <input required [(value)]="value.name"></label> <small data-cl-message></small></div>
+  <div data-cl-field><label>Email <input type="email" required [(value)]="value.email"></label> <small data-cl-message></small></div>
 </fieldset>
 ```
 
@@ -176,7 +176,7 @@ A step can hold a list. The addresses step keeps one to five addresses, and exac
   @for (address of value; track address.id) {
     <fieldset>
       <legend>Address {{ $index + 1 }}{{ address.main ? ' (default)' : '' }}</legend>
-      <label>Street <input required [(value)]="value[$index].street"> <small data-cl-message></small></label>
+      <div data-cl-field><label>Street <input required [(value)]="value[$index].street"></label> <small data-cl-message></small></div>
       …
       <label><input type="radio" name="default" [checked]="address.main" (change)="makeDefault(address.id)"> Default address</label>
       <button type="button" [disabled]="value.length <= 1" (click)="remove(address.id)">Remove</button>
@@ -263,7 +263,7 @@ export const f = form(signup, { submit: (values) => send(values) })
 </script>
 <fieldset id="details" data-cl-step [engine]="f">
   <legend>Your details</legend>
-  <label>Name <input required [(value)]="values.name"> <small data-cl-message></small></label>
+  <div data-cl-field><label>Name <input required [(value)]="values.name"></label> <small data-cl-message></small></div>
   <button type="button" (click)="f.next()">Next</button>
 </fieldset>
 ```

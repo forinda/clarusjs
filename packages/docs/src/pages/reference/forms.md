@@ -84,8 +84,8 @@ A `Form<T>`:
 </script>
 
 <form [engine]="f">
-  <label>Name <input required [(value)]="signup.name"> <small data-cl-message></small></label>
-  <label>Email <input type="email" required [(value)]="signup.email"> <small data-cl-message></small></label>
+  <div data-cl-field><label>Name <input required [(value)]="signup.name"></label> <small data-cl-message></small></div>
+  <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
   <button [disabled]="f.submitting">Sign up</button>
 </form>
 ```
