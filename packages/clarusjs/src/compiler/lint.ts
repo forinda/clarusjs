@@ -8,12 +8,13 @@ import { scriptDeclarations, scriptNames } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
+import { misspeltEvent, splitEvent, targetWarning } from './events.ts'
 
 /**
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -245,6 +246,23 @@ export const lintRules: LintRuleDef[] = [
       for (const i of parsed.imports) {
         if (kebabOf(i.name).includes('-')) continue
         report(i.start, `'${i.name}' is one word: give components two or more (e.g. app${i.name[0]!.toUpperCase()}${i.name.slice(1)}), so the tag has a kebab-case form and can't be mistaken for an HTML element`)
+      }
+    },
+  },
+  {
+    // #832: an (event) that never fires: (window:resize) listens on the element (the compiler warns too, but only a
+    // build shows that), and a misspelled DOM event on an HTML element ((clik)) has no other source. Custom elements
+    // and components dispatch their own, so they're skipped.
+    name: 'event-name',
+    check({ elements, components, report }) {
+      for (const el of elements) for (const a of el.attrs) {
+        if (a.kind !== 'event') continue
+        const { type } = splitEvent(a.name)
+        const target = targetWarning(type)
+        if (target) { report(a.start, target); continue }
+        if (el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag)) continue
+        const meant = misspeltEvent(type)
+        if (meant) report(a.start, `<${el.tag}> gets no event named "${type}": did you mean (${meant})?`)
       }
     },
   },

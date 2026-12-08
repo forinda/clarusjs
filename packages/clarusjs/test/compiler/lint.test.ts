@@ -304,3 +304,38 @@ test('deprecated-factory (#944): an old factory name warns where it is called, n
   expect(own.length).toBe(1)
   expect(own[0]!.fix).toBeUndefined()
 })
+
+test('#832 event-name: (window:x) and (document:x) listen on the element, and never fire', () => {
+  const source = `<script>
+  let n = state(0)
+</script>
+<div (window:resize)="n++" (document:keydown.esc)="n = 0" (cl:dismiss)="n++">
+  <button (click)="n++">a</button>
+</div>
+`
+  expect(lint(source, file).filter((m) => m.rule === 'event-name').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)).toEqual([
+    '4:6 warning (window:resize) never fires: it listens on this element. Add the listener to window in the script, see https://clarusjs.com/guide/events#the-window-and-the-document',
+    '4:28 warning (document:keydown) never fires: it listens on this element. Add the listener to document in the script, see https://clarusjs.com/guide/events#the-window-and-the-document',
+  ])
+})
+
+test('#832 event-name: a misspelled DOM event on an HTML element, with the name it likely meant', () => {
+  const source = `@import fancyButton from './fancy-button.tscl'
+<script>
+  let n = state(0)
+</script>
+<div>
+  <button (clik)="n++" (onclick)="n++" (keyDown.enter)="n++" (click.prevent)="n++">a</button>
+  <input (inptu)="n++" (change)="n++" (cl:dismiss)="n++" (rate)="n++" (select)="n++" />
+  <my-widget (clik)="n++"></my-widget>
+  <fancyButton (clik)="n++" />
+</div>
+`
+  const found = lint(source, file, { 'multi-word-name': 'off', 'unused-import': 'off' }).filter((m) => m.rule === 'event-name')
+  expect(found.map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)).toEqual([
+    '6:11 warning <button> gets no event named "clik": did you mean (click)?',
+    '6:24 warning <button> gets no event named "onclick": did you mean (click)?',
+    '6:40 warning <button> gets no event named "keyDown": did you mean (keydown)?',
+    '7:10 warning <input> gets no event named "inptu": did you mean (input)?',
+  ])
+})
