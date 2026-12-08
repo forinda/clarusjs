@@ -14,7 +14,7 @@ export interface Signal<T> { get(): T; set(v: T): void; readonly initial: T }
  */
 export interface ReadSignal<T> { get(): T }
 
-type Effect = { run(): void; deps: Set<Set<Effect>>; active: boolean }
+type Effect = { run(): void; deps: Set<Set<Effect>>; active: number }
 
 let current: Effect | null = null
 // Cleanups registered while a scope() is running: effect stops, event listener removals, child scopes.
@@ -202,9 +202,12 @@ export function effect(fn: () => void | (() => void)): () => void {
   }
   const e: Effect = {
     deps: new Set(),
-    active: true,
+    active: 1,
     run() {
-      if (!e.active) return
+      // 1: idle, 2: running, 0: stopped. Not from inside its own run (#885 review): a write to what it read last run, or
+      // in its cleanup, would recurse.
+      if (e.active != 1) return
+      e.active = 2
       // It stays subscribed while it runs, and leaves only what it didn't read again: a Set keeps a member added again
       // in its place, so a signal's effects run in the order they first subscribed (an @if before the branch it made,
       // #885), not least recently run first.
@@ -216,12 +219,13 @@ export function effect(fn: () => void | (() => void)): () => void {
         try { cleanup = fn() } finally {
           current = prev
           for (const subs of old) if (!e.deps.has(subs)) subs.delete(e)
+          e.active &&= 1
         }
       }
     },
   }
   e.run()
-  const stop = () => { e.active = false; for (const subs of e.deps) subs.delete(e); clean() }
+  const stop = () => { e.active = 0; for (const subs of e.deps) subs.delete(e); clean() }
   onDispose(stop)
   return stop
 }
