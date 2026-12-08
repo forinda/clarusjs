@@ -120,9 +120,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // Worked out once per root (#887: a docs build asked 1,428 times, ~13 s), again in dev once a file is added or
     // removed (configureServer, and build-app.ts's watch rebuilds). The names are also written to .clarusjs/components.json, for the editor.
     // ponytail: a library installed while the dev server runs needs a restart.
+    // Keyed by the real path: callers spell the root differently (Windows: slashes, a short name).
     names: (root) => {
-      if (!names.has(root)) names.set(root, componentNames(root, options.components))
-      return names.get(root)
+      const key = normalizePath(real(root))
+      if (!names.has(key)) names.set(key, componentNames(root, options.components))
+      return names.get(key)
     },
     forget: () => names.clear(),
     components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),

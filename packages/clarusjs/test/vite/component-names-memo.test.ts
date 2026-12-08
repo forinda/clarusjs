@@ -30,6 +30,15 @@ test('build: the names are worked out once', async () => {
   expect(vi.mocked(componentNames).mock.calls.length).toBe(1)
 }, 60_000)
 
+test('build: once too when the project is reached through another name for its folder (a symlink; on Windows a short name or backslashes)', async () => {
+  const { root: real } = app()
+  const root = `${real}-link`
+  symlinkSync(real, root, 'junction')
+  vi.mocked(componentNames).mockClear()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  expect(vi.mocked(componentNames).mock.calls.length).toBe(1)
+}, 60_000)
+
 test('dev: once, then again after a file is added', async () => {
   const { root, w } = app()
   vi.mocked(componentNames).mockClear()
