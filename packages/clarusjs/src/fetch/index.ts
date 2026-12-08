@@ -171,7 +171,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   if (keyed && options.initial !== undefined) {
     try {
       const k = untrack(options.key!)
-      if (k) { const e = entryOf(k); if (!e.has) store(e, options.initial, e.seq) } // seeded as fresh: no request
+      if (k) { const e = entryOf(k); store(e, options.initial, ++e.seq) } // what the HTML shows now beats an older cached answer: fresh, no request
     } catch {} // a key that throws is an error on the first run
   }
 
@@ -301,7 +301,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
  * @see https://clarusjs.com/reference/fetch#action
  */
 export type Action<I, R> = {
-  /** A call is in flight. */
+  /** A call is in flight (any of them). */
   readonly pending: boolean
   /** The last call's error (a timeout too, not a cancel), cleared when a call starts. */
   readonly error: unknown
@@ -311,7 +311,7 @@ export type Action<I, R> = {
   run(input: I): Promise<R | undefined>
   /** Call it, and reject if it fails or is cancelled (for try/catch and chains). */
   runAsync(input: I): Promise<R>
-  /** Cancel the call in flight: back to idle, no error, no callbacks. */
+  /** Cancel the calls in flight: back to idle, no error, no callbacks. */
   abort(): void
 }
 
@@ -322,7 +322,8 @@ export type Action<I, R> = {
 export type ActionOptions<I, R> = {
   /** Fail a call after this many ms, with a `TimeoutError`. */
   timeout?: number
-  /** A call while one runs: `'join'` (default) shares the one in flight (no double submit); `'latest'` cancels it. */
+  /** A call while one runs: `'join'` (default) shares the one in flight with an equal input (no double submit), and runs
+   * one with another input alongside it; `'latest'` cancels the calls in flight. */
   concurrency?: 'join' | 'latest'
 } & Callbacks<R, I>
 
@@ -332,8 +333,8 @@ const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signa
 /**
  * A one-off async call from the browser (delete, save, like), with `pending`, `error` and `result` for the template.
  * `run()` never rejects (the error lands in `error`, `onError` and `configure()`'s handler); `runAsync()` does. A
- * call while one runs joins it; created in an island, the call is cancelled when the island goes away. On the server
- * nothing runs.
+ * call with an equal input while one runs joins it; another input runs alongside it. Created in an island, the calls
+ * in flight are cancelled when the island goes away. On the server nothing runs.
  *
  * @param fn Gets the input and `{ signal }` (pass it on to `request()`); returns the answer or a promise of it.
  * @param options `timeout`, `concurrency` (`'join'` or `'latest'`), `onSuccess` / `onError` / `onSettled`, `meta`.
@@ -351,28 +352,30 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   const pending = state(false)
   const error = state<unknown>(undefined)
   const result = state<R | undefined>(undefined)
-  let controller: AbortController | undefined
-  let current: Promise<R> | undefined
-  const abort = () => { controller?.abort(); controller = current = undefined; pending.set(false) }
+  // The calls in flight, by their input's hash: an equal input joins one; another input runs alongside it.
+  const calls = new Map<unknown, { p: Promise<R>; c: AbortController }>()
+  const abort = () => { for (const { c } of calls.values()) c.abort(); calls.clear(); pending.set(false) }
   if (browser) onDispose(abort)
   const runAsync = (input: I): Promise<R> => {
     if (!browser) return Promise.resolve(undefined as R)
-    if (current && options.concurrency !== 'latest') return current
-    abort()
-    const c = (controller = new AbortController())
+    let h: unknown = input
+    try { h = hash(input) } catch {} // not JSON (a cycle, a BigInt): joins only the same object
+    if (options.concurrency === 'latest') abort()
+    else if (calls.has(h)) return calls.get(h)!.p
+    const c = new AbortController()
     const signal = within(c.signal, options.timeout)
-    const mine = () => controller === c // not cancelled, nor replaced
-    const end = () => { controller = current = undefined }
+    const mine = () => calls.get(h)?.c === c // not cancelled, nor replaced
+    const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
     error.set(undefined)
     const p = Promise.race([(async () => fn(input, { signal }))(), aborted(signal)]).then(
-      (v) => { if (mine()) { end(); group(() => { result.set(v); pending.set(false) }); settled(options, true, v, undefined, input) } return v },
+      (v) => { if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) } return v },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
-        if (mine()) { end(); group(() => { error.set(err); pending.set(false) }); settled(options, false, undefined, err, input) }
+        if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
         throw err
       },
     )
-    current = p // before pending is announced: a call made from its subscribers joins this one
+    calls.set(h, { p, c }) // before pending is announced: a call made from its subscribers joins this one
     pending.set(true)
     return p
   }

@@ -102,7 +102,7 @@ Show the change at once, send it, and put it back if the server says no. `mutate
 
 ## A feed: posts and likes, optimistic
 
-A new post shows at once, marked as on its way, and a like flips at once. The server's answer replaces them; a failure takes them back and says why. Each post and each like is its own call and several can be on their way at once, so they're plain `async` functions with `try`/`catch` rather than an `action()` (a second call to one action joins the first).
+A new post shows at once, marked as on its way, and a like flips at once. The server's answer replaces them; a failure takes them back and says why. Each post and each like is its own call and several can be on their way at once, so they're plain `async` functions with `try`/`catch` rather than an `action()` (an action's `pending`, `error` and `result` are shared by all its calls).
 
 ```tscl
 <script>
