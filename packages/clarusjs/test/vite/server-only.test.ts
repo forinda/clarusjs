@@ -68,3 +68,21 @@ test('guards, loaders and src/server.ts are server-only too (the dev server woul
   for (const file of ['src/pages/guard.ts', 'src/lib/load.ts', 'src/lib/server.ts', 'src/server.css'])
     expect(serverOnly(`${root}/${file}`, root), file).toBeUndefined()
 })
+
+test('after the root alias moves, forgetReal() (run when a build or a watch rebuild ends) lets the check see the new folder', async () => {
+  // A build doesn't reach this through a symlink (Vite gives config.root as the real path); a root the check sees by
+  // another name (a Windows 8.3 short name) does.
+  const { rmSync } = await import('node:fs')
+  const { serverOnly } = await import('../../src/vite/server-only.ts')
+  const { forgetReal } = await import('../../src/vite/shared.ts')
+  const [a, b] = [0, 1].map(() => realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-moved-'))))
+  const alias = `${a}-root`
+  symlinkSync(a!, alias, 'junction')
+  const keys = (dir: string) => resolve(dir, 'src/server/keys.ts').replace(/\\/g, '/')
+  expect(serverOnly(keys(a!), alias)).toBe('src/server/keys.ts')
+  rmSync(alias)
+  symlinkSync(b!, alias, 'junction')
+  expect(serverOnly(keys(b!), alias)).toBeUndefined() // still the old folder: the cache
+  forgetReal()
+  expect(serverOnly(keys(b!), alias)).toBe('src/server/keys.ts')
+})
