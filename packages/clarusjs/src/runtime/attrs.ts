@@ -136,6 +136,9 @@ export function attrValue(name: string, value: unknown, tag?: string): string | 
   return s
 }
 
+/** Is `name` an attribute whose value is a URL (checked by attrValue())? For the compiler. @internal */
+export const isUrlAttr = (name: string): boolean => URL_ATTRS.has(name.toLowerCase()) || name.toLowerCase() === 'srcset'
+
 // Attributes whose URL a site's base applies to (Vite's base: a site at /docs/), for the compiler and h().
 const BASE_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'poster', 'cite', 'data', 'xlink:href'])
 const rooted = (u: string) => u.startsWith('/') && !u.startsWith('//')

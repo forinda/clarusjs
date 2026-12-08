@@ -32,7 +32,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     hasHoles && 'text as __cl_text',
     ir.events.length > 0 && 'on as __cl_on',
     ir.events.some((e) => /\$values\b/.test(e.handler)) && 'values as __cl_values',
-    all.some((n) => n.kind === 'attr' && n.reactive && n.name !== '...') && 'attr as __cl_attr',
+    all.some((n) => n.kind === 'attr' && n.reactive && n.name !== '...' && !n.prop) && 'attr as __cl_attr',
+    all.some((n) => n.kind === 'attr' && n.reactive && !!n.prop) && 'prop as __cl_prop',
     all.some((n) => n.kind === 'attr' && n.reactive && n.name === '...') && 'spread as __cl_spread',
     all.some((n) => ((n.kind === 'if' && !n.transition) || n.kind === 'await') && n.block >= 0) && 'block as __cl_block',
     all.some((n) => n.kind === 'await' && n.block >= 0) && 'awaited as __cl_awaited',
@@ -141,6 +142,7 @@ function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx
   for (const h of [...holes].sort((a, b) => a.index - b.index)) lines.push(`__cl_text(__cl_h[${h.index}], () => ${wrapExpr(rw.expr(h.expr))})`)
   for (const a of nodes) {
     if (a.kind === 'attr' && a.reactive && a.name === '...') lines.push(`__cl_spread(${ctx}, ${a.index}, () => ${a.base ? `__cl_baseAttrs(${JSON.stringify(a.base)}, ${attrValueExpr(a.value, rw.expr)})` : attrValueExpr(a.value, rw.expr)}, ${JSON.stringify(a.skip ?? [])}, ${JSON.stringify(a.tag)})`)
+    else if (a.kind === 'attr' && a.reactive && a.prop) lines.push(`__cl_prop(${ctx}, ${a.index}, ${JSON.stringify(a.prop.name)}, () => ${attrValue(a, rw.expr)}${a.prop.custom ? ', 1' : ''})`)
     else if (a.kind === 'attr' && a.reactive) lines.push(`__cl_attr(${ctx}, ${a.index}, ${JSON.stringify(a.name)}, () => ${attrValue(a, rw.expr)}${tagArg(a)})`)
     if (a.kind === 'connect') lines.push(`__cl_connect(${ctx}, ${a.index}, () => ${wrapExpr(rw.expr(a.expr))})`)
     if (a.kind === 'use') lines.push(`__cl_useOn(${ctx}, ${a.index}, () => ${wrapExpr(rw.expr(a.expr))})`)

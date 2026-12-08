@@ -175,3 +175,89 @@ test('#831: the media booleans disableremoteplayback and disablepictureinpicture
     expect(attrValue(name, true)).toBe(true)
   }
 })
+
+test('#831: <select [value]> marks the matching option selected on the server, by its value or its text', async () => {
+  const src = (opts: string) => `<script lang="ts">
+  const { v } = defProps<{ v: string }>()
+</script>
+<select [value]="v">${opts}</select>`
+  const render = async (opts: string) => (await importCode(compile(src(opts), { file: 'x.tscl', target: 'server' }).code, 'sel-s')).render({ v: 'b' }) as string
+  const text = await render('<option>a</option><option> b </option>')
+  expect(text).not.toContain('value="b"')
+  expect(text).toContain('<option selected> b </option>')
+  expect(text).not.toContain('<option selected>a')
+  expect(await render('<option value="a">A</option><option [value]="\'b\'">B</option>')).toMatch(/<option value="b" selected>B/)
+  const { $, html } = await mount(`<script>
+  let v = state('b')
+</script>
+<div><select [value]="v"><option>a</option><option>b</option></select><button (click)="v = 'a'">a</button></div>`)
+  expect(html).toMatch(/<option[^>]* selected[^>]*>b</)
+  expect($<HTMLSelectElement>('select').value).toBe('b')
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($<HTMLSelectElement>('select').value).toBe('a')
+})
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+test('#831: @if and @for inside <svg> in an island create SVG elements; <foreignObject> content stays HTML', async () => {
+  const { $ } = await mount(`<script>
+  let on = state(false); let xs = state([1])
+</script>
+<div><svg>@if (on) {<circle r="5"/>}<foreignObject>@if (on) {<p class="fo">x</p>}</foreignObject>@for (x of xs; track x) {<rect [width]="x"/>}</svg>
+<button (click)="on = !on; xs = [...xs, 2]">go</button></div>`)
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('circle').namespaceURI).toBe(SVG)
+  expect($('p.fo').namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  const rects = [...document.querySelectorAll('rect')]
+  expect(rects.map((r) => [r.namespaceURI, r.getAttribute('width')])).toEqual([[SVG, '1'], [SVG, '2']])
+})
+
+test('#831: [indeterminate], an option\'s [selected], a media element\'s [muted] and [srcObject] set the property', async () => {
+  const { $ } = await mount(`<script>
+  let some = state(true); let pick = state('b'); let quiet = state(false); let stream = state(null)
+</script>
+<div><input type="checkbox" class="a" [indeterminate]="some"><input type="checkbox" class="b" [indeterminate]="true">
+<select><option [selected]="pick === 'a'">a</option><option [selected]="pick === 'b'">b</option></select>
+<video [muted]="quiet" [srcObject]="stream"></video>
+<button (click)="some = false; pick = 'a'; quiet = true; stream = new MediaStream()">go</button></div>`)
+  expect([$('input.a').indeterminate, $('input.b').indeterminate]).toEqual([true, true])
+  expect($<HTMLSelectElement>('select').value).toBe('b')
+  $<HTMLSelectElement>('select').value = 'b' // picked by hand: attributes no longer move the selection
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('input.a').indeterminate).toBe(false)
+  expect($<HTMLSelectElement>('select').value).toBe('a')
+  expect($<HTMLVideoElement>('video').muted).toBe(true)
+  expect(($<HTMLVideoElement>('video') as unknown as { srcObject: unknown }).srcObject).toBeInstanceOf(MediaStream)
+  expect($('video').hasAttribute('srcobject')).toBe(false)
+  const client = compile('<script>\n  let on = state(true)\n</script>\n<div><option [selected]="on">a</option><video [muted]="on"></video><button (click)="on = !on">t</button></div>', { file: 'x.tscl', target: 'client' }).code
+  expect(client).toContain('__cl_prop(__cl_root, 0, "selected"')
+  expect(client).toContain('__cl_prop(__cl_root, 1, "muted"')
+})
+
+test('#831: a custom element takes objects and functions as properties; other values stay attributes', async () => {
+  const { $, html } = await mount(`<script>
+  let xs = state([1, 2]); let label = state('hi')
+</script>
+<div><my-el [items]="xs" [label]="label" [config]="{ a: 1 }" [render]="() => 1"></my-el><button (click)="xs = [3]; label = 'yo'">go</button></div>`)
+  const el = $('my-el') as unknown as { items: unknown; config: unknown; render: unknown }
+  expect(html).not.toMatch(/items=|config=|render=/i)
+  expect(html).toContain('label="hi"')
+  expect(el.items).toEqual([1, 2])
+  expect(el.config).toEqual({ a: 1 })
+  expect(typeof el.render).toBe('function')
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect(el.items).toEqual([3])
+  expect($('my-el').getAttribute('label')).toBe('yo')
+  expect($('my-el').hasAttribute('items')).toBe(false)
+})
+
+test('#831: [innerHTML], [outerHTML], [textContent] and [innerText] are build errors naming what to write', () => {
+  for (const name of ['innerHTML', 'outerHTML', 'textContent', 'innerText']) {
+    expect(() => compile(`<p [${name}]="x"></p>`, { file: 'x.tscl', target: 'server' })).toThrow(/content|\{\{/)
+  }
+})
+
+test('#831: a property only the browser has, outside an island, is a warning', () => {
+  const { warnings } = compile('<input type="checkbox" [indeterminate]="true">', { file: 'x.tscl', target: 'server' })
+  expect(warnings.map((w) => w.message).join('\n')).toMatch(/indeterminate.*island/)
+})

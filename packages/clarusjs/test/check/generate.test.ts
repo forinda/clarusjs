@@ -183,14 +183,17 @@ test('[prop] on an HTML element: a boolean attribute takes a boolean, others a p
 <button [disabled]="'false'" [hidden]="busy"></button>
 <input [readonly]="'yes'" [required]="busy" [tabindex]="n" [value]="n" [checked]="busy">
 <a [href]="user" [aria-current]="busy ? 'page' : false" [data-id]="n" [title]="null"></a>
-<my-element [anything]="user"></my-element>
+<my-element [anything]="user" [href]="user"></my-element>
+<video [srcObject]="'x'" [muted]="'no'"></video>
 `,
   })
   expect(errors).toEqual([
     expect.stringMatching(/^src\/a\.tscl:6:21 .*'"false"' is not assignable to parameter of type 'boolean \| null \| undefined'/), // [disabled]="'false'": still disabled
     expect.stringMatching(/^src\/a\.tscl:7:20 .*'"yes"' is not assignable to parameter of type 'boolean \| null \| undefined'/), // readonly → readOnly
     expect.stringMatching(/^src\/a\.tscl:8:12 .*'\{ name: string; \}' is not assignable to parameter of type 'string \| number \| boolean \| null \| undefined'/), // an object would be "[object Object]"
-    expect.stringMatching(/^src\/a\.tscl:9:25 .*'\{ name: string; \}' is not assignable/), // a custom element gets attributes too
+    expect.stringMatching(/^src\/a\.tscl:9:39 .*'\{ name: string; \}' is not assignable/), // a custom element's URL attribute stays one; its other names take an object (a property, #831)
+    expect.stringMatching(/^src\/a\.tscl:10:21 .*'"x"' is not assignable to parameter of type 'MediaProvider \| null \| undefined'/), // a property: the DOM's type
+    expect.stringMatching(/^src\/a\.tscl:10:35 .*'"no"' is not assignable to parameter of type 'boolean \| null \| undefined'/),
   ])
 })
 
