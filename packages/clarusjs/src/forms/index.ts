@@ -289,12 +289,17 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   const onSubmit = (e: Event) => {
     if (native) return
     e.preventDefault()
+    // On a step before the last, a submit (Enter in a field) means Next: the later steps aren't checked yet (#858).
+    const list = steps(), at = list.findIndex((s) => s.id === now())
+    if (at >= 0 && at < list.length - 1) return void engine.next()
     const form = e.currentTarget, by = (e as SubmitEvent).submitter
-    void engine.submit().then((ok) => {
+    // A task later (#859): while the browser fires submit, requestSubmit() is ignored, and a check that is only
+    // microtasks would still be inside it.
+    void engine.submit().then((ok) => setTimeout(() => {
       if (!ok || options.submit || !(form instanceof HTMLFormElement) || !form.isConnected) return
       native = true
       try { form.requestSubmit(by?.isConnected ? by : null) } finally { native = false }
-    })
+    }))
   }
   const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit]] as const
   /** Go to the first error (document order): its step, its field. */

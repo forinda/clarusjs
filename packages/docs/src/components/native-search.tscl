@@ -1,0 +1,11 @@
+{{-- An engine form without a submit option: the engine checks it, then the browser sends it as usual, to its action
+     with its method (here a search of this page, by GET). --}}
+<script>
+  import { form } from 'clarusjs/forms'
+  let search = state({ q: '' })
+  const f = form(search)
+</script>
+<form class="native-search" [engine]="f" action="/reference/forms" method="get">
+  <label>Search <input name="q" required [(value)]="search.q"> <small data-cl-message></small></label>
+  <button>Search</button>
+</form>
