@@ -102,3 +102,29 @@ test('#863 review: a region attaching with modals already open puts the list in 
   await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(1)
   await expect(page.locator('#dlg-b [data-part="toast-list"]')).toHaveCount(0)
 })
+
+test('#863 review: with nested modals open before the region attaches, the list goes into the inner one', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  await page.route(/toast-region[^/]*\.js/, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  // The demo's dialog inside an outer one: both contain focus, the inner one is on top.
+  await page.evaluate(() => {
+    const outer = document.createElement('dialog')
+    outer.id = 'dlg-outer'
+    document.body.append(outer)
+    const inner = document.querySelector('dialog#toast-dialog') as HTMLDialogElement
+    outer.append(inner)
+    outer.showModal()
+    inner.showModal()
+  })
+  release()
+  await page.locator('cl-island[c="toast-region"][data-cl-ready]').waitFor({ state: 'attached' })
+  const dialog = page.locator('dialog#toast-dialog')
+  await dialog.getByRole('button', { name: 'Delete project' }).click()
+  await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(1)
+})
