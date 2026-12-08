@@ -117,7 +117,25 @@ function typeArgumentIn(code: string): { start: number; text: string; what: stri
   return null
 }
 
+// One compile asks for the same script about 10 times and each expression several times (#925); the trees are only read.
+// ponytail: emptied whole at 500 entries (a dev session would grow it otherwise); an LRU if a page ever needs more.
+const scripts = new Map<string, N>()
+const exprs = new Map<string, N>()
+function memo(cache: Map<string, N>, code: string, parse: (code: string) => N): N {
+  let ast = cache.get(code)
+  if (!ast) {
+    ast = parse(code) // failures throw, uncached: each caller locates its own error
+    if (cache.size >= 500) cache.clear()
+    cache.set(code, ast)
+  }
+  return ast
+}
+
 function parseScript(code: string, file = '<script>', source = code, offset = 0): N {
+  return memo(scripts, code, () => parseScriptOnce(code, file, source, offset))
+}
+
+function parseScriptOnce(code: string, file: string, source: string, offset: number): N {
   // Valid JavaScript or not (f<A, B>(x) in an arrow's body, new Map<K, V>()), a type argument is named first.
   const arg = typeArgumentIn(code)
   if (arg) throw new ClarusError(`${TS}${arg.what}, ${arg.text}${TS_WHERE}${arg.comparison ? ` (for a comparison, add parentheses: ${arg.comparison})` : ''}`, file, source, offset + arg.start)
@@ -137,6 +155,10 @@ export function checkScript(code: string, file: string, source: string, offset: 
 }
 
 function parseExpr(expr: string): N {
+  return memo(exprs, expr, parseExprOnce)
+}
+
+function parseExprOnce(expr: string): N {
   const ast = parseExpressionAt(expr, 0, OPTS) as unknown as N
   // acorn drops wrapping parens from the node range: `({ a })` gives a node ending before `)`. Allow exactly those.
   const open = (expr.slice(0, ast.start).match(/\(/g) ?? []).length
