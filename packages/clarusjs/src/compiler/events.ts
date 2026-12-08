@@ -52,3 +52,39 @@ export function targetWarning(type: string): string | null {
   const target = m[1]!.toLowerCase()
   return `(${type}) never fires: it listens on this element. Add the listener to ${target} in the script, see https://clarusjs.com/guide/events#the-window-and-the-document`
 }
+
+// HTMLElementEventMap's names (lib.dom), plus media ones: what an HTML or SVG element can get from the browser.
+const DOM_EVENTS = new Set(('abort animationcancel animationend animationiteration animationstart auxclick beforeinput beforematch beforetoggle blur cancel canplay canplaythrough change click close command compositionend compositionstart compositionupdate contextlost contextmenu contextrestored copy cuechange cut dblclick drag dragend dragenter dragleave dragover dragstart drop durationchange emptied ended error focus focusin focusout formdata fullscreenchange fullscreenerror gotpointercapture input invalid keydown keypress keyup load loadeddata loadedmetadata loadstart lostpointercapture mousedown mouseenter mouseleave mousemove mouseout mouseover mouseup paste pause play playing pointercancel pointerdown pointerenter pointerleave pointermove pointerout pointerover pointerrawupdate pointerup progress ratechange reset resize scroll scrollend securitypolicyviolation seeked seeking select selectionchange selectstart slotchange stalled submit suspend timeupdate toggle touchcancel touchend touchmove touchstart transitioncancel transitionend transitionrun transitionstart volumechange waiting wheel ' +
+  'encrypted waitingforkey enterpictureinpicture leavepictureinpicture search').split(' '))
+
+// Edits from a to b: a letter added, dropped, changed, or two swapped (inptu → input).
+function distance(a: string, b: string): number {
+  let before: number[] = [], row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j]!, before[j - 2]! + 1)
+    }
+    before = row
+    row = next
+  }
+  return row[b.length]!
+}
+
+// #832: the DOM event a name on an HTML element likely misspells ((clik), (onclick), (keyDown)), or null: a known name,
+// or one far from all of them, taken for a custom event ((rate), (cl:dismiss)).
+// ponytail: closeness by edit distance (1, or 2 for names of 6+ letters); a custom event that close to a DOM name is
+// reported too (a clarusjs-ignore comment silences it).
+export function misspeltEvent(type: string): string | null {
+  if (DOM_EVENTS.has(type)) return null
+  const lower = type.toLowerCase()
+  if (DOM_EVENTS.has(lower)) return lower
+  if (lower.startsWith('on') && DOM_EVENTS.has(lower.slice(2))) return lower.slice(2)
+  let best: string | null = null, least = lower.length >= 6 ? 3 : 2
+  for (const name of DOM_EVENTS) {
+    const d = distance(lower, name)
+    if (d < least) { least = d; best = name }
+  }
+  return best
+}

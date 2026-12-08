@@ -8,7 +8,7 @@ import { scriptDeclarations, scriptNames } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
-import { splitEvent, targetWarning } from './events.ts'
+import { misspeltEvent, splitEvent, targetWarning } from './events.ts'
 
 /**
  * The built-in rules' names.
@@ -250,12 +250,19 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
-    // #832: (window:resize) listens on the element (the compiler warns too, but only a build shows that).
+    // #832: an (event) that never fires: (window:resize) listens on the element (the compiler warns too, but only a
+    // build shows that), and a misspelled DOM event on an HTML element ((clik)) has no other source. Custom elements
+    // and components dispatch their own, so they're skipped.
     name: 'event-name',
-    check({ elements, report }) {
+    check({ elements, components, report }) {
       for (const el of elements) for (const a of el.attrs) {
-        const target = a.kind === 'event' && targetWarning(splitEvent(a.name).type)
-        if (target) report(a.start, target)
+        if (a.kind !== 'event') continue
+        const { type } = splitEvent(a.name)
+        const target = targetWarning(type)
+        if (target) { report(a.start, target); continue }
+        if (el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag)) continue
+        const meant = misspeltEvent(type)
+        if (meant) report(a.start, `<${el.tag}> gets no event named "${type}": did you mean (${meant})?`)
       }
     },
   },
