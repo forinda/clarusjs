@@ -46,7 +46,7 @@ test('search results link under the base', async ({ page }) => {
   await page.keyboard.press('Control+k')
   const dialog = page.locator('dialog.search-dialog')
   await dialog.getByRole('combobox', { name: 'Search the docs' }).fill('fragment navig')
-  const result = dialog.getByRole('option').first().locator('a')
+  const result = dialog.getByRole('option').first() // the result link is the option itself (#916)
   await expect(result).toContainText('Fragment navigation')
   expect(await result.getAttribute('href')).toMatch(/^\/clarusjs\/guide\/fragment-navigation/)
 })
