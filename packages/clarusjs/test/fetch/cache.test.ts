@@ -361,3 +361,27 @@ test('review: an initial that JSON can\'t write (a BigInt) still replaces a diff
   await flush()
   expect(first.value).toBe(2n)
 })
+
+test('review: a different Map (or Set, or BigInt inside data) as initial replaces the cached one; an equal one changes nothing', async () => {
+  const name = uniq()
+  const first = resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', 1]]) })
+  await flush()
+  const next = resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', 2]]) })
+  await flush()
+  expect(next.value).toEqual(new Map([['count', 2]]))
+  expect(first.value).toEqual(new Map([['count', 2]]))
+  const shown = first.value
+  resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', 2]]) })
+  await flush()
+  expect(first.value).toBe(shown) // the same data again: the cached one stays
+  const other = uniq()
+  const s = resource(() => Promise.resolve({}), { key: () => [other], initial: { tags: new Set(['a']), n: 1n } })
+  await flush()
+  resource(() => Promise.resolve({}), { key: () => [other], initial: { tags: new Set(['b']), n: 1n } })
+  await flush()
+  expect(s.value).toEqual({ tags: new Set(['b']), n: 1n })
+  const kept = s.value
+  resource(() => Promise.resolve({}), { key: () => [other], initial: { tags: new Set(['b']), n: 1n } })
+  await flush()
+  expect(s.value).toBe(kept)
+})
