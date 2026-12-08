@@ -1,0 +1,10 @@
+{{-- A multistep form whose steps are islands of their own (booking-attendee, booking-tickets). This wrapper has no
+     script, so it ships nothing: it's the <form> both steps connect to. --}}
+@import '../styles/steps-demo.css'
+@import bookingAttendee from './booking-attendee.tscl'
+@import bookingTickets from './booking-tickets.tscl'
+
+<form class="steps-demo booking-form">
+  <bookingAttendee />
+  <bookingTickets />
+</form>

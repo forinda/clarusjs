@@ -1,0 +1,45 @@
+{{-- A multistep form whose steps are components, in one island: this one holds the state and the engine, and each
+     step component gets its part of the application with [(value)]. The last step (the review) is a plain fieldset. --}}
+@import '../styles/steps-demo.css'
+@import applyApplicant from './apply-applicant.tscl'
+@import applyAddresses from './apply-addresses.tscl'
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  import { emptyApplication } from '~/application.ts'
+  let application = state(emptyApplication())
+  let sent = state('')
+  const f = form(application, {
+    async submit(values) {
+      await new Promise((done) => setTimeout(done, 300)) // a request to your server
+      sent = 'Thanks, ' + values.applicant.name + ': we got your application.'
+    },
+  })
+</script>
+
+<form class="steps-demo" [engine]="f">
+  <applyApplicant id="apply-applicant" data-cl-step [(value)]="application.applicant" />
+  <applyAddresses id="apply-addresses" data-cl-step [(value)]="application.addresses" />
+  <fieldset id="apply-review" data-cl-step>
+    <legend>Step 3 of 3: Check and send</legend>
+    <dl class="steps-review">
+      <dt>Name</dt><dd>{{ application.applicant.name }}</dd>
+      <dt>Email</dt><dd>{{ application.applicant.email }}</dd>
+      @for (address of application.addresses; track address.id) {
+        <dt>{{ address.main ? 'Default' : 'Address' }}</dt>
+        <dd>{{ address.street }}, {{ address.city }} {{ address.postcode }}</dd>
+      }
+    </dl>
+    <button class="primary" [disabled]="f.submitting">Send application</button>
+  </fieldset>
+  <div class="steps-nav">
+    @if (f.step !== 'apply-applicant') {
+      <button type="button" (click)="f.back()">Back</button>
+    }
+    @if (f.step !== 'apply-review') {
+      <button type="button" class="primary" (click)="f.next()">Next</button>
+    }
+  </div>
+  @if (sent) {
+    <p role="status">{{ sent }}</p>
+  }
+</form>

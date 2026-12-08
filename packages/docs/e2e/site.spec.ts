@@ -1621,6 +1621,55 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   expect(violations).toEqual([])
 })
 
+test('multistep forms: steps as components in one island; each binds its part with [(value)], the parent marks it a step', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('cl-island[c="apply-form"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await expect(demo.locator('cl-island[c="apply-applicant"] > fieldset#apply-applicant[data-cl-step]')).toHaveCount(1) // the tag's id and data-cl-step, on the component's root
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.getByLabel('Full name')).toBeFocused() // checked: the step's first error
+  await demo.getByLabel('Full name').fill('Ada Lovelace')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('#apply-address legend')).toBeFocused()
+  await expect(page).toHaveURL(/#apply-address$/)
+  await demo.getByLabel('Street').fill('12 St James Square')
+  await demo.getByLabel('City').fill('London')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.getByLabel('Postcode')).toBeFocused()
+  await expect(demo.getByLabel('Postcode')).toHaveAttribute('data-cl-path', '@value.postcode') // its full path: address.postcode
+  await demo.getByLabel('Postcode').fill('SW1Y 4LB')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  const review = demo.locator('#apply-review')
+  await expect(review.locator('legend')).toBeFocused()
+  await expect(review).toContainText('Ada Lovelace') // the components wrote their parts back to the parent's state
+  await expect(review).toContainText('SW1Y 4LB')
+  await review.getByRole('button', { name: 'Send application' }).click()
+  await expect(demo.getByRole('status')).toHaveText('Thanks, Ada Lovelace: we got your application.')
+  const { violations } = await (await axe(page)).include('cl-island[c="apply-form"]').disableRules(['color-contrast']).analyze() // contrast: #122
+  expect(violations).toEqual([])
+})
+
+test('multistep forms: steps as islands of their own, one form through a store; each step marks itself and connects with [engine]', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('form.booking-form')
+  const attendee = demo.locator('cl-island[c="booking-attendee"]')
+  const tickets = demo.locator('cl-island[c="booking-tickets"]')
+  await expect(attendee).toHaveAttribute('data-cl-ready', '')
+  await expect(tickets).toHaveAttribute('data-cl-ready', '')
+  await expect(tickets.locator('#booking-tickets')).toBeHidden() // one step at a time, across islands
+  await attendee.getByRole('button', { name: 'Next' }).click()
+  await expect(attendee.getByLabel('Name', { exact: true })).toBeFocused()
+  await attendee.getByLabel('Name', { exact: true }).fill('Grace Hopper')
+  await attendee.getByLabel('Email', { exact: true }).fill('grace@example.com')
+  await attendee.getByRole('button', { name: 'Next' }).click()
+  await expect(tickets.locator('legend')).toBeFocused()
+  await expect(page).toHaveURL(/#booking-tickets$/)
+  await tickets.getByLabel('Ticket').selectOption('workshop')
+  await tickets.getByRole('button', { name: 'Book' }).click()
+  await expect(tickets.getByRole('status')).toHaveText('Booked: 1 workshop ticket for Grace Hopper.') // one state, written by both islands
+})
+
 test('multistep forms (#858): Enter in a field of the first step means Next: no later step is checked or sent', async ({ page }) => {
   const demo = await stepsDemo(page, '/guide/multistep-forms')
   await demo.getByLabel('Name', { exact: true }).fill('Ada')
