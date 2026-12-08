@@ -350,7 +350,7 @@ export function createHandler(
   const pageLinks = (route: Route) => links(options.css?.[route.path] ?? [])
 
   // A client page's load() from its shell, until its __data.json takes it (see below).
-  const shellLoads = new Map<string, Promise<unknown>>()
+  const shellLoads = new Map<string, { p: Promise<unknown>; read?: boolean }>()
   // entries() per route, asked once: prerendering and requests see the same list. null when there is none.
   const entriesCache = new Map<Route, Promise<Params[] | null>>()
   function entriesOf(route: Route): Promise<Params[] | null> {
@@ -573,10 +573,14 @@ export function createHandler(
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
           // loads on every request: a shell nobody asks the data for would otherwise stay here.
-          const key = mode === 'client' && (globalThis as { __clPrerender?: boolean }).__clPrerender ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
-          const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, (async () => run())()).get(key)
+          const g = globalThis as { __clPrerender?: boolean; __clManifestRead?: boolean }
+          const key = mode === 'client' && g.__clPrerender ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
+          const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, { p: (async () => run())() }).get(key)
           if (key !== undefined && wantsData) shellLoads.delete(key)
-          loaded = await (shell ?? run())
+          loaded = await (shell?.p ?? run())
+          // The shell notes whether its load() read the manifest (readManifest()); the data request that takes it
+          // says so again, as prerender resets that per route: the second pass then writes both again.
+          if (shell) shell.read = g.__clManifestRead ||= shell.read
         } catch (err) {
           return fail(`${dataFile}: load() failed: ${(err as Error)?.message ?? err}`, err)
         }

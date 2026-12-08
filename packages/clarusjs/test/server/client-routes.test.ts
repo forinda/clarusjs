@@ -148,6 +148,26 @@ test("review: a client page's shell and its __data.json share one load() when pr
   }
 })
 
+test("review: the data request that takes a shared load() records the manifest read the shell's load() made", async () => {
+  const g = globalThis as { __clPrerender?: boolean; __clManifestRead?: boolean }
+  g.__clPrerender = true
+  try {
+    const h = createHandler({ '/src/pages/app/index.tscl': page }, {
+      modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' },
+      data: { '/src/pages/app/index.load.ts': async () => ({ load: () => { g.__clManifestRead = true; return { js: 0 } } }) },
+    })
+    g.__clManifestRead = false
+    await h.fetch(new Request('http://x/app'))
+    expect(g.__clManifestRead).toBe(true)
+    g.__clManifestRead = false // prerender resets it per route
+    await h.fetch(new Request('http://x/app/__data.json'))
+    expect(g.__clManifestRead).toBe(true) // so the second pass writes __data.json again
+  } finally {
+    delete g.__clPrerender
+    delete g.__clManifestRead
+  }
+})
+
 test("review: the shell keeps every <html> attribute, even after a quoted '>'", async () => {
   const doc = async () => ({ render: () => '<html data-rule="width > 800" lang="fr"><head><title>t</title></head><body></body></html>' })
   const h = createHandler({ '/src/pages/app/index.tscl': doc }, { modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' } })
