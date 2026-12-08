@@ -1,0 +1,23 @@
+{{-- A server page with a slow guard: leave before it answers and its load() never runs (reference/server, #868). --}}
+@import docsLayout from '~/layouts/docs.tscl'
+<script lang="ts">
+  const props = defProps<{
+    run: string
+  }>()
+</script>
+
+<docsLayout
+  [title]="'A slow report'"
+  [path]="'/reference/server'"
+  [source]="'/demos/slow-report'"
+  [description]="'A server page whose guard takes a second: leave before it answers and the server skips the rest.'"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <h1>A slow report</h1>
+  <p class="lead">This page took a second to answer: its guard waited before its <code>load()</code> ran.</p>
+  <p>
+    Had you left during that second, the server would have stopped there, and <code>load()</code> would never have
+    started. See which steps ran for this visit at <a [href]="'/api/demo-report-run?run=' + encodeURIComponent(props.run)">/api/demo-report-run</a>
+    (open this page with <code>?run=</code> and a name of your own). Back to <a href="/reference/server#endpoints">the server reference</a>.
+  </p>
+</docsLayout>

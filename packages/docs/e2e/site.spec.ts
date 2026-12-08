@@ -3686,3 +3686,20 @@ test('context in rows and branches (#864): items an island adds inside a menu is
   await expect(items).toHaveText(['File: Open', 'File: Item 2', 'File: Settings'])
   expect(errors).toEqual([])
 })
+
+test('cancellation (#868): a visitor who leaves during a page\'s guard stops its load() on the server', async ({ page }) => {
+  await page.goto('/reference/server')
+  const steps = async (run: string) => (await (await page.request.get(`/api/demo-report-run?run=${run}`)).json()) as string[]
+  // Stays: the guard, then load().
+  expect((await page.request.get('/demos/slow-report?run=stay')).ok()).toBe(true)
+  expect(await steps('stay')).toEqual(['guard', 'load'])
+  // Leaves while the guard runs (opens the page, then stops loading it): the browser drops the connection, and the
+  // server never starts load().
+  await page.evaluate(() => {
+    location.href = '/demos/slow-report?run=leave'
+    setTimeout(() => window.stop(), 300)
+  })
+  await expect.poll(() => steps('leave'), { timeout: 5000 }).toEqual(['guard'])
+  await page.waitForTimeout(1500) // past the guard's second: load() would have run by now
+  expect(await steps('leave')).toEqual(['guard'])
+})
