@@ -171,7 +171,9 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   if (keyed && options.initial !== undefined) {
     try {
       const k = untrack(options.key!)
-      if (k) { const e = entryOf(k); store(e, options.initial, ++e.seq) } // what the HTML shows now beats an older cached answer: fresh, no request
+      // What the HTML shows now beats an older cached answer: fresh, no request. The same answer again (another
+      // resource from this page load) changes nothing: a request already on its way stays the newest.
+      if (k) { const e = entryOf(k); if (!e.has || hash(e.value) !== hash(options.initial)) store(e, options.initial, ++e.seq) }
     } catch {} // a key that throws is an error on the first run
   }
 
@@ -353,7 +355,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   const error = state<unknown>(undefined)
   const result = state<R | undefined>(undefined)
   // The calls in flight, by their input's hash: an equal input joins one; another input runs alongside it.
-  const calls = new Map<unknown, { p: Promise<R>; c: AbortController }>()
+  const calls = new Map<unknown, { p?: Promise<R>; c: AbortController }>()
   const abort = () => { for (const { c } of calls.values()) c.abort(); calls.clear(); pending.set(false) }
   if (browser) onDispose(abort)
   const runAsync = (input: I): Promise<R> => {
@@ -361,22 +363,24 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     let h: unknown = input
     try { h = hash(input) } catch {} // not JSON (a cycle, a BigInt): joins only the same object
     if (options.concurrency === 'latest') abort()
-    else if (calls.has(h)) return calls.get(h)!.p
+    else if (calls.has(h)) { const r = calls.get(h)!; return r.p ?? Promise.resolve().then(() => r.p!) } // joined while fn starts: p is set by then
     const c = new AbortController()
     const signal = within(c.signal, options.timeout)
-    const mine = () => calls.get(h)?.c === c // not cancelled, nor replaced
+    const rec: { p?: Promise<R>; c: AbortController } = { c }
+    // Registered before fn and subscribers run: an abort() from them (its island going away) finds and cancels it.
+    calls.set(h, rec)
+    const mine = () => calls.get(h) === rec // not cancelled, nor replaced
     const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
     error.set(undefined)
-    const p = Promise.race([(async () => fn(input, { signal }))(), aborted(signal)]).then(
+    const p = (rec.p = Promise.race([(async () => fn(input, { signal }))(), aborted(signal)]).then(
       (v) => { if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) } return v },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
         if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
         throw err
       },
-    )
-    calls.set(h, { p, c }) // before pending is announced: a call made from its subscribers joins this one
-    pending.set(true)
+    ))
+    if (mine()) pending.set(true) // cancelled already: stays idle
     return p
   }
   return {

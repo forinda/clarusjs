@@ -156,3 +156,26 @@ test('#434 review: a call made from a pending subscriber joins the call that ann
   await a.run()
   expect(fn).toHaveBeenCalledTimes(1)
 })
+
+test('review: a call whose function disposes its island at once is cancelled: no pending, no result, no callbacks', async () => {
+  const onSuccess = vi.fn()
+  let a!: Action<void, number>
+  let signal!: AbortSignal
+  const dispose = scope(() => { a = action((_: void, ctx) => { signal = ctx.signal; dispose(); return 1 }, { onSuccess }) })
+  await a.run()
+  expect(signal.aborted).toBe(true)
+  expect(a).toMatchObject({ pending: false, result: undefined })
+  expect(onSuccess).not.toHaveBeenCalled()
+})
+
+test('review: a call with an equal input made while the function starts joins it', async () => {
+  const d = deferred<number>()
+  let inner: Promise<number | undefined> | undefined
+  const fn = vi.fn((_: number) => { inner ??= a.run(1); return d.promise })
+  const a: Action<number, number> = action(fn)
+  const p = a.run(1)
+  d.resolve(7)
+  expect(await p).toBe(7)
+  expect(await inner).toBe(7)
+  expect(fn).toHaveBeenCalledTimes(1)
+})

@@ -331,3 +331,18 @@ test('ready(): resolves with the first answer; rejects when the first run fails;
   const keyed = resource(() => Promise.resolve(page.get() * 10), { key: () => [name, page.get()] })
   expect(await keyed.ready()).toBe(10)
 })
+
+test('review: the same initial again (a second resource from the page load) keeps a refetch in flight', async () => {
+  const name = uniq()
+  const d = deferred<number>()
+  const r = resource(() => d.promise, { key: () => [name], initial: 0 })
+  await flush()
+  const p = r.refetch()
+  await flush()
+  const again = resource(() => Promise.resolve(-1), { key: () => [name], initial: 0 })
+  d.resolve(1)
+  await p
+  await flush()
+  expect(r.value).toBe(1)
+  expect(again.value).toBe(1)
+})
