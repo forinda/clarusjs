@@ -31,6 +31,9 @@ export default defineConfig({
       adapter: 'netlify',
       // Moving between pages swaps the page instead of reloading it (see the Fragment navigation guide).
       fragments: true,
+      // A Content-Security-Policy, reported but not enforced (see the Deploy guide): the browser tests check that no
+      // page breaks it. Analytics is the one other origin.
+      csp: { reportOnly: true, directives: { 'script-src': ["'self'", 'https://www.googletagmanager.com'] } },
       // `pnpm docs:check` lints templates too: the built-in rules, and this site's own (see the Lint guide).
       lintRules: [noInlineStyle],
       // ui-primitives' parts are used by name, without @import (`<ui-tabs>`; see Components from libraries).
