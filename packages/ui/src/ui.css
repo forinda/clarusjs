@@ -1299,6 +1299,17 @@
     padding: 0;
     list-style: none;
   }
+  /* In an open modal dialog the list is a popover in the top layer, above the dialog (#863): where the region would be. */
+  :where([data-part='toast-list']:popover-open) {
+    position: fixed;
+    inset-block: auto calc(16px + var(--ui-keyboard-inset, 0px));
+    inset-inline: auto 16px;
+    width: min(22rem, calc(100vw - 32px));
+    border: 0;
+    background: none;
+    color: inherit;
+    overflow: visible;
+  }
   :where([data-part='toast']) {
     position: relative;
     display: flex;

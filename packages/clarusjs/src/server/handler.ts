@@ -575,6 +575,9 @@ export function createHandler(
       } catch (err) {
         return fail((err as Error).message, err)
       }
+      // The client gone (#868): request.signal aborts, and no phase after the one that was running starts.
+      const gone = () => new Response(null, { status: 499 }) // nobody reads it: nginx's "client closed request"
+      if (request.signal.aborted) return gone()
       let props: object = found.route.path === '/500' ? { status: 500, ...found.params } : found.params
       const dataFile = found.route.file.replace(/\.[^./]+$/, '.load.ts')
       const mod = data[`/${dataFile}`] ? await data[`/${dataFile}`]!() : undefined
@@ -596,6 +599,7 @@ export function createHandler(
         ;(globalThis as { __clLoaderRan?: boolean }).__clLoaderRan = true // recorded by prerender for the manifest
         props = { ...props, ...loaded }
       }
+      if (request.signal.aborted) return gone()
       if (wantsData) {
         const data = toBrowser(props)
         checkData(`${found.route.path} data`, props, data)
@@ -624,6 +628,7 @@ export function createHandler(
         } catch (err) {
           return fail((err as Error).message, err)
         }
+        if (request.signal.aborted) return gone()
       }
       let html: string
       try {
