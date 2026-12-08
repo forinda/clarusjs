@@ -113,6 +113,9 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   const submitting = state(false)
   const passed = new Set<string>() // steps left with next()
   let run: AbortController | undefined // the step checks running (options.steps), from next() or submit()
+  let stepFailed = false // the form-level error ('') is a step check's failure: the next next() or submit() retries
+  /** Before checking again: a step check's failure, said before, goes (any other server error stays). */
+  const retry = () => { if (stepFailed) { delete server['']; stepFailed = false; refresh() } }
   const checking = state(false)
 
   const now = () => untrack(() => current.get())
@@ -314,18 +317,18 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
    */
   async function stepChecks(ids: string[]): Promise<Record<string, string> | null | undefined> {
     const checks = ids.flatMap((id) => options.steps?.[id] ?? [])
-    delete server[''] // a failure said before is retried now
     if (!checks.length) return {}
     run?.abort()
     const mine = (run = new AbortController())
     checking.set(true)
-    const sent = untrack(() => signal.get())
     try {
-      const answers = await Promise.all(checks.map((check) => check(sent, { signal: mine.signal })))
-      if (run !== mine) return undefined
-      // Errors for values changed while the server answered are about values no longer there: dropped.
-      const now = untrack(() => signal.get())
-      return Object.fromEntries(answers.flatMap((a) => Object.entries(a ?? {})).filter(([path]) => !path || read(now, path) === read(sent, path)))
+      // A value changed while the server answered: that answer is about values no longer there, so ask again.
+      for (;;) {
+        const sent = untrack(() => signal.get())
+        const answers = await Promise.all(checks.map((check) => check(sent, { signal: mine.signal })))
+        if (run !== mine) return undefined
+        if (untrack(() => signal.get()) === sent) return Object.assign({}, ...answers)
+      }
     } catch (err) {
       if (run !== mine) return undefined
       console.error('[clarusjs] a step check failed', err)
@@ -337,6 +340,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   /** A step check's answer, applied: its errors land like the server's (shown, on their fields). False: stay. */
   const land = (errors: Record<string, string> | null | undefined) => {
     if (errors === undefined) return false
+    stepFailed = errors === null
     const found = errors ?? { '': options.messages?.step ?? "This step couldn't be checked. Try again." }
     if (!Object.keys(found).length) return true
     server = { ...server, ...found }
@@ -397,6 +401,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
       const at = list.findIndex((s) => s.id === now())
       const step = list[at]
       if (!step) return false
+      retry()
       for (const f of fields()) if (step.contains(f.el)) checked.add(f.el) // this step's errors show now
       await settle()
       refresh()
@@ -421,6 +426,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
       submitting.set(true)
       try {
         shownAll.on = true // every error shows from now on
+        retry()
         await settle()
         refresh()
         if (!toFirstError()) return false

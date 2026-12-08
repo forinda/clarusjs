@@ -110,3 +110,38 @@ test('submit() runs every step\'s check: an error on an earlier step takes the v
   expect(await f.submit()).toBe(true)
   expect(send).toHaveBeenCalledWith({ username: 'grace', plan: 'pro' })
 })
+
+test('a value changed while its check runs is checked again: the older answer is no pass', async () => {
+  let release!: () => void
+  const seen: string[] = []
+  const check = async (v: Signup) => {
+    seen.push(v.username)
+    if (seen.length === 1) await new Promise<void>((done) => { release = done })
+    return v.username === 'ada' ? { username: 'That username is taken.' } : undefined
+  }
+  const { f, type, message } = mount({ steps: { account: check } })
+  type('username', 'grace')
+  const moving = f.next()
+  await tick()
+  type('username', 'ada') // typed while the server looked at "grace"
+  release()
+  expect(await moving).toBe(false)
+  expect(seen).toEqual(['grace', 'ada'])
+  expect(f.step).toBe('account')
+  expect(message('username')).toBe('That username is taken.')
+})
+
+test('a step check that failed on submit is retried by the next submit, once the server is back', async () => {
+  let down = true
+  const send = vi.fn()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { f, type } = mount({ steps: { account: async () => { if (down) throw new Error('offline') } }, submit: send })
+  type('username', 'ada')
+  type('plan', 'pro')
+  expect(await f.submit()).toBe(false)
+  expect(f.errors.map((e) => e.message)).toEqual(["This step couldn't be checked. Try again."])
+  down = false
+  expect(await f.submit()).toBe(true)
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(f.errors).toEqual([])
+})
