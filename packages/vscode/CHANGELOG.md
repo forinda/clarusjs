@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `[srcObject]` on `<video>`/`<audio>` is typed as the DOM property (a `MediaStream`), and a custom element's bindings (other than URL attributes, `class`, `style`, `data-*`, `aria-*`, `value`, `checked`) take its declared property type, or anything. `[innerHTML]`, `[outerHTML]`, `[textContent]` and `[innerText]` are reported as errors; `[indeterminate]` outside an island is a warning.
+- `<select [value]>` marks the matching option `selected` in the server HTML, as `[(value)]` does; an option without a `value` matches by its text.
 - A handler written as a function (`(click)="inc"`, `(click)="obj?.save"`, `(click)="(e) => f(e)"`) is checked as an event callback: an inline function's parameter takes the event's type, a named function's declared parameter is checked against it (an unannotated one stays `any`), and one that takes no event (`() => count++`) is fine. A handler that isn't a function, like `(click)="n"`, is reported where it's written. `await` in a handler no longer shows a type error.
 - `[(value)]="value.street"` (or `value[$index].street`) inside a component's model is no longer flagged as writing a read-only property.
 - Writing to a prop declared with `defProps()` says "prop count is read-only", not "@input count is read-only".

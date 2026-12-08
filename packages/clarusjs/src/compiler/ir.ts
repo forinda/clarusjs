@@ -1,6 +1,6 @@
 // Syntax tree → IR: static HTML chunks, holes (reactive or not), child components, events. Build-time checks live here.
 import { modifierError, splitEvent } from './events.ts'
-import { extendedAttrs } from './element-attrs.ts'
+import { extendedAttrs, propertyOf } from './element-attrs.ts'
 import { parseExpressionAt } from 'acorn'
 import { iconElement, type IconResolver } from './icon.ts'
 import { ClarusError } from './errors.ts'
@@ -25,7 +25,7 @@ export type IRNode =
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
   // still sets the property.
   // base: under Vite's base, a URL attribute's value gets it, or a spread's (or passed attributes') URL attributes.
-  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string }
+  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string; prop?: { name: string; custom?: true } }
   // [engine]="f": an element connected to a form from clarusjs/forms (marked data-cl-form="index").
   | { kind: 'connect'; expr: string; index: number }
   // [use]="behaviour" (#464): an element handed to a function in the browser (marked data-cl-u="index").
@@ -212,7 +212,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let attrElementCount = 0
   let formCount = 0
   let useCount = 0
-  let selectModel: string | undefined // inside a <select [(value)]>: its bound value, for its options' `selected`
+  const attributeOnly = new WeakSet<object>() // bindings the compiler adds that stay attributes in the browser
+  let selectModel: string | undefined // inside a <select [value]> or [(value)]: its bound value, for its options' `selected`
   // Under an [engine] element: the object its fields bind (one per form, so a path can't silently miss).
   let engineScope: { root: string | null } | null = null
   const sameRoot = (path: string, at: number) => {
@@ -530,7 +531,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // A <select>: its value, or (multiple, static or bound) the selected values as an array. Its options render
       // `selected` on the server (see the option case below), so the page shows the choice before any JavaScript.
       if (a.name === 'value' && tag === 'select') {
-        selectModel = a.expr
         return [
           { kind: 'prop', name: a.name, expr: a.expr, start: a.start },
           { kind: 'event', name: 'change', expr: writeBack(a.expr, '($event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value)', a.name, a.start), start: a.start },
@@ -572,12 +572,18 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // A field's value and checked go last: a browser clamps a value to the min/max/step (and type) already set.
     const late = (x: { kind: string; name: string }) => x.kind !== 'event' && (x.name === 'value' || x.name === 'checked')
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))
-    // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value.
+    // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value, or
+    // without one its written text, as the browser reads it (trimmed, spaces collapsed; not with entities in it).
     if (tag === 'option' && selectModel !== undefined) {
       const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
-      if (own) {
-        const mine = own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`
-        attrs.push({ kind: 'prop', name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own.start })
+      const written = node.children.every((c) => c.type === 'text') ? node.children.map((c) => (c as { value: string }).value).join('') : '&'
+      const text = written.includes('&') ? undefined : written
+      const mine = own ? (own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`) : text !== undefined ? JSON.stringify(text.trim().replace(/\s+/g, ' ')) : undefined
+      // An attribute, not the property: the select's own value already picks the option in the browser.
+      if (mine !== undefined) {
+        const selected = { kind: 'prop' as const, name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own?.start ?? node.start }
+        attributeOnly.add(selected)
+        attrs.push(selected)
       }
     }
     // Spread (#405): one per element, never where it could set what loads; and the forms that look like a binding.
@@ -592,6 +598,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const elementEvents = attrs.filter((a) => a.kind === 'event')
     const dynamic: Extract<IRNode, { kind: 'attr' }>[] = []
     let textareaValue: string | undefined
+    let selectValue: string | undefined
     let engine = false
     for (const a of attrs) {
       if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
@@ -634,6 +641,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (/^on/i.test(a.name)) fail(`use (${a.name.slice(2).toLowerCase()}) for events, not an ${a.name} attribute`, a.start)
         // srcdoc is a whole HTML document: binding data into it is HTML injection, so it stays static.
         if (a.name.toLowerCase() === 'srcdoc') fail('srcdoc cannot be bound; write it as a static attribute', a.start)
+        // These would be junk attributes (innerhtml="…"), not the element's content (#831).
+        if (/^(inner|outer)html$|^(textcontent|innertext)$/i.test(a.name)) fail(`[${a.name}] would set an attribute, not the element's content: write the text as its content, {{ value }} (escaped), or for HTML built on the server, {{ h(…) }} from clarusjs/views`, a.start)
         const loads = loadingUrl(node.tag, a.name, node.attrs)
         // #800: a page of this site, its path written here and only values after it, each URL-encoded: they can't
         // change the origin or the scheme (src="/stores/{{ slug }}?preview={{ mode }}"). The path starts with a written
@@ -643,13 +652,19 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (loads && !framed) fail(`${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
         const exprs = a.kind === 'prop' ? [{ expr: a.expr, start: a.start }] : a.parts.filter((p) => typeof p !== 'string')
         for (const e of exprs) checkExpr(e.expr, file, source, e.start)
-        const reactive = stateful && exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames))
+        const prop = a.kind === 'prop' && !attributeOnly.has(a) ? propertyOf(node.tag, a.name) : undefined
+        if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start))
+        // In an island a property is set once at least, even from a value that never changes.
+        const reactive = stateful && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
         const written = a.kind === 'prop' ? { expr: a.expr } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${p.expr}) ?? '')` : p.expr })) }
         // Under a base, a URL attribute carries it (the emitters pass its value through baseUrl(): the base once, for a
         // root-relative URL); the value keeps the shape it has without one.
-        const content = node.tag === 'textarea' && a.name === 'value'
-        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}) }
-        if (content) textareaValue = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        // A textarea's value is its text; a select's is the option marked `selected` (#831): neither has a value attribute.
+        const content = (node.tag === 'textarea' || node.tag === 'select') && a.name === 'value'
+        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}), ...(prop ? { prop: { name: prop.name, ...(prop.custom ? { custom: true as const } : {}) } } : {}) }
+        const joined = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        if (content && node.tag === 'textarea') textareaValue = joined
+        else if (content) selectValue = joined
         if (reactive) dynamic.push(node_)
         out.push(node_)
       }
@@ -681,7 +696,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (iconBody !== undefined) emitStatic(iconBody)
     const outer = engineScope
     if (engine) engineScope = { root: null }
-    if (tag !== 'select' || !node.attrs.some((x) => x.kind === 'model')) selectModel = tag === 'optgroup' || tag === 'option' ? selectModel : undefined
+    selectModel = tag === 'select' ? selectValue : tag === 'optgroup' || tag === 'option' ? selectModel : undefined
     const keeps = KEEP_WHITESPACE.has(node.tag)
     if (keeps) keep++
     node.children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))
