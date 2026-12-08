@@ -179,3 +179,27 @@ test('#885 review: a cleanup that writes what the effect read last run does not 
   flag.set(1)
   expect(order).toEqual(['run 0', 'clean 0', 'run 1'])
 })
+
+test('#885 review: a write to what a running effect already read runs it again after this run, not never', () => {
+  const a = state(0)
+  const d = derived(() => a.get() * 2)
+  effect(() => { if (d.get() === 2) a.set(2) })
+  a.set(1)
+  expect(a.get()).toBe(2)
+  expect(d.get()).toBe(4)
+})
+
+test('#885 review: a cleanup writing to a signal the effect no longer reads does not run it again', () => {
+  const which = state(true)
+  const left = state(0)
+  let runs = 0
+  effect(() => {
+    runs++
+    if (which.get()) {
+      left.get()
+      return () => left.set(left.get() + 1)
+    }
+  })
+  which.set(false)
+  expect(runs).toBe(2)
+})

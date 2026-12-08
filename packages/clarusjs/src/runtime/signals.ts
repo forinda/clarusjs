@@ -170,7 +170,9 @@ export function state<T>(initial: T): Signal<T> {
     set(v) {
       if (scope?.set(s, v) || Object.is(v, value)) return
       value = v
-      batch(() => { for (const e of subs) queue!.add(e) }) // its effects run once the batch (this one, or the one running) ends
+      // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
+      // runs again when it ends (#885 review), and one that read it only last run, not.
+      batch(() => { for (const e of subs) e.active == 3 ? e.deps.has(subs) && (e.active = 4) : queue!.add(e) })
     },
   }
   return s
@@ -204,24 +206,28 @@ export function effect(fn: () => void | (() => void)): () => void {
     deps: new Set(),
     active: 1,
     run() {
-      // 1: idle, 2: running, 0: stopped. Not from inside its own run (#885 review): a write to what it read last run, or
-      // in its cleanup, would recurse.
+      // 1: idle, 2: cleaning up, 3: running, 4: running and changed (set() marks it), 0: stopped. Not from inside its
+      // own run (#885 review): a write to what it read would recurse.
       if (e.active != 1) return
-      e.active = 2
-      // It stays subscribed while it runs, and leaves only what it didn't read again: a Set keeps a member added again
-      // in its place, so a signal's effects run in the order they first subscribed (an @if before the branch it made,
-      // #885), not least recently run first.
-      const old = e.deps
-      e.deps = new Set()
-      try { clean() } finally {
-        const prev = current
-        current = e
-        try { cleanup = fn() } finally {
-          current = prev
-          for (const subs of old) if (!e.deps.has(subs)) subs.delete(e)
-          e.active &&= 1
-        }
-      }
+      try {
+        do {
+          e.active = 2
+          // It stays subscribed while it runs, and leaves only what it didn't read again: a Set keeps a member added
+          // again in its place, so a signal's effects run in the order they first subscribed (an @if before the branch
+          // it made, #885), not least recently run first.
+          const old = e.deps
+          e.deps = new Set()
+          try { clean() } finally {
+            const prev = current
+            current = e
+            if (e.active) e.active = 3
+            try { cleanup = fn() } finally {
+              current = prev
+              for (const subs of old) if (!e.deps.has(subs)) subs.delete(e)
+            }
+          }
+        } while (e.active == 4)
+      } finally { e.active &&= 1 }
     },
   }
   e.run()
