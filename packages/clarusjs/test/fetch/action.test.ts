@@ -211,3 +211,22 @@ test('review: calls whose inputs JSON writes alike (NaN and null, a Date and its
     expect(r2).toBe(joined ? x : y)
   }
 })
+
+test('review: a call started by an abort listener during abort() runs, and owns pending', async () => {
+  for (const cancel of ['abort', 'dispose'] as const) {
+    const fn = vi.fn((n: number, { signal }: { signal: AbortSignal }) => {
+      signal.addEventListener('abort', () => { if (n < 100) void a.run(n + 1) })
+      return abortable(signal)
+    })
+    let a!: Action<number, never>
+    const dispose = scope(() => { a = action(fn) })
+    const p = a.run(1)
+    if (cancel === 'abort') a.abort()
+    else dispose()
+    expect(fn.mock.calls.map((c) => c[0]), cancel).toEqual([1, 2])
+    expect(a.pending, cancel).toBe(true)
+    expect(await p).toBeUndefined()
+    a.abort()
+    expect(fn.mock.calls.map((c) => c[0]), cancel).toEqual([1, 2, 3])
+  }
+})
