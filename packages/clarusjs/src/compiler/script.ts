@@ -508,6 +508,73 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
   return hook
 }
 
+/** Whether an expression depends on being in the browser: reads `browser` (the name, not a property of that name), or
+ * asks `typeof window` / `typeof document`. ponytail: an alias of either is not seen. */
+function browserTest(node: unknown, parent?: N, key?: string): boolean {
+  if (!node || typeof node !== 'object') return false
+  if (Array.isArray(node)) return node.some((x) => browserTest(x, parent, key))
+  const n = node as N
+  if (n.type === 'Identifier') return n.name === 'browser' && !((parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) || (parent?.type === 'Property' && key === 'key' && !parent.computed))
+  if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier' && /^(window|document)$/.test(n.argument.name)) return true
+  for (const k in n) if (k !== 'type' && browserTest(n[k], n, k)) return true
+  return false
+}
+
+/**
+ * The names the script's top-level code assigns (`n++`, `items = […]`) outside the functions it declares: `written`
+ * the same way on the server and in the browser, `guarded` where a write depends on being in the browser (one side's
+ * own on purpose, so those names keep the browser's value).
+ */
+function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } {
+  const written = new Set<string>()
+  const guarded = new Set<string>()
+  // The part of a statement that runs whatever its test says: the test itself, a for's initializer, an assignment's value.
+  const head: Record<string, string[]> = { IfStatement: ['test'], ConditionalExpression: ['test'], WhileStatement: ['test'], DoWhileStatement: ['test'], ForStatement: ['init', 'test'], SwitchStatement: ['discriminant'], LogicalExpression: ['left'], AssignmentExpression: ['right'] }
+  // Names a block declares for itself (let, const, class, a for's let, a catch's parameter) shadow the top level's.
+  const own = (n: N): string[] => {
+    const names = new Set<string>()
+    const decl = (d: N | null | undefined) => {
+      if (d?.type === 'VariableDeclaration' && d.kind !== 'var') for (const x of d.declarations as N[]) patternNames(x.id, names)
+      else if (d?.type === 'ClassDeclaration' && d.id) names.add(d.id.name)
+    }
+    if (n.type === 'BlockStatement' || n.type === 'StaticBlock') (n.body as N[]).forEach(decl)
+    else if (n.type === 'SwitchStatement') (n.cases as N[]).forEach((c) => (c.consequent as N[]).forEach(decl))
+    else if (/^For(In|Of)?Statement$/.test(n.type)) decl(n.init ?? n.left)
+    else if (n.type === 'CatchClause' && n.param) patternNames(n.param, names)
+    return [...names]
+  }
+  const visit = (node: unknown, into: Set<string>, hidden: Set<string>): void => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach((x) => visit(x, into, hidden))
+    const n = node as N
+    if (/Function/.test(n.type)) return
+    const shadows = own(n)
+    if (shadows.length) hidden = new Set([...hidden, ...shadows])
+    // A write that depends on the browser (under `if (browser)`, `browser && …`, or with `browser ? … : …` as its value)
+    // (or a switch on it, or a loop whose condition is: `switch (typeof window)`, `while (browser && …)`).
+    const test = /^(If|While|DoWhile|For)Statement$|ConditionalExpression/.test(n.type) ? n.test : n.type === 'SwitchStatement' ? n.discriminant : n.type === 'LogicalExpression' ? n.left : n.type === 'AssignmentExpression' ? n.right : null
+    const to = test && browserTest(test) ? guarded : into
+    const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : null
+    // An in-place write (`items.push(2)`, already warned about) mutates the seeded value itself: a re-seed can't undo it.
+    if (target && target.type !== 'MemberExpression') {
+      const names = new Set<string>()
+      patternNames(target, names)
+      for (const x of names) if (!hidden.has(x)) to.add(x)
+    }
+    for (const k in n) visit(n[k], head[n.type]?.includes(k) ? into : to, hidden)
+  }
+  visit(ast.body, written, new Set())
+  return { written, guarded }
+}
+
+/** `printed` (a whole script) with `lines` after its last statement, indented as its first one. */
+function addLines(printed: string, code: string, ast: N, lines: string[]): string {
+  if (!lines.length) return printed
+  const at = /[ \t]*$/.exec(code.slice(0, (ast.body as N[])[0]?.start ?? 0))![0]
+  const tail = /\s*$/.exec(printed)![0]
+  return printed.slice(0, printed.length - tail.length) + lines.map((l) => `\n${at}${l}`).join('') + tail
+}
+
 /**
  * Rewrite a script (or event handler) for the browser. With `stateFromServer`, each top-level `let x = state(init)`
  * starts from the value the server rendered with (`__cl_state.x`) when there is one, so `init` isn't re-run.
@@ -529,7 +596,15 @@ export function rewriteClient(code: string, signals: Signals, options: { stateFr
     }
     return hook(node, parent, key)
   }
-  return code.slice(0, ast.start) + print(ast, code, withState) + code.slice(ast.end)
+  // The script ran on the server too: its top-level writes (`n++`, `items = [...items, 2]`) are in the server's final
+  // state already. Back to that state once they've run again here, so they apply once and derived values follow (#883).
+  // Only states the top-level code writes (not a handler or function, which runs later): the others can't drift.
+  // A name the browser also writes on its own (`if (browser) n = 10`) keeps the browser's value: not re-seeded.
+  const { written, guarded } = topLevelWrites(ast)
+  const seeded = [...topLevel].filter((d) => d.id.type === 'Identifier' && signals.get(d.id.name) === 'state' && d.init?.arguments?.length && written.has(d.id.name) && !guarded.has(d.id.name)).map((d) => d.id.name as string)
+  // All in one batch: a derived reading two of them never runs with one restored and the other not (#883 review).
+  const reseed = seeded.length ? [`__cl_batch(() => { ${seeded.map((n) => `if (__cl_state && ${JSON.stringify(n)} in __cl_state) ${n}.set(__cl_state.${n})`).join('; ')} })`] : []
+  return code.slice(0, ast.start) + addLines(print(ast, code, withState), code, ast, reseed) + code.slice(ast.end)
 }
 
 export function rewriteClientExpr(expr: string, signals: Signals): string {
@@ -588,9 +663,39 @@ export function provideGetters(code: string): string {
   return code.slice(0, ast.start) + print(ast, code, hook) + code.slice(ast.end)
 }
 
-export function rewriteServer(code: string): string {
+/** `browser`: a render module that runs in the browser (a client route, a child an island re-renders). */
+export function rewriteServer(code: string, browser = false): string {
   const ast = parseScript(code)
-  const hook: Hook = (node) => {
+  // A top-level derived is computed again once the script has run, from the final state (#883): at its own line it
+  // misses the writes after it. Only one written inline (derived(() => …), a function the client has too, not a name
+  // that may hold another later) that reads a written name, or a derived that does: the others keep their value.
+  // A name counts when it can't hold another function later: a const function, or a function declaration never assigned.
+  // Only signals (state() and shared() bindings): a plain variable the script changes is no signal, so the browser's
+  // derived doesn't follow it either.
+  const { written } = topLevelWrites(ast)
+  const states = (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter((d) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && /^(state|shared)$/.test(d.init.callee.name)).map((d) => d.id.name as string)
+  const reads = new Set(states.filter((n) => written.has(n)))
+  const named = (name: string): N | undefined => {
+    for (const n of ast.body as N[]) {
+      if (n.type === 'FunctionDeclaration' && n.id?.name === name) return writesTo(code, new Set([name])).length ? undefined : n
+      if (n.type === 'VariableDeclaration' && n.kind === 'const') {
+        const d = (n.declarations as N[]).find((d) => d.id.type === 'Identifier' && d.id.name === name)
+        if (d) return /FunctionExpression/.test(d.init?.type) ? d.init : undefined
+      }
+    }
+    return undefined
+  }
+  const isDerived = (d: N) => {
+    const arg = d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'derived' ? (d.init.arguments as N[])[0] : undefined
+    const fn = arg?.type === 'Identifier' ? named(arg.name) : arg && /FunctionExpression/.test(arg.type) ? arg : undefined
+    if (!fn || !readsNames(fn, code, reads)) return false
+    reads.add(d.id.name)
+    return true
+  }
+  const again = new Set(reads.size ? (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter(isDerived) : [])
+  const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
+  const hook: Hook = (node, parent, key) => {
+    if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
     if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
     const provided = provideCall(node, (n) => print(n, code, hook))
     if (provided) return provided
@@ -599,11 +704,13 @@ export function rewriteServer(code: string): string {
     if (node.callee.name === 'state') return `(${inner})`
     if (node.callee.name === 'derived') return `(${inner})()`
     // A store's current value lives across requests on the server; render from its initial value instead, and from
-    // a copy, so a render that mutates it can't change what the next request sees.
-    if (node.callee.name === 'shared') return `structuredClone((${inner}).initial)`
+    // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
+    // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
+    if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
     return undefined
   }
-  return code.slice(0, ast.start) + print(ast, code, hook) + code.slice(ast.end)
+  const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook)}`)
+  return code.slice(0, ast.start) + addLines(print(ast, code, hook), code, ast, lines) + code.slice(ast.end)
 }
 
 export function referencesSignal(expr: string, signals: Signals): boolean {
@@ -678,6 +785,27 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
     return undefined
   }
   print(parseScript(code), code, visit(names, new WeakSet()))
+  return found
+}
+
+/** Does `node` (in `code`) read any of `names` as they are where it stands, past names its own scopes declare? */
+function readsNames(node: N, code: string, names: Set<string>): boolean {
+  let found = false
+  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
+    if (found) return ''
+    if (!entered.has(n)) {
+      const shadowed = [...scopeNames(n)].filter((name) => active.has(name))
+      if (shadowed.length) {
+        entered.add(n)
+        print(n, code, visit(new Set([...active].filter((name) => !shadowed.includes(name))), entered), parent, key)
+        return ''
+      }
+    }
+    if (n.type === 'Identifier' && active.has(n.name) && !isBinding(parent, key)) found = true
+    if (n.type === 'Property' && n.shorthand && active.has(n.value?.name)) found = true
+    return undefined
+  }
+  print(node, code, visit(names, new WeakSet()))
   return found
 }
 

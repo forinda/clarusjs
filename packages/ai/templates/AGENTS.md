@@ -1,7 +1,8 @@
 ## clarusjs
 
 This app is built with [clarusjs](https://clarusjs.com): `.tscl` components compiled to HTML on the server, plus small
-islands of JavaScript only where a component has a `<script>`. Vite runs it (`vite`, `vite build`).
+islands of JavaScript only for components whose `<script>` runs code or that do browser work (see Islands and state).
+Vite runs it (`vite`, `vite build`).
 
 ### Where things go
 
@@ -9,6 +10,15 @@ islands of JavaScript only where a component has a `<script>`. Vite runs it (`vi
   `users/[id].tscl` is `/users/:id`.
 - `src/pages/x.load.ts` next to a page: `export async function load({ params, request })` returns the page's inputs;
   `export function entries()` lists a dynamic route's pages for a static build.
+- `src/pages/+layout.tscl` (or a folder's): the layout around every page under it, a component with a `<slot />` where
+  the page goes. A page can also wrap itself in a layout it imports.
+- `src/pages/members/+guard.ts`: `export function guard({ locals, url }: GuardContext)` runs before every page and
+  endpoint under its folder (outer folders first). Return a `Response` (`redirect('/sign-in')` from
+  `clarusjs/server`) to answer instead; return nothing to go on. The routes it guards must be `'server'` (in
+  `vite.config.ts`, `routes: { '/members/*': 'server' }`): a page built once can't be guarded per visitor.
+- `src/pages/api/items.ts`: an endpoint, at its file's route. It exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`:
+  `export const POST: RequestHandler = async ({ request, locals }) => Response.json(await save(await request.json()))`.
+  Islands call it with `fetch('/api/items')`; secrets and tokens stay there.
 - `src/components/`, `src/layouts/`: components. `x.load.ts` next to a component loads its own data the same way.
 - `src/stores/`: state shared between islands (`.ts` modules exporting `state()` values).
 - How each route renders is set in `vite.config.ts`: `clarusjs({ routes: { '/account/*': 'server' } })`. Routes are
@@ -19,10 +29,14 @@ islands of JavaScript only where a component has a `<script>`. Vite runs it (`vi
 ```tscl
 @import siteBadge from './site-badge.tscl'
 @import { site } from '../site.ts'
-@input title: string
-@input count: number = 0
 
-<script>
+<script lang="ts">
+  const { title, count = 0 } = defProps<{
+    /** The section's heading. */
+    title: string
+    /** Where the counter starts. */
+    count?: number
+  }>()
   let n = state(count)
   const double = derived(() => n * 2)
   function add() {
@@ -43,8 +57,15 @@ islands of JavaScript only where a component has a `<script>`. Vite runs it (`vi
 
 - `{{ expr }}` prints a value, escaped. `[attr]="expr"` binds an attribute or a component input;
   `attr="a {{ b }}"` interpolates.
+- A component declares its API in `<script lang="ts">`. `defProps<T>()` declares its inputs, from a type (JSDoc
+  included): `const { title, count = 0 } = defProps<T>()`, or `const props = defProps<T>(() => defaults)` read as
+  `props.title`. Inputs are read-only: copy one into `state()` to change it.
 - `(event)="code"` handles an event, with `$event`. `[(value)]` binds a form field two ways (`[(checked)]` for a
-  checkbox); a component declares what it may write with `@model name: Type`.
+  checkbox). A component's own two-way input is `let open = defModel<boolean>(() => false)`, bound by its parent with
+  `[(open)]`. What it tells its parent: `const emit = defEvents<{ pick: string }>()`, then `emit('pick', id)`, heard
+  with `(pick)="…"`.
+- Without a script, `@input name: Type` and `@model name: Type` lines declare the same things. Write the script form;
+  `clarusjs migrate` converts old components.
 - `@for (item of items; track item.id) { … } @empty { … }`: always `track` a unique key.
 - `<slot />` and `<slot name="x">` receive content; `@slot('x') { … }` fills a named one.
 - `{{-- … --}}` is a template comment.
@@ -59,12 +80,96 @@ the template with `{{ }}`. It's server only: not in island scripts, not in an is
 
 ### Islands and state
 
-- A component with a `<script>` is an island: it ships JavaScript and runs in the browser. Without one it ships
-  nothing. Keep scripts to the components that need them.
+- A component is an island (it ships JavaScript and runs in the browser) when its `<script>` runs code: `state()`, or
+  any statement besides imports, types, `defProps()` and `defContext()` (even `const x = 42`). Browser work in the
+  template makes one too (an event handler, a two-way binding, `[use]`), and needs a `<script>`: an empty one, or one
+  with only imports, is enough; without one it's a compile error. `defModel()` always makes an island. A script that
+  only declares, with no browser work, ships nothing. Keep state to the components that need it.
 - `let x = state(value)` is reactive state; read and write it as a plain variable (`x++`, `x = [...x, y]`).
   `derived(() => …)` computes from it. `shared(store)` gives a local name to a store's state.
 - Update objects and arrays by assigning new ones: `items = [...items, item]`, `form = { ...form, name }`.
 - `attach="visible"` (or `idle`, `interaction`) on an island's tag loads its JavaScript later.
+
+### Waiting on a promise
+
+In an island, `@await` shows a promise's states. The server renders the pending branch; the browser swaps in `@then`
+or `@catch` when it settles, and starts again when what the promise reads changes.
+
+```tscl
+<script lang="ts">
+  let page = state(1)
+  const items = (n: number) =>
+    fetch(`/api/items?page=${n}`).then((r) => {
+      if (!r.ok) throw new Error(`${r.status}`) // a 404 or 500 resolves too: @catch shows it
+      return r.json()
+    })
+</script>
+<section>
+  @await (items(page)) {
+    <p>Loading…</p>
+  } @then (list) {
+    <p>{{ list.length }} items</p>
+  } @catch (e) {
+    <p>Couldn't load them.</p>
+  }
+  <button type="button" (click)="page++">Next page</button>
+</section>
+```
+
+For data the page needs when it loads, use `load()` on the server instead.
+
+### Forms
+
+`form()` from `clarusjs/forms` checks a form: the browser's constraints (`required`, `type="email"`…) and a schema
+(Zod, Valibot: any Standard Schema), with each error shown next to its field once it was left or after a submit.
+
+```tscl
+<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  let signup = state({ email: '' })
+  let failed = state('')
+  const f = form(signup, {
+    submit: async (values) => {
+      failed = ''
+      // A failed request (a 503) resolves; no network rejects. Say either apart from the fields: a field error would
+      // block sending the same values again. Return { errors } only for what the server rejected (a taken email).
+      const r = await fetch('/api/signup', { method: 'POST', body: JSON.stringify(values) }).catch(() => null)
+      if (!r?.ok) failed = "Couldn't sign up. Try again."
+    },
+  })
+</script>
+<form [engine]="f">
+  <p role="alert">{{ failed }}</p>
+  <div data-cl-field>
+    <label for="email">Email</label>
+    <input id="email" type="email" required [(value)]="signup.email" />
+    <small data-cl-message></small>
+  </div>
+  <button>Sign up</button>
+</form>
+```
+
+Put the message after the `<label>`, not inside it, or it becomes part of the field's name. Without a `submit`
+option, a valid form is sent as usual, to its `action`. Steps (`[data-cl-step][id]` sections, `f.next()`) make a
+multistep form.
+
+### Styles
+
+`<style scoped>` styles the component's own elements and stops at the rest of the page (the browser's `@scope`). A
+class on the top-level element is styled as written: `.card` below is the `<article>` itself.
+
+```tscl
+<article class="card"><slot /></article>
+
+<style scoped>
+  .card {
+    padding: 1rem;
+    border: 1px solid #ddd;
+  }
+</style>
+```
+
+A plain `<style>` is global. Stylesheets imported with `@import './x.css'` go through Vite.
 
 ### Navigation and the URL
 

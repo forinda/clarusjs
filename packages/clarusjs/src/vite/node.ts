@@ -41,7 +41,9 @@ export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLim
   let path = req.url ?? '/'
   if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }
   const gone = new AbortController()
-  res?.once('close', () => { if (!res.writableFinished) gone.abort() })
+  // addListener, not on/once: vite preview's compression replaces res.on and holds its listeners until the answer
+  // starts, so 'close' before that (the client gone mid-guard) would never reach them. 'close' fires once.
+  res?.addListener('close', () => { if (!res.writableFinished) gone.abort() })
   return new Request(base + path, { method, headers, body, signal: gone.signal, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
 }
 

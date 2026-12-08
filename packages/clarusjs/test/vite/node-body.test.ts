@@ -78,3 +78,30 @@ test('request.signal aborts when the client goes away before the answer, and not
     await new Promise((done) => server.close(done))
   }
 })
+
+test("request.signal aborts behind a middleware that holds res.on listeners until the answer starts (vite preview's compression)", async () => {
+  const { createServer, request: send } = await import('node:http')
+  const seen: string[] = []
+  const server = createServer((req, res) => {
+    // As @polka/compression does: listeners added before the answer starts wait for it, so 'close' never reaches them.
+    const held: [string, (...a: unknown[]) => void][] = []
+    res.on = function (this: typeof res, type: string, listener: (...a: unknown[]) => void) {
+      held.push([type, listener])
+      return this
+    } as typeof res.on
+    const request = toRequest(req, undefined, undefined, res)
+    request.signal.addEventListener('abort', () => seen.push(req.url!))
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const { port } = server.address() as import('node:net').AddressInfo
+  try {
+    const slow = send({ port, host: '127.0.0.1', path: '/slow' }).on('error', () => {})
+    slow.end()
+    await new Promise((done) => setTimeout(done, 100))
+    slow.destroy()
+    await expect.poll(() => seen).toEqual(['/slow'])
+  } finally {
+    server.closeAllConnections()
+    await new Promise((done) => server.close(done))
+  }
+})

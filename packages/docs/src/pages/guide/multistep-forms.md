@@ -42,7 +42,7 @@ A step is a section of the form marked `data-cl-step`, with an `id`. Make each a
 
 - **One step shows at a time.** The engine marks the form `data-cl-steps`, the shown step `data-cl-current`, and the others `hidden`.
 - **The `id` is the step's name** in the URL hash (`#plan`) and in `f.go('plan')`, so make it unique on the page.
-- **Only the last step's button submits.** The others are `type="button"`, so Enter in a field doesn't send the whole form from the first step.
+- **Only the last step's button submits.** The others are `type="button"` with `(click)="f.next()"`. Enter in a field of an earlier step means Next too: the engine checks that step and moves on, and never sends the whole form, or shows a later step's errors, from there.
 
 ### Before JavaScript, and without it
 

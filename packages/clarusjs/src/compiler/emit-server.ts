@@ -63,7 +63,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   out += contextLines(ir, '__cl_opts?.cx')
   // How deep in components this render is: nested data (or a cycle) stops at a limit with this component's name.
   if (html.includes('d: __cl_d')) out += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)})\n`
-  if (ir.script) out += indentScript(rewriteServer(ir.script))
+  if (ir.script) out += indentScript(rewriteServer(ir.script, renderImports))
   if (ir.server) out += indentScript(ir.server.body)
   out += ir.stateful
     ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"])\n`

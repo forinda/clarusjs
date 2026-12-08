@@ -1,0 +1,8 @@
+{{-- No script of its own to ship: it reads the menu it is placed in. --}}
+<script lang="ts">
+  import { listMenuKey } from '../context-keys.ts'
+  const { name } = defProps<{ name: string }>()
+  const menu = defContext(listMenuKey)
+</script>
+
+<li class="context-list-item">{{ menu.label }}: {{ name }}</li>

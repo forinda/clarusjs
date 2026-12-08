@@ -19,8 +19,10 @@ export type Files = {
   pages(root: string): string[]
   /** A page's folder and config layouts (#456), for compile(); undefined for other files. */
   layouts(file: string, root: string): string[] | undefined
-  /** The automatic component names (#458), for compile(); undefined when off. */
+  /** The automatic component names (#458), for compile(); undefined when off. Worked out once (#887): */
   names(root: string): ComponentNames | undefined
+  /** …again after files are added or removed (a dev server's watcher, a `vite build --watch` rebuild). */
+  forget?(): void
   read(file: string, root: string): string
   /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. `onRead` hears of each file as it is read (a build's progress). */
   components(root: string, onRead?: (file: string) => void): string[]
@@ -30,20 +32,20 @@ export type Files = {
 // config again for each environment (the config hook runs three times in one build), and the page graph, reachable
 // components, layouts and the stateful check all read every page: a large page was parsed 32 times in one build.
 // ponytail: unbounded, one entry per file (its latest text).
-const parses = new Map<string, { text: string; key: string; parsed: ReturnType<typeof parse> }>()
-const states = new Map<string, { text: string; key: string; stateful: boolean }>()
+const parses = new Map<string, { text: string; names: ComponentNames | undefined; parsed: ReturnType<typeof parse> }>()
+const states = new Map<string, { text: string; key: string; names: ComponentNames | undefined; stateful: boolean }>()
 // One entry per file, however it's named: the disk walk keeps the project's path as given (a symlink, a Windows short
 // name, backslashes) while Vite's ids are real forward-slash paths.
 const id = (file: string) => real(file).replace(/\\/g, '/')
 
 /** A file's parse (shared, read only), with automatic imports when `names` is given. */
 export function parseFile(file: string, text: string, names: ComponentNames | undefined): ReturnType<typeof parse> {
-  const key = JSON.stringify(names ?? null) // a new object on each call: compared by content
+  // The names are one object per project (files.names, worked out once): compared by identity (#889), not as JSON per call.
   const known = parses.get(id(file))
-  if (known?.text === text && known.key === key) return known.parsed
+  if (known?.text === text && known.names === names) return known.parsed
   const parsed = parse(text, file)
   if (names) autoImport(parsed, names, file, text)
-  parses.set(id(file), { text, key, parsed })
+  parses.set(id(file), { text, names, parsed })
   return parsed
 }
 
@@ -53,11 +55,11 @@ export function isStateful(file: string, text: string, layouts: string[] | undef
   // it): the parse says so without a compile. Every Markdown page is one, and compiling them was a tenth of a build.
   const parsed = parseFile(file, text, components)
   if (!parsed.script) return parsed.inputs.some((i) => i.model)
-  const key = JSON.stringify([layouts ?? null, components ?? null])
+  const key = JSON.stringify(layouts ?? null)
   const known = states.get(id(file))
-  if (known?.text === text && known.key === key) return known.stateful
+  if (known?.text === text && known.key === key && known.names === components) return known.stateful
   const { stateful } = compile(text, { file, target: 'client', icon: iconsFor(file), layouts, components })
-  states.set(id(file), { text, key, stateful })
+  states.set(id(file), { text, key, names: components, stateful })
   return stateful
 }
 

@@ -1,0 +1,13 @@
+@import uiMenu from './menu.tscl'
+@import uiItem from './item.tscl'
+<script>
+  let items = state(['a'])
+  let show = state(false)
+</script>
+<div>
+<button (click)="show = !show">toggle</button>
+<uiMenu id="m1">
+  @for (it of items; track it) { <uiItem [l]="it" /> }
+  @if (show) { <uiItem l="c" /> } @else { <p>none</p> }
+</uiMenu>
+</div>

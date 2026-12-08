@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { derived, effect, state } from '../../src/runtime/signals.ts'
+import { derived, effect, state, untrack } from '../../src/runtime/signals.ts'
 
 test('effect re-runs once per set', () => {
   const s = state(1)
@@ -149,4 +149,57 @@ test('an effect that throws does not stop the signal\'s other subscribers', () =
   expect(() => s.set(1)).toThrow('run')
   s.set(2)
   expect(seen).toEqual([0, 1, 2])
+})
+
+test('#885 review: an effect that writes a signal it read only last run does not run itself again from inside', () => {
+  const flag = state(true)
+  const n = state(0)
+  let runs = 0
+  effect(() => {
+    runs++
+    if (flag.get()) n.get()
+    else n.set(untrack(() => n.get()) + 1)
+  })
+  flag.set(false)
+  expect([runs, n.get()]).toEqual([2, 1])
+  n.set(5) // no longer read: nothing runs
+  expect(runs).toBe(2)
+})
+
+test('#885 review: a cleanup that writes what the effect read last run does not run it again from inside', () => {
+  const flag = state(0)
+  const n = state(0)
+  const order: string[] = []
+  effect(() => {
+    const f = flag.get()
+    if (f === 0) n.get()
+    order.push(`run ${f}`)
+    return () => { order.push(`clean ${f}`); n.set(n.get() + 1) }
+  })
+  flag.set(1)
+  expect(order).toEqual(['run 0', 'clean 0', 'run 1'])
+})
+
+test('#885 review: a write to what a running effect already read runs it again after this run, not never', () => {
+  const a = state(0)
+  const d = derived(() => a.get() * 2)
+  effect(() => { if (d.get() === 2) a.set(2) })
+  a.set(1)
+  expect(a.get()).toBe(2)
+  expect(d.get()).toBe(4)
+})
+
+test('#885 review: a cleanup writing to a signal the effect no longer reads does not run it again', () => {
+  const which = state(true)
+  const left = state(0)
+  let runs = 0
+  effect(() => {
+    runs++
+    if (which.get()) {
+      left.get()
+      return () => left.set(left.get() + 1)
+    }
+  })
+  which.set(false)
+  expect(runs).toBe(2)
 })

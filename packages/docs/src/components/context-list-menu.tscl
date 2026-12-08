@@ -1,0 +1,12 @@
+{{-- An island that provides its label to what is placed inside it, and opens and closes. --}}
+<script lang="ts">
+  import { listMenuKey } from '../context-keys.ts'
+  const { label } = defProps<{ label: string }>()
+  let open = state(true)
+  provide(listMenuKey, { label })
+</script>
+
+<div class="context-list-menu">
+  <button type="button" [aria-expanded]="String(open)" (click)="open = !open">{{ label }}</button>
+  <ul [hidden]="!open"><slot /></ul>
+</div>

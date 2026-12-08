@@ -183,8 +183,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     for (const w of writesTo(statement, inputNames)) readOnly(w.name, at)
     return statement
   }
+  // Named as it was declared: a prop of defProps() in the script, or an @input line.
+  const inScript = (name: string) => {
+    const i = parsed.inputs.find((x) => x.name === name)
+    return !!(i && parsed.script && i.start >= parsed.script.start && i.start < parsed.script.start + parsed.script.code.length)
+  }
   const readOnly = (name: string, at: number): never =>
-    fail(`@input ${name} is read-only: inputs belong to the parent. Copy it to change it here: let local = state(${name})`, at)
+    fail(`${inScript(name) ? `prop ${name} is read-only: props` : `@input ${name} is read-only: inputs`} belong to the parent. Copy it to change it here: let local = state(${name})`, at)
   if (parsed.script && inputNames.size) for (const w of writesTo(parsed.script.code, inputNames)) readOnly(w.name, parsed.script.start + w.start)
   // State changed in place (items.push(x), form.a = 1) notifies nothing, so the page doesn't update (#350): a warning
   // with the copy to write, in the script here and in event handlers below.
@@ -297,6 +302,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       checkExpr(node.list, file, source, node.listStart)
       if (node.track !== null) checkExpr(node.track, file, source, node.trackStart)
       const block = stateful ? forCount++ : -1
+      // A browser row's code uses __cl_ names of its own (#864 review): an item or alias named like one of them breaks
+      // the row. Deprecated, not refused, as others (__cl_foo) worked: an error from the next minor. A loop that renders
+      // only on the server has no such row, so its names stay free.
+      if (stateful) for (const [name, start] of [[node.item.trim(), node.itemStart], ...node.aliases.map((x) => [x.name, x.start])] as [string, number][]) {
+        if (name.startsWith('__cl_')) warnings.push(new ClarusError(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it (an error from the next minor)`, file, source, start))
+      }
       const parent = out
       const parentScope = scopeKey
       const parentLoop = loopNames

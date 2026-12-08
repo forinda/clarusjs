@@ -126,6 +126,8 @@ Set `adapter: 'vercel'`. The build writes Vercel's Build Output API to `.vercel/
 clarusjs({ adapter: 'vercel', routes: { '/account/*': 'server' } })
 ```
 
+Vercel aborts `request.signal` when the visitor goes away only for functions opted in with `supportsCancellation`, a setting Vercel documents for `vercel.json`, not for the build output clarusjs writes. Until that's supported, a page on Vercel runs to the end even after its visitor has left.
+
 In the Vercel project, set the build command to `vite build` (or `npm run build`) and leave the output directory empty: Vercel uses `.vercel/output` when it's there. Add `.vercel` to `.gitignore`. A fully static site needs no adapter: set the output directory to `dist/client` instead.
 
 ## Cloudflare {since=0.17.0}
@@ -136,7 +138,7 @@ Set `adapter: 'cloudflare'`. The build adds a worker for server routes to `dist/
 clarusjs({ adapter: 'cloudflare', routes: { '/account/*': 'server' } })
 ```
 
-**Pages:** set the build command to `vite build` and the output directory to `dist/client`, or run `wrangler pages deploy dist/client`. Turn on the `nodejs_compat` compatibility flag, because the server uses `AsyncLocalStorage`.
+**Pages:** set the build command to `vite build` and the output directory to `dist/client`, or run `wrangler pages deploy dist/client`. Turn on the `nodejs_compat` compatibility flag, because the server uses `AsyncLocalStorage`, and `enable_request_signal`, so that `request.signal` aborts when the visitor goes away and a page stops between its steps. A compatibility date of 2026-11-17 or later has it on by default.
 
 **Workers:** point a `wrangler.jsonc` at the same folder. `run_worker_first` sends the server routes to the worker, and everything else is served as a static file:
 
@@ -145,7 +147,7 @@ clarusjs({ adapter: 'cloudflare', routes: { '/account/*': 'server' } })
   "name": "my-site",
   "main": "dist/client/_worker.js/index.js",
   "compatibility_date": "2025-09-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   "assets": { "directory": "dist/client", "binding": "ASSETS", "run_worker_first": ["/account/*"] }
 }
 ```
@@ -167,7 +169,7 @@ Under a base (`base: '/docs/'`), Cloudflare serves the folder at the site's root
   "name": "my-site",
   "main": "dist/client/_worker.js/index.js",
   "compatibility_date": "2025-09-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   "assets": { "directory": "dist/client", "binding": "ASSETS", "run_worker_first": ["/docs", "/docs/*"] }
 }
 ```

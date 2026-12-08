@@ -156,15 +156,21 @@ export function rowNames(n: Extract<IRNode, { kind: 'for' }>, events: { handler:
   const used = Object.keys(DERIVED).filter(has)
   return has('$count') || used.includes('$last') ? ['$count', ...used] : used
 }
+/** A row's or branch's place (the runtime passes it), and the context there: the island's own, and what islands holding it provide (#864). */
+export const AT = '__cl_at, __cl_cx = __cl_cxAt(__cl_at, __cl_root, __cl_own)'
 /**
  * A row's parameters: the item and `$index`, then (when used) the list, `$count` and the names derived from them as
  * default values, so every caller passes (item, index, list) and a plain Array.map works too.
  */
-export function rowParams(n: Extract<IRNode, { kind: 'for' }>): string {
+export function rowParams(n: Extract<IRNode, { kind: 'for' }>, cx = false, browser = false): string {
   const names = rowNames(n)
   const aliases = n.aliases.map((a) => `${a.name} = ${a.of}`) // let s = $index: defaults after what they name
-  if (!names.length) return [n.item, '$index', ...(aliases.length ? ['__cl_list', ...aliases] : [])].join(', ')
-  return [n.item, '$index', '__cl_list', '$count = __cl_list.length', ...names.filter((x) => x !== '$count').map((x) => `${x} = ${DERIVED[x]}`), ...aliases].join(', ')
+  // The browser passes the row's place 4th (forBlock): kept out of $count's slot. With cx, its components render
+  // with the context there (#864).
+  const at = cx ? [AT] : browser && (names.length || aliases.length) ? ['__cl_at'] : []
+  const head = [n.item, '$index', ...(at.length || names.length || aliases.length ? ['__cl_list'] : []), ...at]
+  if (!names.length) return [...head, ...aliases].join(', ')
+  return [...head, '$count = __cl_list.length', ...names.filter((x) => x !== '$count').map((x) => `${x} = ${DERIVED[x]}`), ...aliases].join(', ')
 }
 /** In a row's wiring: the derived names, from the row's $index and the list's $count signals. */
 export function rowDerived(n: Extract<IRNode, { kind: 'for' }>, events: { handler: string; scope?: string }[] = []): string[] {

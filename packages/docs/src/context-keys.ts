@@ -9,3 +9,6 @@ export const sessionKey = contextKey<{ name: string; token: string }>('recipeSes
 
 /** Which accordion item is open (its name). Not public: the items read it without a script, so nothing ships. */
 export const accordionKey = contextKey<string>('recipeAccordion')
+
+/** The menu a list's items are placed in (guide/context, #864). Public: the menu is an island, so its value is in the page. */
+export const listMenuKey = contextKey<{ label: string }>('listMenu', { public: true })

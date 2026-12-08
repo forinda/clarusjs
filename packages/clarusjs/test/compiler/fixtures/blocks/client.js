@@ -12,7 +12,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_block(__cl_root, 0, () => (open.get() ? 0 : 1), [
     { html: () => "\n    <ul>\n      " + __cl_forHtml(0, items.get(), (item, $index, __cl_list, $count = __cl_list.length, $odd = $index % 2 === 1) => "\n        <li" + __cl_attrHtml("class", ($odd ? 'odd' : '')) + " data-cl-a=\"0\">" + "<!--[1-->" + __cl_escape($index) + "<!--]-->" + ": " + "<!--[2-->" + __cl_escape(item.name) + "<!--]-->" + "</li>\n      ", () => "\n        <li>None</li>\n      ") + "\n    </ul>\n  ", wire: () => {
       __cl_for(__cl_root, 0, () => items.get(), (item, $index) => item.id, {
-    html: (item, $index, __cl_list, $count = __cl_list.length, $odd = $index % 2 === 1) => "\n        <li" + __cl_attrHtml("class", ($odd ? 'odd' : '')) + " data-cl-a=\"0\">" + "<!--[1-->" + __cl_escape($index) + "<!--]-->" + ": " + "<!--[2-->" + __cl_escape(item.name) + "<!--]-->" + "</li>\n      ",
+    html: (item, $index, __cl_list, __cl_at, $count = __cl_list.length, $odd = $index % 2 === 1) => "\n        <li" + __cl_attrHtml("class", ($odd ? 'odd' : '')) + " data-cl-a=\"0\">" + "<!--[1-->" + __cl_escape($index) + "<!--]-->" + ": " + "<!--[2-->" + __cl_escape(item.name) + "<!--]-->" + "</li>\n      ",
     wire: (__cl_c1, item, $index, $count) => {
       const $odd = __cl_derived(() => $index.get() % 2 === 1)
       const __cl_h = __cl_holes(__cl_c1)

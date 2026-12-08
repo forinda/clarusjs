@@ -467,7 +467,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/members","/members/","/members/index.frag.html","/playground","/playground/","/playground/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/playground","/playground/","/playground/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -1560,6 +1560,22 @@ async function stepsDemo(page: import('@playwright/test').Page, path = '/guide/f
   return demo
 }
 
+test('forms without a submit option (#859): the engine checks, then the browser sends the form to its action', async ({ page }) => {
+  await page.goto('/reference/forms')
+  const island = page.locator('cl-island[c="native-search"]')
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  const button = island.getByRole('button', { name: 'Search' })
+  await button.click()
+  // Empty: the engine's error, and no request.
+  // The message is outside the label: the field's name stays "Search", not "Search" plus the error.
+  await expect(island.getByRole('textbox', { name: 'Search', exact: true })).toHaveAttribute('aria-invalid', 'true')
+  await expect(island.locator('[data-cl-message]')).not.toBeEmpty()
+  expect(page.url()).not.toContain('q=')
+  await island.getByRole('textbox', { name: 'Search' }).fill('signals')
+  await button.click()
+  await expect(page).toHaveURL(/\/reference\/forms\?q=signals$/)
+})
+
 test('multistep forms (#722): each step legend takes focus as it shows; the review lists the values and Edit goes back; axe passes', async ({ page }) => {
   const demo = await stepsDemo(page, '/guide/multistep-forms')
   await demo.getByLabel('Name', { exact: true }).fill('Ada')
@@ -1579,6 +1595,16 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   await expect(page).toHaveURL(/#signup-account$/)
   const { violations } = await (await axe(page)).disableRules(['color-contrast']).analyze() // contrast: #122
   expect(violations).toEqual([])
+})
+
+test('multistep forms (#858): Enter in a field of the first step means Next: no later step is checked or sent', async ({ page }) => {
+  const demo = await stepsDemo(page, '/guide/multistep-forms')
+  await demo.getByLabel('Name', { exact: true }).fill('Ada')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByLabel('Email', { exact: true }).press('Enter')
+  await expect(demo.locator('#signup-account legend')).toBeFocused()
+  await expect(page).toHaveURL(/#signup-account$/)
+  await expect(demo.locator('#signup-account [aria-invalid="true"]')).toHaveCount(0) // not checked before it's seen
 })
 
 test('form validation: Next stays on a step with errors, shown on their fields and focused; then moves on, in the hash', async ({ page }) => {
@@ -3645,6 +3671,46 @@ test('#898: the site\'s Content-Security-Policy (report only) is sent, and pages
   await page.goto('/tour/1') // a client route's shell
   await expect(page.locator('h1')).toBeVisible()
   expect(violations).toEqual([])
+})
+
+test('context in rows and branches (#864): items an island adds inside a menu island read the menu\'s context', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/guide/context')
+  const demo = page.locator('cl-island[c="context-list-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  const items = demo.locator('.context-list-item')
+  await expect(items).toHaveText(['File: Open'])
+  await demo.locator('.context-list-add').click()
+  await demo.locator('.context-list-more').click()
+  await expect(items).toHaveText(['File: Open', 'File: Item 2', 'File: Settings'])
+  expect(errors).toEqual([])
+})
+
+test('cancellation (#868): a visitor who leaves during a page\'s guard stops its load() on the server', async ({ page }) => {
+  await page.goto('/reference/server')
+  // Run ids of this attempt's own: a retry (or --repeat-each) on the same server starts from no steps.
+  const id = (name: string) => `${name}-${test.info().retry}-${test.info().repeatEachIndex}-${Date.now()}`
+  const [stay, again, leave] = [id('stay'), id('again'), id('leave')]
+  const steps = async (run: string) => (await (await page.request.get(`/api/demo-report-run?run=${run}`)).json()) as string[]
+  // Stays: the guard, then load().
+  expect((await page.request.get(`/demos/slow-report?run=${stay}`)).ok()).toBe(true)
+  expect(await steps(stay)).toEqual(['guard', 'load'])
+  // A long run id is cut the same way when recorded, linked and looked up; a run reused keeps only its last steps.
+  const long = id('long').padEnd(50, 'x') // past the 40-character cut
+  await page.goto(`/demos/slow-report?run=${long}`)
+  await page.getByRole('link', { name: '/api/demo-report-run' }).click()
+  await expect(page.locator('body')).toContainText('["guard","load"]')
+  for (let i = 0; i < 6; i++) await page.request.get(`/demos/slow-report?run=${again}`)
+  expect((await steps(again)).length).toBe(10)
+  await page.goto('/reference/server')
+  // Leaves while the guard runs (opens the page, then stops loading it once the guard has started, within its second):
+  // the browser drops the connection, and the server never starts load().
+  await page.evaluate((run) => { location.href = `/demos/slow-report?run=${run}` }, leave)
+  await expect.poll(() => steps(leave), { timeout: 5000, intervals: [50] }).toEqual(['guard'])
+  await page.evaluate(() => window.stop())
+  await page.waitForTimeout(1500) // past the guard's second: load() would have run by now
+  expect(await steps(leave)).toEqual(['guard'])
 })
 
 test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the sidebar', async ({ page }) => {
