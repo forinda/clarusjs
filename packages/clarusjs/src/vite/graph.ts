@@ -19,8 +19,10 @@ export type Files = {
   pages(root: string): string[]
   /** A page's folder and config layouts (#456), for compile(); undefined for other files. */
   layouts(file: string, root: string): string[] | undefined
-  /** The automatic component names (#458), for compile(); undefined when off. */
+  /** The automatic component names (#458), for compile(); undefined when off. Worked out once (#887): */
   names(root: string): ComponentNames | undefined
+  /** …again after files are added or removed (a dev server's watcher, a `vite build --watch` rebuild). */
+  forget?(): void
   read(file: string, root: string): string
   /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. `onRead` hears of each file as it is read (a build's progress). */
   components(root: string, onRead?: (file: string) => void): string[]

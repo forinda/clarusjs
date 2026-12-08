@@ -14,6 +14,7 @@ import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
 import { componentNames } from './libraries.ts'
+import type { ComponentNames } from '../compiler/components.ts'
 import { findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
 export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
@@ -111,13 +112,19 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     cache.set(key, { code, route: context.route, out, deps })
     return out
   }
+  const names = new Map<string, ComponentNames | undefined>()
   const files: Files = {
     find: (dir) => findClarusFiles(dir, extensions).filter((f) => f.endsWith('.tscl') || f.includes(`${sep}src${sep}pages${sep}`)),
     pages: (root) => files.find(resolve(root, 'src/pages')).filter((f) => isPageFile(f.split(sep).join('/'))),
     layouts: (file, root) => layoutsFor(root, file, options.layouts ?? []),
-    // ponytail: the folders are listed on every compile (cheap next to compiling); cache per build if it shows up.
-    // The names are also written to .clarusjs/components.json, for the editor.
-    names: (root) => componentNames(root, options.components),
+    // Worked out once per root (#887: a docs build asked 1,428 times, ~13 s), again in dev once a file is added or
+    // removed (configureServer, and build-app.ts's watch rebuilds). The names are also written to .clarusjs/components.json, for the editor.
+    // ponytail: a library installed while the dev server runs needs a restart.
+    names: (root) => {
+      if (!names.has(root)) names.set(root, componentNames(root, options.components))
+      return names.get(root)
+    },
+    forget: () => names.clear(),
     components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),
     read: (file, appRoot) => {
       const code = readFileSync(file, 'utf8')
@@ -306,7 +313,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       }
       // The names, libraries' too, once now: a library that isn't installed fails here, and the editor gets
       // .clarusjs/components.json as soon as the dev server or a build starts.
-      componentNames(root, options.components)
+      files.names(root)
     },
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
@@ -448,6 +455,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     },
     // Pages through the server entry, redirects, layouts added or removed (dev-server.ts).
     configureServer(server) {
+      // A component added or removed can change the automatic names.
+      server.watcher.on('add', files.forget!)
+      server.watcher.on('unlink', files.forget!)
       return configureDev(server, files, options)
     },
   }
