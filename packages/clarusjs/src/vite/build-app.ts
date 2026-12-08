@@ -6,7 +6,7 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
-import { prerender, routeToFile } from './build.ts'
+import { prerender, routeToFile, writeFlatPages } from './build.ts'
 import { writeManifest } from './manifest.ts'
 import { writeNetlifyFunction } from './netlify.ts'
 import { writeVercelOutput } from './vercel.ts'
@@ -223,6 +223,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const sitemap = options.sitemap !== false ? `\nSitemap: ${new URL('sitemap.xml', new URL(builder.config.base, options.site.url.replace(/\/?$/, '/'))).href}\n` : ''
       writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
     }
+    // Before precompressing, so the copies get their .br/.gz too.
+    if (options.adapter === 'netlify' || options.adapter === 'cloudflare') writeFlatPages(out, routes)
     if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })

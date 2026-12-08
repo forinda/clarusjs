@@ -64,6 +64,20 @@ test('#32: adapter netlify writes a function that serves the server routes with 
   expect(unscoped(await res.text())).toContain('<p>netlify/1</p>')
 })
 
+test('#1026: adapter netlify writes each page as <path>.html too, so Netlify serves /path (the canonical URL) without a redirect', () => {
+  const out = resolve(root, 'dist/client')
+  for (const path of ['spacing', 'app', 'app/one', 'blog/hello']) {
+    expect(readFileSync(resolve(out, `${path}.html`), 'utf8'), path).toBe(readFileSync(resolve(out, path, 'index.html'), 'utf8'))
+  }
+  expect(existsSync(resolve(out, '.html'))).toBe(false) // / is index.html only
+  // Not a page: a client route's data, a fragment.
+  expect(existsSync(resolve(out, 'app/one/__data.json.html'))).toBe(false)
+  expect(existsSync(resolve(out, 'spacing/index.frag.html.html'))).toBe(false)
+  expect(existsSync(resolve(out, 'spacing/index.frag.html'))).toBe(true)
+  // Precompressed like the page it copies.
+  expect(existsSync(resolve(out, 'spacing.html.br'))).toBe(existsSync(resolve(out, 'spacing/index.html.br')))
+})
+
 test('#32: the adapter config is checked', async () => {
   const { default: clarusjs } = await import('../src/vite/plugin.ts')
   expect(() => clarusjs({ adapter: 'heroku' as 'netlify' })).toThrow(`clarusjs: adapter "heroku" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
