@@ -256,6 +256,8 @@ export function createHandler(
     fragments?: boolean
     /** URL of the fragment navigation script (with fragments on, every static and server page loads it). */
     navUrl?: string
+    /** The build's id (a hash of the client entries' URLs), written into pages and fragments with fragments on (#923). */
+    build?: string
     /** URL of the stylesheet with every component's <style>, linked from every page. */
     stylesUrl?: string
     /** Stylesheets each page imports (directly or through its components), by route as its file names it. */
@@ -323,6 +325,8 @@ export function createHandler(
   }
   const modes = options.modes ?? {}
   const loaderUrl = options.loaderUrl ?? '/cl-loader.js'
+  // A fragment from another deploy than the page's is refused by the navigator, which then loads the page (#923).
+  const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''
 
   function match(pathname: string): { route: Route; params: Params } | null {
     for (const route of routes) {
@@ -641,7 +645,7 @@ export function createHandler(
       }
       if (wantsFrag) {
         // The page's stylesheet links go right after its title, so fragment navigation can load any that are missing.
-        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route))
+        const fragment = toFragment(html).replace(/^(<title\b[^>]*>[\s\S]*?<\/title\s*>)/i, (t) => t + pageLinks(found.route) + buildMeta)
         return new Response(head ? null : fragment, { headers: { 'content-type': 'text/html; charset=utf-8' } })
       }
       const visible = maskComments(html)
@@ -650,7 +654,7 @@ export function createHandler(
       // navigation every page gets the navigation script instead, which brings the loader for islands that arrive.
       const nav = options.fragments === true
       const sheet = pageLinks(found.route)
-      const style = sheet + (hasIslands || nav ? '<style>cl-island{display:contents}</style>' : '') // islands never affect layout
+      const style = sheet + buildMeta + (hasIslands || nav ? '<style>cl-island{display:contents}</style>' : '') // islands never affect layout
       const script = nav
         ? `<script type="module" src="${options.navUrl ?? '/cl-nav.js'}"></script>`
         : hasIslands ? `<script type="module" src="${loaderUrl}"></script>` : ''

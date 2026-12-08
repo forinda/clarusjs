@@ -5,6 +5,7 @@ import type { EnvOption } from './env.ts'
 import type { HeadTag, SiteOptions } from '../server/head.ts'
 import type { ModeTable } from '../server/modes.ts'
 import type { HeaderRules } from './headers.ts'
+import type { CspOption } from './csp.ts'
 
 /**
  * The Vite plugin's options: when routes render, the deploy adapter, fragment navigation, link checks, head tags, the
@@ -71,6 +72,14 @@ export type ClarusOptions = {
    * @see https://clarusjs.com/guide/deploy#headers
    */
   headers?: HeaderRules | false
+  /**
+   * A Content-Security-Policy for the built site, added to `headers`' `/*` rule: `'self'` for everything, the pages'
+   * inline scripts and styles allowed by their hashes, `style=""` attributes allowed. `directives` replace a default's
+   * sources (`{ 'img-src': ["'self'", 'https://img.example'] }`); `reportOnly` reports violations without blocking.
+   * Hashes come from the built pages: a server route's own inline script needs its hash in `directives`.
+   * @see https://clarusjs.com/guide/deploy#content-security-policy
+   */
+  csp?: CspOption
   /**
    * The environment variables the site needs: `{ server: ['DATABASE_URL'], browser: ['VITE_API_URL'] }`. `vite build`
    * fails naming any that is missing (dev warns), and `.clarusjs/env.d.ts` types them as strings. Browser ones start

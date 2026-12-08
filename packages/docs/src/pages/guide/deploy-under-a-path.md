@@ -17,7 +17,7 @@ A site for the repository `my-lib`, published at `https://<you>.github.io/my-lib
 
 ```ts [vite.config.ts]
 import { defineConfig } from 'vite'
-import { clarusjs } from 'clarusjs/vite'
+import clarusjs from 'clarusjs/vite'
 
 export default defineConfig({
   base: '/my-lib/',
