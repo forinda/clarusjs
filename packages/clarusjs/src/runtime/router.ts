@@ -3,7 +3,7 @@
 // the island loader attach. Later navigations between client routes are intercepted with the Navigation API;
 // browsers without it simply load pages normally.
 import { parse } from './serialize.ts'
-import { latest, takeOver } from './navigate.ts'
+import { latest, newRoot, takeOver } from './navigate.ts'
 
 type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
@@ -68,6 +68,7 @@ export async function swapIn(html: string, title: (title: string) => string = (t
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
+  newRoot()
   document.title = title(doc.title) // before islands attach: the loader announces it
   document.body.replaceWith(doc.body)
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {

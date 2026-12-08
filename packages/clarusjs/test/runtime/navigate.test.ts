@@ -312,3 +312,35 @@ test('#1017 review: the page\'s own inline scroll-behavior comes back after a na
   expect(style.scrollBehavior).toBe('smooth')
   style.scrollBehavior = ''
 })
+
+test('#1017 review: a client route installing the next page\'s <html> keeps scrolling instant, then puts back that page\'s own scroll-behavior', async () => {
+  vi.resetModules()
+  const { onNavigate: take } = await import('../../src/runtime/navigate.ts')
+  const { swapIn } = await import('../../src/runtime/router.ts')
+  const { style } = document.documentElement
+  const page = (own: string) => `<html${own ? ` style="scroll-behavior: ${own}"` : ''}><head><title>T</title></head><body></body></html>`
+  const go = async (url: string, own: string) => {
+    const e = event(url)
+    take(e, () => async (_url, gate) => { if (await gate()) await swapIn(page(own)) })
+    await e.handler!()
+    return e
+  }
+  style.scrollBehavior = 'smooth'
+  // The next page has none: its root attributes replace these, and scrolling stays instant until the navigation ends.
+  await go('http://x/one', '')
+  expect(style.scrollBehavior).toBe('auto')
+  await new Promise((r) => setTimeout(r, 350))
+  expect(style.scrollBehavior).toBe('') // that page's own, not the one before's smooth
+  // The next page's own auto comes back, not the outgoing page's smooth.
+  style.scrollBehavior = 'smooth'
+  await go('http://x/two', 'auto')
+  await new Promise((r) => setTimeout(r, 350))
+  expect(style.scrollBehavior).toBe('auto')
+  // And its smooth.
+  style.scrollBehavior = ''
+  await go('http://x/three', 'smooth')
+  expect(style.scrollBehavior).toBe('auto')
+  await new Promise((r) => setTimeout(r, 350))
+  expect(style.scrollBehavior).toBe('smooth')
+  document.documentElement.removeAttribute('style')
+})
