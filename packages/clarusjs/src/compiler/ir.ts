@@ -28,6 +28,8 @@ export type IRNode =
   | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string; prop?: { name: string; custom?: true } }
   // [engine]="f": an element connected to a form from clarusjs/forms (marked data-cl-form="index").
   | { kind: 'connect'; expr: string; index: number }
+  // A value read once for the nodes inside (a <select [value]>'s, an <option>'s): `name` is a generated __cl_ name.
+  | { kind: 'let'; name: string; expr: string; nodes: IRNode[] }
   // [use]="behaviour" (#464): an element handed to a function in the browser (marked data-cl-u="index").
   | { kind: 'use'; expr: string; index: number }
   // @if / @else. block = -1 outside islands (plain server-side choice); inside an island, the block's marker index.
@@ -214,6 +216,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let useCount = 0
   const attributeOnly = new WeakSet<object>() // bindings the compiler adds that stay attributes in the browser
   let selectModel: string | undefined // inside a <select [value]> or [(value)]: its bound value, for its options' `selected`
+  let letCount = 0
+  // A value read once, by a generated name, for the element being lowered (its nodes go in a `let`). Reactive when what
+  // it reads is: the name counts as a row name, so what uses it is reactive too.
+  const bindOnce = (lets: { name: string; expr: string }[], prefix: string, expr: string) => {
+    const name = `__cl_${prefix}${letCount++}`
+    lets.push({ name, expr })
+    if (stateful && (referencesNames(expr, scriptScope) || referencesNames(expr, loopNames))) loopNames = new Set([...loopNames, name])
+    return name
+  }
   // Under an [engine] element: the object its fields bind (one per form, so a path can't silently miss).
   let engineScope: { root: string | null } | null = null
   const sameRoot = (path: string, at: number) => {
@@ -499,6 +510,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const lower = node.tag.toLowerCase()
     if (lower !== node.tag && CASE_CHECKED.has(lower)) fail(`write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
     const outerSelect = selectModel // restored after this element: a <select>'s binding reaches its options only
+    const outerLoop = loopNames // bindOnce() may add to it: restored after this element
+    const lets: { name: string; expr: string }[] = [] // this element's values read once: its nodes go in them
+    const parentOut = out
     // [(value)] / [(checked)] on a form element: the property, and an event writing it back (copy-on-write).
     const tag = node.tag
     const attrs = node.attrs.flatMap((a): Exclude<Attr, { kind: 'model' }>[] => {
@@ -575,15 +589,27 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value, or
     // without one its text, as the browser reads it (entities decoded, ASCII white space trimmed and collapsed):
     // written, or with {{ }} in it, rendered (each value as text renders it: null and undefined empty, else String()).
+    let children = node.children
     if (tag === 'option' && selectModel !== undefined) {
-      const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
+      // Each value is read once (#1017 review), for `selected` and for what the option renders: an interpolated
+      // value="…" joined as an attribute's parts are, a {{ }} in the text by itself.
+      const own = attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop' || x.kind === 'interp'))
       const kids = node.children
       const parts = kids.map((c) => (c.type === 'text' ? decodeText(c.value) : undefined))
       const plain = kids.every((c, i) => (c.type === 'text' && parts[i] !== undefined) || (c.type === 'expr' && !c.json))
-      const text = !plain ? undefined
-        : kids.every((c) => c.type === 'text') ? JSON.stringify(optionText(parts.join('')))
-          : `[${kids.map((c, i) => (c.type === 'text' ? JSON.stringify(parts[i]) : `(${(c as { expr: string }).expr})`)).join(', ')}].map((__cl_t) => (__cl_t == null ? '' : String(__cl_t))).join('').replace(/^[ \\t\\n\\f\\r]+|[ \\t\\n\\f\\r]+$/g, '').replace(/[ \\t\\n\\f\\r]+/g, ' ')`
-      const mine = own ? (own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`) : text
+      let mine: string | undefined
+      if (own?.kind === 'static') mine = JSON.stringify(own.value === true ? '' : own.value)
+      else if (own?.kind === 'prop' || own?.kind === 'interp') {
+        const joined = own.kind === 'prop' ? own.expr : `[${own.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        for (const e of own.kind === 'prop' ? [own] : own.parts.filter((p) => typeof p !== 'string')) checkExpr(e.expr, file, source, e.start)
+        mine = bindOnce(lets, 'opt', joined)
+        attrs[attrs.indexOf(own)] = own.kind === 'prop' ? { ...own, expr: mine } : { ...own, parts: [{ expr: mine, start: own.start }] }
+      } else if (plain && kids.every((c) => c.type === 'text')) mine = JSON.stringify(optionText(parts.join('')))
+      else if (plain) {
+        const names = kids.map((c) => (c.type === 'expr' ? (checkExpr(c.expr, file, source, c.start), bindOnce(lets, 'opt', c.expr)) : undefined))
+        children = kids.map((c, i) => (c.type === 'expr' ? { ...c, expr: names[i]! } : c))
+        mine = `[${kids.map((c, i) => (c.type === 'text' ? JSON.stringify(parts[i]) : names[i])).join(', ')}].map((__cl_t) => (__cl_t == null ? '' : String(__cl_t))).join('').replace(/^[ \\t\\n\\f\\r]+|[ \\t\\n\\f\\r]+$/g, '').replace(/[ \\t\\n\\f\\r]+/g, ' ')`
+      }
       // An attribute, not the property: the select's own value already picks the option in the browser.
       if (mine !== undefined) {
         const selected = { kind: 'prop' as const, name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own?.start ?? node.start }
@@ -591,6 +617,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         attrs.push(selected)
       }
     }
+    if (lets.length) out = []
     // Spread (#405): one per element, never where it could set what loads; and the forms that look like a binding.
     for (const a of node.attrs) {
       if (a.name.startsWith('{')) fail(`${a.name} isn't a binding: spread with [...]="${a.name.replace(/^\{\.*|\}$/g, '')}"`, a.start)
@@ -701,14 +728,30 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (iconBody !== undefined) emitStatic(iconBody)
     const outer = engineScope
     if (engine) engineScope = { root: null }
-    selectModel = tag === 'select' ? selectValue : tag === 'optgroup' || tag === 'option' ? selectModel : undefined
+    // A select's value is read once, where the select is (#1017 review): inside, a @for item may have its name.
+    const selectLets: { name: string; expr: string }[] = []
+    selectModel = tag === 'select' ? (selectValue === undefined ? undefined : bindOnce(selectLets, 'sel', selectValue)) : tag === 'optgroup' || tag === 'option' ? selectModel : undefined
+    const beforeContent = out
+    if (selectLets.length) out = []
     const keeps = KEEP_WHITESPACE.has(node.tag)
     if (keeps) keep++
-    node.children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))
+    children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))
     if (keeps) keep--
     engineScope = outer
     selectModel = outerSelect
+    loopNames = outerLoop
+    const wrap = (inner: IRNode[], over: { name: string; expr: string }[]) => over.reduceRight((nodes, l): IRNode[] => [{ kind: 'let', name: l.name, expr: l.expr, nodes }], inner)
+    if (selectLets.length) {
+      const inner = out
+      out = beforeContent
+      out.push(...wrap(inner, selectLets))
+    }
     if (!VOID.has(node.tag)) emitStatic(`</${node.tag}>`)
+    if (lets.length) {
+      const inner = out
+      out = parentOut
+      out.push(...wrap(inner, lets))
+    }
   }
 
   parsed.nodes.forEach((n) => visit(n))

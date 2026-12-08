@@ -11,3 +11,5 @@ An `action()` call whose function cancels it at once (disposing its island) reje
 A keyed `resource()` whose `initial` is a different `Map`, `Set` or `BigInt`-holding value than the cached answer now replaces it; before, two Maps compared equal.
 
 Calls to an `action()` running at the same time are joined only when their inputs are the same data: `NaN` and `null`, a `Date` and its string, or two Maps with different entries no longer share one request (each got the first call's answer), and equal BigInt inputs now join.
+
+A bound `<select [value]>` or `[(value)]` reads its value once, where the select is: an option inside a `@for` whose item has the same name is compared with the select's value, not with itself. An option's `{{ }}` text (and a bound or interpolated `value`) is evaluated once, for its `selected` and for what it renders, and an option with an interpolated `value="{{ … }}"` is matched by that value instead of its text.

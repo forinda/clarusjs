@@ -246,6 +246,50 @@ test('#831 review: rendered option text converts each value as the text renderer
   expect(render({ v: 'a', n: null })).toMatch(/<option>Symbol\(x\)<\/option><option selected>a<\/option>/)
 })
 
+test('#1017 review: an option\'s {{ }} text is evaluated once, for its `selected` and for the text it renders', async () => {
+  const src = `<script lang="ts">
+  const { v, next } = defProps<{ v: string; next: () => string }>()
+</script>
+<select [value]="v"><option>Other</option><option>{{ next() }}</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-once')).render as (p: object) => string
+  let n = 0
+  expect(render({ v: '1', next: () => String(++n) })).toContain('<option selected>1</option>')
+  expect(n).toBe(1)
+})
+
+test('#1017 review: an option with an interpolated value attribute is matched by that value, not its text', async () => {
+  const src = `<script lang="ts">
+  const { v, b } = defProps<{ v: string; b: string }>()
+</script>
+<select [value]="v"><option>Other</option><option value="x-{{ b }}">Label</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-interp')).render as (p: object) => string
+  expect(render({ v: 'Label', b: 'b' })).not.toContain('selected')
+  expect(render({ v: 'x-b', b: 'b' })).toContain('<option value="x-b" selected>Label</option>')
+})
+
+test('#1017 review: the select\'s value is read where the select is, not inside a @for row whose item has its name', async () => {
+  const src = `<script lang="ts">
+  const { v } = defProps<{ v: string }>()
+</script>
+<select [value]="v">@for (v of ['a', 'b']; track v) {<option [value]="v">{{ v }}</option>}</select>`
+  const html = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-shadow')).render({ v: 'b' }) as string
+  expect(html).toContain('<option value="a">a</option><option value="b" selected>b</option>')
+  for (const binding of ['[value]', '[(value)]']) {
+    const { $, html } = await mount(`<script>
+  let v = state('b')
+  let list = state(['a', 'b'])
+</script>
+<div><select ${binding}="v">@for (v of list; track v) {<option [value]="v">{{ v }}</option>}</select><button (click)="list = [...list, 'c']; v = 'c'">c</button></div>`)
+    expect(html).toMatch(/<option value="a"[^>]*>(?:(?!<\/option>).)*<\/option>/)
+    expect(html.match(/ selected/g)).toHaveLength(1)
+    expect(html).toMatch(/<option value="b"[^>]* selected/)
+    expect($<HTMLSelectElement>('select').value).toBe('b')
+    $('button').dispatchEvent(new Event('click', { bubbles: true }))
+    expect($<HTMLSelectElement>('select').value).toBe('c')
+    expect([...$<HTMLSelectElement>('select').options].filter((o) => o.hasAttribute('selected')).map((o) => o.value)).toEqual(['c'])
+  }
+})
+
 const SVG = 'http://www.w3.org/2000/svg'
 
 test('#831: @if and @for inside <svg> in an island create SVG elements; <foreignObject> content stays HTML', async () => {
