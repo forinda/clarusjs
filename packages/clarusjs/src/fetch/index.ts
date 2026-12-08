@@ -356,7 +356,8 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   const result = state<R | undefined>(undefined)
   // The calls in flight, by their input's hash: an equal input joins one; another input runs alongside it.
   const calls = new Map<unknown, { p?: Promise<R>; c: AbortController }>()
-  const abort = () => { for (const { c } of calls.values()) c.abort(); calls.clear(); pending.set(false) }
+  // The calls in flight now: one an abort listener starts runs (and keeps pending), not cancelled in turn forever.
+  const abort = () => { const all = [...calls.values()]; calls.clear(); for (const { c } of all) c.abort(); pending.set(calls.size > 0) }
   if (browser) onDispose(abort)
   const runAsync = (input: I): Promise<R> => {
     if (!browser) return Promise.resolve(undefined as R)
