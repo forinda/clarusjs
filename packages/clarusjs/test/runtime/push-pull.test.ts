@@ -92,3 +92,13 @@ test("an effect's writes run right after it, before the rest of the queue (an @i
   s.set(1)
   expect(order).toEqual(['A', 'C', 'B'])
 })
+
+test('a derived that throws while pulled leaves what reads it able to run again once the input is fixed', () => {
+  const raw = state('1')
+  const d = derived(() => JSON.parse(raw.get()) as number)
+  const seen: number[] = []
+  effect(() => { seen.push(d.get()) })
+  expect(() => raw.set('{')).toThrow()
+  raw.set('2')
+  expect(seen).toEqual([1, 2])
+})

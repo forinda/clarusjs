@@ -125,10 +125,8 @@ const mark = (n: Node, f: number) => {
 
 // Bring n up to date: a check pulls its sources in the order it read them, and stops at the first that changed.
 const up = (n: Node) => {
-  if (n.f == 1) {
-    for (const d of n.d) if ((d.r && up(d), n.f > 1)) break
-    if (n.f == 1) n.f = 0
-  }
+  // A source that throws while pulled still leaves n clean (not stuck at check), so the next write marks it again.
+  if (n.f == 1) try { for (const d of n.d) if ((d.r && up(d), n.f > 1)) break } finally { if (n.f == 1) n.f = 0 }
   if (n.f == 2) { n.f = 0; n.r!() }
 }
 
@@ -148,7 +146,8 @@ const track = <T>(n: Node, fn: () => T): T => {
 // Stop n: it leaves what it read, and nothing marks it again.
 const drop = (n: Node) => { n.f = 3; for (const x of n.d) x.s!.delete(n) }
 
-const read = (n: Node) => { if (current) { n.s!.add(current); current.d.add(n) } }
+// A stopped effect (one that stopped itself mid-run) subscribes to nothing more: it would never run to leave again.
+const read = (n: Node) => { if (current && current.f < 3) { n.s!.add(current); current.d.add(n) } }
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
