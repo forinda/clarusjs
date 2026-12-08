@@ -43,7 +43,12 @@ export const ELEMENT_ATTRS: Record<string, Record<string, string>> = {
 
 /** The attributes `@extends tag` passes through: the element's and the global ones. */
 export function extendedAttrs(tag: string): Record<string, string> {
-  return { ...GLOBAL, ...ELEMENT_ATTRS[tag] }
+  return { ...GLOBAL, ...knownElement(tag) }
+}
+
+/** `ELEMENT_ATTRS[tag]` by own key only: `constructor` or `toString` is not an element clarusjs knows. */
+export function knownElement(tag: string): Record<string, string> | undefined {
+  return Object.hasOwn(ELEMENT_ATTRS, tag) ? ELEMENT_ATTRS[tag] : undefined
 }
 
 // #831: DOM properties a binding sets in the browser, by tag: their attribute doesn't control them once the page has
@@ -56,7 +61,8 @@ const PROPERTIES: Record<string, string[]> = { input: ['indeterminate'], option:
  * value goes through the URL check), data-*, aria-*, class, style, value or checked (their own handling).
  */
 export function propertyOf(tag: string, name: string): { name: string; only?: true; custom?: true } | undefined {
-  const known = PROPERTIES[tag.toLowerCase()]?.find((p) => p.toLowerCase() === name.toLowerCase())
+  const lower = tag.toLowerCase()
+  const known = (Object.hasOwn(PROPERTIES, lower) ? PROPERTIES[lower] : undefined)?.find((p) => p.toLowerCase() === name.toLowerCase())
   if (known) return { name: known, ...(known === 'indeterminate' || known === 'srcObject' ? { only: true as const } : {}) }
   if (tag.includes('-') && !isUrlAttr(name) && !/^(data-|aria-|(value|checked|class|style)$)/i.test(name)) return { name, custom: true }
   return undefined

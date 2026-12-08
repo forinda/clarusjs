@@ -261,3 +261,14 @@ test('#831: a property only the browser has, outside an island, is a warning', (
   const { warnings } = compile('<input type="checkbox" [indeterminate]="true">', { file: 'x.tscl', target: 'server' })
   expect(warnings.map((w) => w.message).join('\n')).toMatch(/indeterminate.*island/)
 })
+
+test('#831: a tag named like an Object.prototype key (constructor, toString) binds an attribute, not a property', async () => {
+  const { generateTs } = await import('../../src/check/generate.ts')
+  for (const tag of ['constructor', 'toString']) {
+    const src = `<${tag} [title]="'x'"></${tag}>`
+    const { code } = compile(src, { file: 'x.tscl', target: 'server' })
+    expect((await importCode(code)).render({})).toContain('title="x"')
+    expect(() => generateTs(src, 'x.tscl')).not.toThrow()
+  }
+  expect(() => compile('@extends constructor\n<button></button>', { file: 'x.tscl', target: 'server' })).toThrow(/@extends constructor/)
+})
