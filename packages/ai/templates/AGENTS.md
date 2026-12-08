@@ -79,9 +79,11 @@ the template with `{{ }}`. It's server only: not in island scripts, not in an is
 
 ### Islands and state
 
-- A component is an island (it ships JavaScript and runs in the browser) when it has state or browser work: `state()`,
-  an event handler, a two-way binding, `defModel()`, `[use]`. A script that only declares (`defProps()`, imports,
-  types) ships nothing. Keep state to the components that need it.
+- A component is an island (it ships JavaScript and runs in the browser) when its `<script>` runs code: `state()`, or
+  any statement besides imports, types, `defProps()` and `defContext()` (even `const x = 42`). Browser work in the
+  template makes one too (an event handler, a two-way binding, `[use]`), and needs a `<script>`: an empty one, or one
+  with only imports, is enough; without one it's a compile error. `defModel()` always makes an island. A script that
+  only declares, with no browser work, ships nothing. Keep state to the components that need it.
 - `let x = state(value)` is reactive state; read and write it as a plain variable (`x++`, `x = [...x, y]`).
   `derived(() => …)` computes from it. `shared(store)` gives a local name to a store's state.
 - Update objects and arrays by assigning new ones: `items = [...items, item]`, `form = { ...form, name }`.
