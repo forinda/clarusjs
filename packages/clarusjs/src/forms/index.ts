@@ -382,7 +382,8 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     shown(path) { version.get(); return shown(path) },
     get valid() { version.get(); return !Object.keys(errorsNow).length },
     get pending() { return pending.get() || checking.get() },
-    setErrors(errors) { server = { ...errors }; for (const path of Object.keys(errors)) forced.add(path); refresh() },
+    // New errors replace a step check's failure too: a later retry() must not delete what they say at ''.
+    setErrors(errors) { server = { ...errors }; stepFailed = false; for (const path of Object.keys(errors)) forced.add(path); refresh() },
     focus(path) {
       const group = fields().filter((f) => f.path === path).map((f) => f.el)
       const el = group.find((x) => x.checked) ?? group[0]

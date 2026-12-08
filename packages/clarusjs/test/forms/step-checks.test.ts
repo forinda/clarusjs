@@ -145,3 +145,15 @@ test('a step check that failed on submit is retried by the next submit, once the
   expect(send).toHaveBeenCalledTimes(1)
   expect(f.errors).toEqual([])
 })
+
+test('a form-level error set after a step check failed is kept: the retry clears only the failure', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  let down = true
+  const { f, type } = mount({ steps: { account: async () => { if (down) throw new Error('offline') } } })
+  type('username', 'ada')
+  expect(await f.next()).toBe(false)
+  f.setErrors({ '': 'Your session expired. Sign in again.' }) // replaces the failure
+  down = false
+  expect(await f.next()).toBe(true)
+  expect(f.errors.map((e) => e.message)).toEqual(['Your session expired. Sign in again.'])
+})
