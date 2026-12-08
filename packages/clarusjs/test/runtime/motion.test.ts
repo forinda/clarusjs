@@ -114,11 +114,12 @@ test('A, B, then A again while the first A is still leaving: the island finds th
   animate(first)
   toggle(island) // A leaves, B enters
   await settle()
-  toggle(island) // B leaves, a new A enters while the first one is still there
+  toggle(island) // B leaves, a new A enters: the first one, still leaving, goes at once (#909: no stacked copies)
   await settle()
   const copies = [...island.querySelectorAll('p.a')]
-  expect(copies).toHaveLength(2)
-  const fresh = copies.find((p) => p !== first)!
+  expect(copies).toHaveLength(1)
+  expect(first.isConnected).toBe(false)
+  const fresh = copies[0]!
   expect(blocks(island)).toHaveLength(1)
   expect(marked(island, `[data-cl-e="${index}"]`)).toBe(fresh)
   // Wired once: a click on the new A counts once.
