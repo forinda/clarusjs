@@ -1,7 +1,8 @@
 // What the browser must never get: server-only modules in the client build, and secrets in the built site.
-import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { escape } from '../runtime/html.ts'
+import { real } from './shared.ts'
 
 /**
  * clarusjs/server or /node, src/server/** and src/server.ts, *.server.ts, guards (+guard.ts) and loaders (*.load.ts).
@@ -18,7 +19,6 @@ export function serverOnly(id: string, root: string): string | undefined {
   return undefined
 }
 
-const real = (path: string) => { try { return realpathSync.native(path) } catch { return path } }
 
 export const serverOnlyMessage = (name: string, importer?: string) =>
   `clarusjs: ${name} is server-only, but browser code imports it${importer ? ` (${importer})` : ''}: use it in load(), an endpoint or <script server>`
