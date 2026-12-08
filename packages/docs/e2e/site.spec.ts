@@ -1518,7 +1518,7 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/docs-sites/markdown-pages')
   await page.getByRole('button', { name: 'Open menu' }).click()
-  const list = page.getByRole('navigation', { name: 'Pages' })
+  const list = page.getByRole('dialog', { name: 'Menu' }) // the open phone drawer is a modal dialog (#916 review)
   await expect(list).toBeVisible()
   expect(await list.evaluate((el) => getComputedStyle(el).position)).toBe('fixed') // a drawer over the page
   await page.getByRole('button', { name: 'Close the menu' }).click()
@@ -3970,5 +3970,5 @@ test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the 
   for (const href of await page.locator('ol.zen a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
     expect((await page.request.get(href)).ok(), href).toBe(true)
   }
-  await expect(page.locator('nav a[href="/guide/zen"]').first()).toBeAttached()
+  await expect(page.locator('#sidebar a[href="/guide/zen"]').first()).toBeAttached()
 })
