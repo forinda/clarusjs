@@ -14,7 +14,7 @@ import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
 import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
-import { checkHeaders, writeHeaders } from './headers.ts'
+import { checkHeaders, headersFor, readHeaders, writeHeaders } from './headers.ts'
 import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
@@ -70,9 +70,15 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // A page's own sitemap markers (opt-out, lastmod): read, then removed from every built page (error pages and
     // client routes too, before 404.html and 500.html are copied), whether a sitemap is written or not.
     const markers = new Map<string, { out: boolean; lastmod?: number }>()
+    const fontPreloads = new Set<string>() // same-origin paths of <link rel="preload" as="font">, checked once headers are written
     for (const page of pageRoutes) {
       const file = resolve(out, routeToFile(page))
       let html = readFileSync(file, 'utf8')
+      for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
+        if (!/(^|\s)preload(\s|$)/i.test(metaAttr(tag, 'rel') ?? '') || metaAttr(tag, 'as')?.toLowerCase() !== 'font' || !metaAttr(tag, 'href')) continue
+        const url = new URL(metaAttr(tag, 'href')!.replace(/&amp;/g, '&'), `http://x${page}`)
+        if (url.origin === 'http://x') fontPreloads.add(url.pathname)
+      }
       const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
       const optOut = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap' && metaAttr(tag, 'content') === 'false')
       const dated = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap:lastmod')
@@ -111,6 +117,18 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
         headers['/*'] = { ...headers['/*'], [name]: value }
       }
       writeHeaders(out, headers, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+    }
+    // A preloaded font from public/ keeps its name, so it isn't cached for long: every page load revalidates it (#1023).
+    const prefix = basePath(builder.config.base).replace(/\/$/, '')
+    const pub = new Set(publicFiles(builder.config.publicDir))
+    const rules = readHeaders(out)
+    for (const path of fontPreloads) {
+      let file = path
+      try { file = decodeURI(path) } catch {}
+      if (!file.startsWith(`${prefix}/`) || !pub.has(file.slice(prefix.length)) || headersFor(rules, path).has('cache-control')) continue
+      builder.config.logger.warn(`clarusjs: the font preload ${path} is a public/ file, which keeps its name, so browsers revalidate it on every page load. `
+        + `Import it from CSS under src/ (url() gets it hashed and cached for a year), or cache it with a headers rule `
+        + `('${path.slice(prefix.length)}': { 'Cache-Control': 'public, max-age=31536000, immutable' }) and rename the file whenever it changes`)
     }
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.
