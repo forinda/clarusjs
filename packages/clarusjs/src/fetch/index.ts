@@ -453,7 +453,7 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
  */
 export function invalidate(prefix: unknown[] = []): void {
   if (!browser) return
-  const parts = prefix.map(hash)
+  const parts = prefix.map((p) => hash(p))
   group(() => {
     for (const e of cache.values()) {
       if (!parts.every((p, i) => i < e.key.length && hash(e.key[i]) === p)) continue
