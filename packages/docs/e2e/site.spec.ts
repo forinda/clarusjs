@@ -1688,6 +1688,25 @@ test('multistep forms: a step check asks the (pretend) server on Next; its error
   await expect(demo.locator('#apply-addresses legend').first()).toBeFocused()
 })
 
+test('multistep forms: the application demo\'s schema (one, in the component that calls form()) puts its messages inside the step components', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('cl-island[c="apply-form"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await demo.getByLabel('Full name').fill('Ada Lovelace')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  const row = demo.locator('#apply-addresses fieldset.address').first()
+  await row.getByLabel('Street').fill('12 St James Square')
+  await row.getByLabel('City').fill('London')
+  await row.getByLabel('Postcode').fill('!!') // the field's own check (required) passes; the schema's doesn't
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(row).toContainText('Use 3 to 10 letters, digits or spaces.') // addresses.0.postcode, in the component
+  await expect(row.getByLabel('Postcode')).toBeFocused()
+  await row.getByLabel('Postcode').fill('SW1Y 4LB')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('#apply-review legend')).toBeFocused()
+})
+
 test('multistep forms: steps as islands of their own, one form through a store; each step marks itself and connects with [engine]', async ({ page }) => {
   await page.goto('/guide/multistep-forms')
   const demo = page.locator('form.booking-form')

@@ -78,31 +78,6 @@ Without JavaScript, nothing sets `data-cl-steps`, and the form is one long form 
 </ol>
 ```
 
-## Checking a step on the server
-
-Some checks need your server: is this username taken, has this email applied already? Give the form a check for that step, by its id. It runs when Next leaves the step, once the step's own fields are valid, so an empty field never reaches the server. Submit runs it once more, because a value can change after its step was left. It never runs as the visitor types.
-
-```ts
-const f = form(signup, {
-  steps: {
-    account: async (values, { signal }) => {
-      const r = await fetch(`/api/username?u=${encodeURIComponent(values.username)}`, { signal })
-      return (await r.json()).taken ? { username: 'That username is taken.' } : undefined
-    },
-  },
-  submit: (values) => send(values),
-})
-```
-
-- **What it returns:** errors by path, or nothing when the step is fine. They land like the server's: on their fields, focused, in the summary, and gone once that field changes.
-- **While it runs**, `f.pending` is true: `{{ f.pending ? 'Checking…' : 'Next' }}` on the button.
-- **A newer move wins:** going back or to another step aborts it through `signal` (pass it to `fetch`), and a late answer is ignored.
-- **When it fails** (the network, an error thrown), the visitor stays on the step with a form-level error, "This step couldn't be checked. Try again.", or your `messages.step`. The next Next tries again.
-
-The application demo above checks step 1 this way: enter `taken@example.com` as the email and press Next.
-
-To check as the visitor types instead, put the rule in the [schema](/guide/form-validation#where-errors-come-from), which may be async.
-
 ## A review step
 
 The last step can show what was entered before it's sent, each part with a way back to its step. The values are the form's state, so the review reads them directly:
@@ -149,8 +124,9 @@ A long form reads better as a component per step. Write `id` and `data-cl-step` 
 {{-- apply-form.tscl --}}
 <script lang="ts">
   import { form } from 'clarusjs/forms'
-  let application = state({ applicant: { name: '', email: '' }, addresses: [{ id: 1, street: '', city: '', postcode: '', main: true }] })
-  const f = form(application, { submit: (values) => send(values) })
+  import { applicationSchema, emptyApplication } from '~/application.ts'
+  let application = state(emptyApplication())
+  const f = form(application, { schema: applicationSchema, submit: (values) => send(values) })
 </script>
 
 <form [engine]="f">
@@ -215,6 +191,58 @@ A step can hold a list. The addresses step keeps one to five addresses, and exac
 Try it: add addresses up to five, remove them down to one, make the second one the default, then remove it.
 
 A parent's `<style scoped>` doesn't reach inside its child components ([Styles](/guide/styles)). Steps that share a look import one stylesheet: `@import '../styles/steps-demo.css'`.
+
+## Where the schema lives
+
+`form()` takes the values and the schema, so the schema lives where `form()` is called, and nowhere else:
+
+- **Steps as components, one island:** the parent that calls `form()` (`apply-form.tscl` above).
+- **Steps in separate islands:** the store that calls `form()` (below).
+- **A step component:** never. It binds its part with `[(value)]` and knows nothing of the rules.
+
+Keep the schema in a plain module beside the type it checks (`src/application.ts` here), so the endpoint the form posts to imports the same rules: a post that skips the browser meets them too.
+
+```ts
+// src/application.ts: the type, its rules, and step 1's server check
+export const applicationSchema = z.object({
+  applicant: z.object({ name: z.string().min(2), email: z.email() }),
+  addresses: z.array(address).min(1).max(5)
+    .refine((list) => list.filter((a) => a.main).length === 1, 'Pick one default address.'),
+})
+export type Application = z.infer<typeof applicationSchema>
+```
+
+- **One schema for the whole object.** Its issue paths are the fields' paths (`applicant.email`, `addresses.1.postcode`), so each message lands on its field inside the step component that shows it.
+- **Later steps wait.** `next()` stops only on the current step's issues; a later step's show once the visitor gets there, or on submit.
+- **Rules no field holds** (an issue on `addresses` itself) have no field to show on: render them from `f.errors`, where their `id` is empty. The demo shows them under the buttons.
+- **Field attributes stay.** `required` and `type="email"` work before JavaScript and give the browser's own messages; the schema adds what they can't say (a postcode's form, how many addresses).
+
+The demo's schema is written by hand, so the docs site needs no schema library; with Zod it is the few lines above. Try `!!` as a postcode: the field is filled, so `required` passes, and the schema's message shows.
+
+## Checking a step on the server
+
+Some checks need your server: is this username taken, has this email applied already? Give the form a check for that step, by its id. It runs when Next leaves the step, once the step's own fields are valid, so an empty field never reaches the server. Submit runs it once more, because a value can change after its step was left. It never runs as the visitor types.
+
+```ts
+const f = form(signup, {
+  steps: {
+    account: async (values, { signal }) => {
+      const r = await fetch(`/api/username?u=${encodeURIComponent(values.username)}`, { signal })
+      return (await r.json()).taken ? { username: 'That username is taken.' } : undefined
+    },
+  },
+  submit: (values) => send(values),
+})
+```
+
+- **What it returns:** errors by path, or nothing when the step is fine. They land like the server's: on their fields, focused, in the summary, and gone once that field changes.
+- **While it runs**, `f.pending` is true: `{{ f.pending ? 'Checking…' : 'Next' }}` on the button.
+- **A newer move wins:** going back or to another step aborts it through `signal` (pass it to `fetch`), and a late answer is ignored.
+- **When it fails** (the network, an error thrown), the visitor stays on the step with a form-level error, "This step couldn't be checked. Try again.", or your `messages.step`. The next Next tries again.
+
+The application demo checks step 1 this way: enter `taken@example.com` as the email and press Next.
+
+To check as the visitor types instead, put the rule in the [schema](/guide/form-validation#where-errors-come-from), which may be async.
 
 ## Steps in separate islands
 

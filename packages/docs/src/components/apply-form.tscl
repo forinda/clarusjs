@@ -5,10 +5,11 @@
 @import applyAddresses from './apply-addresses.tscl'
 <script lang="ts">
   import { form } from 'clarusjs/forms'
-  import { checkApplicant, emptyApplication } from '~/application.ts'
+  import { applicationSchema, checkApplicant, emptyApplication } from '~/application.ts'
   let application = state(emptyApplication())
   let sent = state('')
   const f = form(application, {
+    schema: applicationSchema, // the values' rules, as the visitor types: messages land inside the step components
     // Step 1, on Next: has this email applied already? (a request to your server)
     steps: { 'apply-applicant': checkApplicant },
     async submit(values) {
@@ -41,6 +42,10 @@
       <button type="button" class="primary" [aria-busy]="f.pending" (click)="f.next()">{{ f.pending ? 'Checking…' : 'Next' }}</button>
     }
   </div>
+  {{-- Errors no field holds: the list's own (Pick one default address.), or a step check that failed. --}}
+  @for (e of f.errors.filter((x) => !x.id); track e.path) {
+    <p class="steps-error" role="alert">{{ e.message }}</p>
+  }
   @if (sent) {
     <p role="status">{{ sent }}</p>
   }
