@@ -14,7 +14,9 @@ description: "A layout is a component that renders the whole document around a p
 ```tscl
 {{-- src/layouts/site.tscl --}}
 @import '~/styles.css'
-@input title: string = 'My site'
+<script lang="ts">
+  const { title = 'My site' } = defProps<{ title?: string }>()
+</script>
 
 <!doctype html>
 <html lang="en">
@@ -60,9 +62,13 @@ A layout takes inputs like any component: the title, a description, the current 
 
 ```tscl
 {{-- src/layouts/site.tscl --}}
-@input title: string = 'My site'
-@input description: string = ''
-@input path: string = '/'
+<script lang="ts">
+  const { title = 'My site', description = '', path = '/' } = defProps<{
+    title?: string
+    description?: string
+    path?: string
+  }>()
+</script>
 
 <head>
   <title>{{ title }}</title>
@@ -123,7 +129,9 @@ A section's layout can wrap the site's: it adds what the section shares (a sideb
 ```tscl
 {{-- src/layouts/docs.tscl --}}
 @import site from './site.tscl'
-@input title: string
+<script lang="ts">
+  const { title } = defProps<{ title: string }>()
+</script>
 
 <site [title]="title + ' · Docs'">
   <div class="docs">
@@ -151,7 +159,9 @@ src/pages/
 
 ```tscl
 {{-- src/pages/admin/+layout.tscl --}}
-@input path: string = ''
+<script lang="ts">
+  const { path = '' } = defProps<{ path?: string }>()
+</script>
 <div class="admin">
   <aside>
     <slot name="aside">

@@ -96,9 +96,9 @@ Without errors it calls your `submit(values)`. Server errors it returns, `{ erro
 To edit a record, start the form from it. From a page's `.load.ts`, pass the island only the fields the form edits (`{ name: user.name, email: user.email }`, not the whole row): an island's inputs are written into the page, where anyone can read them, so a row's other fields (a password hash, a role) would go with it. Start the state from a copy (inputs are read-only):
 
 ```tscl
-@input user: { name: string; email: string }
-<script>
+<script lang="ts">
   import { form } from 'clarusjs/forms'
+  const { user } = defProps<{ user: { name: string; email: string } }>()
   let edit = state({ ...user })
   const f = form(edit)
 </script>

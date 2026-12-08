@@ -103,7 +103,7 @@ async function childrenHtml(children: Children): Promise<string> {
  *   const picked = await getWidgets() // [{ view: 'components/chart', props: {…} }, …]
  *   return { widgets: await h('div', { class: 'grid' }, picked.map((w) => h(w.view, w.props))) }
  * }
- * // src/pages/index.tscl: @input widgets: any … <main>{{ widgets }}</main>
+ * // src/pages/index.tscl: const { widgets } = defProps<{ widgets: any }>() … <main>{{ widgets }}</main>
  * ```
  * @see https://clarusjs.com/reference/server#h
  */

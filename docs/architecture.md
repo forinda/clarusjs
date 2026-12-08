@@ -154,9 +154,8 @@ Source:
 
 ```kick
 {{-- components/counter.tscl --}}
-@input start: number = 0
-
-<script>
+<script lang="ts">
+  const { start = 0 } = defProps<{ start?: number }>()
   let count = state(start)
   const double = derived(() => count * 2)
   function add() { count++ }
@@ -225,8 +224,9 @@ server output is `export async function render(…)`, which returns a `Promise<s
 
 ### 4.5 Context: from a component to its content (#465)
 
-A component's script calls `provide('tabs', { id, value })`; a component rendered inside it, in its template or
-in content passed to it at any depth, declares `@context tabs: { id: string; value: string }` and reads it.
+A component's script calls `provide(tabsKey, { id, value })`; a component rendered inside it, in its template or
+in content passed to it at any depth, reads it with `const tabs = defContext(tabsKey)` (or, by a string key and
+without a script, `@context tabs: { id: string; value: string }`).
 
 - **Passed, not ambient.** Every render gets its context as the render option `cx`, and passes its own to each
   component it calls. Nothing is global, so it works the same in async renders, in the browser and on any runtime.

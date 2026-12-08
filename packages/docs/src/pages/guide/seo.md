@@ -105,8 +105,10 @@ See [Markdown](/docs-sites/head-and-seo) for the rest of the frontmatter.
 Structured data tells search engines what a page is: an article with its author and date, a product with its price, the trail of pages above it. Write it as JSON-LD with `clarusjs/seo`, whose typed builders fill in schema.org's `@context` and `@type` for you:
 
 ```tscl [src/pages/blog/[slug].tscl]
-@import { article, breadcrumbs } from 'clarusjs/seo'
-@input post: { title: string; date: string; author: string; url: string }
+<script lang="ts">
+  import { article, breadcrumbs } from 'clarusjs/seo'
+  const { post } = defProps<{ post: { title: string; date: string; author: string; url: string } }>()
+</script>
 
 <script type="application/ld+json">{{ article({ headline: post.title, datePublished: post.date, author: post.author, url: post.url }) }}</script>
 <script type="application/ld+json">{{ breadcrumbs([{ name: 'Blog', url: 'https://acme.example/blog' }, { name: post.title, url: post.url }]) }}</script>

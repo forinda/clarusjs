@@ -11,7 +11,9 @@ description: "A clarusjs component is a .tscl file: a template, optional typed i
 
 ```tscl
 {{-- components/greeting.tscl --}}
-@input name: string
+<script lang="ts">
+  const { name } = defProps<{ name: string }>()
+</script>
 
 <p>Hello, {{ name }}!</p>
 ```
@@ -64,7 +66,9 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 
 ```tscl
 {{-- components/item-list.tscl: its root is a <ul> --}}
-@input items: string[]
+<script lang="ts">
+  const { items } = defProps<{ items: string[] }>()
+</script>
 <ul>@for (item of items; track item) { <li>{{ item }}</li> }</ul>
 
 {{-- a page --}}
@@ -75,7 +79,7 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 - **Which names:** `id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`, and any `data-*` or `aria-*`, written as is or bound (`[aria-controls]="panelId"`). Other names are inputs, and `clarusjs check` reports one the component doesn't declare. `class` is passed too, and [merges](/guide/styles) with the component's own.
 - **The component's own attribute wins.** Except `style`, which is added after a written `style`, and ARIA id lists (`aria-describedby`, `aria-labelledby`, `aria-controls`, `aria-owns`), which are joined: both ids are kept.
 - **The `data-cl-` attributes you write**, the forms engine's `data-cl-step`, `data-cl-field` and `data-cl-message` and fragment navigation's `data-cl-swap`, land on the root when written on the tag (`<address-step id="address" data-cl-step />`), as is or bound. From a spread (`[...]`) they're dropped, and the ones the framework sets or wires never pass, wherever they come from: data passed in can't mark a step or fake the runtime's wiring. (`data-cl-persist` passes like any `data-*`.)
-- **A declared input is never an attribute:** a component with `@input id: string` gets `id` as its input.
+- **A declared input is never an attribute:** a component that declares `id` in `defProps()` gets `id` as its input.
 - **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, outside islands, on the branch that renders.
 - **Server HTML only:** they ship no JavaScript. In an island they're in the first HTML; an island whose root has its own `[...]` spread, or is a component, takes none yet.
 
@@ -89,7 +93,9 @@ Several elements at the top, a root `<fragment>`, an `@for` or `@await` at the t
 
 ```tscl
 {{-- components/term.tscl: a term and its definition, for a <dl> (a <div> may group them) --}}
-@input word: string
+<script lang="ts">
+  const { word } = defProps<{ word: string }>()
+</script>
 <div class="term">
   <dt>{{ word }}</dt>
   <dd><slot /></dd>
@@ -118,7 +124,9 @@ A fragment takes no attributes.
 ```tscl
 {{-- components/text-field.tscl --}}
 @extends input
-@input type: string = 'text'
+<script lang="ts">
+  const { type = 'text' } = defProps<{ type?: string }>()
+</script>
 <input [type]="type" class="field" />
 
 {{-- a page --}}
@@ -159,8 +167,9 @@ export async function load({ locals }) {
 
 ```tscl
 {{-- src/components/latest-release.tscl --}}
-@input version: string = ''
-@input changes: number = 0
+<script lang="ts">
+  const { version = '', changes = 0 } = defProps<{ version?: string; changes?: number }>()
+</script>
 
 <p>Latest: clarusjs {{ version }}, with {{ changes }} changes.</p>
 ```
@@ -190,7 +199,9 @@ export async function load() {
 
 ```tscl
 {{-- src/pages/dashboard.tscl --}}
-@input grid: any
+<script lang="ts">
+  const { grid } = defProps<{ grid: any }>()
+</script>
 <main>{{ grid }}</main>
 ```
 
