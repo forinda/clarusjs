@@ -166,7 +166,8 @@ function neutralise(nodes: Node[], island: Element): void {
     el.setAttribute('inert', '')
     el.setAttribute('aria-hidden', 'true')
   }
-  reshaped()
+  // No reshaped(): the comments taken out are never slot markers ([s, ]s), so the slot counts kept so far still hold.
+  // A list update keeps them across all its leaving rows; dropping them per row walked the list once per row (#911).
 }
 
 /**
@@ -253,6 +254,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
       neutralise(old, 'root' in ctx ? ctx.root : ctx)
       // Now, whatever the mode: its text goes, and an enter it was still running stops (in-out leaves it only later).
       for (const n of old) if (n.nodeType !== 1) n.parentNode?.removeChild(n)
+      reshaped()
       for (const el of targets(old)) entering.get(el)?.()
       if (o.mode === 'out-in') {
         const leaving = leave(old)
@@ -308,7 +310,8 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
           reattach(parent)
         })()
       }
-      reshaped()
+      // No reshaped() per row: a row's top-level nodes are whole slot ranges, so the counts after it hold; forBlock
+      // drops the counts once all its rows are out (#911).
     },
     frame(start, end, update) {
       // Nothing slides under reduced motion: the rows take their places at once.
