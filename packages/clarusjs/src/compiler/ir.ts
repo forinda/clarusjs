@@ -372,14 +372,20 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           if (props.some((p) => p.name === '...')) fail('one [...] per element', a.start)
           checkExpr(a.expr, file, source, a.start)
           props.unshift({ name: '...', expr: a.expr })
+          // A root that is a component takes what this one was passed (fallThrough in index.ts): its marks too, by the
+          // options, as passed() drops them from the spread. First, so the ones written on this tag win.
+          if (a.expr === '__cl_attrs') marks.unshift({ name: '...', expr: '__cl_opts?.marks' })
           continue
         }
         // The data-cl- attributes authors write (data-cl-step, -field, -message, -swap) go to the child's root by the render
         // options, not as props: passed() drops every data-cl-* prop, so a spread's data can't mark a step or fake the
         // runtime's wiring, while what is written on the tag here is the author's.
-        if (TAG_MARKS.has(a.name.toLowerCase()) && (a.kind === 'static' || a.kind === 'prop')) {
+        if (TAG_MARKS.has(a.name.toLowerCase()) && (a.kind === 'static' || a.kind === 'prop' || a.kind === 'interp')) {
           if (a.kind === 'prop') checkExpr(a.expr, file, source, a.start)
-          marks.push({ name: a.name.toLowerCase(), expr: a.kind === 'static' ? JSON.stringify(a.value) : a.expr })
+          if (a.kind === 'interp') for (const p of a.parts) if (typeof p !== 'string') checkExpr(p.expr, file, source, p.start)
+          const expr = a.kind === 'static' ? JSON.stringify(a.value) : a.kind === 'prop' ? a.expr
+            : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` // data-cl-message="for-{{ x }}"
+          marks.push({ name: a.name.toLowerCase(), expr })
           continue
         }
         if (a.name === 'class') {
@@ -422,7 +428,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       }
       // Content is rendered here, in this component's scope, and handed to the child for its slots.
       const hasContent = node.children.some((c) => c.type !== 'text' || c.value.trim())
-      const readsState = props.some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
+      const readsState = [...props, ...marks].some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
       // An island that provides (#465): any child may read the context, so each re-renders when what it reads changes.
       const region = stateful && (hasContent || readsState || models.length > 0 || listens.length > 0 || provides) ? regionCount++ : -1
       const parentScope = scopeKey
