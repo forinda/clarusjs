@@ -153,9 +153,11 @@ const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 // see docs/decisions.md (Reactivity) for what was measured against it. Before that, 5 KB + 48 B: the runtime was at 5,119 B (1 B of room); an effect not running again from inside its own run (#885
 // review: a write to what it read last run recursed until the stack overflowed) took it to 5,128 B, and running once
 // more after a run in which what it read changed (the second review: a derived left stale) to 5,158 B.
+const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js') && !f.startsWith('src'))
+const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
 test('size budget: the browser runtime every island shares stays within 5 KB + 160 B gzip', () => {
-  const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js') && !f.startsWith('src'))
-  const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
+  const files = runtimeFiles()
+  const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(5 * KB + 160)
 })
 
@@ -347,14 +349,19 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
 // Before: 1,920 B for @transition on @if (#641: 1,842 B).
 // 2,624 B: the chunk is at 2,407 B; reading running animations once per batch, the read-then-write move and one reflow
 // for leaving rows (#912) take it to 2,573 B.
-test('size budget: clarusjs/motion stays within 2,624 B gzip on its own, and a site without @transition ships none of it', async () => {
+// A runtime module built on its own, minified, without the modules every island page already loads (dom, signals, the
+// loader).
+async function moduleSize(file: string): Promise<number> {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
-    build: { write: false, minify: true, lib: { entry: resolve(import.meta.dirname, '../src/runtime/motion.ts'), formats: ['es'], fileName: 'motion' }, rollupOptions: { external: [/\/runtime\/(dom|signals)/] } },
+    build: { write: false, minify: true, lib: { entry: resolve(import.meta.dirname, `../src/runtime/${file}`), formats: ['es'], fileName: 'm' }, rollupOptions: { external: [/\/runtime\/(dom|signals|loader)/] } },
   })) as { output: { type: string; code?: string }[] }[]
-  const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
-  const size = gzipSync(code, { level: 9 }).length
+  return gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
+}
+
+test('size budget: clarusjs/motion stays within 2,624 B gzip on its own, and a site without @transition ships none of it', async () => {
+  const size = await moduleSize('motion.ts')
   expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2624)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
@@ -375,4 +382,16 @@ test('size budget: clarusjs/forms stays within 4 KB gzip on its own, and a site 
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   // Engine-only text: its message ids, the steps marker, and the schema failure notice.
   for (const f of assets) for (const marker of ['cl-msg-', 'data-cl-steps', 'the form schema failed']) expect(readFileSync(resolve(client, 'assets', f), 'utf8'), `${f}: ${marker}`).not.toContain(marker)
+}, 60_000)
+
+// The docs state these sizes (the home page, the performance and animation guides, fragment navigation): a change to a
+// size fails here until the docs say the new one, so they never claim less than people download.
+test('the docs state the runtime, motion and fragment navigator sizes as measured', async () => {
+  const page = (p: string) => readFileSync(resolve(import.meta.dirname, '../../docs/src/pages', p), 'utf8')
+  const kb = (bytes: number) => (bytes / KB).toFixed(1)
+  const runtime = runtimeSize()
+  expect(page('guide/performance.md')).toContain(`(${runtime.toLocaleString('en-US')} B)`)
+  expect(page('index.tscl')).toContain(`${kb(runtime)} KB`)
+  expect(page('guide/animations.md')).toContain(`(${kb(await moduleSize('motion.ts'))} KB gzip)`)
+  expect(page('guide/fragment-navigation.md')).toContain(`(about ${kb(await moduleSize('fragments.ts'))} KB gzip)`)
 }, 60_000)
