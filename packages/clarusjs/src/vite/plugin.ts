@@ -7,7 +7,7 @@
 //   dev-server.ts    pages through the server entry in dev  build-app.ts  vite build: client, server, prerender, …
 //   preview.ts       vite preview, as a static host serves  output.ts     sitemap markers, compression, --watch
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
 import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
@@ -117,8 +117,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const walks = new Map<string, string[]>()
   const files: Files = {
     find: (dir) => {
-      if (!walks.has(dir)) walks.set(dir, findClarusFiles(dir, extensions).filter((f) => f.endsWith('.tscl') || f.includes(`${sep}src${sep}pages${sep}`)))
-      return walks.get(dir)!
+      // One walk however the folder is spelled (Windows: a short name, backslashes); paths given back in the caller's.
+      const key = normalizePath(real(dir))
+      if (!walks.has(key)) walks.set(key, findClarusFiles(dir, extensions).map((f) => relative(dir, f)))
+      return walks.get(key)!.map((f) => join(dir, f)).filter((f) => f.endsWith('.tscl') || f.includes(`${sep}src${sep}pages${sep}`))
     },
     pages: (root) => files.find(resolve(root, 'src/pages')).filter((f) => isPageFile(f.split(sep).join('/'))),
     layouts: (file, root) => layoutsFor(root, file, options.layouts ?? []),
