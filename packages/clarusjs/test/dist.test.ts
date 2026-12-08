@@ -146,10 +146,12 @@ test('the clarusjs command is built, with a shebang', () => {
 // 255 KB tarball, 890 KB unpacked: property bindings (#831 item 3: propertyOf(), prop(), check types), SVG blocks
 // and the select's server render (#831 items 1, 4) take it from 255,713 / 898,032 B to 257,086 / 903,407 B; each
 // client route's own shell head (#852 defect 1) adds about 0.6 / 2 KB more.
-test('size budget: the published package stays small (tarball 255 KB, unpacked 890 KB)', () => {
+// 900 KB unpacked: #1017's second review round (HTML's numeric references for option text, fetch comparing Map, Set
+// and BigInt data, a slot placed twice binding every copy) takes it from 910,652 to 911,940 B, past 890 KB.
+test('size budget: the published package stays small (tarball 255 KB, unpacked 900 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(255 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(890 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(900 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
