@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A handler written as a function (`(click)="inc"`, `(click)="(e) => f(e)"`) is checked as called with `$event`, so its parameter takes the event's type; a handler that isn't a function, like `(click)="n"`, is reported as "not callable" where it's written. `await` in a handler no longer shows a type error.
 - Writing to a prop declared with `defProps()` says "prop count is read-only", not "@input count is read-only".
 - A component has one root element: several at the top, a root `<fragment>`, or `@for` at the top are flagged once (`one-root`), and the quick fix wraps them in a `<div>`. A plain `<style>` is no longer flagged.
 - A file with many unclosed `{{` in attribute values, or unclosed `@if (` conditions, no longer slows the editor down on every keystroke.
