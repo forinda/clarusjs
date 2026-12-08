@@ -510,10 +510,8 @@ export function values(el: Element, e?: Event): Record<string, unknown> {
  * @internal Compiled components call this.
  */
 export function use(ctx: Ctx, index: number, get: () => unknown): void {
-  const el = marked(ctx, `[data-cl-u="${index}"]`)
-  if (!el) return
   // After the wiring around it (#550), if its element is still there.
-  afterWiring(() => {
+  for (const el of allMarked(ctx, `[data-cl-u="${index}"]`)) afterWiring(() => {
     if (!el.isConnected) return
     for (const fn of [untrack(get)].flat()) {
       if (typeof fn !== 'function') continue
@@ -528,7 +526,8 @@ export function marked(ctx: Ctx, selector: string): Element | undefined {
   return allMarked(ctx, selector)[0]
 }
 
-// Every element matching `selector` in `ctx`: a stateless component placing a slot twice repeats its markers.
+// Every element matching `selector` in `ctx`: a stateless component placing a slot twice repeats its markers, and
+// each copy gets the binding.
 function allMarked(ctx: Ctx, selector: string): Element[] {
   const root = rootOf(ctx)
   const island = islandOf(root)
@@ -560,24 +559,26 @@ function put(el: Element, name: string, v: string | true | null): void {
  * @internal
  */
 export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonly string[], tag?: string): void {
-  const el = marked(ctx, `[data-cl-a="${index}"]`)
-  if (!el) return
-  let had = new Set<string>()
-  effect(() => {
-    const now = new Set<string>()
-    for (const [name, v] of spreadAttrs(fn(), skip, tag).set) {
-      now.add(name)
-      put(el, name, v)
-    }
-    for (const name of had) if (!now.has(name)) el.removeAttribute(name)
-    had = now
-  })
+  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) {
+    let had = new Set<string>()
+    effect(() => {
+      const now = new Set<string>()
+      for (const [name, v] of spreadAttrs(fn(), skip, tag).set) {
+        now.add(name)
+        put(el, name, v)
+      }
+      for (const name of had) if (!now.has(name)) el.removeAttribute(name)
+      had = now
+    })
+  }
 }
 
 /** Keep attribute `name` of the element marked `data-cl-a="index"` in `ctx` in sync with `fn()`. @internal */
 export function attr(ctx: Ctx, index: number, name: string, fn: () => unknown, tag?: string): void {
-  const el = marked(ctx, `[data-cl-a="${index}"]`)
-  if (!el) return
+  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) attrOf(el, name, fn, tag)
+}
+
+function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): void {
   let first = true
   effect(() => {
     const raw = fn()
@@ -611,9 +612,7 @@ export function attr(ctx: Ctx, index: number, name: string, fn: () => unknown, t
  * @internal Compiled components call this; apps don't.
  */
 export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, custom?: 1): void {
-  const el = marked(ctx, `[data-cl-a="${index}"]`)
-  if (!el) return
-  effect(() => {
+  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) effect(() => {
     const v = fn()
     if (!custom || (v !== null && typeof v === 'object') || typeof v === 'function') (el as unknown as Record<string, unknown>)[name] = v
     else put(el, name, attrValue(name, v, el.localName))

@@ -146,3 +146,28 @@ test('#1017 review: a slot placed twice by a stateless component: both copies of
   ;(document.querySelector('.b') as HTMLElement).click()
   expect(log).toEqual(['a', 'b'])
 })
+
+test('#1017 review: a slot placed twice by a stateless component: both copies of a marked element get its property, attributes and [use]', async () => {
+  const { prop, attr, spread, use } = await import('../../src/runtime/dom.ts')
+  const { scope, state } = await import('../../src/runtime/signals.ts')
+  document.body.innerHTML = '<cl-island c="p"><div><input class="a" type="checkbox" data-cl-a="0"><input class="b" type="checkbox" data-cl-a="0" data-cl-u="0"></div></cl-island>'.replace('<input class="a"', '<input class="a" data-cl-u="0"')
+  const island = document.querySelector('cl-island')!
+  const on = state(true)
+  const used: string[] = []
+  const dispose = scope(() => {
+    prop(island, 0, 'indeterminate', on.get)
+    attr(island, 0, 'title', () => String(on.get()))
+    spread(island, 0, () => ({ 'aria-label': String(on.get()) }), [])
+    use(island, 0, () => (el: Element) => { used.push(el.className) })
+  })
+  await Promise.resolve()
+  expect(used).toEqual(['a', 'b'])
+  expect([...document.querySelectorAll('input')].map((el) => el.getAttribute('aria-label'))).toEqual(['true', 'true'])
+  const els = [...document.querySelectorAll('input')]
+  expect(els.map((el) => [el.indeterminate, el.title])).toEqual([[true, 'true'], [true, 'true']])
+  on.set(false)
+  expect(els.map((el) => [el.indeterminate, el.title])).toEqual([[false, 'false'], [false, 'false']])
+  dispose()
+  on.set(true)
+  expect(els.map((el) => [el.indeterminate, el.title])).toEqual([[false, 'false'], [false, 'false']])
+})
