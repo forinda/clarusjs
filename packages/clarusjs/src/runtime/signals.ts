@@ -40,9 +40,13 @@ export function scope(fn: () => void): () => void {
   const outer = !after
   if (outer) after = []
   let wired = false
+  const dispose = () => { for (const c of cleanups.splice(0).reverse()) c() }
   try {
     fn()
     wired = true
+  } catch (err) {
+    dispose() // half wired: undone (an island whose attach throws leaves no handler behind)
+    throw err
   } finally {
     currentScope = prev
     if (outer) {
@@ -51,7 +55,6 @@ export function scope(fn: () => void): () => void {
       if (wired) for (const run of waiting) run()
     }
   }
-  const dispose = () => { for (const c of cleanups.splice(0).reverse()) c() }
   onDispose(dispose)
   return dispose
 }

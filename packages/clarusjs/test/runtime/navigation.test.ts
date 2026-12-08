@@ -304,3 +304,26 @@ test('viewTransitions(): the transition animates once the new page is in, withou
   delete g.__clAttach
   delete (document as { startViewTransition?: unknown }).startViewTransition
 })
+
+test('#903 review: an attach that isn\'t the navigation\'s (a list row, a leaving island) doesn\'t end the transition', async () => {
+  let finished: Promise<unknown> | undefined
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<unknown>) => {
+    finished = Promise.resolve().then(update)
+    return { finished, ready: Promise.resolve() }
+  }
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => unknown }
+  g.__clAttach = () => {}
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  await step()('swapping', { phase: 'loading' })
+  let ended = false
+  void finished!.then(() => (ended = true))
+  g.__clAttach(document.body) // the old page's own attach, before the swap
+  await new Promise((r) => setTimeout(r))
+  expect(ended).toBe(false)
+  g.__clAttach(document.body, 1) // the navigator's, right after the swap
+  await new Promise((r) => setTimeout(r))
+  expect(ended).toBe(true)
+  delete g.__clAttach
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})

@@ -234,3 +234,27 @@ test('an island whose attach throws: what was held back happens as it would with
   document.removeEventListener('submit', natively)
   error.mockRestore()
 })
+
+test('an attach that throws after wiring a handler: the wiring is undone, so the replay is native, not that handler', async () => {
+  const { onDispose } = await import('../../src/runtime/signals.ts')
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let handled = 0
+  await attachAll(document, async () => ({
+    attach(el: Element) {
+      const f = el.querySelector('form')!
+      const h = (e: Event) => { handled++; e.preventDefault() }
+      f.addEventListener('submit', h)
+      onDispose(() => f.removeEventListener('submit', h))
+      throw new Error('broken after wiring')
+    },
+  }))
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  const natively = vi.fn((e: Event) => { expect(e.defaultPrevented).toBe(false); e.preventDefault() })
+  document.addEventListener('submit', natively)
+  await flush(); await flush()
+  expect(handled).toBe(0)
+  expect(natively).toHaveBeenCalledTimes(1)
+  document.removeEventListener('submit', natively)
+  error.mockRestore()
+})

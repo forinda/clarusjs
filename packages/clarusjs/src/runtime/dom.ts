@@ -388,6 +388,7 @@ export function forBlock(
           return r
         })
         for (const r of old.values()) {
+          islands = true // the loader's pass releases islands that left with it
           r.dispose()
           // With @transition, a removed row leaves first (clarusjs/motion), else it goes now.
           if (t) t.out(rangeNodes(r.start, r.end))
@@ -537,7 +538,8 @@ function put(el: Element, name: string, v: string | true | null): void {
   if (v === null) el.removeAttribute(name)
   // Through CSSOM, which a Content-Security-Policy doesn't govern, and always (at attach too): under a strict style-src
   // the server's style="" and setAttribute's are not applied (#898).
-  else if (name === 'style') (el as HTMLElement).style.cssText = v === true ? '' : v
+  // A form's style may be a control named so: the prototype's, then (an SVG element's is its own).
+  else if (name === 'style') ((el as HTMLElement).localName === 'form' ? Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')!.get!.call(el) : (el as HTMLElement).style).cssText = v === true ? '' : v
   // The prototype's: a form's own getAttribute may be a control named so
   else if (Element.prototype.getAttribute.call(el, name) !== (v === true ? '' : v)) el.setAttribute(name, v === true ? '' : v)
 }

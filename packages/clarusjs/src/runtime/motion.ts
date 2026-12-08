@@ -47,8 +47,11 @@ const capped = async (wait: Promise<unknown>, ms: number): Promise<void> => {
   let timer: ReturnType<typeof setTimeout> | undefined
   try { await Promise.race([wait, new Promise<void>((done) => (timer = setTimeout(done, ms)))]) } finally { clearTimeout(timer) }
 }
-// Vue's timing: the -from class is in place for one painted frame before -to replaces it.
-const nextFrame = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+// Vue's timing: the -from class is in place for one painted frame before -to replaces it. One wait for everything that
+// asks in the same turn (a list update's rows): browsers run microtasks after each frame callback, so waits of their
+// own would each read the animations alone (#912 review).
+let frame: Promise<void> | null = null
+const nextFrame = () => frame ??= (queueMicrotask(() => (frame = null)), new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(done as () => void))))
 
 // The animations running in each waiting element and its subtree, read with one document.getAnimations() for all the
 // elements waiting in a microtask (#912): an element's getAnimations() costs O(running animations) in Chromium, so one
@@ -60,14 +63,13 @@ const animations = (el: Element) => new Promise<Animation[]>((done) => {
     queueMicrotask(() => {
       const q = queue!
       queue = null
-      const els = new Set(q.map(([e]) => e))
-      const found = new Map<Element, Animation[]>()
+      const found = new Map(q.map(([e]) => [e, [] as Animation[]]))
       for (const a of document.getAnimations()) {
         // An infinite one (a spinner inside the branch) never ends: waiting for it would hold the branch 5 s (#909).
         if (a.effect?.getComputedTiming().endTime === Infinity) continue
-        for (let t = (a.effect as KeyframeEffect | null)?.target ?? null; t; t = t.parentElement) if (els.has(t)) { found.set(t, [...(found.get(t) ?? []), a]); break }
+        for (let t = (a.effect as KeyframeEffect | null)?.target ?? null; t; t = t.parentElement) found.get(t)?.push(a)
       }
-      for (const [e, f] of q) f(found.get(e) ?? [])
+      for (const [e, f] of q) f(found.get(e)!)
     })
   }
   queue.push([el, done])
@@ -207,6 +209,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
     })).then(() => {
       // Child islands that left are disposed by the loader's next pass over the page: one pass for them all.
       reattach(parent)
+      nodes.length = 0 // gone: the branch's entry in `gone` keeps nothing alive (#909 review)
     })
   }
   const insert = (k: number, animate = true): Promise<unknown> => {

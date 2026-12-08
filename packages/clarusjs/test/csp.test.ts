@@ -19,6 +19,13 @@ test('inlineHashes: executable inline scripts and inline styles; not external, d
   expect(inlineHashes(html)).toEqual({ script: [sha('a()'), sha('b()')], style: [sha('p{color:red}')] })
 })
 
+test('#898 review: a "<!--" in a script, a > in a quoted attribute, CRLF, and import maps', () => {
+  const html = '<script>const a = "<!--"</script><p>x</p><script>b()</script>' +
+    '<script data-note="a>b">go()</script><script>one()\r\ntwo()</script>' +
+    '<script type="importmap">{"imports":{}}</script><script type="speculationrules">{}</script>'
+  expect(inlineHashes(html).script).toEqual([sha('const a = "<!--"'), sha('b()'), sha('go()'), sha('one()\ntwo()'), sha('{"imports":{}}'), sha('{}')])
+})
+
 function site(files: Record<string, string>) {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-csp-'))
   for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }

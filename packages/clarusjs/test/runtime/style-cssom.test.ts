@@ -23,3 +23,17 @@ test('a style binding is written with style.cssText, including at attach', async
   expect(css).toHaveBeenLastCalledWith('color: blue;')
   css.mockRestore()
 })
+
+test('review: a form with a field named style: the binding styles the form, not the field', async () => {
+  const src = `<script>let color = state('red')</script><form [style.color]="color" (submit)="color = 'blue'"><input name="style"></form>`
+  const s = await importCode(compile(src, { file: 'f.tscl', target: 'server', clientUrl: '/f' }).code, 'cssom-fs')
+  const c = await importCode(compile(src, { file: 'f.tscl', target: 'client' }).code, 'cssom-fc')
+  document.body.innerHTML = s.render({})
+  const form = document.querySelector('form')!
+  // As browsers do (verified in Chromium): a control named style shadows form.style. happy-dom doesn't.
+  Object.defineProperty(form, 'style', { get: () => document.querySelector('input') })
+  c.attach(document.querySelector('cl-island')!, {})
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  expect(form.getAttribute('style')).toContain('blue')
+  expect(document.querySelector('input')!.getAttribute('style')).toBe(null)
+})

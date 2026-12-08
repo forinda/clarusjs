@@ -15,17 +15,20 @@ export type CspOption = {
 
 const sha = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
 
-/** The hash sources of `html`'s executable inline scripts and its inline styles, in order. */
+/** The hash sources of `html`'s inline scripts the browser checks, and of its inline styles, in order. */
 export function inlineHashes(html: string): { script: string[]; style: string[] } {
   const out = { script: [] as string[], style: [] as string[] }
-  // Comments blanked (same length, so positions hold): a script in one isn't a script.
-  const masked = html.replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length))
-  for (const m of masked.matchAll(/<(script|style)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi)) {
-    const [whole, tag, attrs, body] = m as unknown as [string, string, string, string]
-    const start = m.index! + whole.indexOf('>') + 1
-    const text = html.slice(start, start + body.length)
+  // One pass: a comment is skipped whole (a script in one isn't a script), and a script's body is taken as it stands
+  // (a "<!--" in its code is text). Attribute values are quoted strings: a > in one doesn't end the tag.
+  for (const m of html.matchAll(/<!--[\s\S]*?-->|<(script|style)\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/\1\s*>/gi)) {
+    const [, tag, attrs = '', body = ''] = m
+    if (!tag) continue
+    // The browser reads CRLF and CR as LF before it hashes
+    const text = body.replace(/\r\n?/g, '\n')
+    const type = /\stype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs)?.[1] ?? ''
     if (tag.toLowerCase() === 'style') out.style.push(sha(text))
-    else if (!/\ssrc\s*=/i.test(attrs) && /^(module|(text|application)\/(java|ecma)script)?$/i.test(/\stype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs)?.[1] ?? '')) out.script.push(sha(text))
+    // Scripts it runs, and import maps and speculation rules, which it checks too; not JSON data or external files.
+    else if (!/\ssrc\s*=/i.test(attrs) && /^(module|importmap|speculationrules|(text|application)\/(java|ecma)script)?$/i.test(type)) out.script.push(sha(text))
   }
   return out
 }

@@ -52,3 +52,16 @@ test('new rows are scanned for islands once per update, and not at all when none
   expect(island.querySelectorAll('tr')).toHaveLength(50)
   expect(calls).toBe(0)
 })
+
+test('review: removing rows still lets the loader release islands that left, even when the new rows have none', async () => {
+  let calls = 0
+  g.__clAttach = () => { calls++ }
+  const island = await mount()
+  const button = island.querySelector('.fill') as HTMLElement
+  button.dataset.n = '3'
+  button.click()
+  calls = 0
+  island.querySelector('tr b')!.dispatchEvent(new Event('click', { bubbles: true })) // removes a row
+  expect(island.querySelectorAll('tr')).toHaveLength(2)
+  expect(calls).toBe(1)
+})

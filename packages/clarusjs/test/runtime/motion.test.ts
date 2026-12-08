@@ -22,13 +22,13 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
-/** Run the frames queued so far (and the ones they queue), `n` rounds. */
+/** Run the frames queued so far (and the ones they queue), `n` rounds. As browsers do, microtasks run after each
+ * callback (#912 review: a batch that only holds when callbacks run back to back isn't one). */
 async function frame(n = 2) {
   for (let r = 0; r < n; r++) {
     const now = frames
     frames = []
-    for (const f of now) f()
-    await Promise.resolve()
+    for (const f of now) { f(); for (let i = 0; i < 20; i++) await Promise.resolve() }
   }
   await new Promise((done) => setTimeout(done, 0))
 }

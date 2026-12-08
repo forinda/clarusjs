@@ -167,7 +167,7 @@ test('a full-URL (CDN) base moves only the assets: the worker answers at the sit
 }, 120_000)
 
 test('#917: under a base, a static file redirect (a page without its trailing slash) stays under the base; a missing one gets 404.html', async () => {
-  const docs = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/install.tscl': '<h1>Install</h1>', 'src/pages/404.tscl': '<h1>Not here</h1>' })
+  const docs = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/install.tscl': '<h1>Install</h1>', 'src/pages/404.tscl': '<h1>Not here</h1>', 'public/_redirects': '/legacy /docs/guide/install/ 301\n' })
   await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
   const out = resolve(docs, 'dist/client')
   const mf = new Miniflare({
@@ -180,6 +180,9 @@ test('#917: under a base, a static file redirect (a page without its trailing sl
     expect(r.status).toBe(307)
     expect(r.headers.get('location')).toBe('/docs/guide/install/?x=1')
     expect(unscoped(await (await mf.dispatchFetch('https://site.example/docs/guide/install/')).text())).toContain('<h1>Install</h1>')
+    // A _redirects rule's target is written with the base already: kept as it is (#917 review).
+    const moved = await mf.dispatchFetch('https://site.example/docs/legacy', { redirect: 'manual' })
+    expect(moved.headers.get('location')).toBe('/docs/guide/install/')
     const missing = await mf.dispatchFetch('https://site.example/docs/nope')
     expect(missing.status).toBe(404)
     expect(unscoped(await missing.text())).toContain('<h1>Not here</h1>')
