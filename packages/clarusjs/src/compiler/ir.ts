@@ -302,10 +302,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       checkExpr(node.list, file, source, node.listStart)
       if (node.track !== null) checkExpr(node.track, file, source, node.trackStart)
       const block = stateful ? forCount++ : -1
-      // A browser row's callback takes __cl_ parameters (#864 review): an item or alias named so would collide there. A
-      // loop that renders only on the server has no such row, so its names stay free.
+      // A browser row's code uses __cl_ names of its own (#864 review): an item or alias named like one of them breaks
+      // the row. Deprecated, not refused, as others (__cl_foo) worked: an error from the next minor. A loop that renders
+      // only on the server has no such row, so its names stay free.
       if (stateful) for (const [name, start] of [[node.item.trim(), node.itemStart], ...node.aliases.map((x) => [x.name, x.start])] as [string, number][]) {
-        if (name.startsWith('__cl_')) fail(`"${name}": names starting with __cl_ are reserved for the compiler in an island's @for; pick another`, start)
+        if (name.startsWith('__cl_')) warnings.push(new ClarusError(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it (an error from the next minor)`, file, source, start))
       }
       const parent = out
       const parentScope = scopeKey

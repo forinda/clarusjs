@@ -66,9 +66,20 @@ test('let errors: only an implicit name, a name of its own, one each', () => {
   expect(at('row of rows; track $index; let $count = $index')).toMatch(/"\$count" is an implicit @for variable/)
   expect(at('row of rows; track $index; let i = $index, i = $count')).toMatch(/"i" is named twice/)
   expect(at('row of rows; track $index; let i')).toMatch(/let takes name = \$index/)
-  // #864 review: __cl_ names are the compiler's (a browser row's own parameters); taken here they'd load as a syntax error.
-  expect(at('row of rows; track $index; let __cl_at = $index')).toMatch(/"__cl_at": names starting with __cl_ are reserved/)
-  expect(error(`<script>\n  let rows = state([1])\n</script>\n@for (__cl_at of rows; track $index) {<i>{{ __cl_at }}</i>}\n`)).toMatch(/"__cl_at": names starting with __cl_ are reserved/)
+})
+
+test('#864 review: a __cl_ item or alias in an island\'s @for is deprecated: it compiles with a located warning, and works', async () => {
+  const src = `<script>\n  let rows = state(['a'])\n</script>\n<ul>@for (__cl_foo of rows; track $index; let __cl_n = $index) {<i (click)="rows = [...rows, 'b']">{{ __cl_n }}{{ __cl_foo }}</i>}</ul>\n`
+  const warnings = compile(src, { file: 'x.tscl', target: 'client' }).warnings.map((w) => w.message)
+  expect(warnings).toEqual([
+    expect.stringMatching(/x\.tscl:4:\d+ "__cl_foo": names starting with __cl_ are the compiler's in an island's @for: rename it \(an error from the next minor\)/),
+    expect.stringMatching(/x\.tscl:4:\d+ "__cl_n": names starting with __cl_ are the compiler's/),
+  ])
+  await mount(src, 'clfoo')
+  const root = document.body
+  expect(root.textContent).toBe('0a')
+  root.querySelector('i')!.dispatchEvent(new Event('click', { bubbles: true }))
+  expect(root.textContent).toBe('0a1b')
 })
 
 test('an inner loop\'s $index indexing an outer loop\'s list is an error that names let, in a binding and in a read', () => {
@@ -133,8 +144,9 @@ test('#589 review: rows of a table (the parser puts a <tbody> between a row’s 
 })
 
 test('#864 review: a __cl_ item or alias in a loop that renders only on the server still compiles (no browser row to collide with)', async () => {
-  const src = '@for (__cl_x of [1, 2]; track $index; let __cl_i = $index) {<i>{{ __cl_x }}{{ __cl_i }}</i>}\n'
+  const src = '<ul>@for (__cl_x of [1, 2]; track $index; let __cl_i = $index) {<i>{{ __cl_x }}{{ __cl_i }}</i>}</ul>\n'
   expect(error(src)).toBe('')
+  expect(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).warnings).toEqual([])
   const { render } = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code, 'clname-s')
   expect(await render({})).toContain('<i>10</i><i>21</i>')
 })
