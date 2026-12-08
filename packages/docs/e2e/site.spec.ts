@@ -510,6 +510,18 @@ test('client tour without JavaScript shows the shell message', async ({ browser 
   await context.close()
 })
 
+test("client tour: each step's shell carries its own title, description and social card, for unfurlers without JavaScript (#852)", async ({ request }) => {
+  for (const step of [1, 2]) {
+    const html = await (await request.get(`/tour/${step}`)).text()
+    expect(html).toMatch(/^<!doctype html><html lang="en"/)
+    expect(html).toContain(`<title>Client tour, step ${step} · clarusjs</title>`)
+    expect(html).toContain('<meta name="description" content="A page rendered in the browser by the clarusjs router.">')
+    expect(html).toContain(`<meta property="og:title" content="Client tour, step ${step}">`)
+    expect(html).toContain(`<link rel="canonical" href="https://clarusjs.com/tour/${step}">`)
+    expect(html).not.toContain('<h1') // the page itself is still rendered by the router
+  }
+})
+
 test('fragment navigation: no reloads, title and sidebar follow, the theme toggle is kept, back works', async ({ page }) => {
   const documents: string[] = []
   page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })

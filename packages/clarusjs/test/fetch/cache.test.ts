@@ -197,6 +197,18 @@ test('initial with key seeds the entry as fresh: no browser request', async () =
   expect(r.value).toBe('from load')
 })
 
+test('#838: initial (what the server rendered now) replaces an older cached answer, in every resource showing it', async () => {
+  const name = uniq()
+  const f = vi.fn(() => Promise.resolve('fetched'))
+  setData([name], 'old') // cached by an earlier visit
+  const other = resource(f, { key: () => [name] })
+  const r = resource(f, { key: () => [name], initial: 'fresh from load' })
+  await flush()
+  expect(f).not.toHaveBeenCalled()
+  expect(r.value).toBe('fresh from load')
+  expect(other.value).toBe('fresh from load')
+})
+
 test('an error isn\'t cached: the entry keeps its last value and the next use fetches', async () => {
   const name = uniq()
   let fail = false

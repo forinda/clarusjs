@@ -133,6 +133,37 @@ function content(tag: string | undefined): string {
   return decode(m ? m[1] ?? m[2] ?? m[3] ?? '' : '')
 }
 
+/** Where a document's head content starts and ends (offsets in `html`), if it has one. */
+function headOf(html: string, mask: (html: string) => string): [number, number] | undefined {
+  const masked = mask(html)
+  const open = /<head\b[^>]*>/i.exec(masked)
+  const close = masked.search(/<\/head\s*>/i)
+  return open && close !== -1 ? [open.index + open[0].length, close] : undefined
+}
+
+/**
+ * The completed `shell` with the completed `page`'s head tags that have a key (title, meta name/property, canonical;
+ * not its charset or viewport) in place of its own, or after its viewport: a client route's shell, so a shared link
+ * unfurls without JavaScript (#852). Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.
+ */
+export function withPageTags(shell: string, page: string, mask: (html: string) => string): string {
+  const from = headOf(page, mask)
+  const to = headOf(shell, mask)
+  if (!from || !to) return shell
+  let head = shell.slice(...to)
+  let added = '' // tags the shell has no key for: early in its head (after the viewport), where unfurlers look first
+  for (const t of spansOf(page.slice(...from), mask)) {
+    const k = key(t.text)
+    if (k === undefined || k === 'meta:charset' || k === 'meta:name:viewport') continue
+    if (spansOf(head, mask).some((s) => key(s.text) === k)) head = setTag(head, t.text, mask)
+    else added += t.text
+  }
+  const viewport = spansOf(head, mask).find((s) => key(s.text) === 'meta:name:viewport')
+  const at = viewport ? viewport.at + viewport.text.length : 0
+  head = head.slice(0, at) + added + head.slice(at)
+  return shell.slice(0, to[0]) + head + shell.slice(to[1])
+}
+
 /**
  * Canonical URL and social card tags from site.url, filling only keys still unset. The page's own og:image and
  * og:url are made absolute (root-relative: under the base; relative: against the page). Without site.url, a relative
@@ -166,7 +197,7 @@ function social(head: string, title: string, options: HeadOptions, page: { route
   // An error page has no address of its own: no canonical or og:url (#852).
   const error = page.route === '/404' || page.route === '/500'
   if (!error) add(`<link rel="canonical" href="${escape(url)}">`)
-  add(`<meta property="og:title" content="${escape(decode(title))}">`)
+  if (title.trim()) add(`<meta property="og:title" content="${escape(decode(title))}">`) // none rather than a blank card (#852)
   if (description) add(`<meta property="og:description" content="${escape(description)}">`)
   if (!error) add(`<meta property="og:url" content="${escape(url)}">`)
   add('<meta property="og:type" content="website">')

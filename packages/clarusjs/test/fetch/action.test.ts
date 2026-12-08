@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // #429: action(): a one-off async call (delete, save, like) with pending, error and result; run() never rejects,
-// runAsync() does; a call while one runs joins it (no double submit) or, with concurrency: 'latest', replaces it.
+// runAsync() does; a call with an equal input while one runs joins it (no double submit) or, with concurrency: 'latest', replaces it.
 import { afterEach, expect, test, vi } from 'vitest'
 import { action, configure, type Action } from '../../src/fetch/index.ts'
 import { scope } from '../../src/runtime/index.ts'
@@ -52,6 +52,48 @@ test('a call while one runs joins it: one request, the same answer (no double su
   d.resolve('done')
   expect(await Promise.all([p1, p2])).toEqual(['done', 'done'])
   expect(fn).toHaveBeenCalledTimes(1)
+})
+
+test('#838: a call with a different input runs too (it is not joined and dropped); an equal input still joins', async () => {
+  const fn = vi.fn(async (input: { id: number }) => { await new Promise((done) => setTimeout(done, 5)); return `deleted ${input.id}` })
+  const remove = action(fn)
+  const [a, b, c] = [remove.run({ id: 1 }), remove.run({ id: 2 }), remove.run({ id: 1 })]
+  expect(remove.pending).toBe(true)
+  expect(await Promise.all([a, b, c])).toEqual(['deleted 1', 'deleted 2', 'deleted 1'])
+  expect(fn.mock.calls.map((call) => call[0])).toEqual([{ id: 1 }, { id: 2 }])
+  expect(remove.pending).toBe(false)
+})
+
+test('#838: pending stays true until every call in flight has settled; abort() cancels them all', async () => {
+  const d1 = deferred<string>()
+  const d2 = deferred<string>()
+  const a = action((n: number) => (n === 1 ? d1.promise : d2.promise))
+  const p1 = a.run(1)
+  const p2 = a.run(2)
+  d1.resolve('one')
+  expect(await p1).toBe('one')
+  expect(a.pending).toBe(true)
+  d2.resolve('two')
+  expect(await p2).toBe('two')
+  expect(a).toMatchObject({ pending: false, result: 'two' })
+  const p3 = a.runAsync(3)
+  const p4 = a.runAsync(4)
+  a.abort()
+  await expect(p3).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(p4).rejects.toMatchObject({ name: 'AbortError' })
+  expect(a.pending).toBe(false)
+})
+
+test('#838: an input that is not JSON (a cycle) still runs, and joins only a call with the same object', async () => {
+  const fn = vi.fn(async (o: { self?: unknown }) => o)
+  const a = action(fn)
+  const x: { self?: unknown } = {}
+  x.self = x
+  const [p1, p2, p3] = [a.run(x), a.run(x), a.run({})]
+  expect(await p1).toBe(x)
+  expect(await p2).toBe(x)
+  expect(await p3).toEqual({})
+  expect(fn).toHaveBeenCalledTimes(2)
 })
 
 test("concurrency: 'latest' aborts the call in flight (no callbacks for it) and runs the new one", async () => {
