@@ -684,7 +684,7 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
   await expect(input).toHaveAttribute('aria-activedescendant', 'search-result-1')
   await input.press('ArrowUp')
-  const href = await options.first().locator('a').getAttribute('href')
+  const href = await options.first().getAttribute('href')
   await input.press('Enter')
   await expect(page).toHaveURL(new RegExp(href!.replace(/[.?#]/g, '\\$&') + '$'))
   await expect(dialog).not.toBeVisible()

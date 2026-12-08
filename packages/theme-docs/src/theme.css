@@ -956,7 +956,7 @@ th, td {
   padding: 10px 12px;
   border-radius: 10px;
 }
-#search-results [aria-selected="true"] a, #search-results a:hover {
+#search-results a[aria-selected="true"], #search-results a:hover {
   background-color: var(--accent-soft);
 }
 .search-heading {

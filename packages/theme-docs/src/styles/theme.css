@@ -237,7 +237,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 .search-status:empty { display: none; }
 #search-results { @apply list-none m-0 overflow-y-auto; padding: 8px; }
 #search-results a { @apply grid text-fg no-underline; gap: 2px; padding: 10px 12px; border-radius: 10px; }
-#search-results [aria-selected="true"] a, #search-results a:hover { @apply bg-accent-soft; }
+#search-results a[aria-selected="true"], #search-results a:hover { @apply bg-accent-soft; }
 .search-heading { font-weight: 650; }
 .search-page { @apply text-accent; font-size: 13px; }
 .search-text { @apply text-muted line-clamp-2; font-size: 13px; }
