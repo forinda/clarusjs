@@ -48,3 +48,40 @@ test('#883: a write under `if (browser)` is the browser\'s own, not undone by th
   c.attach(document.querySelector('cl-island')!, {}, { can: false, mode: 'server', n: 1 })
   expect(document.querySelector('p')!.textContent).toBe('true browser 1')
 })
+
+// #883 review: each case renders on the server and attaches in the browser; `out` is the text after attach.
+async function after(script: string, body: string, id: string, sent?: Record<string, unknown>) {
+  const src = `<script>\n${script}\n</script>\n<p>${body}</p>`
+  const s = await importCode(compile(src, { file: `${id}.tscl`, target: 'server', clientUrl: `/${id}` }).code, `${id}-s`)
+  const c = await importCode(compile(src, { file: `${id}.tscl`, target: 'client' }).code, `${id}-c`)
+  document.body.innerHTML = s.render({})
+  const server = document.querySelector('p')!.textContent!.trim()
+  const island = document.querySelector('cl-island')!
+  const { parse } = await import('../../src/runtime/serialize.ts')
+  // `sent`: what a real server sends, where happy-dom makes `browser` (and window) true for the server module too.
+  c.attach(island, {}, sent ?? parse(island.getAttribute('s')!))
+  return { server, browser: document.querySelector('p')!.textContent!.trim() }
+}
+
+test('#883 review: a property named browser is not the flag: the write applies once', async () => {
+  expect(await after("  const settings = { browser: true }\n  let n = state(0)\n  if (settings.browser) n++", '<b (click)="n++">{{ n }}</b>', 'rv1')).toEqual({ server: '1', browser: '1' })
+})
+
+test("#883 review: a write under typeof window is the browser's own", async () => {
+  expect(await after("  let n = state(0)\n  if (typeof window !== 'undefined') n = 5", '<b (click)="n++">{{ n }}</b>', 'rv2', { n: 0 })).toMatchObject({ browser: '5' })
+})
+
+test("#883 review: a browser-only write stays the browser's when the state has another write too", async () => {
+  expect(await after("  import { browser } from 'clarusjs/runtime'\n  let n = state(0)\n  n++\n  if (browser) n = 10", '<b (click)="n++">{{ n }}</b>', 'rv3', { n: 1 })).toMatchObject({ browser: '10' })
+})
+
+test('#883 review: a derived of a named function uses that function, not the one the name holds later', async () => {
+  expect(await after("  let n = state(0)\n  let calculate = () => 1\n  const value = derived(calculate)\n  calculate = null\n  n++", '<b (click)="n++">{{ n }} {{ value }}</b>', 'rv4')).toEqual({ server: '1 1', browser: '1 1' })
+})
+
+test('#883 review: a derived that reads no written state keeps its value (and identity)', async () => {
+  const src = "<script>\n  let n = state(0)\n  const key = derived(() => ({}))\n  const map = new Map([[key, 'found']])\n  n++\n</script>\n<p (click)=\"n++\">{{ n }} {{ map.get(key) }}</p>"
+  const s = await importCode(compile(src, { file: 'rv5.tscl', target: 'server', clientUrl: '/rv5' }).code, 'rv5-s')
+  document.body.innerHTML = s.render({})
+  expect(document.querySelector('p')!.textContent!.trim()).toBe('1 found')
+})
