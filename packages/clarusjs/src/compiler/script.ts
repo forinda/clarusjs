@@ -155,14 +155,6 @@ function located<T>(fn: () => T, what: string, file: string, source: string, off
   }
 }
 
-const COMPARISONS = new Set(['==', '!=', '===', '!==', '<', '<=', '>', '>=', 'in', 'instanceof'])
-/** Whether `expr` is always true or false as written (`!open`, `a === b`, `x && !y`): no need to guard it. */
-export function isBooleanExpr(expr: string): boolean {
-  const is = (n: N): boolean => (n.type === 'UnaryExpression' && n.operator === '!') || (n.type === 'BinaryExpression' && COMPARISONS.has(n.operator as string))
-    || (n.type === 'Literal' && typeof n.value === 'boolean') || (n.type === 'LogicalExpression' && n.operator !== '??' && is(n.left as N) && is(n.right as N))
-  try { return is(parseExpr(expr)) } catch { return false }
-}
-
 /** Throw a located ClarusError unless `expr` is exactly one JS expression. */
 export function checkExpr(expr: string, file: string, source: string, offset: number): void {
   located(() => parseExpr(expr), 'invalid expression', file, source, offset)

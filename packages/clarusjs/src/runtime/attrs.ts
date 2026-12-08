@@ -101,6 +101,8 @@ const checked = (v: unknown): unknown =>
  * attrValue('disabled', true) // true
  * @see https://clarusjs.com/reference/runtime#attrvalue
  */
+const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
+
 export function attrValue(name: string, value: unknown, tag?: string): string | true | null {
   if (value == null) return null
   const n = name.toLowerCase()
@@ -110,6 +112,9 @@ export function attrValue(name: string, value: unknown, tag?: string): string | 
   // translate: yes/no. Otherwise false removes it, and true makes it bare, except on aria-*: ARIA reads an empty value
   // as its default ("not set"), so aria-hidden="" doesn't hide (#831).
   if (typeof value === 'boolean') return ENUMERATED.has(n) ? (n === 'translate' ? (value ? 'yes' : 'no') : String(value)) : value && (n.startsWith('aria-') ? 'true' : value) || null
+  // HTML's boolean attributes (Vue's list, plus playsinline): any value turns one on, so a falsy one (0, NaN) removes
+  // it, as in Vue, whether bound, spread or passed; '' keeps it on (disabled=""), a string stays ('until-found') (#831).
+  if (!value && value !== '' && BOOLEAN_ATTRS.has(n)) return null
   const s = String(value)
   if (server && n === 'style' && !cssOk(s)) return null
   // List-valued URL attributes: every entry must be safe, not just the first.

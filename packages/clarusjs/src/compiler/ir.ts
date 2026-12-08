@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, isBooleanExpr, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -77,10 +77,6 @@ const ATTACH_MODES = ['load', 'idle', 'visible', 'interaction']
 export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'base', 'link', 'script', 'meta'])
 // Elements the compiler has rules for by name (script and style content, URL loading, raw text, form binding).
 const CASE_CHECKED = new Set([...SPREAD_REFUSED, 'style', 'textarea', 'title', 'select', 'input', 'option', 'optgroup', 'slot', 'svg', 'icon'])
-// HTML's boolean attributes (Vue's list, plus playsinline): any value turns one on, so a bound falsy value (0, NaN)
-// removes it, as in Vue; '' keeps it on (as written: disabled=""), and a string stays ('until-found') (#831).
-// ponytail: names known at compile time only; a spread's or a passed { disabled: 0 } still sets disabled="0".
-const BOOLEAN_ATTRS = new Set(['allowfullscreen', 'async', 'autofocus', 'autoplay', 'checked', 'controls', 'default', 'defer', 'disabled', 'formnovalidate', 'hidden', 'inert', 'ismap', 'itemscope', 'loop', 'multiple', 'muted', 'nomodule', 'novalidate', 'open', 'playsinline', 'readonly', 'required', 'reversed', 'selected'])
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
@@ -487,8 +483,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // [(value)] / [(checked)] on a form element: the property, and an event writing it back (copy-on-write).
     const tag = node.tag
     const attrs = node.attrs.flatMap((a): Exclude<Attr, { kind: 'model' }>[] => {
-      // As written, a boolean attribute's value that may be a falsy non-boolean (0) is wrapped: null removes it.
-      if (a.kind === 'prop' && BOOLEAN_ATTRS.has(a.name.toLowerCase()) && !isBooleanExpr(a.expr)) return [{ ...a, expr: `((__cl_v) => __cl_v || __cl_v === '' ? __cl_v : null)(${a.expr})` }]
       if (a.kind !== 'model') return [a]
       const bindable = (a.name === 'value' && ['input', 'select', 'textarea'].includes(tag)) || (a.name === 'checked' && tag === 'input')
       if (!bindable) fail(`[(${a.name})] on <${tag}>: an element binds two ways only with [(value)] (input, select, textarea) or [(checked)]`, a.start)

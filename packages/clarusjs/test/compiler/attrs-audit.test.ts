@@ -153,3 +153,15 @@ test('#831: a falsy value on a boolean attribute removes it (0, NaN), except "" 
   $('button.t').dispatchEvent(new Event('click', { bubbles: true })) // 2 → 0 → NaN
   expect([$('button.b').hasAttribute('disabled'), $('button.b').hasAttribute('hidden'), $('details').hasAttribute('open')]).toEqual([false, false, false])
 })
+
+test('#831: a falsy value on a boolean attribute is removed in a spread or a passed attribute too (runtime, not only bindings)', async () => {
+  const { attrValue } = await import('../../src/runtime/attrs.ts')
+  expect([attrValue('disabled', 0), attrValue('Disabled', NaN), attrValue('hidden', ''), attrValue('hidden', 'until-found'), attrValue('open', 2)]).toEqual([null, null, '', 'until-found', '2'])
+  const { $, html } = await mount(`<script>
+  let attrs = state({ disabled: 0, hidden: 0 })
+</script>
+<div><button class="b" [...]="attrs">x</button><button class="u" (click)="attrs = { disabled: 1, hidden: 0 }"></button></div>`)
+  expect(html).toContain('<button class="b" data-cl-a="0">x</button>')
+  $('button.u').dispatchEvent(new Event('click', { bubbles: true }))
+  expect([$('button.b').getAttribute('disabled'), $('button.b').hasAttribute('hidden')]).toEqual(['1', false])
+})
