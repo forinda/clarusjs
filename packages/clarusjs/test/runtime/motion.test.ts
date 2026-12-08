@@ -602,3 +602,16 @@ test('#912 P4: a key that comes back while its row is leaving shows once (the le
   press(island, 'back')
   expect(rowsOf(island).slice(0, 2)).toEqual(['0', '1'])
 })
+
+test('#912 P3: rows removed together each leave from their own place (pinned there), not collapsed onto one spot', async () => {
+  const island = await mount(keyed)
+  const rows = [...island.querySelectorAll('li')] as HTMLElement[]
+  rows.forEach((li, i) => Object.defineProperty(li, 'offsetTop', { configurable: true, get: () => i * 20 }))
+  for (const li of rows.slice(2, 6)) animate(li) // still leaving after the update
+  press(island, 'cut')
+  await frame()
+  const leaving = rows.slice(2, 6)
+  expect(leaving.map((li) => li.hasAttribute('inert'))).toEqual([true, true, true, true])
+  expect(leaving.map((li) => [li.style.position, li.style.top])).toEqual([['absolute', '40px'], ['absolute', '60px'], ['absolute', '80px'], ['absolute', '100px']])
+  expect(rows[6]!.style.position).toBe('') // staying rows stay in the flow
+})

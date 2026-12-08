@@ -314,15 +314,24 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
     frame(start, end, update) {
       // Nothing slides under reduced motion: the rows take their places at once.
       if (reduced() || o.css === false) return update()
-      const before = new Map<Element, DOMRect>()
-      for (const n of between(start, end)) if (n.nodeType === 1 && !(n as Element).hasAttribute('inert')) for (const el of targets([n])) before.set(el, el.getBoundingClientRect())
+      // Each row's place before the update; `top` is the row's top-level node, inert once the row leaves.
+      const before = new Map<HTMLElement, [DOMRect, number, number, Element]>()
+      for (const top of between(start, end) as Element[]) if (top.nodeType === 1 && !top.hasAttribute('inert')) for (const el of targets([top]) as HTMLElement[]) before.set(el, [el.getBoundingClientRect(), el.offsetLeft, el.offsetTop, top])
       update()
+      // Rows that left in this update are pinned where they were, out of the flow, so each leaves from its own place
+      // and the rows after them slide up now, measured below (#912 P3; Svelte does this too). The width keeps its
+      // text wrapped as it was; margin: 0, as offsetTop is the border box's.
+      // ponytail: table rows (<tr>) don't take position: absolute well; an opt-out option if someone needs one.
+      for (const [el, [r, x, y, top]] of before) if (top.hasAttribute('inert')) {
+        el.style.cssText += `;position:absolute;margin:0;box-sizing:border-box;left:${x}px;top:${y}px;width:${r.width}px`
+        before.delete(el)
+      }
       // All the reads, then all the writes: a read after a write forces a layout (#912).
       const moved: [HTMLElement, number, number][] = []
-      for (const [el, was] of before) {
-        if (!el.isConnected || el.closest('[inert]')) continue
+      for (const [el, [was]] of before) {
+        if (!el.isConnected) continue
         const now = el.getBoundingClientRect()
-        if (was.left !== now.left || was.top !== now.top) moved.push([el as HTMLElement, was.left - now.left, was.top - now.top])
+        if (was.left !== now.left || was.top !== now.top) moved.push([el, was.left - now.left, was.top - now.top])
       }
       if (!moved.length) return
       for (const [el, dx, dy] of moved) { el.style.transform = `translate(${dx}px, ${dy}px)`; el.style.transitionDuration = '0s' }

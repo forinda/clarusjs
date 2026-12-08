@@ -137,12 +137,11 @@ Around a `@for`, each row added enters and each row removed leaves, with the sam
 .list-enter-active, .list-leave-active { transition: opacity 0.3s, translate 0.3s; }
 .list-enter-from, .list-leave-to { opacity: 0; translate: 24px 0; }
 .list-move { transition: transform 0.3s; }
-.list-leave-active { position: absolute; } /* so the rows below move up as it goes */
 ```
 
-clarusjs measures each row before and after the change, puts a moved row back with an inverse `transform`, then takes it off with `-move` added, so your `transition: transform` animates the move. Under reduced motion, rows take their places at once. A row whose key comes back while its old copy is still leaving (filtering as you type) shows once: the old copy goes at once and a fresh one enters. `mode` doesn't apply to lists, and `@empty` content comes and goes at once.
+clarusjs measures each row before and after the change, puts a moved row back with an inverse `transform`, then takes it off with `-move` added, so your `transition: transform` animates the move. A leaving row is pinned where it was (`position: absolute` at its place and width), so rows removed together each leave from their own spot and the rows below move up at once. Under reduced motion, rows take their places at once. A row whose key comes back while its old copy is still leaving (filtering as you type) shows once: the old copy goes at once and a fresh one enters. `mode` doesn't apply to lists, and `@empty` content comes and goes at once.
 
-`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.5 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
+`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.6 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
 
 ## Page changes: view transitions
 
