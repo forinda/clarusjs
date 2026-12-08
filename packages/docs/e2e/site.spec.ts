@@ -3602,3 +3602,18 @@ test('#905: Back after a fragment navigation lands where the visitor was, not ne
   await expect(page).toHaveURL(/\/guide\/styles$/)
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
 })
+
+test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  // This tab's page now looks like it came from an earlier deploy.
+  await page.evaluate(() => {
+    document.querySelector('meta[name="cl-build"]')!.setAttribute('content', 'earlier')
+    ;(window as { __old?: boolean }).__old = true
+  })
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page).toHaveURL(/\/guide\/components$/)
+  await expect(page.locator('h1')).toContainText('Components')
+  expect(await page.evaluate(() => (window as { __old?: boolean }).__old)).toBeUndefined() // a new document
+  expect(await page.locator('meta[name="cl-build"]').getAttribute('content')).not.toBe('earlier')
+})
