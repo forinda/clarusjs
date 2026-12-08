@@ -156,11 +156,12 @@ const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 // review: a write to what it read last run recursed until the stack overflowed) took it to 5,128 B, and running once
 // more after a run in which what it read changed (the second review: a derived left stale) to 5,158 B.
 const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js') && !f.startsWith('src'))
+const RUNTIME_BUDGET = 5 * KB + 192
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
 test('size budget: the browser runtime every island shares stays within 5 KB + 192 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
-  expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(5 * KB + 192)
+  expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
 })
 
 // 7,840 B (7.5 KB + 160, was + 144): SVG blocks in islands (#831 item 1), 7,824 B to 7,840 B.
@@ -406,6 +407,7 @@ test('the docs state the runtime, motion and fragment navigator sizes as measure
   const kb = (bytes: number) => (bytes / KB).toFixed(1)
   const runtime = runtimeSize()
   expect(page('guide/performance.md')).toContain(`(${runtime.toLocaleString('en-US')} B)`)
+  expect(page('guide/performance.md')).toContain(`its budget, ${RUNTIME_BUDGET.toLocaleString('en-US')} B`)
   expect(page('index.tscl')).toContain(`${kb(runtime)} KB`)
   expect(page('guide/animations.md')).toContain(`(${kb(await moduleSize('motion.ts'))} KB gzip)`)
   expect(page('guide/fragment-navigation.md')).toContain(`(about ${kb(await moduleSize('fragments.ts'))} KB gzip)`)
