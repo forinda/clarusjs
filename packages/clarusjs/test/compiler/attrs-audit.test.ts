@@ -138,3 +138,18 @@ test('#831: a spread or passed aria-* attribute set to true is "true" too', asyn
   expect(attrValue('aria-busy', false)).toBe(null)
   expect(attrValue('disabled', true)).toBe(true)
 })
+
+test('#831: a falsy value on a boolean attribute removes it (0, NaN), except "" (as written); hidden="until-found" stays', async () => {
+  const { $, html } = await mount(`<script>
+  let n = state(0); let h = state('until-found')
+</script>
+<div><button class="b" [disabled]="n" [hidden]="n">x</button><details [open]="n"></details><p class="p" [hidden]="h" [inert]="n - n || ''"></p>
+<button class="t" (click)="n = n ? 0 : NaN"></button><button class="u" (click)="n = 2"></button></div>`)
+  expect(html).not.toMatch(/disabled|<details open|hidden="0"/)
+  expect(html).toContain('hidden="until-found" inert')
+  $('button.u').dispatchEvent(new Event('click', { bubbles: true }))
+  expect([$('button.b').getAttribute('disabled'), $('button.b').getAttribute('hidden'), $('details').getAttribute('open')]).toEqual(['2', '2', '2'])
+  $('button.t').dispatchEvent(new Event('click', { bubbles: true }))
+  $('button.t').dispatchEvent(new Event('click', { bubbles: true })) // 2 → 0 → NaN
+  expect([$('button.b').hasAttribute('disabled'), $('button.b').hasAttribute('hidden'), $('details').hasAttribute('open')]).toEqual([false, false, false])
+})

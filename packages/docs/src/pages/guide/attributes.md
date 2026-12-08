@@ -35,6 +35,7 @@ For a longer example to edit (toggles, objects, style properties and a spread fr
 - `[name]="expression"` binds the whole value; `{{ }}` inside a written value binds part of it.
 - Values are escaped.
 - `true` adds a boolean attribute; `false`, `null` and `undefined` remove it. Except where `false` is a value: on the enumerated `spellcheck`, `draggable` and `contenteditable`, and the ARIA states `aria-expanded`, `aria-pressed`, `aria-checked` and `aria-selected`, `true` and `false` become `"true"` and `"false"` (`translate`: `"yes"` and `"no"`). A missing `aria-expanded` would mean nothing expands; `"false"` means it's closed. On every other `aria-*` attribute `true` becomes `"true"` (ARIA reads an empty value as not set, so `aria-hidden=""` wouldn't hide) and `false` removes it, so `[aria-current]="active ? 'page' : false"` leaves it off.
+- On HTML's boolean attributes (`disabled`, `hidden`, `open`, `checked`, `required` and the rest), any falsy value removes it, as in Vue: `[disabled]="selected.length"` is off when nothing is selected, not `disabled="0"`. `''` keeps it on (as `disabled=""` does), and a string stays a value (`[hidden]="'until-found'"`). A spread (`[...]`) sets what its object holds.
 - Inside an interactive component, attributes that read state update when it changes.
 
 ## Class
