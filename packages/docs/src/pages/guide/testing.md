@@ -59,7 +59,8 @@ A small `mount` helper does what a page does: it puts the server's HTML in the d
 
 - **Interact** with the DOM: `button.click()`, or Testing Library and `user-event` if you use them.
 - **`unmount()`** removes the island and stops its effects (the attach runs inside `scope()`), so tests don't leak into each other.
-- **`update(props)`** gives the island new props, as a parent re-rendering it would.
+- **Slots and render options** go after the props, as `render` takes them: `mount(server, client, { title: 'Billing' }, { default: '<p>Due</p>' }, { class: 'wide' })`.
+- **`update?.(props)`** gives the island new props, as a parent re-rendering it would. It's `undefined` when the island's attach returns none.
 - `mount` attaches right away: an island's attach mode (`visible`, `interaction`) and its `data-cl-ready` attribute belong to the page's loader, which it skips.
 
 ## Test islands in a browser

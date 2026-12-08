@@ -1,0 +1,10 @@
+<script lang="ts">
+  const props = defProps<{ title?: string }>(() => ({ title: 'Panel' }))
+  let open = state(true)
+</script>
+
+<section class="panel">
+  <h2>{{ props.title }}</h2>
+  <slot />
+  <button [aria-expanded]="open" (click)="open = !open">Toggle</button>
+</section>
