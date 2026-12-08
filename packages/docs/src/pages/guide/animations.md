@@ -16,7 +16,7 @@ Three things here are called a transition. They animate different things:
 | Kind | Animates | Where | Written as |
 |---|---|---|---|
 | [CSS transitions with `@starting-style`](#entering-starting-style) | an element appearing (`@if`, `@for`, or on page load) | any page, no JavaScript | CSS: `transition` and `@starting-style` |
-| [`@transition`](#transition) | an island's `@if` branches entering and leaving, and `@for` rows entering, leaving and moving into place | in an island; loads `clarusjs/motion` (2.3 KB) | a block in the template, plus Vue's classes in CSS |
+| [`@transition`](#transition) | an island's `@if` branches entering and leaving, and `@for` rows entering, leaving and moving into place | in an island; loads `clarusjs/motion` (2.6 KB) | a block in the template, plus Vue's classes in CSS |
 | [View transitions](#page-changes-view-transitions) | the whole page changing on navigation, from the old page to the new | the browser's View Transition API, turned on once with `viewTransitions()` | CSS: `::view-transition-*` |
 
 Use `@starting-style` when only entering needs to animate, and `@transition` when leaving does too. View transitions are separate: they animate one page becoming the next, not an element inside a page. Both can run together.
@@ -142,7 +142,7 @@ Around a `@for`, each row added enters and each row removed leaves, with the sam
 
 clarusjs measures each row before and after the change, puts a moved row back with an inverse `transform`, then takes it off with `-move` added, so your `transition: transform` animates the move. Under reduced motion, rows take their places at once. `mode` doesn't apply to lists, and `@empty` content comes and goes at once.
 
-`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.3 KB gzip) loads only in islands that use it.
+`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.6 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
 
 ## Page changes: view transitions
 

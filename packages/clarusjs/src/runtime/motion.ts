@@ -63,6 +63,8 @@ const animations = (el: Element) => new Promise<Animation[]>((done) => {
       const els = new Set(q.map(([e]) => e))
       const found = new Map<Element, Animation[]>()
       for (const a of document.getAnimations()) {
+        // An infinite one (a spinner inside the branch) never ends: waiting for it would hold the branch 5 s (#909).
+        if (a.effect?.getComputedTiming().endTime === Infinity) continue
         for (let t = (a.effect as KeyframeEffect | null)?.target ?? null; t; t = t.parentElement) if (els.has(t)) { found.set(t, [...(found.get(t) ?? []), a]); break }
       }
       for (const [e, f] of q) f(found.get(e) ?? [])
