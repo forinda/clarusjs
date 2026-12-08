@@ -176,7 +176,7 @@ function propAt(project: Project, path: string, text: string, offset: number): H
   const event = /^\(([\w$.:-]+)\)$/.exec(whole)?.[1]
   if (event) {
     if (!info.events.includes(event)) return undefined
-    if (event in info.eventTypes) return result('```ts\n@event ' + event + ': ' + info.eventTypes[event] + '\n```\n\n' + `Event from \`<${ctx.tag}>\`: \`$event\` is its value, \`$info\` has \`reason\`, \`event\` and \`cancel()\``)
+    if (event in info.eventTypes) return result('```ts\n' + event + ': ' + info.eventTypes[event] + '\n```\n\n' + `Event from \`<${ctx.tag}>\`: \`$event\` is its value, \`$info\` has \`reason\`, \`event\` and \`cancel()\``)
     return result(`Event \`${event}\` from \`<${ctx.tag}>\`: its data is \`$event.detail\``)
   }
   const name = /^\[\(([\w$-]+)\)\]$|^\[([\w$-]+)\]$|^([\w$-]+)$/.exec(whole)?.slice(1).find(Boolean)
