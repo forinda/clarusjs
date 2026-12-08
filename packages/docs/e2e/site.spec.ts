@@ -1421,6 +1421,12 @@ test('an unknown address gets the 404 page with status 404, and its links work a
   const res = await page.goto('/no/such/page')
   expect(res!.status()).toBe(404)
   await expect(page.locator('h1')).toHaveText('Page not found')
+  // #852: never indexed, and no address of its own (404.html and 500.html carry the same head)
+  for (const html of [await page.content(), await (await request.get('/404.html')).text(), await (await request.get('/500')).text()]) {
+    expect(html).toContain('<meta name="robots" content="noindex">')
+    expect(html).not.toContain('rel="canonical"')
+    expect(html).not.toContain('og:url')
+  }
   await page.getByRole('link', { name: 'Get started' }).click()
   await expect(page).toHaveURL(/\/guide\/getting-started$/)
   expect(await (await request.get('/robots.txt')).text()).toBe('User-agent: *\nAllow: /\n\nSitemap: https://clarusjs.com/sitemap.xml\n')
