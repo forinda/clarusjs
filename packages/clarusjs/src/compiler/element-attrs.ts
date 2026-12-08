@@ -2,6 +2,8 @@
 // compiler passes their names through to the root; check types a parent's attributes by them. From the HTML spec's
 // attribute lists. ponytail: a fixed set of form, link and media elements; add one when a component needs it.
 
+import { isUrlAttr } from '../runtime/attrs.ts'
+
 const B = 'boolean'
 const S = 'string'
 const N = 'string | number'
@@ -42,4 +44,20 @@ export const ELEMENT_ATTRS: Record<string, Record<string, string>> = {
 /** The attributes `@extends tag` passes through: the element's and the global ones. */
 export function extendedAttrs(tag: string): Record<string, string> {
   return { ...GLOBAL, ...ELEMENT_ATTRS[tag] }
+}
+
+// #831: DOM properties a binding sets in the browser, by tag: their attribute doesn't control them once the page has
+// loaded (a picked option, a media element's muted) or at all (`only`). The server still writes the attribute.
+const PROPERTIES: Record<string, string[]> = { input: ['indeterminate'], option: ['selected'], audio: ['muted', 'srcObject'], video: ['muted', 'srcObject'] }
+
+/**
+ * The property `[name]` on `<tag>` sets in the browser, if any (#831): a known DOM one (`only`: it has no attribute),
+ * or on a custom element (a tag with a -) its own, for an object or a function (`custom`). Not a URL attribute (its
+ * value goes through the URL check), data-*, aria-*, class, style, value or checked (their own handling).
+ */
+export function propertyOf(tag: string, name: string): { name: string; only?: true; custom?: true } | undefined {
+  const known = PROPERTIES[tag.toLowerCase()]?.find((p) => p.toLowerCase() === name.toLowerCase())
+  if (known) return { name: known, ...(known === 'indeterminate' || known === 'srcObject' ? { only: true as const } : {}) }
+  if (tag.includes('-') && !isUrlAttr(name) && !/^(data-|aria-|(value|checked|class|style)$)/i.test(name)) return { name, custom: true }
+  return undefined
 }

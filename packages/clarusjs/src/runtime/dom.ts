@@ -600,6 +600,22 @@ export function attr(ctx: Ctx, index: number, name: string, fn: () => unknown, t
 }
 
 /**
+ * Keep property `name` of the element marked `data-cl-a="index"` in sync with `fn()` (#831): one its attribute
+ * doesn't control (`indeterminate`, an option's `selected` once picked, a media element's `muted`). On a custom
+ * element (`custom`) only an object or a function is a property; any other value stays an attribute.
+ * @internal Compiled components call this; apps don't.
+ */
+export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, custom?: 1): void {
+  const el = marked(ctx, `[data-cl-a="${index}"]`)
+  if (!el) return
+  effect(() => {
+    const v = fn()
+    if (!custom || (v !== null && typeof v === 'object') || typeof v === 'function') (el as unknown as Record<string, unknown>)[name] = v
+    else put(el, name, attrValue(name, v, el.localName))
+  })
+}
+
+/**
  * A @model input: writing it asks the parent island to update its state (a bubbling, cancelable cl:model event from
  * the island); when no parent takes it (a top-level island), the input keeps the value itself. New props from the
  * parent set it with own().
