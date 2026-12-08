@@ -40,6 +40,12 @@ let held = ''
 // The page's own inline scroll-behavior while a navigation's commit has made scrolling instant (else undefined).
 let ownScroll: string | undefined
 
+/** The router put in the next page's <html> attributes: keep scrolling instant, then put back that page's own. */
+export function newRoot(): void {
+  const { style } = document.documentElement
+  if (ownScroll != null) (ownScroll = style.scrollBehavior), (style.scrollBehavior = 'auto')
+}
+
 /**
  * Take over the navigations `pick` wants. A page loads one navigator (the router or fragments), so one picker.
  * @see https://clarusjs.com/guide/client-routes
