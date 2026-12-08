@@ -36,3 +36,20 @@ test('clarusjs-ai skill installs it as a Claude Code project skill (.claude/skil
   expect(installSkill(root)).toBe(resolve(root, '.claude/skills/clarusjs/SKILL.md'))
   expect(readFileSync(resolve(root, '.claude/skills/clarusjs/SKILL.md'), 'utf8')).toBe(skill())
 })
+
+test('#873: the guidance teaches the script form: every tscl example compiles and lints clean, none declares with @input or @model', () => {
+  const text = skill()
+  const blocks = [...text.matchAll(/```tscl( right)?\n([\s\S]*?)```/g)].map((m) => m[2]!)
+  expect(blocks.length).toBeGreaterThanOrEqual(6)
+  const file = 'src/components/example.tscl'
+  for (const source of blocks) {
+    expect(source, source).not.toMatch(/^@(input|model)\b/m)
+    expect(() => compile(source, { file, target: 'client' }), source).not.toThrow()
+    expect(lint(source, file), source).toEqual([])
+  }
+  for (const wanted of ['defProps<', 'defModel<', 'defEvents<', '+layout.tscl', '+guard.ts', 'RequestHandler', "from 'clarusjs/forms'", '@await (', '<style scoped>']) {
+    expect(text, wanted).toContain(wanted)
+  }
+  // A script that only declares (props, imports, types) ships nothing: a script alone doesn't make an island.
+  expect(text).not.toContain('A component with a `<script>` is an island')
+})

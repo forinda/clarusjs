@@ -43,6 +43,11 @@ test('attach returns an update: holes, derived() and effects that read an input 
   expect(text('.count')).toBe('0')
 })
 
+test('writing to a prop declared with defProps() names it as a prop, not an @input', () => {
+  expect(compileError('<script lang="ts">\n  const { count = 0 } = defProps<{ count?: number }>()\n  function f() { count++ }\n</script>\n<p>{{ count }}</p>\n').message)
+    .toBe("x.tscl:3:18 prop count is read-only: props belong to the parent. Copy it to change it here: let local = state(count)")
+})
+
 test('writing to an input is a located compile error; a local of the same name may be written', () => {
   expect(compileError('@input count: number = 0\n<script>\n  function f() { count = 5 }\n</script>\n<p>{{ count }}</p>\n').message)
     .toBe("x.tscl:3:18 @input count is read-only: inputs belong to the parent. Copy it to change it here: let local = state(count)")
