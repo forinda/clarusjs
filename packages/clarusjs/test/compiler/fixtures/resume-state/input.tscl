@@ -1,0 +1,12 @@
+{{-- #883: top-level writes apply once; the server computes derived values from the final state --}}
+<script>
+  let n = state(0)
+  const double = derived(() => n * 2)
+  n++
+  let items = state([1])
+  items = [...items, 2]
+  let untouched = state('a')
+  const add = () => n++
+</script>
+
+<button (click)="add()">{{ n }} {{ double }} {{ items.length }} {{ untouched }}</button>

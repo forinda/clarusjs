@@ -7,7 +7,9 @@ These fail to compile, with `file.tscl:line:col` and a message that says what to
 ```
 
 ```tscl right
-@input loggedIn: boolean = false
+<script lang="ts">
+  const { loggedIn = false } = defProps<{ loggedIn?: boolean }>()
+</script>
 <header>
   @if (loggedIn) {
     <p>Hi</p>
@@ -15,11 +17,11 @@ These fail to compile, with `file.tscl:line:col` and a message that says what to
 </header>
 ```
 
-An `@input` belongs to the parent: it is read-only. Copy it into state to change it.
+A prop belongs to the parent: it is read-only. Copy it into state to change it.
 
 ```tscl wrong
-@input count: number = 0
-<script>
+<script lang="ts">
+  const { count = 0 } = defProps<{ count?: number }>()
   function add() {
     count++
   }
@@ -28,8 +30,8 @@ An `@input` belongs to the parent: it is read-only. Copy it into state to change
 ```
 
 ```tscl right
-@input count: number = 0
-<script>
+<script lang="ts">
+  const { count = 0 } = defProps<{ count?: number }>()
   let n = state(count)
   function add() {
     n++
@@ -38,7 +40,8 @@ An `@input` belongs to the parent: it is read-only. Copy it into state to change
 <button type="button" (click)="add()">{{ n }}</button>
 ```
 
-An event needs a `<script>`: a component without one is static HTML and ships no JavaScript.
+An event handler that changes something needs that state declared in a `<script>`: `state()` is what makes the
+component an island, so the handler runs in the browser.
 
 ```tscl wrong
 <button type="button" (click)="open = !open">Toggle</button>

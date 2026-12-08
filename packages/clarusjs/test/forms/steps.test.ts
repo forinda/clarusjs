@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Multi-step forms: steps are [data-cl-step][id] sections of one form, one shown at a time, the current one in the
 // URL hash; next() checks the current step, back() never does.
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
 import { scope, state } from '../../src/runtime/signals.ts'
 
@@ -186,5 +186,20 @@ test('#722: a step without a legend or heading focuses its first control, as bef
   const { f, input } = mount()
   fill(input('name'), 'Ada')
   expect(await f.next()).toBe(true)
+  expect(document.activeElement).toBe(input('plan'))
+})
+
+test('#858: submitting from a step before the last (Enter in a field) means next(): the later steps stay unchecked', async () => {
+  const { f, input } = mount()
+  const formEl = document.querySelector('form')!
+  const submit = () => formEl.dispatchEvent(new SubmitEvent('submit', { cancelable: true, submitter: document.querySelector('button') }))
+  fill(input('name'), 'Ada')
+  submit()
+  await vi.waitFor(() => expect(f.step).toBe('plan'))
+  expect(f.error('plan')).toBe('') // a step not seen yet shows no errors
+  // On the plan step: its own error, and it stays
+  submit()
+  await vi.waitFor(() => expect(f.error('plan')).not.toBe(''))
+  expect(f.step).toBe('plan')
   expect(document.activeElement).toBe(input('plan'))
 })

@@ -96,6 +96,10 @@ import { z } from 'zod'
 const f = form(signup, { schema: z.object({ name: z.string().min(2), email: z.string().email() }) })
 ```
 
+**Without `submit`:** a valid form is sent as usual, to its `action`. Leave the field empty and press Search: the engine shows the error. Type something: the page loads with `?q=` in its address.
+
+<nativeSearch />
+
 ## Attributes
 
 What the engine reads in the form's markup, and what it sets:
