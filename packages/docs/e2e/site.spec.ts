@@ -3693,6 +3693,14 @@ test('cancellation (#868): a visitor who leaves during a page\'s guard stops its
   // Stays: the guard, then load().
   expect((await page.request.get('/demos/slow-report?run=stay')).ok()).toBe(true)
   expect(await steps('stay')).toEqual(['guard', 'load'])
+  // A long run id is cut the same way when recorded, linked and looked up; a run reused keeps only its last steps.
+  const long = 'x'.repeat(50)
+  await page.goto(`/demos/slow-report?run=${long}`)
+  await page.getByRole('link', { name: '/api/demo-report-run' }).click()
+  await expect(page.locator('body')).toContainText('["guard","load"]')
+  for (let i = 0; i < 6; i++) await page.request.get('/demos/slow-report?run=again')
+  expect((await steps('again')).length).toBe(10)
+  await page.goto('/reference/server')
   // Leaves while the guard runs (opens the page, then stops loading it): the browser drops the connection, and the
   // server never starts load().
   await page.evaluate(() => {

@@ -129,15 +129,19 @@ For data the page needs when it loads, use `load()` on the server instead.
 <script lang="ts">
   import { form } from 'clarusjs/forms'
   let signup = state({ email: '' })
+  let failed = state('')
   const f = form(signup, {
     submit: async (values) => {
+      failed = ''
       const r = await fetch('/api/signup', { method: 'POST', body: JSON.stringify(values) })
-      // A failed request resolves too: say so on a field, or the form counts as sent.
-      if (!r.ok) return { errors: { email: "Couldn't sign up. Try again." } }
+      // A failed request resolves too. Say so apart from the fields: a field error would block sending the same
+      // values again, and a 503 is worth a retry. Return { errors } only for what the server rejected (a taken email).
+      if (!r.ok) failed = "Couldn't sign up. Try again."
     },
   })
 </script>
 <form [engine]="f">
+  <p role="alert">{{ failed }}</p>
   <div data-cl-field>
     <label for="email">Email</label>
     <input id="email" type="email" required [(value)]="signup.email" />
