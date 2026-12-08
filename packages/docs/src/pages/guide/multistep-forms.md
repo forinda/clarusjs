@@ -78,6 +78,31 @@ Without JavaScript, nothing sets `data-cl-steps`, and the form is one long form 
 </ol>
 ```
 
+## Checking a step on the server
+
+Some checks need your server: is this username taken, has this email applied already? Give the form a check for that step, by its id. It runs when Next leaves the step, once the step's own fields are valid, so an empty field never reaches the server. Submit runs it once more, because a value can change after its step was left. It never runs as the visitor types.
+
+```ts
+const f = form(signup, {
+  steps: {
+    account: async (values, { signal }) => {
+      const r = await fetch(`/api/username?u=${encodeURIComponent(values.username)}`, { signal })
+      return (await r.json()).taken ? { username: 'That username is taken.' } : undefined
+    },
+  },
+  submit: (values) => send(values),
+})
+```
+
+- **What it returns:** errors by path, or nothing when the step is fine. They land like the server's: on their fields, focused, in the summary, and gone once that field changes.
+- **While it runs**, `f.pending` is true: `{{ f.pending ? 'Checking…' : 'Next' }}` on the button.
+- **A newer move wins:** going back or to another step aborts it through `signal` (pass it to `fetch`), and a late answer is ignored.
+- **When it fails** (the network, an error thrown), the visitor stays on the step with a form-level error, "This step couldn't be checked. Try again.", or your `messages.step`. The next Next tries again.
+
+The application demo above checks step 1 this way: enter `taken@example.com` as the email and press Next.
+
+To check as the visitor types instead, put the rule in the [schema](/guide/form-validation#where-errors-come-from), which may be async.
+
 ## A review step
 
 The last step can show what was entered before it's sent, each part with a way back to its step. The values are the form's state, so the review reads them directly:

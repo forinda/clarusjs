@@ -1671,6 +1671,23 @@ test('multistep forms: steps as components in one island; each binds its part wi
   expect(violations).toEqual([])
 })
 
+test('multistep forms: a step check asks the (pretend) server on Next; its error lands on the field and keeps the step', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('cl-island[c="apply-form"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await demo.getByLabel('Full name').fill('Ada Lovelace')
+  const email = demo.getByLabel('Email', { exact: true })
+  await email.fill('taken@example.com')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('#apply-applicant')).toContainText('An application with this email is already in.')
+  await expect(email).toBeFocused()
+  await expect(demo.locator('#apply-addresses')).toBeHidden()
+  await email.fill('ada@example.com')
+  await expect(demo.locator('#apply-applicant')).not.toContainText('already in') // a changed value clears it
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('#apply-addresses legend').first()).toBeFocused()
+})
+
 test('multistep forms: steps as islands of their own, one form through a store; each step marks itself and connects with [engine]', async ({ page }) => {
   await page.goto('/guide/multistep-forms')
   const demo = page.locator('form.booking-form')

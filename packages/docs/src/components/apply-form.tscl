@@ -5,10 +5,12 @@
 @import applyAddresses from './apply-addresses.tscl'
 <script lang="ts">
   import { form } from 'clarusjs/forms'
-  import { emptyApplication } from '~/application.ts'
+  import { checkApplicant, emptyApplication } from '~/application.ts'
   let application = state(emptyApplication())
   let sent = state('')
   const f = form(application, {
+    // Step 1, on Next: has this email applied already? (a request to your server)
+    steps: { 'apply-applicant': checkApplicant },
     async submit(values) {
       await new Promise((done) => setTimeout(done, 300)) // a request to your server
       sent = 'Thanks, ' + values.applicant.name + ': we got your application.'
@@ -36,7 +38,7 @@
       <button type="button" (click)="f.back()">Back</button>
     }
     @if (f.step !== 'apply-review') {
-      <button type="button" class="primary" (click)="f.next()">Next</button>
+      <button type="button" class="primary" [aria-busy]="f.pending" (click)="f.next()">{{ f.pending ? 'Checking…' : 'Next' }}</button>
     }
   </div>
   @if (sent) {
