@@ -51,9 +51,11 @@ export function provideOn(root: Element, cx: object): void { provided.set(root, 
 /**
  * The context a region renders with: its island's own, plus what each island holding the region (it sits in their
  * slot ranges, between them and `root`) provides, inner ones first. Spreading (Object.assign drops a __proto__ key)
- * reads the getters now, so the region follows the values it read.
+ * reads the getters now, so the region follows the values it read. Rows and branches that render components call it
+ * from their own HTML (#864), so a site without them doesn't ship it.
+ * @internal
  */
-function contextAt(node: Node, root: Element, own?: object): object | undefined {
+export function contextAt(node: Node, root: Element, own?: object): object | undefined {
   let cx: object | undefined
   for (let n = node.parentNode; n && n !== root; n = n.parentNode) if ((n as Element).localName === 'cl-island') cx = { ...provided.get(n as Element), ...cx }
   return cx ? { ...own, ...cx } : own
@@ -199,7 +201,7 @@ function rangeNodes(start: Node, end: Node): Node[] {
  * removes the old branch (disposing its effects and handlers), inserts the new branch's HTML and wires it.
  * @internal Compiled components call this; apps don't.
  */
-export function block(ctx: Ctx, index: number, which: () => number, branches: { html: () => string; wire: () => void }[]): void {
+export function block(ctx: Ctx, index: number, which: () => number, branches: { html: (at: Node) => string; wire: () => void }[]): void {
   const b = blocks(ctx)[index]
   if (!b) return
   let current = b.k
@@ -214,7 +216,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         dispose?.()
         while (b.start.nextSibling && b.start.nextSibling !== b.end) b.start.nextSibling.remove()
         reshaped()
-        if (k >= 0) insertHtml(branches[k]!.html(), b.end)
+        if (k >= 0) insertHtml(branches[k]!.html(b.end), b.end)
         current = k
       }
       first = false
@@ -308,8 +310,8 @@ export function forBlock(
   index: number,
   list: () => unknown,
   keyOf: (item: any, i: number) => unknown,
-  row: { html: (item: any, i: number, list: unknown[]) => string; wire: (ctx: Ctx, item: Signal<any>, index: Signal<number>, count: Signal<number>) => void },
-  empty: { html: () => string; wire: (ctx: Ctx) => void } | null,
+  row: { html: (item: any, i: number, list: unknown[], at: Node) => string; wire: (ctx: Ctx, item: Signal<any>, index: Signal<number>, count: Signal<number>) => void },
+  empty: { html: (at: Node) => string; wire: (ctx: Ctx) => void } | null,
   t?: ForTransition,
 ): void {
   const f = scan(ctx).fors[index]
@@ -380,7 +382,7 @@ export function forBlock(
             kept.index.set(i)
             return kept
           }
-          const html = row.html(item, i, items)
+          const html = row.html(item, i, items, f.end)
           islands ||= html.includes('<cl-island')
           const { first: start, last: end } = insertHtml(`<!--[r-->${html}<!--]-->`, f.end, 1)
           const r = wireRow({ start: start as Comment, end: end as Comment }, keys[i], item, i)
@@ -417,7 +419,7 @@ export function forBlock(
         reshaped()
         emptyRange = null
       } else if (!items.length && !emptyRange && empty) {
-        const { first: start, last: end } = insertHtml(`<!--[e-->${empty.html()}<!--]-->`, f.end)
+        const { first: start, last: end } = insertHtml(`<!--[e-->${empty.html(f.end)}<!--]-->`, f.end)
         emptyRange = wireEmpty({ start: start as Comment, end: end as Comment })
       }
     }))

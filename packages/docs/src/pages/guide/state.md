@@ -57,6 +57,8 @@ No clone is needed: writing the state never reaches the parent's object, because
 
 An island's state is rendered on the server first. Its values travel with the HTML, so the browser picks up exactly where the server left off: an initial value like `Date.now()` isn't computed a second time. Values can be plain JSON, `Date`, `Map`, `Set`, `BigInt` and `undefined`; functions and class instances can't be sent.
 
+The script itself runs in both places. Top-level code that changes state (`count++`, `items = [...items, extra]`) runs on the server, and again in the browser, which then goes back to the server's final values. A write therefore applies once, and derived values follow it on both sides. A write that depends on `browser` is the browser's own and stays: `if (browser) canSpeak = 'speechSynthesis' in window`. Other top-level side effects, such as a `fetch` or a `console.log`, do run twice; put browser-only work under `if (browser)`, in an `effect()` or in an event handler.
+
 ::: warning Island props and state are public
 They are written into the page so the browser can continue from them. Never put secrets in them. Reading server-only globals such as `process` in an island&#39;s script is a build error for this reason.
 :::

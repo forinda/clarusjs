@@ -36,7 +36,7 @@ export type TransitionOptions = {
   onAfterLeave?(el: Element): void
 }
 
-type Branch = { html: () => string; wire: () => void }
+type Branch = { html: (at: Node) => string; wire: () => void }
 const failed = (err: unknown) => console.error('[clarusjs] a @transition hook failed', err)
 type Dir = 'enter' | 'leave'
 
@@ -215,7 +215,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
   const insert = (k: number, animate = true): Promise<unknown> => {
     if (!alive || k < 0) return Promise.resolve()
     for (const n of gone[k] ?? []) n.parentNode?.removeChild(n)
-    const { first: from, last } = insertHtml(branches[k]!.html(), b.end)
+    const { first: from, last } = insertHtml(branches[k]!.html(b.end), b.end)
     live = from && last ? between(from.previousSibling ?? b.start, last.nextSibling ?? b.end) : []
     dispose = scope(() => branches[k]!.wire())
     return animate ? enter(live) : Promise.resolve()

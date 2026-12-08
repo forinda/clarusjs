@@ -2,9 +2,15 @@
 import { guardCode } from './events.ts'
 import type { ComponentIR, IRNode } from './ir.ts'
 import { FOR_IMPLICIT, valueClause } from './parse.ts'
-import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived } from './html-expr.ts'
+import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived, AT } from './html-expr.ts'
 import { formName, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
 import { contextLines, indentScript, inputsLine, renderName } from './shared.ts'
+
+// #864: a @for row or @if branch rendered in the browser sits where islands around it (a menu holding the list) may
+// provide context: the runtime passes its place, and it renders with the context there.
+const places = (nodes: IRNode[]) => walk(nodes).some((x) => x.kind === 'component' || x.kind === 'slot')
+const atPlace = (nodes: IRNode[], params: string, body: string, cx = places(nodes)) => `(${cx && !params ? AT : params}) => ${body}`
+const placed = (all: IRNode[]) => all.some((x) => (x.kind === 'for' || x.kind === 'if' || x.kind === 'await') && x.block >= 0 && places([x]))
 
 /** `hot`: in dev, the module that swaps a changed island in place (#53); its updates are accepted. */
 export function emitClient(ir: ComponentIR, hot?: string): string {
@@ -32,6 +38,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     all.some((n) => n.kind === 'for' && !n.transition && n.block >= 0) && 'forBlock as __cl_for',
     all.some((n) => n.kind === 'for' && n.block >= 0 && rowNames(n, ir.events).some((x) => x !== '$count')) && 'derived as __cl_derived',
     hasRegions && 'region as __cl_region',
+    placed(all) && 'contextAt as __cl_cxAt',
     all.some((n) => n.kind === 'component' && (n.children.length > 0 || n.fills.some((f) => !f.params))) && 'untrack as __cl_untrack',
     all.some((n) => n.kind === 'component' && !!n.models?.length) && 'model as __cl_model',
     all.some((n) => n.kind === 'component' && !!n.listens?.length) && 'listen as __cl_listen',
@@ -83,6 +90,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   out += contextLines(ir, '__cl_props.__cl_cx')
   // What it provides, for content another island re-renders inside it (#465).
   if (ir.provides) out += `  __cl_provideOn(__cl_root, __cl_cx)\n`
+  // Its own context, for rows and branches it renders: they add what islands around them provide (#864).
+  if (placed(walk(ir.nodes))) out += `  const __cl_own = __cl_cx\n`
   // Inputs: read-only signals (writes are compile errors), set from props now and by the returned update.
   const inputs = ir.inputs.filter((i) => ir.signals.get(i.name) === 'input' || ir.signals.get(i.name) === 'model')
   const value = (i: (typeof inputs)[number], from: string) =>
@@ -164,7 +173,7 @@ function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx
     }
     if (n.kind === 'if' && n.block >= 0) {
       const branches = n.branches.map((b, i) =>
-        `    { html: () => ${htmlExpr(b.nodes, rw)}, wire: ${fn('', wiring(ir, b.nodes, `${n.block}.${i}`, ctx, signals, depth))} },`)
+        `    { html: ${atPlace(b.nodes, '', htmlExpr(b.nodes, rw))}, wire: ${fn('', wiring(ir, b.nodes, `${n.block}.${i}`, ctx, signals, depth))} },`)
       if (n.transition) {
         const arg = (x: string | null, none: string) => (x === null ? none : wrapExpr(rw.expr(x)))
         lines.push(`__cl_tb(${ctx}, ${n.block}, () => ${whichExpr(n, rw)}, [\n${branches.join('\n')}\n  ], ${arg(n.transition.name, '"cl"')}, ${arg(n.transition.options, 'undefined')})`)
@@ -178,9 +187,9 @@ function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx
         if (!b) return `    { html: () => "", wire: () => {} },`
         const plain = rw.without([b.name])
         const wire = wiring(ir, b.nodes, `${n.block}.${k}`, ctx, new Map([...signals].filter(([name]) => name !== b.name)), depth)
-        return `    { html: () => ((${b.name}) => ${htmlExpr(b.nodes, plain)})(${a}.v()), wire: ${fn('', wire.length ? [`const ${b.name} = ${a}.v()`, ...wire] : [])} },`
+        return `    { html: ${atPlace(b.nodes, '', `((${b.name}) => ${htmlExpr(b.nodes, plain)})(${a}.v())`)}, wire: ${fn('', wire.length ? [`const ${b.name} = ${a}.v()`, ...wire] : [])} },`
       }
-      const branches = [`    { html: () => ${htmlExpr(n.pending, rw)}, wire: ${fn('', wiring(ir, n.pending, `${n.block}.0`, ctx, signals, depth))} },`, named(n.then, 1), named(n.catch, 2)]
+      const branches = [`    { html: ${atPlace(n.pending, '', htmlExpr(n.pending, rw))}, wire: ${fn('', wiring(ir, n.pending, `${n.block}.0`, ctx, signals, depth))} },`, named(n.then, 1), named(n.catch, 2)]
       lines.push(`__cl_block(${ctx}, ${n.block}, () => ${a}.k(), [\n${branches.join('\n')}\n  ])`)
     }
     if (n.kind === 'for' && n.block >= 0) {
@@ -195,9 +204,10 @@ function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx
       const plain = rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)])
       const key = n.track === null ? '$index' : wrapExpr(plain.expr(n.track))
       const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)]
-      const row = `{\n    html: (${rowParams(n)}) => ${htmlExpr(n.nodes, plain)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},\n  }`
+      const cx = places(n.nodes)
+      const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},\n  }`
       const empty = n.empty
-        ? `{\n    html: () => ${htmlExpr(n.empty, rw)},\n    wire: ${fn(rowCtx, wiring(ir, n.empty, `f${n.block}e`, rowCtx, signals, depth + 1))},\n  }`
+        ? `{\n    html: ${atPlace(n.empty, '', htmlExpr(n.empty, rw))},\n    wire: ${fn(rowCtx, wiring(ir, n.empty, `f${n.block}e`, rowCtx, signals, depth + 1))},\n  }`
         : 'null'
       // track may name $index by an alias (let at = $index): bound in the key's parameters too.
       const keyParams = [n.item, '$index', ...n.aliases.filter((a) => a.of === '$index').map((a) => `${a.name} = $index`)].join(', ')

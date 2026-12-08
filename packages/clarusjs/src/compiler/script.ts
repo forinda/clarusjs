@@ -509,6 +509,38 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
 }
 
 /**
+ * The names the script's top-level code assigns (`n++`, `items = […]`) the same way on the server and in the browser:
+ * outside the functions it declares, and not depending on `browser`, where a write is one side's own on purpose.
+ */
+function topLevelWrites(ast: N): Set<string> {
+  const written = new Set<string>()
+  const visit = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(visit)
+    const n = node as N
+    if (/Function/.test(n.type)) return
+    // A write that depends on `browser` (under `if (browser)`, `browser && …`, or with `browser ? … : …` as its value).
+    // ponytail: matches the name `browser`, not an alias of it or `typeof window`; a guard written so is re-seeded.
+    const test = n.type === 'IfStatement' || n.type === 'ConditionalExpression' ? n.test : n.type === 'LogicalExpression' ? n.left : n.type === 'AssignmentExpression' ? n.right : null
+    if (test && JSON.stringify(test).includes('"name":"browser"')) return
+    const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : null
+    // An in-place write (`items.push(2)`, already warned about) mutates the seeded value itself: a re-seed can't undo it.
+    if (target && target.type !== 'MemberExpression') patternNames(target, written)
+    for (const k in n) visit(n[k])
+  }
+  visit(ast.body)
+  return written
+}
+
+/** `printed` (a whole script) with `lines` after its last statement, indented as its first one. */
+function addLines(printed: string, code: string, ast: N, lines: string[]): string {
+  if (!lines.length) return printed
+  const at = /[ \t]*$/.exec(code.slice(0, (ast.body as N[])[0]?.start ?? 0))![0]
+  const tail = /\s*$/.exec(printed)![0]
+  return printed.slice(0, printed.length - tail.length) + lines.map((l) => `\n${at}${l}`).join('') + tail
+}
+
+/**
  * Rewrite a script (or event handler) for the browser. With `stateFromServer`, each top-level `let x = state(init)`
  * starts from the value the server rendered with (`__cl_state.x`) when there is one, so `init` isn't re-run.
  */
@@ -529,7 +561,13 @@ export function rewriteClient(code: string, signals: Signals, options: { stateFr
     }
     return hook(node, parent, key)
   }
-  return code.slice(0, ast.start) + print(ast, code, withState) + code.slice(ast.end)
+  // The script ran on the server too: its top-level writes (`n++`, `items = [...items, 2]`) are in the server's final
+  // state already. Back to that state once they've run again here, so they apply once and derived values follow (#883).
+  // Only states the top-level code writes (not a handler or function, which runs later): the others can't drift.
+  const written = topLevelWrites(ast)
+  const seeded = [...topLevel].filter((d) => d.id.type === 'Identifier' && signals.get(d.id.name) === 'state' && d.init?.arguments?.length && written.has(d.id.name)).map((d) => d.id.name as string)
+  const reseed = seeded.map((n) => `if (__cl_state && ${JSON.stringify(n)} in __cl_state) ${n}.set(__cl_state.${n})`)
+  return code.slice(0, ast.start) + addLines(print(ast, code, withState), code, ast, reseed) + code.slice(ast.end)
 }
 
 export function rewriteClientExpr(expr: string, signals: Signals): string {
@@ -588,9 +626,15 @@ export function provideGetters(code: string): string {
   return code.slice(0, ast.start) + print(ast, code, hook) + code.slice(ast.end)
 }
 
-export function rewriteServer(code: string): string {
+/** `browser`: a render module that runs in the browser (a client route, a child an island re-renders). */
+export function rewriteServer(code: string, browser = false): string {
   const ast = parseScript(code)
-  const hook: Hook = (node) => {
+  // A top-level derived is computed again once the script has run, from the final state (#883): at its own line it
+  // misses the writes after it.
+  const isDerived = (d: N) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'derived'
+  const late = topLevelWrites(ast).size > 0 ? (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some(isDerived)) : []
+  const hook: Hook = (node, parent, key) => {
+    if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
     if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
     const provided = provideCall(node, (n) => print(n, code, hook))
     if (provided) return provided
@@ -599,11 +643,13 @@ export function rewriteServer(code: string): string {
     if (node.callee.name === 'state') return `(${inner})`
     if (node.callee.name === 'derived') return `(${inner})()`
     // A store's current value lives across requests on the server; render from its initial value instead, and from
-    // a copy, so a render that mutates it can't change what the next request sees.
-    if (node.callee.name === 'shared') return `structuredClone((${inner}).initial)`
+    // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
+    // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
+    if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
     return undefined
   }
-  return code.slice(0, ast.start) + print(ast, code, hook) + code.slice(ast.end)
+  const again = late.flatMap((n) => (n.declarations as N[]).filter(isDerived).map((d) => `${d.id.name} = ${print(d.init, code, hook)}`))
+  return code.slice(0, ast.start) + addLines(print(ast, code, hook), code, ast, again) + code.slice(ast.end)
 }
 
 export function referencesSignal(expr: string, signals: Signals): boolean {

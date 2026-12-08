@@ -155,17 +155,23 @@ test('size budget: the browser runtime every island shares stays within 5 KB gzi
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(5 * KB)
 })
 
+// 7,488 B (7.25 KB + 64, was 7.25 KB): #864, @for rows and @if branches rendered in the browser read the context
+// at their place (what islands holding them provide): the runtime's contextAt() was only shipped with regions, and
+// now every island that renders a component inside a block needs it. The fixture's panel does (<counter> in an
+// @if): 7,472 B of 7,424.
 // 7.25 KB (was 7): #647's field fixes (a textarea's value as its text, and fields typed in, restored or autofilled
 // before a lazy island attaches keeping their value and reaching state before a replayed submit) take the site to
 // 7188 B of 7168. Before that, 7 KB (was 6.5): #465 (islands passing content to islands: owner() and slot ranges,
 // context read in the browser, an island waiting for the nested islands holding its content) left it at 6654 B of
 // 6656. Before that, 6.5 KB (was 6): #301's @for $count/$first/$last and #241's field fixes.
-test('size budget: all the JavaScript the fixture site ships stays within 7.25 KB gzip', () => {
+test('size budget: all the JavaScript the fixture site ships stays within 7,488 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(7.25 * KB)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(7.25 * KB + 64)
 })
 
+// 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
+// components): 7,788 B of 7,728.
 // 7,728 B (7.5 KB + 48, was + 32): #885, a signal's effects run in the order they first subscribed (an effect stays
 // subscribed while it re-runs instead of leaving and rejoining at the end), 11 B; under a base the site was at
 // 7,712 B of 7,712.
@@ -175,7 +181,7 @@ test('size budget: all the JavaScript the fixture site ships stays within 7.25 K
 // #659: under a base, an island that renders children also carries baseUrl() and baseAttrs() (the base on URL
 // attributes, each srcset candidate too): 314 B gzip, 7,506 B against 7,192 at '/'. Its own budget, 7.5 KB, rather than
 // raising the one at '/', which most sites are; docs/decisions.md has the smaller srcset parser that was set aside.
-test('size budget: the fixture site under a base (/docs/) stays within 7,728 B gzip', async () => {
+test('size budget: the fixture site under a base (/docs/) stays within 7,792 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -186,7 +192,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 7,728 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.5 * KB + 48)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.5 * KB + 112)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {

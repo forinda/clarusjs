@@ -1,0 +1,2 @@
+1:1 TS2307 Cannot find module './menu.tscl.ts' or its corresponding type declarations. (in generated code)
+1:1 TS2307 Cannot find module './item.tscl.ts' or its corresponding type declarations. (in generated code)

@@ -44,3 +44,22 @@ test('the info icon is a circle with an i, like the others a whole shape', async
   const d = await toast.locator('[data-part="toast-icon"] path').getAttribute('d')
   expect(d).toMatch(/a10 10|A10 10/i) // the circle
 })
+
+test('#863: a toast raised in an open modal dialog shows above it, and its action works there', async ({ page }) => {
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  await page.locator('.demo').getByRole('button', { name: 'In a dialog…' }).click()
+  const dialog = page.locator('dialog#toast-dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Delete project' }).click()
+  await expect(page.locator('.demo .out')).toHaveText('1')
+  await page.getByRole('button', { name: 'Undo' }).click({ timeout: 3000 })
+  await expect(page.locator('.demo .out')).toHaveText('0')
+  await expect(dialog).toBeVisible() // the dialog stays open
+  // Closed: the list goes back to its region
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.locator('.demo').getByRole('button', { name: 'Delete project' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click({ timeout: 3000 })
+  await expect(page.locator('.demo .out')).toHaveText('0')
+})
