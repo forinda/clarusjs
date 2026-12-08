@@ -450,7 +450,8 @@ type Handlers = ((e: Event, el: Element) => void)[]
 const registry = new WeakMap<Element, Map<string, WeakMap<EventTarget, Handlers>>>()
 
 /**
- * Register a handler for the element marked `data-cl-e="index"` inside `ctx`.
+ * Register a handler for the elements marked `data-cl-e="index"` inside `ctx` (one, or each copy of a slot placed
+ * twice).
  * One listener per island per event type; it goes along the event's path from the target to the island root, running
  * each element's handlers innermost first and stopping when one calls `stopPropagation()`. A handler that throws is
  * reported (`reportError`) and the rest still run.
@@ -458,8 +459,8 @@ const registry = new WeakMap<Element, Map<string, WeakMap<EventTarget, Handlers>
  */
 export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Element) => void): void {
   const root = rootOf(ctx)
-  const el = marked(ctx, `[data-cl-e="${index}"]`)
-  if (!el) return
+  const els = allMarked(ctx, `[data-cl-e="${index}"]`)
+  if (!els.length) return
   let types = registry.get(root)
   if (!types) registry.set(root, (types = new Map()))
   let handlers = types.get(type)
@@ -479,10 +480,12 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
       }
     }, !!c)
   }
-  let list = handlers.get(el)
-  if (!list) handlers.set(el, (list = []))
-  list.push(fn)
-  onDispose(() => { const at = list.indexOf(fn); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
+  for (const el of els) {
+    let list = handlers.get(el)
+    if (!list) handlers.set(el, (list = []))
+    list.push(fn)
+    onDispose(() => { const at = list.indexOf(fn); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
+  }
 }
 
 /**
@@ -522,17 +525,21 @@ export function use(ctx: Ctx, index: number, get: () => unknown): void {
 
 /** The element matching `selector` in `ctx`: this island's (not a nested island's), and in a row, that row's. */
 export function marked(ctx: Ctx, selector: string): Element | undefined {
+  return allMarked(ctx, selector)[0]
+}
+
+// Every element matching `selector` in `ctx`: a stateless component placing a slot twice repeats its markers.
+function allMarked(ctx: Ctx, selector: string): Element[] {
   const root = rootOf(ctx)
   const island = islandOf(root)
   const mine = (e: Element) => owner(e) === island
-  if (!('root' in ctx) || ctx.start.parentNode !== ctx.end.parentNode) return [...root.querySelectorAll(selector)].find((e) => mine(e) && inside(ctx, e))
+  if (!('root' in ctx) || ctx.start.parentNode !== ctx.end.parentNode) return [...root.querySelectorAll(selector)].filter((e) => mine(e) && inside(ctx, e))
   // A row with sibling markers: the elements between them, not the whole island's once per row.
+  const found: Element[] = []
   for (let n = ctx.start.nextSibling; n && n !== ctx.end; n = n.nextSibling) {
-    if (n.nodeType !== 1) continue
-    const found = ((n as Element).matches(selector) ? [n as Element] : []).concat([...(n as Element).querySelectorAll(selector)]).find(mine)
-    if (found) return found
+    if (n.nodeType === 1) found.push(...[n as Element, ...(n as Element).querySelectorAll(selector)].filter((e) => e.matches(selector) && mine(e)))
   }
-  return undefined
+  return found
 }
 
 // Sets or removes an attribute; an unchanged one (at attach, as the server wrote it) isn't written again, which would
