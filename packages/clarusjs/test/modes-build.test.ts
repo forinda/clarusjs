@@ -176,15 +176,17 @@ test('#180: clarusjs/navigation ships only with islands that import it', async (
   expect(js.some((code) => code.includes('currententrychange'))).toBe(false) // this site never imports it
 })
 
+// 1,376 B (was 1,344): instant scroll under scroll-behavior: smooth (#905 item 3) takes it to 1,344 B with no room
+// left; a loader with a different hashed name moved it by a byte.
 // 1,344 B: refusing a fragment from another deploy (#923: a build id in pages and fragments, compared before the swap)
 // takes it from 1,277 B to 1,321 B. 1.25 KB: keeping the scroll position when asked (see the router's budget). 1.2 KB: review fixes on #186 (see the router's budget). 1.15 KB before: aborting a navigation (#193) stops its fragment request and can hold the URL until the page is ready (1 KB
 // until then).
-test('#36: with fragments on, static pages load the navigation script, which stays within 1,344 B gzip', async () => {
+test('#36: with fragments on, static pages load the navigation script, which stays within 1,376 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
   const nav = /<script type="module" src="(\/assets\/cl-nav-[^"]+)"><\/script>/.exec(html)?.[1]
   expect(nav).toBeDefined()
-  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1344)
+  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1376)
 })
 
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {
