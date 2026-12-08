@@ -319,6 +319,20 @@ test('#832 event-name: (window:x) and (document:x) listen on the element, and ne
   ])
 })
 
+test('#832 event-name: (document:keydown) on a component or a custom element is its own event, not a warning', () => {
+  const source = `@import fancyButton from './fancy-button.tscl'
+<script>
+  let n = state(0)
+</script>
+<div>
+  <fancy-button (document:keydown)="n++" />
+  <fancyButton (window:resize)="n++" />
+  <my-widget (document:keydown)="n++"></my-widget>
+</div>
+`
+  expect(lint(source, file).filter((m) => m.rule === 'event-name')).toEqual([])
+})
+
 test('#832 event-name: a misspelled DOM event on an HTML element, with the name it likely meant', () => {
   const source = `@import fancyButton from './fancy-button.tscl'
 <script>
