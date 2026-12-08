@@ -40,6 +40,23 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   per scroll event) still left 1,025 B. Under 1 KB only by also dropping PageUp/PageDown. It got its own budget,
   1.25 KB, outside the index like drag-drop's.
 
+## Reactivity
+
+- **Proxy-based deep reactivity** (#970 review follow-up, branch `exp/proxy`). `state()` of an object or array as a deep
+  proxy (per-key tracking, array and Map/Set methods) cost about 660 B gzip on the browser runtime (5,158 to 5,819 B:
+  objects 319, arrays 146, Map/Set 168, unwrapping 25). It breaks what island state relies on: `structuredClone`
+  throws on a proxy, and after `s = [...s, x]` the elements stay proxies, so unwrapping the top level isn't enough
+  (#904). Identity breaks (`state(x).get() !== x`; `.find(o => o === obj)` misses), a derived's value becomes writable
+  in place, and it fixes none of the scheduling bugs: an effect pushing to an array it read loops (push reads
+  `length`). Vue's and Svelte's proxies show the same costs (about 1,000 lines each for arrays and collections).
+  The compiler already turns every top-level read and write into `get()`/`set()`, which is what a proxy would detect.
+  If in-place updates are ever wanted, rewrite `items.push(x)` to `items = [...items, x]` at compile time (the
+  `mutationsOf` warning already writes that replacement), for no runtime bytes. A list of a signal's subscribers for
+  debugging doesn't need a proxy either: a dev-only registry costs 0 production bytes.
+- **Push-pull without the equality cutoff** (branch `exp/push-pull`, variant E). Marking everything downstream dirty
+  on a write, with no "check" level, saves about 57 B gzip, but an unchanged derived (`count > 0`) then re-runs its
+  `@if` and text effects on every change. Kept the cutoff: push-pull cost about 115 B with it.
+
 ## TypeScript in scripts
 
 `<script lang="ts">` is parsed with acorn and `@sveltejs/acorn-typescript`, and its type-only syntax is turned to spaces,
