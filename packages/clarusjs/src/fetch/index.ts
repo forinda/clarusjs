@@ -173,7 +173,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
       const k = untrack(options.key!)
       // What the HTML shows now beats an older cached answer: fresh, no request. The same answer again (another
       // resource from this page load) changes nothing: a request already on its way stays the newest.
-      if (k) { const e = entryOf(k); if (!e.has || hash(e.value) !== hash(options.initial)) store(e, options.initial, ++e.seq) }
+      if (k) { const e = entryOf(k); if (!e.has || !same(e.value, options.initial)) store(e, options.initial, ++e.seq) }
     } catch {} // a key that throws is an error on the first run
   }
 
@@ -406,6 +406,8 @@ const cache = new Map<string, Entry>()
  * A key's hash: JSON with object keys sorted, so { page, q } and { q, page } are one key. Keys are plain values:
  * like JSON, undefined properties drop out, and Maps and Sets are all `{}`.
  */
+// The same data: by its JSON, or for what JSON can't write (a BigInt, a cycle), as the same value.
+const same = (a: unknown, b: unknown) => { try { return hash(a) === hash(b) } catch { return Object.is(a, b) } }
 const hash = (v: unknown) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x))
 const entryOf = (key: unknown[]): Entry => {
   const h = hash(key)

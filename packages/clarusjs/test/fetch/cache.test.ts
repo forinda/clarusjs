@@ -346,3 +346,18 @@ test('review: the same initial again (a second resource from the page load) keep
   expect(r.value).toBe(1)
   expect(again.value).toBe(1)
 })
+
+test('review: an initial that JSON can\'t write (a BigInt) still replaces a different cached answer', async () => {
+  const name = uniq()
+  const first = resource(() => Promise.resolve(0n), { key: () => [name], initial: 1n })
+  await flush()
+  expect(first.value).toBe(1n)
+  const next = resource(() => Promise.resolve(0n), { key: () => [name], initial: 2n })
+  await flush()
+  expect(next.value).toBe(2n)
+  expect(first.value).toBe(2n)
+  // The same BigInt again changes nothing
+  resource(() => Promise.resolve(0n), { key: () => [name], initial: 2n })
+  await flush()
+  expect(first.value).toBe(2n)
+})
