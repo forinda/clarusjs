@@ -196,3 +196,18 @@ test('#831: <select [value]> marks the matching option selected on the server, b
   $('button').dispatchEvent(new Event('click', { bubbles: true }))
   expect($<HTMLSelectElement>('select').value).toBe('a')
 })
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+test('#831: @if and @for inside <svg> in an island create SVG elements; <foreignObject> content stays HTML', async () => {
+  const { $ } = await mount(`<script>
+  let on = state(false); let xs = state([1])
+</script>
+<div><svg>@if (on) {<circle r="5"/>}<foreignObject>@if (on) {<p class="fo">x</p>}</foreignObject>@for (x of xs; track x) {<rect [width]="x"/>}</svg>
+<button (click)="on = !on; xs = [...xs, 2]">go</button></div>`)
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('circle').namespaceURI).toBe(SVG)
+  expect($('p.fo').namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  const rects = [...document.querySelectorAll('rect')]
+  expect(rects.map((r) => [r.namespaceURI, r.getAttribute('width')])).toEqual([[SVG, '1'], [SVG, '2']])
+})

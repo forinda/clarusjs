@@ -173,16 +173,19 @@ export function blocks(ctx: Ctx): Block[] {
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
 export function insertHtml(html: string, end: Node, row?: 1): { first: Node | null; last: Node | null } {
+  const p = end.parentNode!
   const t = document.createElement('template')
-  t.innerHTML = html
-  const first = t.content.firstChild
-  const last = t.content.lastChild
-  end.parentNode!.insertBefore(t.content, end)
+  // Inside <svg> (not in a <foreignObject>), the HTML only parses as SVG within an <svg> of its own (#831).
+  const svg = p instanceof SVGElement && p.localName != 'foreignObject'
+  t.innerHTML = svg ? '<svg>' + html : html
+  const c = svg ? t.content.firstChild! : t.content
+  const first = c.firstChild
+  const last = c.lastChild
+  ;(end as ChildNode).before(...c.childNodes)
   if (row) return { first, last } // a @for row: its [s and ]s balance, and forBlock attaches islands (#908)
   reshaped()
   // Child islands in the new HTML attach like the ones on the page (the loader registers this hook).
-  const attachIslands = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
-  if (attachIslands && end.parentNode) attachIslands(end.parentNode)
+  ;(globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p)
   return { first, last }
 }
 
