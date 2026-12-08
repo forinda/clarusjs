@@ -85,6 +85,14 @@ test('trailing-slash URLs resolve too', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText(/Islands/)
 })
 
+test('#917: a missing path, at any depth, gets the 404 page with status 404, its links from the site root', async ({ page }) => {
+  const response = await page.goto('/no/such/page')
+  expect(response?.status()).toBe(404)
+  await expect(page.locator('h1')).toHaveText('Page not found')
+  await page.getByRole('link', { name: 'Get started' }).click()
+  await expect(page).toHaveURL(/\/guide\/getting-started\/?$/)
+})
+
 test('home: only the loader and island code load, and the counter island works', async ({ page }) => {
   const { scripts, errors } = await visit(page, '/')
   expect(scripts.some((s) => /cl-loader-.+\.js$/.test(s))).toBe(true)

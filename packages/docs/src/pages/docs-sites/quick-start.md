@@ -112,6 +112,18 @@ order: 1
 Welcome to the **acme** docs.
 ```
 
+And a page for addresses that don't exist. The build writes it to `404.html`, which static hosts send for unknown paths (without it, they show their own):
+
+```md [src/pages/404.md]
+---
+title: Page not found
+---
+
+# Page not found
+
+There is no page at this address. Go to the [home page](/).
+```
+
 ## Run it
 
 <pm [commands]="['run dev']" />
