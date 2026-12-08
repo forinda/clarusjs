@@ -36,6 +36,7 @@ test('with errors, submit goes to the first one\'s step and field, and lists eve
 
 test('the form\'s own submit runs it (and never reloads the page)', async () => {
   const { f } = mount()
+  f.go('confirm') // on the last step: before it, a submit means next() (#858)
   const event = new Event('submit', { bubbles: true, cancelable: true })
   document.querySelector('form')!.dispatchEvent(event)
   expect(event.defaultPrevented).toBe(true)

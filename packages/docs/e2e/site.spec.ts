@@ -1596,6 +1596,16 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   expect(violations).toEqual([])
 })
 
+test('multistep forms (#858): Enter in a field of the first step means Next: no later step is checked or sent', async ({ page }) => {
+  const demo = await stepsDemo(page, '/guide/multistep-forms')
+  await demo.getByLabel('Name', { exact: true }).fill('Ada')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByLabel('Email', { exact: true }).press('Enter')
+  await expect(demo.locator('#signup-account legend')).toBeFocused()
+  await expect(page).toHaveURL(/#signup-account$/)
+  await expect(demo.locator('#signup-account [aria-invalid="true"]')).toHaveCount(0) // not checked before it's seen
+})
+
 test('form validation: Next stays on a step with errors, shown on their fields and focused; then moves on, in the hash', async ({ page }) => {
   const demo = await stepsDemo(page)
   await expect(demo.locator('#signup-details')).toBeVisible()
