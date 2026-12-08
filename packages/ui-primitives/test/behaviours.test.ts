@@ -119,12 +119,12 @@ test('enter / exit: data-starting-style for a frame, data-open; then data-ending
 })
 
 /** Stub getAnimations: `running` lists each element's animations (with their end time; Infinity never ends). */
-function animations(running: Map<Element, { endTime: number; finished: Promise<unknown> }[]>) {
+function animations(running: Map<Element, { endTime: number; finished: Promise<unknown>; playState?: string; currentTime?: number }[]>) {
   const proto = Element.prototype as unknown as { getAnimations?: (o?: { subtree?: boolean }) => unknown[] }
   const real = proto.getAnimations
   proto.getAnimations = function (this: Element, o?: { subtree?: boolean }) {
     const els = o?.subtree ? [this, ...this.querySelectorAll('*')] : [this]
-    return els.flatMap((e) => (running.get(e) ?? []).map((a) => ({ finished: a.finished, effect: { getComputedTiming: () => ({ endTime: a.endTime }) } })))
+    return els.flatMap((e) => (running.get(e) ?? []).map((a) => ({ finished: a.finished, playState: a.playState ?? 'running', currentTime: a.currentTime ?? 0, playbackRate: 1, effect: { getComputedTiming: () => ({ endTime: a.endTime }) } })))
   }
   return () => { proto.getAnimations = real }
 }
@@ -153,6 +153,19 @@ test('#910: exit waits for its children, not for an infinite animation, and reso
       expect(await again).toBe(false)
       expect(el.hasAttribute('data-open')).toBe(true)
     } finally { restore2() }
+  } finally { restore() }
+})
+
+test('exit: a paused animation, or one paused after the wait began, doesn\'t hold the close forever', async () => {
+  const el = html('<div><span class="a"></span><span class="b"></span></div>')
+  const never = () => new Promise<void>(() => {})
+  // a: paused already (skipped); b: "running" 40 ms from its end but never finishing (paused after the snapshot).
+  const restore = animations(new Map([[el.firstElementChild!, [{ endTime: 300, playState: 'paused', finished: never() }]], [el.lastElementChild!, [{ endTime: 300, currentTime: 260, finished: never() }]]]))
+  try {
+    const started = performance.now()
+    expect(await exit(el)).toBe(true)
+    expect(performance.now() - started).toBeLessThan(1000) // capped near its remaining 40 ms
+    expect(el.hasAttribute('data-ending-style')).toBe(false)
   } finally { restore() }
 })
 

@@ -28,7 +28,7 @@ pnpm add @clarusjs/ui-primitives
 | `focusReturn(el)` | focus goes back to where it was when it stops |
 | `position(floating, anchor, { side, align, offset, flip })` | places a popup by its anchor, in the window; `data-side` and CSS variables |
 
-Each is its own module (the index's, all eight: about 2.8 KB gzip), with no dependencies. Guide: https://clarusjs.com/guide/ui-primitives
+Each is its own module (the index's, all eight: about 2.9 KB gzip), with no dependencies. Guide: https://clarusjs.com/guide/ui-primitives
 
 ## Parts
 

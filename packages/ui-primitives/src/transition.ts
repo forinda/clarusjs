@@ -28,7 +28,7 @@ export async function enter(el: HTMLElement): Promise<void> {
 
 /**
  * Mark `el` closing: data-closed and data-ending-style, until its and its children's animations and transitions finish
- * (an infinite one, a spinner, isn't waited for).
+ * (an infinite one, a spinner, or a paused one isn't waited for; the wait ends by the longest one's time left).
  * @returns `true` once closed: remove or hide it then. `false` when enter() or another exit() came meanwhile: leave it.
  * @example
  * if (await exit(el)) el.hidden = true
@@ -41,7 +41,11 @@ export async function exit(el: HTMLElement): Promise<boolean> {
   el.setAttribute('data-closed', '')
   el.setAttribute('data-ending-style', '')
   await frame() // the ending style applies, and its transitions start
-  await Promise.allSettled((el.getAnimations?.({ subtree: true }) ?? []).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished))
+  // Running, finite ones only: a paused animation never finishes. The wait is capped at the longest one's time left
+  // (and a little), so one paused meanwhile doesn't hold the close either.
+  const ends = (el.getAnimations?.({ subtree: true }) ?? []).filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)
+  const left = Math.max(0, ...ends.map((a) => (Number(a.effect!.getComputedTiming().endTime) - Number(a.currentTime ?? 0)) / Math.abs(a.playbackRate || 1)))
+  await Promise.race([Promise.allSettled(ends.map((a) => a.finished)), new Promise((done) => setTimeout(done, left + 50))])
   if (latest.get(el) !== me) return false
   el.removeAttribute('data-ending-style')
   return true
