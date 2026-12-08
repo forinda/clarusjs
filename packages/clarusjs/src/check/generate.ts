@@ -362,9 +362,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const guarded = () => {
     if (guards.length) emit(`\n    // @ts-ignore\n    if (${guards.join(' && ')})\n    `)
   }
-  // A model is the parent's value: [(x)]="value.street" in the template writes it back copy-on-write, with that field
-  // changed, so inside a model (and a row of a model's list) a binding may write; a script's value.street = … stays an
-  // error (#219), and so does a read-only input's inside.
+  // A model is the parent's value: [(x)]="value.street" (or value[$index].street, for a list) in the template writes it
+  // back copy-on-write, with that field changed, so a binding may write inside a model; a script's value.street = …
+  // stays an error (#219), and so does a read-only input's inside.
   const modelRoots = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
   const rootOf = (expr: string) => /^\s*([A-Za-z_$][\w$]*)/.exec(expr)
   // `value`: what the binding writes, when it's known here (a radio's static value, #267); else itself (writable?).
@@ -481,15 +481,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
         // repeated where `row` is the loop's.
         const outer = guards.splice(0)
         guards.push(...outer.filter((g) => !referencesNames(g, new Set([node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))))
-        // A row of a model's list is the model's: its fields may be bound two ways too. The item hides an outer name.
+        // The item hides a model of the same name (the compiler binds rows by index: value[$index].street).
         const item = node.item.trim()
-        const hadItem = modelRoots.has(item)
-        const listRoot = rootOf(node.list)?.[1]
-        if (listRoot !== undefined && modelRoots.has(listRoot)) modelRoots.add(item)
-        else modelRoots.delete(item)
+        const hadItem = modelRoots.delete(item)
         node.children.forEach(visit)
         if (hadItem) modelRoots.add(item)
-        else modelRoots.delete(item)
         guards.splice(0, guards.length, ...outer)
         emit('  }\n')
         if (node.empty) {

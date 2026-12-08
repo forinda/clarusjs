@@ -538,7 +538,7 @@ test('#832: await in a handler type-checks (the handler is async); in a nested f
 ` })).toEqual([expect.stringMatching(/^src\/components\/a\.tscl:5:77 'await' expressions are only allowed/)])
 })
 
-test('a two-way binding may write inside a model (value.street) and a row of a model\'s list (address.street): the write goes to the parent; inside an input it may not', () => {
+test('a two-way binding may write inside a model (value.street, and value[$index].street for a list): the write goes to the parent; inside an input it may not', () => {
   expect(check({
     'src/address-fields.tscl': `<script lang="ts">
   const { label } = defProps<{ label: { text: string } }>()
@@ -549,14 +549,14 @@ test('a two-way binding may write inside a model (value.street) and a row of a m
   const { names } = defProps<{ names: { text: string }[] }>()
   let value = defModel<{ street: string; main: boolean }[]>()
 </script>
-<ul>@for (address of value; track $index) {<li><input [(value)]="address.street"><input type="checkbox" [(checked)]="address.main"></li>}
+<ul>@for (address of value; track $index) {<li>{{ address.street }}<input [(value)]="value[$index].street"><input type="checkbox" [(checked)]="value[$index].main"></li>}
 @for (name of names; track $index) {<li>{{ name.text }}</li>}</ul>`,
   })).toEqual([])
   expect(check({
     'src/address-list.tscl': `<script lang="ts">
   const { names } = defProps<{ names: { text: string }[] }>()
 </script>
-<ul>@for (name of names; track $index) {<li><input [(value)]="name.text"></li>}</ul>`,
+<ul>@for (name of names; track $index) {<li><input [(value)]="names[$index].text"></li>}</ul>`,
   }).join('\n')).toMatch(/read-only|readonly/)
   expect(check({
     'src/address-fields.tscl': `<script lang="ts">
