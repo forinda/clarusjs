@@ -3,7 +3,7 @@
 // runAsync() does; a call with an equal input while one runs joins it (no double submit) or, with concurrency: 'latest', replaces it.
 import { afterEach, expect, test, vi } from 'vitest'
 import { action, configure, type Action } from '../../src/fetch/index.ts'
-import { scope } from '../../src/runtime/index.ts'
+import { effect, scope } from '../../src/runtime/index.ts'
 import { deferred, flush } from './helpers.ts'
 
 afterEach(() => configure({}))
@@ -162,10 +162,26 @@ test('review: a call whose function disposes its island at once is cancelled: no
   let a!: Action<void, number>
   let signal!: AbortSignal
   const dispose = scope(() => { a = action((_: void, ctx) => { signal = ctx.signal; dispose(); return 1 }, { onSuccess }) })
-  await a.run()
+  expect(await a.run()).toBeUndefined()
   expect(signal.aborted).toBe(true)
   expect(a).toMatchObject({ pending: false, result: undefined })
   expect(onSuccess).not.toHaveBeenCalled()
+  // runAsync(): the cancel wins over the function's synchronous answer
+  let b!: Action<void, number>
+  const off = scope(() => { b = action((_: void, ctx) => { signal = ctx.signal; off(); return 1 }) })
+  await expect(b.runAsync()).rejects.toBe(signal.reason)
+})
+
+test('review: a subscriber that throws when a call resets error leaves no half-made call: the same call again runs', async () => {
+  const fn = vi.fn(async (n: number) => { if (fn.mock.calls.length === 1) throw new Error('nope'); return n })
+  const a = action(fn)
+  await a.run(1)
+  let throws = true
+  effect(() => { if (a.error === undefined && throws) { throws = false; throw new Error('subscriber') } })
+  expect(() => a.run(1)).toThrow('subscriber')
+  expect(await a.run(1)).toBe(1)
+  expect(a).toMatchObject({ pending: false, error: undefined, result: 1 })
+  expect(fn).toHaveBeenCalledTimes(2)
 })
 
 test('review: a call with an equal input made while the function starts joins it', async () => {

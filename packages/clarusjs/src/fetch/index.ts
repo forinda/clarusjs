@@ -371,8 +371,8 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     calls.set(h, rec)
     const mine = () => calls.get(h) === rec // not cancelled, nor replaced
     const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
-    error.set(undefined)
-    const p = (rec.p = Promise.race([(async () => fn(input, { signal }))(), aborted(signal)]).then(
+    // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
+    const p = (rec.p = Promise.race([aborted(signal), (async () => fn(input, { signal }))()]).then(
       (v) => { if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) } return v },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
@@ -380,7 +380,8 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
         throw err
       },
     ))
-    if (mine()) pending.set(true) // cancelled already: stays idle
+    // Subscribers run once the call is whole (p set): one that throws leaves a call the same input can join.
+    group(() => { error.set(undefined); if (mine()) pending.set(true) }) // cancelled already: stays idle
     return p
   }
   return {
