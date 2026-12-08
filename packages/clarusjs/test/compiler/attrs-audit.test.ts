@@ -197,6 +197,16 @@ test('#831: <select [value]> marks the matching option selected on the server, b
   expect($<HTMLSelectElement>('select').value).toBe('a')
 })
 
+test('#831: <select [value]> matches an option by its rendered text when the text has {{ }} in it', async () => {
+  const src = `<script lang="ts">
+  const { v, b } = defProps<{ v: string; b: string }>()
+</script>
+<select [value]="v"><option>a</option><option> x-{{ b }}  {{ null }}</option></select>`
+  const html = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-t')).render({ v: 'x-b', b: 'b' }) as string
+  expect(html).toMatch(/<option selected> x-b {2}<\/option>/)
+  expect(html).not.toContain('<option selected>a')
+})
+
 const SVG = 'http://www.w3.org/2000/svg'
 
 test('#831: @if and @for inside <svg> in an island create SVG elements; <foreignObject> content stays HTML', async () => {

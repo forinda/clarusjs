@@ -3,3 +3,5 @@
 ---
 
 A tag named like a built-in object key (`<constructor [title]="…">`) binds an attribute instead of failing the build, and `@extends constructor` is reported as an unknown element.
+
+`<select [value]>` picks an option without a `value` by its rendered text when that text has `{{ }}` in it (`<option>{{ label }}</option>`), not only by text written out.

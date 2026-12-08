@@ -573,12 +573,16 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const late = (x: { kind: string; name: string }) => x.kind !== 'event' && (x.name === 'value' || x.name === 'checked')
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))
     // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value, or
-    // without one its written text, as the browser reads it (trimmed, spaces collapsed; not with entities in it).
+    // without one its text, as the browser reads it (trimmed, spaces collapsed; not with entities in it): written, or
+    // with {{ }} in it, rendered.
     if (tag === 'option' && selectModel !== undefined) {
       const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
-      const written = node.children.every((c) => c.type === 'text') ? node.children.map((c) => (c as { value: string }).value).join('') : '&'
-      const text = written.includes('&') ? undefined : written
-      const mine = own ? (own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`) : text !== undefined ? JSON.stringify(text.trim().replace(/\s+/g, ' ')) : undefined
+      const kids = node.children
+      const plain = kids.every((c) => c.type === 'text' || (c.type === 'expr' && !c.json)) && !kids.some((c) => c.type === 'text' && c.value.includes('&'))
+      const text = !plain ? undefined
+        : kids.every((c) => c.type === 'text') ? JSON.stringify(kids.map((c) => (c as { value: string }).value).join('').trim().replace(/\s+/g, ' '))
+          : `[${kids.map((c) => (c.type === 'text' ? JSON.stringify(c.value) : `(${(c as { expr: string }).expr})`)).join(', ')}].join('').trim().replace(/\s+/g, ' ')`
+      const mine = own ? (own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`) : text
       // An attribute, not the property: the select's own value already picks the option in the browser.
       if (mine !== undefined) {
         const selected = { kind: 'prop' as const, name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own?.start ?? node.start }
