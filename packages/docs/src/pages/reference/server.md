@@ -234,7 +234,9 @@ export async function load() {
 
 ```tscl
 {{-- src/pages/dashboard.tscl --}}
-@input grid: any
+<script lang="ts">
+  const { grid } = defProps<{ grid: any }>()
+</script>
 <main>{{ grid }}</main>
 ```
 

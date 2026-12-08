@@ -43,16 +43,29 @@ A layout with a header, the sidebar, the page with "On this page", and a footer,
 
 ```tscl
 {{-- acme-theme/layout.tscl --}}
-@import type { ThemeConfig, Heading } from '@clarusjs/theme-docs/nav.ts'
-@import { groupsOf } from '@clarusjs/theme-docs/nav.ts'
-@input config: ThemeConfig
-@input title: string
-@input description: string = ''
-@input path: string = '/'
-@input source: string = ''
-@input url: string = ''
-@input headings: Heading[] = []
-@input app: boolean = false
+<script lang="ts">
+  import type { ThemeConfig, Heading } from '@clarusjs/theme-docs/nav.ts'
+  import { groupsOf } from '@clarusjs/theme-docs/nav.ts'
+  const {
+    config,
+    title,
+    description = '',
+    path = '/',
+    source = '',
+    url = '',
+    headings = [],
+    app = false,
+  } = defProps<{
+    config: ThemeConfig
+    title: string
+    description?: string
+    path?: string
+    source?: string
+    url?: string
+    headings?: Heading[]
+    app?: boolean
+  }>()
+</script>
 
 <html lang="en">
   <head>
@@ -99,11 +112,15 @@ A site uses it the way it uses the docs theme:
 ```tscl
 {{-- src/layouts/docs.tscl --}}
 @import theme from 'acme-theme/layout.tscl'
-@import type { Heading } from '@clarusjs/theme-docs/nav.ts'
-@import { config } from '../config.ts'
-@input title: string
-@input path: string = '/'
-@input headings: Heading[] = []
+<script lang="ts">
+  import type { Heading } from '@clarusjs/theme-docs/nav.ts'
+  import { config } from '../config.ts'
+  const { title, path = '/', headings = [] } = defProps<{
+    title: string
+    path?: string
+    headings?: Heading[]
+  }>()
+</script>
 
 <theme [config]="config" [title]="title" [path]="path" [headings]="headings"><slot /></theme>
 ```

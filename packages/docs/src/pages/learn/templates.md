@@ -16,7 +16,7 @@ A template is HTML with a few additions: holes for values, inputs for components
 ## Read
 
 - `{{ expr }}` prints a value, always escaped, so text from users can't become markup.
-- `@input name: Type` declares what a component takes; `[name]="expr"` passes it.
+- `defProps<{ name: Type }>()` in the component's `<script lang="ts">` declares what it takes; `[name]="expr"` passes it.
 - `@for (item of items; track item.id) { … }` repeats, and `@empty { … }` covers an empty list.
 - `@if (cond) { … } @else { … }` chooses.
 
@@ -25,7 +25,9 @@ A template is HTML with a few additions: holes for values, inputs for components
 Make a component that takes a name:
 
 ```tscl [src/components/greeting.tscl]
-@input name: string
+<script lang="ts">
+  const { name } = defProps<{ name: string }>()
+</script>
 
 <p>Hello, {{ name }}!</p>
 ```

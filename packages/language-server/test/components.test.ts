@@ -195,7 +195,18 @@ test('#442 @event: completed as a binding with its value type, and hovered', asy
   const items = at(`${IMP}<stepper §`, completions).items
   expect(items.find((i) => i.label === '(change)')?.detail).toContain('$event is number')
   const shown = at(`${IMP}<stepper (cha§nge)="x" />\n`, hover)?.contents as { value: string }
-  expect(shown.value).toContain('@event change: number')
+  expect(shown.value).toContain('change: number')
+})
+
+test('an event declared with defEvents() hovers as the member of its type, not as an @event line', async () => {
+  const { root, project, at } = await setup()
+  const file = resolve(root, 'src/components/rater.tscl')
+  const text = '<script lang="ts">\n  const emit = defEvents<{ rate: number }>()\n</script>\n<button (click)="emit(\'rate\', 1)">Rate</button>\n'
+  writeFileSync(file, text)
+  project.update(file, text)
+  const shown = at(`@import rater from '../components/rater.tscl'\n<rater (ra§te)="x" />\n`, hover)?.contents as { value: string }
+  expect(shown.value).toContain('rate: number')
+  expect(shown.value).not.toContain('@event')
 })
 
 test('#465 @context is offered as a directive', async () => {

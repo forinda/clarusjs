@@ -1,5 +1,6 @@
 {{-- A greeting: a name, a tone, and anything you put inside it. --}}
-@input name: string
-@input tone: 'plain' | 'loud' = 'plain'
+<script lang="ts">
+  const { name, tone = 'plain' } = defProps<{ name: string; tone?: 'plain' | 'loud' }>()
+</script>
 
 <p class="greeting" [data-tone]="tone">Hello, {{ name }}<slot /></p>

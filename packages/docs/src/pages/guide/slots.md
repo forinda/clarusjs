@@ -43,7 +43,9 @@ A component can hand data to the content filling a slot. A list renders its rows
 
 ```tscl
 {{-- components/item-list.tscl --}}
-@input items: { id: string; label: string }[]
+<script lang="ts">
+  const { items } = defProps<{ items: { id: string; label: string }[] }>()
+</script>
 <ul>
   @for (item of items; track item.id) {
     <li><slot name="row" [item]="item" [index]="$index">{{ item.label }}</slot></li>

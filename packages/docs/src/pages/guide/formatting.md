@@ -41,8 +41,8 @@ npx prettier --check "src/**/*.tscl"   # in CI: fails if a file isn't formatted
 For example, this:
 
 ```tscl
-@input title: string
-<script>
+<script lang="ts">
+const { title } = defProps<{ title: string }>()
 let open=state(false)
 </script>
 <section>@if (open) {<p>{{ title }}</p>} @else {<p>Closed</p>}</section>
@@ -51,9 +51,8 @@ let open=state(false)
 becomes:
 
 ```tscl
-@input title: string
-
-<script>
+<script lang="ts">
+  const { title } = defProps<{ title: string }>();
   let open = state(false);
 </script>
 <section>
