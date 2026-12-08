@@ -183,8 +183,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     for (const w of writesTo(statement, inputNames)) readOnly(w.name, at)
     return statement
   }
+  // Named as it was declared: a prop of defProps() in the script, or an @input line.
+  const inScript = (name: string) => {
+    const i = parsed.inputs.find((x) => x.name === name)
+    return !!(i && parsed.script && i.start >= parsed.script.start && i.start < parsed.script.start + parsed.script.code.length)
+  }
   const readOnly = (name: string, at: number): never =>
-    fail(`@input ${name} is read-only: inputs belong to the parent. Copy it to change it here: let local = state(${name})`, at)
+    fail(`${inScript(name) ? `prop ${name} is read-only: props` : `@input ${name} is read-only: inputs`} belong to the parent. Copy it to change it here: let local = state(${name})`, at)
   if (parsed.script && inputNames.size) for (const w of writesTo(parsed.script.code, inputNames)) readOnly(w.name, parsed.script.start + w.start)
   // State changed in place (items.push(x), form.a = 1) notifies nothing, so the page doesn't update (#350): a warning
   // with the copy to write, in the script here and in event handlers below.
