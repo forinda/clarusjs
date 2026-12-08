@@ -574,7 +574,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))
     // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value, or
     // without one its text, as the browser reads it (entities decoded, ASCII white space trimmed and collapsed):
-    // written, or with {{ }} in it, rendered.
+    // written, or with {{ }} in it, rendered (each value as text renders it: null and undefined empty, else String()).
     if (tag === 'option' && selectModel !== undefined) {
       const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
       const kids = node.children
@@ -582,7 +582,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const plain = kids.every((c, i) => (c.type === 'text' && parts[i] !== undefined) || (c.type === 'expr' && !c.json))
       const text = !plain ? undefined
         : kids.every((c) => c.type === 'text') ? JSON.stringify(optionText(parts.join('')))
-          : `[${kids.map((c, i) => (c.type === 'text' ? JSON.stringify(parts[i]) : `(${(c as { expr: string }).expr})`)).join(', ')}].join('').replace(/^[ \\t\\n\\f\\r]+|[ \\t\\n\\f\\r]+$/g, '').replace(/[ \\t\\n\\f\\r]+/g, ' ')`
+          : `[${kids.map((c, i) => (c.type === 'text' ? JSON.stringify(parts[i]) : `(${(c as { expr: string }).expr})`)).join(', ')}].map((__cl_t) => (__cl_t == null ? '' : String(__cl_t))).join('').replace(/^[ \\t\\n\\f\\r]+|[ \\t\\n\\f\\r]+$/g, '').replace(/[ \\t\\n\\f\\r]+/g, ' ')`
       const mine = own ? (own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`) : text
       // An attribute, not the property: the select's own value already picks the option in the browser.
       if (mine !== undefined) {
@@ -845,6 +845,7 @@ function loadingUrl(tag: string, attr: string, attrs: Attr[]): string | undefine
 
 // An option's text as the browser reads it: ASCII white space trimmed and collapsed (not &nbsp;).
 const optionText = (text: string) => text.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]+$/g, '').replace(/[ \t\n\f\r]+/g, ' ')
+const CP1252 = '\u20ac\x81\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\x8d\u017d\x8f\x90\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\x9d\u017e\u0178'
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }
 /**
  * Written text with its character references decoded, or undefined when it has one this can't be sure of.
@@ -855,7 +856,11 @@ function decodeText(text: string): string | undefined {
   let sure = true
   const out = text.replace(/&(?:#(\d+)|#[xX]([\da-fA-F]+)|([a-zA-Z][a-zA-Z\d]*));?|&[#a-zA-Z]/g, (ref, dec?: string, hex?: string, name?: string) => {
     const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : undefined
-    if (code !== undefined && ref.endsWith(';') && code > 0 && code <= 0x10ffff) return String.fromCodePoint(code)
+    if (code !== undefined && ref.endsWith(';')) {
+      // As HTML decodes them: 0x80-0x9F through Windows-1252; 0, a surrogate or past U+10FFFF is U+FFFD.
+      if (code >= 0x80 && code <= 0x9f) return CP1252[code - 0x80]!
+      return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code)
+    }
     if (name && ref.endsWith(';') && name in NAMED) return NAMED[name]!
     sure = false
     return ref

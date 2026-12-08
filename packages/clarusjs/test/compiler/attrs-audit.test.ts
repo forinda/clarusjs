@@ -222,6 +222,30 @@ test('#831 review: <select [value]> matches an option whose text has entities by
   expect(render({ v: '\u00a9 x', b: 'b' })).not.toContain('selected')
 })
 
+test('#831 review: numeric references in option text decode as HTML does (Windows-1252 for 0x80-0x9F, U+FFFD)', async () => {
+  const src = `<script lang="ts">
+  const { v } = defProps<{ v: string }>()
+</script>
+<select [value]="v"><option>Other</option><option>&#128;</option><option>&#x99;x</option><option>&#x81;y</option><option>&#0;a</option><option>&#xD800;b</option><option>&#x110000;c</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-n')).render as (p: object) => string
+  expect(render({ v: '\u20ac' })).toContain('<option selected>&#128;</option>')
+  expect(render({ v: '\u2122x' })).toContain('<option selected>&#x99;x</option>')
+  expect(render({ v: '\u0081y' })).toContain('<option selected>&#x81;y</option>') // no replacement for 0x81
+  expect(render({ v: '\ufffda' })).toContain('<option selected>&#0;a</option>')
+  expect(render({ v: '\ufffdb' })).toContain('<option selected>&#xD800;b</option>')
+  expect(render({ v: '\ufffdc' })).toContain('<option selected>&#x110000;c</option>')
+})
+
+test('#831 review: rendered option text converts each value as the text renderer does (a Symbol, null)', async () => {
+  const src = `<script lang="ts">
+  const { v, n } = defProps<{ v: string; n: null }>()
+</script>
+<select [value]="v"><option>{{ Symbol('x') }}</option><option>a{{ n }}</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-y')).render as (p: object) => string
+  expect(render({ v: 'Symbol(x)', n: null })).toMatch(/<option selected>Symbol\(x\)<\/option><option>a<\/option>/)
+  expect(render({ v: 'a', n: null })).toMatch(/<option>Symbol\(x\)<\/option><option selected>a<\/option>/)
+})
+
 const SVG = 'http://www.w3.org/2000/svg'
 
 test('#831: @if and @for inside <svg> in an island create SVG elements; <foreignObject> content stays HTML', async () => {
