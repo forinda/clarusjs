@@ -187,6 +187,34 @@ test('#859: the native submission waits a task, past the browser ignoring reques
   spy.mockRestore()
 })
 
+test('#859 review: a field emptied between the check and the native submission is checked again, not sent', async () => {
+  document.body.innerHTML = `<form data-cl-form="0" action="/subscribe" method="post" novalidate>
+    <input required data-cl-path="email" name="email" value="ada@example.com"><button>Go</button>
+  </form>`
+  const values = state({ email: 'ada@example.com' })
+  const f = form(values)
+  scope(() => connect(document.body, 0, () => f))
+  const formEl = document.querySelector('form')!
+  const input = document.querySelector('input')!
+  let posted = 0
+  formEl.addEventListener('submit', (e) => { if (!e.defaultPrevented) posted++ })
+  // The check passed; when it schedules the native send (a task later), the field is emptied before that task runs.
+  const later = globalThis.setTimeout
+  const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+    if (!ms && /requestSubmit/.test(String(fn))) {
+      spy.mockRestore()
+      input.value = ''
+      values.set({ email: '' })
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    return later(fn, ms)
+  }) as typeof setTimeout)
+  formEl.dispatchEvent(new SubmitEvent('submit', { cancelable: true, submitter: document.querySelector('button') }))
+  await new Promise((r) => later(r, 50))
+  spy.mockRestore()
+  expect(posted).toBe(0)
+})
+
 test('#722: without a submit option, a valid form submits natively (its action), with the button that sent it', async () => {
   document.body.innerHTML = `<form data-cl-form="0" action="/subscribe" method="post">
     <label>Email <input required data-cl-path="email" name="email" value="ada@example.com"></label>

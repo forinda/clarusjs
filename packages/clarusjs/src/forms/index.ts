@@ -295,9 +295,11 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     const form = e.currentTarget, by = (e as SubmitEvent).submitter
     // A task later (#859): while the browser fires submit, requestSubmit() is ignored, and a check that is only
     // microtasks would still be inside it.
+    // A value changed since the check (an input in between): submit again, through this listener, checked again.
+    const checked = revision
     void engine.submit().then((ok) => setTimeout(() => {
       if (!ok || options.submit || !(form instanceof HTMLFormElement) || !form.isConnected) return
-      native = true
+      native = revision === checked
       try { form.requestSubmit(by?.isConnected ? by : null) } finally { native = false }
     }))
   }
