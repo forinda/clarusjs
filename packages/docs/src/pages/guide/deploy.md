@@ -324,20 +324,30 @@ The example tracks no lockfile, so copy it into your own project and run `npm in
 
 Set response headers in the plugin's [`headers`](/reference/vite-plugin#headers) option. The build writes them to `_headers`. Netlify and Cloudflare Pages read that file as it is for static files, and the Netlify function and the Cloudflare worker apply it to the responses they make (a header a route sets itself wins). `clarusjs serve` and `vite preview` apply it, and the Vercel adapter turns it into routes. Every site already sends `X-Content-Type-Options: nosniff`, a `Referrer-Policy`, and immutable caching for hashed assets. A pattern applies to its path with and without the trailing slash, and its case is ignored.
 
-clarusjs adds no inline scripts of its own: an island's state is JSON, which a Content-Security-Policy doesn't block, and the loader is a file. A strict policy fits:
+Set `Strict-Transport-Security` and the like there. For a Content-Security-Policy, use the `csp` option below.
+
+### Content-Security-Policy {since=0.25.0}
+
+The [`csp`](/reference/vite-plugin#csp) option adds a policy to `_headers`' `/*` rule, so it reaches every target the same way:
 
 ```ts
 clarusjs({
-  headers: {
-    '/*': {
-      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
-      'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
-    },
+  csp: {
+    // Each directive given replaces the default's sources
+    directives: { 'img-src': ["'self'", 'data:', 'https://images.example'] },
+    // reportOnly: true sends Content-Security-Policy-Report-Only: the console reports violations, nothing is blocked
   },
 })
 ```
 
-Inline scripts you add need allowing too. That covers a `<script inline>` (a theme script that runs before the first paint, for example) and a `head.tags` script with content (an analytics snippet). Add each one's hash to `script-src` as `'sha256-…'`: the browser's console prints it when the policy blocks the script. `style-src` needs `'unsafe-inline'` for the small style each page carries for islands, and for any `style=""` attributes. Add each origin your pages load from (fonts, analytics, images) to its directive.
+The default policy allows only the site itself: `default-src`, `script-src`, `style-src`, `font-src` and `img-src` (plus `data:`) are `'self'`, `object-src` is `'none'`, and `base-uri`, `form-action` and `frame-ancestors` are `'self'`. Under a CDN [base](/guide/deploy-under-a-path), the CDN's origin is allowed for assets too.
+
+- **Inline scripts and styles** in the built pages are allowed by their hashes, added to `script-src` and `style-src`: a `<script inline>` (a theme script that runs before the first paint), a `head.tags` script, and the small style each page carries for islands. Nothing needs `'unsafe-inline'`. JSON scripts (island data, JSON-LD) are data, which a policy doesn't block.
+- **`style=""` attributes** are allowed (`style-src-attr 'unsafe-inline'`): they can't be hashed one by one, and code highlighters write them. Style bindings (`[style.x]`) don't depend on it: the browser writes them through CSSOM, which a policy doesn't govern.
+- **Pages the build doesn't render** aren't hashed: an inline script that only a server route or a client page writes needs its hash in `directives` (`'sha256-…'`; the console prints it when the policy blocks the script).
+- **Other origins** your pages load from (fonts, analytics, images) go in their directive.
+
+Set either `csp` or a `Content-Security-Policy` in `headers`, not both: the build stops if it finds both. Start with `reportOnly: true` and read the console on a few pages before enforcing it.
 
 ## Environment variables
 

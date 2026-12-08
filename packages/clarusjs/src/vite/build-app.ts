@@ -15,6 +15,7 @@ import { checkLinks } from './links.ts'
 import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
 import { checkHeaders, writeHeaders } from './headers.ts'
+import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
 import { routeParts, type Files } from './graph.ts'
@@ -100,7 +101,17 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeFileSync(resolve(out, '500.html'), html)
     }
     // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
-    if (options.headers !== false) writeHeaders(out, options.headers ?? {}, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+    if (options.csp && options.headers === false) throw new Error('clarusjs: csp is sent in _headers: it needs headers (not false)')
+    if (options.headers !== false) {
+      const headers = { ...options.headers }
+      if (options.csp) {
+        // Hashed from the finished pages; a CDN base's origin serves the assets
+        const [name, value] = cspHeader(out, options.csp, /^https?:\/\//.test(builder.config.base) ? new URL(builder.config.base).origin : '')
+        if (Object.values(headers).some((set) => Object.keys(set).some((n) => /^content-security-policy/i.test(n)))) throw new Error('clarusjs: csp and a Content-Security-Policy in headers: set one of them')
+        headers['/*'] = { ...headers['/*'], [name]: value }
+      }
+      writeHeaders(out, headers, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+    }
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.
     checkPublicGuards(builder.config.root, builder.config.publicDir)
