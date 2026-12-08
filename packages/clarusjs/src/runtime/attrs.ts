@@ -91,6 +91,9 @@ const checked = (v: unknown): unknown =>
   typeof v === 'string' ? cssOk(v) && v : Array.isArray(v) ? v.map(checked) : v && typeof v === 'object'
     ? Object.fromEntries(Object.entries(v).filter(([, x]) => x == null || cssOk(String(x), true))) : v
 
+// HTML's boolean attributes (Vue's list, plus playsinline), for attrValue() (#831).
+const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
+
 /**
  * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute (`"true"` on `aria-*`), a string is its value.
  * URL attributes (`href`, `src`…) are checked: a relative URL or a safe scheme passes, anything else becomes
@@ -99,10 +102,9 @@ const checked = (v: unknown): unknown =>
  * attrValue('href', '/docs') // '/docs'
  * attrValue('href', 'javascript:alert(1)') // UNSAFE_URL
  * attrValue('disabled', true) // true
+ * attrValue('disabled', 0) // null: a falsy value turns a boolean attribute off
  * @see https://clarusjs.com/reference/runtime#attrvalue
  */
-const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
-
 export function attrValue(name: string, value: unknown, tag?: string): string | true | null {
   if (value == null) return null
   const n = name.toLowerCase()
