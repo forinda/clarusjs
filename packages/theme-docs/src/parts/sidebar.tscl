@@ -21,7 +21,7 @@
   }>(() => ({ path: '/' }))
 </script>
 
-<nav id="sidebar" class="sidebar" aria-label="Pages" popover>
+<div id="sidebar" class="sidebar" role="navigation" aria-label="Pages" popover>
   <drawerModal />
   <div class="sidebar-head">
     <span>Menu</span>
@@ -136,4 +136,4 @@
       <a [href]="link.href">{{ link.label }}</a>
     }
   </div>
-</nav>
+</div>
