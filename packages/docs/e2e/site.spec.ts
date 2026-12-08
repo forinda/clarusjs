@@ -2097,6 +2097,45 @@ test('code blocks have line numbers, except shell commands', async ({ page }) =>
   await expect(sh).not.toHaveClass(/line-numbers/)
 })
 
+test('#914: Copy and the language label never cover code, however long the first line, on a phone and a desktop', async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/guide/tailwind', '/docs-sites/code-blocks']) {
+      await page.goto(path)
+      const { long, covered } = await page.evaluate(() => {
+        const meets = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        let long = 0
+        const covered: string[] = []
+        for (const block of document.querySelectorAll('.code-block')) {
+          const pre = block.querySelector('pre')!
+          const line = block.querySelector('.line')
+          if (!block.checkVisibility() || !line) continue
+          if (line.scrollWidth > pre.clientWidth) long++
+          // The first line's text where it shows: inside the pre's box (the rest is scrolled out of view).
+          const box = pre.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(line)
+          const text = [...range.getClientRects()]
+            .map((r) => new DOMRect(Math.max(r.left, box.left), r.top, Math.min(r.right, box.right) - Math.max(r.left, box.left), r.height))
+            .filter((r) => r.width > 0)
+          for (const control of block.querySelectorAll('.copy, .lang')) {
+            const rect = control.getBoundingClientRect()
+            if (text.some((r) => meets(r, rect))) covered.push(`${control.classList[0]} over "${line.textContent!.slice(0, 40)}"`)
+          }
+        }
+        return { long, covered }
+      })
+      expect(long, `${path} at ${width}px has a first line wider than its block`).toBeGreaterThan(0)
+      expect(covered, `${path} at ${width}px`).toEqual([])
+    }
+  }
+  // Copy is still shown, and reached from the keyboard.
+  const copy = page.locator('.code-block .copy').first()
+  await copy.focus()
+  await expect(copy).toBeFocused()
+  await expect(copy).toBeInViewport()
+})
+
 test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility; its reset does not', async ({ page }) => {
   await page.goto('/guide/tailwind')
   // What a Tailwind v4 site adds: its layers, a reset in base, utilities in utilities.
