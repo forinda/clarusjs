@@ -249,6 +249,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   // Inputs are read-only, all the way down: they belong to the parent (copy one into state() to change it here).
   emit('export type __cl_Readonly<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { readonly [K in keyof T]: __cl_Readonly<T[K]> } : T\n')
+  emit('export type __cl_Mutable<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { -readonly [K in keyof T]: __cl_Mutable<T[K]> } : T\n')
   // A child's event value (#442), any for a name it doesn't declare (that's reported once, on the binding).
   // A component's (name): its @event's value, else the DOM event from what it renders (Vue's fallthrough). Only
   // events that bubble: one that doesn't (focus, mouseenter…) would never arrive, so it's reported.
@@ -361,13 +362,25 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const guarded = () => {
     if (guards.length) emit(`\n    // @ts-ignore\n    if (${guards.join(' && ')})\n    `)
   }
+  // A model is the parent's value: [(x)]="value.street" in the template writes it back copy-on-write, with that field
+  // changed, so inside a model (and a row of a model's list) a binding may write; a script's value.street = … stays an
+  // error (#219), and so does a read-only input's inside.
+  const modelRoots = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
+  const rootOf = (expr: string) => /^\s*([A-Za-z_$][\w$]*)/.exec(expr)
   // `value`: what the binding writes, when it's known here (a radio's static value, #267); else itself (writable?).
   const writable = (a: Attr & { expr: string }, value?: string) => {
     emit('  ;(() => { ')
     guarded()
     // With a known value the target is written bare, so an error lands on it (a parenthesis would be unmapped).
     emit(value === undefined ? '(' : '')
-    copy(a.expr, at(a.expr, attrValueStart(a)))
+    const root = rootOf(a.expr)
+    const start = at(a.expr, attrValueStart(a))
+    if (root && modelRoots.has(root[1]!) && root[0].length < a.expr.trimEnd().length) {
+      emit('(')
+      copy(root[0], start)
+      emit(` as __cl_Mutable<typeof ${root[1]}>)`)
+      copy(a.expr.slice(root[0].length), start + root[0].length)
+    } else copy(a.expr, start)
     emit(value === undefined ? ') = (' : ' = (')
     if (value === undefined) copy(a.expr, at(a.expr, attrValueStart(a)))
     else emit(value)
@@ -468,7 +481,15 @@ export function generateTs(source: string, file: string, options: { loader?: str
         // repeated where `row` is the loop's.
         const outer = guards.splice(0)
         guards.push(...outer.filter((g) => !referencesNames(g, new Set([node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))))
+        // A row of a model's list is the model's: its fields may be bound two ways too. The item hides an outer name.
+        const item = node.item.trim()
+        const hadItem = modelRoots.has(item)
+        const listRoot = rootOf(node.list)?.[1]
+        if (listRoot !== undefined && modelRoots.has(listRoot)) modelRoots.add(item)
+        else modelRoots.delete(item)
         node.children.forEach(visit)
+        if (hadItem) modelRoots.add(item)
+        else modelRoots.delete(item)
         guards.splice(0, guards.length, ...outer)
         emit('  }\n')
         if (node.empty) {
