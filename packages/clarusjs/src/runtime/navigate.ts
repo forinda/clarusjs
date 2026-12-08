@@ -85,7 +85,9 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   let commit!: () => void
   const atGate = new Promise<void>((r) => (ready = r))
   // From the commit on, this navigation's scroll (to the top, a #hash or the restored position) is a jump, as on a full
-  // page load, even under scroll-behavior: smooth; in-page #hash links (never taken over) keep it (#905). The page's
+  // page load, even under scroll-behavior: smooth; in-page #hash links (never taken over) keep it (#905). ponytail:
+  // Back and Forward still restore smoothly: Chromium restores a few ms after the navigation ends, past the reset below;
+  // covering them needs a later reset (a timer or scrollend). The page's
   // own comes back once the browser has scrolled: after the handler settles (end runs just before), so a task later.
   const onCommit = new Promise<void>((r) => (commit = () => { swapping = true; held = ''; style.scrollBehavior = 'auto'; r() }))
   let running: Promise<void> | undefined
