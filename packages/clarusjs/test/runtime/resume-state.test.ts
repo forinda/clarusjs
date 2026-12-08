@@ -96,3 +96,12 @@ test('#883 review: a derived whose own local shadows a written name keeps its id
   document.body.innerHTML = s.render({})
   expect(document.querySelector('p')!.textContent!.trim()).toBe('1 found')
 })
+
+test('#883 review: states are restored together, so a derived never reads half of them', async () => {
+  const script = "  let items = state(['a'])\n  let index = state(0)\n  items = [...items, 'b']\n  index++\n  const label = derived(() => items[index].toUpperCase())"
+  expect(await after(script, '<b (click)="index = 0">{{ label }}</b>', 'rv8', { items: ['a', 'b'], index: 1 })).toEqual({ server: 'B', browser: 'B' })
+})
+
+test('#883 review: a plain variable the script changes is not state: a derived of it is not recomputed on the server', async () => {
+  expect(await after("  let plain = 0\n  let n = state(0)\n  const value = derived(() => plain)\n  plain++", '<b (click)="n++">{{ value }}</b>', 'rv9')).toEqual({ server: '0', browser: '0' })
+})

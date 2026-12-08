@@ -580,7 +580,8 @@ export function rewriteClient(code: string, signals: Signals, options: { stateFr
   // A name the browser also writes on its own (`if (browser) n = 10`) keeps the browser's value: not re-seeded.
   const { written, guarded } = topLevelWrites(ast)
   const seeded = [...topLevel].filter((d) => d.id.type === 'Identifier' && signals.get(d.id.name) === 'state' && d.init?.arguments?.length && written.has(d.id.name) && !guarded.has(d.id.name)).map((d) => d.id.name as string)
-  const reseed = seeded.map((n) => `if (__cl_state && ${JSON.stringify(n)} in __cl_state) ${n}.set(__cl_state.${n})`)
+  // All in one batch: a derived reading two of them never runs with one restored and the other not (#883 review).
+  const reseed = seeded.length ? [`__cl_batch(() => { ${seeded.map((n) => `if (__cl_state && ${JSON.stringify(n)} in __cl_state) ${n}.set(__cl_state.${n})`).join('; ')} })`] : []
   return code.slice(0, ast.start) + addLines(print(ast, code, withState), code, ast, reseed) + code.slice(ast.end)
 }
 
@@ -647,8 +648,10 @@ export function rewriteServer(code: string, browser = false): string {
   // misses the writes after it. Only one written inline (derived(() => …), a function the client has too, not a name
   // that may hold another later) that reads a written name, or a derived that does: the others keep their value.
   // A name counts when it can't hold another function later: a const function, or a function declaration never assigned.
+  // Only states: a plain variable the script changes is no signal, so the browser's derived doesn't follow it either.
   const { written } = topLevelWrites(ast)
-  const reads = new Set(written)
+  const states = (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter((d) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'state').map((d) => d.id.name as string)
+  const reads = new Set(states.filter((n) => written.has(n)))
   const named = (name: string): N | undefined => {
     for (const n of ast.body as N[]) {
       if (n.type === 'FunctionDeclaration' && n.id?.name === name) return writesTo(code, new Set([name])).length ? undefined : n
@@ -666,7 +669,7 @@ export function rewriteServer(code: string, browser = false): string {
     reads.add(d.id.name)
     return true
   }
-  const again = new Set(written.size ? (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter(isDerived) : [])
+  const again = new Set(reads.size ? (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter(isDerived) : [])
   const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
   const hook: Hook = (node, parent, key) => {
     if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)

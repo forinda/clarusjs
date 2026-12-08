@@ -22,6 +22,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   const hasFors = all.some((n) => n.kind === 'for' && n.block >= 0)
   const hasRegions = all.some((n) => n.kind === 'component' && n.region >= 0)
   const rendersHtml = hasBlocks || hasFors || hasRegions
+  const script = ir.script ? rewriteClient(ir.script, ir.signals, { stateFromServer: true, forms: formName(ir.scriptImports) }) : ''
   const used = [
     (kinds.has('state') || kinds.has('input')) && 'state',
     kinds.has('derived') && 'derived',
@@ -47,7 +48,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     ir.sends && 'declare as __cl_declare',
     ir.provides && 'provideOn as __cl_provideOn',
     kinds.has('model') && 'modelInput as __cl_modelInput',
-    ir.inputs.some((i) => kinds.has('input') || i.model) && 'batch as __cl_batch',
+    (ir.inputs.some((i) => kinds.has('input') || i.model) || script.includes('__cl_batch(')) && 'batch as __cl_batch',
     // Branch and row HTML is rendered in the browser with the same helpers as on the server.
     rendersHtml && 'escape as __cl_escape',
     rendersHtml && all.some((n) => n.kind === 'attr' && n.name !== '...') && 'attrHtml as __cl_attrHtml',
@@ -105,7 +106,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   out += inputsLine({ ...ir, inputs: ir.inputs.filter((i) => !inputs.includes(i)) })
   // defProps<T>(): an object of getters, so props.name reads the input's current value (and tracks it in effects)
   if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => `get ${k}() { return ${rewriteClientExpr(k, ir.signals)} }`).join(', ')} }\n`
-  if (ir.script) out += indentScript(rewriteClient(ir.script, ir.signals, { stateFromServer: true, forms: formName(ir.scriptImports) }))
+  if (ir.script) out += indentScript(script)
   const lines = wiring(ir, ir.nodes, undefined, '__cl_root', ir.signals, 0)
   if (lines.length) out += '\n' + lines.map((l) => `  ${l}\n`).join('')
   // New props from a parent island: each input follows (the loader keeps this, and the parent calls it in place).

@@ -66,6 +66,9 @@ test('let errors: only an implicit name, a name of its own, one each', () => {
   expect(at('row of rows; track $index; let $count = $index')).toMatch(/"\$count" is an implicit @for variable/)
   expect(at('row of rows; track $index; let i = $index, i = $count')).toMatch(/"i" is named twice/)
   expect(at('row of rows; track $index; let i')).toMatch(/let takes name = \$index/)
+  // #864 review: __cl_ names are the compiler's (a browser row's own parameters); taken here they'd load as a syntax error.
+  expect(at('row of rows; track $index; let __cl_at = $index')).toMatch(/"__cl_at": names starting with __cl_ are reserved/)
+  expect(error(`<script>\n  let rows = state([1])\n</script>\n@for (__cl_at of rows; track $index) {<i>{{ __cl_at }}</i>}\n`)).toMatch(/"__cl_at": names starting with __cl_ are reserved/)
 })
 
 test('an inner loop\'s $index indexing an outer loop\'s list is an error that names let, in a binding and in a read', () => {

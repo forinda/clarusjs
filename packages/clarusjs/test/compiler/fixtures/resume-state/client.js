@@ -1,4 +1,4 @@
-import { state, derived, holes as __cl_holes, text as __cl_text, on as __cl_on } from 'clarusjs/runtime'
+import { state, derived, holes as __cl_holes, text as __cl_text, on as __cl_on, batch as __cl_batch } from 'clarusjs/runtime'
 
 export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : ""
@@ -9,8 +9,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   items.set([...items.get(), 2])
   const untouched = state(__cl_state && "untouched" in __cl_state ? __cl_state.untouched : 'a')
   const add = () => ((__cl_v) => (n.set(__cl_v + 1), __cl_v))(n.get())
-  if (__cl_state && "n" in __cl_state) n.set(__cl_state.n)
-  if (__cl_state && "items" in __cl_state) items.set(__cl_state.items)
+  __cl_batch(() => { if (__cl_state && "n" in __cl_state) n.set(__cl_state.n); if (__cl_state && "items" in __cl_state) items.set(__cl_state.items) })
 
   const __cl_h = __cl_holes(__cl_root)
   __cl_text(__cl_h[0], () => n.get())
