@@ -71,11 +71,16 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // client routes too, before 404.html and 500.html are copied), whether a sitemap is written or not.
     const markers = new Map<string, { out: boolean; lastmod?: number }>()
     const fonts = new Set<string>()
+    const mount = basePath(builder.config.base)
     for (const page of pageRoutes) {
       const file = resolve(out, routeToFile(page))
       let html = readFileSync(file, 'utf8')
       for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
-        if (/^preload$/i.test(metaAttr(tag, 'rel') ?? '') && /^font$/i.test(metaAttr(tag, 'as') ?? '')) fonts.add(new URL(metaAttr(tag, 'href') ?? '', `http://x${page}`).pathname)
+        if (/^preload$/i.test(metaAttr(tag, 'rel') ?? '') && /^font$/i.test(metaAttr(tag, 'as') ?? '')) {
+          // From the page's URL under the base (as the browser resolves it); another origin's is never a public file.
+          const url = new URL(metaAttr(tag, 'href') ?? '', `http://x${mount}${page.slice(1)}`)
+          if (url.origin === 'http://x' && url.pathname.startsWith(mount)) fonts.add(url.pathname)
+        }
       }
       const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
       const optOut = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap' && metaAttr(tag, 'content') === 'false')
@@ -118,7 +123,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     // #1023. ponytail: same-origin, unencoded paths
     for (const path of fonts) {
-      if (!publicFiles(builder.config.publicDir).includes(path.slice(basePath(builder.config.base).length - 1)) || headersFor(readHeaders(out), path).has('cache-control')) continue
+      if (!publicFiles(builder.config.publicDir).includes(path.slice(mount.length - 1)) || headersFor(readHeaders(out), path).has('cache-control')) continue
       builder.config.logger.warn(`clarusjs: preloaded font ${path} from public/ revalidates on every load: use url() in CSS under src/, or a headers rule (immutable, rename on change)`)
     }
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
