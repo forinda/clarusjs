@@ -519,3 +519,89 @@ test('effect() without an import type-checks, as state() and derived() do; its c
     'a.tscl': '<script lang="ts">\n  let n = state(0)\n  function wire(el: HTMLElement): () => void {\n    const stop = effect(() => { el.textContent = String(n); return () => {} })\n    return stop\n  }\n</script>\n<p [use]="wire" (click)="n++">x</p>\n',
   })).toEqual([])
 })
+
+test('#832: a handler written as a function is checked as called with $event', () => {
+  expect(check({ 'src/components/h.tscl': `<script>
+  let n = state(0)
+  const inc = (e) => { n = n + e.clientX }
+</script>
+<b (click)="inc">{{ n }}</b><i (click)="(e) => inc(e)">x</i><u (click)="n">y</u>
+` })).toEqual([expect.stringMatching(/^src\/components\/h\.tscl:5:73 Argument of type 'number' is not assignable to parameter of type '\(event: /)])
+})
+
+test('#832: an optional member handler (obj?.save) is checked as called with $event; a missing obj is no error', () => {
+  expect(check({ 'src/components/o.tscl': `<script lang="ts">
+  let n = state(0)
+  let obj = state<{ save(e: MouseEvent): void } | undefined>(undefined)
+  let num = state<{ n: number } | undefined>(undefined)
+</script>
+<b (click)="obj?.save">{{ n }}</b><u (click)="num?.n">y</u>
+` })).toEqual([expect.stringMatching(/^src\/components\/o\.tscl:6:47 Argument of type 'number \| undefined' is not assignable/)])
+})
+
+test('#832: await in a handler type-checks (the handler is async); in a nested function that isn\'t, it\'s still an error', () => {
+  expect(check({ 'src/components/a.tscl': `<script>
+  let n = state(0)
+  const later = (v) => Promise.resolve(v)
+</script>
+<b (click)="n = await later(1)">{{ n }}</b><i (click)="[1].forEach((x) => { await later(x) })">x</i>
+` })).toEqual([expect.stringMatching(/^src\/components\/a\.tscl:5:77 'await' expressions are only allowed/)])
+})
+
+test('#832: a handler written as a function that takes no event (() => …, a named one) type-checks; a non-function is still an error', () => {
+  expect(check({ 'src/components/z.tscl': `<script lang="ts">
+  let count = state(0)
+  const increment = () => { count++ }
+</script>
+<b (click)="increment">{{ count }}</b><i (click)="() => count++">x</i><s (click)="(e) => e.clientX">y</s>
+` })).toEqual([])
+  expect(check({ 'src/components/z.tscl': `<script lang="ts">
+  let n = state(0)
+</script>
+<u (click)="n">{{ n }}</u>
+` })).toEqual([expect.stringMatching(/^src\/components\/z\.tscl:4:13 /)])
+})
+
+test('a model binding inside @then that shadows the model, or a list inside a model, type-checks as it runs', () => {
+  // A @then (value) shadows the model: its readonly value is no model, so writing inside it is an error.
+  expect(check({ 'src/components/t.tscl': `<script lang="ts">
+  const { load } = defProps<{ load: Promise<{ readonly street: string }> }>()
+  let value = defModel<{ street: string }>()
+</script>
+<div>@await (load) {<p>…</p>} @then (value) {<input [(value)]="value.street">}</div>
+` }).join('\n')).toMatch(/read-only|readonly/)
+  // A list inside a model, bound by checkboxes with values: no readonly-array error.
+  expect(check({ 'src/components/k.tscl': `<script lang="ts">
+  let value = defModel<{ tags: string[] }>()
+</script>
+<div><input type="checkbox" value="a" [(value)]="value.tags"><input type="checkbox" value="b" [(value)]="value.tags"></div>
+` })).toEqual([])
+})
+
+test('a two-way binding may write inside a model (value.street, and value[$index].street for a list): the write goes to the parent; inside an input it may not', () => {
+  expect(check({
+    'src/address-fields.tscl': `<script lang="ts">
+  const { label } = defProps<{ label: { text: string } }>()
+  let value = defModel<{ street: string; city: string }>()
+</script>
+<fieldset><legend>{{ label.text }}</legend><input [(value)]="value.street"><input [(value)]="value.city"></fieldset>`,
+    'src/address-list.tscl': `<script lang="ts">
+  const { names } = defProps<{ names: { text: string }[] }>()
+  let value = defModel<{ street: string; main: boolean }[]>()
+</script>
+<ul>@for (address of value; track $index) {<li>{{ address.street }}<input [(value)]="value[$index].street"><input type="checkbox" [(checked)]="value[$index].main"></li>}
+@for (name of names; track $index) {<li>{{ name.text }}</li>}</ul>`,
+  })).toEqual([])
+  expect(check({
+    'src/address-list.tscl': `<script lang="ts">
+  const { names } = defProps<{ names: { text: string }[] }>()
+</script>
+<ul>@for (name of names; track $index) {<li><input [(value)]="names[$index].text"></li>}</ul>`,
+  }).join('\n')).toMatch(/read-only|readonly/)
+  expect(check({
+    'src/address-fields.tscl': `<script lang="ts">
+  const { label } = defProps<{ label: { text: string } }>()
+</script>
+<input [(value)]="label.text">`,
+  }).join('\n')).toMatch(/read-only|readonly/)
+})

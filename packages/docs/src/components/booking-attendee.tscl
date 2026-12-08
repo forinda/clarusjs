@@ -1,0 +1,23 @@
+{{-- Step 1 of the booking demo (booking-form): an island of its own. It marks its own root a step and connects it to
+     the store's engine with [engine]; the closest <form> around it makes it part of the one form. --}}
+@import '../styles/steps-demo.css'
+<script lang="ts">
+  import { booking, bookingForm } from '~/stores/booking.ts'
+  let values = shared(booking)
+  const f = bookingForm
+</script>
+
+<fieldset id="booking-attendee" data-cl-step [engine]="f">
+  <legend>Step 1 of 2: Who's coming</legend>
+  <div class="field" data-cl-field>
+    <label for="booking-name">Name</label>
+    <input id="booking-name" required autocomplete="off" [(value)]="values.attendee.name" />
+    <small data-cl-message></small>
+  </div>
+  <div class="field" data-cl-field>
+    <label for="booking-email">Email</label>
+    <input id="booking-email" type="email" required autocomplete="off" [(value)]="values.attendee.email" />
+    <small data-cl-message></small>
+  </div>
+  <div class="steps-nav"><button type="button" class="primary" (click)="f.next()">Next</button></div>
+</fieldset>

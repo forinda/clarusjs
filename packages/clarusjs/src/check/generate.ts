@@ -10,7 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerAwaits, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -73,6 +73,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const point = (text: string, sourceStart: number, sourceLength = 1) => { mappings.push([code.length, text.length, sourceStart, false, sourceLength]); code += text }
   // Where a trimmed expression starts in the source, searching from `from`.
   const at = (text: string, from: number) => source.indexOf(text, from)
+  // A handler's statements; one written as a function (`inc`, `(e) => f(e)`) is called with $event, as it runs (#832).
+  const handler = (text: string, start: number) => {
+    const f = handlerFunction(text)
+    if (!f) return copy(text, start)
+    // Given to an event-callback type, not called: a function that takes no event (() => n++) is a fine handler, an
+    // inline one's parameter takes the event's type, and a non-function is an error at it. obj?.save may be missing.
+    emit(`__cl_on${f.chain ? 'Maybe' : ''}<typeof $event>(`)
+    copy(text.slice(f.start, f.end), start + f.start)
+    emit(')')
+  }
   const components = new Map(parsed.imports.map((imp) => [imp.name, imp]))
   const alias = (name: string) => `__cl_I_${name.replace(/-/g, '$')}`
 
@@ -241,6 +251,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   // Inputs are read-only, all the way down: they belong to the parent (copy one into state() to change it here).
   emit('export type __cl_Readonly<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { readonly [K in keyof T]: __cl_Readonly<T[K]> } : T\n')
+  emit('declare function __cl_on<E>(handler: (event: E) => unknown): void\ndeclare function __cl_onMaybe<E>(handler: ((event: E) => unknown) | null | undefined): void\n')
+  emit('export type __cl_Mutable<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { -readonly [K in keyof T]: __cl_Mutable<T[K]> } : T\n')
   // A child's event value (#442), any for a name it doesn't declare (that's reported once, on the binding).
   // A component's (name): its @event's value, else the DOM event from what it renders (Vue's fallthrough). Only
   // events that bubble: one that doesn't (focus, mouseenter…) would never arrive, so it's reported.
@@ -353,15 +365,31 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const guarded = () => {
     if (guards.length) emit(`\n    // @ts-ignore\n    if (${guards.join(' && ')})\n    `)
   }
+  // A model is the parent's value: [(x)]="value.street" (or value[$index].street, for a list) in the template writes it
+  // back copy-on-write, with that field changed, so a binding may write inside a model; a script's value.street = …
+  // stays an error (#219), and so does a read-only input's inside.
+  const modelRoots = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
+  const rootOf = (expr: string) => /^\s*([A-Za-z_$][\w$]*)/.exec(expr)
   // `value`: what the binding writes, when it's known here (a radio's static value, #267); else itself (writable?).
   const writable = (a: Attr & { expr: string }, value?: string) => {
     emit('  ;(() => { ')
     guarded()
     // With a known value the target is written bare, so an error lands on it (a parenthesis would be unmapped).
     emit(value === undefined ? '(' : '')
-    copy(a.expr, at(a.expr, attrValueStart(a)))
+    const root = rootOf(a.expr)
+    const start = at(a.expr, attrValueStart(a))
+    const target = () => {
+      if (root && modelRoots.has(root[1]!) && root[0].length < a.expr.trimEnd().length) {
+        emit('(')
+        copy(root[0], start)
+        emit(` as __cl_Mutable<typeof ${root[1]}>)`)
+        copy(a.expr.slice(root[0].length), start + root[0].length)
+      } else copy(a.expr, start)
+    }
+    target()
     emit(value === undefined ? ') = (' : ' = (')
-    if (value === undefined) copy(a.expr, at(a.expr, attrValueStart(a)))
+    // Read through the same cast: a list inside a model reads as readonly string[], which the mutable target refuses.
+    if (value === undefined) target()
     else emit(value)
     emit(') });\n')
   }
@@ -438,7 +466,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
           emit(`: ${type} = null!; __cl_use(${b.name})\n`)
           const outer = guards.splice(0) // inside, its name shadows outer ones (as a @for item does)
           guards.push(...outer.filter((g) => !referencesNames(g, new Set([b.name]))))
+          const hadModel = modelRoots.delete(b.name) // and a model's: writing inside it is no model write
           b.children.forEach(visit)
+          if (hadModel) modelRoots.add(b.name)
           guards.splice(0, guards.length, ...outer)
           emit('  }\n')
         }
@@ -460,7 +490,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
         // repeated where `row` is the loop's.
         const outer = guards.splice(0)
         guards.push(...outer.filter((g) => !referencesNames(g, new Set([node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))))
+        // The item hides a model of the same name (the compiler binds rows by index: value[$index].street).
+        const item = node.item.trim()
+        const hadItem = modelRoots.delete(item)
         node.children.forEach(visit)
+        if (hadItem) modelRoots.add(item)
         guards.splice(0, guards.length, ...outer)
         emit('  }\n')
         if (node.empty) {
@@ -532,10 +566,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
             emit('  { const ')
             point('__cl_ev', a.start, a.name.length + 2) // the binding's name: `(change)`
             emit(`: keyof ${alias(node.tag)}_E | ${alias(node.tag)}_D = ${name}; __cl_use(__cl_ev) }\n`)
-            emit(`  ;(($event: __cl_Ev<${alias(node.tag)}_E, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
+            emit(`  ;(${handlerAwaits(a.expr) ? 'async ' : ''}($event: __cl_Ev<${alias(node.tag)}_E, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
             guarded()
             emit('{ ')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            handler(a.expr, at(a.expr, attrValueStart(a)))
             emit(' } __cl_use([$event, $info]) });\n') // used, for noUnusedParameters: a handler may read neither (#769)
           }
           const outer = owner
@@ -592,10 +626,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
             const { type, mods } = splitEvent(a.name)
             const wrong = modifierError(type, mods)
             if (wrong) throw new ClarusError(wrong, file, source, a.start)
-            emit(`  ;(($event: ${eventType(type, node.tag.toLowerCase())}, $values: Record<string, any>) => { `)
+            emit(`  ;(${handlerAwaits(a.expr) ? 'async ' : ''}($event: ${eventType(type, node.tag.toLowerCase())}, $values: Record<string, any>) => { `)
             guarded()
             emit('{ ')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            handler(a.expr, at(a.expr, attrValueStart(a)))
             emit(' } __cl_use([$event, $values]) });\n') // used, for noUnusedParameters: a handler may read neither (#769)
           }
         }

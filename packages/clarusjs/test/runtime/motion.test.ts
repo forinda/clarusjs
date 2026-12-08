@@ -521,3 +521,57 @@ test('#912: a list update reads the running animations once for all its rows, no
     restore()
   }
 })
+
+test('#911: FLIP reads every row before writing any transform (a read after a write forces a layout per row)', async () => {
+  const restore = stubLayout()
+  const proto = Element.prototype as unknown as { getBoundingClientRect: () => DOMRect }
+  const stub = proto.getBoundingClientRect
+  let forced = 0
+  // A read while some row already has an inverse transform written would lay the page out again.
+  proto.getBoundingClientRect = function (this: Element) {
+    if ([...document.querySelectorAll('li')].some((li) => (li as HTMLElement).style.transform)) forced++
+    return stub.call(this)
+  }
+  try {
+    const island = await mount(`<script>
+  let xs = state(Array.from({ length: 20 }, (_, i) => i))
+</script>
+<div>
+  <button type="button" class="rev" (click)="xs = [...xs].reverse()">Reverse</button>
+  <ul>@transition ('list') { @for (x of xs; track x) { <li>{{ x }}</li> } }</ul>
+</div>`)
+    press(island, 'rev')
+    expect(island.querySelectorAll('li.list-move')).toHaveLength(20)
+    expect(forced).toBe(0)
+  } finally {
+    proto.getBoundingClientRect = stub
+    restore()
+  }
+})
+
+test('#911: removing many rows walks each row once, not back over the whole list per row', async () => {
+  const many = (n: number) => mount(`<script>
+  let xs = state(Array.from({ length: ${n} }, (_, i) => i))
+</script>
+<div>
+  <button type="button" class="half" (click)="xs = xs.filter((x) => x % 2)">Half</button>
+  <ul>@transition ('list') { @for (x of xs; track x) { <li>{{ x }}</li> } }</ul>
+</div>`)
+  const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'previousSibling')!
+  let reads = 0
+  Object.defineProperty(Node.prototype, 'previousSibling', { ...desc, get() { reads++; return desc.get!.call(this) } })
+  const cost = async (n: number) => {
+    const island = await many(n)
+    reads = 0
+    press(island, 'half')
+    return reads
+  }
+  try {
+    const small = await cost(100)
+    const big = await cost(400)
+    // Linear: 4x the rows, about 4x the walking (quadratic would be about 16x).
+    expect(big / small).toBeLessThan(6)
+  } finally {
+    Object.defineProperty(Node.prototype, 'previousSibling', desc)
+  }
+})

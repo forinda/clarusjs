@@ -497,6 +497,7 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-height) + 16px);
 }
 body {
   margin: 0;
@@ -955,7 +956,7 @@ th, td {
   padding: 10px 12px;
   border-radius: 10px;
 }
-#search-results [aria-selected="true"] a, #search-results a:hover {
+#search-results a[aria-selected="true"], #search-results a:hover {
   background-color: var(--accent-soft);
 }
 .search-heading {

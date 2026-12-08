@@ -16,7 +16,7 @@ clarusjs({ fragments: true })
 ## How it works
 
 1. The build writes each page's fragment next to it: `guide/lists/index.frag.html` holds the page's title and its swap region. Server routes serve theirs from the handler.
-1. A small script (about 1.3 KB gzip) handles clicks to other pages on the site: it fetches the fragment, swaps the region, updates the title and attaches the page's islands.
+1. A small script (about 1.4 KB gzip) handles clicks to other pages on the site: it fetches the fragment, swaps the region, updates the title and attaches the page's islands.
 1. Back and forward work as usual. If anything fails, the page loads normally.
 1. A tab opened before a deploy loads the next page normally rather than swapping it in: built pages and fragments carry the build's id (`<meta name="cl-build">`), and a fragment from another build would mix that build's code with the old one's.
 

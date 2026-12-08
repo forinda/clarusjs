@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -16,7 +16,7 @@ export type IRNode =
   // region: inside an island, a component whose props read state or that wraps content gets markers so the browser
   // can re-render it (-1 otherwise).
   // models: [(name)]="path" bindings: each write from the child runs `set` (a statement using __cl_v).
-  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string }
+  | { kind: 'component'; name: string; props: { name: string; expr: string }[]; models?: { name: string; set: string }[]; listens?: { name: string; handler: string }[]; children: IRNode[]; fills: { name: string; params?: string; nodes: IRNode[] }[]; region: number; attach?: string; paths?: { name: string; expr: string }[]; class?: string; marks?: { name: string; expr: string }[] }
   // Where a stateless component renders content it is given ('default' or a name); fallback shows when none is given.
   // props: what the slot passes to the content filling it (#455): <slot name="row" [item]="r" />.
   | { kind: 'slot'; name: string; props: { name: string; expr: string }[]; fallback: IRNode[] }
@@ -77,6 +77,9 @@ const ATTACH_MODES = ['load', 'idle', 'visible', 'interaction']
 export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'base', 'link', 'script', 'meta'])
 // Elements the compiler has rules for by name (script and style content, URL loading, raw text, form binding).
 const CASE_CHECKED = new Set([...SPREAD_REFUSED, 'style', 'textarea', 'title', 'select', 'input', 'option', 'optgroup', 'slot', 'svg', 'icon'])
+// The data-cl- attributes authors write (the forms engine's step, field and message; fragment navigation's swap), which
+// may be written on a component's tag for its root (see the component case below). data-cl-persist is passed as a prop.
+const TAG_MARKS = new Set(['data-cl-step', 'data-cl-field', 'data-cl-message', 'data-cl-swap'])
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
@@ -358,6 +361,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const models: { name: string; set: string }[] = []
       let attach: string | undefined
       let cls: string | undefined
+      const marks: { name: string; expr: string }[] = [] // TAG_MARKS written on the tag, for the child's root
       const paths: { name: string; expr: string }[] = []
       const listens: { name: string; handler: string }[] = []
       for (const a of node.attrs) {
@@ -368,6 +372,20 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           if (props.some((p) => p.name === '...')) fail('one [...] per element', a.start)
           checkExpr(a.expr, file, source, a.start)
           props.unshift({ name: '...', expr: a.expr })
+          // A root that is a component takes what this one was passed (fallThrough in index.ts): its marks too, by the
+          // options, as passed() drops them from the spread. First, so the ones written on this tag win.
+          if (a.expr === '__cl_attrs') marks.unshift({ name: '...', expr: '__cl_opts?.marks' })
+          continue
+        }
+        // The data-cl- attributes authors write (data-cl-step, -field, -message, -swap) go to the child's root by the render
+        // options, not as props: passed() drops every data-cl-* prop, so a spread's data can't mark a step or fake the
+        // runtime's wiring, while what is written on the tag here is the author's.
+        if (TAG_MARKS.has(a.name.toLowerCase()) && (a.kind === 'static' || a.kind === 'prop' || a.kind === 'interp')) {
+          if (a.kind === 'prop') checkExpr(a.expr, file, source, a.start)
+          if (a.kind === 'interp') for (const p of a.parts) if (typeof p !== 'string') checkExpr(p.expr, file, source, p.start)
+          const expr = a.kind === 'static' ? JSON.stringify(a.value) : a.kind === 'prop' ? a.expr
+            : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` // data-cl-message="for-{{ x }}"
+          marks.push({ name: a.name.toLowerCase(), expr })
           continue
         }
         if (a.name === 'class') {
@@ -391,7 +409,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
           if (a.name.includes('.')) fail(`(${a.name}): modifiers are for elements' DOM events; handle it in the handler`, a.start)
           checkHandler(a.expr, file, source, a.start)
-          listens.push({ name: a.name, handler: a.expr })
+          listens.push({ name: a.name, handler: handlerStatements(a.expr) })
         }
         else if (a.kind === 'interp') {
           // name="a {{ b }}": the text, as a string prop.
@@ -410,7 +428,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       }
       // Content is rendered here, in this component's scope, and handed to the child for its slots.
       const hasContent = node.children.some((c) => c.type !== 'text' || c.value.trim())
-      const readsState = props.some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
+      const readsState = [...props, ...marks].some((p) => referencesNames(p.expr, scriptScope) || referencesNames(p.expr, loopNames))
       // An island that provides (#465): any child may read the context, so each re-renders when what it reads changes.
       const region = stateful && (hasContent || readsState || models.length > 0 || listens.length > 0 || provides) ? regionCount++ : -1
       const parentScope = scopeKey
@@ -449,7 +467,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const children = rest.every((c) => c.type === 'text' && !c.value.trim()) ? [] : lowerList(rest)
       if (children.length && fills.some((f) => f.name === 'default')) fail('the default slot is filled twice: by @slot(\'default\') and by content outside any @slot', node.start)
       scopeKey = parentScope
-      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}) })
+      out.push({ kind: 'component', name: node.tag, props, ...(models.length ? { models } : {}), ...(listens.length ? { listens } : {}), children, fills, region, ...(attach ? { attach } : {}), ...(paths.length ? { paths } : {}), ...(cls ? { class: cls } : {}), ...(marks.length ? { marks } : {}) })
       return
     }
     if (node.tag === 'slot') {
@@ -647,7 +665,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       emitStatic(` data-cl-e="${index}"`)
       for (const a of elementEvents) {
         const { type, mods } = splitEvent(a.name)
-        events.push({ index, type, handler: a.kind === 'event' ? a.expr : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
+        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(a.expr) : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
       }
     }
     emitStatic('>')

@@ -4,6 +4,8 @@
 //   .popup { transition: opacity 150ms } .popup[data-starting-style], .popup[data-ending-style] { opacity: 0 }
 
 const frame = () => new Promise((done) => requestAnimationFrame(() => done(undefined)))
+// The latest enter or exit of each element: an exit that an enter overtook doesn't finish the close (#910).
+const latest = new WeakMap<Element, object>()
 
 /**
  * Mark `el` open, with data-starting-style for its first frame so CSS transitions run from there. An element rendered
@@ -14,6 +16,7 @@ const frame = () => new Promise((done) => requestAnimationFrame(() => done(undef
  * @see https://clarusjs.com/guide/ui-primitives#enter-and-exit
  */
 export async function enter(el: HTMLElement): Promise<void> {
+  latest.set(el, {})
   el.removeAttribute('data-closed')
   el.removeAttribute('data-ending-style')
   el.setAttribute('data-open', '')
@@ -24,15 +27,26 @@ export async function enter(el: HTMLElement): Promise<void> {
 }
 
 /**
- * Mark `el` closing: data-closed and data-ending-style, until its animations and transitions finish. Remove or hide
- * it after: `await exit(el)`.
+ * Mark `el` closing: data-closed and data-ending-style, until its and its children's animations and transitions finish
+ * (an infinite one, a spinner, or a paused one isn't waited for; the wait ends by the longest one's time left).
+ * @returns `true` once closed: remove or hide it then. `false` when enter() or another exit() came meanwhile: leave it.
+ * @example
+ * if (await exit(el)) el.hidden = true
  * @see https://clarusjs.com/guide/ui-primitives#enter-and-exit
  */
-export async function exit(el: HTMLElement): Promise<void> {
+export async function exit(el: HTMLElement): Promise<boolean> {
+  const me = {}
+  latest.set(el, me)
   el.removeAttribute('data-open')
   el.setAttribute('data-closed', '')
   el.setAttribute('data-ending-style', '')
   await frame() // the ending style applies, and its transitions start
-  await Promise.allSettled((el.getAnimations?.() ?? []).map((a) => a.finished))
+  // Running, finite ones only: a paused animation never finishes. The wait is capped at the longest one's time left
+  // (and a little), so one paused meanwhile doesn't hold the close either.
+  const ends = (el.getAnimations?.({ subtree: true }) ?? []).filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)
+  const left = Math.max(0, ...ends.map((a) => (Number(a.effect!.getComputedTiming().endTime) - Number(a.currentTime ?? 0)) / Math.abs(a.playbackRate || 1)))
+  await Promise.race([Promise.allSettled(ends.map((a) => a.finished)), new Promise((done) => setTimeout(done, left + 50))])
+  if (latest.get(el) !== me) return false
   el.removeAttribute('data-ending-style')
+  return true
 }

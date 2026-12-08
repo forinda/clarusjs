@@ -1,0 +1,62 @@
+{{-- Step 2 of the application demo (apply-form): a list of addresses, bound as one model. Add up to five, remove any
+     but the last one left, and pick the default. Each change writes the whole list back to the parent; the fields'
+     paths are addresses.0.street, addresses.1.city… --}}
+@import '../styles/steps-demo.css'
+<script lang="ts">
+  import { MAX_ADDRESSES, newAddress, type Address } from '~/application.ts'
+  let value = defModel<Address[]>()
+
+  function add() {
+    if (value.length >= MAX_ADDRESSES) return
+    value = [...value, newAddress(Math.max(0, ...value.map((a) => a.id)) + 1)]
+  }
+  function remove(id: number) {
+    if (value.length <= 1) return // at least one
+    const rest = value.filter((a) => a.id !== id)
+    // Removing the default makes the first one left the default: there's always exactly one.
+    value = rest.some((a) => a.main) ? rest : rest.map((a, i) => ({ ...a, main: i === 0 }))
+  }
+  function makeDefault(id: number) {
+    value = value.map((a) => ({ ...a, main: a.id === id }))
+  }
+</script>
+
+<fieldset>
+  <legend>Step 2 of 3: Your addresses</legend>
+  @for (address of value; track address.id) {
+    <fieldset class="address">
+      <legend>Address {{ $index + 1 }}{{ address.main ? ' (default)' : '' }}</legend>
+      <div class="field" data-cl-field>
+        <label [for]="'apply-street-' + address.id">Street</label>
+        <input [id]="'apply-street-' + address.id" required autocomplete="off" [(value)]="value[$index].street" />
+        <small data-cl-message></small>
+      </div>
+      <div class="field" data-cl-field>
+        <label [for]="'apply-city-' + address.id">City</label>
+        <input [id]="'apply-city-' + address.id" required autocomplete="off" [(value)]="value[$index].city" />
+        <small data-cl-message></small>
+      </div>
+      <div class="field" data-cl-field>
+        <label [for]="'apply-postcode-' + address.id">Postcode</label>
+        <input [id]="'apply-postcode-' + address.id" required autocomplete="off" [(value)]="value[$index].postcode" />
+        <small data-cl-message></small>
+      </div>
+      <div class="steps-nav">
+        <label class="check">
+          <input type="radio" name="apply-default" [checked]="address.main" (change)="makeDefault(address.id)" />
+          Default address
+        </label>
+        <button
+          type="button"
+          [disabled]="value.length <= 1"
+          [aria-label]="'Remove address ' + ($index + 1)"
+          (click)="remove(address.id)"
+        >Remove</button>
+      </div>
+    </fieldset>
+  }
+  <div class="steps-nav">
+    <button type="button" [disabled]="value.length >= MAX_ADDRESSES" (click)="add()">Add an address</button>
+    <small class="hint">{{ value.length }} of {{ MAX_ADDRESSES }}</small>
+  </div>
+</fieldset>

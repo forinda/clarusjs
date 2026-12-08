@@ -5,6 +5,7 @@
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { importCode } from '../helpers.ts'
+import { attrValue } from '../../src/runtime/attrs.ts'
 
 async function mount(source: string) {
   const s = await importCode(compile(source, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code, 'audit-s')
@@ -115,4 +116,62 @@ test('[(value)] on <select multiple> binds an array of the selected values', asy
   select.options[2]!.selected = true
   fire(select, 'change')
   expect($('p.out').textContent).toBe('b,c')
+})
+
+test('#831: true on any aria-* attribute writes "true" (an empty value is ARIA\'s default), on the server and in the browser', async () => {
+  const { $, html } = await mount(`<script>
+  let open = state(false)
+</script>
+<div><p class="p" [aria-hidden]="!open" [aria-modal]="open" [aria-invalid]="open" [aria-current]="open">x</p>
+<button (click)="open = !open">t</button></div>`)
+  expect(html).toContain('aria-hidden="true"')
+  expect($('p').hasAttribute('aria-modal')).toBe(false) // false still removes it: absent and "false" mean the same
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  const p = $('p')
+  expect(p.hasAttribute('aria-hidden')).toBe(false)
+  expect([p.getAttribute('aria-modal'), p.getAttribute('aria-invalid'), p.getAttribute('aria-current')]).toEqual(['true', 'true', 'true'])
+})
+
+test('#831: a spread or passed aria-* attribute set to true is "true" too', async () => {
+  const { attrValue } = await import('../../src/runtime/attrs.ts')
+  expect(attrValue('aria-busy', true)).toBe('true')
+  expect(attrValue('ARIA-Hidden', true)).toBe('true')
+  expect(attrValue('aria-busy', false)).toBe(null)
+  expect(attrValue('disabled', true)).toBe(true)
+})
+
+test('#831: a falsy value on a boolean attribute removes it (0, NaN), except "" (as written); hidden="until-found" stays', async () => {
+  const { $, html } = await mount(`<script>
+  let n = state(0); let h = state('until-found')
+</script>
+<div><button class="b" [disabled]="n" [hidden]="n">x</button><details [open]="n"></details><p class="p" [hidden]="h" [inert]="n - n || ''"></p>
+<button class="t" (click)="n = n ? 0 : NaN"></button><button class="u" (click)="n = 2"></button></div>`)
+  expect(html).not.toMatch(/disabled|<details open|hidden="0"/)
+  expect(html).toContain('hidden="until-found" inert')
+  $('button.u').dispatchEvent(new Event('click', { bubbles: true }))
+  expect([$('button.b').getAttribute('disabled'), $('button.b').getAttribute('hidden'), $('details').getAttribute('open')]).toEqual(['2', '2', '2'])
+  $('button.t').dispatchEvent(new Event('click', { bubbles: true }))
+  $('button.t').dispatchEvent(new Event('click', { bubbles: true })) // 2 → 0 → NaN
+  expect([$('button.b').hasAttribute('disabled'), $('button.b').hasAttribute('hidden'), $('details').hasAttribute('open')]).toEqual([false, false, false])
+})
+
+test('#831: a falsy value on a boolean attribute is removed in a spread or a passed attribute too (runtime, not only bindings)', async () => {
+  const { attrValue } = await import('../../src/runtime/attrs.ts')
+  expect([attrValue('disabled', 0), attrValue('Disabled', NaN), attrValue('hidden', ''), attrValue('hidden', 'until-found'), attrValue('open', 2)]).toEqual([null, null, '', 'until-found', '2'])
+  const { $, html } = await mount(`<script>
+  let attrs = state({ disabled: 0, hidden: 0 })
+</script>
+<div><button class="b" [...]="attrs">x</button><button class="u" (click)="attrs = { disabled: 1, hidden: 0 }"></button></div>`)
+  expect(html).toContain('<button class="b" data-cl-a="0">x</button>')
+  $('button.u').dispatchEvent(new Event('click', { bubbles: true }))
+  expect([$('button.b').getAttribute('disabled'), $('button.b').hasAttribute('hidden')]).toEqual(['1', false])
+})
+
+test('#831: the media booleans disableremoteplayback and disablepictureinpicture go off for a falsy value, as the others do', () => {
+  for (const name of ['disableremoteplayback', 'disablepictureinpicture']) {
+    expect(attrValue(name, 0)).toBe(null)
+    expect(attrValue(name, false)).toBe(null)
+    expect(attrValue(name, '')).toBe('')
+    expect(attrValue(name, true)).toBe(true)
+  }
 })

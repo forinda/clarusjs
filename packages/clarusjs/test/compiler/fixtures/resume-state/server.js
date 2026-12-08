@@ -3,7 +3,7 @@ import { escape as __cl_escape, island as __cl_island, attr as __cl_attrHtml, pa
 export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <resume-state> has no <slot /> for the content passed to it" : "[clarusjs] <resume-state> has no slot \"" + __cl_k + '"')
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
-  const __cl_attrs = __cl_passed(__cl_props, ["data-cl-persist"])
+  const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks }
   let n = (0)
   let double = (() => n * 2)()
   n++

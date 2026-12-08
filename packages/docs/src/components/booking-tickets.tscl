@@ -1,0 +1,28 @@
+{{-- Step 2 of the booking demo (booking-form): another island, on the same store and engine as step 1. --}}
+@import '../styles/steps-demo.css'
+<script lang="ts">
+  import { booked, booking, bookingForm } from '~/stores/booking.ts'
+  let values = shared(booking)
+  let done = shared(booked)
+  const f = bookingForm
+</script>
+
+<fieldset id="booking-tickets" data-cl-step [engine]="f">
+  <legend>Step 2 of 2: Your ticket</legend>
+  <div class="field" data-cl-field>
+    <label for="booking-ticket">Ticket</label>
+    <select id="booking-ticket" required [(value)]="values.ticket">
+      <option value="">Choose a ticket</option>
+      <option value="conference">Conference</option>
+      <option value="workshop">Workshop</option>
+    </select>
+    <small data-cl-message></small>
+  </div>
+  <div class="steps-nav">
+    <button type="button" (click)="f.back()">Back</button>
+    <button class="primary" [disabled]="f.submitting">Book</button>
+  </div>
+  @if (done) {
+    <p role="status">{{ done }}</p>
+  }
+</fieldset>

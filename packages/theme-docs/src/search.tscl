@@ -123,8 +123,9 @@
       <p class="search-status" role="status">{{ status }}</p>
       <ul id="search-results" role="listbox" aria-label="Results">
         @for (r of results; track r.u) {
-          <li [id]="'search-result-' + $index" role="option" [aria-selected]="$index === active ? 'true' : 'false'">
-            <a [href]="r.u" tabindex="-1"
+          {{-- The link is the option (#916): a link inside an option is interactive content nested in another. --}}
+          <li role="none">
+            <a [href]="r.u" tabindex="-1" [id]="'search-result-' + $index" role="option" [aria-selected]="$index === active ? 'true' : 'false'"
               ><span class="search-heading">{{ r.h }}</span
               >@if (r.h !== r.p) {<span class="search-page">{{ r.p }}</span>}<span class="search-text">{{ r.t }}</span></a
             >

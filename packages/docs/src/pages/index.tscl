@@ -102,9 +102,9 @@ src/pages/index.tscl:3:13 error TS2339:
 
       <article class="bento-card span-2">
         <p class="bento-kicker"><icon name="lucide:feather" /> Small</p>
-        <h3>A runtime under 5 KB</h3>
-        <p class="bento-stat">&lt; 5 KB</p>
-        <p>Gzipped, in the browser. A size test in the repo keeps it there.</p>
+        <h3>A runtime of about 5 KB</h3>
+        <p class="bento-stat">5.2 KB</p>
+        <p>Gzipped, in the browser. A size test in the repo keeps it there, and another keeps this number true.</p>
       </article>
 
       <article class="bento-card span-2">

@@ -684,7 +684,7 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
   await expect(input).toHaveAttribute('aria-activedescendant', 'search-result-1')
   await input.press('ArrowUp')
-  const href = await options.first().locator('a').getAttribute('href')
+  const href = await options.first().getAttribute('href')
   await input.press('Enter')
   await expect(page).toHaveURL(new RegExp(href!.replace(/[.?#]/g, '\\$&') + '$'))
   await expect(dialog).not.toBeVisible()
@@ -705,6 +705,25 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
   expect(await page.evaluate(() => !!document.activeElement?.closest('dialog'))).toBe(true)
   expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
+})
+
+test('#916: search results pass axe: each result is the option itself, not a link inside one', async ({ page }) => {
+  await page.goto('/guide/holes')
+  await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
+  await page.keyboard.press('Control+k')
+  const dialog = page.locator('dialog.search-dialog')
+  await dialog.getByRole('combobox', { name: 'Search the docs' }).fill('fragment navig')
+  await expect(dialog.getByRole('option').first()).toContainText('Fragment navigation')
+  expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
+})
+
+test('#916: an in-page jump puts its heading below the sticky header, not under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/guide/islands#cleaning-up')
+  const header = (await page.locator('header.site-header').boundingBox())!
+  const heading = (await page.locator('#cleaning-up').boundingBox())!
+  expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
+  expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
 })
 
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
@@ -1403,6 +1422,12 @@ test('an unknown address gets the 404 page with status 404, and its links work a
   const res = await page.goto('/no/such/page')
   expect(res!.status()).toBe(404)
   await expect(page.locator('h1')).toHaveText('Page not found')
+  // #852: never indexed, and no address of its own (404.html and 500.html carry the same head)
+  for (const html of [await page.content(), await (await request.get('/404.html')).text(), await (await request.get('/500')).text()]) {
+    expect(html).toContain('<meta name="robots" content="noindex">')
+    expect(html).not.toContain('rel="canonical"')
+    expect(html).not.toContain('og:url')
+  }
   await page.getByRole('link', { name: 'Get started' }).click()
   await expect(page).toHaveURL(/\/guide\/getting-started$/)
   expect(await (await request.get('/robots.txt')).text()).toBe('User-agent: *\nAllow: /\n\nSitemap: https://clarusjs.com/sitemap.xml\n')
@@ -1595,6 +1620,112 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   await expect(page).toHaveURL(/#signup-account$/)
   const { violations } = await (await axe(page)).disableRules(['color-contrast']).analyze() // contrast: #122
   expect(violations).toEqual([])
+})
+
+test('multistep forms: steps as components in one island; each binds its part with [(value)], data-cl-step on the tag makes it a step; addresses: 1 to 5, one default', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('cl-island[c="apply-form"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await expect(demo.locator('cl-island[c="apply-applicant"] > fieldset#apply-applicant[data-cl-step]')).toHaveCount(1) // the id and data-cl-step written on the parent's tag, on the component's root
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.getByLabel('Full name')).toBeFocused() // checked: the step's first error
+  await demo.getByLabel('Full name').fill('Ada Lovelace')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  const step = demo.locator('#apply-addresses')
+  await expect(step.locator('legend').first()).toBeFocused()
+  await expect(page).toHaveURL(/#apply-addresses$/)
+  const rows = step.locator('fieldset.address')
+  await expect(rows).toHaveCount(1)
+  await expect(step.getByRole('button', { name: 'Remove address 1' })).toBeDisabled() // at least one
+  const add = step.getByRole('button', { name: 'Add an address' })
+  for (let i = 0; i < 4; i++) await add.click()
+  await expect(rows).toHaveCount(5)
+  await expect(add).toBeDisabled() // at most five
+  await step.getByRole('button', { name: 'Remove address 5' }).click()
+  await step.getByRole('button', { name: 'Remove address 4' }).click()
+  await step.getByRole('button', { name: 'Remove address 3' }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(add).toBeEnabled()
+  await rows.nth(0).getByLabel('Street').fill('12 St James Square')
+  await rows.nth(0).getByLabel('City').fill('London')
+  await rows.nth(0).getByLabel('Postcode').fill('SW1Y 4LB')
+  await rows.nth(1).getByLabel('Street').fill('1 Marylebone Road')
+  await rows.nth(1).getByLabel('City').fill('London')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(rows.nth(1).getByLabel('Postcode')).toBeFocused() // a row's empty field stops Next
+  await rows.nth(1).getByLabel('Postcode').fill('NW1 5LR')
+  await rows.nth(1).getByLabel('Default address').check()
+  await expect(rows.nth(1).locator('legend')).toHaveText('Address 2 (default)')
+  await expect(rows.nth(0).locator('legend')).toHaveText('Address 1')
+  await step.getByRole('button', { name: 'Remove address 2' }).click() // the default goes: the one left becomes it
+  await expect(rows.nth(0).locator('legend')).toHaveText('Address 1 (default)')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  const review = demo.locator('#apply-review')
+  await expect(review.locator('legend')).toBeFocused()
+  await expect(review).toContainText('Ada Lovelace') // the components wrote their parts back to the parent's state
+  await expect(review).toContainText('12 St James Square, London SW1Y 4LB')
+  await expect(review).not.toContainText('Marylebone')
+  await review.getByRole('button', { name: 'Send application' }).click()
+  await expect(demo.getByRole('status')).toHaveText('Thanks, Ada Lovelace: we got your application.')
+  const { violations } = await (await axe(page)).include('cl-island[c="apply-form"]').disableRules(['color-contrast']).analyze() // contrast: #122
+  expect(violations).toEqual([])
+})
+
+test('multistep forms: a step check asks the (pretend) server on Next; its error lands on the field and keeps the step', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('cl-island[c="apply-form"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await demo.getByLabel('Full name').fill('Ada Lovelace')
+  const email = demo.getByLabel('Email', { exact: true })
+  await email.fill('taken@example.com')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('#apply-applicant')).toContainText('An application with this email is already in.')
+  await expect(email).toBeFocused()
+  await expect(demo.locator('#apply-addresses')).toBeHidden()
+  await email.fill('ada@example.com')
+  await expect(demo.locator('#apply-applicant')).not.toContainText('already in') // a changed value clears it
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('#apply-addresses legend').first()).toBeFocused()
+})
+
+test('multistep forms: the application demo\'s schema (one, in the component that calls form()) puts its messages inside the step components', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('cl-island[c="apply-form"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await demo.getByLabel('Full name').fill('Ada Lovelace')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  const row = demo.locator('#apply-addresses fieldset.address').first()
+  await row.getByLabel('Street').fill('12 St James Square')
+  await row.getByLabel('City').fill('London')
+  await row.getByLabel('Postcode').fill('!!') // the field's own check (required) passes; the schema's doesn't
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(row).toContainText('Use 3 to 10 letters, digits or spaces.') // addresses.0.postcode, in the component
+  await expect(row.getByLabel('Postcode')).toBeFocused()
+  await row.getByLabel('Postcode').fill('SW1Y 4LB')
+  await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('#apply-review legend')).toBeFocused()
+})
+
+test('multistep forms: steps as islands of their own, one form through a store; each step marks itself and connects with [engine]', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const demo = page.locator('form.booking-form')
+  const attendee = demo.locator('cl-island[c="booking-attendee"]')
+  const tickets = demo.locator('cl-island[c="booking-tickets"]')
+  await expect(attendee).toHaveAttribute('data-cl-ready', '')
+  await expect(tickets).toHaveAttribute('data-cl-ready', '')
+  await expect(tickets.locator('#booking-tickets')).toBeHidden() // one step at a time, across islands
+  await attendee.getByRole('button', { name: 'Next' }).click()
+  await expect(attendee.getByLabel('Name', { exact: true })).toBeFocused()
+  await attendee.getByLabel('Name', { exact: true }).fill('Grace Hopper')
+  await attendee.getByLabel('Email', { exact: true }).fill('grace@example.com')
+  await attendee.getByRole('button', { name: 'Next' }).click()
+  await expect(tickets.locator('legend')).toBeFocused()
+  await expect(page).toHaveURL(/#booking-tickets$/)
+  await tickets.getByLabel('Ticket').selectOption('workshop')
+  await tickets.getByRole('button', { name: 'Book' }).click()
+  await expect(tickets.getByRole('status')).toHaveText('Booked: 1 workshop ticket for Grace Hopper.') // one state, written by both islands
 })
 
 test('multistep forms (#858): Enter in a field of the first step means Next: no later step is checked or sent', async ({ page }) => {

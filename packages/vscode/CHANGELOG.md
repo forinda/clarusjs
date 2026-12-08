@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A handler written as a function (`(click)="inc"`, `(click)="obj?.save"`, `(click)="(e) => f(e)"`) is checked as an event callback: an inline function's parameter takes the event's type, a named function's declared parameter is checked against it (an unannotated one stays `any`), and one that takes no event (`() => count++`) is fine. A handler that isn't a function, like `(click)="n"`, is reported where it's written. `await` in a handler no longer shows a type error.
+- `[(value)]="value.street"` (or `value[$index].street`) inside a component's model is no longer flagged as writing a read-only property.
 - Writing to a prop declared with `defProps()` says "prop count is read-only", not "@input count is read-only".
 - A component has one root element: several at the top, a root `<fragment>`, or `@for` at the top are flagged once (`one-root`), and the quick fix wraps them in a `<div>`. A plain `<style>` is no longer flagged.
 - A file with many unclosed `{{` in attribute values, or unclosed `@if (` conditions, no longer slows the editor down on every keystroke.

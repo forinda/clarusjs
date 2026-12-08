@@ -64,3 +64,22 @@ test('review: an og:image already under the base (as a template writes it now) g
   })
   expect(await headOf(h, '/')).toContain('<meta property="og:image" content="https://example.com/docs/og.png">')
 })
+
+test('#852: the 404 and 500 pages are noindex with no canonical or og:url, whatever URL shows them', async () => {
+  const h = createHandler({
+    '/src/pages/404.tscl': async () => ({ render: () => doc('<title>Not found</title>') }),
+    '/src/pages/500.tscl': async () => ({ render: () => doc('<title>Error</title>') }),
+    '/src/pages/index.tscl': async () => ({ render: () => doc('<title>Home</title>') }),
+  }, { site: { url: 'https://example.com' } })
+  for (const path of ['/404', '/500', '/missing/page']) {
+    const head = await headOf(h, path)
+    expect(head, path).toContain('<meta name="robots" content="noindex">')
+    expect(head, path).not.toContain('rel="canonical"')
+    expect(head, path).not.toContain('og:url')
+  }
+  expect(await headOf(h)).not.toContain('noindex')
+  // without site.url too; a page's own robots tag wins
+  const bare = createHandler({ '/src/pages/404.tscl': async () => ({ render: () => doc('<title>Not found</title>', '<cl-head><meta name="robots" content="noindex, nofollow"></cl-head>') }) })
+  expect(await headOf(bare, '/404')).toContain('<meta name="robots" content="noindex, nofollow">')
+  expect(await headOf(bare, '/404')).not.toContain('content="noindex">')
+})

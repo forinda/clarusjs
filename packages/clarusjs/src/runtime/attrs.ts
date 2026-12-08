@@ -91,27 +91,32 @@ const checked = (v: unknown): unknown =>
   typeof v === 'string' ? cssOk(v) && v : Array.isArray(v) ? v.map(checked) : v && typeof v === 'object'
     ? Object.fromEntries(Object.entries(v).filter(([, x]) => x == null || cssOk(String(x), true))) : v
 
+// HTML's boolean attributes (Vue's list, plus playsinline), for attrValue() (#831).
+const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled disablepictureinpicture disableremoteplayback formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
+
 /**
- * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute, a string is its value.
+ * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute (`"true"` on `aria-*`), a string is its value.
  * URL attributes (`href`, `src`…) are checked: a relative URL or a safe scheme passes, anything else becomes
  * `UNSAFE_URL`. The same check templates use, for packages that write attributes themselves (`@clarusjs/editor`).
  * @example
  * attrValue('href', '/docs') // '/docs'
  * attrValue('href', 'javascript:alert(1)') // UNSAFE_URL
  * attrValue('disabled', true) // true
+ * attrValue('disabled', 0) // null: a falsy value turns a boolean attribute off
  * @see https://clarusjs.com/reference/runtime#attrvalue
  */
 export function attrValue(name: string, value: unknown, tag?: string): string | true | null {
   if (value == null) return null
   const n = name.toLowerCase()
   // A class from an object or an array (a spread's class, or one bound directly): its classes, never [object Object].
-  if (n === 'class' && typeof value === 'object') return classValue(value) || null
-  if (n === 'style' && typeof value === 'object') return styleValue(value) || null
   // An empty class or style adds nothing (a spread without one, a class whose toggles are all off).
-  if ((n === 'class' || n === 'style') && value === '') return null
-  if (typeof value === 'boolean' && ENUMERATED.has(n)) return n === 'translate' ? (value ? 'yes' : 'no') : String(value) // translate: yes/no
-  if (value === false) return null
-  if (value === true) return true
+  if ((n === 'class' || n === 'style') && (typeof value === 'object' || value === '')) return (n === 'class' ? classValue : styleValue)(value) || null
+  // translate: yes/no. Otherwise false removes it, and true makes it bare, except on aria-*: ARIA reads an empty value
+  // as its default ("not set"), so aria-hidden="" doesn't hide (#831).
+  if (typeof value === 'boolean') return ENUMERATED.has(n) ? (n === 'translate' ? (value ? 'yes' : 'no') : String(value)) : value && (n.startsWith('aria-') ? 'true' : value) || null
+  // HTML's boolean attributes (Vue's list, plus playsinline): any value turns one on, so a falsy one (0, NaN) removes
+  // it, as in Vue, whether bound, spread or passed; '' keeps it on (disabled=""), a string stays ('until-found') (#831).
+  if (!value && value !== '' && BOOLEAN_ATTRS.has(n)) return null
   const s = String(value)
   if (server && n === 'style' && !cssOk(s)) return null
   // List-valued URL attributes: every entry must be safe, not just the first.

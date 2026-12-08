@@ -27,7 +27,8 @@ The engine for a form. Connect it to a `<form>` with `[engine]="f"`. It validate
 - **`options`** (optional):
   - **`schema`**: a [Standard Schema](#standardschema) for the whole object. Its issues land on their fields by path. It can be sync or async.
   - **`show`** (default `'blur'`): when a field's error appears: after the field is left once (`'blur'`), as you type (`'input'`), or on submit (`'submit'`).
-  - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …).
+  - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …); `step` for a [step check](#form) that failed.
+  - **`steps`**: remote checks by step id, `(values, { signal }) => errors`, sync or async: run when `next()` leaves that step (once its fields are valid) and once per step on submit, never per keystroke. Errors by path land like the server's; a move to another step aborts the check through `signal`; one that throws keeps the step, with a form-level error. See [Checking a step on the server](/guide/multistep-forms#checking-a-step-on-the-server).
   - **`submit(values)`**: called with the values once everything is valid. It may return `{ errors }` from the server, by path; they show on their fields. Without it, a valid form is submitted as usual: to its `action`, with its `method` and the button that sent it.
 
 ### Returns
@@ -38,7 +39,7 @@ A `Form<T>`:
   - **`error(path)`**: the message shown for a field now, or `''`.
   - **`errors`**: every error being shown, in document order (see [FormError](#formerror)), for a summary.
   - **`valid`**: no errors at all, shown or not.
-  - **`pending`**: an async schema check is running.
+  - **`pending`**: an async schema check or a [step check](#form) is running.
   - **`setErrors(errors)`**: server errors by path. Each shows until that field's value changes.
 - **Fields:**
   - **`touched(path)`**: the field has been left at least once.
@@ -83,8 +84,8 @@ A `Form<T>`:
 </script>
 
 <form [engine]="f">
-  <label>Name <input required [(value)]="signup.name"> <small data-cl-message></small></label>
-  <label>Email <input type="email" required [(value)]="signup.email"> <small data-cl-message></small></label>
+  <div data-cl-field><label>Name <input required [(value)]="signup.name"></label> <small data-cl-message></small></div>
+  <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
   <button [disabled]="f.submitting">Sign up</button>
 </form>
 ```

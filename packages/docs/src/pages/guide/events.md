@@ -7,7 +7,7 @@ description: "Handle DOM events in islands with (event), use $event, send events
 
 # Events
 
-<p class="lead"><code>(event)="…"</code> runs code when an element in an island gets that event. The handler is a statement, or several separated by <code>;</code>, and <code>$event</code> is the event.</p>
+<p class="lead"><code>(event)="…"</code> runs code when an element in an island gets that event. The handler is a statement, or several separated by <code>;</code>, or a function to call; <code>$event</code> is the event.</p>
 
 ```tscl
 <script>
@@ -21,6 +21,7 @@ description: "Handle DOM events in islands with (event), use $event, send events
 
 - **Any event:** `(click)`, `(input)`, `(keydown)`, `(submit)`, `(focus)`, `(mouseenter)`, `(toggle)` and custom names like `(rate)`.
 - **Typed:** `clarusjs check` types `$event` from the event name, a `KeyboardEvent` for `(keydown)` and a `SubmitEvent` for `(submit)`. `$event.target` is left loose, so `$event.target.value` reads without a cast.
+- **A function:** a handler that is only a function, `(click)="increment"`, `(click)="cart.add"` or `(click)="(e) => pick(e.target)"`, is called with `$event`, as in Vue.
 - **Modifiers** after the name, like `(submit.prevent)` and `(keydown.enter)`: see [below](#modifiers).
 
 ## Modifiers {since=0.17.0}
@@ -50,7 +51,7 @@ In a handler on a form, or on a field in one, `$values` is the form's fields as 
 
 ## Async handlers
 
-A handler may call an `async` function, but nothing waits for it: the island doesn't know it's running, and if it fails, the browser reports an unhandled rejection. For a call from a button (save, delete, like), use [`action()`](/guide/fetching#actions-save-delete-like): `pending` while it runs, `error` when it fails (its `run()` never rejects), and a second click joins the first instead of sending it twice.
+A handler may `await` (`(click)="saved = await save(note)"`): it then runs as an `async` function. Modifiers still run first, so `.prevent` happens before the wait. Nothing waits for an async handler, though, or for an async function a handler calls: the island doesn't know it's running, and if it fails, the browser reports an unhandled rejection. For a call from a button (save, delete, like), use [`action()`](/guide/fetching#actions-save-delete-like): `pending` while it runs, `error` when it fails (its `run()` never rejects), and a second click joins the first instead of sending it twice.
 
 ```tscl
 <button (click)="remove.run(post.id)" [disabled]="remove.pending">Delete</button>
