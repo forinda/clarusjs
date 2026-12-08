@@ -123,8 +123,10 @@ export function writeManifest(distDir: string, routes: string[], base: string, l
   // Each route's layouts and guards (#472): its own page's, else by pattern in the server's order.
   const params = (route: string) => route.split('[').length
   const table = [...parts].sort((a, b) => params(a.route) - params(b.route) || b.route.split('/').length - a.route.split('/').length).map((p) => ({ p: p.route, r: p.route }))
+  const byRoute = new Map<string, RouteParts>()
+  for (const p of parts) if (!byRoute.has(p.route)) byRoute.set(p.route, p) // the first, as a find would
   for (const [route, info] of Object.entries(manifest.routes)) {
-    const found = parts.find((p) => p.route === route) ?? parts.find((p) => p.route === matchRoute(table, route)?.r)
+    const found = byRoute.get(route) ?? byRoute.get(matchRoute(table, route)?.r ?? '')
     if (found?.layouts.length) info.layouts = found.layouts
     if (found?.guards.length) info.guards = found.guards
   }
