@@ -183,13 +183,15 @@ export function checkExpr(expr: string, file: string, source: string, offset: nu
 }
 
 /**
- * A handler written as a function rather than statements (`inc`, `obj.save`, `(e) => f(e)`), as Vue reads one: where
- * that function is in `code`, so the compiler and check call it with $event (#832). Statements: undefined.
+ * A handler written as a function rather than statements (`inc`, `obj.save`, `obj?.save`, `(e) => f(e)`), as Vue reads
+ * one: where that function is in `code`, so the compiler and check call it with $event (#832). `chain`: an optional
+ * member (`obj?.save`), called inside its chain (`obj?.save($event)`) so a missing `obj` is a no-op. Statements: undefined.
  */
-export function handlerFunction(code: string): { start: number; end: number } | undefined {
+export function handlerFunction(code: string): { start: number; end: number; chain?: true } | undefined {
   try {
     const body = (acornParse(code, OPTS) as unknown as N).body as N[]
     const e = body.length === 1 && body[0]!.type === 'ExpressionStatement' ? (body[0]!.expression as N) : undefined
+    if (e?.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true }
     return e && /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end } : undefined
   } catch { return undefined }
 }
@@ -197,6 +199,7 @@ export function handlerFunction(code: string): { start: number; end: number } | 
 /** `code` as statements: a handler written as a function, called with $event (#832); otherwise as it is. */
 export const handlerStatements = (code: string): string => {
   const f = handlerFunction(code)
+  if (f?.chain) return `${code.slice(f.start, f.end)}($event)`
   return f ? `(${code.slice(f.start, f.end)})($event)` : code
 }
 

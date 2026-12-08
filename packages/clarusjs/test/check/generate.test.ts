@@ -529,6 +529,16 @@ test('#832: a handler written as a function is checked as called with $event', (
 ` })).toEqual([expect.stringMatching(/^src\/components\/h\.tscl:5:73 This expression is not callable/)])
 })
 
+test('#832: an optional member handler (obj?.save) is checked as called with $event; a missing obj is no error', () => {
+  expect(check({ 'src/components/o.tscl': `<script lang="ts">
+  let n = state(0)
+  let obj = state<{ save(e: MouseEvent): void } | undefined>(undefined)
+  let num = state<{ n: number } | undefined>(undefined)
+</script>
+<b (click)="obj?.save">{{ n }}</b><u (click)="num?.n">y</u>
+` })).toEqual([expect.stringMatching(/^src\/components\/o\.tscl:6:52 This expression is not callable/)])
+})
+
 test('#832: await in a handler type-checks (the handler is async); in a nested function that isn\'t, it\'s still an error', () => {
   expect(check({ 'src/components/a.tscl': `<script>
   let n = state(0)

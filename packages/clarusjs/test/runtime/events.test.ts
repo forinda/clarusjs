@@ -58,3 +58,20 @@ test('#832: await in a handler: the handler is async (it compiled to a syntax er
   await new Promise((r) => setTimeout(r))
   expect(document.querySelector('.n')!.textContent).toBe('2')
 })
+
+test('#832: an optional member handler (obj?.save) is called with $event when obj is set, and does nothing when it isn\'t', async () => {
+  const src = `<script>
+  let log = state([])
+  const obj = { save(e) { log = [...log, e.type] } }
+  const none = undefined
+</script>
+<div><button class="a" (click)="obj?.save">a</button><button class="b" (click)="none?.save">b</button><p class="log">{{ log.join(',') }}</p></div>
+`
+  const s = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code, 'ev832o-s')
+  const c = await importCode(compile(src, { file: 'x.tscl', target: 'client' }).code, 'ev832o-c')
+  document.body.innerHTML = s.render({})
+  c.attach(document.querySelector('cl-island')!, {})
+  ;(document.querySelector('.a') as HTMLElement).click()
+  ;(document.querySelector('.b') as HTMLElement).click() // no TypeError
+  expect(document.querySelector('.log')!.textContent).toBe('click')
+})

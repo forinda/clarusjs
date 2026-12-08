@@ -77,6 +77,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const handler = (text: string, start: number) => {
     const f = handlerFunction(text)
     if (!f) return copy(text, start)
+    if (f.chain) return (copy(text.slice(f.start, f.end), start + f.start), emit('($event)')) // obj?.save($event)
     point('(', start + f.start) // an error on the call (not callable) is at the function
     copy(text.slice(f.start, f.end), start + f.start)
     emit(')($event)')

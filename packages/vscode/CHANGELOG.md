@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A handler written as a function (`(click)="inc"`, `(click)="(e) => f(e)"`) is checked as called with `$event`, so its parameter takes the event's type; a handler that isn't a function, like `(click)="n"`, is reported as "not callable" where it's written. `await` in a handler no longer shows a type error.
+- A handler written as a function (`(click)="inc"`, `(click)="obj?.save"`, `(click)="(e) => f(e)"`) is checked as called with `$event`: an inline function's parameter takes the event's type, and a named function's declared parameter is checked against it (an unannotated one stays `any`); a handler that isn't a function, like `(click)="n"`, is reported as "not callable" where it's written. `await` in a handler no longer shows a type error.
 - `[(value)]="value.street"` (or `value[$index].street`) inside a component's model is no longer flagged as writing a read-only property.
 - Writing to a prop declared with `defProps()` says "prop count is read-only", not "@input count is read-only".
 - A component has one root element: several at the top, a root `<fragment>`, or `@for` at the top are flagged once (`one-root`), and the quick fix wraps them in a `<div>`. A plain `<style>` is no longer flagged.
