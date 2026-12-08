@@ -108,7 +108,7 @@ test('#809 review: a lone root that renders no box is still the root: what a par
   expect(tag(await render('<div hidden>panel</div>\n', page), 'div')).toContain('id="x"')
 })
 
-test('the forms markers written on a component\'s tag (data-cl-step, -field, -message, -swap) land on its root; from a spread, and the runtime\'s own markers, they never do', async () => {
+test('the data-cl- attributes authors write (data-cl-step, -field, -message, -swap), written on a component\'s tag, land on its root; from a spread, and the runtime\'s own markers, they never do', async () => {
   const child = '<fieldset><legend>x</legend></fieldset>\n'
   const html = await render(child, `@import child from './child.tscl'
 <script>

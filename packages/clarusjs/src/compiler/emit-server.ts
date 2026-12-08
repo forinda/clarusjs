@@ -59,7 +59,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // What the parent passed as attributes (#463), for the root element.
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
-  // The forms markers written on this component's tag come in the options (__cl_opts.marks), never from props.
+  // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
   if (html.includes('__cl_attrs')) out += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks }\n`
   out += contextLines(ir, '__cl_opts?.cx')
   // How deep in components this render is: nested data (or a cycle) stops at a limit with this component's name.

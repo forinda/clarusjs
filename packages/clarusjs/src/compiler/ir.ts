@@ -77,7 +77,8 @@ const ATTACH_MODES = ['load', 'idle', 'visible', 'interaction']
 export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'base', 'link', 'script', 'meta'])
 // Elements the compiler has rules for by name (script and style content, URL loading, raw text, form binding).
 const CASE_CHECKED = new Set([...SPREAD_REFUSED, 'style', 'textarea', 'title', 'select', 'input', 'option', 'optgroup', 'slot', 'svg', 'icon'])
-// The forms engine's markers an author may write on a component's tag (see the component case below).
+// The data-cl- attributes authors write (the forms engine's step, field and message; fragment navigation's swap), which
+// may be written on a component's tag for its root (see the component case below). data-cl-persist is passed as a prop.
 const TAG_MARKS = new Set(['data-cl-step', 'data-cl-field', 'data-cl-message', 'data-cl-swap'])
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
@@ -360,7 +361,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const models: { name: string; set: string }[] = []
       let attach: string | undefined
       let cls: string | undefined
-      const marks: { name: string; expr: string }[] = [] // forms markers written on the tag, for the child's root
+      const marks: { name: string; expr: string }[] = [] // TAG_MARKS written on the tag, for the child's root
       const paths: { name: string; expr: string }[] = []
       const listens: { name: string; handler: string }[] = []
       for (const a of node.attrs) {
@@ -373,7 +374,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           props.unshift({ name: '...', expr: a.expr })
           continue
         }
-        // The forms markers an author writes (data-cl-step, -field, -message, -swap) go to the child's root by the render
+        // The data-cl- attributes authors write (data-cl-step, -field, -message, -swap) go to the child's root by the render
         // options, not as props: passed() drops every data-cl-* prop, so a spread's data can't mark a step or fake the
         // runtime's wiring, while what is written on the tag here is the author's.
         if (TAG_MARKS.has(a.name.toLowerCase()) && (a.kind === 'static' || a.kind === 'prop')) {
