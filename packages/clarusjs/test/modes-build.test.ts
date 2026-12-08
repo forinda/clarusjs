@@ -149,7 +149,7 @@ test('review: client routes under a base list their browser paths', async () => 
 }, 120_000)
 
 test('#35: with fragments on, static pages get index.frag.html; the manifest leaves fragments out', async () => {
-  expect(unscoped(readFileSync(resolve(root, 'dist/client/index.frag.html'), 'utf8'))).toBe('<title>clarusjs</title><body><h1>Home</h1></body>')
+  expect(unscoped(readFileSync(resolve(root, 'dist/client/index.frag.html'), 'utf8')).replace(/<meta name="cl-build" content="[\w-]+">/, '')).toBe('<title>clarusjs</title><body><h1>Home</h1></body>')
   expect(unscoped(readFileSync(resolve(root, 'dist/client/blog/hello/index.frag.html'), 'utf8'))).toContain('<h1>Post hello</h1>')
   expect(existsSync(resolve(root, 'dist/client/app/one/index.frag.html'))).toBe(false) // client routes render in the browser
   const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))
@@ -284,4 +284,10 @@ test('#421: acceptsEncoding reads Accept-Encoding as RFC 9110 says: named or *, 
   expect(acceptsEncoding('*', 'gzip')).toBe(true)
   expect(acceptsEncoding('*, gzip;q=0', 'gzip')).toBe(false)
   expect(acceptsEncoding('', 'gzip')).toBe(false)
+})
+
+test('#923: a built page and its fragment carry the same build id, a hash of the client entries', () => {
+  const id = (file: string) => /<meta name="cl-build" content="([\w-]+)">/.exec(readFileSync(resolve(root, 'dist/client', file), 'utf8'))?.[1]
+  expect(id('index.html')).toMatch(/^[\w-]{10,}$/)
+  expect(id('index.frag.html')).toBe(id('index.html'))
 })

@@ -370,7 +370,8 @@ selects a fragment, so it works on static hosts and caches like any file.
 | Part | Meaning |
 |---|---|
 | `data-cl-swap` | the region a fragment replaces (one per page); without it, the body |
-| `<path>/index.frag.html` | `<title>…</title>` + the swap region's HTML |
+| `<path>/index.frag.html` | `<title>…</title>` + the page's stylesheet links + `<meta name="cl-build">` (built sites) + the swap region's HTML |
+| `<meta name="cl-build" content="ID">` | in built pages and fragments: the build's id, a hash of the client entries' URLs. A fragment whose id differs from the page's comes from another deploy: the navigator loads the page normally instead of mixing two builds' modules (#923) |
 | `data-cl-persist="key"` | an element kept across swaps: the one already on the page moves into the new region, in place of the new page's element with the same key. Written on a component's tag, it goes on the island's `<cl-island>` (the island moves whole, wiring and all), or on a static component's root element |
 
 Each static and server page loads the navigation script (`cl-nav`), which

@@ -85,3 +85,12 @@ test('#774: a fragment request reaches load(), guards and the render with the pa
   await h.fetch(new Request('http://x/vendor'))
   expect(seen.render).toBe('/vendor')
 })
+
+test('#923: with a build id, pages and fragments carry it as <meta name="cl-build">; without one, neither does', async () => {
+  const built = createHandler({ '/src/pages/index.tscl': page(doc('<h1>Home</h1>', 'Home')) }, { fragments: true, build: 'abc123' })
+  const html = await (await built.fetch(new Request('http://x/'))).text()
+  expect(html).toContain('<meta name="cl-build" content="abc123">')
+  expect(html.indexOf('cl-build')).toBeLessThan(html.indexOf('</head>'))
+  expect(await (await built.fetch(new Request('http://x/index.frag.html'))).text()).toBe('<title>Home</title><meta name="cl-build" content="abc123"><body><h1>Home</h1></body>')
+  expect(await (await handler().fetch(new Request('http://x/'))).text()).not.toContain('cl-build')
+})
