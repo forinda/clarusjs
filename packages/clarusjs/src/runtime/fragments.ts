@@ -42,8 +42,9 @@ export async function swap(
     const added = document.createElement('link')
     added.rel = 'stylesheet'
     added.href = link.getAttribute('href')!
-    // Resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative
-    if ([...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some((l) => sheet(l.href) === sheet(added.href))) continue
+    // Resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative. Only
+    // <head>'s: a link in the outgoing region leaves with it.
+    if ([...document.head.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some((l) => sheet(l.href) === sheet(added.href))) continue
     loading.push(new Promise((done) => { added.onload = added.onerror = done }))
     document.head.append(added)
   }

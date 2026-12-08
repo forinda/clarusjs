@@ -62,6 +62,16 @@ test('#40: stylesheets the new page needs are added once to <head> before the sw
   expect(document.querySelector('main link')).toBeNull()
 })
 
+test('#1017 review: a stylesheet linked only inside the outgoing region is added to <head>: it leaves with the region', async () => {
+  document.body.innerHTML = '<main data-cl-swap><link rel="stylesheet" href="/page.css">old</main>'
+  const swapping = swap(new URL('http://x/n'), async () => new Response('<title>N</title><link rel="stylesheet" href="/page.css"><main data-cl-swap>new</main>'))
+  await new Promise((r) => setTimeout(r, 0))
+  document.head.querySelector('link[href="/page.css"]')?.dispatchEvent(new Event('load'))
+  await swapping
+  expect([...document.querySelectorAll('link')].map((l) => l.getAttribute('href'))).toEqual(['/page.css'])
+  expect(document.head.querySelector('link[href="/page.css"]')).not.toBeNull()
+})
+
 test('dev: a stylesheet Vite has hot-updated (href?t=…) counts as loaded: no stale copy is added after it', async () => {
   // A second link to the same sheet, later in <head>, would win the cascade with the old CSS on every later update
   // Vite writes the relinked sheet's href as an absolute URL; the page's own links are relative
