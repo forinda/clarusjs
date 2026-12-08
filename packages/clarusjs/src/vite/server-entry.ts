@@ -1,5 +1,6 @@
 // The server entry (virtual:clarusjs/server-entry): the fetch handler with every page, loader, endpoint and guard, and
 // the URLs each page links: its stylesheets, the island loader, the router or fragment navigator, client pages.
+import { createHash } from 'node:crypto'
 import { relative, sep } from 'node:path'
 import { normalizePath } from 'vite'
 import { routeFromFile } from '../server/handler.ts'
@@ -94,6 +95,9 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
     `  dev: ${command === 'serve'},\n` +
     `  navUrl: ${JSON.stringify(navUrl)},\n` +
+    // The build's id (#923): the client entries' URLs carry content hashes that include their imports', so any change
+    // in the browser's code changes it.
+    `  build: ${JSON.stringify(urls && createHash('sha256').update([...new Set(urls.values())].sort().join()).digest('base64url').slice(0, 12))},\n` +
     `  stylesUrl: ${JSON.stringify(stylesUrl)},\n` +
     `  css: ${JSON.stringify(css)},\n` +
     // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
