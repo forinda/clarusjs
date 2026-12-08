@@ -25,7 +25,9 @@ A segment in square brackets matches any one segment of the URL. Its value reach
 
 ```tscl
 {{-- src/pages/users/[id].tscl --}}
-@input id: string
+<script lang="ts">
+  const { id } = defProps<{ id: string }>()
+</script>
 
 <h1>User {{ id }}</h1>
 ```
@@ -60,8 +62,10 @@ export async function load({ params }) {
 }
 
 {{-- src/pages/users/[id].tscl --}}
-@import type { User } from '../../data/users.ts'
-@input user: User
+<script lang="ts">
+  import type { User } from '../../data/users.ts'
+  const { user } = defProps<{ user: User }>()
+</script>
 
 <h1>{{ user.name }}</h1>
 ```

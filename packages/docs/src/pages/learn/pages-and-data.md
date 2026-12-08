@@ -43,8 +43,10 @@ export function load({ params }) {
 The page declares what `load()` returns as its inputs:
 
 ```tscl [src/pages/posts/[slug].tscl]
-@import type { Post } from '../../data/posts.ts'
-@input post: Post
+<script lang="ts">
+  import type { Post } from '../../data/posts.ts'
+  const { post } = defProps<{ post: Post }>()
+</script>
 
 <h1>{{ post.title }}</h1>
 <p>{{ post.body }}</p>

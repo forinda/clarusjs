@@ -49,8 +49,10 @@ The layout is made of parts, each a component in `@clarusjs/theme-docs/parts/`. 
 
 ```tscl
 @import siteHeader from '@clarusjs/theme-docs/parts/header.tscl'
-@import { config } from '../theme.config.ts'
-@input path: string = '/'
+<script lang="ts">
+  import { config } from '../theme.config.ts'
+  const { path = '/' } = defProps<{ path?: string }>()
+</script>
 
 <fragment>
   <siteHeader [config]="config" [path]="path" />
@@ -68,8 +70,10 @@ themeDocs({ components: { footer: '/src/theme/footer.tscl' } })
 
 ```tscl
 {{-- src/theme/footer.tscl --}}
-@import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
-@input config: ThemeConfig
+<script lang="ts">
+  import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
+  const { config } = defProps<{ config: ThemeConfig }>()
+</script>
 
 <footer class="site-footer">
   <slot>@if (config.footer) {<p>{{ config.footer }}</p>}</slot>

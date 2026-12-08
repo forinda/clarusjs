@@ -76,10 +76,10 @@ export const stats = batch((keys, { signal }) => json(`/api/stats?keys=${keys.jo
 ```
 
 ```tscl
-@input key: string
-<script>
+<script lang="ts">
   import { resource } from 'clarusjs/fetch'
   import { stats } from '../stores/stats.ts'
+  const { key } = defProps<{ key: string }>()
   const stat = resource(() => stats.get(key))
 </script>
 <p>{{ stat.value ?? '…' }}</p>

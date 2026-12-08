@@ -320,9 +320,9 @@ Render the data on the server, so the page shows it before any JavaScript runs, 
 <statsPanel [stats]="stats" />
 
 {{-- src/components/stats-panel.tscl --}}
-@input stats: { visits: number }
-<script>
+<script lang="ts">
   import { json, resource } from 'clarusjs/fetch'
+  const { stats } = defProps<{ stats: { visits: number } }>()
   const live = resource(({ signal }) => json('https://api.example.com/stats', { signal }), { initial: stats, refetch: { interval: 30_000 } })
 </script>
 <p>{{ live.value.visits }} visits</p>

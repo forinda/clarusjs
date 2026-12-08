@@ -22,12 +22,16 @@ Wrap the theme's layout in your own, with your settings:
 ```tscl
 {{-- src/layouts/docs.tscl --}}
 @import theme from '@clarusjs/theme-docs/layout.tscl'
-@import type { Heading } from '@clarusjs/theme-docs/nav.ts'
-@import { config } from '../theme.config.ts'
-@input title: string
-@input path: string = '/'
-@input description: string = ''
-@input headings: Heading[] = []
+<script lang="ts">
+  import type { Heading } from '@clarusjs/theme-docs/nav.ts'
+  import { config } from '../theme.config.ts'
+  const { title, path = '/', description = '', headings = [] } = defProps<{
+    title: string
+    path?: string
+    description?: string
+    headings?: Heading[]
+  }>()
+</script>
 
 <theme [config]="config" [title]="title" [path]="path" [description]="description" [headings]="headings"><slot /></theme>
 ```
