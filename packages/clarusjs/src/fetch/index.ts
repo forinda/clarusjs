@@ -361,7 +361,7 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   const runAsync = (input: I): Promise<R> => {
     if (!browser) return Promise.resolve(undefined as R)
     let h: unknown = input
-    try { h = hash(input) } catch {} // not JSON (a cycle, a BigInt): joins only the same object
+    try { h = hash(input, 1) } catch {} // by value, as data (NaN isn't null, nor a Date its string); a cycle joins only the same object
     if (options.concurrency === 'latest') abort()
     else if (calls.has(h)) { const r = calls.get(h)!; return r.p ?? Promise.resolve().then(() => r.p!) } // joined while fn starts: p is set by then
     const c = new AbortController()

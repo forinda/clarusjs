@@ -195,3 +195,19 @@ test('review: a call with an equal input made while the function starts joins it
   expect(await inner).toBe(7)
   expect(fn).toHaveBeenCalledTimes(1)
 })
+
+test('review: calls whose inputs JSON writes alike (NaN and null, a Date and its string, two Maps) are not joined; equal BigInt inputs are', async () => {
+  for (const [x, y, joined] of [
+    [{ n: NaN }, { n: null }, false],
+    [{ at: new Date(0) }, { at: new Date(0).toISOString() }, false],
+    [new Map([['a', 1]]), new Map([['a', 2]]), false],
+    [{ n: 5n }, { n: 5n }, true],
+  ] as [unknown, unknown, boolean][]) {
+    let calls = 0
+    const a = action(async (v: unknown) => { calls++; await new Promise((f) => setTimeout(f, 5)); return v })
+    const [r1, r2] = await Promise.all([a.runAsync(x), a.runAsync(y)])
+    expect(r1).toBe(x)
+    expect(calls, String(x)).toBe(joined ? 1 : 2)
+    expect(r2).toBe(joined ? x : y)
+  }
+})

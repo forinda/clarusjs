@@ -9,3 +9,5 @@ A built client route whose `load()` reads the manifest (`readManifest()`) gets i
 An `action()` call whose function cancels it at once (disposing its island) rejects from `runAsync()` (and `run()` gives `undefined`) instead of returning the function's answer, and an effect that throws when a call clears `error` no longer leaves a half-made call that later calls with the same input join.
 
 A keyed `resource()` whose `initial` is a different `Map`, `Set` or `BigInt`-holding value than the cached answer now replaces it; before, two Maps compared equal.
+
+Calls to an `action()` running at the same time are joined only when their inputs are the same data: `NaN` and `null`, a `Date` and its string, or two Maps with different entries no longer share one request (each got the first call's answer), and equal BigInt inputs now join.
