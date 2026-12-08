@@ -8,7 +8,7 @@ import { blocks, marked } from '../../src/runtime/dom.ts'
 import { importCode } from '../helpers.ts'
 
 let frames: (() => void)[] = []
-let running: Map<Element, { finished: Promise<void>; finish(): void; effect: { target: Element } }[]>
+let running: Map<Element, { finished: Promise<void>; finish(): void; effect: { target: Element; getComputedTiming(): { endTime: number } } }[]>
 // Calls to the page's getAnimations() and to an element's (#912: one per element is quadratic in Chromium).
 let calls: { document: number; element: number }
 beforeEach(() => {
@@ -32,10 +32,10 @@ async function frame(n = 2) {
   }
   await new Promise((done) => setTimeout(done, 0))
 }
-/** An animation on `el` the test finishes. */
-function animate(el: Element) {
+/** An animation on `el` the test finishes (an infinite one never does). */
+function animate(el: Element, endTime = 1000) {
   let finish!: () => void
-  const a = { finished: new Promise<void>((done) => (finish = done)), finish: () => finish(), effect: { target: el } }
+  const a = { finished: new Promise<void>((done) => (finish = done)), finish: () => finish(), effect: { target: el, getComputedTiming: () => ({ endTime }) } }
   running.set(el, [...(running.get(el) ?? []), a])
   return a
 }
@@ -114,11 +114,12 @@ test('A, B, then A again while the first A is still leaving: the island finds th
   animate(first)
   toggle(island) // A leaves, B enters
   await settle()
-  toggle(island) // B leaves, a new A enters while the first one is still there
+  toggle(island) // B leaves, a new A enters: the first one, still leaving, goes at once (#909: no stacked copies)
   await settle()
   const copies = [...island.querySelectorAll('p.a')]
-  expect(copies).toHaveLength(2)
-  const fresh = copies.find((p) => p !== first)!
+  expect(copies).toHaveLength(1)
+  expect(first.isConnected).toBe(false)
+  const fresh = copies[0]!
   expect(blocks(island)).toHaveLength(1)
   expect(marked(island, `[data-cl-e="${index}"]`)).toBe(fresh)
   // Wired once: a click on the new A counts once.
@@ -192,6 +193,20 @@ test('duration waits that long instead of the animations, and not at all under r
   const bare = await mount(fade('{ css: false }'))
   toggle(bare)
   expect([...bare.querySelector('p.panel')!.classList]).toEqual(['panel'])
+})
+
+test('#909: an infinite animation inside the branch (a spinner) does not hold its enter or leave', async () => {
+  const island = await mount(component(`@transition ('fade') { @if (open) { <p class="panel">A <span class="spin"></span></p> } }`))
+  const p = island.querySelector('p.panel')!
+  animate(p.querySelector('.spin')!, Infinity)
+  const own = animate(p)
+  toggle(island)
+  await frame()
+  await settle()
+  expect(p.isConnected).toBe(true) // its own fade still runs
+  own.finish()
+  await settle()
+  expect(p.isConnected).toBe(false)
 })
 
 test("a stateful child at the branch's top: its element children animate (a <cl-island> is display: contents)", async () => {

@@ -273,6 +273,11 @@ if (browser) {
     // A view transition: the browser snapshots this page, then the swap (which waits for this) runs inside it.
     const start = (document as { startViewTransition?(update: () => Promise<void>): { ready: Promise<void> } }).startViewTransition
     if (step == 'swapping' && transitions && start) {
+      // The update ends once the new page is in: the navigator's next __clAttach comes right after the swap. Not at
+      // `swapped`, after the islands load: a slow chunk froze the old page and lost clicks (#903).
+      const g = globalThis as { __clAttach?: (...a: unknown[]) => unknown }
+      const attach = g.__clAttach
+      if (attach) g.__clAttach = (...a) => { g.__clAttach = attach; done?.(); return attach(...a) }
       // A newer page change (Back before this one swapped) skips this transition: its ready rejects, as expected.
       await new Promise<void>((snapshot) => start.call(document, () => { snapshot(); return new Promise<void>((r) => (done = r)) }).ready.catch(() => {}))
     }

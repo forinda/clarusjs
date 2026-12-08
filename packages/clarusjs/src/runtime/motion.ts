@@ -63,6 +63,8 @@ const animations = (el: Element) => new Promise<Animation[]>((done) => {
       const els = new Set(q.map(([e]) => e))
       const found = new Map<Element, Animation[]>()
       for (const a of document.getAnimations()) {
+        // An infinite one (a spinner inside the branch) never ends: waiting for it would hold the branch 5 s (#909).
+        if (a.effect?.getComputedTiming().endTime === Infinity) continue
         for (let t = (a.effect as KeyframeEffect | null)?.target ?? null; t; t = t.parentElement) if (els.has(t)) { found.set(t, [...(found.get(t) ?? []), a]); break }
       }
       for (const [e, f] of q) f(found.get(e) ?? [])
@@ -74,6 +76,9 @@ const settled = async (el: Element) => Promise.allSettled((await animations(el))
 // One forced reflow for all the leaves started in a microtask, not one each (#912).
 let reflowing = false
 const reflow = () => { if (!reflowing) { reflowing = true; queueMicrotask(() => { reflowing = false; void document.body.offsetHeight }) } }
+
+/** The loader's pass over `parent`: islands that left it are disposed. */
+const reattach = (parent: ParentNode | null | undefined) => { if (parent) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(parent) }
 
 /** The elements a branch's top-level nodes animate: a <cl-island> (display: contents) stands for its element children. */
 function targets(nodes: Node[]): Element[] {
@@ -177,6 +182,9 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
   let first = true
   let holding = false // out-in: an insert waits for the leave to end
   const entering = new Map<Element, () => void>()
+  // Each branch's copy still leaving: gone at once when that branch comes back, as Vue does (#909: fast toggling
+  // stacked up to 21 copies).
+  const gone: Node[][] = []
   onDispose(() => { alive = false; dispose?.() })
 
   const enter = (nodes: Node[]) => Promise.all(targets(nodes).map(async (el) => {
@@ -187,8 +195,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
     } catch (err) { failed(err) } finally { entering.delete(el) }
   }))
   const leave = (nodes: Node[]): Promise<unknown> => {
-    // Text goes at once; elements leave, then go.
-    for (const n of nodes) if (n.nodeType !== 1) n.parentNode?.removeChild(n)
+    // Elements leave, then go (the effect took the text out already).
     const elements = nodes.filter((n) => n.nodeType === 1) as Element[]
     const parent = elements[0]?.parentNode
     return Promise.all(elements.map(async (top) => {
@@ -199,12 +206,12 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
       top.remove()
     })).then(() => {
       // Child islands that left are disposed by the loader's next pass over the page: one pass for them all.
-      const attach = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
-      if (attach && parent) attach(parent)
+      reattach(parent)
     })
   }
   const insert = (k: number, animate = true): Promise<unknown> => {
     if (!alive || k < 0) return Promise.resolve()
+    for (const n of gone[k] ?? []) n.parentNode?.removeChild(n)
     const { first: from, last } = insertHtml(branches[k]!.html(), b.end)
     live = from && last ? between(from.previousSibling ?? b.start, last.nextSibling ?? b.end) : []
     dispose = scope(() => branches[k]!.wire())
@@ -233,6 +240,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
         return
       }
       if (k === current) return
+      gone[current] = live
       current = k
       // The old branch: unwired and neutralised now (two live copies would share marker numbers), animated out.
       dispose?.()
@@ -294,8 +302,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
           try { await Promise.all(els.map((el) => run(el, 'leave', name, o).done)) } catch (err) { failed(err) }
           const parent = top.parentNode
           top.remove()
-          const attach = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
-          if (attach && parent) attach(parent)
+          reattach(parent)
         })()
       }
       reshaped()

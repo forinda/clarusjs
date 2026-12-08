@@ -535,6 +535,9 @@ export function marked(ctx: Ctx, selector: string): Element | undefined {
 // reload an iframe or an image.
 function put(el: Element, name: string, v: string | true | null): void {
   if (v === null) el.removeAttribute(name)
+  // Through CSSOM, which a Content-Security-Policy doesn't govern, and always (at attach too): under a strict style-src
+  // the server's style="" and setAttribute's are not applied (#898).
+  else if (name === 'style') (el as HTMLElement).style.cssText = v === true ? '' : v
   // The prototype's: a form's own getAttribute may be a control named so
   else if (Element.prototype.getAttribute.call(el, name) !== (v === true ? '' : v)) el.setAttribute(name, v === true ? '' : v)
 }

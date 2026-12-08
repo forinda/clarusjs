@@ -132,15 +132,17 @@ test('the clarusjs command is built, with a shebang', () => {
 // root element per component (#809, #810: scoped-css.ts, one-root.ts, migrate's wrap) take it to 236,012 B, 492 B past.
 // 840 KB unpacked: main is at 839,669 B (11 B of room) after the hardening stack (#928-#931: checks on island sources,
 // tag case, server-only modules, secrets in the output, guards); request-scoped stores take it to 840,948 B.
+// 860 KB unpacked: the csp option (#898: hashes of the built pages' inline scripts and styles into _headers) takes the
+// stack to 871,803 B, 1,403 B past 850 KB; it ships as source, built JS and types.
 // 850 KB unpacked: the hardening stack (#928) at 840 KB and main's #809 (scoped roots, one root per component) and #944
 // (defProps()/defEvents()/defModel()/defContext(), the old names deprecated with docs) each fit alone; merged, they take
 // it to 862,512 B (2.3 KB past 840 KB, tarball still inside).
 // 245 KB tarball: the stack through #952 is at 245,691 B (69 B of room); creating @for rows in linear time (#908:
 // insertHtml's row mode, forBlock under keepSlots, one island scan per update) takes it to 245,816 B, 56 B past.
-test('size budget: the published package stays small (tarball 245 KB, unpacked 850 KB)', () => {
+test('size budget: the published package stays small (tarball 245 KB, unpacked 860 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(245 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(850 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(860 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
