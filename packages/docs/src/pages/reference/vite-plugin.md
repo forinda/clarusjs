@@ -164,7 +164,17 @@ clarusjs({
 
 `vite build` writes them to `dist/client/_headers`, after any `public/_headers` of your own. Netlify and Cloudflare Pages read that file as it is, and [`clarusjs serve`](/reference/cli#clarusjs-serve) and `vite preview` apply it. Before your rules, every site gets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and, for Vite's hashed files under `/assets/`, `Cache-Control: public, max-age=31536000, immutable`. Patterns get the base (`/docs/*` under `base: '/docs/'`). When several patterns set the same header, their values are joined with `, `, as on those hosts. A pattern must start with `/`, and a name or value can't span lines. `headers: false` writes no `_headers`.
 
-There's no Content-Security-Policy by default, because what it allows depends on the site. See [Deploying](/guide/deploy#headers) for one that fits a clarusjs site.
+There's no Content-Security-Policy by default, because what it allows depends on the site. The [`csp`](#csp) option writes one.
+
+## csp {since=0.25.0}
+
+**Type:** `{ directives?: Record<string, string[]>; reportOnly?: boolean }`
+
+A Content-Security-Policy for the built site, added to [`headers`](#headers)' `/*` rule. It allows `'self'` for everything, and the built pages' inline scripts and styles by their hashes, so none of them needs `'unsafe-inline'`. `style=""` attributes are allowed. Each directive in `directives` replaces that directive's default sources, and the hashes are still added to `script-src` and `style-src`. `reportOnly: true` sends it as `Content-Security-Policy-Report-Only`. A `;`, `,` or line break in a directive is an error, and so is a `Content-Security-Policy` in `headers` as well. See [Deploying](/guide/deploy#content-security-policy).
+
+```ts
+clarusjs({ csp: { directives: { 'img-src': ["'self'", 'data:', 'https://images.example'] } } })
+```
 
 ## env {since=0.17.0}
 
