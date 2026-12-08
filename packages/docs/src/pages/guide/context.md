@@ -120,6 +120,12 @@ An island's context is written into the page's HTML, like its props, so islands 
 - An island can provide (Tabs does), and read through a public key: it gets the value it was rendered with, sent with its props. That's a snapshot: if a providing island changes the value later in the browser, a reading island keeps the one it started with. So the value must be one the page can carry (no functions).
 - A component without a script that an island re-renders in the browser (inside its `@if` or `@for`) sees the context at its place: what the island provides, the context the island itself reads, and what islands holding it provide (items of a list placed inside a menu read the menu's context).
 
+Here the demo adds items and a Settings entry in the browser, inside the menu island's slot. Each one reads the menu's label from context:
+
+<<< @/src/components/context-list-demo.tscl [context-list-demo.tscl]
+
+<contextListDemo />
+
 ::: warning Public means in the page
 Make a key public only for values anyone may see in the page source: a theme, a locale, which tab is open. Not a session, a whole user record, or secrets from a `<script server>`: provide those through a key that isn't public, and read them in components without a script.
 :::

@@ -3672,3 +3672,17 @@ test('#898: the site\'s Content-Security-Policy (report only) is sent, and pages
   await expect(page.locator('h1')).toBeVisible()
   expect(violations).toEqual([])
 })
+
+test('context in rows and branches (#864): items an island adds inside a menu island read the menu\'s context', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/guide/context')
+  const demo = page.locator('cl-island[c="context-list-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  const items = demo.locator('.context-list-item')
+  await expect(items).toHaveText(['File: Open'])
+  await demo.locator('.context-list-add').click()
+  await demo.locator('.context-list-more').click()
+  await expect(items).toHaveText(['File: Open', 'File: Item 2', 'File: Settings'])
+  expect(errors).toEqual([])
+})

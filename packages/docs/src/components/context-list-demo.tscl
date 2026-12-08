@@ -1,0 +1,21 @@
+{{-- Rows and a branch this island adds in the browser, placed inside another island's slot, read that island's
+     context (#864). --}}
+@import contextListMenu from './context-list-menu.tscl'
+@import contextListItem from './context-list-item.tscl'
+<script lang="ts">
+  let items = state(['Open'])
+  let more = state(false)
+</script>
+
+<div class="api-demo context-list-demo">
+  <button type="button" class="context-list-add" (click)="items = [...items, 'Item ' + (items.length + 1)]">Add an item</button>
+  <button type="button" class="context-list-more" (click)="more = !more">Toggle Settings</button>
+  <contextListMenu label="File">
+    @for (it of items; track it) {
+      <contextListItem [name]="it" />
+    }
+    @if (more) {
+      <contextListItem name="Settings" />
+    }
+  </contextListMenu>
+</div>
