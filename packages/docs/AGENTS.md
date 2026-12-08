@@ -2,7 +2,8 @@
 ## clarusjs
 
 This app is built with [clarusjs](https://clarusjs.com): `.tscl` components compiled to HTML on the server, plus small
-islands of JavaScript only for components with state or browser work. Vite runs it (`vite`, `vite build`).
+islands of JavaScript only for components whose `<script>` runs code or that do browser work (see Islands and state).
+Vite runs it (`vite`, `vite build`).
 
 ### Where things go
 
