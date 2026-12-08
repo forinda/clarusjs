@@ -205,7 +205,7 @@ function wiring(ir: ComponentIR, nodes: IRNode[], scope: string | undefined, ctx
       const key = n.track === null ? '$index' : wrapExpr(plain.expr(n.track))
       const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)]
       const cx = places(n.nodes)
-      const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},\n  }`
+      const row = `{\n    html: ${atPlace(n.nodes, rowParams(n, cx, true), htmlExpr(n.nodes, plain), cx)},\n    wire: ${fn(`${rowCtx}, ${loop.join(', ')}`, wire)},\n  }`
       const empty = n.empty
         ? `{\n    html: ${atPlace(n.empty, '', htmlExpr(n.empty, rw))},\n    wire: ${fn(rowCtx, wiring(ir, n.empty, `f${n.block}e`, rowCtx, signals, depth + 1))},\n  }`
         : 'null'

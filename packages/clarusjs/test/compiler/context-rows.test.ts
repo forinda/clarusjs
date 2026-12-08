@@ -57,3 +57,13 @@ test('#864: a branch under @transition reads the context at its place too', asyn
   ;(document.querySelector('#tog') as HTMLElement).click()
   expect([...document.querySelectorAll('.item')].map((p) => p.textContent).join(' ')).toBe('m1:a m1:c')
 })
+
+test('#864 review: a row reading $count, added in the browser, gets the count (the 4th argument is the row\'s place)', async () => {
+  const src = '<script>\n  let items = state([\'a\'])\n</script>\n<div><button (click)="items = [...items, \'b\']">add</button>@for (it of items; track it) { <p class="row">{{ it }}/{{ $count.toFixed(0) }}</p> }</div>\n'
+  const s = await importCode(compile(src, { file: 'list.tscl', target: 'server', clientUrl: '/list.js' }).code, 'cnt-s')
+  const c = await importCode(compile(src, { file: 'list.tscl', target: 'client' }).code, 'cnt-c')
+  document.body.innerHTML = s.render({})
+  await attachAll(document, async () => c)
+  ;(document.querySelector('button') as HTMLElement).click()
+  expect([...document.querySelectorAll('.row')].map((p) => p.textContent)).toEqual(['a/2', 'b/2'])
+})
