@@ -34,6 +34,11 @@ test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 
   const all = await size('../src/index.ts')
   expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3 * KB)
   console.log('ui-primitives sizes (B gzip):', JSON.stringify({ ...each, all }))
+  // The guide and the README state how many the index holds and their size together: measured here, so they stay true.
+  const index = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8').match(/^export /gm)!.length
+  const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+  const claim = `all ${words[index]}: about ${(all / KB).toFixed(1)} KB gzip`
+  for (const doc of ['../README.md', '../../docs/src/pages/guide/ui-primitives.md']) expect(readFileSync(new URL(doc, import.meta.url), 'utf8'), doc).toContain(claim)
 }, 60_000)
 
 test('#724: TypeScript source, and the documented .js paths still resolve to it (exports)', () => {

@@ -684,7 +684,7 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
   await expect(input).toHaveAttribute('aria-activedescendant', 'search-result-1')
   await input.press('ArrowUp')
-  const href = await options.first().locator('a').getAttribute('href')
+  const href = await options.first().getAttribute('href')
   await input.press('Enter')
   await expect(page).toHaveURL(new RegExp(href!.replace(/[.?#]/g, '\\$&') + '$'))
   await expect(dialog).not.toBeVisible()
@@ -705,6 +705,24 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
   expect(await page.evaluate(() => !!document.activeElement?.closest('dialog'))).toBe(true)
   expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
+})
+
+test('#916: search results pass axe: each result is the option itself, not a link inside one', async ({ page }) => {
+  await page.goto('/guide/holes')
+  await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
+  await page.keyboard.press('Control+k')
+  const dialog = page.locator('dialog.search-dialog')
+  await dialog.getByRole('combobox', { name: 'Search the docs' }).fill('fragment navig')
+  await expect(dialog.getByRole('option').first()).toContainText('Fragment navigation')
+  expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
+})
+
+test('#916: an in-page jump puts its heading below the sticky header, not under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/guide/islands#cleaning-up')
+  const header = (await page.locator('header.site-header').boundingBox())!
+  const heading = (await page.locator('#cleaning-up').boundingBox())!
+  expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
 })
 
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
@@ -1403,6 +1421,12 @@ test('an unknown address gets the 404 page with status 404, and its links work a
   const res = await page.goto('/no/such/page')
   expect(res!.status()).toBe(404)
   await expect(page.locator('h1')).toHaveText('Page not found')
+  // #852: never indexed, and no address of its own (404.html and 500.html carry the same head)
+  for (const html of [await page.content(), await (await request.get('/404.html')).text(), await (await request.get('/500')).text()]) {
+    expect(html).toContain('<meta name="robots" content="noindex">')
+    expect(html).not.toContain('rel="canonical"')
+    expect(html).not.toContain('og:url')
+  }
   await page.getByRole('link', { name: 'Get started' }).click()
   await expect(page).toHaveURL(/\/guide\/getting-started$/)
   expect(await (await request.get('/robots.txt')).text()).toBe('User-agent: *\nAllow: /\n\nSitemap: https://clarusjs.com/sitemap.xml\n')

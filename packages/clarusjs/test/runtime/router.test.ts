@@ -34,6 +34,12 @@ test('show() loads the render module and the data, swaps the document, and attac
   expect(attach).toHaveBeenCalledWith(document.body, 1) // navigated: focus and announce (loader)
 })
 
+test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
+  const load = async () => ({ render: async () => '<html><head><title>t</title></head><body><p>done</p></body></html>' })
+  expect(await show(new URL('http://x/app'), table, undefined, load, async () => new Response('{}'))).toBe(true)
+  expect(document.body.innerHTML).toBe('<p>done</p>')
+})
+
 test('show() leaves other routes alone, and a failed data request is an error', async () => {
   expect(await show(new URL('http://x/elsewhere'), table)).toBe(false)
   const get = async () => new Response('nope', { status: 500 })

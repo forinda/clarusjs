@@ -113,6 +113,8 @@ export function completeHead(html: string, mask: (html: string) => string, optio
     if (key(tag)) fill(tag)
     else head += tag
   }
+  // The 404 and 500 pages, served for any URL that fails, are never indexed (#852): a page's own robots tag wins.
+  if (page.route === '/404' || page.route === '/500') fill('<meta name="robots" content="noindex">')
   head = social(head, rawTitle, options, page, pageSet, mask)
   for (const data of [options.jsonLd ?? []].flat()) head += `<script type="application/ld+json">${json(data)}</script>`
   if (options.transform) head = options.transform(head, page)
@@ -136,7 +138,7 @@ function content(tag: string | undefined): string {
  * og:url are made absolute (root-relative: under the base; relative: against the page). Without site.url, a relative
  * og:image or og:url can't be made absolute, so it is an error instead of a card that silently breaks.
  */
-function social(head: string, title: string, options: HeadOptions, page: { path: string }, pageSet: { image: string; url: string }, mask: (html: string) => string): string {
+function social(head: string, title: string, options: HeadOptions, page: { route: string; path: string }, pageSet: { image: string; url: string }, mask: (html: string) => string): string {
   const find = (k: string) => spansOf(head, mask).find((t) => key(t.text) === k)
   const relative = (u: string) => u !== '' && !/^[a-z][\w+.-]*:|^\/\//i.test(u)
   if (!options.site) {
@@ -161,10 +163,12 @@ function social(head: string, title: string, options: HeadOptions, page: { path:
   const add = (tag: string) => { if (!set(key(tag)!)) head += tag }
   const image = content(find('meta:property:og:image')?.text) || options.site.image || ''
   const description = content(find('meta:name:description')?.text)
-  add(`<link rel="canonical" href="${escape(url)}">`)
+  // An error page has no address of its own: no canonical or og:url (#852).
+  const error = page.route === '/404' || page.route === '/500'
+  if (!error) add(`<link rel="canonical" href="${escape(url)}">`)
   add(`<meta property="og:title" content="${escape(decode(title))}">`)
   if (description) add(`<meta property="og:description" content="${escape(description)}">`)
-  add(`<meta property="og:url" content="${escape(url)}">`)
+  if (!error) add(`<meta property="og:url" content="${escape(url)}">`)
   add('<meta property="og:type" content="website">')
   if (options.site.name) add(`<meta property="og:site_name" content="${escape(options.site.name)}">`)
   if (image) add(`<meta property="og:image" content="${escape(relative(image) ? absolute(image) : image)}">`)

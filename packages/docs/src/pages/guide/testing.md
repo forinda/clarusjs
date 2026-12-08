@@ -2,12 +2,12 @@
 title: "Testing"
 group: "Site quality"
 order: 3
-description: "Test what your components render with Vitest, their interactive parts in a real browser with Playwright, and run both in CI with clarusjs check."
+description: "Test what your components render and how their islands behave with Vitest, whole pages in a real browser with Playwright, and run both in CI with clarusjs check."
 ---
 
 # Testing
 
-<p class="lead">A component is HTML from the server plus, where it's interactive, a little JavaScript in the browser. Test the HTML with Vitest, the interactive parts in a browser with Playwright, and let <code>clarusjs check</code> catch type and template errors.</p>
+<p class="lead">A component is HTML from the server plus, where it's interactive, a little JavaScript in the browser. Test the HTML and the islands with Vitest, whole pages in a browser with Playwright, and let <code>clarusjs check</code> catch type and template errors.</p>
 
 The examples on this page are the files this site runs in its own tests, so they work as shown.
 
@@ -21,7 +21,7 @@ pnpm add -D vitest
 
 <<< ../../../test/guide/vitest.config.example.ts [vitest.config.ts]
 
-Keep Vitest's default `node` environment for these tests (no `jsdom` or `happy-dom`): the plugin gives a test the server side of a component, the one with `render`, when it runs where a server would.
+Keep Vitest's default `node` environment for tests of what a component renders: the plugin gives a test the server side of a component, the one with `render`, when it runs where a server would. [Island tests](#test-islands-in-vitest) pick a DOM environment in their own file.
 
 ## Test what a component renders
 
@@ -36,9 +36,35 @@ Import a component and call its `render(props, slots, options)`: it returns the 
 - **Attributes written on a tag** land on the component's root: `id`, `aria-*` and `data-*` arrive with the props (`render({ name: 'Ada', id: 'welcome' })`), and `class` in the options (`{ class: 'hero' }`). See [Components](/guide/components#attributes-on-a-component).
 - `render` can return a promise (a component that awaits data does): `await` it either way.
 
+## Test islands in Vitest
+
+An island's browser code runs in Vitest too, in a DOM environment such as happy-dom (or jsdom): click, type and check the result in milliseconds, without building the site.
+
+```sh
+pnpm add -D happy-dom
+```
+
+Two things change in a test file that runs in a DOM environment:
+
+- **Say so on its first line**: `// @vitest-environment happy-dom`. Your `node` tests stay as they are.
+- **There, importing `x.tscl` gives the browser side** of the component, its `attach` (a component with no browser code gives nothing). Import `x.tscl?render` for the server side, its `render`.
+
+A small `mount` helper does what a page does: it puts the server's HTML in the document and attaches the island to it. Copy it into your tests:
+
+<<< ../../../test/guide/mount.ts [mount.ts]
+
+<<< ../../../test/guide/counter.tscl [counter.tscl]
+
+<<< ../../../test/guide/counter.test.ts [counter.test.ts]
+
+- **Interact** with the DOM: `button.click()`, or Testing Library and `user-event` if you use them.
+- **`unmount()`** removes the island and stops its effects (the attach runs inside `scope()`), so tests don't leak into each other.
+- **`update(props)`** gives the island new props, as a parent re-rendering it would.
+- `mount` attaches right away: an island's attach mode (`visible`, `interaction`) and its `data-cl-ready` attribute belong to the page's loader, which it skips.
+
 ## Test islands in a browser
 
-An island's behaviour (clicks, typing, two-way binding, keyboard) runs in the browser, so test it in one. Playwright drives a real browser against your built site; `@axe-core/playwright` checks each page for accessibility problems while you're there (see [Accessibility](/guide/accessibility)).
+Pages, navigation, and anything that needs real layout or a real browser are tested in one. Playwright drives a real browser against your built site; `@axe-core/playwright` checks each page for accessibility problems while you're there (see [Accessibility](/guide/accessibility)).
 
 ```sh
 pnpm add -D @playwright/test @axe-core/playwright
@@ -62,10 +88,13 @@ Run all three on every change:
 
 ```sh
 pnpm exec clarusjs check   # type and template errors, at file.tscl:line:col
-pnpm exec vitest run       # what components render
+pnpm exec vitest run       # what components render, and islands
 pnpm exec playwright test  # islands and accessibility, in a browser
 ```
 
 ## Not covered yet
 
-There's no helper yet for clicking an island without a browser: a component's browser code isn't available to Vitest. Test interactive behaviour with Playwright as above. If you'd use a faster way, say so in an issue.
+- **Nested islands** (an island inside another, `[(x)]` between two islands, a parent island handling a child's event) are wired by the page's island loader, which isn't public, so `mount` doesn't connect them. Test those with Playwright.
+- `tsc` has no type declarations for `.tscl?render` imports yet.
+
+If you'd use a testing helper in clarusjs itself, say so in an issue.

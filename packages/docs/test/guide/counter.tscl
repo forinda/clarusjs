@@ -1,0 +1,7 @@
+<script lang="ts">
+  const props = defProps<{ start?: number }>(() => ({ start: 0 }))
+
+  let count = state(props.start)
+</script>
+
+<button class="counter" (click)="count++">Clicked {{ count }} times</button>
