@@ -28,11 +28,13 @@ interactivity only where a page needs one. **.js** because it is, in the end, ju
 
 ## Principles
 
-- **Checked at build time.** Templates and their typed inputs are checked before anything ships, with errors at `file.tscl:line:col`.
-- **One template syntax.** `{{ }}` holes, `@if` / `@for`, `(event)` and `[prop]`, the same on the server and in the browser.
-- **The compiler does the work.** Signals are written as plain variables; the output is HTML plus small, readable modules.
-- **Static by default.** JavaScript ships only for the interactive islands a page has.
-- **Navigation without a framework router.** Pages swap server-rendered fragments; a client router runs only for routes that need one.
+From [the Zen of Clarus](https://clarusjs.com/guide/zen), the 14 lines behind every change:
+
+- **Clear beats clever.** Templates read like the HTML they make; the compiled output stays readable.
+- **HTML first; JavaScript earns its place.** A component with no state ships nothing.
+- **Small is a feature.** Size budgets are tests.
+- **Errors say where.** Every error names its `file.tscl:line:col`.
+- **Stable syntax is a promise.** Changes add, or come with `clarusjs migrate` and a deprecation first.
 
 ## What it looks like
 
