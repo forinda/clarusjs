@@ -14,9 +14,12 @@ export interface Signal<T> { get(): T; set(v: T): void; readonly initial: T }
  */
 export interface ReadSignal<T> { get(): T }
 
-type Effect = { run(): void; deps: Set<Set<Effect>>; active: number }
+// A node of the graph. s: what reads it (states and deriveds), d: what it read last run (deriveds and effects),
+// f: 0 clean, 1 check (a source two steps up changed: pull to see), 2 dirty (recompute), 3 stopped.
+// r: recompute (derived) or run (effect); an effect has no s.
+type Node = { s?: Set<Node>; d: Set<Node>; f: number; r?: () => void }
 
-let current: Effect | null = null
+let current: Node | null = null
 // Cleanups registered while a scope() is running: effect stops, event listener removals, child scopes.
 let currentScope: (() => void)[] | null = null
 
@@ -108,8 +111,44 @@ export function untrack<T>(fn: () => T): T {
   try { return fn() } finally { current = prev }
 }
 
-// Effects waiting for the current batch to end (null outside a batch).
-let queue: Set<Effect> | null = null
+// Effects waiting for the current batch to end (null outside a batch). An effect runs only in a batch of its own, so
+// never inside its own run: a write to what it read queues it again, to run after.
+let queue: Node[] | null = null
+
+// Mark n (and, the first time, what reads it) as needing a look; an effect joins the queue.
+const mark = (n: Node, f: number) => {
+  if (n.f < f) {
+    if (!n.f) n.s ? n.s.forEach((x) => x.d.has(n) && mark(x, 1)) : queue!.push(n)
+    n.f = f
+  }
+}
+
+// Bring n up to date: a check pulls its sources in the order it read them, and stops at the first that changed.
+const up = (n: Node) => {
+  if (n.f == 1) {
+    for (const d of n.d) if ((d.r && up(d), n.f > 1)) break
+    if (n.f == 1) n.f = 0
+  }
+  if (n.f == 2) { n.f = 0; n.r!() }
+}
+
+// Run fn as n, recording what it reads; what n read last run and not this one forgets it. A source keeps n in its
+// place in its set, so a signal's effects run in the order they first subscribed (#885).
+const track = <T>(n: Node, fn: () => T): T => {
+  const old = n.d
+  const prev = current
+  n.d = new Set()
+  current = n
+  try { return fn() } finally {
+    current = prev
+    for (const x of old) if (!n.d.has(x)) x.s!.delete(n)
+  }
+}
+
+// Stop n: it leaves what it read, and nothing marks it again.
+const drop = (n: Node) => { n.f = 3; for (const x of n.d) x.s!.delete(n) }
+
+const read = (n: Node) => { if (current) { n.s!.add(current); current.d.add(n) } }
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
@@ -129,16 +168,18 @@ const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown
  */
 export function batch(fn: () => void): void {
   if (queue) return fn()
-  queue = new Set()
+  queue = []
   let error: [unknown] | undefined
   try {
     fn()
   } finally {
     const waiting = queue
     queue = null
-    // Every effect runs even if one throws (a store's other islands keep updating); the first error is rethrown after.
-    // run() skips an effect stopped in the meantime (one disposed earlier in this loop).
-    for (const e of waiting) try { e.run() } catch (x) { error ??= [x] }
+    // Each effect runs in a batch of its own: what it writes runs right after it, before the rest (an @if's branch
+    // updates before the effects inside it, which it may remove), and never inside it. Every effect runs even if one
+    // throws (a store's other islands keep updating); the first error is rethrown after. up() skips one stopped or
+    // already brought up to date in the meantime.
+    for (const e of waiting) try { batch(() => up(e)) } catch (x) { error ??= [x] }
   }
   if (error) throw error[0]
 }
@@ -157,22 +198,22 @@ export function batch(fn: () => void): void {
  */
 export function state<T>(initial: T): Signal<T> {
   let value = initial
-  const subs = new Set<Effect>()
+  const n = { s: new Set() } as Node // a source only: nothing marks or updates it
   // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
   // answering one (a component's) is that request's own already, and keeps its identity.
   const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
   const s: Signal<T> = {
     initial, // what the server renders for a shared store: never a value another request set
     get() {
-      if (current?.active) { subs.add(current); current.deps.add(subs) }
+      read(n)
       return scope ? scope.get(s, value) as T : value
     },
     set(v) {
       if (scope?.set(s, v) || Object.is(v, value)) return
       value = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
-      // runs again when it ends (#885 review), and one that read it only last run, not.
-      batch(() => { for (const e of subs) e.active == 3 ? e.deps.has(subs) && (e.active = 4) : queue!.add(e) })
+      // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's).
+      batch(() => n.s!.forEach((x) => x.d.has(n) && mark(x, 2)))
     },
   }
   return s
@@ -202,41 +243,20 @@ export function effect(fn: () => void | (() => void)): () => void {
     cleanup = undefined
     if (typeof c == 'function') untrack(c as () => void)
   }
-  const e: Effect = {
-    deps: new Set(),
-    active: 1,
-    run() {
-      // 1: idle, 2: cleaning up, 3: running, 4: running and changed (set() marks it), 0: stopped. Not from inside its
-      // own run (#885 review): a write to what it read would recurse.
-      if (e.active != 1) return
-      try {
-        do {
-          e.active = 2
-          // It stays subscribed while it runs, and leaves only what it didn't read again: a Set keeps a member added
-          // again in its place, so a signal's effects run in the order they first subscribed (an @if before the branch
-          // it made, #885), not least recently run first.
-          const old = e.deps
-          e.deps = new Set()
-          try { clean() } finally {
-            const prev = current
-            current = e
-            if (e.active) e.active = 3
-            try { cleanup = fn() } finally {
-              current = prev
-              for (const subs of old) if (!e.deps.has(subs)) subs.delete(e)
-            }
-          }
-        } while (e.active == 4)
-      } finally { e.active &&= 1 }
-    },
+  const e: Node = {
+    d: new Set(),
+    f: 0,
+    // It forgets what it read before the cleanup runs: a cleanup's write doesn't queue it (#885 review). A throwing
+    // cleanup still lets it run; the error comes after.
+    r: () => track(e, () => { try { clean() } finally { cleanup = fn() } }),
   }
-  e.run()
-  const stop = () => { e.active = 0; for (const subs of e.deps) subs.delete(e); clean() }
+  // Its first run is a batch of its own: what it writes runs after it, not inside it.
+  batch(e.r!)
+  const stop = () => { drop(e); clean() }
   onDispose(stop)
   return stop
 }
 
-// ponytail: eager derived, may compute twice on diamond graphs; switch to push-pull (alien-signals style) when nested derived lands
 /**
  * A value computed from other signals, kept up to date as they change. Read-only. In an island's script it reads as
  * a plain variable.
@@ -250,9 +270,20 @@ export function effect(fn: () => void | (() => void)): () => void {
  */
 export function derived<T>(fn: () => T): ReadSignal<T> {
   if (server && g.__clScope) return { get: fn } // on the server: computed when read, from the request's values
-  const s = state<T>(undefined as T)
-  effect(() => s.set(fn()))
-  return { get: s.get }
+  // Computed now (it reads what its inputs are when made, #883), then lazily: when read, and only if something it read
+  // has changed since; a write only marks it (and what reads it).
+  let value: T
+  const n: Node = {
+    s: new Set(), d: new Set(), f: 0,
+    r: () => {
+      const v = track(n, fn)
+      // Changed: what reads it and was only asked to check must recompute.
+      if (!Object.is(v, value)) { value = v; n.s!.forEach((x) => x.f == 1 && (x.f = 2)) }
+    },
+  }
+  n.r!()
+  onDispose(() => drop(n))
+  return { get: () => (up(n), read(n), value) }
 }
 
 /**
