@@ -63,6 +63,17 @@ test('New event: the dialog adds it, and the month shows it on its day', async (
   await expect(page.locator(`[data-date="${day}"]`).getByRole('button', { name: /Pitch rehearsal/ })).toBeVisible()
 })
 
+// #832 item 2: the handler checked $event.target against $event.currentTarget, which was the island, so this did nothing.
+test("week view: a click on a day's empty time opens the dialog at that hour", async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Week', exact: true }).click()
+  const day = await today(page)
+  await page.locator(`.cal-column[data-date="${day}"]`).click({ position: { x: 4, y: 22 * 48 + 10 } }) // 48 px an hour
+  const dialog = page.getByRole('dialog', { name: 'New event' })
+  await expect(dialog.getByLabel('Date')).toHaveValue(day)
+  await expect(dialog.getByLabel('Starts')).toHaveValue('22:00')
+})
+
 test("a day's empty space opens the dialog on that day; an end before the start is refused", async ({ page }) => {
   await open(page)
   const day = await today(page, 4)

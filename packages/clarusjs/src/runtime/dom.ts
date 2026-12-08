@@ -454,7 +454,7 @@ const registry = new WeakMap<Element, Map<string, WeakMap<EventTarget, Handlers>
  * twice).
  * One listener per island per event type; it goes along the event's path from the target to the island root, running
  * each element's handlers innermost first and stopping when one calls `stopPropagation()`. A handler that throws is
- * reported (`reportError`) and the rest still run.
+ * reported (`reportError`) and the rest still run. While an element's handlers run, `currentTarget` is that element.
  * @internal Compiled components call this; apps don't.
  */
 export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Element) => void): void {
@@ -473,10 +473,17 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
       if (e.bubbles == !!c) return
       // The path as dispatched (#832): a handler that removes its own element (a row's delete button) doesn't cut off
       // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone.
-      for (const at of e.bubbles ? e.composedPath() : [e.target!]) {
-        // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
-        for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
-        if (at === root || e.cancelBubble) break
+      try {
+        for (const at of e.bubbles ? e.composedPath() : [e.target!]) {
+          // currentTarget is the element whose handlers run (#832 item 2), not the island, as it would be with a
+          // listener of their own (and as check types it).
+          Object.defineProperty(e, 'currentTarget', { value: at, configurable: true })
+          // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
+          for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
+          if (at === root || e.cancelBubble) break
+        }
+      } finally {
+        delete (e as { currentTarget?: EventTarget }).currentTarget // the island's again, for its other listeners
       }
     }, !!c)
   }
