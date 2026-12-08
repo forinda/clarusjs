@@ -38,6 +38,15 @@ For a longer example to edit (toggles, objects, style properties and a spread fr
 - On HTML's boolean attributes (`disabled`, `hidden`, `open`, `checked`, `required` and the rest), any falsy value removes it, as in Vue: `[disabled]="selected.length"` is off when nothing is selected, not `disabled="0"`. `''` keeps it on (as `disabled=""` does), and a string stays a value (`[hidden]="'until-found'"`). The same goes for a spread (`[...]`) and for attributes passed to a component.
 - Inside an interactive component, attributes that read state update when it changes.
 
+## Properties
+
+A binding sets an attribute, except where the attribute doesn't do what you mean. Inside an interactive component, the browser sets the property instead:
+
+- `[indeterminate]` on a checkbox (there is no such attribute), `[srcObject]` on `<video>` and `<audio>` (a `MediaStream`), `[muted]` on them (the attribute only sets the starting state) and `[selected]` on an `<option>` (once someone has picked an option, the attribute no longer moves the choice). The server still writes `muted` and `selected` as attributes, so the page starts right.
+- On a custom element (a tag with a `-` that isn't a component), an object or a function is set as a property: `<my-chart [items]="rows" [format]="(n) => n + '%'">`. Strings, numbers and booleans stay attributes, so the server HTML has them; objects and functions are left out of it. URL attributes, `class`, `style`, `data-*`, `aria-*`, `value` and `checked` are always attributes. `clarusjs check` types such a binding by the element's declared properties (`HTMLElementTagNameMap`), and accepts anything on an element without declarations.
+
+Outside an interactive component nothing runs in the browser: `[indeterminate]` there is a warning. `[innerHTML]`, `[outerHTML]`, `[textContent]` and `[innerText]` are build errors: write the text as the element's content, `{{ value }}`.
+
 ## Class
 
 Toggle one class with `[class.name]`, or bind `[class]` to a string, an object or an array:
@@ -128,7 +137,7 @@ A value of `..` still moves up within your site (`/stores/..` is `/`), as in any
 | `{...attrs}` (Svelte, JSX) | `[...]="attrs"` | every binding is `name="value"` in a template; `{...}` is a build error saying so |
 | `[aria.label]` and other dotted names | `[aria-label]` | only `class.` and `style.` take a `.`; any other is a build error |
 | `[style.width.px]="n"` (Angular units) | `[style.width]="n + 'px'"` | one way to write a value, and no hidden units |
-| `.prop` / property bindings (Lit, Angular) | a `<script>` in an island | the template sets attributes; `value` and `checked` already follow their property |
+| `.prop` / property bindings (Lit, Angular) | `[name]` | the template sets attributes, and the properties above where an attribute wouldn't work; for any other, a `[use]` behaviour gets the element |
 | `class:name` / `style:prop` (Svelte) | `[class.name]`, `[style.prop]` | one syntax for each thing |
 | `on…` attributes | `(click)="…"` in an island | handlers are wired by clarusjs, not written as text |
 

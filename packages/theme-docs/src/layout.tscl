@@ -1,6 +1,6 @@
 {{--
   The docs layout. Four regions at every width (header, sidebar, content, on this page); only how they show changes:
-  below 1024px the sidebar is a drawer (native popover: no JavaScript) and "On this page" a collapsible box, from
+  below 1024px the sidebar is a drawer (native popover; a small island makes it modal) and "On this page" a collapsible box, from
   1024px the sidebar is always there, from 1280px "On this page" is a column. Everything site-specific comes from config.
   Slots: sidebar-top, sidebar-bottom, content-top, content-bottom, footer.
 --}}

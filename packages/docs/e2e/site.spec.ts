@@ -510,6 +510,18 @@ test('client tour without JavaScript shows the shell message', async ({ browser 
   await context.close()
 })
 
+test("client tour: each step's shell carries its own title, description and social card, for unfurlers without JavaScript (#852)", async ({ request }) => {
+  for (const step of [1, 2]) {
+    const html = await (await request.get(`/tour/${step}`)).text()
+    expect(html).toMatch(/^<!doctype html><html lang="en"/)
+    expect(html).toContain(`<title>Client tour, step ${step} · clarusjs</title>`)
+    expect(html).toContain('<meta name="description" content="A page rendered in the browser by the clarusjs router.">')
+    expect(html).toContain(`<meta property="og:title" content="Client tour, step ${step}">`)
+    expect(html).toContain(`<link rel="canonical" href="https://clarusjs.com/tour/${step}">`)
+    expect(html).not.toContain('<h1') // the page itself is still rendered by the router
+  }
+})
+
 test('fragment navigation: no reloads, title and sidebar follow, the theme toggle is kept, back works', async ({ page }) => {
   const documents: string[] = []
   page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
@@ -1506,7 +1518,7 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/docs-sites/markdown-pages')
   await page.getByRole('button', { name: 'Open menu' }).click()
-  const list = page.getByRole('navigation', { name: 'Pages' })
+  const list = page.getByRole('dialog', { name: 'Menu' }) // the open phone drawer is a modal dialog (#916 review)
   await expect(list).toBeVisible()
   expect(await list.evaluate((el) => getComputedStyle(el).position)).toBe('fixed') // a drawer over the page
   await page.getByRole('button', { name: 'Close the menu' }).click()
@@ -2100,6 +2112,110 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
   await drawer.locator('.sidebar-switch a', { hasText: 'Learn' }).click()
   await expect(page).toHaveURL(/\/learn\//)
+})
+
+test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it, Escape returns to ☰', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  const drawer = page.locator('#sidebar')
+  const inert = (selector: string) => page.locator(selector).first().evaluate((el) => !!el.closest('[inert]'))
+  await menu.click()
+  await expect(drawer).toBeVisible()
+  // Everything but the drawer is out of reach, for the keyboard and for assistive tech.
+  // Polled: inert follows the popover's toggle event, which is queued.
+  for (const selector of ['main', '.site-header', '.skip-link', 'footer']) await expect.poll(() => inert(selector), selector).toBe(true)
+  expect(await inert('#sidebar a')).toBe(false)
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('#sidebar'))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(drawer).toBeHidden()
+  await expect(menu).toBeFocused()
+  expect(await inert('main')).toBe(false)
+  expect(await page.locator('[inert]').count()).toBe(0)
+  // Following a link from the drawer: the new page is not inert either.
+  await menu.click()
+  await drawer.locator('a[href="/guide/components"]').click()
+  await expect(page.locator('h1')).toContainText('Components')
+  expect(await page.locator('[inert]').count()).toBe(0)
+})
+
+test('#916 review: the open phone drawer is a modal dialog named Menu; closed, and from 1024px, it is the Pages navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  const drawer = page.locator('#sidebar')
+  await expect(drawer).toHaveAttribute('role', 'navigation')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
+  const { violations } = await (await axe(page)).include('#sidebar').disableRules(['color-contrast']).analyze() // contrast: #122
+  expect(violations).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(drawer).toBeHidden()
+  await expect(drawer).toHaveAttribute('role', 'navigation')
+  await expect(drawer).not.toHaveAttribute('aria-modal')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
+})
+
+test('#916 review: widening the page to 1024px with the phone drawer open closes it and frees the page', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  const drawer = page.locator('#sidebar')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(drawer).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(() => page.locator('[inert]').count()).toBe(0)
+  expect(await drawer.evaluate((el) => el.matches(':popover-open'))).toBe(false)
+  await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
+  await expect(drawer).not.toHaveAttribute('aria-modal')
+})
+
+test('#916 review: a phone drawer opened before its island attached is made modal once it attaches', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((done) => { release = done })
+  await page.route('**/drawer-modal*.js', async (route) => { await held; await route.continue() })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(page.locator('#sidebar')).toBeVisible()
+  release()
+  await expect.poll(() => page.locator('main').evaluate((el) => !!el.closest('[inert]'))).toBe(true)
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveAttribute('aria-modal', 'true')
+})
+
+test('#916 review: opening the phone drawer from the keyboard moves focus into it, on its close button; Escape returns to ☰', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('#sidebar cl-island')).toHaveAttribute('data-cl-ready', '') // the drawer's own island: the header's may attach first
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  // At once, before any Tab: the first control in the dialog (the WAI-ARIA modal dialog pattern), not the inert ☰.
+  await expect(page.getByRole('button', { name: 'Close the menu' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#sidebar')).toBeHidden()
+  await expect(menu).toBeFocused()
+})
+
+test('#916 review: a phone drawer opened before its island attached gets focus once it attaches', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((done) => { release = done })
+  await page.route('**/drawer-modal*.js', async (route) => { await held; await route.continue() })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#sidebar')).toBeVisible()
+  release()
+  await expect(page.getByRole('button', { name: 'Close the menu' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
 })
 
 test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its steps following the bar', async ({ page }) => {
@@ -3236,6 +3352,26 @@ test('animations guide: @transition on a list: rows enter, leave before they go,
   await expect(demo.locator('li.list-move')).toHaveCount(0)
 })
 
+test('#912 review: in a scaled list, a leaving row keeps the box it had (pinned at its own width, not the scaled one)', async ({ page }) => {
+  await page.goto('/guide/animations')
+  const demo = page.locator('cl-island[c="transition-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await page.addStyleTag({ content: '.transition-list { transform: scale(2); transform-origin: 0 0 } li.list-leave-active { transition-delay: 5s }' })
+  const apple = demo.locator('li[data-fruit="Apple"]')
+  // Its box within the list, as drawn (scaled): the page may scroll to click.
+  const box = async () => (await apple.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const list = el.parentElement!.getBoundingClientRect()
+    return [r.left - list.left, r.top - list.top, r.width]
+  }))
+  const before = await box()
+  await demo.getByRole('button', { name: 'Remove the first' }).click()
+  await expect(apple).toHaveClass(/list-leave-active/)
+  await expect(apple).toHaveCSS('position', 'absolute')
+  const during = await box()
+  for (const i of [0, 1, 2]) expect(Math.abs(during[i]! - before[i]!), `left, top, width: ${before} → ${during}`).toBeLessThan(1)
+})
+
 test('animations guide: the flip clock shows the time and flips only the digits that change', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 10, 26, 10, 59, 58) })
   await page.goto('/guide/animations')
@@ -3721,6 +3857,7 @@ test('attributes guide: an iframe shows a page of the site whose path comes from
   await expect(page.locator('cl-island[c="frame-demo"]')).toHaveAttribute('data-cl-ready', '')
   const frame = page.locator('.frame-demo iframe')
   await expect(frame).toHaveAttribute('src', '/demos/swatch/teal')
+  await frame.scrollIntoViewIfNeeded() // loading="lazy": it loads near the viewport
   await expect(page.frameLocator('.frame-demo iframe').getByRole('heading', { name: 'teal' })).toBeVisible()
   await page.locator('.frame-demo').getByLabel('Color').selectOption('amber')
   await expect(frame).toHaveAttribute('src', '/demos/swatch/amber')
@@ -3758,6 +3895,38 @@ test('#905: Back after a fragment navigation lands where the visitor was, not ne
   await page.goBack()
   await expect(page).toHaveURL(/\/guide\/styles$/)
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
+})
+
+test('#905: with scroll-behavior: smooth on <html>, navigations (Back included) scroll at once and the page keeps it otherwise', async ({ page }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  // The author's smooth scrolling (Tailwind's scroll-smooth), and every position the page scrolls through: a jump has
+  // none between where it starts and where it lands, a smooth scroll has many.
+  await page.evaluate(() => {
+    document.head.append(Object.assign(document.createElement('style'), { textContent: 'html { scroll-behavior: smooth }' }))
+    window.scrollTo({ top: 2000, behavior: 'instant' })
+  })
+  await page.waitForFunction(() => Math.abs(scrollY - 2000) < 2)
+  const track = () => page.evaluate(() => {
+    const w = window as { __ys?: number[] }
+    w.__ys = []
+    addEventListener('scroll', () => w.__ys!.push(Math.round(scrollY)))
+  })
+  const between = (lo: number, hi: number) => page.evaluate(([lo, hi]) => (window as { __ys?: number[] }).__ys!.filter((y) => y > lo + 2 && y < hi - 2), [lo, hi])
+  await track()
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Components')
+  await page.waitForFunction(() => scrollY === 0)
+  await page.waitForTimeout(300) // a smooth scroll would still be passing through
+  expect(await between(0, 2000)).toEqual([])
+  await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }))
+  await track()
+  await page.goBack()
+  await page.waitForFunction(() => scrollY > 1900)
+  await page.waitForTimeout(300)
+  expect(await between(600, 1900)).toEqual([])
+  // The author's smooth scrolling is back for everything else.
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('smooth')
 })
 
 test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {
@@ -3852,5 +4021,5 @@ test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the 
   for (const href of await page.locator('ol.zen a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
     expect((await page.request.get(href)).ok(), href).toBe(true)
   }
-  await expect(page.locator('nav a[href="/guide/zen"]').first()).toBeAttached()
+  await expect(page.locator('#sidebar a[href="/guide/zen"]').first()).toBeAttached()
 })

@@ -102,3 +102,74 @@ test('#196: the shell tells the router the base and links the error pages\' styl
   expect(shell).toContain('data-base="/docs/"')
   for (const href of ['/app.css', '/err.css', '/five.css']) expect(shell.split(`href="${href}"`)).toHaveLength(2) // each once
 })
+
+test("#852: a client route's shell carries its page's own title, description, social card and <html> attributes", async () => {
+  const tour = async () => ({
+    render: (p: Record<string, unknown>) => `<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Step ${p.step}</title>` +
+      `<meta name="description" content="Step ${p.step} of ${p.total}"></head><body><h1>Step ${p.step}</h1></body></html>`,
+  })
+  const h = createHandler({ '/src/pages/tour/[step].tscl': tour }, {
+    modes: { '/tour/*': 'client' }, client: { '/tour/[step]': '/r/tour.js' },
+    head: { titleTemplate: '%s · Site', transform: (h) => `${h}<meta name="generator" content="clarusjs">` }, site: { url: 'https://example.com', name: 'Site' },
+    data: { '/src/pages/tour/[step].load.ts': async () => ({ entries: () => [{ step: '1' }, { step: '2' }], load: () => ({ total: 2 }) }) },
+  })
+  const html = await (await h.fetch(new Request('http://x/tour/2'))).text()
+  expect(html).toMatch(/^<!doctype html><html lang="en"><head>/)
+  expect(html).toContain('<title>Step 2 · Site</title>')
+  expect(html).toContain('<meta name="description" content="Step 2 of 2">')
+  expect(html).toContain('<meta property="og:title" content="Step 2">')
+  expect(html).toContain('<meta property="og:description" content="Step 2 of 2">')
+  expect(html).toContain('<link rel="canonical" href="https://example.com/tour/2">')
+  expect(html.match(/<meta charset/g)).toHaveLength(1)
+  expect(html.match(/name="viewport"/g)).toHaveLength(1)
+  expect(html.match(/name="generator"/g)).toHaveLength(1) // the transform's tag, on the page and the shell: once
+  expect(html.match(/og:title/g)).toHaveLength(1)
+  expect(html).not.toContain('<h1>') // still nothing rendered: the router renders the page
+  expect(html).toContain('id="cl-routes" data-title="%s · Site"') // the router's own title template, as before
+})
+
+test("review: a client page's shell and its __data.json share one load() when prerendered; a server or dev loads on each request", async () => {
+  for (const prerender of [true, false]) {
+    const g = globalThis as { __clPrerender?: boolean }
+    g.__clPrerender = prerender || undefined
+    try {
+      let calls = 0
+      const h = createHandler({ '/src/pages/app/index.tscl': page }, {
+        modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' },
+        data: { '/src/pages/app/index.load.ts': async () => ({ load: () => ({ n: ++calls }) }) },
+      })
+      await h.fetch(new Request('http://x/app'))
+      expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual({ n: prerender ? 1 : 2 })
+      // The next data request loads again.
+      expect(parse(await (await h.fetch(new Request('http://x/app/__data.json'))).text())).toEqual({ n: prerender ? 2 : 3 })
+    } finally {
+      delete g.__clPrerender
+    }
+  }
+})
+
+test("review: the data request that takes a shared load() records the manifest read the shell's load() made", async () => {
+  const g = globalThis as { __clPrerender?: boolean; __clManifestRead?: boolean }
+  g.__clPrerender = true
+  try {
+    const h = createHandler({ '/src/pages/app/index.tscl': page }, {
+      modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' },
+      data: { '/src/pages/app/index.load.ts': async () => ({ load: () => { g.__clManifestRead = true; return { js: 0 } } }) },
+    })
+    g.__clManifestRead = false
+    await h.fetch(new Request('http://x/app'))
+    expect(g.__clManifestRead).toBe(true)
+    g.__clManifestRead = false // prerender resets it per route
+    await h.fetch(new Request('http://x/app/__data.json'))
+    expect(g.__clManifestRead).toBe(true) // so the second pass writes __data.json again
+  } finally {
+    delete g.__clPrerender
+    delete g.__clManifestRead
+  }
+})
+
+test("review: the shell keeps every <html> attribute, even after a quoted '>'", async () => {
+  const doc = async () => ({ render: () => '<html data-rule="width > 800" lang="fr"><head><title>t</title></head><body></body></html>' })
+  const h = createHandler({ '/src/pages/app/index.tscl': doc }, { modes: { '/app/*': 'client' }, client: { '/app': '/r/app.js' } })
+  expect(await (await h.fetch(new Request('http://x/app'))).text()).toMatch(/^<!doctype html><html data-rule="width > 800" lang="fr"><head>/)
+})

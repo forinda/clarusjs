@@ -175,3 +175,205 @@ test('#831: the media booleans disableremoteplayback and disablepictureinpicture
     expect(attrValue(name, true)).toBe(true)
   }
 })
+
+test('#831: <select [value]> marks the matching option selected on the server, by its value or its text', async () => {
+  const src = (opts: string) => `<script lang="ts">
+  const { v } = defProps<{ v: string }>()
+</script>
+<select [value]="v">${opts}</select>`
+  const render = async (opts: string) => (await importCode(compile(src(opts), { file: 'x.tscl', target: 'server' }).code, 'sel-s')).render({ v: 'b' }) as string
+  const text = await render('<option>a</option><option> b </option>')
+  expect(text).not.toContain('value="b"')
+  expect(text).toContain('<option selected> b </option>')
+  expect(text).not.toContain('<option selected>a')
+  expect(await render('<option value="a">A</option><option [value]="\'b\'">B</option>')).toMatch(/<option value="b" selected>B/)
+  const { $, html } = await mount(`<script>
+  let v = state('b')
+</script>
+<div><select [value]="v"><option>a</option><option>b</option></select><button (click)="v = 'a'">a</button></div>`)
+  expect(html).toMatch(/<option[^>]* selected[^>]*>b</)
+  expect($<HTMLSelectElement>('select').value).toBe('b')
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($<HTMLSelectElement>('select').value).toBe('a')
+})
+
+test('#831: <select [value]> matches an option by its rendered text when the text has {{ }} in it', async () => {
+  const src = `<script lang="ts">
+  const { v, b } = defProps<{ v: string; b: string }>()
+</script>
+<select [value]="v"><option>a</option><option> x-{{ b }}  {{ null }}</option></select>`
+  const html = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-t')).render({ v: 'x-b', b: 'b' }) as string
+  expect(html).toMatch(/<option selected> x-b {2}<\/option>/)
+  expect(html).not.toContain('<option selected>a')
+})
+
+test('#831 review: <select [value]> matches an option whose text has entities by the text the browser reads', async () => {
+  const src = `<script lang="ts">
+  const { v, b } = defProps<{ v: string; b: string }>()
+</script>
+<select [value]="v"><option>Other</option><option>A &amp; B</option><option>&lt;{{ b }}&#62;</option><option>&#x41;&nbsp;Z</option><option>&copy; x</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-e')).render as (p: object) => string
+  expect(render({ v: 'A & B', b: 'b' })).toContain('<option selected>A &amp; B</option>')
+  expect(render({ v: '<b>', b: 'b' })).toContain('<option selected>&lt;b&#62;</option>')
+  // &nbsp; is not white space the browser trims or collapses
+  expect(render({ v: 'A\u00a0Z', b: 'b' })).toContain('<option selected>&#x41;&nbsp;Z</option>')
+  expect(render({ v: 'A Z', b: 'b' })).not.toContain('selected')
+  // A named entity outside the few the compiler knows: no match rather than a wrong one
+  expect(render({ v: '\u00a9 x', b: 'b' })).not.toContain('selected')
+})
+
+test('#831 review: numeric references in option text decode as HTML does (Windows-1252 for 0x80-0x9F, U+FFFD)', async () => {
+  const src = `<script lang="ts">
+  const { v } = defProps<{ v: string }>()
+</script>
+<select [value]="v"><option>Other</option><option>&#128;</option><option>&#x99;x</option><option>&#x81;y</option><option>&#0;a</option><option>&#xD800;b</option><option>&#x110000;c</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-n')).render as (p: object) => string
+  expect(render({ v: '\u20ac' })).toContain('<option selected>&#128;</option>')
+  expect(render({ v: '\u2122x' })).toContain('<option selected>&#x99;x</option>')
+  expect(render({ v: '\u0081y' })).toContain('<option selected>&#x81;y</option>') // no replacement for 0x81
+  expect(render({ v: '\ufffda' })).toContain('<option selected>&#0;a</option>')
+  expect(render({ v: '\ufffdb' })).toContain('<option selected>&#xD800;b</option>')
+  expect(render({ v: '\ufffdc' })).toContain('<option selected>&#x110000;c</option>')
+})
+
+test('#831 review: rendered option text converts each value as the text renderer does (a Symbol, null)', async () => {
+  const src = `<script lang="ts">
+  const { v, n } = defProps<{ v: string; n: null }>()
+</script>
+<select [value]="v"><option>{{ Symbol('x') }}</option><option>a{{ n }}</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-y')).render as (p: object) => string
+  expect(render({ v: 'Symbol(x)', n: null })).toMatch(/<option selected>Symbol\(x\)<\/option><option>a<\/option>/)
+  expect(render({ v: 'a', n: null })).toMatch(/<option>Symbol\(x\)<\/option><option selected>a<\/option>/)
+})
+
+test('#1017 review: an option\'s {{ }} text is evaluated once, for its `selected` and for the text it renders', async () => {
+  const src = `<script lang="ts">
+  const { v, next } = defProps<{ v: string; next: () => string }>()
+</script>
+<select [value]="v"><option>Other</option><option>{{ next() }}</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-once')).render as (p: object) => string
+  let n = 0
+  expect(render({ v: '1', next: () => String(++n) })).toContain('<option selected>1</option>')
+  expect(n).toBe(1)
+})
+
+test('#1017 review: an option with an interpolated value attribute is matched by that value, not its text', async () => {
+  const src = `<script lang="ts">
+  const { v, b } = defProps<{ v: string; b: string }>()
+</script>
+<select [value]="v"><option>Other</option><option value="x-{{ b }}">Label</option></select>`
+  const render = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-interp')).render as (p: object) => string
+  expect(render({ v: 'Label', b: 'b' })).not.toContain('selected')
+  expect(render({ v: 'x-b', b: 'b' })).toContain('<option value="x-b" selected>Label</option>')
+})
+
+test('#1017 review: the select\'s value is read where the select is, not inside a @for row whose item has its name', async () => {
+  const src = `<script lang="ts">
+  const { v } = defProps<{ v: string }>()
+</script>
+<select [value]="v">@for (v of ['a', 'b']; track v) {<option [value]="v">{{ v }}</option>}</select>`
+  const html = (await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'sel-shadow')).render({ v: 'b' }) as string
+  expect(html).toContain('<option value="a">a</option><option value="b" selected>b</option>')
+  for (const binding of ['[value]', '[(value)]']) {
+    const { $, html } = await mount(`<script>
+  let v = state('b')
+  let list = state(['a', 'b'])
+</script>
+<div><select ${binding}="v">@for (v of list; track v) {<option [value]="v">{{ v }}</option>}</select><button (click)="list = [...list, 'c']; v = 'c'">c</button></div>`)
+    expect(html).toMatch(/<option value="a"[^>]*>(?:(?!<\/option>).)*<\/option>/)
+    expect(html.match(/ selected/g)).toHaveLength(1)
+    expect(html).toMatch(/<option value="b"[^>]* selected/)
+    expect($<HTMLSelectElement>('select').value).toBe('b')
+    $('button').dispatchEvent(new Event('click', { bubbles: true }))
+    expect($<HTMLSelectElement>('select').value).toBe('c')
+    expect([...$<HTMLSelectElement>('select').options].filter((o) => o.hasAttribute('selected')).map((o) => o.value)).toEqual(['c'])
+  }
+})
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+test('#831: @if and @for inside <svg> in an island create SVG elements; <foreignObject> content stays HTML', async () => {
+  const { $ } = await mount(`<script>
+  let on = state(false); let xs = state([1])
+</script>
+<div><svg>@if (on) {<circle r="5"/>}<foreignObject>@if (on) {<p class="fo">x</p>}</foreignObject>@for (x of xs; track x) {<rect [width]="x"/>}</svg>
+<button (click)="on = !on; xs = [...xs, 2]">go</button></div>`)
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('circle').namespaceURI).toBe(SVG)
+  expect($('p.fo').namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  const rects = [...document.querySelectorAll('rect')]
+  expect(rects.map((r) => [r.namespaceURI, r.getAttribute('width')])).toEqual([[SVG, '1'], [SVG, '2']])
+})
+
+test('#1017 review: <desc> and <title> inside <svg> are HTML integration points: @if content in them stays HTML', async () => {
+  const { $ } = await mount(`<script>
+  let on = state(false)
+</script>
+<div><svg><desc>@if (on) {<span class="d">x</span>}</desc><title>@if (on) {<b class="t">y</b>}</title><g>@if (on) {<circle r="5"/>}</g></svg>
+<button (click)="on = !on">go</button></div>`)
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('span.d').namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  expect($('b.t').namespaceURI).toBe('http://www.w3.org/1999/xhtml')
+  expect($('circle').namespaceURI).toBe(SVG)
+})
+
+test('#831: [indeterminate], an option\'s [selected], a media element\'s [muted] and [srcObject] set the property', async () => {
+  const { $ } = await mount(`<script>
+  let some = state(true); let pick = state('b'); let quiet = state(false); let stream = state(null)
+</script>
+<div><input type="checkbox" class="a" [indeterminate]="some"><input type="checkbox" class="b" [indeterminate]="true">
+<select><option [selected]="pick === 'a'">a</option><option [selected]="pick === 'b'">b</option></select>
+<video [muted]="quiet" [srcObject]="stream"></video>
+<button (click)="some = false; pick = 'a'; quiet = true; stream = new MediaStream()">go</button></div>`)
+  expect([$('input.a').indeterminate, $('input.b').indeterminate]).toEqual([true, true])
+  expect($<HTMLSelectElement>('select').value).toBe('b')
+  $<HTMLSelectElement>('select').value = 'b' // picked by hand: attributes no longer move the selection
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('input.a').indeterminate).toBe(false)
+  expect($<HTMLSelectElement>('select').value).toBe('a')
+  expect($<HTMLVideoElement>('video').muted).toBe(true)
+  expect(($<HTMLVideoElement>('video') as unknown as { srcObject: unknown }).srcObject).toBeInstanceOf(MediaStream)
+  expect($('video').hasAttribute('srcobject')).toBe(false)
+  const client = compile('<script>\n  let on = state(true)\n</script>\n<div><option [selected]="on">a</option><video [muted]="on"></video><button (click)="on = !on">t</button></div>', { file: 'x.tscl', target: 'client' }).code
+  expect(client).toContain('__cl_prop(__cl_root, 0, "selected"')
+  expect(client).toContain('__cl_prop(__cl_root, 1, "muted"')
+})
+
+test('#831: a custom element takes objects and functions as properties; other values stay attributes', async () => {
+  const { $, html } = await mount(`<script>
+  let xs = state([1, 2]); let label = state('hi')
+</script>
+<div><my-el [items]="xs" [label]="label" [config]="{ a: 1 }" [render]="() => 1"></my-el><button (click)="xs = [3]; label = 'yo'">go</button></div>`)
+  const el = $('my-el') as unknown as { items: unknown; config: unknown; render: unknown }
+  expect(html).not.toMatch(/items=|config=|render=/i)
+  expect(html).toContain('label="hi"')
+  expect(el.items).toEqual([1, 2])
+  expect(el.config).toEqual({ a: 1 })
+  expect(typeof el.render).toBe('function')
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect(el.items).toEqual([3])
+  expect($('my-el').getAttribute('label')).toBe('yo')
+  expect($('my-el').hasAttribute('items')).toBe(false)
+})
+
+test('#831: [innerHTML], [outerHTML], [textContent] and [innerText] are build errors naming what to write', () => {
+  for (const name of ['innerHTML', 'outerHTML', 'textContent', 'innerText']) {
+    expect(() => compile(`<p [${name}]="x"></p>`, { file: 'x.tscl', target: 'server' })).toThrow(/content|\{\{/)
+  }
+})
+
+test('#831: a property only the browser has, outside an island, is a warning', () => {
+  const { warnings } = compile('<input type="checkbox" [indeterminate]="true">', { file: 'x.tscl', target: 'server' })
+  expect(warnings.map((w) => w.message).join('\n')).toMatch(/indeterminate.*island/)
+})
+
+test('#831: a tag named like an Object.prototype key (constructor, toString) binds an attribute, not a property', async () => {
+  const { generateTs } = await import('../../src/check/generate.ts')
+  for (const tag of ['constructor', 'toString']) {
+    const src = `<${tag} [title]="'x'"></${tag}>`
+    const { code } = compile(src, { file: 'x.tscl', target: 'server' })
+    expect((await importCode(code, 'proto-tag')).render({})).toContain('title="x"')
+    expect(() => generateTs(src, 'x.tscl')).not.toThrow()
+  }
+  expect(() => compile('@extends constructor\n<button></button>', { file: 'x.tscl', target: 'server' })).toThrow(/@extends constructor/)
+})

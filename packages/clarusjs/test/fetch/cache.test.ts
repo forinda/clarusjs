@@ -197,6 +197,18 @@ test('initial with key seeds the entry as fresh: no browser request', async () =
   expect(r.value).toBe('from load')
 })
 
+test('#838: initial (what the server rendered now) replaces an older cached answer, in every resource showing it', async () => {
+  const name = uniq()
+  const f = vi.fn(() => Promise.resolve('fetched'))
+  setData([name], 'old') // cached by an earlier visit
+  const other = resource(f, { key: () => [name] })
+  const r = resource(f, { key: () => [name], initial: 'fresh from load' })
+  await flush()
+  expect(f).not.toHaveBeenCalled()
+  expect(r.value).toBe('fresh from load')
+  expect(other.value).toBe('fresh from load')
+})
+
 test('an error isn\'t cached: the entry keeps its last value and the next use fetches', async () => {
   const name = uniq()
   let fail = false
@@ -318,4 +330,107 @@ test('ready(): resolves with the first answer; rejects when the first run fails;
   const page = state(1)
   const keyed = resource(() => Promise.resolve(page.get() * 10), { key: () => [name, page.get()] })
   expect(await keyed.ready()).toBe(10)
+})
+
+test('review: the same initial again (a second resource from the page load) keeps a refetch in flight', async () => {
+  const name = uniq()
+  const d = deferred<number>()
+  const r = resource(() => d.promise, { key: () => [name], initial: 0 })
+  await flush()
+  const p = r.refetch()
+  await flush()
+  const again = resource(() => Promise.resolve(-1), { key: () => [name], initial: 0 })
+  d.resolve(1)
+  await p
+  await flush()
+  expect(r.value).toBe(1)
+  expect(again.value).toBe(1)
+})
+
+test('review: an initial that JSON can\'t write (a BigInt) still replaces a different cached answer', async () => {
+  const name = uniq()
+  const first = resource(() => Promise.resolve(0n), { key: () => [name], initial: 1n })
+  await flush()
+  expect(first.value).toBe(1n)
+  const next = resource(() => Promise.resolve(0n), { key: () => [name], initial: 2n })
+  await flush()
+  expect(next.value).toBe(2n)
+  expect(first.value).toBe(2n)
+  // The same BigInt again changes nothing
+  resource(() => Promise.resolve(0n), { key: () => [name], initial: 2n })
+  await flush()
+  expect(first.value).toBe(2n)
+})
+
+test('review: a different Map (or Set, or BigInt inside data) as initial replaces the cached one; an equal one changes nothing', async () => {
+  const name = uniq()
+  const first = resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', 1]]) })
+  await flush()
+  const next = resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', 2]]) })
+  await flush()
+  expect(next.value).toEqual(new Map([['count', 2]]))
+  expect(first.value).toEqual(new Map([['count', 2]]))
+  const shown = first.value
+  resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', 2]]) })
+  await flush()
+  expect(first.value).toBe(shown) // the same data again: the cached one stays
+  const other = uniq()
+  const s = resource(() => Promise.resolve({}), { key: () => [other], initial: { tags: new Set(['a']), n: 1n } })
+  await flush()
+  resource(() => Promise.resolve({}), { key: () => [other], initial: { tags: new Set(['b']), n: 1n } })
+  await flush()
+  expect(s.value).toEqual({ tags: new Set(['b']), n: 1n })
+  const kept = s.value
+  resource(() => Promise.resolve({}), { key: () => [other], initial: { tags: new Set(['b']), n: 1n } })
+  await flush()
+  expect(s.value).toBe(kept)
+})
+
+test('review: initial data JSON writes alike (NaN and null, -0 and 0, undefined, a Date and its ISO string) still replaces the cached one; the same again keeps a refetch', async () => {
+  const pairs: [unknown, unknown][] = [
+    [new Map([['count', null]]), new Map([['count', NaN]])],
+    [{ n: null }, { n: Infinity }],
+    [{ n: Infinity }, { n: -Infinity }],
+    [[0], [-0]],
+    [[null], [undefined]],
+    [{}, { a: undefined }],
+    [{ at: '2026-12-09T00:00:00.000Z' }, { at: new Date('2026-12-09T00:00:00.000Z') }],
+  ]
+  for (const [older, newer] of pairs) {
+    const name = uniq()
+    const first = resource(() => Promise.resolve(older), { key: () => [name], initial: older })
+    await flush()
+    const next = resource(() => Promise.resolve(older), { key: () => [name], initial: newer })
+    await flush()
+    expect(next.value, `${String(older)} then ${String(newer)}`).toBe(newer)
+    expect(first.value).toBe(newer)
+  }
+  // An equal snapshot (NaN in it) again leaves a refetch in flight the newest
+  const name = uniq()
+  const d = deferred<Map<string, number>>()
+  const r = resource(() => d.promise, { key: () => [name], initial: new Map([['count', NaN]]) })
+  await flush()
+  const p = r.refetch()
+  await flush()
+  resource(() => Promise.resolve(new Map()), { key: () => [name], initial: new Map([['count', NaN]]) })
+  const answer = new Map([['count', 1]])
+  d.resolve(answer)
+  await p
+  await flush()
+  expect(r.value).toBe(answer)
+})
+
+test('review: an initial object with its own $cl key is not taken for a written-out Map', async () => {
+  const name = uniq()
+  const older: unknown = new Map([['count', 1]])
+  const first = resource(() => Promise.resolve(older), { key: () => [name], initial: older })
+  await flush()
+  const newer = { $cl: ['m', ['count', 1]] }
+  resource(() => Promise.resolve(older), { key: () => [name], initial: newer })
+  await flush()
+  expect(first.value).toBe(newer)
+  const nested = { $cl: { $cl: ['o', []] } }
+  resource(() => Promise.resolve(older), { key: () => [name], initial: nested })
+  await flush()
+  expect(first.value).toBe(nested)
 })

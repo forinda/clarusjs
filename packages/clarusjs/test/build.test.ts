@@ -115,7 +115,7 @@ test("vite preview: a malformed URL is a 400 (no stack); a path can't reach a si
     await server.close()
     rmSync(sibling, { recursive: true, force: true })
   }
-})
+}, 30_000) // starts a preview server: slow on Windows CI
 
 test('vite preview serves the built pages at their routes, with or without a trailing slash', async () => {
   const { preview } = await import('vite')
@@ -134,7 +134,7 @@ test('vite preview serves the built pages at their routes, with or without a tra
   } finally {
     await server.close()
   }
-})
+}, 30_000) // starts a preview server: slow on Windows CI
 
 test('an island that renders a nested island in the browser points it at the nested chunk\'s real URL', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
@@ -149,18 +149,25 @@ test('an island that renders a nested island in the browser points it at the nes
 const KB = 1024
 const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 
+// 5 KB + 224 B (was + 192): #1017's review fixes (an @if in an SVG <desc> or <title> stays HTML; a handler in a slot
+// placed twice registered on each copy) take it from 5,304 B to 5,322 B.
+// 5 KB + 192 B (was + 160): @if and @for inside <svg> in an island parse their HTML as SVG (#831 item 1), 5,280 B
+// to 5,312 B.
 // 5 KB + 160 B: push-pull signals (lazy derived, effects in a batch of their own) take it from 5,158 B to 5,274 B;
 // see docs/decisions.md (Reactivity) for what was measured against it. Before that, 5 KB + 48 B: the runtime was at 5,119 B (1 B of room); an effect not running again from inside its own run (#885
 // review: a write to what it read last run recursed until the stack overflowed) took it to 5,128 B, and running once
 // more after a run in which what it read changed (the second review: a derived left stale) to 5,158 B.
 const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js') && !f.startsWith('src'))
+const RUNTIME_BUDGET = 5 * KB + 224
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 160 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 224 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
-  expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(5 * KB + 160)
+  expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
 })
 
+// 7,872 B (7.5 KB + 192, was + 160): #1017's review fixes, as for the runtime above, 7,832 B to 7,851 B.
+// 7,840 B (7.5 KB + 160, was + 144): SVG blocks in islands (#831 item 1), 7,824 B to 7,840 B.
 // 7,824 B (7.5 KB + 144, was + 112): disableremoteplayback and disablepictureinpicture join the boolean attribute names
 // (#831 review), 7,792 B to 7,809 B.
 // 7,792 B (7.5 KB + 112, was 7.25 KB + 208): a falsy value removing a boolean attribute in spreads and passed attributes
@@ -174,10 +181,10 @@ test('size budget: the browser runtime every island shares stays within 5 KB + 1
 // 7188 B of 7168. Before that, 7 KB (was 6.5): #465 (islands passing content to islands: owner() and slot ranges,
 // context read in the browser, an island waiting for the nested islands holding its content) left it at 6654 B of
 // 6656. Before that, 6.5 KB (was 6): #301's @for $count/$first/$last and #241's field fixes.
-test('size budget: all the JavaScript the fixture site ships stays within 7,824 B gzip', () => {
+test('size budget: all the JavaScript the fixture site ships stays within 7,872 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(7.5 * KB + 144)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(7.5 * KB + 192)
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -191,11 +198,13 @@ test('size budget: all the JavaScript the fixture site ships stays within 7,824 
 // #659: under a base, an island that renders children also carries baseUrl() and baseAttrs() (the base on URL
 // attributes, each srcset candidate too): 314 B gzip, 7,506 B against 7,192 at '/'. Its own budget, 7.5 KB, rather than
 // raising the one at '/', which most sites are; docs/decisions.md has the smaller srcset parser that was set aside.
+// 8,192 B (7.75 KB + 256, was + 224): #1017's review fixes, as for the runtime above, 8,149 B to 8,167 B.
+// 8,160 B (7.75 KB + 224, was + 208): SVG blocks in islands (#831 item 1), 8,140 B to 8,156 B.
 // 8,144 B (7.75 KB + 208, was + 176): the two media boolean attribute names (#831 review) take it from 8,112 B or
 // less to 8,124 B.
 // 8,112 B (7.75 KB + 176): the boolean attribute names (#831) take it from 7,946 B to 8,094 B. Before that, 7,952 B
 // (7.5 KB + 272): push-pull signals take it to 7,943 B. Before that, 7,840 B (7.5 KB + 160): the effect fixes (#885 review) take it from 7,792 B (at the limit) to 7,829 B.
-test('size budget: the fixture site under a base (/docs/) stays within 8,144 B gzip', async () => {
+test('size budget: the fixture site under a base (/docs/) stays within 8,192 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -206,7 +215,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 8,144 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.75 * KB + 208)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.75 * KB + 256)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {
@@ -354,6 +363,8 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
 // clarusjs/motion from 1,842 B to 2,332 B on its own. forBlock's hook for it leaves the runtime and the fixture site as
 // they were (4,819 and 7,108 B), so only islands using @transition pay.
 // Before: 1,920 B for @transition on @if (#641: 1,842 B).
+// 2,720 B (was 2,624): pinning rows that leave together where they were (#912 P3) takes the chunk from 2,604 B to
+// 2,706 B.
 // 2,624 B: the chunk is at 2,407 B; reading running animations once per batch, the read-then-write move and one reflow
 // for leaving rows (#912) take it to 2,573 B.
 // A runtime module built on its own, minified, without the modules every island page already loads (dom, signals, the
@@ -367,9 +378,9 @@ async function moduleSize(file: string): Promise<number> {
   return gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
 }
 
-test('size budget: clarusjs/motion stays within 2,624 B gzip on its own, and a site without @transition ships none of it', async () => {
+test('size budget: clarusjs/motion stays within 2,720 B gzip on its own, and a site without @transition ships none of it', async () => {
   const size = await moduleSize('motion.ts')
-  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2624)
+  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2720)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)
@@ -400,6 +411,7 @@ test('the docs state the runtime, motion and fragment navigator sizes as measure
   const kb = (bytes: number) => (bytes / KB).toFixed(1)
   const runtime = runtimeSize()
   expect(page('guide/performance.md')).toContain(`(${runtime.toLocaleString('en-US')} B)`)
+  expect(page('guide/performance.md')).toContain(`its budget, ${RUNTIME_BUDGET.toLocaleString('en-US')} B`)
   expect(page('index.tscl')).toContain(`${kb(runtime)} KB`)
   expect(page('guide/animations.md')).toContain(`(${kb(await moduleSize('motion.ts'))} KB gzip)`)
   expect(page('guide/fragment-navigation.md')).toContain(`(about ${kb(await moduleSize('fragments.ts'))} KB gzip)`)

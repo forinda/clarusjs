@@ -6,10 +6,12 @@
   group always open, a `collapsed` one closed until opened: no JavaScript); its pages on a guide line, the current one
   marked with a bar; a badge ("New") beside a page that has one.
   As a drawer (#370): "Menu" and a close button, a switch between the sections, then the groups (larger, without icons
-  or the search box: the header has one on phones), and a row of links at the bottom.
+  or the search box: the header has one on phones), and a row of links at the bottom. Modal while open (#916): the
+  page behind is inert (drawer-modal.tscl).
 --}}
 @import groupIcon from './icon.tscl'
 @import versionMenu from './version-menu.tscl'
+@import drawerModal from './drawer-modal.tscl'
 <script lang="ts">
   import { groupsOf, sectionKey } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
@@ -19,7 +21,8 @@
   }>(() => ({ path: '/' }))
 </script>
 
-<nav id="sidebar" class="sidebar" aria-label="Pages" popover>
+<div id="sidebar" class="sidebar" role="navigation" aria-label="Pages" popover>
+  <drawerModal />
   <div class="sidebar-head">
     <span>Menu</span>
     <button type="button" popovertarget="sidebar" popovertargetaction="hide" aria-label="Close the menu">
@@ -133,4 +136,4 @@
       <a [href]="link.href">{{ link.label }}</a>
     }
   </div>
-</nav>
+</div>

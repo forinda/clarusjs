@@ -58,6 +58,8 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     const readers = []
     const loaded = []
     let written = 0
+    // The handler shares a client page's load() between its shell and its __data.json only while prerendering.
+    globalThis.__clPrerender = true
     for (const route of routes) {
       globalThis.__clManifestRead = false
       globalThis.__clLoaderRan = false

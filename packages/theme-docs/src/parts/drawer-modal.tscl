@@ -1,0 +1,55 @@
+{{--
+  Makes the sidebar's drawer modal (#916): a popover isn't, so while it is open everything outside it is inert, focus
+  moves into it, and Tab and assistive tech stay in it; it is a dialog named "Menu" then (role and aria-modal), the page
+  list otherwise. The popover still closes on Escape and a click outside, and puts focus back on ☰. Widened to the
+  desktop layout (1024px, as theme.css), it closes.
+--}}
+
+<script lang="ts">
+  function modal(el: Element) {
+    const drawer = el.closest<HTMLElement>('[popover]')
+    if (!drawer) return
+    const desktop = matchMedia('(min-width: 1024px)')
+    const role = drawer.getAttribute('role')
+    const label = drawer.getAttribute('aria-label')
+    let outside: HTMLElement[] = []
+    function set(open: boolean) {
+      for (const node of outside) node.inert = false
+      outside = []
+      // A dialog while open (the WAI-ARIA modal dialog pattern); its own role and name again once closed.
+      for (const [name, on, off] of [['role', 'dialog', role], ['aria-label', 'Menu', label], ['aria-modal', 'true', null]] as const) {
+        const v = open ? on : off
+        if (v === null) drawer!.removeAttribute(name)
+        else drawer!.setAttribute(name, v)
+      }
+      if (!open) return
+      // The drawer's siblings, and its ancestors' up to <body>: the rest of the page.
+      for (let node: Element = drawer!; node !== document.body && node.parentElement; node = node.parentElement)
+        for (const other of node.parentElement.children)
+          if (other !== node && other instanceof HTMLElement && !other.inert) {
+            other.inert = true
+            outside.push(other)
+          }
+      // Focus into the dialog, on its first control (the close button, at the top beside "Menu"), unless it is in already:
+      // ☰ is inert now. Closing puts it back on ☰ (the popover remembers it).
+      if (!drawer!.contains(document.activeElement)) drawer!.querySelector<HTMLElement>('button, [href]')?.focus()
+    }
+    // Freed before it closes (beforetoggle), so the popover can put focus back on ☰; made inert once it is open.
+    const toggled = (event: ToggleEvent) => set(event.type === 'toggle' && event.newState === 'open')
+    const widened = () => { if (desktop.matches && drawer.matches(':popover-open')) drawer.hidePopover() }
+    drawer.addEventListener('beforetoggle', toggled)
+    drawer.addEventListener('toggle', toggled)
+    desktop.addEventListener('change', widened)
+    // Opened before this island attached: modal now.
+    if (drawer.matches(':popover-open')) desktop.matches ? drawer.hidePopover() : set(true)
+    // Removed with the page (a link in the drawer swaps it out, and a popover removed open fires no toggle).
+    return () => {
+      drawer.removeEventListener('beforetoggle', toggled)
+      drawer.removeEventListener('toggle', toggled)
+      desktop.removeEventListener('change', widened)
+      set(false)
+    }
+  }
+</script>
+
+<span hidden [use]="modal"></span>

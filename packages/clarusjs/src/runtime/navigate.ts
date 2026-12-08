@@ -37,6 +37,14 @@ let fallback = ''
 let swapping = false
 // The URL a held navigation is loading (not committed yet).
 let held = ''
+// The page's own inline scroll-behavior while a navigation's commit has made scrolling instant (else undefined).
+let ownScroll: string | undefined
+
+/** The router put in the next page's <html> attributes: keep scrolling instant, then put back that page's own. */
+export function newRoot(): void {
+  const { style } = document.documentElement
+  if (ownScroll != null) (ownScroll = style.scrollBehavior), (style.scrollBehavior = 'auto')
+}
 
 /**
  * Take over the navigations `pick` wants. A page loads one navigator (the router or fragments), so one picker.
@@ -67,8 +75,9 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   // briefly shorten the page, and the browser then clamps the position).
   const keep = (e.info as { scroll?: boolean } | undefined)?.scroll === false && [scrollX, scrollY] as const
   const isCurrent = () => latest == id && !e.signal.aborted
-  const t: Transition = { from: new URL(location.href), to: url, type: e.navigationType, phase: 'loading', signal: e.signal }
-  const data = document.documentElement.dataset
+  // Its phase is set by the first step, below.
+  const t = { from: new URL(location.href), to: url, type: e.navigationType, signal: e.signal } as Transition
+  const { dataset: data, style } = document.documentElement
   // Each step: on <html data-cl-navigating> (for CSS), then to clarusjs/navigation when an island loaded it.
   const step = async (s?: Step) => {
     if (s != 'swapped') s ? (data.clNavigating = t.phase = s) : delete data.clNavigating
@@ -84,12 +93,32 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   let ready!: () => void
   let commit!: () => void
   const atGate = new Promise<void>((r) => (ready = r))
-  const onCommit = new Promise<void>((r) => (commit = () => { swapping = true; held = ''; r() }))
+  // From the commit on, this navigation's scroll (to the top, a #hash or the restored position) is a jump, as on a full
+  // page load, even under scroll-behavior: smooth; in-page #hash links (never taken over) keep it (#905). The page's own
+  // (its inline value, if any) comes back 300 ms after the latest navigation ends: Back and Forward restore
+  // their position some ms after it (Chromium: ~25 ms), after a scroll to the top when the swap shortens the page, so
+  // neither scrollend nor a task later will do.
+  // ponytail: a fixed delay; a restore later than 300 ms (a very slow device) animates again.
+  const onCommit = new Promise<void>((r) => (commit = () => {
+    swapping = true
+    held = ''
+    ownScroll ??= style.scrollBehavior
+    style.scrollBehavior = 'auto'
+    r()
+  }))
   let running: Promise<void> | undefined
   // Ends this attempt (unless a newer one started): also when it is cancelled before its handlers ever run. `held`
   // clears a task later: a page's own history change aborts this attempt just before its event reaches us, and still
-  // has to find it (see above).
-  const end = () => { if (latest == id) { swapping = false; step(); setTimeout(() => latest == id && (held = '')) } }
+  // has to find it (see above). The page's scroll-behavior comes back if a commit set it (this one's, or an older one's
+  // when this one was cancelled before its own).
+  const end = () => {
+    if (latest == id) {
+      swapping = false
+      step()
+      setTimeout(() => latest == id && (held = ''))
+      setTimeout(() => latest == id && ownScroll != null && ((style.scrollBehavior = ownScroll), (ownScroll = undefined)), 300)
+    }
+  }
   e.signal.onabort = end
   const work = () => (running = render(url, async () => {
     if (!isCurrent()) return false

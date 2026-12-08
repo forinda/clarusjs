@@ -140,7 +140,7 @@ With `key`, a resource's answers live in a cache shared by the whole page.
 - **One key, one kind of data.** Resources sharing a key share its answer, whatever their fetchers; nothing checks that they fetch the same thing.
 - **One request per key at a time.** Resources asking a key that's already loading wait for that request. It ends even if the resource that started it moves on.
 - **Moving to another key keeps the previous value** on screen, with `loading` true, until the new answer arrives.
-- **`initial` with `key`** fills the entry if it's empty, as fresh: no browser request until it's invalidated.
+- **`initial` with `key`** fills the entry as fresh, replacing an older cached answer (the server HTML shows the newer data), and every resource showing the key shows it: no browser request until it's invalidated.
 - **`mutate(value)`** on a keyed resource writes its entry, so every resource showing it updates.
 - **An error isn't cached:** the entry keeps its last answer, and the next use fetches again.
 - **Memory:** an answer nothing shows is dropped after `keep`. The cache lives in the page: it survives fragment navigation, not a full reload. On the server there's no cache.
@@ -264,19 +264,19 @@ A one-off async call from the browser (save, delete, like), with its state for t
 - **`fn(input, { signal })`**: runs the call; returns the answer or a promise of it, from any client (`request()`, axios, ky…). Pass `signal` on to it. The call ends when `signal` aborts (a cancel or a timeout) even if `fn` doesn't use it.
 - **`options`** (optional):
   - **`timeout`** (ms): fail a call that takes longer, with a `TimeoutError` (an error).
-  - **`concurrency`**: what a call while one runs does. `'join'` (default): it shares the call in flight (no double submit). `'latest'`: it cancels the call in flight and runs.
+  - **`concurrency`**: what a call while one runs does. `'join'` (default): a call with an equal input (compared as JSON, like keys) shares the one in flight (no double submit); a call with another input runs alongside it. `'latest'`: it cancels the calls in flight and runs.
   - **`onSuccess(result, input)`**, **`onError(error, input)`**, **`onSettled(result, error, input)`**, **`meta`**: as for [`resource()`](#resource), once per call. A cancelled call calls none.
 
 ### Returns
 
 An `Action<I, R>`:
 
-- **`pending`**: a call is in flight.
+- **`pending`**: a call is in flight (any of them, when several inputs run at once).
 - **`error`**: the last call's error (a timeout, not a cancel). Cleared when a call starts.
 - **`result`**: the last successful answer, kept until the next success.
 - **`run(input)`**: call it. Resolves to the answer, or `undefined` if it failed or was cancelled. Never rejects.
 - **`runAsync(input)`**: call it, and reject with the error (or the `AbortError` of a cancel).
-- **`abort()`**: cancel the call in flight. `pending` goes back to `false`, no error, no callbacks.
+- **`abort()`**: cancel the calls in flight. `pending` goes back to `false`, no error, no callbacks.
 
 ### Caveats
 

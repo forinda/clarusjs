@@ -171,7 +171,9 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   if (keyed && options.initial !== undefined) {
     try {
       const k = untrack(options.key!)
-      if (k) { const e = entryOf(k); if (!e.has) store(e, options.initial, e.seq) } // seeded as fresh: no request
+      // What the HTML shows now beats an older cached answer: fresh, no request. The same answer again (another
+      // resource from this page load) changes nothing: a request already on its way stays the newest.
+      if (k) { const e = entryOf(k); if (!e.has || !same(e.value, options.initial)) store(e, options.initial, ++e.seq) }
     } catch {} // a key that throws is an error on the first run
   }
 
@@ -301,7 +303,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
  * @see https://clarusjs.com/reference/fetch#action
  */
 export type Action<I, R> = {
-  /** A call is in flight. */
+  /** A call is in flight (any of them). */
   readonly pending: boolean
   /** The last call's error (a timeout too, not a cancel), cleared when a call starts. */
   readonly error: unknown
@@ -311,7 +313,7 @@ export type Action<I, R> = {
   run(input: I): Promise<R | undefined>
   /** Call it, and reject if it fails or is cancelled (for try/catch and chains). */
   runAsync(input: I): Promise<R>
-  /** Cancel the call in flight: back to idle, no error, no callbacks. */
+  /** Cancel the calls in flight: back to idle, no error, no callbacks. */
   abort(): void
 }
 
@@ -322,7 +324,8 @@ export type Action<I, R> = {
 export type ActionOptions<I, R> = {
   /** Fail a call after this many ms, with a `TimeoutError`. */
   timeout?: number
-  /** A call while one runs: `'join'` (default) shares the one in flight (no double submit); `'latest'` cancels it. */
+  /** A call while one runs: `'join'` (default) shares the one in flight with an equal input (no double submit), and runs
+   * one with another input alongside it; `'latest'` cancels the calls in flight. */
   concurrency?: 'join' | 'latest'
 } & Callbacks<R, I>
 
@@ -332,8 +335,8 @@ const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signa
 /**
  * A one-off async call from the browser (delete, save, like), with `pending`, `error` and `result` for the template.
  * `run()` never rejects (the error lands in `error`, `onError` and `configure()`'s handler); `runAsync()` does. A
- * call while one runs joins it; created in an island, the call is cancelled when the island goes away. On the server
- * nothing runs.
+ * call with an equal input while one runs joins it; another input runs alongside it. Created in an island, the calls
+ * in flight are cancelled when the island goes away. On the server nothing runs.
  *
  * @param fn Gets the input and `{ signal }` (pass it on to `request()`); returns the answer or a promise of it.
  * @param options `timeout`, `concurrency` (`'join'` or `'latest'`), `onSuccess` / `onError` / `onSettled`, `meta`.
@@ -351,29 +354,35 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
   const pending = state(false)
   const error = state<unknown>(undefined)
   const result = state<R | undefined>(undefined)
-  let controller: AbortController | undefined
-  let current: Promise<R> | undefined
-  const abort = () => { controller?.abort(); controller = current = undefined; pending.set(false) }
+  // The calls in flight, by their input's hash: an equal input joins one; another input runs alongside it.
+  const calls = new Map<unknown, { p?: Promise<R>; c: AbortController }>()
+  // The calls in flight now: one an abort listener starts runs (and keeps pending), not cancelled in turn forever.
+  const abort = () => { const all = [...calls.values()]; calls.clear(); for (const { c } of all) c.abort(); pending.set(calls.size > 0) }
   if (browser) onDispose(abort)
   const runAsync = (input: I): Promise<R> => {
     if (!browser) return Promise.resolve(undefined as R)
-    if (current && options.concurrency !== 'latest') return current
-    abort()
-    const c = (controller = new AbortController())
+    let h: unknown = input
+    try { h = hash(input, 1) } catch {} // by value, as data (NaN isn't null, nor a Date its string); a cycle joins only the same object
+    if (options.concurrency === 'latest') abort()
+    else if (calls.has(h)) { const r = calls.get(h)!; return r.p ?? Promise.resolve().then(() => r.p!) } // joined while fn starts: p is set by then
+    const c = new AbortController()
     const signal = within(c.signal, options.timeout)
-    const mine = () => controller === c // not cancelled, nor replaced
-    const end = () => { controller = current = undefined }
-    error.set(undefined)
-    const p = Promise.race([(async () => fn(input, { signal }))(), aborted(signal)]).then(
-      (v) => { if (mine()) { end(); group(() => { result.set(v); pending.set(false) }); settled(options, true, v, undefined, input) } return v },
+    const rec: { p?: Promise<R>; c: AbortController } = { c }
+    // Registered before fn and subscribers run: an abort() from them (its island going away) finds and cancels it.
+    calls.set(h, rec)
+    const mine = () => calls.get(h) === rec // not cancelled, nor replaced
+    const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
+    // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
+    const p = (rec.p = Promise.race([aborted(signal), (async () => fn(input, { signal }))()]).then(
+      (v) => { if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) } return v },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
-        if (mine()) { end(); group(() => { error.set(err); pending.set(false) }); settled(options, false, undefined, err, input) }
+        if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
         throw err
       },
-    )
-    current = p // before pending is announced: a call made from its subscribers joins this one
-    pending.set(true)
+    ))
+    // Subscribers run once the call is whole (p set): one that throws leaves a call the same input can join.
+    group(() => { error.set(undefined); if (mine()) pending.set(true) }) // cancelled already: stays idle
     return p
   }
   return {
@@ -399,7 +408,20 @@ const cache = new Map<string, Entry>()
  * A key's hash: JSON with object keys sorted, so { page, q } and { q, page } are one key. Keys are plain values:
  * like JSON, undefined properties drop out, and Maps and Sets are all `{}`.
  */
-const hash = (v: unknown) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x))
+// The same data: by its JSON with what JSON loses written out (the data the page sends, runtime/serialize.ts: Map,
+// Set, BigInt, Date, undefined, NaN, ±Infinity, -0), or for what that can't write (a cycle), as the same value.
+// An object with its own `$cl` key is written out too (as serialize.ts escapes it), so it never matches one.
+const same = (a: unknown, b: unknown) => { try { return hash(a, 1) === hash(b, 1) } catch { return Object.is(a, b) } }
+const hash = (v: unknown, data?: 1) => JSON.stringify(v, function (this: Record<string, unknown>, k, x) {
+  const raw = this[k] // before toJSON: a Date, not its string
+  if (data && (raw === undefined || raw instanceof Date || typeof raw === 'bigint' || (typeof raw === 'number' && (!Number.isFinite(raw) || Object.is(raw, -0))))) {
+    return { $cl: [typeof raw, raw instanceof Date ? raw.getTime() : Object.is(raw, -0) ? '-0' : String(raw)] }
+  }
+  if (data && (x instanceof Map || x instanceof Set)) return { $cl: [x instanceof Map ? 'm' : 's', ...x] }
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return x
+  const o = Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return data && '$cl' in x ? { $cl: ['o', o] } : Object.fromEntries(o) // entries: an array, not escaped again
+})
 const entryOf = (key: unknown[]): Entry => {
   const h = hash(key)
   let e = cache.get(h)
@@ -441,7 +463,7 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
  */
 export function invalidate(prefix: unknown[] = []): void {
   if (!browser) return
-  const parts = prefix.map(hash)
+  const parts = prefix.map((p) => hash(p))
   group(() => {
     for (const e of cache.values()) {
       if (!parts.every((p, i) => i < e.key.length && hash(e.key[i]) === p)) continue

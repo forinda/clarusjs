@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 // #429: action(): a one-off async call (delete, save, like) with pending, error and result; run() never rejects,
-// runAsync() does; a call while one runs joins it (no double submit) or, with concurrency: 'latest', replaces it.
+// runAsync() does; a call with an equal input while one runs joins it (no double submit) or, with concurrency: 'latest', replaces it.
 import { afterEach, expect, test, vi } from 'vitest'
 import { action, configure, type Action } from '../../src/fetch/index.ts'
-import { scope } from '../../src/runtime/index.ts'
+import { effect, scope } from '../../src/runtime/index.ts'
 import { deferred, flush } from './helpers.ts'
 
 afterEach(() => configure({}))
@@ -52,6 +52,48 @@ test('a call while one runs joins it: one request, the same answer (no double su
   d.resolve('done')
   expect(await Promise.all([p1, p2])).toEqual(['done', 'done'])
   expect(fn).toHaveBeenCalledTimes(1)
+})
+
+test('#838: a call with a different input runs too (it is not joined and dropped); an equal input still joins', async () => {
+  const fn = vi.fn(async (input: { id: number }) => { await new Promise((done) => setTimeout(done, 5)); return `deleted ${input.id}` })
+  const remove = action(fn)
+  const [a, b, c] = [remove.run({ id: 1 }), remove.run({ id: 2 }), remove.run({ id: 1 })]
+  expect(remove.pending).toBe(true)
+  expect(await Promise.all([a, b, c])).toEqual(['deleted 1', 'deleted 2', 'deleted 1'])
+  expect(fn.mock.calls.map((call) => call[0])).toEqual([{ id: 1 }, { id: 2 }])
+  expect(remove.pending).toBe(false)
+})
+
+test('#838: pending stays true until every call in flight has settled; abort() cancels them all', async () => {
+  const d1 = deferred<string>()
+  const d2 = deferred<string>()
+  const a = action((n: number) => (n === 1 ? d1.promise : d2.promise))
+  const p1 = a.run(1)
+  const p2 = a.run(2)
+  d1.resolve('one')
+  expect(await p1).toBe('one')
+  expect(a.pending).toBe(true)
+  d2.resolve('two')
+  expect(await p2).toBe('two')
+  expect(a).toMatchObject({ pending: false, result: 'two' })
+  const p3 = a.runAsync(3)
+  const p4 = a.runAsync(4)
+  a.abort()
+  await expect(p3).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(p4).rejects.toMatchObject({ name: 'AbortError' })
+  expect(a.pending).toBe(false)
+})
+
+test('#838: an input that is not JSON (a cycle) still runs, and joins only a call with the same object', async () => {
+  const fn = vi.fn(async (o: { self?: unknown }) => o)
+  const a = action(fn)
+  const x: { self?: unknown } = {}
+  x.self = x
+  const [p1, p2, p3] = [a.run(x), a.run(x), a.run({})]
+  expect(await p1).toBe(x)
+  expect(await p2).toBe(x)
+  expect(await p3).toEqual({})
+  expect(fn).toHaveBeenCalledTimes(2)
 })
 
 test("concurrency: 'latest' aborts the call in flight (no callbacks for it) and runs the new one", async () => {
@@ -113,4 +155,78 @@ test('#434 review: a call made from a pending subscriber joins the call that ann
   effect(() => { if (a.pending) void a.run() })
   await a.run()
   expect(fn).toHaveBeenCalledTimes(1)
+})
+
+test('review: a call whose function disposes its island at once is cancelled: no pending, no result, no callbacks', async () => {
+  const onSuccess = vi.fn()
+  let a!: Action<void, number>
+  let signal!: AbortSignal
+  const dispose = scope(() => { a = action((_: void, ctx) => { signal = ctx.signal; dispose(); return 1 }, { onSuccess }) })
+  expect(await a.run()).toBeUndefined()
+  expect(signal.aborted).toBe(true)
+  expect(a).toMatchObject({ pending: false, result: undefined })
+  expect(onSuccess).not.toHaveBeenCalled()
+  // runAsync(): the cancel wins over the function's synchronous answer
+  let b!: Action<void, number>
+  const off = scope(() => { b = action((_: void, ctx) => { signal = ctx.signal; off(); return 1 }) })
+  await expect(b.runAsync()).rejects.toBe(signal.reason)
+})
+
+test('review: a subscriber that throws when a call resets error leaves no half-made call: the same call again runs', async () => {
+  const fn = vi.fn(async (n: number) => { if (fn.mock.calls.length === 1) throw new Error('nope'); return n })
+  const a = action(fn)
+  await a.run(1)
+  let throws = true
+  effect(() => { if (a.error === undefined && throws) { throws = false; throw new Error('subscriber') } })
+  expect(() => a.run(1)).toThrow('subscriber')
+  expect(await a.run(1)).toBe(1)
+  expect(a).toMatchObject({ pending: false, error: undefined, result: 1 })
+  expect(fn).toHaveBeenCalledTimes(2)
+})
+
+test('review: a call with an equal input made while the function starts joins it', async () => {
+  const d = deferred<number>()
+  let inner: Promise<number | undefined> | undefined
+  const fn = vi.fn((_: number) => { inner ??= a.run(1); return d.promise })
+  const a: Action<number, number> = action(fn)
+  const p = a.run(1)
+  d.resolve(7)
+  expect(await p).toBe(7)
+  expect(await inner).toBe(7)
+  expect(fn).toHaveBeenCalledTimes(1)
+})
+
+test('review: calls whose inputs JSON writes alike (NaN and null, a Date and its string, two Maps) are not joined; equal BigInt inputs are', async () => {
+  for (const [x, y, joined] of [
+    [{ n: NaN }, { n: null }, false],
+    [{ at: new Date(0) }, { at: new Date(0).toISOString() }, false],
+    [new Map([['a', 1]]), new Map([['a', 2]]), false],
+    [{ n: 5n }, { n: 5n }, true],
+  ] as [unknown, unknown, boolean][]) {
+    let calls = 0
+    const a = action(async (v: unknown) => { calls++; await new Promise((f) => setTimeout(f, 5)); return v })
+    const [r1, r2] = await Promise.all([a.runAsync(x), a.runAsync(y)])
+    expect(r1).toBe(x)
+    expect(calls, String(x)).toBe(joined ? 1 : 2)
+    expect(r2).toBe(joined ? x : y)
+  }
+})
+
+test('review: a call started by an abort listener during abort() runs, and owns pending', async () => {
+  for (const cancel of ['abort', 'dispose'] as const) {
+    const fn = vi.fn((n: number, { signal }: { signal: AbortSignal }) => {
+      signal.addEventListener('abort', () => { if (n < 100) void a.run(n + 1) })
+      return abortable(signal)
+    })
+    let a!: Action<number, never>
+    const dispose = scope(() => { a = action(fn) })
+    const p = a.run(1)
+    if (cancel === 'abort') a.abort()
+    else dispose()
+    expect(fn.mock.calls.map((c) => c[0]), cancel).toEqual([1, 2])
+    expect(a.pending, cancel).toBe(true)
+    expect(await p).toBeUndefined()
+    a.abort()
+    expect(fn.mock.calls.map((c) => c[0]), cancel).toEqual([1, 2, 3])
+  }
 })

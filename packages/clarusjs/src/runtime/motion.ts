@@ -171,6 +171,36 @@ function neutralise(nodes: Node[], island: Element): void {
 }
 
 /**
+ * Enter and leave for a block's nodes, shared by @if and @for: `entering` holds each entering element's cancel, so a
+ * leave stops it first.
+ */
+function motions(name: string, o: TransitionOptions) {
+  const entering = new Map<Element, () => void>()
+  return {
+    entering,
+    enter: (nodes: Node[]) => Promise.all(targets(nodes).map(async (el) => {
+      try {
+        const r = run(el, 'enter', name, o)
+        entering.set(el, r.cancel)
+        await r.done
+      } catch (err) { failed(err) } finally { entering.delete(el) }
+    })),
+    /** Elements leave, then go (their text and markers went already). */
+    leave: (nodes: Node[]) => {
+      const elements = nodes.filter((n) => n.nodeType === 1) as Element[]
+      const parent = elements[0]?.parentNode
+      return Promise.all(elements.map(async (top) => {
+        const els = targets([top])
+        for (const el of els) entering.get(el)?.()
+        // A hook that throws is reported; the element still goes, and out-in still inserts what comes next.
+        try { await Promise.all(els.map((el) => run(el, 'leave', name, o).done)) } catch (err) { failed(err) }
+        top.remove()
+      })).then(() => reattach(parent)) // child islands that left are disposed by the loader's next pass: one for all
+    },
+  }
+}
+
+/**
  * The @if block of `@transition (name, options) { @if … }`: as dom.ts's block(), with enter and leave transitions.
  * @internal Compiled components call this; apps don't.
  */
@@ -184,35 +214,14 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
   let alive = true
   let first = true
   let holding = false // out-in: an insert waits for the leave to end
-  const entering = new Map<Element, () => void>()
+  const { entering, enter, leave: out } = motions(name, o)
   // Each branch's copy still leaving: gone at once when that branch comes back, as Vue does (#909: fast toggling
   // stacked up to 21 copies).
   const gone: Node[][] = []
   onDispose(() => { alive = false; dispose?.() })
 
-  const enter = (nodes: Node[]) => Promise.all(targets(nodes).map(async (el) => {
-    try {
-      const r = run(el, 'enter', name, o)
-      entering.set(el, r.cancel)
-      await r.done
-    } catch (err) { failed(err) } finally { entering.delete(el) }
-  }))
-  const leave = (nodes: Node[]): Promise<unknown> => {
-    // Elements leave, then go (the effect took the text out already).
-    const elements = nodes.filter((n) => n.nodeType === 1) as Element[]
-    const parent = elements[0]?.parentNode
-    return Promise.all(elements.map(async (top) => {
-      const els = targets([top])
-      for (const el of els) entering.get(el)?.()
-      // A hook that throws is reported; the element still goes, and out-in still inserts what comes next.
-      try { await Promise.all(els.map((el) => run(el, 'leave', name, o).done)) } catch (err) { failed(err) }
-      top.remove()
-    })).then(() => {
-      // Child islands that left are disposed by the loader's next pass over the page: one pass for them all.
-      reattach(parent)
-      nodes.length = 0 // gone: the branch's entry in `gone` keeps nothing alive (#909 review)
-    })
-  }
+  // gone: the branch's entry in `gone` keeps nothing alive (#909 review)
+  const leave = (nodes: Node[]) => out(nodes).then(() => { nodes.length = 0 })
   const insert = (k: number, animate = true): Promise<unknown> => {
     if (!alive || k < 0) return Promise.resolve()
     for (const n of gone[k] ?? []) n.parentNode?.removeChild(n)
@@ -283,48 +292,47 @@ type RowParts = { html: (item: any, i: number, list: unknown[]) => string; wire:
 export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyOf: (item: any, i: number) => unknown, row: RowParts, empty: { html: () => string; wire: (ctx: Ctx) => void } | null, name: string, options?: TransitionOptions): void {
   const o = options ?? {}
   const island = 'root' in ctx ? ctx.root : ctx
-  const entering = new Map<Element, () => void>()
-  const enter = (el: Element) => {
-    try {
-      const r = run(el, 'enter', name, o)
-      entering.set(el, r.cancel)
-      r.done.catch(failed).finally(() => entering.delete(el))
-    } catch (err) { failed(err) }
-  }
+  const { enter, leave } = motions(name, o)
+  // Each key's row still leaving: gone at once when the key comes back, so it never shows twice (#912 P4; as
+  // transitionBlock's branches, #909).
+  const leaving = new Map<unknown, Node[]>()
   forBlock(ctx, index, list, keyOf, row, empty, {
-    in(nodes, initial) {
+    in(nodes, initial, key) {
+      for (const n of leaving.get(key) ?? []) (n as ChildNode).remove()
       if (initial && !o.appear) return
-      for (const el of targets(nodes)) enter(el)
+      void enter(nodes)
     },
-    out(nodes) {
+    out(nodes, key) {
       neutralise(nodes, island)
       // The row's markers and text go now; its elements leave, then go.
       for (const n of nodes) if (n.nodeType !== 1) n.parentNode?.removeChild(n)
-      for (const top of nodes.filter((n) => n.nodeType === 1) as Element[]) {
-        const els = targets([top])
-        for (const el of els) entering.get(el)?.()
-        void (async () => {
-          try { await Promise.all(els.map((el) => run(el, 'leave', name, o).done)) } catch (err) { failed(err) }
-          const parent = top.parentNode
-          top.remove()
-          reattach(parent)
-        })()
-      }
+      leaving.set(key, nodes)
+      void leave(nodes).then(() => { if (leaving.get(key) === nodes) leaving.delete(key) })
       // No reshaped() per row: a row's top-level nodes are whole slot ranges, so the counts after it hold; forBlock
       // drops the counts once all its rows are out (#911).
     },
     frame(start, end, update) {
       // Nothing slides under reduced motion: the rows take their places at once.
       if (reduced() || o.css === false) return update()
-      const before = new Map<Element, DOMRect>()
-      for (const n of between(start, end)) if (n.nodeType === 1 && !(n as Element).hasAttribute('inert')) for (const el of targets([n])) before.set(el, el.getBoundingClientRect())
+      // Each row's place before the update; `top` is the row's top-level node, inert once the row leaves.
+      const before = new Map<HTMLElement, [DOMRect, number, number, number, Element]>()
+      for (const top of between(start, end) as Element[]) if (top.nodeType === 1 && !top.hasAttribute('inert')) for (const el of targets([top]) as HTMLElement[]) before.set(el, [el.getBoundingClientRect(), el.offsetLeft, el.offsetTop, el.offsetWidth, top])
       update()
+      // Rows that left in this update are pinned where they were, out of the flow, so each leaves from its own place
+      // and the rows after them slide up now, measured below (#912 P3; Svelte does this too). The width keeps its
+      // text wrapped as it was (offsetWidth: its own, where the rect's is scaled by any transform above it); margin: 0,
+      // as offsetTop is the border box's.
+      // ponytail: table rows (<tr>) don't take position: absolute well; an opt-out option if someone needs one.
+      for (const [el, [, x, y, w, top]] of before) if (top.hasAttribute('inert')) {
+        el.style.cssText += `;position:absolute;margin:0;box-sizing:border-box;left:${x}px;top:${y}px;width:${w}px`
+        before.delete(el)
+      }
       // All the reads, then all the writes: a read after a write forces a layout (#912).
       const moved: [HTMLElement, number, number][] = []
-      for (const [el, was] of before) {
-        if (!el.isConnected || el.closest('[inert]')) continue
+      for (const [el, [was]] of before) {
+        if (!el.isConnected) continue
         const now = el.getBoundingClientRect()
-        if (was.left !== now.left || was.top !== now.top) moved.push([el as HTMLElement, was.left - now.left, was.top - now.top])
+        if (was.left !== now.left || was.top !== now.top) moved.push([el, was.left - now.left, was.top - now.top])
       }
       if (!moved.length) return
       for (const [el, dx, dy] of moved) { el.style.transform = `translate(${dx}px, ${dy}px)`; el.style.transitionDuration = '0s' }

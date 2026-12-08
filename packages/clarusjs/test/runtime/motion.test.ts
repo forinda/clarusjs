@@ -575,3 +575,57 @@ test('#911: removing many rows walks each row once, not back over the whole list
     Object.defineProperty(Node.prototype, 'previousSibling', desc)
   }
 })
+
+const keyed = `<script>
+  let xs = state(Array.from({ length: 10 }, (_, i) => i))
+</script>
+<div>
+  <button type="button" class="cut" (click)="xs = xs.filter((x) => x < 2 || x > 5)">Cut</button>
+  <button type="button" class="drop" (click)="xs = xs.slice(1)">Drop</button>
+  <button type="button" class="back" (click)="xs = [0, ...xs]">Back</button>
+  <ul>@transition ('list') { @for (x of xs; track x) { <li [data-x]="x">{{ x }}</li> } }</ul>
+</div>`
+
+test('#912 P4: a key that comes back while its row is leaving shows once (the leaving copy goes)', async () => {
+  const island = await mount(keyed)
+  const first = island.querySelector('li[data-x="0"]')!
+  animate(first) // still leaving when the key comes back
+  press(island, 'drop')
+  expect(rowsOf(island)[0]).toBe('0(leaving)')
+  press(island, 'back')
+  expect(rowsOf(island).filter((x) => x.startsWith('0'))).toEqual(['0'])
+  expect(first.isConnected).toBe(false)
+  // A key that left and is gone for good is not held on to: dropping and bringing back again still works.
+  press(island, 'drop')
+  await frame()
+  await settle()
+  press(island, 'back')
+  expect(rowsOf(island).slice(0, 2)).toEqual(['0', '1'])
+})
+
+test('#912 P3: rows removed together each leave from their own place (pinned there), not collapsed onto one spot', async () => {
+  const island = await mount(keyed)
+  const rows = [...island.querySelectorAll('li')] as HTMLElement[]
+  rows.forEach((li, i) => Object.defineProperty(li, 'offsetTop', { configurable: true, get: () => i * 20 }))
+  for (const li of rows.slice(2, 6)) animate(li) // still leaving after the update
+  press(island, 'cut')
+  await frame()
+  const leaving = rows.slice(2, 6)
+  expect(leaving.map((li) => li.hasAttribute('inert'))).toEqual([true, true, true, true])
+  expect(leaving.map((li) => [li.style.position, li.style.top])).toEqual([['absolute', '40px'], ['absolute', '60px'], ['absolute', '80px'], ['absolute', '100px']])
+  expect(rows[6]!.style.position).toBe('') // staying rows stay in the flow
+})
+
+test('#1017 review: a pinned leaving row keeps its own width, not its on-screen one (a scaled list doubles that)', async () => {
+  const island = await mount(keyed)
+  const rows = [...island.querySelectorAll('li')] as HTMLElement[]
+  // In a list under transform: scale(2): 100px wide, 200px on screen.
+  for (const li of rows) {
+    Object.defineProperty(li, 'offsetWidth', { configurable: true, get: () => 100 })
+    li.getBoundingClientRect = () => new DOMRect(0, 0, 200, 40)
+  }
+  animate(rows[2]!)
+  press(island, 'cut')
+  await frame()
+  expect(rows[2]!.style.width).toBe('100px')
+})

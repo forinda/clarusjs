@@ -274,3 +274,73 @@ test('scroll: false puts the position back after the swap, even if swapping the 
   await e.handler!()
   expect(to.at(-1)).toEqual([0, 900])
 })
+
+test('#1017 review: the page\'s own inline scroll-behavior comes back after a navigation, untouched by a cancelled one, and across overlapping ones', async () => {
+  // A fresh module: earlier tests leave navigations that never end.
+  vi.resetModules()
+  const { onNavigate: take } = await import('../../src/runtime/navigate.ts')
+  const nav = (e: Fake) => take(e, pick)
+  const { style } = document.documentElement
+  const later = () => new Promise((r) => setTimeout(r, 350))
+  style.scrollBehavior = 'smooth'
+  // Committed: instant during the navigation, the page's own value back after it.
+  const e = event('http://x/a')
+  nav(e)
+  const done = e.handler!()
+  expect(style.scrollBehavior).toBe('auto')
+  await done
+  await later()
+  expect(style.scrollBehavior).toBe('smooth')
+  // Cancelled before its commit: never overridden, so nothing to put back.
+  const cancel = new AbortController()
+  nav(event('http://x/b', { signal: cancel.signal }))
+  cancel.abort()
+  style.scrollBehavior = 'auto' // the page's own change meanwhile stays
+  await later()
+  expect(style.scrollBehavior).toBe('auto')
+  // A committed navigation, then a newer one cancelled before its commit: the page's value still comes back.
+  style.scrollBehavior = 'smooth'
+  const old = new AbortController()
+  const first = event('http://x/c', { signal: old.signal })
+  nav(first)
+  void first.handler!()
+  const cancelled = new AbortController()
+  nav(event('http://x/d', { signal: cancelled.signal }))
+  old.abort()
+  cancelled.abort()
+  await later()
+  expect(style.scrollBehavior).toBe('smooth')
+  style.scrollBehavior = ''
+})
+
+test('#1017 review: a client route installing the next page\'s <html> keeps scrolling instant, then puts back that page\'s own scroll-behavior', async () => {
+  vi.resetModules()
+  const { onNavigate: take } = await import('../../src/runtime/navigate.ts')
+  const { swapIn } = await import('../../src/runtime/router.ts')
+  const { style } = document.documentElement
+  const page = (own: string) => `<html${own ? ` style="scroll-behavior: ${own}"` : ''}><head><title>T</title></head><body></body></html>`
+  const go = async (url: string, own: string) => {
+    const e = event(url)
+    take(e, () => async (_url, gate) => { if (await gate()) await swapIn(page(own)) })
+    await e.handler!()
+    return e
+  }
+  style.scrollBehavior = 'smooth'
+  // The next page has none: its root attributes replace these, and scrolling stays instant until the navigation ends.
+  await go('http://x/one', '')
+  expect(style.scrollBehavior).toBe('auto')
+  await new Promise((r) => setTimeout(r, 350))
+  expect(style.scrollBehavior).toBe('') // that page's own, not the one before's smooth
+  // The next page's own auto comes back, not the outgoing page's smooth.
+  style.scrollBehavior = 'smooth'
+  await go('http://x/two', 'auto')
+  await new Promise((r) => setTimeout(r, 350))
+  expect(style.scrollBehavior).toBe('auto')
+  // And its smooth.
+  style.scrollBehavior = ''
+  await go('http://x/three', 'smooth')
+  expect(style.scrollBehavior).toBe('auto')
+  await new Promise((r) => setTimeout(r, 350))
+  expect(style.scrollBehavior).toBe('smooth')
+  document.documentElement.removeAttribute('style')
+})

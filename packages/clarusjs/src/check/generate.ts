@@ -2,7 +2,7 @@
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
 import { fragmentRoot } from '../compiler/parse.ts'
-import { ELEMENT_ATTRS, extendedAttrs } from '../compiler/element-attrs.ts'
+import { extendedAttrs, knownElement, propertyOf } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
 import { routeFromFile } from '../server/handler.ts'
@@ -118,6 +118,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit(`export type __cl_Style = ${text} | __cl_Style[] | { [property: string]: ${text} }\n`)
   emit(`type __cl_AttrOf<T extends string, P extends string> = P extends '...' ? { [name: string]: unknown } | null | undefined : P extends 'class' ? __cl_Class : P extends \`class.\${string}\` ? unknown : P extends 'style' ? __cl_Style : T extends keyof HTMLElementTagNameMap ? P extends keyof HTMLElementTagNameMap[T] ? (HTMLElementTagNameMap[T][P] extends boolean ? boolean | null | undefined : ${text}) : ${text} : ${text}\n`)
   emit('declare function __cl_attr<T extends string, P extends string>(value: __cl_AttrOf<T, P>): void\n')
+  // A binding the browser sets as a property (#831): the DOM's type for it; on a custom element, its declared one
+  // (an HTMLElementTagNameMap augmentation), else anything.
+  emit('declare function __cl_prop<T extends string, P extends string>(value: T extends keyof HTMLElementTagNameMap ? P extends keyof HTMLElementTagNameMap[T] ? HTMLElementTagNameMap[T][P] | null | undefined : unknown : unknown): void\n')
   // A name the DOM doesn't know is a custom event (a child island's CustomEvent, with its detail).
   // currentTarget is the element the handler is on (an unknown tag: HTMLElement). Helper types are exported only so a
   // file that doesn't use one isn't an unused declaration under noUnusedLocals.
@@ -208,7 +211,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // A <fragment> root renders no element, so nothing: each attribute or DOM event on its tag is reported.
   const fragment = fragmentRoot(parsed.nodes)
   // @extends tag: that element's attributes too, typed (a declared input of the same name wins).
-  const ext = parsed.extends && ELEMENT_ATTRS[parsed.extends.tag] ? extendedAttrs(parsed.extends.tag) : null
+  const ext = parsed.extends && knownElement(parsed.extends.tag) ? extendedAttrs(parsed.extends.tag) : null
   const own = ext ? ` & Omit<{ ${Object.entries(ext).map(([k, t]) => `${JSON.stringify(k)}?: ${t}`).join('; ')} }, keyof Inputs>` : ''
   emit(`export type Attrs = ${fragment ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `__cl_Passed${own}`}\n`)
   emit(`export type DomEvents = ${fragment ? 'never' : '__cl_Bubbling'}\n`)
@@ -612,6 +615,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
           } else if (a.kind === 'prop' && a.name === 'engine') {
             // [engine]="f": a form from clarusjs/forms.
             emit(`  ;((__cl_f: import('clarusjs/forms').Form<any>) => __cl_use(__cl_f))((`)
+            copy(a.expr, at(a.expr, attrValueStart(a)))
+            emit('));\n')
+          } else if (a.kind === 'prop' && propertyOf(node.tag, a.name)) {
+            emit(`  __cl_prop<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(propertyOf(node.tag, a.name)!.name)}>((`)
             copy(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           } else if (a.kind === 'prop') {

@@ -187,7 +187,7 @@ A non-2xx answer still throws with `status` and `data` (the server's error body)
 ```
 
 - **`run(input)` never rejects.** A failure lands in `error`, `onError` and `configure()`'s handler, so a click can't leave an unhandled error. **`runAsync(input)`** rejects, for `try`/`catch` or `await`ing one action after another.
-- **A second call while one runs joins it**: one request, the same answer, no double submit. With `concurrency: 'latest'`, it cancels the one in flight instead (a search as you type).
+- **A second call with the same input while one runs joins it**: one request, the same answer, no double submit. A call with another input (the next row's delete) runs alongside it. With `concurrency: 'latest'`, a call cancels the ones in flight instead (a search as you type).
 - **`abort()`, `timeout`, the callbacks and `meta`** work as they do for a resource. Created in an island, a call in flight is cancelled when the island goes away.
 - **Optimistic updates:** change what's shown first (`setData()` or a resource's `mutate()`), and put it back in `onError`.
 

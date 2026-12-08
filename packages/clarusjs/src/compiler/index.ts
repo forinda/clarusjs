@@ -4,7 +4,7 @@ import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
 import { isIsland, lower, SPREAD_REFUSED } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
-import { ELEMENT_ATTRS } from './element-attrs.ts'
+import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
 import { deprecatedFactory } from './factories.ts'
 import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
 
@@ -174,7 +174,7 @@ function checkExtends(parsed: ReturnType<typeof parse>, file: string, source: st
   const ext = parsed.extends
   if (!ext) return
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
-  if (!ELEMENT_ATTRS[ext.tag]) fail(`@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
+  if (!knownElement(ext.tag)) fail(`@extends ${ext.tag}: clarusjs knows the attributes of ${Object.keys(ELEMENT_ATTRS).join(', ')}`, ext.start)
   const top = rootNodes
   const nodes = top(parsed.nodes)
   const is = (list: TemplateNode[]) => list.length === 1 && list[0]!.type === 'element' && list[0]!.tag === ext.tag

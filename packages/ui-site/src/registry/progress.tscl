@@ -36,5 +36,34 @@
       background: var(--ui-accent);
       border-radius: 999px;
     }
+    /* Indeterminate (no value): a segment sliding along the track, drawn on the bar itself (the browser draws no
+       value), the track's own part made see-through. Under reduced motion, still stripes. */
+    :where(:scope:indeterminate) {
+      background-image: linear-gradient(var(--ui-accent), var(--ui-accent));
+      background-size: 40% 100%;
+      background-repeat: no-repeat;
+      animation: ui-progress-slide 1.2s ease-in-out infinite;
+    }
+    :where(:scope:indeterminate)::-webkit-progress-bar {
+      background: transparent;
+    }
+    :where(:scope:indeterminate)::-moz-progress-bar {
+      background: transparent;
+    }
+    @keyframes ui-progress-slide {
+      from {
+        background-position: -70% 0;
+      }
+      to {
+        background-position: 170% 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :where(:scope:indeterminate) {
+        background-image: repeating-linear-gradient(-45deg, var(--ui-accent) 0 6px, transparent 6px 12px);
+        background-size: auto;
+        animation: none;
+      }
+    }
   }
 </style>

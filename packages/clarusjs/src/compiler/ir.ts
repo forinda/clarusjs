@@ -1,6 +1,6 @@
 // Syntax tree → IR: static HTML chunks, holes (reactive or not), child components, events. Build-time checks live here.
 import { modifierError, splitEvent } from './events.ts'
-import { extendedAttrs } from './element-attrs.ts'
+import { extendedAttrs, propertyOf } from './element-attrs.ts'
 import { parseExpressionAt } from 'acorn'
 import { iconElement, type IconResolver } from './icon.ts'
 import { ClarusError } from './errors.ts'
@@ -25,9 +25,11 @@ export type IRNode =
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
   // still sets the property.
   // base: under Vite's base, a URL attribute's value gets it, or a spread's (or passed attributes') URL attributes.
-  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string }
+  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string; prop?: { name: string; custom?: true } }
   // [engine]="f": an element connected to a form from clarusjs/forms (marked data-cl-form="index").
   | { kind: 'connect'; expr: string; index: number }
+  // A value read once for the nodes inside (a <select [value]>'s, an <option>'s): `name` is a generated __cl_ name.
+  | { kind: 'let'; name: string; expr: string; nodes: IRNode[] }
   // [use]="behaviour" (#464): an element handed to a function in the browser (marked data-cl-u="index").
   | { kind: 'use'; expr: string; index: number }
   // @if / @else. block = -1 outside islands (plain server-side choice); inside an island, the block's marker index.
@@ -212,7 +214,17 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let attrElementCount = 0
   let formCount = 0
   let useCount = 0
-  let selectModel: string | undefined // inside a <select [(value)]>: its bound value, for its options' `selected`
+  const attributeOnly = new WeakSet<object>() // bindings the compiler adds that stay attributes in the browser
+  let selectModel: string | undefined // inside a <select [value]> or [(value)]: its bound value, for its options' `selected`
+  let letCount = 0
+  // A value read once, by a generated name, for the element being lowered (its nodes go in a `let`). Reactive when what
+  // it reads is: the name counts as a row name, so what uses it is reactive too.
+  const bindOnce = (lets: { name: string; expr: string }[], prefix: string, expr: string) => {
+    const name = `__cl_${prefix}${letCount++}`
+    lets.push({ name, expr })
+    if (stateful && (referencesNames(expr, scriptScope) || referencesNames(expr, loopNames))) loopNames = new Set([...loopNames, name])
+    return name
+  }
   // Under an [engine] element: the object its fields bind (one per form, so a path can't silently miss).
   let engineScope: { root: string | null } | null = null
   const sameRoot = (path: string, at: number) => {
@@ -498,6 +510,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const lower = node.tag.toLowerCase()
     if (lower !== node.tag && CASE_CHECKED.has(lower)) fail(`write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
     const outerSelect = selectModel // restored after this element: a <select>'s binding reaches its options only
+    const outerLoop = loopNames // bindOnce() may add to it: restored after this element
+    const lets: { name: string; expr: string }[] = [] // this element's values read once: its nodes go in them
+    const parentOut = out
     // [(value)] / [(checked)] on a form element: the property, and an event writing it back (copy-on-write).
     const tag = node.tag
     const attrs = node.attrs.flatMap((a): Exclude<Attr, { kind: 'model' }>[] => {
@@ -530,7 +545,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // A <select>: its value, or (multiple, static or bound) the selected values as an array. Its options render
       // `selected` on the server (see the option case below), so the page shows the choice before any JavaScript.
       if (a.name === 'value' && tag === 'select') {
-        selectModel = a.expr
         return [
           { kind: 'prop', name: a.name, expr: a.expr, start: a.start },
           { kind: 'event', name: 'change', expr: writeBack(a.expr, '($event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value)', a.name, a.start), start: a.start },
@@ -572,14 +586,38 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // A field's value and checked go last: a browser clamps a value to the min/max/step (and type) already set.
     const late = (x: { kind: string; name: string }) => x.kind !== 'event' && (x.name === 'value' || x.name === 'checked')
     attrs.sort((x, y) => Number(late(x)) - Number(late(y)))
-    // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value.
+    // An <option> of a bound <select>: `selected` when the bound value (or array, for multiple) has its value, or
+    // without one its text, as the browser reads it (entities decoded, ASCII white space trimmed and collapsed):
+    // written, or with {{ }} in it, rendered (each value as text renders it: null and undefined empty, else String()).
+    let children = node.children
     if (tag === 'option' && selectModel !== undefined) {
-      const own = node.attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop'))
-      if (own) {
-        const mine = own.kind === 'static' ? JSON.stringify(own.value === true ? '' : own.value) : `(${(own as { expr: string }).expr})`
-        attrs.push({ kind: 'prop', name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own.start })
+      // Each value is read once (#1017 review), for `selected` and for what the option renders: an interpolated
+      // value="…" joined as an attribute's parts are, a {{ }} in the text by itself.
+      const own = attrs.find((x) => x.name === 'value' && (x.kind === 'static' || x.kind === 'prop' || x.kind === 'interp'))
+      const kids = node.children
+      const parts = kids.map((c) => (c.type === 'text' ? decodeText(c.value) : undefined))
+      const plain = kids.every((c, i) => (c.type === 'text' && parts[i] !== undefined) || (c.type === 'expr' && !c.json))
+      let mine: string | undefined
+      if (own?.kind === 'static') mine = JSON.stringify(own.value === true ? '' : own.value)
+      else if (own?.kind === 'prop' || own?.kind === 'interp') {
+        const joined = own.kind === 'prop' ? own.expr : `[${own.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        for (const e of own.kind === 'prop' ? [own] : own.parts.filter((p) => typeof p !== 'string')) checkExpr(e.expr, file, source, e.start)
+        mine = bindOnce(lets, 'opt', joined)
+        attrs[attrs.indexOf(own)] = own.kind === 'prop' ? { ...own, expr: mine } : { ...own, parts: [{ expr: mine, start: own.start }] }
+      } else if (plain && kids.every((c) => c.type === 'text')) mine = JSON.stringify(optionText(parts.join('')))
+      else if (plain) {
+        const names = kids.map((c) => (c.type === 'expr' ? (checkExpr(c.expr, file, source, c.start), bindOnce(lets, 'opt', c.expr)) : undefined))
+        children = kids.map((c, i) => (c.type === 'expr' ? { ...c, expr: names[i]! } : c))
+        mine = `[${kids.map((c, i) => (c.type === 'text' ? JSON.stringify(parts[i]) : names[i])).join(', ')}].map((__cl_t) => (__cl_t == null ? '' : String(__cl_t))).join('').replace(/^[ \\t\\n\\f\\r]+|[ \\t\\n\\f\\r]+$/g, '').replace(/[ \\t\\n\\f\\r]+/g, ' ')`
+      }
+      // An attribute, not the property: the select's own value already picks the option in the browser.
+      if (mine !== undefined) {
+        const selected = { kind: 'prop' as const, name: 'selected', expr: `((__cl_s, __cl_v) => (Array.isArray(__cl_s) ? __cl_s.map(String).includes(String(__cl_v)) : String(__cl_s) === String(__cl_v)))(${selectModel}, ${mine})`, start: own?.start ?? node.start }
+        attributeOnly.add(selected)
+        attrs.push(selected)
       }
     }
+    if (lets.length) out = []
     // Spread (#405): one per element, never where it could set what loads; and the forms that look like a binding.
     for (const a of node.attrs) {
       if (a.name.startsWith('{')) fail(`${a.name} isn't a binding: spread with [...]="${a.name.replace(/^\{\.*|\}$/g, '')}"`, a.start)
@@ -592,6 +630,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const elementEvents = attrs.filter((a) => a.kind === 'event')
     const dynamic: Extract<IRNode, { kind: 'attr' }>[] = []
     let textareaValue: string | undefined
+    let selectValue: string | undefined
     let engine = false
     for (const a of attrs) {
       if (a.kind === 'static') emitStatic(a.value === true ? ` ${a.name}` : ` ${a.name}="${base ? baseUrl(base, a.name, a.value) : a.value}"`)
@@ -634,6 +673,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (/^on/i.test(a.name)) fail(`use (${a.name.slice(2).toLowerCase()}) for events, not an ${a.name} attribute`, a.start)
         // srcdoc is a whole HTML document: binding data into it is HTML injection, so it stays static.
         if (a.name.toLowerCase() === 'srcdoc') fail('srcdoc cannot be bound; write it as a static attribute', a.start)
+        // These would be junk attributes (innerhtml="…"), not the element's content (#831).
+        if (/^(inner|outer)html$|^(textcontent|innertext)$/i.test(a.name)) fail(`[${a.name}] would set an attribute, not the element's content: write the text as its content, {{ value }} (escaped), or for HTML built on the server, {{ h(…) }} from clarusjs/views`, a.start)
         const loads = loadingUrl(node.tag, a.name, node.attrs)
         // #800: a page of this site, its path written here and only values after it, each URL-encoded: they can't
         // change the origin or the scheme (src="/stores/{{ slug }}?preview={{ mode }}"). The path starts with a written
@@ -643,13 +684,19 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (loads && !framed) fail(`${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
         const exprs = a.kind === 'prop' ? [{ expr: a.expr, start: a.start }] : a.parts.filter((p) => typeof p !== 'string')
         for (const e of exprs) checkExpr(e.expr, file, source, e.start)
-        const reactive = stateful && exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames))
+        const prop = a.kind === 'prop' && !attributeOnly.has(a) ? propertyOf(node.tag, a.name) : undefined
+        if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start))
+        // In an island a property is set once at least, even from a value that never changes.
+        const reactive = stateful && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
         const written = a.kind === 'prop' ? { expr: a.expr } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${p.expr}) ?? '')` : p.expr })) }
         // Under a base, a URL attribute carries it (the emitters pass its value through baseUrl(): the base once, for a
         // root-relative URL); the value keeps the shape it has without one.
-        const content = node.tag === 'textarea' && a.name === 'value'
-        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}) }
-        if (content) textareaValue = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        // A textarea's value is its text; a select's is the option marked `selected` (#831): neither has a value attribute.
+        const content = (node.tag === 'textarea' || node.tag === 'select') && a.name === 'value'
+        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}), ...(prop ? { prop: { name: prop.name, ...(prop.custom ? { custom: true as const } : {}) } } : {}) }
+        const joined = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+        if (content && node.tag === 'textarea') textareaValue = joined
+        else if (content) selectValue = joined
         if (reactive) dynamic.push(node_)
         out.push(node_)
       }
@@ -681,14 +728,30 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (iconBody !== undefined) emitStatic(iconBody)
     const outer = engineScope
     if (engine) engineScope = { root: null }
-    if (tag !== 'select' || !node.attrs.some((x) => x.kind === 'model')) selectModel = tag === 'optgroup' || tag === 'option' ? selectModel : undefined
+    // A select's value is read once, where the select is (#1017 review): inside, a @for item may have its name.
+    const selectLets: { name: string; expr: string }[] = []
+    selectModel = tag === 'select' ? (selectValue === undefined ? undefined : bindOnce(selectLets, 'sel', selectValue)) : tag === 'optgroup' || tag === 'option' ? selectModel : undefined
+    const beforeContent = out
+    if (selectLets.length) out = []
     const keeps = KEEP_WHITESPACE.has(node.tag)
     if (keeps) keep++
-    node.children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))
+    children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))
     if (keeps) keep--
     engineScope = outer
     selectModel = outerSelect
+    loopNames = outerLoop
+    const wrap = (inner: IRNode[], over: { name: string; expr: string }[]) => over.reduceRight((nodes, l): IRNode[] => [{ kind: 'let', name: l.name, expr: l.expr, nodes }], inner)
+    if (selectLets.length) {
+      const inner = out
+      out = beforeContent
+      out.push(...wrap(inner, selectLets))
+    }
     if (!VOID.has(node.tag)) emitStatic(`</${node.tag}>`)
+    if (lets.length) {
+      const inner = out
+      out = parentOut
+      out.push(...wrap(inner, lets))
+    }
   }
 
   parsed.nodes.forEach((n) => visit(n))
@@ -821,4 +884,29 @@ function loadingUrl(tag: string, attr: string, attrs: Attr[]): string | undefine
   // <meta http-equiv> is a page directive (refresh sends the visitor elsewhere): its content is written as is.
   if (t === 'meta' && name === 'content' && attrs.some((x) => x.name.toLowerCase() === 'http-equiv')) return 'is a page directive (a refresh can send the visitor to another site)'
   return LOADS[t]?.[name]
+}
+
+// An option's text as the browser reads it: ASCII white space trimmed and collapsed (not &nbsp;).
+const optionText = (text: string) => text.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]+$/g, '').replace(/[ \t\n\f\r]+/g, ' ')
+const CP1252 = '€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ'
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }
+/**
+ * Written text with its character references decoded, or undefined when it has one this can't be sure of.
+ * ponytail: numeric references and the six common names only; another name (&copy;), or one without its `;`, gives
+ * no match. The full table (2,000+ names) would cost the package more than it is worth here.
+ */
+function decodeText(text: string): string | undefined {
+  let sure = true
+  const out = text.replace(/&(?:#(\d+)|#[xX]([\da-fA-F]+)|([a-zA-Z][a-zA-Z\d]*));?|&[#a-zA-Z]/g, (ref, dec?: string, hex?: string, name?: string) => {
+    const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : undefined
+    if (code !== undefined && ref.endsWith(';')) {
+      // As HTML decodes them: 0x80-0x9F through Windows-1252; 0, a surrogate or past U+10FFFF is U+FFFD.
+      if (code >= 0x80 && code <= 0x9f) return CP1252[code - 0x80]!
+      return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code)
+    }
+    if (name && ref.endsWith(';') && name in NAMED) return NAMED[name]!
+    sure = false
+    return ref
+  })
+  return sure ? out : undefined
 }

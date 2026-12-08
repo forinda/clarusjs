@@ -83,6 +83,8 @@ The browser handles scrolling for every page change, as it does for full page lo
 - **A new page** (a link, `navigate()`) starts at the top; a link with a `#hash` scrolls to its target.
 - **`setSearch()` stays where the visitor is**: a filter or a search shouldn't jump to the top. `{ scroll: true }` goes to the top instead.
 
+These are jumps, as on a full page load, even when the site sets `scroll-behavior: smooth` (Tailwind's `scroll-smooth`): the page change doesn't animate a scroll across the new page. Links within the page (`#section`) keep the smooth scroll.
+
 To stay put on any other change, pass `scroll: false`:
 
 ```ts
