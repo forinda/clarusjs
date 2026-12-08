@@ -48,7 +48,7 @@ test('a block with {{ }} holes, or without a lang, is left as written; holes are
 })
 
 test('the Vite plugin: .tscl files only, before clarusjs, unchanged files untouched', () => {
-  const plugin = highlightTemplates() as { enforce?: string; transform: { filter: { id: RegExp }; handler(code: string, id: string): unknown } }
+  const plugin = highlightTemplates() as unknown as { enforce?: string; transform: { filter: { id: RegExp }; handler(code: string, id: string): unknown } }
   expect(plugin.enforce).toBe('pre')
   expect(plugin.transform.filter.id.test('/src/pages/index.tscl')).toBe(true)
   expect(plugin.transform.filter.id.test('/src/a.ts')).toBe(false)
