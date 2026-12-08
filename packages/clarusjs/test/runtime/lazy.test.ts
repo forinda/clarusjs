@@ -200,3 +200,85 @@ test('PR #647 review: a restored field reaches state before a replayed submit ru
   await flush(); await flush()
   expect(document.querySelector('.out')!.textContent).toBe('restored')
 })
+
+// #923: a chunk deleted by a deploy, or first needed offline: the held click or submit was dropped.
+test('a chunk that fails to load: what was held back happens as it would without the island (the click is not lost)', async () => {
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, async () => { throw new TypeError('Failed to fetch dynamically imported module') })
+  const formEl = document.querySelector('form')!
+  const natively = vi.fn((e: Event) => e.preventDefault()) // a listener after the loader's: sees the native submit
+  const first = new Event('submit', { bubbles: true, cancelable: true })
+  formEl.dispatchEvent(first)
+  expect(first.defaultPrevented).toBe(true) // held while the chunk loads
+  document.addEventListener('submit', natively)
+  await flush(); await flush()
+  expect(natively).toHaveBeenCalledTimes(1) // submitted again, now not held: the browser posts the form
+  document.removeEventListener('submit', natively)
+  error.mockRestore()
+})
+
+test('an island whose attach throws: what was held back happens as it would without the island', async () => {
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await attachAll(document, async () => ({ attach() { throw new Error('broken') } }))
+  const formEl = document.querySelector('form')!
+  const first = new Event('submit', { bubbles: true, cancelable: true })
+  formEl.dispatchEvent(first)
+  expect(first.defaultPrevented).toBe(true)
+  const natively = vi.fn((e: Event) => e.preventDefault())
+  document.addEventListener('submit', natively)
+  await flush(); await flush()
+  expect(document.querySelector('cl-island')!.hasAttribute('data-cl-error')).toBe(true)
+  expect(natively).toHaveBeenCalledTimes(1)
+  document.removeEventListener('submit', natively)
+  error.mockRestore()
+})
+
+test('an attach that throws after wiring a handler: the wiring is undone, so the replay is native, not that handler', async () => {
+  const { onDispose } = await import('../../src/runtime/signals.ts')
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let handled = 0
+  await attachAll(document, async () => ({
+    attach(el: Element) {
+      const f = el.querySelector('form')!
+      const h = (e: Event) => { handled++; e.preventDefault() }
+      f.addEventListener('submit', h)
+      onDispose(() => f.removeEventListener('submit', h))
+      throw new Error('broken after wiring')
+    },
+  }))
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  const natively = vi.fn((e: Event) => { expect(e.defaultPrevented).toBe(false); e.preventDefault() })
+  document.addEventListener('submit', natively)
+  await flush(); await flush()
+  expect(handled).toBe(0)
+  expect(natively).toHaveBeenCalledTimes(1)
+  document.removeEventListener('submit', natively)
+  error.mockRestore()
+})
+
+test('an attach whose deferred wiring (a [use] behaviour) throws: the wiring is undone too, so the replay is native', async () => {
+  const { afterWiring, onDispose } = await import('../../src/runtime/signals.ts')
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let handled = 0
+  await attachAll(document, async () => ({
+    attach(el: Element) {
+      const f = el.querySelector('form')!
+      const h = (e: Event) => { handled++; e.preventDefault() }
+      f.addEventListener('submit', h)
+      onDispose(() => f.removeEventListener('submit', h))
+      afterWiring(() => { throw new Error('behaviour broke') })
+    },
+  }))
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  const natively = vi.fn((e: Event) => { expect(e.defaultPrevented).toBe(false); e.preventDefault() })
+  document.addEventListener('submit', natively)
+  await flush(); await flush()
+  expect(handled).toBe(0)
+  expect(natively).toHaveBeenCalledTimes(1)
+  document.removeEventListener('submit', natively)
+  error.mockRestore()
+})

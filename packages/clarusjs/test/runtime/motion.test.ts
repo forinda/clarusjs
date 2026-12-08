@@ -8,30 +8,34 @@ import { blocks, marked } from '../../src/runtime/dom.ts'
 import { importCode } from '../helpers.ts'
 
 let frames: (() => void)[] = []
-let running: Map<Element, { finished: Promise<void>; finish(): void }[]>
+let running: Map<Element, { finished: Promise<void>; finish(): void; effect: { target: Element; getComputedTiming(): { endTime: number } } }[]>
+// Calls to the page's getAnimations() and to an element's (#912: one per element is quadratic in Chromium).
+let calls: { document: number; element: number }
 beforeEach(() => {
   frames = []
   running = new Map()
+  calls = { document: 0, element: 0 }
   vi.stubGlobal('requestAnimationFrame', (fn: () => void) => frames.push(fn))
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  ;(Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations = function (this: Element) { return running.get(this) ?? [] }
+  ;(Element.prototype as unknown as { getAnimations: () => unknown[] }).getAnimations = function (this: Element) { calls.element++; return running.get(this) ?? [] }
+  ;(document as unknown as { getAnimations: () => unknown[] }).getAnimations = () => { calls.document++; return [...running.values()].flat().filter((a) => a.effect.target.isConnected) }
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
-/** Run the frames queued so far (and the ones they queue), `n` rounds. */
+/** Run the frames queued so far (and the ones they queue), `n` rounds. As browsers do, microtasks run after each
+ * callback (#912 review: a batch that only holds when callbacks run back to back isn't one). */
 async function frame(n = 2) {
   for (let r = 0; r < n; r++) {
     const now = frames
     frames = []
-    for (const f of now) f()
-    await Promise.resolve()
+    for (const f of now) { f(); for (let i = 0; i < 20; i++) await Promise.resolve() }
   }
   await new Promise((done) => setTimeout(done, 0))
 }
-/** An animation on `el` the test finishes. */
-function animate(el: Element) {
+/** An animation on `el` the test finishes (an infinite one never does). */
+function animate(el: Element, endTime = 1000) {
   let finish!: () => void
-  const a = { finished: new Promise<void>((done) => (finish = done)), finish: () => finish() }
+  const a = { finished: new Promise<void>((done) => (finish = done)), finish: () => finish(), effect: { target: el, getComputedTiming: () => ({ endTime }) } }
   running.set(el, [...(running.get(el) ?? []), a])
   return a
 }
@@ -110,11 +114,12 @@ test('A, B, then A again while the first A is still leaving: the island finds th
   animate(first)
   toggle(island) // A leaves, B enters
   await settle()
-  toggle(island) // B leaves, a new A enters while the first one is still there
+  toggle(island) // B leaves, a new A enters: the first one, still leaving, goes at once (#909: no stacked copies)
   await settle()
   const copies = [...island.querySelectorAll('p.a')]
-  expect(copies).toHaveLength(2)
-  const fresh = copies.find((p) => p !== first)!
+  expect(copies).toHaveLength(1)
+  expect(first.isConnected).toBe(false)
+  const fresh = copies[0]!
   expect(blocks(island)).toHaveLength(1)
   expect(marked(island, `[data-cl-e="${index}"]`)).toBe(fresh)
   // Wired once: a click on the new A counts once.
@@ -188,6 +193,20 @@ test('duration waits that long instead of the animations, and not at all under r
   const bare = await mount(fade('{ css: false }'))
   toggle(bare)
   expect([...bare.querySelector('p.panel')!.classList]).toEqual(['panel'])
+})
+
+test('#909: an infinite animation inside the branch (a spinner) does not hold its enter or leave', async () => {
+  const island = await mount(component(`@transition ('fade') { @if (open) { <p class="panel">A <span class="spin"></span></p> } }`))
+  const p = island.querySelector('p.panel')!
+  animate(p.querySelector('.spin')!, Infinity)
+  const own = animate(p)
+  toggle(island)
+  await frame()
+  await settle()
+  expect(p.isConnected).toBe(true) // its own fade still runs
+  own.finish()
+  await settle()
+  expect(p.isConnected).toBe(false)
 })
 
 test("a stateful child at the branch's top: its element children animate (a <cl-island> is display: contents)", async () => {
@@ -469,5 +488,36 @@ test('a finished transition leaves no timer behind, and the loader is asked once
     expect(asked.length - before).toBe(2) // B's insert, then one clean-up for both leaving elements
   } finally {
     delete (globalThis as Record<string, unknown>).__clAttach
+  }
+})
+
+test('#912: a list update reads the running animations once for all its rows, not once per row', async () => {
+  const restore = stubLayout()
+  try {
+    const island = await mount(`<script>
+  let xs = state(Array.from({ length: 20 }, (_, i) => i))
+</script>
+<div>
+  <button type="button" class="rev" (click)="xs = [...xs].reverse()">Reverse</button>
+  <button type="button" class="clear" (click)="xs = []">Clear</button>
+  <ul>@transition ('list') { @for (x of xs; track x) { <li>{{ x }}</li> } }</ul>
+</div>`)
+    const rows = [...island.querySelectorAll('li')]
+    animate(rows[0]!) // row 0 still animates after the frame
+    press(island, 'rev')
+    await frame()
+    await settle()
+    expect(calls).toEqual({ document: 1, element: 0 })
+    expect(rows.some((li) => li.classList.contains('list-move'))).toBe(true) // row 0's animation still runs
+    running.get(rows[0]!)![0]!.finish()
+    await settle()
+    expect(rows.some((li) => li.classList.contains('list-move'))).toBe(false)
+    press(island, 'clear')
+    await frame()
+    await settle()
+    expect(calls).toEqual({ document: 2, element: 0 })
+    expect(island.querySelectorAll('li')).toHaveLength(0)
+  } finally {
+    restore()
   }
 })

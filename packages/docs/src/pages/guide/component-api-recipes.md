@@ -109,7 +109,7 @@ A counter without `lang="ts"`: its inputs are `@input` lines, documented the sam
 <apiCounterJs [start]="10" [step]="5" />
 
 - **When to stay in JavaScript:** a component with little logic, or a project that doesn't type-check. Everything above works with directives and JSDoc; `lang="ts"` adds annotations, interfaces and generics in the script.
-- **Variants:** `@typedef` (with `@property`) defines a shape in the script, and `/** @import { Todo } from '../recipe-types.ts' */` brings in a type, as in the [type checking](/guide/type-checking#jsdoc) guide.
+- **Variants:** `@typedef` (with `@property`) defines a shape in the script, and `/** @import { Todo } from '../recipe-types.ts' */` brings in a type, as in the [type checking](/guide/type-checking#scripts-without-lang-are-javascript) guide.
 
 ## Converting from directives
 

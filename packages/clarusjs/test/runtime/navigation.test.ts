@@ -276,3 +276,54 @@ test('navigationState: what navigate(url, { state }) stored, for this entry', as
   const { navigationState } = await import('../../src/runtime/navigation.ts')
   expect(navigationState()).toEqual({ from: 'search' })
 })
+
+// #903: the update ended at `swapped`, after the new page's islands loaded: a slow chunk froze the old page (4 s, then
+// the browser aborts the transition) and clicks meanwhile were lost.
+test('viewTransitions(): the transition animates once the new page is in, without waiting for its islands', async () => {
+  let finished: Promise<unknown> | undefined
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<unknown>) => {
+    finished = Promise.resolve().then(update)
+    return { finished, ready: Promise.resolve() }
+  }
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => Promise<void> }
+  let release!: () => void
+  const islands = new Promise<void>((r) => (release = r)) // an island chunk that hasn't loaded yet
+  g.__clAttach = () => islands
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  const t = { phase: 'loading' }
+  await step()('swapping', t)
+  let ended = false
+  void finished!.then(() => (ended = true))
+  // The navigator swaps, then attaches the new page's islands.
+  const attached = g.__clAttach(document.body, 1)
+  await new Promise((r) => setTimeout(r))
+  expect(ended).toBe(true)
+  release()
+  await attached
+  delete g.__clAttach
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})
+
+test('#903 review: an attach that isn\'t the navigation\'s (a list row, a leaving island) doesn\'t end the transition', async () => {
+  let finished: Promise<unknown> | undefined
+  ;(document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<unknown>) => {
+    finished = Promise.resolve().then(update)
+    return { finished, ready: Promise.resolve() }
+  }
+  const g = globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => unknown }
+  g.__clAttach = () => {}
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  await step()('swapping', { phase: 'loading' })
+  let ended = false
+  void finished!.then(() => (ended = true))
+  g.__clAttach(document.body) // the old page's own attach, before the swap
+  await new Promise((r) => setTimeout(r))
+  expect(ended).toBe(false)
+  g.__clAttach(document.body, 1) // the navigator's, right after the swap
+  await new Promise((r) => setTimeout(r))
+  expect(ended).toBe(true)
+  delete g.__clAttach
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})

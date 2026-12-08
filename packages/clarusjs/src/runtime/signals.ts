@@ -39,19 +39,23 @@ export function scope(fn: () => void): () => void {
   // The outermost scope is a wiring pass: what waits for it runs at its end.
   const outer = !after
   if (outer) after = []
-  let wired = false
+  const dispose = () => { for (const c of cleanups.splice(0).reverse()) c() }
   try {
     fn()
-    wired = true
-  } finally {
     currentScope = prev
     if (outer) {
       const waiting = after!
       after = null
-      if (wired) for (const run of waiting) run()
+      for (const run of waiting) run()
     }
+  } catch (err) {
+    // Half wired, or what waited for the wiring threw: undone (a failed island attach leaves no handler behind)
+    dispose()
+    throw err
+  } finally {
+    currentScope = prev
+    if (outer) after = null
   }
-  const dispose = () => { for (const c of cleanups.splice(0).reverse()) c() }
   onDispose(dispose)
   return dispose
 }

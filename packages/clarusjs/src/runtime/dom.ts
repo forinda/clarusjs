@@ -170,12 +170,13 @@ export function blocks(ctx: Ctx): Block[] {
 }
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
-export function insertHtml(html: string, end: Node): { first: Node | null; last: Node | null } {
+export function insertHtml(html: string, end: Node, row?: 1): { first: Node | null; last: Node | null } {
   const t = document.createElement('template')
   t.innerHTML = html
   const first = t.content.firstChild
   const last = t.content.lastChild
   end.parentNode!.insertBefore(t.content, end)
+  if (row) return { first, last } // a @for row: its [s and ]s balance, and forBlock attaches islands (#908)
   reshaped()
   // Child islands in the new HTML attach like the ones on the page (the loader registers this hook).
   const attachIslands = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
@@ -366,7 +367,9 @@ export function forBlock(
       }
 
       // With @transition, the update runs inside t.frame (clarusjs/motion measures rows before and after it).
-      const update = () => {
+      // keepSlots: a new row's owner() reuses the counts before it (#908).
+      let islands = false
+      const update = () => keepSlots(() => {
         const added: Row[] = []
         const old = new Map(rows.map((r) => [r.key, r]))
         const next = items.map((item, i) => {
@@ -377,12 +380,15 @@ export function forBlock(
             kept.index.set(i)
             return kept
           }
-          const { first: start, last: end } = insertHtml(`<!--[r-->${row.html(item, i, items)}<!--]-->`, f.end)
+          const html = row.html(item, i, items)
+          islands ||= html.includes('<cl-island')
+          const { first: start, last: end } = insertHtml(`<!--[r-->${html}<!--]-->`, f.end, 1)
           const r = wireRow({ start: start as Comment, end: end as Comment }, keys[i], item, i)
           added.push(r)
           return r
         })
         for (const r of old.values()) {
+          islands = true // the loader's pass releases islands that left with it
           r.dispose()
           // With @transition, a removed row leaves first (clarusjs/motion), else it goes now.
           if (t) t.out(rangeNodes(r.start, r.end))
@@ -400,9 +406,10 @@ export function forBlock(
         }
         rows = next
         if (t) for (const r of added) t.in(rangeNodes(r.start, r.end))
-      }
+      })
       if (t) t.frame(f.start, f.end, update)
       else update()
+      if (islands) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(f.end.parentNode!)
 
       if (items.length && emptyRange) {
         emptyRange.dispose()
@@ -529,6 +536,10 @@ export function marked(ctx: Ctx, selector: string): Element | undefined {
 // reload an iframe or an image.
 function put(el: Element, name: string, v: string | true | null): void {
   if (v === null) el.removeAttribute(name)
+  // Through CSSOM, which a Content-Security-Policy doesn't govern, and always (at attach too): under a strict style-src
+  // the server's style="" and setAttribute's are not applied (#898).
+  // A form's style may be a control named so: the prototype's, then (an SVG element's is its own).
+  else if (name === 'style') ((el as HTMLElement).localName === 'form' ? Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')!.get!.call(el) : (el as HTMLElement).style).cssText = v === true ? '' : v
   // The prototype's: a form's own getAttribute may be a control named so
   else if (Element.prototype.getAttribute.call(el, name) !== (v === true ? '' : v)) el.setAttribute(name, v === true ? '' : v)
 }

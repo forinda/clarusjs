@@ -3,11 +3,14 @@ import type { ComponentIR } from './ir.ts'
 import { templateRanges } from './script.ts'
 import { walk } from './html-expr.ts'
 
-/** `const { start = 0, name } = props`, or '' when the component has no inputs. */
+/**
+ * `const { start = 0, name } = props`, or '' when the component has no inputs. `let` when one is a model: the script
+ * assigns it (#901: a function doing so wouldn't bundle, and would throw on the server).
+ */
 export function inputsLine(ir: ComponentIR): string {
   if (!ir.inputs.length) return ''
   const parts = ir.inputs.map((i) => (i.default !== undefined ? `${i.name} = ${i.default}` : i.name))
-  return `  const { ${parts.join(', ')} } = __cl_props\n`
+  return `  ${ir.inputs.some((i) => i.model) ? 'let' : 'const'} { ${parts.join(', ')} } = __cl_props\n`
 }
 
 /** Dedent a script block and indent it by two spaces, one statement line per line. */

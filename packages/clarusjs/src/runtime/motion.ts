@@ -47,8 +47,40 @@ const capped = async (wait: Promise<unknown>, ms: number): Promise<void> => {
   let timer: ReturnType<typeof setTimeout> | undefined
   try { await Promise.race([wait, new Promise<void>((done) => (timer = setTimeout(done, ms)))]) } finally { clearTimeout(timer) }
 }
-// Vue's timing: the -from class is in place for one painted frame before -to replaces it.
-const nextFrame = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+// Vue's timing: the -from class is in place for one painted frame before -to replaces it. One wait for everything that
+// asks in the same turn (a list update's rows): browsers run microtasks after each frame callback, so waits of their
+// own would each read the animations alone (#912 review).
+let frame: Promise<void> | null = null
+const nextFrame = () => frame ??= (queueMicrotask(() => (frame = null)), new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(done as () => void))))
+
+// The animations running in each waiting element and its subtree, read with one document.getAnimations() for all the
+// elements waiting in a microtask (#912): an element's getAnimations() costs O(running animations) in Chromium, so one
+// per row made a list update quadratic.
+let queue: [Element, (found: Animation[]) => void][] | null = null
+const animations = (el: Element) => new Promise<Animation[]>((done) => {
+  if (!queue) {
+    queue = []
+    queueMicrotask(() => {
+      const q = queue!
+      queue = null
+      const found = new Map(q.map(([e]) => [e, [] as Animation[]]))
+      for (const a of document.getAnimations()) {
+        // An infinite one (a spinner inside the branch) never ends: waiting for it would hold the branch 5 s (#909).
+        if (a.effect?.getComputedTiming().endTime === Infinity) continue
+        for (let t = (a.effect as KeyframeEffect | null)?.target ?? null; t; t = t.parentElement) found.get(t)?.push(a)
+      }
+      for (const [e, f] of q) f(found.get(e)!)
+    })
+  }
+  queue.push([el, done])
+})
+const settled = async (el: Element) => Promise.allSettled((await animations(el)).map((a) => a.finished))
+// One forced reflow for all the leaves started in a microtask, not one each (#912).
+let reflowing = false
+const reflow = () => { if (!reflowing) { reflowing = true; queueMicrotask(() => { reflowing = false; void document.body.offsetHeight }) } }
+
+/** The loader's pass over `parent`: islands that left it are disposed. */
+const reattach = (parent: ParentNode | null | undefined) => { if (parent) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(parent) }
 
 /** The elements a branch's top-level nodes animate: a <cl-island> (display: contents) stands for its element children. */
 function targets(nodes: Node[]): Element[] {
@@ -75,7 +107,7 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions): { done:
   hook(dir === 'enter' ? 'BeforeEnter' : 'BeforeLeave')?.(el, () => {})
   if (css) el.classList.add(cls('from'), cls('active'))
   // A reflow, so the leave starts from the element's current style (Vue forces one too).
-  if (dir === 'leave') void (el as HTMLElement).offsetHeight
+  if (dir === 'leave') reflow()
   const done = (async () => {
     await nextFrame()
     if (cancelled) return
@@ -88,7 +120,7 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions): { done:
       on?.(el, () => {})
       // An explicit duration replaces the animations; under reduced motion there is nothing the user wants to wait for.
       wait = ms !== undefined ? (reduced() ? Promise.resolve() : sleep(ms))
-        : css ? Promise.allSettled((el.getAnimations?.({ subtree: true }) ?? []).map((a) => a.finished)) : Promise.resolve()
+        : css ? settled(el) : Promise.resolve()
     }
     // The safety net: an animation that never ends (infinite, or never started) can't hold the element.
     await capped(wait, Math.max(5000, 2 * (ms ?? 0)))
@@ -152,6 +184,9 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
   let first = true
   let holding = false // out-in: an insert waits for the leave to end
   const entering = new Map<Element, () => void>()
+  // Each branch's copy still leaving: gone at once when that branch comes back, as Vue does (#909: fast toggling
+  // stacked up to 21 copies).
+  const gone: Node[][] = []
   onDispose(() => { alive = false; dispose?.() })
 
   const enter = (nodes: Node[]) => Promise.all(targets(nodes).map(async (el) => {
@@ -162,8 +197,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
     } catch (err) { failed(err) } finally { entering.delete(el) }
   }))
   const leave = (nodes: Node[]): Promise<unknown> => {
-    // Text goes at once; elements leave, then go.
-    for (const n of nodes) if (n.nodeType !== 1) n.parentNode?.removeChild(n)
+    // Elements leave, then go (the effect took the text out already).
     const elements = nodes.filter((n) => n.nodeType === 1) as Element[]
     const parent = elements[0]?.parentNode
     return Promise.all(elements.map(async (top) => {
@@ -174,12 +208,13 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
       top.remove()
     })).then(() => {
       // Child islands that left are disposed by the loader's next pass over the page: one pass for them all.
-      const attach = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
-      if (attach && parent) attach(parent)
+      reattach(parent)
+      nodes.length = 0 // gone: the branch's entry in `gone` keeps nothing alive (#909 review)
     })
   }
   const insert = (k: number, animate = true): Promise<unknown> => {
     if (!alive || k < 0) return Promise.resolve()
+    for (const n of gone[k] ?? []) n.parentNode?.removeChild(n)
     const { first: from, last } = insertHtml(branches[k]!.html(), b.end)
     live = from && last ? between(from.previousSibling ?? b.start, last.nextSibling ?? b.end) : []
     dispose = scope(() => branches[k]!.wire())
@@ -208,6 +243,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
         return
       }
       if (k === current) return
+      gone[current] = live
       current = k
       // The old branch: unwired and neutralised now (two live copies would share marker numbers), animated out.
       dispose?.()
@@ -269,8 +305,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
           try { await Promise.all(els.map((el) => run(el, 'leave', name, o).done)) } catch (err) { failed(err) }
           const parent = top.parentNode
           top.remove()
-          const attach = (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach
-          if (attach && parent) attach(parent)
+          reattach(parent)
         })()
       }
       reshaped()
@@ -281,28 +316,24 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
       const before = new Map<Element, DOMRect>()
       for (const n of between(start, end)) if (n.nodeType === 1 && !(n as Element).hasAttribute('inert')) for (const el of targets([n])) before.set(el, el.getBoundingClientRect())
       update()
-      const moved: HTMLElement[] = []
+      // All the reads, then all the writes: a read after a write forces a layout (#912).
+      const moved: [HTMLElement, number, number][] = []
       for (const [el, was] of before) {
         if (!el.isConnected || el.closest('[inert]')) continue
         const now = el.getBoundingClientRect()
-        const dx = was.left - now.left
-        const dy = was.top - now.top
-        if (!dx && !dy) continue
-        const s = (el as HTMLElement).style
-        s.transform = `translate(${dx}px, ${dy}px)`
-        s.transitionDuration = '0s'
-        moved.push(el as HTMLElement)
+        if (was.left !== now.left || was.top !== now.top) moved.push([el as HTMLElement, was.left - now.left, was.top - now.top])
       }
       if (!moved.length) return
+      for (const [el, dx, dy] of moved) { el.style.transform = `translate(${dx}px, ${dy}px)`; el.style.transitionDuration = '0s' }
       void document.body.offsetHeight // the inverse transforms take effect before the move starts
       const cls = `${name}-move`
-      for (const el of moved) {
+      for (const [el] of moved) {
         el.classList.add(cls)
         el.style.transform = ''
         el.style.transitionDuration = ''
         void (async () => {
           await nextFrame()
-          await capped(Promise.allSettled((el.getAnimations?.() ?? []).map((a) => a.finished)), 5000)
+          await capped(settled(el), 5000)
           el.classList.remove(cls)
         })()
       }

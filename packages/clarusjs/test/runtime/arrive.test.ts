@@ -196,3 +196,11 @@ test('#802 review: a field that survived the swap keeps the caret where the visi
   expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
   vi.unstubAllGlobals()
 })
+
+test('#905: focus moves without scrolling: the browser restores the scroll position (Back, Forward) or goes to the top', () => {
+  document.body.innerHTML = '<main><h1>New page</h1></main>'
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  navigated(document.body)
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  focus.mockRestore()
+})
