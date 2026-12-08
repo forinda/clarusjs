@@ -17,7 +17,7 @@ description: "Change the theme: regions at every width, slots, replacing a part 
 | 1024 to 1279px | beside the content | a box above the content | in the ⋯ menu |
 | below 1024px | a drawer from ☰ | a box above the content | at the bottom of the drawer |
 
-The drawer and the ⋯ menu are native popovers: they open and close without JavaScript, and Escape or a click outside closes them. The header stays at the top while reading. Below 700px the section links move into the drawer too.
+The drawer and the ⋯ menu are native popovers: they open and close without JavaScript, and Escape or a click outside closes them. While the drawer is open the page behind it is inert, so Tab and screen readers stay in it (a small script; without it the drawer still works), and closing it puts focus back on ☰. The header stays at the top while reading. Below 700px the section links move into the drawer too.
 
 ## Slots
 

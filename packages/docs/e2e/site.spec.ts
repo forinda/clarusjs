@@ -2102,6 +2102,34 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   await expect(page).toHaveURL(/\/learn\//)
 })
 
+test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it, Escape returns to ☰', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/islands')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  const drawer = page.locator('#sidebar')
+  const inert = (selector: string) => page.locator(selector).first().evaluate((el) => !!el.closest('[inert]'))
+  await menu.click()
+  await expect(drawer).toBeVisible()
+  // Everything but the drawer is out of reach, for the keyboard and for assistive tech.
+  for (const selector of ['main', '.site-header', '.skip-link', 'footer']) expect(await inert(selector), selector).toBe(true)
+  expect(await inert('#sidebar a')).toBe(false)
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('#sidebar'))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(drawer).toBeHidden()
+  await expect(menu).toBeFocused()
+  expect(await inert('main')).toBe(false)
+  expect(await page.locator('[inert]').count()).toBe(0)
+  // Following a link from the drawer: the new page is not inert either.
+  await menu.click()
+  await drawer.locator('a[href="/guide/components"]').click()
+  await expect(page.locator('h1')).toContainText('Components')
+  expect(await page.locator('[inert]').count()).toBe(0)
+})
+
 test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its steps following the bar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   // Lessons 1 and 2 done: 3 is the one to do, 4 is next, 5 and 6 are locked.
