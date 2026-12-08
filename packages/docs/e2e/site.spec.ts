@@ -3689,27 +3689,28 @@ test('context in rows and branches (#864): items an island adds inside a menu is
 
 test('cancellation (#868): a visitor who leaves during a page\'s guard stops its load() on the server', async ({ page }) => {
   await page.goto('/reference/server')
+  // Run ids of this attempt's own: a retry (or --repeat-each) on the same server starts from no steps.
+  const id = (name: string) => `${name}-${test.info().retry}-${test.info().repeatEachIndex}-${Date.now()}`
+  const [stay, again, leave] = [id('stay'), id('again'), id('leave')]
   const steps = async (run: string) => (await (await page.request.get(`/api/demo-report-run?run=${run}`)).json()) as string[]
   // Stays: the guard, then load().
-  expect((await page.request.get('/demos/slow-report?run=stay')).ok()).toBe(true)
-  expect(await steps('stay')).toEqual(['guard', 'load'])
+  expect((await page.request.get(`/demos/slow-report?run=${stay}`)).ok()).toBe(true)
+  expect(await steps(stay)).toEqual(['guard', 'load'])
   // A long run id is cut the same way when recorded, linked and looked up; a run reused keeps only its last steps.
-  const long = 'x'.repeat(50)
+  const long = id('long').padEnd(50, 'x') // past the 40-character cut
   await page.goto(`/demos/slow-report?run=${long}`)
   await page.getByRole('link', { name: '/api/demo-report-run' }).click()
   await expect(page.locator('body')).toContainText('["guard","load"]')
-  for (let i = 0; i < 6; i++) await page.request.get('/demos/slow-report?run=again')
-  expect((await steps('again')).length).toBe(10)
+  for (let i = 0; i < 6; i++) await page.request.get(`/demos/slow-report?run=${again}`)
+  expect((await steps(again)).length).toBe(10)
   await page.goto('/reference/server')
-  // Leaves while the guard runs (opens the page, then stops loading it): the browser drops the connection, and the
-  // server never starts load().
-  await page.evaluate(() => {
-    location.href = '/demos/slow-report?run=leave'
-    setTimeout(() => window.stop(), 300)
-  })
-  await expect.poll(() => steps('leave'), { timeout: 5000 }).toEqual(['guard'])
+  // Leaves while the guard runs (opens the page, then stops loading it once the guard has started, within its second):
+  // the browser drops the connection, and the server never starts load().
+  await page.evaluate((run) => { location.href = `/demos/slow-report?run=${run}` }, leave)
+  await expect.poll(() => steps(leave), { timeout: 5000, intervals: [50] }).toEqual(['guard'])
+  await page.evaluate(() => window.stop())
   await page.waitForTimeout(1500) // past the guard's second: load() would have run by now
-  expect(await steps('leave')).toEqual(['guard'])
+  expect(await steps(leave)).toEqual(['guard'])
 })
 
 test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the sidebar', async ({ page }) => {

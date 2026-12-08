@@ -528,21 +528,42 @@ function browserTest(node: unknown, parent?: N, key?: string): boolean {
 function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } {
   const written = new Set<string>()
   const guarded = new Set<string>()
-  const visit = (node: unknown, into: Set<string>): void => {
+  // The part of a statement that runs whatever its test says: the test itself, a for's initializer, an assignment's value.
+  const head: Record<string, string[]> = { IfStatement: ['test'], ConditionalExpression: ['test'], WhileStatement: ['test'], DoWhileStatement: ['test'], ForStatement: ['init', 'test'], SwitchStatement: ['discriminant'], LogicalExpression: ['left'], AssignmentExpression: ['right'] }
+  // Names a block declares for itself (let, const, class, a for's let, a catch's parameter) shadow the top level's.
+  const own = (n: N): string[] => {
+    const names = new Set<string>()
+    const decl = (d: N | null | undefined) => {
+      if (d?.type === 'VariableDeclaration' && d.kind !== 'var') for (const x of d.declarations as N[]) patternNames(x.id, names)
+      else if (d?.type === 'ClassDeclaration' && d.id) names.add(d.id.name)
+    }
+    if (n.type === 'BlockStatement' || n.type === 'StaticBlock') (n.body as N[]).forEach(decl)
+    else if (n.type === 'SwitchStatement') (n.cases as N[]).forEach((c) => (c.consequent as N[]).forEach(decl))
+    else if (/^For(In|Of)?Statement$/.test(n.type)) decl(n.init ?? n.left)
+    else if (n.type === 'CatchClause' && n.param) patternNames(n.param, names)
+    return [...names]
+  }
+  const visit = (node: unknown, into: Set<string>, hidden: Set<string>): void => {
     if (!node || typeof node !== 'object') return
-    if (Array.isArray(node)) return node.forEach((x) => visit(x, into))
+    if (Array.isArray(node)) return node.forEach((x) => visit(x, into, hidden))
     const n = node as N
     if (/Function/.test(n.type)) return
-    // A write that depends on the browser (under `if (browser)`, `browser && …`, or with `browser ? … : …` as its value).
+    const shadows = own(n)
+    if (shadows.length) hidden = new Set([...hidden, ...shadows])
+    // A write that depends on the browser (under `if (browser)`, `browser && …`, or with `browser ? … : …` as its value)
     // (or a switch on it, or a loop whose condition is: `switch (typeof window)`, `while (browser && …)`).
     const test = /^(If|While|DoWhile|For)Statement$|ConditionalExpression/.test(n.type) ? n.test : n.type === 'SwitchStatement' ? n.discriminant : n.type === 'LogicalExpression' ? n.left : n.type === 'AssignmentExpression' ? n.right : null
     const to = test && browserTest(test) ? guarded : into
     const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : null
     // An in-place write (`items.push(2)`, already warned about) mutates the seeded value itself: a re-seed can't undo it.
-    if (target && target.type !== 'MemberExpression') patternNames(target, to)
-    for (const k in n) visit(n[k], to)
+    if (target && target.type !== 'MemberExpression') {
+      const names = new Set<string>()
+      patternNames(target, names)
+      for (const x of names) if (!hidden.has(x)) to.add(x)
+    }
+    for (const k in n) visit(n[k], head[n.type]?.includes(k) ? into : to, hidden)
   }
-  visit(ast.body, written)
+  visit(ast.body, written, new Set())
   return { written, guarded }
 }
 

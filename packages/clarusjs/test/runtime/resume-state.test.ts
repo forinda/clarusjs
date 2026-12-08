@@ -119,3 +119,14 @@ test('#883 review: a written shared() store counts as state: the server recomput
   const out = rewriteServer("let items = shared(store)\nconst count = derived(() => items.length)\nitems = [...items, 'a']\n")
   expect(out).toMatch(/\ncount = \(\(\) => items\.length\)\(\)/)
 })
+
+test("#883 review: a for loop's initializer runs on both sides, even when its condition is the browser's", async () => {
+  expect(await after("  import { browser } from 'clarusjs/runtime'\n  let n = state(0)\n  for (n++; browser && false;) {}", '<b (click)="n++">{{ n }}</b>', 'rv12', { n: 1 })).toMatchObject({ browser: '1' })
+})
+
+test('#883 review: a block-local name that shadows a state is not a write to it (the server keeps its derived as made)', async () => {
+  const { rewriteServer } = await import('../../src/compiler/script.ts')
+  const out = rewriteServer('let n = state(0)\nconst key = derived(() => ({ n }))\n{ let n = 0; n++ }\nfor (let n = 0; n < 1; n++) {}\ntry {} catch (n) { n = 1 }\n')
+  expect(out).not.toMatch(/\nkey = /)
+  expect(rewriteServer('let n = state(0)\nconst key = derived(() => n)\n{ let m = 0; m++; n++ }\n')).toMatch(/\nkey = \(\(\) => n\)\(\)/)
+})

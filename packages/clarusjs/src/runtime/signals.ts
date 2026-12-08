@@ -282,7 +282,8 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
   }
   n.r!()
   onDispose(() => drop(n))
-  return { get: () => (up(n), read(n), value) }
+  // read before up: if computing throws, the reader still depends on n, so fixing n's input runs it again.
+  return { get: () => (read(n), up(n), value) }
 }
 
 /**
