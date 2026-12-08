@@ -61,7 +61,7 @@ For several calls at once, one per row, and a change shown before the server ans
 
 ## How it works
 
-Handlers are delegated: an island listens once per event type on its own element, and finds the handler for the element the event came from. Events that don't bubble, like `focus`, `blur`, `mouseenter` and `toggle`, are caught on the way down. So handlers inside `@if` branches and `@for` rows work as they appear and disappear, at no cost per row.
+Handlers are delegated: an island listens once per event type on its own element, and finds the handler for the element the event came from. Events that don't bubble, like `focus`, `blur`, `mouseenter`, `toggle`, media events and a `CustomEvent` dispatched without `bubbles: true`, are caught on the way down. So handlers inside `@if` branches and `@for` rows work as they appear and disappear, at no cost per row.
 
 Because of delegation, `$event.currentTarget` is the island, not the element with the handler. Use `$event.target`, or `$event.target.closest('…')` when the event can start in a child of the element.
 

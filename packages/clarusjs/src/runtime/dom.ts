@@ -443,11 +443,6 @@ export function text(hole: Hole, fn: () => unknown): void {
 
 type Handler = { fn: (e: Event, el: Element) => void; ctx: Ctx }
 const registry = new WeakMap<Element, Map<string, Map<number, Handler[]>>>()
-// These don't bubble, so they are caught on the way down instead.
-const CAPTURE = new Set([
-  'focus', 'blur', 'mouseenter', 'mouseleave', 'pointerenter', 'pointerleave', 'load', 'error', 'scroll', 'toggle',
-  'invalid', 'close', 'cancel', 'play', 'pause', 'ended', 'timeupdate', 'volumechange', 'loadedmetadata', 'canplay',
-])
 
 /**
  * Register a handler for elements marked `data-cl-e="index"` inside `ctx`.
@@ -464,7 +459,10 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
   if (!handlers) {
     const own: Map<number, Handler[]> = (handlers = new Map())
     types.set(type, own)
-    root.addEventListener(type, (e) => {
+    // Two listeners (#832): one catching events that don't bubble (focus, mouseenter, a default CustomEvent, media
+    // events) on the way down, one for the rest as they bubble.
+    for (const c of [0, 1]) root.addEventListener(type, (e) => {
+      if (e.bubbles == !!c) return
       // An event that doesn't bubble (mouseenter, focus) is its target's alone, not its ancestors'.
       for (let el = e.target as Element | null; el && el !== root.parentElement; el = e.bubbles ? el.parentElement : null) {
         const i = el.getAttribute?.('data-cl-e')
@@ -475,7 +473,7 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
         for (const h of [...list]) if (el.isConnected && list.includes(h) && inside(h.ctx, el)) h.fn(e, el)
         if (e.cancelBubble) break
       }
-    }, CAPTURE.has(type))
+    }, !!c)
   }
   if (!handlers.has(index)) handlers.set(index, [])
   const list = handlers.get(index)!
