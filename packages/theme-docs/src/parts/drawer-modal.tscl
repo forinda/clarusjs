@@ -1,0 +1,35 @@
+{{--
+  Makes the sidebar's drawer modal (#916): a popover isn't, so while it is open everything outside it is inert, and Tab
+  and assistive tech stay in it. The popover still closes on Escape and a click outside, and puts focus back on ☰.
+--}}
+
+<script lang="ts">
+  function modal(el: Element) {
+    const drawer = el.closest<HTMLElement>('[popover]')
+    if (!drawer) return
+    let outside: HTMLElement[] = []
+    function toggled(event: Partial<ToggleEvent>) {
+      for (const node of outside) node.inert = false
+      outside = []
+      // Freed before it closes (beforetoggle), so the popover can put focus back on ☰; made inert once it is open.
+      if (event.type !== 'toggle' || event.newState !== 'open') return
+      // The drawer's siblings, and its ancestors' up to <body>: the rest of the page.
+      for (let node: Element = drawer!; node !== document.body && node.parentElement; node = node.parentElement)
+        for (const other of node.parentElement.children)
+          if (other !== node && other instanceof HTMLElement && !other.inert) {
+            other.inert = true
+            outside.push(other)
+          }
+    }
+    drawer.addEventListener('beforetoggle', toggled)
+    drawer.addEventListener('toggle', toggled)
+    // Removed with the page (a link in the drawer swaps it out, and a popover removed open fires no toggle).
+    return () => {
+      drawer.removeEventListener('beforetoggle', toggled)
+      drawer.removeEventListener('toggle', toggled)
+      toggled({})
+    }
+  }
+</script>
+
+<span hidden [use]="modal"></span>

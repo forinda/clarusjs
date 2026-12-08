@@ -735,3 +735,26 @@ test('form (#691): a failed submit shows the summary and focuses the first field
   await expect(page.getByRole('button', { name: 'Reset' })).toBeDisabled()
   await expect(page.locator('[data-part="form-errors"]')).toHaveCount(0)
 })
+
+test('progress (#910): an indeterminate bar moves (CSS and Tailwind), and under reduced motion shows a still striped fill', async ({ page }) => {
+  // The registry demo's "Loading" bar, and both twins on the parity page.
+  const bars = [['/components/progress', '[data-part="progress"]:not([value])'], ['/view/tailwind-parity', '[data-pair="progress-indeterminate"] progress']] as const
+  for (const [path, selector] of bars) {
+    await page.goto(path)
+    for (const bar of await page.locator(selector).all()) {
+      expect(await bar.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running')), path).toBe(true)
+      // Something moves on screen: the bar looks different a moment later (an empty track doesn't).
+      const before = await bar.screenshot()
+      await page.waitForTimeout(300)
+      expect((await bar.screenshot()).equals(before), path).toBe(false)
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const [path, selector] of bars) {
+    await page.goto(path)
+    for (const bar of await page.locator(selector).all()) {
+      expect(await bar.evaluate((el) => el.getAnimations().length), path).toBe(0)
+      expect(await bar.evaluate((el) => getComputedStyle(el).backgroundImage), path).toContain('repeating-linear-gradient')
+    }
+  }
+})

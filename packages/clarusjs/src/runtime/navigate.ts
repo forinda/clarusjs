@@ -68,7 +68,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   const keep = (e.info as { scroll?: boolean } | undefined)?.scroll === false && [scrollX, scrollY] as const
   const isCurrent = () => latest == id && !e.signal.aborted
   const t: Transition = { from: new URL(location.href), to: url, type: e.navigationType, phase: 'loading', signal: e.signal }
-  const data = document.documentElement.dataset
+  const { dataset: data, style } = document.documentElement
   // Each step: on <html data-cl-navigating> (for CSS), then to clarusjs/navigation when an island loaded it.
   const step = async (s?: Step) => {
     if (s != 'swapped') s ? (data.clNavigating = t.phase = s) : delete data.clNavigating
@@ -84,12 +84,17 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   let ready!: () => void
   let commit!: () => void
   const atGate = new Promise<void>((r) => (ready = r))
-  const onCommit = new Promise<void>((r) => (commit = () => { swapping = true; held = ''; r() }))
+  // From the commit on, this navigation's scroll (to the top, a #hash or the restored position) is a jump, as on a full
+  // page load, even under scroll-behavior: smooth; in-page #hash links (never taken over) keep it (#905). The page's own
+  // comes back 300 ms after the navigation ends: Back and Forward restore their position some ms after it (Chromium:
+  // ~25 ms), after a scroll to the top when the swap shortens the page, so neither scrollend nor a task later will do.
+  // ponytail: a fixed delay; a restore later than 300 ms (a very slow device) animates again.
+  const onCommit = new Promise<void>((r) => (commit = () => { swapping = true; held = ''; style.scrollBehavior = 'auto'; r() }))
   let running: Promise<void> | undefined
   // Ends this attempt (unless a newer one started): also when it is cancelled before its handlers ever run. `held`
   // clears a task later: a page's own history change aborts this attempt just before its event reaches us, and still
-  // has to find it (see above).
-  const end = () => { if (latest == id) { swapping = false; step(); setTimeout(() => latest == id && (held = '')) } }
+  // has to find it (see above). The scroll-behavior set at the commit clears with it.
+  const end = () => { if (latest == id) { swapping = false; step(); setTimeout(() => latest == id && (held = '')); setTimeout(() => latest == id && (style.scrollBehavior = ''), 300) } }
   e.signal.onabort = end
   const work = () => (running = render(url, async () => {
     if (!isCurrent()) return false
