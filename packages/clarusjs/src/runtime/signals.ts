@@ -194,11 +194,8 @@ export function state<T>(initial: T): Signal<T> {
  */
 export function effect(fn: () => void | (() => void)): () => void {
   let cleanup: unknown
-  // The cleanup is cleared before it is called: one that throws runs once, and the effect still runs again.
-  // Unsubscribes, then runs the cleanup (untracked, so the order doesn't matter).
+  // The cleanup is cleared before it is called (untracked): one that throws runs once, and the effect still runs again.
   const clean = () => {
-    for (const subs of e.deps) subs.delete(e)
-    e.deps.clear()
     const c = cleanup
     cleanup = undefined
     if (typeof c == 'function') untrack(c as () => void)
@@ -207,15 +204,24 @@ export function effect(fn: () => void | (() => void)): () => void {
     deps: new Set(),
     active: true,
     run() {
-      if (e.active) try { clean() } finally {
+      if (!e.active) return
+      // It stays subscribed while it runs, and leaves only what it didn't read again: a Set keeps a member added again
+      // in its place, so a signal's effects run in the order they first subscribed (an @if before the branch it made,
+      // #885), not least recently run first.
+      const old = e.deps
+      e.deps = new Set()
+      try { clean() } finally {
         const prev = current
         current = e
-        try { cleanup = fn() } finally { current = prev }
+        try { cleanup = fn() } finally {
+          current = prev
+          for (const subs of old) if (!e.deps.has(subs)) subs.delete(e)
+        }
       }
     },
   }
   e.run()
-  const stop = () => { e.active = false; clean() }
+  const stop = () => { e.active = false; for (const subs of e.deps) subs.delete(e); clean() }
   onDispose(stop)
   return stop
 }
