@@ -77,10 +77,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const handler = (text: string, start: number) => {
     const f = handlerFunction(text)
     if (!f) return copy(text, start)
-    if (f.chain) return (copy(text.slice(f.start, f.end), start + f.start), emit('($event)')) // obj?.save($event)
-    point('(', start + f.start) // an error on the call (not callable) is at the function
+    // Given to an event-callback type, not called: a function that takes no event (() => n++) is a fine handler, an
+    // inline one's parameter takes the event's type, and a non-function is an error at it. obj?.save may be missing.
+    emit(`__cl_on${f.chain ? 'Maybe' : ''}<typeof $event>(`)
     copy(text.slice(f.start, f.end), start + f.start)
-    emit(')($event)')
+    emit(')')
   }
   const components = new Map(parsed.imports.map((imp) => [imp.name, imp]))
   const alias = (name: string) => `__cl_I_${name.replace(/-/g, '$')}`
@@ -250,6 +251,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   // Inputs are read-only, all the way down: they belong to the parent (copy one into state() to change it here).
   emit('export type __cl_Readonly<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { readonly [K in keyof T]: __cl_Readonly<T[K]> } : T\n')
+  emit('declare function __cl_on<E>(handler: (event: E) => unknown): void\ndeclare function __cl_onMaybe<E>(handler: ((event: E) => unknown) | null | undefined): void\n')
   emit('export type __cl_Mutable<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { -readonly [K in keyof T]: __cl_Mutable<T[K]> } : T\n')
   // A child's event value (#442), any for a name it doesn't declare (that's reported once, on the binding).
   // A component's (name): its @event's value, else the DOM event from what it renders (Vue's fallthrough). Only
@@ -376,14 +378,18 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(value === undefined ? '(' : '')
     const root = rootOf(a.expr)
     const start = at(a.expr, attrValueStart(a))
-    if (root && modelRoots.has(root[1]!) && root[0].length < a.expr.trimEnd().length) {
-      emit('(')
-      copy(root[0], start)
-      emit(` as __cl_Mutable<typeof ${root[1]}>)`)
-      copy(a.expr.slice(root[0].length), start + root[0].length)
-    } else copy(a.expr, start)
+    const target = () => {
+      if (root && modelRoots.has(root[1]!) && root[0].length < a.expr.trimEnd().length) {
+        emit('(')
+        copy(root[0], start)
+        emit(` as __cl_Mutable<typeof ${root[1]}>)`)
+        copy(a.expr.slice(root[0].length), start + root[0].length)
+      } else copy(a.expr, start)
+    }
+    target()
     emit(value === undefined ? ') = (' : ' = (')
-    if (value === undefined) copy(a.expr, at(a.expr, attrValueStart(a)))
+    // Read through the same cast: a list inside a model reads as readonly string[], which the mutable target refuses.
+    if (value === undefined) target()
     else emit(value)
     emit(') });\n')
   }
@@ -460,7 +466,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
           emit(`: ${type} = null!; __cl_use(${b.name})\n`)
           const outer = guards.splice(0) // inside, its name shadows outer ones (as a @for item does)
           guards.push(...outer.filter((g) => !referencesNames(g, new Set([b.name]))))
+          const hadModel = modelRoots.delete(b.name) // and a model's: writing inside it is no model write
           b.children.forEach(visit)
+          if (hadModel) modelRoots.add(b.name)
           guards.splice(0, guards.length, ...outer)
           emit('  }\n')
         }

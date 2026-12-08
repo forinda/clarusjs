@@ -526,7 +526,7 @@ test('#832: a handler written as a function is checked as called with $event', (
   const inc = (e) => { n = n + e.clientX }
 </script>
 <b (click)="inc">{{ n }}</b><i (click)="(e) => inc(e)">x</i><u (click)="n">y</u>
-` })).toEqual([expect.stringMatching(/^src\/components\/h\.tscl:5:73 This expression is not callable/)])
+` })).toEqual([expect.stringMatching(/^src\/components\/h\.tscl:5:73 Argument of type 'number' is not assignable to parameter of type '\(event: /)])
 })
 
 test('#832: an optional member handler (obj?.save) is checked as called with $event; a missing obj is no error', () => {
@@ -536,7 +536,7 @@ test('#832: an optional member handler (obj?.save) is checked as called with $ev
   let num = state<{ n: number } | undefined>(undefined)
 </script>
 <b (click)="obj?.save">{{ n }}</b><u (click)="num?.n">y</u>
-` })).toEqual([expect.stringMatching(/^src\/components\/o\.tscl:6:52 This expression is not callable/)])
+` })).toEqual([expect.stringMatching(/^src\/components\/o\.tscl:6:47 Argument of type 'number \| undefined' is not assignable/)])
 })
 
 test('#832: await in a handler type-checks (the handler is async); in a nested function that isn\'t, it\'s still an error', () => {
@@ -546,6 +546,36 @@ test('#832: await in a handler type-checks (the handler is async); in a nested f
 </script>
 <b (click)="n = await later(1)">{{ n }}</b><i (click)="[1].forEach((x) => { await later(x) })">x</i>
 ` })).toEqual([expect.stringMatching(/^src\/components\/a\.tscl:5:77 'await' expressions are only allowed/)])
+})
+
+test('#832: a handler written as a function that takes no event (() => …, a named one) type-checks; a non-function is still an error', () => {
+  expect(check({ 'src/components/z.tscl': `<script lang="ts">
+  let count = state(0)
+  const increment = () => { count++ }
+</script>
+<b (click)="increment">{{ count }}</b><i (click)="() => count++">x</i><s (click)="(e) => e.clientX">y</s>
+` })).toEqual([])
+  expect(check({ 'src/components/z.tscl': `<script lang="ts">
+  let n = state(0)
+</script>
+<u (click)="n">{{ n }}</u>
+` })).toEqual([expect.stringMatching(/^src\/components\/z\.tscl:4:13 /)])
+})
+
+test('a model binding inside @then that shadows the model, or a list inside a model, type-checks as it runs', () => {
+  // A @then (value) shadows the model: its readonly value is no model, so writing inside it is an error.
+  expect(check({ 'src/components/t.tscl': `<script lang="ts">
+  const { load } = defProps<{ load: Promise<{ readonly street: string }> }>()
+  let value = defModel<{ street: string }>()
+</script>
+<div>@await (load) {<p>…</p>} @then (value) {<input [(value)]="value.street">}</div>
+` }).join('\n')).toMatch(/read-only|readonly/)
+  // A list inside a model, bound by checkboxes with values: no readonly-array error.
+  expect(check({ 'src/components/k.tscl': `<script lang="ts">
+  let value = defModel<{ tags: string[] }>()
+</script>
+<div><input type="checkbox" value="a" [(value)]="value.tags"><input type="checkbox" value="b" [(value)]="value.tags"></div>
+` })).toEqual([])
 })
 
 test('a two-way binding may write inside a model (value.street, and value[$index].street for a list): the write goes to the parent; inside an input it may not', () => {
