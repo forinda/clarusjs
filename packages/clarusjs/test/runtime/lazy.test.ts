@@ -141,6 +141,22 @@ test('a form submitted before attach does not navigate, and its submit handler r
   expect(document.querySelector('.sent')!.textContent).toBe('1')
 })
 
+// #1063 review: a script's requestSubmit(button) before attach lost its submitter (the button's name and value) on replay.
+test('a held requestSubmit(button) is replayed with its submitter', async () => {
+  const mods = await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  await attachAll(document, async () => mods.form)
+  const formEl = document.querySelector('form')!
+  const btn = formEl.querySelector('button')!
+  const by: unknown[] = []
+  const seen = (e: Event) => by.push((e as SubmitEvent).submitter)
+  document.addEventListener('submit', seen)
+  formEl.requestSubmit(btn)
+  await flush(); await flush()
+  document.removeEventListener('submit', seen)
+  expect(document.querySelector('.sent')!.textContent).toBe('1')
+  expect(by).toEqual([btn])
+})
+
 test('idle: attaches once the browser is idle', async () => {
   let idle!: () => void
   vi.stubGlobal('requestIdleCallback', (cb: () => void) => { idle = cb; return 1 })

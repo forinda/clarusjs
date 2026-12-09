@@ -60,11 +60,11 @@ function replay(recorded: ReturnType<typeof record>): void {
   for (const { target, e } of recorded.events) {
     if (!target.isConnected) continue
     if (e.type === 'submit') {
-      const form = target as HTMLFormElement
-      // ponytail: without its submitter (a script's requestSubmit(button) loses the button's name and value; a click on
-      // it is replayed as a click and keeps them): passing it, checked to be the form's, is ~19 B the runtime hasn't got.
-      if (typeof form.requestSubmit === 'function') form.requestSubmit()
-      else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      // With its submitter (a script's requestSubmit(button): the button's name and value are sent), unless it has
+      // left the form meanwhile (requestSubmit() throws for a button not in it). Every browser this loader runs in
+      // (adoptedStyleSheets) has requestSubmit().
+      const by = (e as SubmitEvent).submitter as HTMLButtonElement | null
+      ;(target as HTMLFormElement).requestSubmit(by?.form == target ? by : null)
     }
     // A copy of the event (its key, its pointer position and modifier keys) on its own target: an icon's <path> too
     // (#1024), so a (click.self) on its button doesn't run. A click's activation still follows: the link navigates,
