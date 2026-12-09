@@ -1,0 +1,7 @@
+<script lang="ts">
+  // #1131: a script's own state() beside the runtime's (an input alone needs it): an error at the binding.
+  const { label } = defProps<{ label: string }>()
+  function state(x: number) { return x * 2 }
+  const doubled = state(2)
+</script>
+<p>{{ label }} {{ doubled }}</p>
