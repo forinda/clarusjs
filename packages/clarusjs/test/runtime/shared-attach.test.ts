@@ -44,3 +44,18 @@ test('#1079: on attach, text, @if and child props show the store\'s value, not t
   expect(document.querySelector('.child')!.textContent).toBe('child: 5')
   expect(document.querySelector('.branch')).not.toBeNull()
 })
+
+test('#1080: a child whose attributes a behaviour changed before attach is kept, not re-rendered', async () => {
+  const deps = { './child.tscl': compile(child, { file: 'child.tscl', target: 'server' }).code, './child.tscl?render': compile(child, { file: 'child.tscl', target: 'server' }).code, './store.js': "import { state } from 'clarusjs/runtime'\nexport const count = (globalThis.__cl_test_store2 ??= state(1))\n" }
+  const src = page.replace('__cl_test_store', '__cl_test_store2')
+  const components = { 'repro-child': './child.tscl' }
+  const s = await importCode(compile(src, { file: 'page.tscl', target: 'server', clientUrl: '/p', components }).code, 'keep-s', deps)
+  document.body.innerHTML = s.render({})
+  const c = await importCode(compile(src, { file: 'page.tscl', target: 'client', components }).code, 'keep-c', deps)
+  const b = document.querySelector('.child')!
+  b.setAttribute('tabindex', '0') // as roving focus does, before the island's regions run
+  const island = document.querySelector('cl-island')!
+  const { parse } = await import('../../src/runtime/serialize.ts')
+  c.attach(island, {}, island.hasAttribute('s') ? parse(island.getAttribute('s')!) : undefined)
+  expect(document.querySelector('.child')).toBe(b)
+})
