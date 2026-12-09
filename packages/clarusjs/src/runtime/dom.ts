@@ -685,7 +685,7 @@ export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, c
  */
 export function modelInput<T>(root: Element, name: string, initial: T): Signal<T> & { own(value: T): void } {
   const value = state(initial)
-  // #833: own() skips a prop whose JSON in p is unchanged (decoded, an object is always new)
+  // #833: follow the prop only when the JSON the parent sent changes
   const sent = () => JSON.stringify(JSON.parse(root.getAttribute('p') ?? '{}')[name])
   let was = sent()
   return {

@@ -856,10 +856,7 @@ const MUTATORS: Record<string, (name: string) => string> = {
   clear: (n) => `${n} = new Map() or new Set()`,
 }
 
-/**
- * Walks `node` (in `code`) with `names` as they are where each node stands: inside a scope that declares one again, it
- * isn't one of them. `fn` sees each node and the names still meant there; returning '' skips the node.
- */
+/** Walks `node` with the `names` not declared again in the scope at each node; `fn` returning '' skips one. */
 function walkNames(node: N, code: string, names: Set<string>, fn: (n: N, active: Set<string>, parent: N | null, key: string) => string | undefined): void {
   const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
     if (!entered.has(n)) {
@@ -935,10 +932,7 @@ function readsNames(node: N, code: string, names: Set<string>): boolean {
 // Methods that call the function they're given before they return.
 const CALLS_NOW = new Set(['map', 'filter', 'forEach', 'reduce', 'reduceRight', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'sort', 'toSorted', 'replace', 'replaceAll'])
 
-/**
- * A function a template expression holds, to run later (`[use]="(el) => …"`, a prop), rather than one it runs as it is
- * read: called at once, `(() => …)()`, or given to a method in CALLS_NOW, `items.map((x) => …)`.
- */
+/** A function the expression holds to run later, not one it calls at once or gives to a CALLS_NOW method. */
 const held = (node: N, parent: N | null, key: string) =>
   /Function/.test(node.type) && !(parent?.type === 'CallExpression' && (key === 'callee' || CALLS_NOW.has(parent.callee.property?.name)))
 
@@ -964,10 +958,7 @@ export function writesTo(code: string, names: Set<string>, expression = false): 
   return found
 }
 
-/**
- * Does `expr` read any of `names`? `direct`: as it is evaluated, not in the functions it holds (`held`). A name
- * a function or block in `expr` declares again is its own there, not one of `names`.
- */
+/** Does `expr` read any of `names` (not shadowed)? `direct`: not in the functions it holds (`held`). */
 export function referencesNames(expr: string, names: Set<string>, direct = false): boolean {
   let found = false
   let js = expr // check asks, types and all

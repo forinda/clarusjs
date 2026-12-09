@@ -116,7 +116,6 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // All at once (a batch): an effect reading two inputs never sees one updated and the other not.
   // Dev (#53): the island's state, read by the next version of this module when the file changes (runtime/hot.ts).
   if (hot) out += `  __cl_root.__cl_hot = () => ({ ${[...ir.signals].filter(([, kind]) => kind === 'state').map(([name]) => `${name}: ${name}.get()`).join(', ')} })\n`
-  // #833: own() skips a prop the parent didn't change (modelInput)
   if (inputs.length) out += `  return (__cl_p) => __cl_batch(() => {\n${inputs.map((i) => `    ${i.name}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')})\n`).join('')}  })\n`
   out += '}\n'
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).
