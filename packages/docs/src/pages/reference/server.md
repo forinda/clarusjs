@@ -2,7 +2,7 @@
 title: "Server"
 group: "APIs"
 order: 3
-description: "Server code: load()'s context (cookies, locals), handle() in src/server.ts, redirect(), render() a view to HTML, readManifest(), and the built handler."
+description: "Server code: load()'s context (cookies, locals), handle() and handleError() in src/server.ts, redirect(), render() a view to HTML, readManifest(), and the built handler."
 ---
 
 # Server
@@ -90,6 +90,30 @@ export const handle: Handle = async ({ cookies, locals }) => {
 ```
 
 If `handle()` throws, the request gets a 500, and the error goes to the server's log.
+
+## handleError() {since=0.26.0}
+
+```ts
+type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
+```
+
+An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
+
+```ts
+// src/server.ts
+import type { HandleError } from 'clarusjs/server'
+
+export const handleError: HandleError = ({ error, request, locals }) => {
+  Sentry.captureException(error, { extra: { url: request.url, user: locals.user?.id } })
+}
+```
+
+### Caveats
+
+- **It can't change the answer:** the visitor gets the [500 page](/guide/routing) (or plain text), with nothing of the error in it, whatever `handleError()` does. The error is still logged.
+- **It is awaited** before the 500 is sent. If it throws, that is logged too, and the answer is the same.
+- **Not for a 404,** nor for a request whose visitor went away before the answer.
+- **In development it runs too,** before the dev server shows the error.
 
 ## Endpoints
 

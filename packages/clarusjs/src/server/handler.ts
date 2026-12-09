@@ -175,6 +175,23 @@ export function guardFiles(file: string): string[][] {
 export type Handle = (context: { request: Request; cookies: Cookies; locals: Locals }) => void | Response | Promise<void | Response>
 
 /**
+ * `handleError()` in src/server.ts: hears every unexpected server error (a `load()`, render, guard, endpoint or
+ * `handle()` that throws), with the request and its locals, to report it (Sentry, a log service). It can't change
+ * the answer: the visitor gets the 500 page, with nothing of the error in it. It is awaited; if it throws, that is
+ * logged and the answer is the same. Runs in development too, before the dev server shows the error.
+ * @example
+ * ```ts
+ * // src/server.ts
+ * import type { HandleError } from 'clarusjs/server'
+ * export const handleError: HandleError = ({ error, request, locals }) => {
+ *   Sentry.captureException(error, { extra: { url: request.url, user: locals.user?.id } })
+ * }
+ * ```
+ * @see https://clarusjs.com/reference/server#handleerror
+ */
+export type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
+
+/**
  * An endpoint's handler (`export function GET(…)` in src/pages/api/items.ts): the request, its route params, cookies
  * and locals; returns the Response.
  * @example
@@ -269,7 +286,7 @@ export function createHandler(
     /** Development: a failing page throws its error (the dev server shows it with its stack) instead of answering 500. */
     dev?: boolean
     /** src/server.ts: its `handle()` runs once per request, before any page loads. */
-    hooks?: { handle?: Handle }
+    hooks?: { handle?: Handle; handleError?: HandleError }
     /** Component loaders (#97): each route's (as its file names it) loader files, by Vite path ('/src/x.load.ts'). */
     componentLoaders?: Record<string, string[]>
     /** The component loader modules, by Vite path. */
@@ -301,6 +318,16 @@ export function createHandler(
   }
   const data = options.data ?? {}
   const guards = options.guards ?? {}
+  /** An unexpected error, to handleError() (src/server.ts) when there is one. Never throws: the answer is decided already. */
+  async function report(error: unknown, request: Request, locals: Locals): Promise<void> {
+    const hook = options.hooks?.handleError
+    if (!hook) return
+    try {
+      await hook({ error, request, locals })
+    } catch (err) {
+      console.error('[clarusjs] src/server.ts: handleError() failed', err)
+    }
+  }
   /**
    * The +guard.ts of each folder above a route's file (#457), outer first: the first Response is the answer. A route
    * built once (not 'server') can't read cookies or headers in its guards, as in load(). Throws naming the guard.
@@ -443,6 +470,7 @@ export function createHandler(
         try {
           early = await options.hooks.handle({ request, cookies: jar.cookies, locals })
         } catch (err) {
+          await report(err, request, locals)
           if (options.dev) throw err
           return jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
@@ -468,12 +496,13 @@ export function createHandler(
             return stop
           }
         } catch (err) {
+          await report(err, request, locals)
           if (options.dev) throw err
           return failure((err as Error).message, err)
         }
         // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
         visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
-        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, options)
+        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
         if (response) return response
       }
     }
@@ -523,6 +552,7 @@ export function createHandler(
       // log and the visitor gets the site's 500 page (src/pages/500.tscl, given { status: 500 }), or plain text.
       const fail = async (message: string, err?: unknown): Promise<Response> => {
         if (request.signal.aborted) return gone() // a loader given the signal fails with it: no 500 page to render
+        await report(err ?? new Error(message), request, locals)
         if (options.dev) throw err ?? new Error(message)
         const plain500 = failure(message, err)
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
@@ -899,7 +929,7 @@ const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  * An endpoint's answer: the method's handler (HEAD falls back to GET), 405 with Allow for others, 403 for a write from
  * another site. Undefined when the module exports no handler at all (a helper file, not an endpoint).
  */
-async function callEndpoint(file: string, mod: EndpointModule, context: LoadContext, options: { site?: SiteOptions; dev?: boolean }): Promise<Response | undefined> {
+async function callEndpoint(file: string, mod: EndpointModule, context: LoadContext, options: { site?: SiteOptions; dev?: boolean; report(error: unknown, request: Request, locals: Locals): Promise<void> }): Promise<Response | undefined> {
   const exported = METHODS.filter((m) => typeof mod[m] === 'function')
   if (!exported.length) return undefined
   const { request } = context
@@ -916,11 +946,13 @@ async function callEndpoint(file: string, mod: EndpointModule, context: LoadCont
   try {
     response = await fn(context)
   } catch (err) {
+    await options.report(err, request, context.locals)
     if (options.dev) throw err
     return failure(`${file}: ${method} failed: ${(err as Error)?.message ?? err}`, err)
   }
   if (!(response instanceof Response)) {
     const message = `${file}: ${method} must return a Response (got ${response === null ? 'null' : typeof response})`
+    await options.report(new Error(message), request, context.locals)
     if (options.dev) throw new Error(message)
     return failure(message)
   }
