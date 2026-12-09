@@ -2,7 +2,7 @@
 // instead of reloading. Browser only. Each page's fragment is <path>/index.frag.html; elements marked
 // data-cl-persist="key" are kept across swaps, and the island loader attaches whatever islands arrive.
 import './loader.ts'
-import { takeOver } from './navigate.ts'
+import { swapped, takeOver } from './navigate.ts'
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
@@ -55,6 +55,7 @@ export async function swap(
   }
   document.title = doc.title
   old.replaceWith(next)
+  swapped()
   // Attaches the new islands; the loader also releases those that left with the old region.
   await (globalThis as { __clAttach?: (root: ParentNode, navigated: 1) => Promise<void> }).__clAttach?.(next, 1) // 1: navigated (bytes)
 }

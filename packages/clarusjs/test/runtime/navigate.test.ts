@@ -7,7 +7,7 @@ type Fake = Parameters<typeof onNavigate>[0] & { handler?: () => Promise<void>; 
 const event = (url: string, over: Partial<Fake> = {}): Fake => {
   const e: Fake = {
     canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push',
-    destination: { url, sameDocument: false }, signal: new AbortController().signal,
+    destination: { url, sameDocument: false }, signal: new AbortController().signal, scroll: () => {},
     intercept: (options) => { e.handler = options.handler; e.precommit = options.precommitHandler },
     ...over,
   }

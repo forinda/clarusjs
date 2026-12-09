@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { matchRoute, show, swapIn } from '../../src/runtime/router.ts'
 import { stringify } from '../../src/runtime/serialize.ts'
+import { onNavigate } from '../../src/runtime/navigate.ts'
 
 // The shell's route table element: the server always sets data-title (the title template, '%s' without one).
 // Added after the router module loads, so the router doesn't start on its own here.
@@ -188,4 +189,26 @@ test('swapIn runs a page\'s inline scripts, never its data (JSON-LD, JSON): thos
     + '</head><body><p>x</p></body></html>')
   append.mockRestore()
   expect(appended).toEqual([['', 'run("plain")'], ['module', 'run("module")']])
+})
+
+test('a client route scrolls into place as it is swapped in, before its islands load', async () => {
+  document.body.innerHTML = '<h1>Old</h1>'
+  const seen: string[] = []
+  let loaded!: () => void
+  ;(globalThis as { __clAttach?: unknown }).__clAttach = () => { seen.push('attach'); return new Promise<void>((r) => (loaded = r)) }
+  let handler!: () => Promise<void>
+  const e = {
+    canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push',
+    destination: { url: 'http://x/app', sameDocument: false }, signal: new AbortController().signal,
+    scroll: () => { seen.push(`scroll ${document.querySelector('h1')?.textContent}`) },
+    intercept: (options: { handler(): Promise<void> }) => { handler = options.handler },
+  }
+  const load = async () => ({ render: () => '<html><head><title>App</title></head><body><h1>App</h1></body></html>' })
+  onNavigate(e as never, () => (url, gate, signal) => show(...at(url.href), gate, signal, load))
+  const done = handler()
+  await vi.waitFor(() => expect(seen).toContain('attach'))
+  expect(seen).toEqual(['scroll App', 'attach']) // the island's chunk is still loading
+  loaded()
+  await done
+  expect(seen).toEqual(['scroll App', 'attach'])
 })

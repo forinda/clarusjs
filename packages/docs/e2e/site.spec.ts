@@ -4067,6 +4067,44 @@ test('#905: Back after a fragment navigation lands where the visitor was, not ne
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
 })
 
+// The first navigation to a page whose islands haven't loaded yet: the browser's scroll used to wait for them, so the new
+// page showed at the old page's position (often its footer) before jumping to the top.
+test('a page swapped in is in place from its first frame (top, or its #hash), while its islands still load; Back restores the position', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  let served = false
+  await page.route('**/pronounce-*.js', async (route) => { await held; served = true; await route.continue() })
+  for (const [href, hash] of [['/guide/what-is-clarusjs', false], ['/guide/what-is-clarusjs#the-name', true]] as const) {
+    await page.goto('/guide/getting-started')
+    await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }))
+    await page.waitForFunction(() => Math.abs(scrollY - 1200) < 2)
+    // The position in the first frame drawn with the new page in.
+    await page.evaluate(() => {
+      const w = window as { __first?: number }
+      new MutationObserver(() => {
+        if (w.__first == null && document.querySelector('h1')?.textContent?.includes('What is')) requestAnimationFrame(() => (w.__first ??= Math.round(scrollY)))
+      }).observe(document.documentElement, { childList: true, subtree: true })
+    })
+    await page.evaluate((href) => { const a = Object.assign(document.createElement('a'), { href }); document.body.append(a); a.click() }, href)
+    await page.waitForFunction(() => (window as { __first?: number }).__first != null)
+    expect(served).toBe(false) // its island's chunk is still on its way
+    const first = await page.evaluate(() => (window as { __first?: number }).__first!)
+    if (!hash) expect(first).toBe(0)
+    else {
+      expect(first).toBeGreaterThan(0)
+      // where the heading is once everything has loaded: the same spot, no jump
+      release()
+      await expect(page.locator('cl-island[c="pronounce"]')).toHaveAttribute('data-cl-ready', '')
+      expect(Math.abs(await page.evaluate(() => Math.round(scrollY)) - first)).toBeLessThan(2)
+      await expect(page.locator('#the-name')).toBeInViewport() // its target
+    }
+  }
+  await page.goBack()
+  await expect(page).toHaveURL(/\/guide\/getting-started$/)
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1190)
+})
+
 test('#905: with scroll-behavior: smooth on <html>, navigations (Back included) scroll at once and the page keeps it otherwise', async ({ page }) => {
   await page.goto('/guide/styles')
   await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
