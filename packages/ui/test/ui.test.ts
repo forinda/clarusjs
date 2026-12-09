@@ -358,3 +358,11 @@ test('R10: tabs sit on the control scale; switch, checkbox and radio geometry fo
 test('D2: chart series 1 is the accent, light and dark (one brand colour per mode)', () => {
   for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) expect(set['chart-1']).toBe(set.accent)
 })
+
+test('forced colours: a switch draws its track with a CanvasText border and its on state in Highlight; the current page is underlined', () => {
+  const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input \{[^}]*border: 1px solid CanvasText;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked \{[^}]*background: Highlight;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked::after \{[^}]*background: HighlightText;/)
+  expect(forced).toMatch(/:where\(\[data-part='sidebar'\]\) a\[aria-current='page'\] \{[^}]*text-decoration: underline;/)
+})

@@ -723,6 +723,23 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
+  /* Forced colours drop fills: a border draws the track, system colours the thumb and the on state. */
+  @media (forced-colors: active) {
+    :where([data-part='switch']) input {
+      box-sizing: content-box;
+      border: 1px solid CanvasText;
+    }
+    :where([data-part='switch']) input::after {
+      background: CanvasText;
+    }
+    :where([data-part='switch']) input:checked {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    :where([data-part='switch']) input:checked::after {
+      background: HighlightText;
+    }
+  }
   /* end part */
 
   /* part: radio-group */
@@ -1370,6 +1387,12 @@
       height: 100dvh;
       border-inline-end: 1px solid var(--ui-sidebar-border);
       box-shadow: var(--ui-shadow);
+    }
+  }
+  /* Forced colours drop the tint and the bar: the current page is underlined. */
+  @media (forced-colors: active) {
+    :where([data-part='sidebar']) a[aria-current='page'] {
+      text-decoration: underline;
     }
   }
   /* end part */

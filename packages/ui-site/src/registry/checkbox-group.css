@@ -61,6 +61,23 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
+  /* Forced colours drop fills: a border draws the track, system colours the thumb and the on state. */
+  @media (forced-colors: active) {
+    :where([data-part='switch']) input {
+      box-sizing: content-box;
+      border: 1px solid CanvasText;
+    }
+    :where([data-part='switch']) input::after {
+      background: CanvasText;
+    }
+    :where([data-part='switch']) input:checked {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    :where([data-part='switch']) input:checked::after {
+      background: HighlightText;
+    }
+  }
 
   /* Checkbox group: a fieldset with its legend; the boxes are the checkbox's own (the browser draws the mixed state's
      dash). The "all" box comes first, set off from the others by a rule. */

@@ -85,6 +85,12 @@
       box-shadow: var(--ui-shadow);
     }
   }
+  /* Forced colours drop the tint and the bar: the current page is underlined. */
+  @media (forced-colors: active) {
+    :where([data-part='sidebar']) a[aria-current='page'] {
+      text-decoration: underline;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
