@@ -39,3 +39,9 @@ test('a function the expression runs as it is read (called at once, or given to 
   expect(() => build(island('<p>{{ rows.map((n) => n++).join() }}</p>'))).not.toThrow()
   expect(() => build(island('<p [title]="later(() => n++)">a</p>'))).not.toThrow()
 })
+
+test('track is checked with the row\'s names in scope: a write to the item or $index is an error', () => {
+  expect(() => build(island('<ul>@for (row of rows; track row++) {<li>a</li>}</ul>'))).toThrow(/^x\.tscl:2:35 this expression writes row/)
+  expect(() => build(island('<ul>@for (row of rows; track $index++) {<li>a</li>}</ul>'))).toThrow(/this expression writes \$index/)
+  expect(() => build(island('<ul>@for (row of rows; track row) {<li>a</li>}</ul>'))).not.toThrow()
+})

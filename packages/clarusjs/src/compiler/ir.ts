@@ -255,10 +255,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   for (const input of parsed.inputs) if (input.default !== undefined) checkExpr(input.default, file, source, input.start)
   // A template expression only reads (#842, #883): it runs at every render, and in an island again at every update (a
   // write there loops). Its writes to the script's names, inputs and row names are errors.
-  const readExpr = (expr: string, at: number) => {
+  const readExpr = (expr: string, at: number, row: string[] = []) => {
     checkExpr(expr, file, source, at)
     const found = source.indexOf(expr, at)
-    for (const w of writesTo(expr, new Set([...scriptScope, ...loopNames, ...parsed.inputs.map((i) => i.name)]), true)) {
+    for (const w of writesTo(expr, new Set([...scriptScope, ...loopNames, ...row, ...parsed.inputs.map((i) => i.name)]), true)) {
       fail(`this expression writes ${w.name}: a template expression runs at every render, so it can only read. Change ${w.name} in an event handler or an effect()`, (found === -1 ? at : found) + w.start)
     }
   }
@@ -349,7 +349,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
       }
       readExpr(node.list, node.listStart)
-      if (node.track !== null) readExpr(node.track, node.trackStart)
+      // track reads the row: its names are in scope there, not in the list
+      if (node.track !== null) readExpr(node.track, node.trackStart, [node.item.trim(), ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)])
       blockInRawText('for', rawText, node.start)
       const block = stateful ? forCount++ : -1
       // A browser row's code uses __cl_ names of its own (#864 review): an item or alias named like one of them breaks
