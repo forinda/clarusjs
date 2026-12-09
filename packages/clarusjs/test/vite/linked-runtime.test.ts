@@ -48,3 +48,25 @@ test('dev: a project\'s own fs.allow is kept, with the runtime added', async () 
     await server.close()
   }
 }, 30_000)
+
+// Vite resolves the root through symlinks (and Windows short names, RUNNER~1) before computing its default allow list;
+// a list computed from the root as given named a path no requested file is under, so dev pages got 403s on Windows.
+test('dev: a root given through a symlink keeps Vite\'s default fs.allow (the real path)', async () => {
+  const real = app()
+  const root = resolve(mkdtempSync(resolve(tmpdir(), 'clarus-alias-')), 'app')
+  symlinkSync(real, root, 'junction')
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs()] })
+  await server.listen()
+  try {
+    const url = server.resolvedUrls!.local[0]!
+    const page = await (await fetch(url)).text()
+    expect(page).toContain('<button')
+    // The island's module, a file under the app's real path.
+    const src = /<cl-island[^>]* src="([^"]+)"/.exec(page)?.[1]
+    expect(src).toBeTruthy()
+    expect((await fetch(new URL(src!.replace(/&amp;/g, '&'), url))).status).toBe(200)
+    expect((await fetch(new URL('/cl-loader.js', url))).status).toBe(200)
+  } finally {
+    await server.close()
+  }
+}, 30_000)
