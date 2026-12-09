@@ -364,7 +364,7 @@ test('#1078 review: a factory read as a value is still an unknown name; the fact
 `,
   }
   expect(hover(files, '/app/c.tscl', 'defProps').docs).toContain('inputs')
-  expect(hover(files, '/app/c.tscl', '').errors.join('\n')).toContain("Cannot find name 'defProps'")
+  expect((hover(files, '/app/c.tscl', '') as { errors: string[] }).errors.join('\n')).toContain("Cannot find name 'defProps'")
 })
 
 test('#1078 review: the factories hover in a JavaScript script, and a comment or a string naming one changes nothing', () => {
