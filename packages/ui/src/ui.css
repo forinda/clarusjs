@@ -631,6 +631,20 @@
     position: relative;
     z-index: 1;
   }
+  /* Forced colours drop the tint and the accent border: pressed is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='toggle'])[aria-pressed='true'],
+    :where([data-part='toggle-item'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='toggle'])[aria-pressed='true'] *,
+    :where([data-part='toggle-item'])[aria-pressed='true'] * {
+      color: inherit;
+    }
+  }
   /* end part */
 
   /* part: toolbar */
@@ -1677,6 +1691,18 @@
   :where([data-part='suggestion'])[aria-selected='true'] {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
+  }
+  /* Forced colours drop the tint and the bar: a pressed tool is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tool'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='tool'])[aria-pressed='true'] * {
+      color: inherit;
+    }
   }
   /* end part */
 
