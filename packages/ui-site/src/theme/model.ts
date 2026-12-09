@@ -63,7 +63,7 @@ export const DERIVED: [name: string, value: string][] = [
   ['success-soft-fg', 'var(--ui-success)'],
   ['info-soft', 'color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg))'],
   ['info-soft-fg', 'var(--ui-info)'],
-  ['subtle', 'color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))'], // a neutral fill: secondary, muted surfaces, hovers
+  ['subtle', 'color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))'], // a neutral fill: secondary, muted surfaces, hovers; from raised, so it shows on cards and sidebars in dark
   ['card', 'var(--ui-raised)'],
   ['card-fg', 'var(--ui-fg)'],
   ['popover', 'var(--ui-overlay)'],

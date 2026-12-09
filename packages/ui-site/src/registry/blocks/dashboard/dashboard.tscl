@@ -198,6 +198,17 @@
       font-weight: var(--ui-weight-regular);
       font-variant-numeric: tabular-nums;
     }
+    @media (forced-colors: active) {
+      :where(.dash-table-status button[aria-pressed='true']) {
+        forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+        background: Highlight;
+        color: HighlightText;
+        outline-color: CanvasText;
+      }
+      :where(.dash-table-status button[aria-pressed='true'] *) {
+        color: inherit;
+      }
+    }
     :where(.dash-table-status button:focus-visible),
     :where(.dash-table th button:focus-visible) {
       outline: var(--ui-focus-width) solid var(--ui-ring);

@@ -193,8 +193,8 @@
 }
 /*
   Derived from the tokens above: cards and sidebars sit on the raised surface, popovers on the overlay; a neutral fill
-  (--ui-subtle) mixes a little text into the background; the accent brings its focus ring, hover and soft tint (kept
-  for selection), and each status its soft container. The hover moves the accent away from the background: darker
+  (--ui-subtle) mixes a little text into the raised surface, so it steps off both surfaces in dark; the accent brings
+  its focus ring, hover and soft tint (kept for selection), and each status its soft container. The hover moves the accent away from the background: darker
   in light, lighter in dark (light-dark() follows the color-scheme each token rule sets).
   Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
   setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
@@ -208,7 +208,7 @@
   --ui-success-soft-fg: var(--ui-success);
   --ui-info-soft: color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg));
   --ui-info-soft-fg: var(--ui-info);
-  --ui-subtle: color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg));
+  --ui-subtle: color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised));
   --ui-card: var(--ui-raised);
   --ui-card-fg: var(--ui-fg);
   --ui-popover: var(--ui-overlay);
@@ -630,6 +630,20 @@
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):focus-visible {
     position: relative;
     z-index: 1;
+  }
+  /* Forced colours drop the tint and the accent border: pressed is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='toggle'])[aria-pressed='true'],
+    :where([data-part='toggle-item'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='toggle'])[aria-pressed='true'] *,
+    :where([data-part='toggle-item'])[aria-pressed='true'] * {
+      color: inherit;
+    }
   }
   /* end part */
 
@@ -1677,6 +1691,18 @@
   :where([data-part='suggestion'])[aria-selected='true'] {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
+  }
+  /* Forced colours drop the tint and the bar: a pressed tool is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tool'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='tool'])[aria-pressed='true'] * {
+      color: inherit;
+    }
   }
   /* end part */
 
