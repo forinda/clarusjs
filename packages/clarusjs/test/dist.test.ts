@@ -152,10 +152,14 @@ test('the clarusjs command is built, with a shebang', () => {
 // document: event warning and the misspelled event check (#832 item 9: lint's DOM event names and edit distance) take
 // it to 262,033 / 919,026 B, and Netlify's and Cloudflare's flat pages, Open Graph array tags and the font-preload
 // warning (their own commits in this batch) add more.
-test('size budget: the published package stays small (tarball 265 KB, unpacked 920 KB)', () => {
+// 960 KB unpacked (batch 8): main is at 266,218 / 934,580 B; batch 8 (template expressions that accept `!`, `as` and
+// `satisfies` and the type stripping behind them, check reporting errors without a file and its lock, endpoint and load
+// import failures answering 500, the build's config memo) takes the unpacked size to 945,929 B. The tarball (269,143 B)
+// stays inside 265 KB. No browser asset changes.
+test('size budget: the published package stays small (tarball 265 KB, unpacked 960 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(265 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(920 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(960 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
