@@ -264,6 +264,8 @@ const before: ((t: Transition) => unknown)[] = []
 const after: ((t: Transition) => unknown)[] = []
 // The page's navigator (the router or fragments, a separate script) reports each step here and waits for it.
 if (browser) {
+  // The browser already animated this navigation (a swipe back on iOS or Android): no view transition on top of it.
+  navigation?.addEventListener('navigate', (e) => (animated = (e as Event & { hasUAVisualTransition?: boolean }).hasUAVisualTransition))
   ;(globalThis as { __clNav?: unknown }).__clNav = async (step: string | undefined, t: Transition) => {
     navigating.set(step ? { ...t } : null)
     if (step != 'swapping') done?.() // the new page is in (or the navigation ended): the transition animates
@@ -272,7 +274,7 @@ if (browser) {
     for (const hook of [...hooks]) if (hooks.includes(hook)) await hook(t)
     // A view transition: the browser snapshots this page, then the swap (which waits for this) runs inside it.
     const start = (document as { startViewTransition?(update: () => Promise<void>): { ready: Promise<void> } }).startViewTransition
-    if (step == 'swapping' && transitions && start) {
+    if (step == 'swapping' && transitions && start && !animated) {
       // The update ends once the new page is in: the navigator's next __clAttach comes right after the swap. Not at
       // `swapped`, after the islands load: a slow chunk froze the old page and lost clicks (#903).
       const g = globalThis as { __clAttach?: (...a: unknown[]) => unknown }
@@ -285,6 +287,7 @@ if (browser) {
   }
 }
 let transitions = false
+let animated: boolean | undefined
 let done: (() => void) | undefined
 
 /**
