@@ -150,3 +150,25 @@ test('the new page scrolls into place as it is swapped in, before its islands lo
     expect(seen).toEqual(keep ? ['attach'] : ['scroll New', 'attach']) // once
   }
 })
+
+// The new page's islands that attach right away start downloading as soon as its HTML is parsed, alongside the
+// stylesheet wait and the in-between hooks, never awaited: a slow chunk must not hold the old page (#903). Only from
+// the page's own origin (happy-dom's: http://localhost:3000), within what the loader allows.
+const loads: string[] = []
+// The in-between hooks take a while (a beforeSwap animation): the chunks load meanwhile, the old page still on screen.
+const gate = () => new Promise<boolean>((r) => setTimeout(r, 50, true))
+const heading = () => document.querySelector('h1')!.textContent
+vi.mock('http://localhost:3000/assets/a.js', () => { loads.push(`a ${heading()}`); return {} })
+vi.mock('http://localhost:3000/guide/next/assets/c.js', () => { loads.push(`c ${heading()}`); return {} })
+vi.mock('http://localhost:3000/assets/b.js', () => { loads.push(`b (deferred) ${heading()}`); return {} })
+vi.mock('http://localhost:3000/assets/slow.js', () => new Promise(() => {})) // never arrives
+vi.mock('http://localhost:3000/assets/broken.js', () => { throw new Error('offline') })
+const page = '<title>N</title><main data-cl-swap><h1>New</h1><cl-island c="a" src="/assets/a.js"></cl-island><cl-island c="b" src="/assets/b.js" a="visible"></cl-island><cl-island c="c" src="assets/c.js"></cl-island><cl-island c="d" src="https://evil.example/d.js"></cl-island><cl-island c="e" src="data:text/javascript,1"></cl-island><cl-island c="slow" src="/assets/slow.js"></cl-island><cl-island c="broken" src="/assets/broken.js"></cl-island></main>'
+
+test('swap() imports the new page\'s eager islands before the swap, as the loader resolves them; never deferred or foreign ones, never waiting for them', async () => {
+  document.body.innerHTML = '<main data-cl-swap><h1>Old</h1></main>'
+  await swap(new URL('/guide/next/', location.href), async () => new Response(page), gate)
+  expect(heading()).toBe('New') // not held by slow.js, nor stopped by broken.js
+  await new Promise((r) => setTimeout(r, 50))
+  expect(loads.sort()).toEqual(['a Old', 'c Old'])
+})

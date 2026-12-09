@@ -48,6 +48,21 @@ let ownScroll: string | null | undefined
  */
 export let swapped = () => {}
 
+/**
+ * Starts loading the new page's islands that attach right away (no `a` mode) as soon as its HTML is parsed, so their
+ * chunks arrive alongside the stylesheets and the in-between hooks; never awaited (a slow chunk must not hold the old
+ * page, #903). Resolved against the page, as the loader resolves them after the swap, so its own import finds them in
+ * the module map. Failures are the loader's to report.
+ * ponytail: from the page's origin only, within what the loader allows; a CDN base's islands (the loader's origin)
+ * still load when they attach. Add `new URL(import.meta.url).origin` (~19 B) when the budget has room.
+ */
+export function preload(doc: ParentNode, url: URL): void {
+  for (const el of doc.querySelectorAll('cl-island:not([a])')) {
+    const { href } = new URL(el.getAttribute('src')!, url)
+    if (href.startsWith(url.origin + '/')) import(/* @vite-ignore */ href).catch(() => {})
+  }
+}
+
 /** The router put in the next page's <html> attributes: keep scrolling instant, then put back that page's own. */
 export function newRoot({ style }: HTMLElement): void {
   if (ownScroll != null) (ownScroll = style.scrollBehavior), (style.scrollBehavior = 'auto')

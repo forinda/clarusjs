@@ -155,6 +155,14 @@ Every page change goes through `loading` (the next page is fetched), then `swapp
 html[data-cl-navigating] .progress { opacity: 1 }
 ```
 
+  Most page changes take a few milliseconds: show the indicator only once one has taken longer, so a fast one never flashes it. An animation delay does it, with no script:
+
+```css
+.progress { opacity: 0 }
+html[data-cl-navigating] .progress { animation: show 0s 200ms both } /* hidden for the first 200 ms */
+@keyframes show { from { opacity: 0 } to { opacity: 1 } }
+```
+
 - **In an island**: `navigating` is the transition in progress, or `null`. It knows where it's going, so a link can show its own spinner:
 
 ```tscl
@@ -199,4 +207,4 @@ import { viewTransitions } from 'clarusjs/navigation'
 viewTransitions() // once, from any island
 ```
 
-Page changes then run as [view transitions](https://developer.mozilla.org/docs/Web/API/View_Transition_API) where the browser has them (the whole page, old to new: not [`@transition`](/guide/animations#transition), which animates an `@if` inside an island): a cross-fade by default, changed with `::view-transition-*` rules in your CSS. Elsewhere they stay instant. `beforeSwap` hooks run before the browser's snapshot of the old page, `afterSwap` hooks once the new one is in. The docs theme turns it on with `viewTransitions: true` in its config, as this site does.
+Page changes then run as [view transitions](https://developer.mozilla.org/docs/Web/API/View_Transition_API) where the browser has them (the whole page, old to new: not [`@transition`](/guide/animations#transition), which animates an `@if` inside an island): a cross-fade by default, changed with `::view-transition-*` rules in your CSS. Elsewhere they stay instant. `beforeSwap` hooks run before the browser's snapshot of the old page, `afterSwap` hooks once the new one is in. The docs theme turns it on with `viewTransitions: true` in its config, as this site does. A page change the browser already animated, such as a swipe back on iOS or Android, runs without one, so it doesn't play twice.

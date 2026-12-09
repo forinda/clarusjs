@@ -11,6 +11,8 @@ const shell = Object.assign(document.createElement('script'), { id: 'cl-routes' 
 shell.dataset.title = '%s'
 document.head.append(shell)
 
+// swapIn() takes the parsed page
+const doc = (html: string) => new DOMParser().parseFromString(html, 'text/html')
 const now = () => true // isCurrent: no newer navigation
 const table = [{ p: '/app', r: '/render/app.js' }, { p: '/app/[id]', r: '/render/app-id.js' }]
 // show()'s URL and its match in the route table (the router matches before it shows)
@@ -116,7 +118,7 @@ test('#192: a redirected __data.json request (the server sent the page) is an er
 test('#196: swapIn() puts a whole page in: body, <html> attributes, title, islands (inline scripts: e2e)', async () => {
   const attach = vi.fn()
   ;(globalThis as { __clAttach?: unknown }).__clAttach = attach
-  await swapIn('<html lang="en"><head><title>Page not found · Site</title></head><body><h1>Gone</h1></body></html>')
+  await swapIn(doc('<html lang="en"><head><title>Page not found · Site</title></head><body><h1>Gone</h1></body></html>'))
   expect(document.title).toBe('Page not found · Site') // as written; show() passes the title template
   expect(document.documentElement.lang).toBe('en')
   expect(document.body.innerHTML).toBe('<h1>Gone</h1>')
@@ -131,19 +133,19 @@ test("swapIn() puts in the next page's viewport, or the site's for a page withou
   const viewport = () => [...document.head.querySelectorAll('meta[name=viewport]')].map((m) => m.getAttribute('content'))
   expect(viewport()).toEqual(['width=device-width', 'width=500'])
   // the first swap is the shell's own page, which sets the viewport the shell copied
-  await swapIn('<html><head><title>A</title><meta name="viewport" content="width=500"></head><body><h1>A</h1></body></html>')
+  await swapIn(doc('<html><head><title>A</title><meta name="viewport" content="width=500"></head><body><h1>A</h1></body></html>'))
   expect(viewport()).toEqual(['width=device-width', 'width=500'])
-  await swapIn('<html><head><title>B</title></head><body><h1>B</h1></body></html>')
+  await swapIn(doc('<html><head><title>B</title></head><body><h1>B</h1></body></html>'))
   expect(viewport().at(-1)).toBe('width=device-width')
-  await swapIn('<html><head><title>C</title></head><body><cl-head><meta name="viewport" content="width=600"></cl-head><h1>C</h1></body></html>')
+  await swapIn(doc('<html><head><title>C</title></head><body><cl-head><meta name="viewport" content="width=600"></cl-head><h1>C</h1></body></html>'))
   expect(viewport().at(-1)).toBe('width=600')
-  await swapIn('<html><head><title>D</title><meta name="viewport" content="width=700"></head><body><h1>D</h1></body></html>')
+  await swapIn(doc('<html><head><title>D</title><meta name="viewport" content="width=700"></head><body><h1>D</h1></body></html>'))
   expect(viewport()).toEqual(['width=device-width', 'width=700'])
   // a shell whose first page had none: the page's own is added after the site's
   document.head.querySelectorAll('meta[name=viewport]')[1]!.remove()
-  await swapIn('<html><head><title>D2</title></head><body><h1>D2</h1></body></html>')
+  await swapIn(doc('<html><head><title>D2</title></head><body><h1>D2</h1></body></html>'))
   expect(viewport()).toEqual(['width=device-width'])
-  await swapIn('<html><head><title>E</title></head><body><cl-head><meta name="viewport" content="width=800"></cl-head></body></html>')
+  await swapIn(doc('<html><head><title>E</title></head><body><cl-head><meta name="viewport" content="width=800"></cl-head></body></html>'))
   expect(viewport()).toEqual(['width=device-width', 'width=800'])
 })
 
@@ -162,9 +164,9 @@ test('#1074: a client navigation moves the page\'s <cl-head> tags into <head>, r
   expect(document.querySelector('cl-head')).toBeNull()
   expect(head()).toEqual(['<link rel="canonical" href="https://x/B">', '<link rel="icon" href="/site.ico">', '<meta name="description" content="B page">', '<meta property="og:site_name" content="Site">'])
   // a layout's description in the page's own <head> counts too (the shell took it from there)
-  await swapIn('<html><head><title>C</title><meta name="description" content="C layout"></head><body><h1>C</h1></body></html>')
+  await swapIn(doc('<html><head><title>C</title><meta name="description" content="C layout"></head><body><h1>C</h1></body></html>'))
   expect(head()).toEqual(['<link rel="icon" href="/site.ico">', '<meta name="description" content="C layout">', '<meta property="og:site_name" content="Site">'])
-  await swapIn('<html><head><title>D</title></head><body><h1>D</h1></body></html>')
+  await swapIn(doc('<html><head><title>D</title></head><body><h1>D</h1></body></html>'))
   expect(head()).toEqual(['<link rel="icon" href="/site.ico">', '<meta property="og:site_name" content="Site">'])
 })
 
@@ -181,12 +183,12 @@ test('swapIn runs a page\'s inline scripts, never its data (JSON-LD, JSON): thos
   const append = vi.spyOn(document.head, 'append').mockImplementation((...nodes) => {
     for (const n of nodes) if (n instanceof HTMLScriptElement) appended.push([n.type, n.textContent ?? ''])
   })
-  await swapIn('<html><head><title>T</title>'
+  await swapIn(doc('<html><head><title>T</title>'
     + '<script>run("plain")</script>'
     + '<script type="module">run("module")</script>'
     + '<script type="application/ld+json">{"@context":"https://schema.org","name":"x"}</script>'
     + '<script type="application/json" id="data">{"a":1}</script>'
-    + '</head><body><p>x</p></body></html>')
+    + '</head><body><p>x</p></body></html>'))
   append.mockRestore()
   expect(appended).toEqual([['', 'run("plain")'], ['module', 'run("module")']])
 })
@@ -211,4 +213,22 @@ test('a client route scrolls into place as it is swapped in, before its islands 
   loaded()
   await done
   expect(seen).toEqual(['scroll App', 'attach'])
+})
+
+// See fragments.test.ts: only from the page's own origin (happy-dom's: http://localhost:3000).
+const loads: string[] = []
+// The in-between hooks take a while (a beforeSwap animation): the chunks load meanwhile, the old page still on screen.
+const gate = () => new Promise<boolean>((r) => setTimeout(r, 50, true))
+vi.mock('http://localhost:3000/assets/r-a.js', () => { loads.push(`a ${document.querySelector('h1')!.textContent}`); return {} })
+vi.mock('http://localhost:3000/assets/r-b.js', () => { loads.push('b (deferred)'); return {} })
+vi.mock('http://localhost:3000/assets/r-slow.js', () => new Promise(() => {}))
+vi.mock('http://localhost:3000/assets/r-broken.js', () => { throw new Error('offline') })
+
+test('show() imports the new page\'s eager islands before the swap; never deferred or foreign ones, never waiting for them', async () => {
+  document.body.innerHTML = '<h1>Old</h1>'
+  const html = '<html><head><title>t</title></head><body><h1>New</h1><cl-island c="a" src="/assets/r-a.js"></cl-island><cl-island c="b" src="/assets/r-b.js" a="idle"></cl-island><cl-island c="d" src="//evil.example/d.js"></cl-island><cl-island c="slow" src="/assets/r-slow.js"></cl-island><cl-island c="broken" src="/assets/r-broken.js"></cl-island></body></html>'
+  expect(await show(new URL('/app', location.href), matchRoute(table, '/app')!, gate, undefined, async () => ({ render: () => html }))).toBe(true)
+  expect(document.querySelector('h1')!.textContent).toBe('New')
+  await new Promise((r) => setTimeout(r, 50))
+  expect(loads).toEqual(['a Old'])
 })
