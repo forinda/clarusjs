@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { toBrowser } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
 import './data-check.ts'
-import { completeHead, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
+import { completeHead, renderTag, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
 const DATA = '__data.json'
@@ -385,6 +385,10 @@ export function createHandler(
   }
 
   // A page's stylesheet links: what it imports, then the component styles (so components can build on the base).
+  // The viewport of a document the handler writes (a page without its own, a client route's shell): the site's
+  // head.tags one if it has one, so it isn't lost behind the default (a page's <cl-head> one still wins).
+  const siteViewport = options.head?.tags?.find(([tag, attrs]) => tag === 'meta' && attrs.name === 'viewport')
+  const viewport = siteViewport ? renderTag(siteViewport) : '<meta name="viewport" content="width=device-width, initial-scale=1">'
   const links = (urls: string[]) => [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])].map((u) => `<link rel="stylesheet" href="${u}">`).join('')
   const pageLinks = (route: Route) => links(options.css?.[route.path] ?? [])
 
@@ -713,7 +717,7 @@ export function createHandler(
       checkPage(found.route.path, html)
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       // ponytail: lang is always "en"; a page in another language writes its own <html lang> (or a layout does).
-      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>clarusjs</title></head><body>${html}</body></html>`
+      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="en"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
         html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
       } catch (err) {
@@ -730,7 +734,7 @@ export function createHandler(
         const client = options.client ?? {}
         const prefix = (options.base ?? '/').replace(/\/$/, '')
         const table = routes.filter((r) => client[r.path]).map((r) => ({ p: (prefix + r.path).replace(/(.)\/$/, '$1'), r: client[r.path]! }))
-        const shell = `<!doctype html><html${attrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
+        const shell = `<!doctype html><html${attrs}><head><meta charset="utf-8">${viewport}` +
           // Every client page's stylesheets: the router keeps the head, so this is all they get.
           // ...and the 404 and 500 pages', which the router shows when a first render fails (data-base: where they are).
           links(routes.filter((r) => client[r.path] || r.path === '/404' || r.path === '/500').flatMap((r) => options.css?.[r.path] ?? [])) +

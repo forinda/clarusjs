@@ -116,3 +116,23 @@ test('a page without its own document keeps one viewport: its own over the defau
   expect(html.match(/name="viewport"/g)).toHaveLength(1)
   expect(html).toContain('<meta name="viewport" content="width=500">')
 })
+
+test("a site's viewport tag replaces the default one of a page without its own document, and the page's still wins", async () => {
+  const tags: HeadTag[] = [['meta', { name: 'viewport', content: 'width=device-width, viewport-fit=cover' }]]
+  const plain = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<h1>x</h1>' }) }, { head: { tags } })
+  const html = await get(plain)
+  expect(html.match(/name="viewport"/g)).toHaveLength(1)
+  expect(html).toContain('<meta charset="utf-8"><meta name="viewport" content="width=device-width, viewport-fit=cover">')
+  const own = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>' }) }, { head: { tags } })
+  expect((await get(own)).match(/<meta name="viewport"[^>]*>/g)).toEqual(['<meta name="viewport" content="width=500">'])
+})
+
+test("a client route's shell takes its page's viewport, else the site's", async () => {
+  const tags: HeadTag[] = [['meta', { name: 'viewport', content: 'width=device-width, viewport-fit=cover' }]]
+  const shell = async (render: string) => {
+    const h = createHandler({ '/src/pages/app.tscl': async () => ({ render: () => render }) }, { modes: { '/app': 'client' }, client: { '/app': '/r.js' }, head: { tags } })
+    return ((await (await h.fetch(new Request('http://x/app'))).text()).match(/<meta name="viewport"[^>]*>/g))
+  }
+  expect(await shell('<h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">'])
+  expect(await shell('<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>')).toEqual(['<meta name="viewport" content="width=500">'])
+})
