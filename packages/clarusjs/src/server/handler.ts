@@ -162,6 +162,8 @@ export function guardFiles(file: string): string[][] {
  * `handle()` in src/server.ts: runs once per request before any page loads, to resolve the session into `locals`.
  * Returning a Response (such as `redirect('/login')`) answers the request instead. `resolve()` gives the answer the
  * request would get (the page, endpoint or error page), once: return it, with headers added, to change the answer.
+ * Only that Response itself keeps the answer's caching; any other (a copy too) is `private, no-store` unless it sets
+ * Cache-Control.
  * @example
  * ```ts
  * // src/server.ts
@@ -477,7 +479,8 @@ export function createHandler(
       const visitor = { only: false }
       // resolve(): this request's answer, made once however often handle() asks (and used when it returns nothing).
       let resolved: Promise<Response> | undefined
-      const resolve = () => (resolved ??= answer(request, jar.cookies, locals, visitor))
+      let answered: Response | undefined // what resolve() gave: only that object keeps the answer's caching
+      const resolve = () => (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
       if (options.hooks?.handle) {
         let early: void | Response
         try {
@@ -487,11 +490,11 @@ export function createHandler(
           if (options.dev) throw err
           return jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
-        // A Response of handle()'s own depends on the visitor; one after resolve() is as private as the answer was.
-        if (early instanceof Response && !resolved) return privately(jar.apply(early), true)
+        // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
+        // resolved Response itself is as private as the answer was.
         if (early instanceof Response) {
           const response = jar.apply(early)
-          return privately(response, visitor.only || response.headers.has('set-cookie'))
+          return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
         }
       }
       const response = jar.apply(await resolve())

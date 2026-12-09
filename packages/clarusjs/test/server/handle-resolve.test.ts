@@ -40,3 +40,13 @@ test('a static route\'s answer through resolve() stays public; another Response 
   const teapot = app(() => new Response('no', { status: 418 }))
   expect((await teapot.fetch(new Request('http://x/'))).status).toBe(418)
 })
+
+test('only the resolved answer itself keeps its cache headers: another Response after resolve() is private', async () => {
+  const h = (handle: Handle) => createHandler({ '/src/pages/index.tscl': page }, { hooks: { handle } })
+  const same = await h(async ({ resolve }) => resolve()).fetch(new Request('http://x/'))
+  expect(same.headers.get('cache-control')).toBeNull()
+  const own = await h(async ({ resolve }) => { await resolve(); return new Response('for ann') }).fetch(new Request('http://x/'))
+  expect(own.headers.get('cache-control')).toBe('private, no-store')
+  const copy = await h(async ({ resolve }) => { const r = await resolve(); return new Response(r.body, r) }).fetch(new Request('http://x/'))
+  expect(copy.headers.get('cache-control')).toBe('private, no-store')
+})

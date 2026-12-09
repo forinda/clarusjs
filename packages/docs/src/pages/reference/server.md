@@ -109,7 +109,7 @@ export const handle: Handle = async ({ cookies, locals, resolve }) => {
 - **It answers once:** calling `resolve()` again gives the same `Response`. If `handle()` calls it and returns nothing, that `Response` is the answer.
 - **Set `locals` before calling it:** pages and endpoints run inside `resolve()`. Cookies set after it still reach the answer.
 - **A `Response` from `fetch()` or `Response.redirect()` has read-only headers,** also when an endpoint or `load()` returns one: copy it (`new Response(r.body, r)`) to change them. Pages, `redirect()` and error pages can be changed as they are.
-- **Caching stays as it was:** a public page through `resolve()` stays public, while a `Response` of `handle()`'s own is `private, no-store` unless it sets `Cache-Control`.
+- **Caching:** the `Response` `resolve()` gave, returned itself (headers changed on it or not), is cached as it would be without `handle()`, so a public page stays public. Any other `Response`, a copy of it included, is `private, no-store` unless it sets `Cache-Control`: it may hold the visitor's data.
 
 ## handleError() {since=0.26.0}
 
