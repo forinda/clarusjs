@@ -33,7 +33,9 @@ export type Files = {
 // components, layouts and the stateful check all read every page: a large page was parsed 32 times in one build.
 // ponytail: unbounded, one entry per file (its latest text).
 const parses = new Map<string, { text: string; names: ComponentNames | undefined; parsed: ReturnType<typeof parse> }>()
-const states = new Map<string, { text: string; key: string; names: ComponentNames | undefined; stateful: boolean }>()
+// One client compile per file, source and options, for both its stylesheet (componentCss) and the stateful check: an
+// island with a <style> was compiled for each (#887). The scope doesn't change whether it's an island.
+const clientCompiles = new Map<string, { text: string; key: string; names: ComponentNames | undefined; out: { stateful: boolean; css: string } }>()
 // One entry per file, however it's named: the disk walk keeps the project's path as given (a symlink, a Windows short
 // name, backslashes) while Vite's ids are real forward-slash paths.
 const id = (file: string) => real(file).replace(/\\/g, '/')
@@ -49,18 +51,23 @@ export function parseFile(file: string, text: string, names: ComponentNames | un
   return parsed
 }
 
+/** A component's client compile (whether it's an island, its CSS), once per source and options. */
+export function clientCompile(file: string, text: string, scope: string, layouts: string[] | undefined, components: ComponentNames | undefined): { stateful: boolean; css: string } {
+  const key = JSON.stringify([scope, layouts ?? null])
+  const known = clientCompiles.get(id(file))
+  if (known?.text === text && known.key === key && known.names === components) return known.out
+  const { stateful, css } = compile(text, { file, target: 'client', scope, icon: iconsFor(file), layouts, components })
+  clientCompiles.set(id(file), { text, key, names: components, out: { stateful, css } })
+  return { stateful, css }
+}
+
 /** Whether a component is an island, from one client compile per source and options. */
-export function isStateful(file: string, text: string, layouts: string[] | undefined, components: ComponentNames | undefined): boolean {
+export function isStateful(file: string, text: string, layouts: string[] | undefined, components: ComponentNames | undefined, scope: string): boolean {
   // Without a <script>, only a @model input makes an island (isIsland in compiler/ir.ts; a page's layouts don't change
   // it): the parse says so without a compile. Every Markdown page is one, and compiling them was a tenth of a build.
   const parsed = parseFile(file, text, components)
   if (!parsed.script) return parsed.inputs.some((i) => i.model)
-  const key = JSON.stringify(layouts ?? null)
-  const known = states.get(id(file))
-  if (known?.text === text && known.key === key && known.names === components) return known.stateful
-  const { stateful } = compile(text, { file, target: 'client', icon: iconsFor(file), layouts, components })
-  states.set(id(file), { text, key, names: components, stateful })
-  return stateful
+  return clientCompile(file, text, scope, layouts, components).stateful
 }
 
 /**
