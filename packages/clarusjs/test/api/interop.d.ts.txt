@@ -17,3 +17,15 @@ export interface FromOptions<T> {
 export type Source<S> = {
     subscribe(fn: (value: S) => void): Unsubscribe;
 } | ((set: (value: S) => void) => Unsubscribe);
+
+// Signal (not exported here, reached from the exports above)
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}
+
+// Unsubscribe (not exported here, reached from the exports above)
+type Unsubscribe = (() => unknown) | {
+    unsubscribe(): unknown;
+} | void;
