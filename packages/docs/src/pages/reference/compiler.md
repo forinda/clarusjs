@@ -36,6 +36,8 @@ Compiles a `.tscl` component. For the server target, the result is a module whos
   - **`layouts`**: the page's [layouts](/guide/layouts), outermost first, as import specifiers (`'/src/pages/+layout.tscl'`). The template is wrapped in them, each getting the route's `path` and `params`; a page with `@layout none` isn't. The Vite plugin passes its folder and config layouts.
   - **`icon`**: `(name) => IconLookup`, finds the icons of [`<icon name="set:name" />`](/guide/icons). Pass `(name) => resolveIcon(name, file)` from `clarusjs/icons`; without it, `<icon>` is an error. The Vite plugin, `clarusjs check` and the editor pass it.
 
+`CompileOptions` also has `loader` and `hot`, marked `@internal`: only the Vite plugin passes them, and they may change without notice.
+
 ### Returns
 
 A `CompileResult`:
