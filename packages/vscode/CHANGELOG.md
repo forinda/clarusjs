@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `non-reactive-update` no longer warns about a handler's write inside a block that binds the name (`@then (n) { <button (click)="n = 1"> }`, a `@for` row, a slot fill): there it isn't the script's `let`.
 - A script that binds `state`, `derived` or `shared` itself (an import from another module, a function, a variable) where the compiler needs the runtime's shows the compiler's error at that name, saying to rename it or import it under another name, instead of "Import declaration conflicts with local declaration" or nothing.
 - A script that imports `state`, `derived` or `shared` from `clarusjs/runtime` itself no longer shows "Import declaration conflicts with local declaration" on that import.
 - New lint rules `html-nesting` and `script-css-import` (warnings). `html-nesting` flags nestings the browser's HTML parser rewrites, naming both elements and what the browser does: a `<div>` (or a list, a table, a heading…) inside `<p>`, `<a>` in `<a>`, `<button>` in `<button>`, `<form>` in `<form>`, `<li>` in `<li>`, a heading in a heading, table parts outside a table and other elements straight in one. `script-css-import` flags `import './x.css'` in a script, which no page links: `@import './x.css'` in the template instead.

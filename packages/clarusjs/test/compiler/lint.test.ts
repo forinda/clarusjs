@@ -493,6 +493,16 @@ test('non-reactive-update: a name an @then, @catch, @for row or slot fill binds 
   expect(unnotified(`${script}<ul>@for (n of xs; track n) { <li>a</li> } @empty { {{ n }} }</ul>`)).toHaveLength(1)
 })
 
+test('non-reactive-update (#1137): a handler\'s write inside a block that binds the name is to the block\'s, not the script\'s', () => {
+  const script = '<script>let n = 0</script><p>{{ n }}</p>'
+  expect(unnotified(`${script}@await (p) { } @then (n) { <button (click)="n = 1">a</button> } @catch (n) { <button (click)="n++">b</button> }`)).toEqual([])
+  expect(unnotified(`${script}<ul>@for (n of xs; track n) { <li (click)="n = 1">a</li> }</ul><ul>@for (x of xs; track x; let n = $index) { <li (click)="n = 1">b</li> }</ul>`)).toEqual([])
+  expect(unnotified(`${script}<List>@slot('row', { n }) { <input [(value)]="n"> }</List>`)).toEqual([])
+  // outside them it is the script's
+  expect(unnotified(`${script}@await (p) { } @then (v) { <button (click)="n = 1">a</button> }`)).toHaveLength(1)
+  expect(unnotified(`${script}<ul>@for (n of xs; track n) { <li>a</li> } @empty { <button (click)="n = 1">b</button> }</ul>`)).toHaveLength(1)
+})
+
 const nesting = (source: string) => lint(source, file).filter((m) => m.rule === 'html-nesting').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
 
 test('html-nesting (#1127): a block element inside <p> closes it, through blocks and inline elements', () => {
