@@ -141,3 +141,30 @@ A page links its imported stylesheets, then its components' `<style>`s: in a bui
 ::: info
 `@scope` is supported in all current major browsers. In older ones, scoped rules are ignored.
 :::
+
+## Styles for every page
+
+Put a site's base CSS (resets, fonts, custom properties, Tailwind) in the layout every page shares: a `+layout.tscl` at the top of `src/pages`, a [config layout](/guide/layouts#layouts-in-the-config), or the layout every page imports. Pick one of these:
+
+| Way | Where it ends up | Through Vite |
+|---|---|---|
+| `@import '~/styles.css'` in the layout | a `<link>` clarusjs adds before the page's `</head>`, before the components' styles | yes: bundled, hashed, PostCSS, `url()`s |
+| `<style global>` in the layout | the components' stylesheet: in a build, one `cl-styles-….css` linked on every page; in dev, the layout's own `.tscl.css` | yes |
+| `<link rel="stylesheet" href="/site.css">` written in the layout's `<head>` | where you write it | no: a file in `public/`, served as is |
+
+```tscl
+{{-- src/pages/+layout.tscl --}}
+@import '~/styles.css'
+
+<!doctype html>
+<html lang="en">
+  <head><title>My site</title></head>
+  <body><slot /></body>
+</html>
+```
+
+- **Every page that uses the layout gets it**, and only those: a page with `@layout none`, or with no layout, doesn't.
+- **Use `@import`, not a script `import`.** An `import './styles.css'` in a component's `<script>` isn't linked into any page.
+- **Tailwind** is a stylesheet like any other: import its entry CSS (`@import "tailwindcss"`) in the layout ([Tailwind CSS](/guide/tailwind)).
+- **Scoped rules still win** over a global rule of the same weight in the same layer, and an unlayered global rule beats a scoped one in an `@layer` ([How scoping works](#how-scoping-works)).
+- **The stylesheet must end up in `<head>`**, where it holds back the first paint until it loads. It does as long as the layout that renders the document is the outermost one: wrapped in another layout, its links land in the `<body>`, and the page paints unstyled first ([The document goes outermost](/guide/layouts#the-document-goes-outermost)).
