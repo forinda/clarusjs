@@ -2226,6 +2226,16 @@ test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility;
   expect(css).toEqual({ h1: '60px', h2: '25px', mobile: 'none', flex: 'flex' })
 })
 
+test('the theme reads the --ui-* tokens: one accent restyles the header, the sidebar and the UI parts', async ({ page }) => {
+  await page.goto('/reference/template-syntax')
+  await page.evaluate(() => document.documentElement.style.setProperty('--ui-accent', '#ff0000'))
+  // Polled: the sidebar link's colour transitions.
+  await expect.poll(() => page.evaluate(() => {
+    const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
+    return { section: style('.site-header nav a[aria-current]').color, current: style('.sidebar a[aria-current="page"]').color, alias: style('html').getPropertyValue('--accent').trim() }
+  })).toEqual({ section: 'rgb(255, 0, 0)', current: 'rgb(255, 0, 0)', alias: '#ff0000' })
+})
+
 test('prose lines stay within 75 characters at 1280 px; code blocks and tables keep the full column', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/docs-sites/quick-start')

@@ -114,14 +114,12 @@ export function toCss(theme: Theme, scope = ':root'): string {
 }
 
 /**
- * The site around the demos in the theme's accent, light and dark: the docs theme's --accent and --accent-soft (header,
- * sidebar, links) and the accent --ui- tokens (the site's own components). Saved with toCss(theme, SCOPE).
+ * The site around the demos in the theme's accent, light and dark: the accent --ui- tokens, which the docs theme reads
+ * too (header, sidebar, links; its --accent is an alias, its soft tint derived) as do the site's own components.
+ * Saved with toCss(theme, SCOPE).
  */
 export function siteCss(theme: Theme): string {
-  // The docs theme's two (its soft tint is the --ui- one, derived on the same element), and this library's accent
-  // tokens for the site's own components (the Theme sheet's controls).
-  const decls = (t: Theme['light'], pad: string) =>
-    `${pad}--accent: ${t.accent};\n${pad}--accent-soft: var(--ui-accent-soft);\n${pad}--ui-accent: ${t.accent};\n${pad}--ui-accent-fg: ${t['accent-fg']};\n`
+  const decls = (t: Theme['light'], pad: string) => `${pad}--ui-accent: ${t.accent};\n${pad}--ui-accent-fg: ${t['accent-fg']};\n`
   // html:root, one step more specific than the docs theme's :root rules: the saved theme's <style> is set early in
   // <head>, before the stylesheets, and must still win.
   return `html:root {\n${decls(theme.light, '  ')}}\n@media (prefers-color-scheme: dark) {\n  html:root:not([data-theme='light']) {\n${decls(theme.dark, '    ')}  }\n}\nhtml:root[data-theme='dark'] {\n${decls(theme.dark, '  ')}}\n`
