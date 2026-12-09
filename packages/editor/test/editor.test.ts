@@ -176,6 +176,18 @@ test('onSend returning false keeps the text (a send the app refused)', () => {
   expect(ed.view.state.doc.textContent).toBe('keep me')
 })
 
+test("plainText takes every format a field posts: 'text' as a textarea sent it, LF line endings; an unknown format gives ''", async () => {
+  const { plainText } = await import('../src/core/plain-text.ts')
+  const posted: import('../src/core/plain-text.ts').Format = 'text'
+  expect(plainText('a\r\nb\r\n\r\nc ', posted)).toBe('a\nb\n\nc ') // as plainText gives the same content from JSON
+  expect(plainText('<b>x</b>', 'text')).toBe('<b>x</b>') // text is text, never parsed as HTML
+  expect(plainText('<p>x</p>', 'markdown' as never)).toBe('')
+  expect(plainText({ content: [] }, 'text')).toBe('')
+  // it loads no editor code: no runtime imports at all
+  const { readFileSync } = await import('node:fs')
+  expect(readFileSync(`${import.meta.dirname}/../src/core/plain-text.ts`, 'utf8')).not.toMatch(/^import (?!type )/m)
+})
+
 test('plainText never throws on bad input: an out-of-range character reference, a surrogate, broken JSON', async () => {
   const { plainText } = await import('../src/core/plain-text.ts')
   expect(plainText('<p>a&#99999999;b&#xD800;c&#x;</p>', 'html')).toBe('a�b�c&#x;')

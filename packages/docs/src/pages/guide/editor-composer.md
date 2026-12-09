@@ -47,6 +47,15 @@ From the server `<editor-field>` is a plain `<textarea>`: people can type, and w
 
 With JavaScript, a send that isn't cancelled also posts the form, when the field has a `[name]` and is inside one, so a form handler works either way. The field posts `<name>-format` beside the value: `text` from the bare textarea, `json` or `html` from the editor; pass it to `validate()`.
 
+The textarea's text comes from `plainText(value, format)`, from `@clarusjs/editor/plain-text`, which loads no editor code and runs on the server: paragraphs apart by a blank line, a hard break as a line break, a mention as `@label`. It takes every format a field posts: `'json'`, `'html'`, and `'text'`, which comes back as it was typed, with its line endings as `\n` (a form sends `\r\n`) and nothing trimmed. Use it for a preview or a notification's text too, straight from a post. A value it can't read, or a format it doesn't know, gives `''`, never an error.
+
+```ts
+import { plainText, type Format } from '@clarusjs/editor/plain-text'
+
+plainText('<p>Hi</p><p>there</p>', 'html') // 'Hi\n\nthere'
+const preview = plainText(form.get('message'), form.get('message-format') as Format)
+```
+
 ## Format
 
 The value is ProseMirror JSON by default, or HTML with `[format]="'html'"`: chosen when you create it, received and emitted that way, and what you store.
@@ -61,6 +70,16 @@ The lists after `@`, `/` and `:` work like a combobox: the editor keeps focus, â
 
 - **`/`** lists `[commands]` (`{ id, label, keywords? }`); choosing one removes what was typed and sends `(command)` with its `id` and the `editor`, to change the text (`$event.editor.run('bold')`).
 - **`:`** suggests emoji (after two characters): GitHub's shortcodes first (`:+1:`, `:tada:`), then words of the name (`:thumbs_up`) and tags (`:happy`). The list (Unicode's emoji, grouped as Unicode groups them) loads the first time someone types `:`.
+
+To build your own `:` list on the [`suggestion`](#behaviours) behaviour, use the part's helpers, from `@clarusjs/editor` (or `@clarusjs/editor/suggestion`):
+
+- **`searchEmoji(query, limit = 8)`** resolves to the emoji for what's typed after `:`, best first: a shortcode that is the query (`+1`), one that starts with it, a word of the name (underscores for spaces), then a tag. Each is `{ id, label, char, name, group, subgroup, aliases, tags }`, so it can go straight to `search`.
+- **`loadEmoji()`** resolves to the whole list, loaded as its own chunk on the first call, for a picker of your own.
+
+```ts
+search: (q) => searchEmoji(q),
+pick: (item, range, e) => e.view.dispatch(e.view.state.tr.insertText(item.char, range.from, range.to)),
+```
 
 ## Limits
 
@@ -110,6 +129,8 @@ const highlight = defineExtension({
 ```
 
 The built-in ones: `base` (paragraphs, text, hard breaks), `bold`, `italic`, `code`, `link` (URL-checked), `codeBlock`, `mention`, `markdownShortcuts`, `history`, `placeholder(text)`, and `composerExtensions()`, the composer's list.
+
+`buildSchema(extensions)` gives the ProseMirror schema for a list: their nodes in order (the first is the top node, unless one is `doc`) and marks, each `render` used as `toDOM`. It throws, naming them, when an extension `requires` one that's missing, `conflicts` with one that's there, or defines a node or mark another one defines too. The editor and `validate()` build theirs with it; call it yourself for ProseMirror code of your own (`buildSchema(composerExtensions())`).
 
 ## Behaviours
 
