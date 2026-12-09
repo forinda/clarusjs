@@ -2,7 +2,7 @@
 // instead of reloading. Browser only. Each page's fragment is <path>/index.frag.html; elements marked
 // data-cl-persist="key" are kept across swaps, and the island loader attaches whatever islands arrive.
 import './loader.ts'
-import { swapped, takeOver } from './navigate.ts'
+import { preload, swapped, takeOver } from './navigate.ts'
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
@@ -24,6 +24,7 @@ export async function swap(
   // Another deploy's page: its islands would import that build's modules beside this one's (#923). Loaded normally.
   if (build(doc) != build(document)) throw new Error('another build')
   const next = region(doc)
+  preload(next, url)
   const old = region(document)
   // A body can only replace a body, and a marked region a marked region: otherwise load the page normally.
   if ((next === doc.body) !== (old === document.body)) throw new Error('different swap regions')

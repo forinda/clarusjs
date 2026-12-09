@@ -897,6 +897,26 @@ test('transitions: <html data-cl-navigating> shows the phase while a fragment lo
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
 })
 
+// The next page's islands start loading as soon as its fragment arrives, while the page change waits (stylesheets,
+// beforeSwap, the view transition): not once it's in. Held here by the swap demo's 0.8 s beforeSwap.
+test('navigation: the next page\'s island chunks are requested before it swaps in', async ({ page }) => {
+  const lists = await (await page.request.get('/guide/lists/')).text()
+  const chunk = /<cl-island c="nested-rows" src="([^"]+)"/.exec(lists)![1]!
+  await page.goto('/guide/navigation')
+  const demo = page.locator('cl-island[c="swap-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await demo.getByRole('checkbox').check()
+  let fetched = 0
+  page.on('request', (req) => { if (new URL(req.url()).pathname === chunk) fetched++ })
+  const requested = page.waitForRequest((req) => new URL(req.url()).pathname === chunk)
+  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await requested
+  await expect(page.locator('h1')).toHaveText('Navigation') // still held by beforeSwap
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('cl-island[c="nested-rows"]')).toHaveAttribute('data-cl-ready', '')
+  expect(fetched).toBe(1) // the loader's own import found it in the module map
+})
+
 test('transitions: beforeSwap holds the page change, the navigating store shows the phase, the client router too', async ({ page }) => {
   await page.goto('/guide/navigation')
   const demo = page.locator('cl-island[c="swap-demo"]')
