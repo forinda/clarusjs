@@ -16,3 +16,5 @@ packages/theme-docs/src/search.d.ts
 packages/theme-docs/src/versions.d.ts
 packages/theme-docs/src/nav.d.ts
 *.vsix
+.claude/settings.local.json
+.claude/worktrees/
