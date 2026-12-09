@@ -60,10 +60,10 @@ function defaultedKeys(params: string): string[] {
 
 // The script form's factories: what each hover says (they are compiled away, so these docs live here).
 const FACTORY_DOCS: [string, string][] = [
-  ['defProps', 'The component\'s inputs, typed by `T`: `const { size = \'md\' } = defProps<{ size?: \'sm\' | \'md\' }>()`. Compiled away; since 0.25.0 (`props()` before). @see https://clarusjs.com/reference/runtime#defprops'],
-  ['defModel', 'A two-way value the parent binds with `[(value)]`; written back when assigned: `let value = defModel<string>()`. Since 0.25.0 (`model()` before). @see https://clarusjs.com/reference/runtime#defmodel'],
-  ['defEvents', 'The events this component sends, typed by `T`: `const emit = defEvents<{ pick: string }>()`, then `emit(\'pick\', id)`. Since 0.25.0 (`events()` before). @see https://clarusjs.com/reference/runtime#defevents'],
-  ['defContext', 'A value a component around this one provides, read through its key: `const tabs = defContext(tabsKey)`. Since 0.25.0 (`context()` before). @see https://clarusjs.com/reference/runtime#defcontext'],
+  ['defProps', 'The component\'s inputs, typed by `T`: `const { size = \'md\' } = defProps<{ size?: \'sm\' | \'md\' }>()`. Compiled away; since 0.25.0 (`props()` before). @see https://clarusjs.com/reference/runtime#defprops '],
+  ['defModel', 'A two-way value the parent binds with `[(value)]`; written back when assigned: `let value = defModel<string>()`. Since 0.25.0 (`model()` before). @see https://clarusjs.com/reference/runtime#defmodel '],
+  ['defEvents', 'The events this component sends, typed by `T`: `const emit = defEvents<{ pick: string }>()`, then `emit(\'pick\', id)`. Since 0.25.0 (`events()` before). @see https://clarusjs.com/reference/runtime#defevents '],
+  ['defContext', 'A value a component around this one provides, read through its key: `const tabs = defContext(tabsKey)`. Since 0.25.0 (`context()` before). @see https://clarusjs.com/reference/runtime#defcontext '],
 ]
 
 export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number] } {
