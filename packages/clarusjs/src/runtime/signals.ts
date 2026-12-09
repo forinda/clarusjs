@@ -168,6 +168,7 @@ const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown
 export function batch(fn: () => void): void {
   if (queue) return fn()
   queue = []
+  const owner = currentScope
   let error: [unknown] | undefined
   try {
     fn()
@@ -177,8 +178,11 @@ export function batch(fn: () => void): void {
     // Each effect runs in a batch of its own: what it writes runs right after it, before the rest (an @if's branch
     // updates before the effects inside it, which it may remove), and never inside it. Every effect runs even if one
     // throws (a store's other islands keep updating); the first error is rethrown after. up() skips one stopped or
-    // already brought up to date in the meantime.
+    // already brought up to date in the meantime. A run again belongs to no scope (#885 B2): what it creates (an @if's
+    // branch, a @for's rows) is its own block's to dispose, not that of an island whose wiring wrote what it read.
+    currentScope = null
     for (const e of waiting) try { batch(() => up(e)) } catch (x) { error ??= [x] }
+    currentScope = owner
   }
   if (error) throw error[0]
 }

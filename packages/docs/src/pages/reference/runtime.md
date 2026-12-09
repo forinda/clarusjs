@@ -118,6 +118,7 @@ A function that stops it. In an island it stops by itself when the island leaves
 
 - **Only signals read in its last run count.** A signal read only in a branch that didn't run isn't followed.
 - **It runs on the server too,** once, when the script runs. Put browser-only work under `if (browser)`.
+- **What a later run creates belongs to no scope.** An effect, `scope()` or `onDispose` made inside its first run stops with the island, as the effect does; one made inside a run after that doesn't, whatever was running when the signal changed. Create effects in the script, or stop them in the cleanup.
 
 ### Usage
 

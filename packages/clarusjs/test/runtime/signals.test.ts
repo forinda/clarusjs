@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { derived, effect, state, untrack } from '../../src/runtime/signals.ts'
+import { derived, effect, onDispose, scope, state, untrack } from '../../src/runtime/signals.ts'
 
 test('effect re-runs once per set', () => {
   const s = state(1)
@@ -202,4 +202,19 @@ test('#885 review: a cleanup writing to a signal the effect no longer reads does
   })
   which.set(false)
   expect(runs).toBe(2)
+})
+
+test('#885 B2: what an effect creates when it runs again is not disposed with the scope whose write ran it', () => {
+  const store = state(0)
+  const t = state('a')
+  const seen: string[] = []
+  // Island B: an effect that wires a row (a scope with an effect) each time the store changes, as @for does.
+  effect(() => {
+    if (store.get()) scope(() => effect(() => { seen.push(t.get()) }))
+  })
+  // Island A writes the store while it wires, then leaves the page.
+  const disposeA = scope(() => store.set(1))
+  disposeA()
+  t.set('B')
+  expect(seen).toEqual(['a', 'B'])
 })
