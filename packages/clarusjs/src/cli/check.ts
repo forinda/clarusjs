@@ -2,7 +2,8 @@
 // reporting each error at file.tscl:line:col.
 import { componentNames, type LibraryOption } from '../vite/libraries.ts'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { basename, dirname, relative, resolve, sep } from 'node:path'
 import { ClarusError } from '../compiler/errors.ts'
@@ -87,33 +88,44 @@ export type CheckSource = { extension: string; toTscl(code: string, file: string
 /** Is a process with this pid running (on this machine)? EPERM: it is, as another user's. */
 const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM' } }
 
+/** A lock not refreshed for this long is taken over whatever its pid says: the pid may be reused, or another user's. */
+const LOCK_DEADLINE = 10 * 60_000
+
 /**
  * Hold .clarusjs/check.lock for one run (#1052): runs share .clarusjs/virtual and the build info, so a second run on
- * the project waits for the first, and a lock whose process has ended (killed mid-run) is taken over. Returns release.
+ * the project waits for the first. The lock holds the pid and a token; the run refreshes its time as it goes (touch).
+ * A waiter takes it over when its process has ended, or when it hasn't been refreshed for LOCK_DEADLINE.
  * ponytail: a pid check, so it holds on one machine (a project on a shared disk checked from two isn't locked), and
- * two runs taking over one dead lock in the same instant can both run; an OS file lock would close both.
+ * two runs taking over one stale lock in the same instant can both run; an OS file lock would close both.
  */
-function lock(root: string): () => void {
+function lock(root: string): { release(): void; touch(): void } {
   const file = resolve(root, '.clarusjs/check.lock')
   mkdirSync(dirname(file), { recursive: true })
+  const mine = `${process.pid} ${randomUUID()}`
+  const ours = () => { try { return readFileSync(file, 'utf8') === mine } catch { return false } }
   const sleep = new Int32Array(new SharedArrayBuffer(4))
   const started = Date.now()
   let said = false
   for (;;) {
     try {
-      writeFileSync(file, String(process.pid), { flag: 'wx' })
-      return () => rmSync(file, { force: true })
+      writeFileSync(file, mine, { flag: 'wx' })
+      return {
+        // Only our own lock: one taken over meanwhile is the next run's.
+        release: () => { if (ours()) rmSync(file, { force: true }) },
+        touch: () => { if (ours()) { try { const now = new Date(); utimesSync(file, now, now) } catch {} } },
+      }
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
     }
     let pid = NaN
     let age = 0
-    try { pid = Number(readFileSync(file, 'utf8') || NaN); age = Date.now() - statSync(file).mtimeMs } catch { continue } // released meanwhile
+    try { pid = Number(readFileSync(file, 'utf8').split(' ')[0] || NaN); age = Date.now() - statSync(file).mtimeMs } catch { continue } // released meanwhile
     // A lock without a pid is one being written: live, unless its writer died there (it's seconds old).
-    if (Number.isInteger(pid) && pid > 0 ? !alive(pid) : age > 5000) { rmSync(file, { force: true }); continue }
+    const stale = age > LOCK_DEADLINE || (Number.isInteger(pid) && pid > 0 ? !alive(pid) : age > 5000)
+    if (stale) { rmSync(file, { force: true }); continue }
     if (!said && Date.now() - started > 1000) {
       said = true
-      process.stderr.write(`clarusjs check: waiting for another clarusjs check of this project to finish (${Number.isInteger(pid) ? `pid ${pid}, ` : ''}${file})\n`)
+      process.stderr.write(`clarusjs check: waiting for another clarusjs check of this project to finish (${Number.isInteger(pid) ? `pid ${pid}, ` : ''}${file}; taken over if it isn't refreshed for ${LOCK_DEADLINE / 60_000} minutes)\n`)
     }
     Atomics.wait(sleep, 0, 0, 100)
   }
@@ -121,11 +133,11 @@ function lock(root: string): () => void {
 
 /** `lint`: the plugin's rule levels; `lintRules`: the project's own rules; `strict`: warnings fail too; `fix`: lint fixes are written to the .tscl files first. */
 export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
-  const release = lock(resolve(options.root))
-  try { return checkLocked(options) } finally { release() }
+  const held = lock(resolve(options.root))
+  try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable }): CheckResult {
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -357,6 +369,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
   const temp = `${buildInfo}.${process.pid}.tmp`
   if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
+  touch() // tsc is the long part: the lock is fresh as it starts
   let run
   try {
     run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8' })

@@ -1,7 +1,7 @@
 // #1052: `clarusjs check` keeps .clarusjs/virtual and check.tsbuildinfo between runs, so two runs on one project take
 // turns: .clarusjs/check.lock is held for a run, a second run waits for it, and a lock left by a dead process is taken over.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -68,4 +68,20 @@ test('a lock left by a process that has ended is taken over', async () => {
   expect(r.status).toBe(1)
   expect(r.stderr).toBe('')
   expect(existsSync(resolve(root, '.clarusjs/check.lock'))).toBe(false)
+}, 60_000)
+
+test('a lock naming a live process is taken over once it has not been refreshed for ten minutes', async () => {
+  const root = project()
+  mkdirSync(resolve(root, '.clarusjs'))
+  const lock = resolve(root, '.clarusjs/check.lock')
+  // pid 1 is always running (and another user's: EPERM), as is this test's own process: a pid alone proves nothing.
+  for (const pid of [1, process.pid]) {
+    writeFileSync(lock, String(pid)) // a pid alone, as older runs wrote it
+    const old = new Date(Date.now() - 11 * 60_000)
+    utimesSync(lock, old, old)
+    const r = await run(root)
+    expect(r.status).toBe(1)
+    expect(errors(r.stdout)).toEqual(['src/pages/index.tscl TS2339'])
+    expect(existsSync(lock)).toBe(false)
+  }
 }, 60_000)
