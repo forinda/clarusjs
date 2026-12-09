@@ -1,0 +1,29 @@
+// Children
+export type Children = Html | string | number | boolean | null | undefined | Promise<Html> | Children[];
+
+// h
+export declare function h<N extends ViewName>(name: N | (string & {}), props?: (N extends ViewName ? ViewProps<N> : never) | Record<string, unknown>, children?: Children | Record<string, Children>): Promise<Html>;
+
+// Html
+export type Html = {
+    readonly [HTML]: true;
+    readonly html: string;
+    toString(): string;
+};
+
+// render
+export declare function render<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string>;
+
+// ViewName
+export type ViewName = [
+    keyof Views
+] extends [
+    never
+] ? string : Extract<keyof Views, string>;
+
+// ViewProps
+export type ViewProps<N> = N extends keyof Views ? Views[N] : Record<string, unknown>;
+
+// Views
+export interface Views {
+}

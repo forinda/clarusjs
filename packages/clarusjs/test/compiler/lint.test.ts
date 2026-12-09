@@ -401,7 +401,7 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
@@ -477,4 +477,99 @@ test('non-reactive-update: state, a let set only at setup, a let the template ne
 
 test('non-reactive-update: a let read only in a callback the template holds is read when it runs, not shown', () => {
   expect(unnotified('<script>let el; const keep = (x) => { el = x }</script><p [use]="keep">a</p><p [use]="(x) => f(x, el)">b</p>')).toEqual([])
+})
+
+const nesting = (source: string) => lint(source, file).filter((m) => m.rule === 'html-nesting').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
+
+test('html-nesting (#1127): a block element inside <p> closes it, through blocks and inline elements', () => {
+  expect(nesting('<p>\n  <div>a</div>\n</p>')).toEqual([
+    '2:3 warning <div> (line 2) inside <p> (line 1): the browser closes the <p> before the <div>, so the <div> and what follows end up after it (and the </p> adds an empty <p>). Make the outer element a <div>',
+  ])
+  // through @if, @for, @await, an inline element, <slot> fallback and <fragment>
+  expect(nesting('<p>@if (a) { <ul></ul> }</p><p>@for (x of xs; track x) { <span><h2>x</h2></span> }</p><p>@await (p) { <table></table> }</p><p><slot><section></section></slot></p><p><fragment><p>x</p></fragment></p>').map((m) => m.slice(0, 40))).toEqual([
+    '1:14 warning <ul> (line 1) inside <p> (l',
+    '1:64 warning <h2> (line 1) inside <p> (l',
+    '1:103 warning <table> (line 1) inside <p',
+    '1:133 warning <section> (line 1) inside ',
+    '1:176 warning <p> (line 1) inside <p> (l',
+  ])
+})
+
+test('html-nesting: <a> in <a>, <button> in <button>, <form> in <form>, a heading in a heading, <li> in <li>', () => {
+  expect(nesting('<a href="/a">\n  <span><a href="/b">b</a></span>\n</a>')).toEqual([
+    '2:9 warning <a> (line 2) inside <a> (line 1): links can\'t nest, so the browser closes the outer <a> before the inner one. Move the inner link out',
+  ])
+  expect(nesting('<button><b><button>x</button></b></button>')).toEqual([
+    "1:12 warning <button> (line 1) inside <button> (line 1): buttons can't nest, so the browser closes the outer <button> before the inner one. Move the inner button out",
+  ])
+  expect(nesting('<form>\n  <div><form></form></div>\n</form>')).toEqual([
+    "2:8 warning <form> (line 2) inside <form> (line 1): forms can't nest, so the browser ignores the inner <form> tag: its fields belong to the outer form, and its attributes (action, method) and events are lost",
+  ])
+  expect(nesting('<h2><h3>x</h3></h2>')).toEqual([
+    '1:5 warning <h3> (line 1) inside <h2> (line 1): the browser closes the <h2> before the <h3>, so they become siblings',
+  ])
+  expect(nesting('<ul><li><div><li>x</li></div></li></ul><dl><dt><dd>x</dd></dt></dl>')).toEqual([
+    '1:14 warning <li> (line 1) inside <li> (line 1) with no list between: the browser closes the outer <li> before the inner one, so they become siblings. Put a <ul> or <ol> around the inner one',
+    '1:48 warning <dd> (line 1) inside <dt> (line 1) with no list between: the browser closes the <dt> before the <dd>, so they become siblings. Put a <dl> around the inner one',
+  ])
+})
+
+test('html-nesting: table parts outside a table are dropped; other elements straight in a table are moved out of it', () => {
+  expect(nesting('<div>\n  <tr><td>x</td></tr>\n</div>')).toEqual([
+    '2:3 warning <tr> (line 2) inside <div> (line 1), outside a table: the browser ignores the <tr> tag (its content stays, without it). A <tr> goes inside <table>, <thead>, <tbody> or <tfoot>',
+  ])
+  expect(nesting('<table><tbody>@for (x of xs; track x) { <div>{{ x }}</div> }</tbody></table>')).toEqual([
+    '1:41 warning <div> (line 1) inside <tbody> (line 1): the browser moves it out of the table, to just before it. Only <tr> rows go straight inside <tbody>',
+  ])
+  expect(nesting('<table><tbody><tr><span>x</span><td><tr></tr></td></tr></tbody></table>')).toEqual([
+    '1:19 warning <span> (line 1) inside <tr> (line 1): the browser moves it out of the table, to just before it. Only <td> and <th> cells go straight inside <tr>',
+    '1:37 warning <tr> (line 1) inside <td> (line 1): the browser moves it out of the <td>. A <tr> goes inside <table>, <thead>, <tbody> or <tfoot>',
+  ])
+})
+
+test('html-nesting: a row straight in <table> or a cell straight in <tbody> gets a wrapper the parser adds', () => {
+  expect(nesting('<table>\n  <tr><td>x</td></tr>\n</table><table><tbody><td>x</td></tbody></table><table><th>h</th><col /></table>')).toEqual([
+    "2:3 warning <tr> (line 2) straight inside <table> (line 1): the browser adds a <tbody> around it, so the page's table isn't the template's. Write the <tbody> in the template",
+    "3:23 warning <td> (line 3) straight inside <tbody> (line 3): the browser adds a <tr> around it, so the page's table isn't the template's. Write the <tr> in the template",
+    "3:56 warning <th> (line 3) straight inside <table> (line 3): the browser adds a <tbody> and a <tr> around it, so the page's table isn't the template's. Write the <tbody> and <tr> in the template",
+    "3:66 warning <col> (line 3) straight inside <table> (line 3): the browser adds a <colgroup> around it, so the page's table isn't the template's. Write the <colgroup> in the template",
+  ])
+  // rows a block renders straight in <table>: in an island, the compiler's error already (#842)
+  expect(nesting('<table>@for (r of rows; track r) { <tr><td>{{ r }}</td></tr> }</table>')).toEqual([])
+})
+
+test('html-nesting: what the parser keeps as written is fine', () => {
+  const quiet = [
+    // inline content in <p>; a <div> in a <button> in a <p> (the button is a boundary); a list item in a nested list
+    '<p><span><b>a</b></span><button><div>x</div></button></p>',
+    '<ul><li><ul><li>x</li></ul></li></ul><dl><div><dt>a</dt><dd>b</dd></div></dl>',
+    // a link in a cell of a table in a link (td is a marker), a form inside <template>, a whole table
+    '<a href="/"><table><tbody><tr><td><a href="/b">b</a></td></tr></tbody></table></a>',
+    '<form><template><form></form></template></form>',
+    '<table><caption>c</caption><colgroup><col /></colgroup><thead><tr><th>h</th></tr></thead><tbody><tr><td><div>x</div></td></tr></tbody></table>',
+    // a component's root may be a row or a cell: its parent is the page that uses it
+    '<tr><td>x</td></tr>',
+    '@for (x of xs; track x) { <td>{{ x }}</td> }',
+    // components and custom elements: what they render, and where, is theirs
+    "@import uiCard from './ui-card.tscl'\n<p><ui-card><div>x</div></ui-card><x-el><div>y</div></x-el></p><table><tbody><ui-card /></tbody></table>",
+    // SVG, raw text and <template> content
+    '<p><svg><g><text>x</text></g></svg></p><p><textarea>&lt;div&gt;</textarea></p><table><template><div>x</div></template></table>',
+    // a button in a link: the parser keeps it (not this rule's business)
+    '<a href="/"><button>x</button></a>',
+  ]
+  for (const source of quiet) expect(nesting(source), source).toEqual([])
+})
+
+const cssImports = (source: string) => lint(source, 'src/components/ui-card.tscl').filter((m) => m.rule === 'script-css-import').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
+
+test('script-css-import (#1127): a stylesheet imported in a <script> is never linked into a page', () => {
+  expect(cssImports("<script lang=\"ts\">\n  import './card.css'\n  import \"../theme.scss?used\"\n</script>\n<div>x</div>")).toEqual([
+    "2:3 warning './card.css' is imported in the script, where no page links it: import it in the template instead, @import './card.css' (each page that uses the component links it)",
+    "3:3 warning '../theme.scss?used' is imported in the script, where no page links it: a template @import takes CSS, so compile it to a .css file and @import that",
+  ])
+  expect(cssImports("<script server>\n  import 'x.less'\n</script>\n<div>x</div>")).toHaveLength(1)
+})
+
+test('script-css-import: an import that gives a value (?inline, ?url, ?raw, a CSS module) is the script\'s own', () => {
+  expect(cssImports("<script>\n  import css from './a.css?inline'\n  import url from './a.css?url'\n  import './a.css?inline'\n  import './a.css?raw'\n  import './a.ts'\n  const s = 'import \"./x.css\"'\n</script>\n<div>x</div>")).toEqual([])
 })

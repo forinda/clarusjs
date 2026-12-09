@@ -1,0 +1,20 @@
+{{-- Nestings the HTML parser rewrites: each is a warning naming both elements (#1127). --}}
+<div>
+  <p>
+    Intro
+    @if (true) {
+      <div>a block closes the paragraph</div>
+    }
+  </p>
+  <a href="/a"><span><a href="/b">b</a></span></a>
+  <button type="button"><button type="button">x</button></button>
+  <form><form></form></form>
+  <h2><h3>x</h3></h2>
+  <ul><li><li>x</li></li></ul>
+  <section><tr><td>x</td></tr></section>
+  <table>
+    <tbody><div>moved out</div></tbody>
+  </table>
+  <table><tr><td>x</td></tr></table>
+  <a href="/c"><button type="button">kept as written</button></a>
+</div>

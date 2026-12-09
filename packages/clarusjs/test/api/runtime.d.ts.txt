@@ -1,0 +1,70 @@
+// attrValue
+export declare function attrValue(name: string, value: unknown, tag?: string): string | true | null;
+
+// batch
+export declare function batch(fn: () => void): void;
+
+// browser
+export declare const browser: boolean;
+
+// classValue
+export declare function classValue(value: unknown): string;
+
+// contextKey
+export declare function contextKey<T>(name: string, options: {
+    public: true;
+}): PublicContextKey<T>;
+export declare function contextKey<T>(name: string, options?: {
+    public?: false;
+}): ContextKey<T>;
+
+// ContextKey
+export interface ContextKey<T> {
+    readonly name: string;
+    readonly public?: true;
+    readonly __clContext?: T;
+}
+
+// derived
+export declare function derived<T>(fn: () => T): ReadSignal<T>;
+
+// effect
+export declare function effect(fn: () => void | (() => void)): () => void;
+
+// onDispose
+export declare function onDispose(fn: () => void): void;
+
+// PublicContextKey
+export interface PublicContextKey<T> extends ContextKey<T> {
+    readonly public: true;
+}
+
+// ReadSignal
+export interface ReadSignal<T> {
+    get(): T;
+}
+
+// scope
+export declare function scope(fn: () => void): () => void;
+
+// shared
+export declare function shared<T>(store: Signal<T>): Signal<T>;
+
+// Signal
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}
+
+// state
+export declare function state<T>(initial: T): Signal<T>;
+
+// styleValue
+export declare function styleValue(value: unknown): string;
+
+// UNSAFE_URL
+export declare const UNSAFE_URL = "about:invalid#unsafe";
+
+// untrack
+export declare function untrack<T>(fn: () => T): T;
