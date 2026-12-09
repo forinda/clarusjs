@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib'
 import { createBuilder } from 'vite'
 import { beforeAll, expect, test } from 'vitest'
 import clarusjs from '../src/vite/plugin.ts'
-import { routeToFile } from '../src/vite/build.ts'
+import { routeToFile, writeFlatPages } from '../src/vite/build.ts'
 import { unscoped } from './helpers.ts'
 
 const root = resolve(import.meta.dirname, 'fixtures/site')
@@ -420,3 +420,14 @@ test('the docs state the runtime, motion and fragment navigator sizes as measure
   expect(page('guide/animations.md')).toContain(`(${kb(await moduleSize('motion.ts'))} KB gzip)`)
   expect(page('guide/fragment-navigation.md')).toContain(`(about ${kb(await moduleSize('fragments.ts'))} KB gzip)`)
 }, 60_000)
+
+test('#1026 writeFlatPages: <path>/index.html → <path>.html, except a page named index whose folder is a server route (its copy would answer /path/ for the server)', () => {
+  const out = mkdtempSync(resolve(tmpdir(), 'clarus-flat-'))
+  const routes = ['/guide/install', '/account/index', '/user/3/index', '/a/index']
+  for (const r of routes) { mkdirSync(resolve(out, routeToFile(r), '..'), { recursive: true }); writeFileSync(resolve(out, routeToFile(r)), r) }
+  writeFlatPages(out, routes, ['/account', '/user/[id]'])
+  expect(readFileSync(resolve(out, 'guide/install.html'), 'utf8')).toBe('/guide/install')
+  expect(existsSync(resolve(out, 'account/index.html'))).toBe(false)
+  expect(existsSync(resolve(out, 'user/3/index.html'))).toBe(false)
+  expect(readFileSync(resolve(out, 'a/index.html'), 'utf8')).toBe('/a/index') // no server route at /a
+})
