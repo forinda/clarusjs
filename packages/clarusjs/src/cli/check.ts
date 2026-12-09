@@ -93,12 +93,13 @@ const LOCK_DEADLINE = 10 * 60_000
 
 /**
  * Hold .clarusjs/check.lock for one run (#1052): runs share .clarusjs/virtual and the build info, so a second run on
- * the project waits for the first. The lock holds the pid and a token; the run refreshes its time as it goes (touch).
+ * the project waits for the first. The lock holds the pid and a token; the run refreshes its time as it goes (touch:
+ * per file, and around tsc, which is stopped before LOCK_DEADLINE), so a live run is never taken over.
  * A waiter takes it over when its process has ended, or when it hasn't been refreshed for LOCK_DEADLINE.
  * ponytail: a pid check, so it holds on one machine (a project on a shared disk checked from two isn't locked), and
- * two runs taking over one stale lock in the same instant can both run; an OS file lock would close both.
+ * two waiters taking over one dead lock in the same instant can both run; an OS file lock would close both.
  */
-function lock(root: string): { release(): void; touch(): void } {
+function lock(root: string, every = 30_000): { release(): void; touch(): void } {
   const file = resolve(root, '.clarusjs/check.lock')
   mkdirSync(dirname(file), { recursive: true })
   const mine = `${process.pid} ${randomUUID()}`
@@ -109,10 +110,16 @@ function lock(root: string): { release(): void; touch(): void } {
   for (;;) {
     try {
       writeFileSync(file, mine, { flag: 'wx' })
+      let touched = Date.now()
       return {
         // Only our own lock: one taken over meanwhile is the next run's.
         release: () => { if (ours()) rmSync(file, { force: true }) },
-        touch: () => { if (ours()) { try { const now = new Date(); utimesSync(file, now, now) } catch {} } },
+        // Called per file: it writes at most once per `every`.
+        touch: () => {
+          if (Date.now() - touched < every || !ours()) return
+          touched = Date.now()
+          try { const now = new Date(); utimesSync(file, now, now) } catch {}
+        },
       }
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
@@ -136,11 +143,11 @@ function lock(root: string): { release(): void; touch(): void } {
 
 /** `lint`: the plugin's rule levels; `lintRules`: the project's own rules; `strict`: warnings fail too; `fix`: lint fixes are written to the .tscl files first. */
 export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
-  const held = lock(resolve(options.root))
+  const held = lock(resolve(options.root), options.touchEvery)
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** @internal tests: how long tsc may run */ tscTimeout?: number }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -173,18 +180,21 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   })
   const inIslands = new Set<string>()
   for (const island of islands) {
+    touch()
     const self = realpathSync(island)
     try { for (const f of reachableComponents(root, [island], readRaw, ['.tscl'], aliases, names)) if (f !== self) inIslands.add(f) } catch {}
   }
   // Client routes (the plugin's routes table) render in the browser too: the page and everything it uses.
   const pagesDir = resolve(root, 'src/pages') + sep
   for (const page of pageFiles) {
+    touch()
     if (!page.endsWith('.tscl') || !page.startsWith(pagesDir)) continue
     if (modeFor(routeFromFile(`/${posix(relative(root, page))}`), options.routes ?? {}) !== 'client') continue
     try { for (const f of reachableComponents(root, [page], readRaw, ['.tscl'], aliases, names)) inIslands.add(f) } catch {}
   }
 
   for (const path of pageFiles) {
+    touch()
     const file = posix(relative(root, path))
     const original = readFileSync(path, 'utf8')
     const src = sources.find((x) => path.endsWith(x.extension))
@@ -264,6 +274,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   const textOf = (p: string) => converted.get(realpathSync(p)) ?? readFileSync(p, 'utf8')
   const components = reachableComponents(root, pageFiles, textOf, ['.tscl'], aliases, names)
   for (const path of components.filter((p) => !p.startsWith(resolve(appRoot, 'src') + sep))) {
+    touch()
     const pkg = packageInfo(path)
     const vpath = resolve(virtualRoot, '_pkg', pkg.name, `${relative(pkg.dir, path)}.ts`)
     virtualOf.set(path, vpath)
@@ -288,6 +299,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     } catch {} // an unresolvable import is reported by the template compiler
   }
   for (const path of components) {
+    touch()
     for (const m of textOf(path).matchAll(/^@import\s+[A-Za-z_$][\w-]*\s+from\s+(['"])([^'"./][^'"]*\.tscl)\1/gm)) mapSpecifier(m[2]!)
   }
   // Library components used by name (no @import line): their package paths too.
@@ -372,7 +384,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
   const temp = `${buildInfo}.${process.pid}.tmp`
   if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
-  touch() // tsc is the long part: the lock is fresh as it starts
+  touch() // tsc is the long part, stopped before the deadline (below): the lock is at most `every` old as it starts
   // This thread is blocked while tsc runs, so it can't refresh the lock: tsc stops a minute before a waiter could take
   // the lock over, and never outlives the run that started it for longer.
   const tscTimeout = options.tscTimeout ?? LOCK_DEADLINE - 60_000
@@ -387,6 +399,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   } finally {
     rmSync(temp, { force: true })
   }
+  touch()
 
   const configFile = posix(relative(root, configPath))
   let seen = 0 // tsc's error lines, reported or not (a package's own are left out)

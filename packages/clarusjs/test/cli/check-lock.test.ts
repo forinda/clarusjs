@@ -1,7 +1,7 @@
 // #1052: `clarusjs check` keeps .clarusjs/virtual and check.tsbuildinfo between runs, so two runs on one project take
 // turns: .clarusjs/check.lock is held for a run, a second run waits for it, and a lock left by a dead process is taken over.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -108,4 +108,18 @@ test('TypeScript is stopped before the lock could be taken over, with an error t
   expect(Date.now() - started).toBeLessThan(20_000)
   expect(result.diagnostics.map((d) => `${d.code}: ${d.message}`)).toContainEqual(expect.stringMatching(/^tsc: TypeScript didn't finish in 0\.5 s/))
   expect(existsSync(resolve(root, '.clarusjs/check.lock'))).toBe(false)
+}, 30_000)
+
+test('the lock is refreshed while files are read and compiled, not only before TypeScript', async () => {
+  const root = project()
+  for (const name of ['a', 'b', 'c']) writeFileSync(resolve(root, `src/pages/${name}.page`), `<p>${name}</p>\n`)
+  const lock = resolve(root, '.clarusjs/check.lock')
+  const seen: number[] = []
+  const wait = new Int32Array(new SharedArrayBuffer(4))
+  // A slow page source (a large Markdown site): each conversion takes longer than the refresh interval.
+  const source = { extension: '.page', toTscl: (code: string) => { seen.push(statSync(lock).mtimeMs); Atomics.wait(wait, 0, 0, 150); return code } }
+  const { check } = await import('../../src/cli/check.ts')
+  check({ root, typescript, sources: [source], touchEvery: 100 })
+  expect(seen.length).toBeGreaterThanOrEqual(3)
+  expect(seen.at(-1)!).toBeGreaterThan(seen[0]!)
 }, 30_000)
