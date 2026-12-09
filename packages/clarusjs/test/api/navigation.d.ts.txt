@@ -1,0 +1,102 @@
+// abort
+export declare function abort(): void;
+
+// afterNavigate
+export declare function afterNavigate(fn: (to: URL) => void): void;
+
+// afterSwap
+export declare function afterSwap(fn: (t: Transition) => unknown): void;
+
+// back
+export declare function back(): void;
+
+// beforeNavigate
+export declare function beforeNavigate(fn: (to: URL, nav: {
+    type: string;
+    cancel(): void;
+}) => void): void;
+
+// beforeSwap
+export declare function beforeSwap(fn: (t: Transition) => unknown): void;
+
+// currentUrl
+export declare const currentUrl: Signal<URL | null>;
+
+// href
+export declare function href<R extends RouteName>(route: R, ...params: [
+    keyof Routes
+] extends [
+    never
+] ? [
+    Record<string, string>?
+] : keyof ParamsOf<R> extends never ? [
+] : [
+    ParamsOf<R>
+]): string;
+
+// navigate
+export declare function navigate(to: string | URL, options?: {
+    replace?: boolean;
+    state?: unknown;
+    scroll?: boolean;
+    focus?: boolean;
+}): Promise<void>;
+
+// navigating
+export declare const navigating: Signal<Transition | null>;
+
+// navigationState
+export declare function navigationState<T = unknown>(): T | undefined;
+
+// onNavigateError
+export declare function onNavigateError(fn: (to: URL, error: unknown) => void): void;
+
+// RouteName
+export type RouteName = [
+    keyof Routes
+] extends [
+    never
+] ? string : Extract<keyof Routes, string>;
+
+// Routes
+export interface Routes {
+}
+
+// searchParams
+export declare const searchParams: Signal<URLSearchParams | null>;
+
+// setSearch
+export declare function setSearch(changes: Record<string, string | number | null | readonly (string | number)[]>, options?: {
+    replace?: boolean;
+    state?: unknown;
+    scroll?: boolean;
+    focus?: boolean;
+}): Promise<void>;
+
+// Transition
+export type Transition = {
+    from: URL;
+    to: URL;
+    type: string;
+    phase: 'loading' | 'swapping';
+    signal: AbortSignal;
+};
+
+// viewTransitions
+export declare function viewTransitions(): void;
+
+// withBase
+export declare function withBase(path: string): string;
+
+// withoutBase
+export declare function withoutBase(url: string): string;
+
+// ParamsOf (not exported here, reached from the exports above)
+type ParamsOf<R> = R extends keyof Routes ? Routes[R] : Record<string, string>;
+
+// Signal (not exported here, reached from the exports above)
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}

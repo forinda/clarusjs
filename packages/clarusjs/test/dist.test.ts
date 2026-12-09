@@ -163,10 +163,13 @@ test('the clarusjs command is built, with a shebang', () => {
 // 270 KB tarball (#1063 review): the batch 8 review fixes leave the tarball within a few hundred bytes of 265 KB, and
 // documenting state(), derived(), shared() and effect() for hovers in a script (four one-line JSDoc comments in the
 // generated declarations) takes it to 271,592 B, 232 B over. Unpacked stays inside 960 KB. No browser asset changes.
-test('size budget: the published package stays small (tarball 280 KB, unpacked 960 KB)', () => {
+// 980 KB unpacked (approved by the maintainer, 2026-12-09): main is at 978,870 B; batch 10's compile checks (stray
+// @else/@empty, track that doesn't read the row, blocks in raw text, rows straight in <table>, writes in template
+// expressions, the non-reactive-update lint rule), shipped as source, built JS and types, take it to 988,031 B.
+test('size budget: the published package stays small (tarball 280 KB, unpacked 980 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(280 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(960 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(980 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {

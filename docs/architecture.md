@@ -383,7 +383,7 @@ Navigation API, swaps the fragment in and calls the loader's attach hook.
 
 ## 6. The runtime
 
-Target under 5 KB total; the POC aims at about 1–2 KB.
+Under 6 KB gzip in total (5,758 B, with child components inside islands measured); its budget is a test, `test/build.test.ts`.
 
 | Module | Job | Runs |
 |---|---|---|
@@ -446,14 +446,16 @@ outside the template" visible from the file tree.
 
 ```ts
 // src/pages/users/[id].load.ts
-import type { Load } from 'clarusjs'
-export const load: Load<'users/[id]'> = async ({ params, request }) => {
-  return { user: await db.users.find(params.id) }   // must match the page's @input
+import type { LoadContext } from 'clarusjs/server'
+export async function load({ params, request }: LoadContext) {
+  return { user: await db.users.find(params.id) }   // must match the page's inputs
 }
 ```
 
-The return type is checked against the page's `@input` block. Mismatch =
-build error.
+`clarusjs check` checks the return type against the page's inputs (for a `load`
+exported as a function, a `const`, or in an `export { … }` list): a returned value of
+the wrong type is a check error. An input the loader leaves out isn't reported, as
+the check compares with `Partial<Inputs>`.
 
 ### 7.2 One loader, three timings
 
@@ -516,7 +518,7 @@ Shared state is plain module state, no store library:
 
 ```ts
 // src/stores/cart.ts
-import { state } from 'clarusjs'
+import { state } from 'clarusjs/runtime'
 export const cart = state<Item[]>([])
 ```
 
@@ -663,9 +665,11 @@ Template → virtual TS, Angular-style:
 | `(click)="add()"` | `($event: MouseEvent) => { add() };` |
 | `let count = state(0)` | `let count = state(0)` with `state<T>(v: T): T` |
 
-Typed `render('users/show', data)` and `Load<'users/[id]'>` come from a
-generated `.clarusjs/views.d.ts` that adds each view to a `ViewRegistry`
-interface. Errors TypeScript can't see (unknown component, `(click)` in a
+Typed `render('users/show', data)` (from `clarusjs/views`) comes from a
+generated `.clarusjs/views.d.ts` that adds each view to the `Views`
+interface. A page's `load()` is typed with `LoadContext` from
+`clarusjs/server`; `clarusjs check` checks what it returns against the page's
+inputs. Errors TypeScript can't see (unknown component, `(click)` in a
 stateless component) come from the compiler, in the same `file:line:col`
 format.
 

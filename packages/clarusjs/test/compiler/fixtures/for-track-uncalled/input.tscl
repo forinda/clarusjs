@@ -1,0 +1,15 @@
+<script>
+  let items = state([{ id: 1, name: 'a' }])
+  function byId(item) {
+    return item.id
+  }
+</script>
+
+<div>
+  <ul>
+    @for (item of items; track byId) {
+      <li>{{ item.name }}</li>
+    }
+  </ul>
+  <button type="button" (click)="items = [...items, { id: items.length + 1, name: 'b' }]">Add</button>
+</div>

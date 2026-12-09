@@ -1,0 +1,416 @@
+// ClarusOptions
+export type ClarusOptions = {
+    routes?: ModeTable;
+    layouts?: {
+        layout: string;
+        include?: RoutePattern[];
+        exclude?: RoutePattern[];
+    }[];
+    components?: {
+        dirs?: string[];
+        auto?: boolean;
+        libraries?: LibraryOption[];
+    };
+    adapter?: 'netlify' | 'vercel' | 'cloudflare';
+    fragments?: boolean;
+    sources?: Source[];
+    links?: {
+        pages?: LinkLevel;
+        anchors?: LinkLevel;
+        outside?: LinkLevel;
+        strict?: boolean;
+        ignore?: string[];
+    };
+    lint?: LintConfig;
+    lintRules?: LintRuleDef[];
+    redirects?: Record<string, string>;
+    headers?: HeaderRules | false;
+    csp?: CspOption;
+    env?: EnvOption;
+    head?: Pick<HeadOptions, 'titleTemplate' | 'tags' | 'jsonLd'>;
+    site?: SiteOptions;
+    sitemap?: boolean | {
+        exclude?: string[];
+        images?: boolean;
+        include?: string[] | (() => string[] | Promise<string[]>);
+    };
+    robots?: boolean;
+    collapseWhitespace?: boolean;
+    compress?: boolean;
+};
+
+// default
+export default function clarusjs(options?: ClarusOptions): Plugin;
+
+// HeadTag
+export type HeadTag = [
+    tag: string,
+    attrs: Record<string, string | true>,
+    content?: string
+];
+
+// LinkLevel
+export type LinkLevel = 'error' | 'warn' | 'off';
+
+// Source
+export type Source = {
+    extension: string;
+    toTscl(code: string, file: string, context: SourceContext): string;
+};
+
+// SourceContext
+export type SourceContext = {
+    route: string;
+    root: string;
+    addDependency(file: string): void;
+};
+
+// Attr (not exported here, reached from the exports above)
+export type Attr = {
+    kind: 'static';
+    name: string;
+    value: string | true;
+    start: number;
+} | {
+    kind: 'event';
+    name: string;
+    expr: string;
+    start: number;
+    ts?: string;
+} | {
+    kind: 'prop';
+    name: string;
+    expr: string;
+    start: number;
+    own?: [
+        string,
+        string
+    ][];
+} | {
+    kind: 'model';
+    name: string;
+    expr: string;
+    start: number;
+} | {
+    kind: 'interp';
+    name: string;
+    parts: (string | {
+        expr: string;
+        start: number;
+    })[];
+    start: number;
+};
+
+// AwaitBranch (not exported here, reached from the exports above)
+export type AwaitBranch = {
+    name: string;
+    nameStart: number;
+    children: TemplateNode[];
+};
+
+// CspOption (not exported here, reached from the exports above)
+export type CspOption = {
+    directives?: Record<string, string[]>;
+    reportOnly?: boolean;
+};
+
+// DataImport (not exported here, reached from the exports above)
+export type DataImport = {
+    clause: string;
+    from: string;
+    start: number;
+    clauseStart: number;
+};
+
+// EnvOption (not exported here, reached from the exports above)
+export type EnvOption = {
+    server?: string[];
+    browser?: string[];
+};
+
+// EventDecl (not exported here, reached from the exports above)
+export type EventDecl = {
+    name: string;
+    type: string;
+    start: number;
+    nameStart: number;
+    typeStart: number;
+    doc?: string;
+};
+
+// ForAlias (not exported here, reached from the exports above)
+export type ForAlias = {
+    name: string;
+    of: string;
+    start: number;
+};
+
+// HeaderRules (not exported here, reached from the exports above)
+export type HeaderRules = Record<string, Record<string, string>>;
+
+// HeadOptions (not exported here, reached from the exports above)
+export type HeadOptions = {
+    titleTemplate?: string;
+    tags?: HeadTag[];
+    jsonLd?: object | object[];
+    site?: SiteOptions;
+    base?: string;
+    transform?: (head: string, page: {
+        route: string;
+        path: string;
+    }) => string;
+};
+
+// ImportDecl (not exported here, reached from the exports above)
+export type ImportDecl = {
+    name: string;
+    from: string;
+    start: number;
+};
+
+// InputDecl (not exported here, reached from the exports above)
+export type InputDecl = {
+    name: string;
+    type: string;
+    default?: string;
+    start: number;
+    nameStart: number;
+    typeStart: number;
+    defaultStart?: number;
+    model?: true;
+    doc?: string;
+    key?: string;
+    optional?: true;
+    bindingStart?: number;
+    defaultTs?: string;
+};
+
+// Known (not exported here, reached from the exports above)
+type Known = keyof Routes & string;
+
+// LibraryOption (not exported here, reached from the exports above)
+export type LibraryOption = string | {
+    from: string;
+    prefix?: string;
+};
+
+// LintConfig (not exported here, reached from the exports above)
+export type LintConfig = Partial<Record<LintRule, LintLevel>> & Record<string, LintLevel>;
+
+// LintContext (not exported here, reached from the exports above)
+export type LintContext = {
+    file: string;
+    source: string;
+    parsed: ParsedFile;
+    elements: LintElement[];
+    components: Set<string>;
+    reads(name: string): boolean;
+    report(start: number, message: string, fix?: LintFix): void;
+    envPrefix: string[];
+};
+
+// LintElement (not exported here, reached from the exports above)
+export type LintElement = Extract<TemplateNode, {
+    type: 'element';
+}>;
+
+// LintFix (not exported here, reached from the exports above)
+export type LintFix = {
+    start: number;
+    end: number;
+    text: string;
+};
+
+// LintLevel (not exported here, reached from the exports above)
+export type LintLevel = 'off' | 'warn' | 'error';
+
+// LintRule (not exported here, reached from the exports above)
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import';
+
+// LintRuleDef (not exported here, reached from the exports above)
+export type LintRuleDef = {
+    name: string;
+    check(context: LintContext): void;
+};
+
+// Mode (not exported here, reached from the exports above)
+export type Mode = 'static' | 'server' | 'client';
+
+// ModeTable (not exported here, reached from the exports above)
+export type ModeTable = {
+    [pattern in RoutePattern]?: Mode;
+};
+
+// Parents (not exported here, reached from the exports above)
+type Parents<R extends string, Above extends string = ''> = R extends `/${infer Head}/${infer Rest}` ? `${Above}/${Head}` | Parents<`/${Rest}`, `${Above}/${Head}`> : never;
+
+// ParsedFile (not exported here, reached from the exports above)
+export type ParsedFile = {
+    inputs: InputDecl[];
+    events: EventDecl[];
+    contexts: InputDecl[];
+    imports: ImportDecl[];
+    typeImports: TypeImport[];
+    types: TypeDecl[];
+    dataImports: DataImport[];
+    script?: Script;
+    serverScript?: Script & {
+        tag: number;
+    };
+    props?: {
+        name: string;
+        keys: string[];
+        nameStart: number;
+    };
+    emitStart?: number;
+    styles: {
+        css: string;
+        mode: 'scoped' | 'global' | 'plain';
+        start: number;
+        tag: number;
+    }[];
+    cssImports: {
+        from: string;
+        start: number;
+    }[];
+    layout?: 'none';
+    layoutStart?: number;
+    extends?: {
+        tag: string;
+        start: number;
+    };
+    nodes: TemplateNode[];
+};
+
+// RoutePattern (not exported here, reached from the exports above)
+export type RoutePattern = '/*' | Known | `${Parents<Known> | Exclude<Known, '/'>}/*` | (`/${string}` & {});
+
+// Routes (not exported here, reached from the exports above)
+export interface Routes {
+}
+
+// Script (not exported here, reached from the exports above)
+export type Script = {
+    code: string;
+    start: number;
+    ts?: string;
+    typeImports?: {
+        text: string;
+        start: number;
+    }[];
+    typeDecls?: {
+        text: string;
+        start: number;
+    }[];
+    factories?: [
+        number,
+        number
+    ][];
+    factoryCalls?: {
+        name: string;
+        start: number;
+    }[];
+    factoryRefs?: string[];
+    oldFactories?: {
+        name: string;
+        start: number;
+    }[];
+    stayingExports?: number[];
+};
+
+// SiteOptions (not exported here, reached from the exports above)
+export type SiteOptions = {
+    url: string;
+    name?: string;
+    image?: string;
+};
+
+// TemplateNode (not exported here, reached from the exports above)
+export type TemplateNode = {
+    type: 'element';
+    tag: string;
+    attrs: Attr[];
+    children: TemplateNode[];
+    start: number;
+    end?: number;
+} | {
+    type: 'text';
+    value: string;
+    start: number;
+} | {
+    type: 'expr';
+    expr: string;
+    start: number;
+    json?: true;
+} | {
+    type: 'raw';
+    value: string;
+    start: number;
+} | {
+    type: 'if';
+    branches: {
+        cond: string | null;
+        condStart: number;
+        children: TemplateNode[];
+    }[];
+    start: number;
+    transition?: Transition;
+} | {
+    type: 'await';
+    expr: string;
+    exprStart: number;
+    pending: TemplateNode[];
+    then: AwaitBranch | null;
+    catch: AwaitBranch | null;
+    start: number;
+} | {
+    type: 'fill';
+    name: string;
+    params?: string;
+    paramsStart?: number;
+    children: TemplateNode[];
+    start: number;
+} | {
+    type: 'for';
+    item: string;
+    list: string;
+    track: string | null;
+    headStart: number;
+    itemStart: number;
+    listStart: number;
+    trackStart: number;
+    aliases: ForAlias[];
+    children: TemplateNode[];
+    empty: TemplateNode[] | null;
+    start: number;
+    transition?: Transition;
+};
+
+// Transition (not exported here, reached from the exports above)
+export type Transition = {
+    name: string | null;
+    nameStart: number;
+    options: string | null;
+    optionsStart: number;
+    start: number;
+};
+
+// TypeDecl (not exported here, reached from the exports above)
+export type TypeDecl = {
+    kind: 'type' | 'interface';
+    name: string;
+    params?: string;
+    type: string;
+    start: number;
+    nameStart: number;
+    typeStart: number;
+    doc?: string;
+};
+
+// TypeImport (not exported here, reached from the exports above)
+export type TypeImport = {
+    clause: string;
+    from: string;
+    start: number;
+    clauseStart: number;
+};

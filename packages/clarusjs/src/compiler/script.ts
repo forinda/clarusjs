@@ -235,6 +235,9 @@ function patternNames(p: N | null | undefined, out: Set<string> = new Set()): Se
   return out
 }
 
+/** The names a parameter pattern binds, as written (a slot fill's `{ item, index }`). */
+export const boundNames = (pattern: string): Set<string> => patternNames(parseExpr(`(${pattern}) => 0`).params[0])
+
 /** Names a scope node declares for its own body (params, block-level declarations, loop heads, catch params). */
 function scopeNames(node: N): Set<string> {
   const names = new Set<string>()
@@ -305,6 +308,56 @@ export function scriptDeclarations(code: string): { name: string; start: number;
     else if (decl.type === 'ImportDeclaration') for (const spec of decl.specifiers as N[]) out.push({ name: spec.local.name, start: spec.local.start, kind: 'import' })
   }
   return out
+}
+
+/**
+ * The values an import statement imports from `from` under their own name, with where each is in it (#1129: the
+ * compiler doesn't import them again, and check doesn't declare them again).
+ */
+export function importedAs(text: string, from: string): { name: string; start: number; end: number }[] {
+  const stmt = (parseScript(text).body as N[])[0]
+  if (stmt?.type !== 'ImportDeclaration' || stmt.source.value !== from || stmt.importKind === 'type') return []
+  return (stmt.specifiers as N[])
+    .filter((spec) => spec.type === 'ImportSpecifier' && spec.importKind !== 'type' && spec.imported.name === spec.local.name)
+    .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
+}
+
+const RUNTIME_USE = { state: 'state', derived: 'derived values', shared: 'shared state' } as const
+
+/** The script's own top-level bindings of state, derived or shared, other than the runtime's (imported unaliased). */
+export function runtimeBindings(code: string, imports: readonly { text: string; start: number }[]): ReturnType<typeof scriptDeclarations> {
+  const own = new Set(imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime').map((x) => imp.start + x.start)))
+  return scriptDeclarations(code).filter((d) => Object.hasOwn(RUNTIME_USE, d.name) && !(d.kind === 'import' && own.has(d.start)))
+}
+
+/**
+ * #1131: the script's own top-level `state`, `derived` or `shared` (an import from elsewhere or under an alias, a
+ * function, a class, a variable), where the compiler needs the runtime's: the script calls the name (its calls are
+ * compiled as signals, whoever's function it is) or, for `state`, the island has inputs (the client module imports
+ * it). Two bindings of one name: a SyntaxError in the browser. `code` is the whole script, `imports` its import
+ * statements (splitImports); the runtime's own name, imported unaliased from clarusjs/runtime, is allowed (#1129).
+ */
+export function runtimeShadow(code: string, imports: readonly { text: string; start: number }[], inputs: boolean): { start: number; message: string } | undefined {
+  const bound = runtimeBindings(code, imports)
+  if (!bound.length) return undefined
+  const called = new Set<string>() // calls to the top-level name, not to a function's own of that name
+  walkNames(parseScript(code), code, new Set(bound.map((d) => d.name)), (node, active) => {
+    if (node.type === 'CallExpression' && active.has(node.callee.name)) called.add(node.callee.name)
+    return undefined
+  })
+  const d = bound.find((x) => called.has(x.name) || (x.name === 'state' && inputs))
+  if (!d) return undefined
+  const name = d.name as keyof typeof RUNTIME_USE
+  const other = `other${name[0]!.toUpperCase()}${name.slice(1)}`
+  // An import's own specifier, renamed: `{ state as otherState }`, `{ batch as otherState }`, `* as otherState`.
+  const imp = d.kind === 'import' ? imports.find((x) => d.start >= x.start && d.start < x.start + x.text.length) : undefined
+  const spec = imp && ((parseScript(imp.text).body as N[])[0]?.specifiers as N[]).find((x) => x.local.start === d.start - imp.start)
+  const renamed = !spec ? '' : spec.type === 'ImportSpecifier' ? `{ ${spec.imported.name ?? spec.imported.value} as ${other} }` : spec.type === 'ImportNamespaceSpecifier' ? `* as ${other}` : other
+  return {
+    start: d.start,
+    message: `\`${name}\` is the runtime's name in a component script, which the compiler uses for ${RUNTIME_USE[name]}: ` +
+      (spec ? `import it under another name, as ${renamed}` : `rename this ${d.kind} (${other})`),
+  }
 }
 
 export function scriptNames(code: string): Set<string> {
@@ -748,23 +801,38 @@ export function rewriteServer(code: string, browser = false): string {
   }
   const again = new Set(reads.size ? (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter(isDerived) : [])
   const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
-  const hook: Hook = (node, parent, key) => {
-    if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
-    if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
-    const provided = provideCall(node, (n) => print(n, code, hook))
-    if (provided) return provided
-    const arg = node.arguments[0] as N | undefined
-    const inner = arg ? print(arg, code, hook) : 'undefined'
-    if (node.callee.name === 'state') return `(${inner})`
-    if (node.callee.name === 'derived') return `(${inner})()`
-    // A store's current value lives across requests on the server; render from its initial value instead, and from
-    // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
-    // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
-    if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
-    return undefined
+  // A state, derived or shared a function or block declares for itself (a parameter, a local) is its own: its calls
+  // there stay as written, as in the browser.
+  const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
+    const hook: Hook = (node, parent, key) => {
+      if (!entered.has(node)) {
+        const shadows = [...scopeNames(node)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        if (shadows.length) {
+          entered.add(node)
+          return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
+        }
+      }
+      if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
+      if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
+      const provided = provideCall(node, (n) => print(n, code, hook))
+      if (provided) return provided
+      if (hidden.has(node.callee.name)) return undefined
+      const arg = node.arguments[0] as N | undefined
+      const inner = arg ? print(arg, code, hook) : 'undefined'
+      if (node.callee.name === 'state') return `(${inner})`
+      if (node.callee.name === 'derived') return `(${inner})()`
+      // A store's current value lives across requests on the server; render from its initial value instead, and from
+      // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
+      // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
+      if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
+      return undefined
+    }
+    return hook
   }
-  const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook)}`)
-  return code.slice(0, ast.start) + addLines(print(ast, code, hook), code, ast, lines) + code.slice(ast.end)
+  // A hook per print: `entered` is the scopes one print went into.
+  const hook = () => scoped(new Set(), new WeakSet())
+  const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook())}`)
+  return code.slice(0, ast.start) + addLines(print(ast, code, hook()), code, ast, lines) + code.slice(ast.end)
 }
 
 export function referencesSignal(expr: string, signals: Signals): boolean {
@@ -786,6 +854,22 @@ const MUTATORS: Record<string, (name: string) => string> = {
   add: (n) => `${n} = new Set(${n}).add(…)`,
   delete: (n) => `a copy without it: ${n} = new Map(${n}), then delete from that`,
   clear: (n) => `${n} = new Map() or new Set()`,
+}
+
+/** Walks `node` with the `names` not declared again in the scope at each node; `fn` returning '' skips one. */
+function walkNames(node: N, code: string, names: Set<string>, fn: (n: N, active: Set<string>, parent: N | null, key: string) => string | undefined): void {
+  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
+    if (!entered.has(n)) {
+      const shadowed = [...scopeNames(n)].filter((x) => active.has(x))
+      if (shadowed.length) {
+        entered.add(n)
+        print(n, code, visit(new Set([...active].filter((x) => !shadowed.includes(x))), entered), parent, key)
+        return ''
+      }
+    }
+    return fn(n, active, parent, key)
+  }
+  print(node, code, visit(names, new WeakSet()))
 }
 
 /** The name a member chain starts from (`form` in `form.b.c`, `items` in `items[0]`), if it is an identifier. */
@@ -810,15 +894,7 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
   const found: { name: string; start: number; message: string }[] = []
   const say = (name: string, start: number, what: string, instead: string) =>
     found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})` })
-  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
-    if (!entered.has(node)) {
-      const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
-      if (shadowed.length) {
-        entered.add(node)
-        print(node, code, visit(new Set([...active].filter((n) => !shadowed.includes(n))), entered), parent, key)
-        return ''
-      }
-    }
+  walkNames(parseScript(code), code, names, (node, active) => {
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
       const root = rootOf(node.callee.object)
@@ -837,48 +913,38 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
       }
     }
     return undefined
-  }
-  print(parseScript(code), code, visit(names, new WeakSet()))
+  })
   return found
 }
 
 /** Does `node` (in `code`) read any of `names` as they are where it stands, past names its own scopes declare? */
 function readsNames(node: N, code: string, names: Set<string>): boolean {
   let found = false
-  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
+  walkNames(node, code, names, (n, active, parent, key) => {
     if (found) return ''
-    if (!entered.has(n)) {
-      const shadowed = [...scopeNames(n)].filter((name) => active.has(name))
-      if (shadowed.length) {
-        entered.add(n)
-        print(n, code, visit(new Set([...active].filter((name) => !shadowed.includes(name))), entered), parent, key)
-        return ''
-      }
-    }
     if (n.type === 'Identifier' && active.has(n.name) && !isBinding(parent, key)) found = true
     if (n.type === 'Property' && n.shorthand && active.has(n.value?.name)) found = true
     return undefined
-  }
-  print(node, code, visit(names, new WeakSet()))
+  })
   return found
 }
 
-/** Does `expr` read any of `names`? */
+// Methods that call the function they're given before they return.
+const CALLS_NOW = new Set(['map', 'filter', 'forEach', 'reduce', 'reduceRight', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'sort', 'toSorted', 'replace', 'replaceAll'])
+
+/** A function the expression holds to run later, not one it calls at once or gives to a CALLS_NOW method. */
+const held = (node: N, parent: N | null, key: string) =>
+  /Function/.test(node.type) && !(parent?.type === 'CallExpression' && (key === 'callee' || CALLS_NOW.has(parent.callee.property?.name)))
+
 /**
  * Assignments and ++/-- to any of `names` in a script or event handler, skipping places where a local declaration
- * shadows the name: where each written name starts in `code`.
+ * shadows the name: where each written name starts in `code`. With `expression`, in a template expression, outside the
+ * functions it holds (they run later, not as the expression is read).
  */
-export function writesTo(code: string, names: Set<string>): { name: string; start: number }[] {
+export function writesTo(code: string, names: Set<string>, expression = false): { name: string; start: number }[] {
   const found: { name: string; start: number }[] = []
-  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
-    if (!entered.has(node)) {
-      const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
-      if (shadowed.length) {
-        entered.add(node)
-        print(node, code, visit(new Set([...active].filter((n) => !shadowed.includes(n))), entered), parent, key)
-        return ''
-      }
-    }
+  walkNames(expression ? parseExpr(code) : parseScript(code), code, names, (node, active, parent, key) => {
+    if (expression && held(node, parent, key)) return ''
     const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : null
     if (target?.type === 'Identifier' && active.has(target.name)) found.push({ name: target.name, start: target.start })
     // ({ value } = …) and [value] = …: each name the pattern writes.
@@ -888,21 +954,54 @@ export function writesTo(code: string, names: Set<string>): { name: string; star
       for (const name of written) if (active.has(name)) found.push({ name, start: target.start })
     }
     return undefined
-  }
-  print(parseScript(code), code, visit(names, new WeakSet()))
+  })
   return found
 }
 
-export function referencesNames(expr: string, names: Set<string>): boolean {
+/** Does `expr` read any of `names` (not shadowed)? `direct`: not in the functions it holds (`held`). */
+export function referencesNames(expr: string, names: Set<string>, direct = false): boolean {
   let found = false
   let js = expr // check asks, types and all
   try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
-  print(parseExpr(js), js, (node, parent, key) => {
-    if (node.type === 'Identifier' && names.has(node.name) && !isBinding(parent, key)) found = true
-    if (node.type === 'Property' && node.shorthand && names.has(node.value?.name)) found = true
+  walkNames(parseExpr(js), js, names, (node, active, parent, key) => {
+    if (direct && held(node, parent, key)) return ''
+    if (node.type === 'Identifier' && active.has(node.name) && !isBinding(parent, key)) found = true
+    if (node.type === 'Property' && node.shorthand && active.has(node.value?.name)) found = true
     return undefined
   })
   return found
+}
+
+/**
+ * #883 S3: the script's top-level plain `let`s (not state(), derived() or shared()) that a function in it, or one of
+ * `handlers` (statements, types and all), writes: each with where its name starts in `code` and its initial value.
+ * Nothing notifies when they change. A write outside any function (setup) is fine.
+ */
+export function unnotifiedLets(code: string, handlers: string[]): { name: string; start: number; init: string }[] {
+  const ast = parseScript(code)
+  const lets = new Map<string, { start: number; init: string }>()
+  for (const stmt of ast.body as N[]) {
+    if (stmt.type !== 'VariableDeclaration' || stmt.kind !== 'let') continue
+    for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && !signalCall(d.init)) lets.set(d.id.name, { start: d.id.start, init: d.init ? code.slice(d.init.start, d.init.end) : 'undefined' })
+  }
+  if (!lets.size) return []
+  const names = new Set(lets.keys())
+  const functions: [number, number][] = []
+  const walk = (node: N): void => {
+    if (/Function/.test(node.type)) functions.push([node.start, node.end])
+    for (const value of Object.values(node)) for (const child of Array.isArray(value) ? value : [value]) if (isNode(child)) walk(child)
+  }
+  walk(ast)
+  const written = new Set(writesTo(code, names).filter((w) => functions.some(([a, b]) => w.start > a && w.start < b)).map((w) => w.name))
+  for (const h of handlers) {
+    try { for (const w of writesTo(stripExpr(h, true).code, names)) written.add(w.name) } catch {} // the compiler reports it
+  }
+  return [...lets].filter(([name]) => written.has(name)).map(([name, l]) => ({ name, ...l }))
+}
+
+/** The type of `expr`'s outermost node (`ArrowFunctionExpression`, `Identifier`…), or undefined if it doesn't parse. */
+export function exprKind(expr: string): string | undefined {
+  try { return parseExpr(expr).type as string } catch { return undefined }
 }
 
 /** The first `await` (or `for await`) outside any function in a script, or undefined. */

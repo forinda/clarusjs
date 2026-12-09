@@ -61,3 +61,9 @@ test('top-level await in an island\'s <script> is a located error naming <script
   }
   expect(err('<script>\n  async function go() { await fetch("/x") }\n  const f = async () => { for await (const x of y) {} }\n  class A { async m() { await 1 } }\n</script>\n<p>x</p>')).toBe('no error')
 })
+
+test('rewriteServer: a derived computed again at the end keeps its own shadowing parameter in both copies', () => {
+  const out = rewriteServer('let n = state(1)\nconst d = derived((shared = (x) => x * 2) => shared(n).toFixed(0))\nn = 2')
+  expect(out).not.toContain('structuredClone')
+  expect(out.match(/shared\(n\)/g)).toHaveLength(2)
+})

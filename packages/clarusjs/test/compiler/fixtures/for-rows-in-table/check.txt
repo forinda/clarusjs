@@ -1,0 +1,1 @@
+7:5 clarus in an interactive component, rows a @for renders straight inside <table> lose their place: the browser moves them into a <tbody> of its own. Wrap them in one: <table><tbody>@for (…) { <tr>…</tr> }</tbody></table>

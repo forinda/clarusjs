@@ -21,7 +21,8 @@ description: "Repeat content with @for: track keys, @empty, and each row's $inde
 ```
 
 - `track` gives each row a key. Without it, rows are keyed by position, and in an interactive component the compiler warns: a row's state would move to another item when the list changes order. To match rows by position on purpose, write `track $index`.
-- `@empty` shows when the list is empty.
+- The key is an expression that reads the row: `track post.id`, or a function called with the row, `track keyOf(post)`. A key that reads neither the item nor `$index`, such as a function's name (`track keyOf`) or a function (`track (p) => p.id`), would give every row the same key, so it's a compile error.
+- `@empty` shows when the list is empty, or `null` or `undefined` (an optional prop needs no `?? []`). It follows the `@for`'s closing `}`: `@else` belongs to `@if`. An `@else` or `@empty` right after a block that doesn't take it (an `@else` after a `@for`, an `@empty` after an `@if`) is a compile error, as it would show as text. Anywhere else, such as `<p>@else {b}</p>` or after a `{{ }}` hole, it is text.
 
 ## A row's names
 
@@ -45,6 +46,17 @@ In an interactive component they follow the list: add a row, and the old last ro
 <rowNames />
 
 These names are taken: an item can't be called `$index`, `$count`, `$first`, `$last`, `$even` or `$odd`. A `@for` has one `track` and at most one `@empty`.
+
+## Where a list can go in an interactive component
+
+In an interactive component, the browser finds a list's rows by comment markers around them, so two places are refused at compile time:
+
+- **Rows straight inside `<table>`.** The HTML parser moves `<tr>` rows into a `<tbody>` of its own, away from the markers. Write the `<tbody>`: `<table><tbody>@for (row of rows; track row.id) { <tr>…</tr> }</tbody></table>`. The same goes for an `@if` or `@await` that renders rows.
+- **Inside `<textarea>`, `<title>` or `<style>`.** Their content is raw text, where a marker is only text. Bind a textarea's value instead (`[value]`), and build a title's text in a component with neither a `<script>` nor an `@model`.
+
+A component with neither a `<script>` nor an `@model` renders on the server only and has no markers, so both work there (an `@model` makes a component interactive, script or not).
+
+Other nestings the HTML parser rewrites, in any component (a `<div>` row straight in `<tbody>`, which the browser moves before the table; a `<div>` inside `<p>`), are lint warnings: [`html-nesting`](/guide/lint#rules).
 
 ## Nested loops {since=0.17.0}
 

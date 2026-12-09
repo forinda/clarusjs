@@ -117,6 +117,17 @@ test('#31: what load() returns is checked against the page inputs', () => {
   ])
 })
 
+test('#31: a load exported as export { load } or export { x as load } is checked too', () => {
+  const page = '@input name: string\n<p>{{ name }}</p>\n'
+  for (const loader of ['const load = () => ({ name: 42 })\nexport { load }\n', 'function get() {\n  return { name: 42 }\n}\nexport { get as load }\n']) {
+    expect(check({ root: project({ 'src/pages/a.tscl': page, 'src/pages/a.load.ts': loader }), typescript }).diagnostics).toEqual([
+      { file: 'src/pages/a.tscl', line: 1, column: 1, severity: 'error', code: 'TS2322', message: expect.stringMatching(/^load\(\) returns a value that doesn.t fit/) },
+    ])
+  }
+  // exported under another name, it isn't the loader
+  expect(check({ root: project({ 'src/pages/a.tscl': page, 'src/pages/a.load.ts': 'const load = () => ({ name: 42 })\nexport { load as other }\n' }), typescript }).diagnostics).toEqual([])
+})
+
 test('#192: a load() that may return a Response (a redirect) has only its page inputs checked', () => {
   const page = '@input name: string\n<p>{{ name }}</p>\n'
   const loader = (value: string) => `export function load({ request }: { request: Request }) {\n  if (request.url.endsWith('?x')) return new Response(null, { status: 302, headers: { location: '/' } })\n  return { name: ${value} }\n}\n`

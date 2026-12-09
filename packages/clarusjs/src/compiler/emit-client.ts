@@ -3,7 +3,7 @@ import { guardCode } from './events.ts'
 import type { ComponentIR, IRNode } from './ir.ts'
 import { FOR_IMPLICIT, valueClause } from './parse.ts'
 import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived, AT } from './html-expr.ts'
-import { formName, handlerAwaits, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
+import { formName, handlerAwaits, importedAs, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
 import { contextLines, indentScript, inputsLine, renderName } from './shared.ts'
 
 // #864: a @for row or @if branch rendered in the browser sits where islands around it (a menu holding the list) may
@@ -23,6 +23,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   const hasRegions = all.some((n) => n.kind === 'component' && n.region >= 0)
   const rendersHtml = hasBlocks || hasFors || hasRegions
   const script = ir.script ? rewriteClient(ir.script, ir.signals, { stateFromServer: true, forms: formName(ir.scriptImports) }) : ''
+  const own = new Set(ir.scriptImports.flatMap((line) => importedAs(line, 'clarusjs/runtime').map((x) => x.name)))
   const used = [
     (kinds.has('state') || kinds.has('input')) && 'state',
     kinds.has('derived') && 'derived',
@@ -63,7 +64,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     all.some((n) => n.kind === 'attr' && n.name !== '...' && !!n.base) && 'baseUrl as __cl_baseUrl',
     all.some((n) => n.kind === 'attr' && n.name === '...' && !!n.base) && 'baseAttrs as __cl_baseAttrs',
     all.some((n) => n.kind === 'attr' && (rendersHtml || !n.own) && JSON.stringify(n.value).includes('__cl_styleValue(')) && 'styleValue as __cl_styleValue',
-  ].filter(Boolean)
+  ].filter((name) => name && !own.has(name)) // a name the script imports itself (#1129): its import binds it
 
   let out = used.length ? `import { ${used.join(', ')} } from 'clarusjs/runtime'\n` : ''
   // @transition (motion phase 2): its own block, from a module only the islands that use it load.

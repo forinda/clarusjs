@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -157,6 +157,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     signals.set(name, 'input')
     scriptScope.add(name)
   }
+  // #1131: the script's own state, derived or shared where the compiler needs the runtime's
+  const shadow = parsed.script ? runtimeShadow(parsed.script.code, split.imports, inputNames.size > 0) : undefined
+  if (shadow) fail(shadow.message, parsed.script!.start + shadow.start)
   // @model inputs may be written: the write goes to the parent island (or, with none, stays here).
   for (const i of stateful ? parsed.inputs.filter((x) => x.model && !signals.has(x.name)) : []) {
     signals.set(i.name, 'model')
@@ -193,6 +196,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const i = parsed.inputs.find((x) => x.name === name)
     return !!(i && parsed.script && i.start >= parsed.script.start && i.start < parsed.script.start + parsed.script.code.length)
   }
+  // #883 S4: as [(x)] on a row name (see writeBack). ownRowNames: the row names a handler hasn't declared for itself.
+  const ownRowNames = (handler: string) => { const own = scriptNames(handler); return new Set([...loopNames].filter((n) => !own.has(n))) }
+  const rowWrite = (name: string, at: number): never =>
+    fail(`a handler can't write to the row variable "${name}": that changes this row's copy, not the list, so the list's next update undoes it. Change the list instead, by $index or by key (rows = rows.map(…))`, at)
   const readOnly = (name: string, at: number): never =>
     fail(`${inScript(name) ? `prop ${name} is read-only: props` : `@input ${name} is read-only: inputs`} belong to the parent. Copy it to change it here: let local = state(${name})`, at)
   if (parsed.script && inputNames.size) for (const w of writesTo(parsed.script.code, inputNames)) readOnly(w.name, parsed.script.start + w.start)
@@ -246,6 +253,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   }
 
   for (const input of parsed.inputs) if (input.default !== undefined) checkExpr(input.default, file, source, input.start)
+  // A template expression only reads (#842, #883): it runs at every render, and in an island again at every update (a
+  // write there loops). Its writes to the script's names, inputs and row names are errors.
+  const readExpr = (expr: string, at: number, row: string[] = []) => {
+    checkExpr(expr, file, source, at)
+    const found = source.indexOf(expr, at)
+    for (const w of writesTo(expr, new Set([...scriptScope, ...loopNames, ...row, ...parsed.inputs.map((i) => i.name)]), true)) {
+      fail(`this expression writes ${w.name}: a template expression runs at every render, so it can only read. Change ${w.name} in an event handler or an effect()`, (found === -1 ? at : found) + w.start)
+    }
+  }
 
   // Elements whose content is raw text: comment markers inside them would be literal text, not Comment nodes.
   const RAW_TEXT = new Set(['textarea', 'title', 'style'])
@@ -253,6 +269,22 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     title: "compute the title in the page's load() and pass it as an input, or put <title> in a component without a <script> (a layout or the page)",
     textarea: 'bind its value instead: <textarea [value]="text"> (or [(value)] to write it back)',
     style: 'set a CSS custom property from the template ([style.--x]="value") and use var(--x) in the <style>',
+  }
+
+  // A block in raw text (#842): its markers would be literal text in an island, so the browser can't find them. An SVG
+  // <style> is parsed as markup, so they stay Comment nodes there ({{ }} holes in it are still refused, as CSS).
+  const blockInRawText = (kind: string, rawText: string | undefined, at: number) => {
+    if (stateful && rawText && !(inSvg && rawText === 'style')) fail(`@${kind} inside <${rawText}> is not supported in an interactive component (raw text can't hold the block's update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, at)
+  }
+  // Rows straight inside <table> (#842): the HTML parser moves them into a <tbody> of its own, away from the markers an
+  // island's block puts around them. parentTag: the element being lowered into; viaBlock: the block in between, if any.
+  let parentTag: string | undefined
+  let inSvg = false
+  let viaBlock: { kind: string; start: number } | undefined
+  const inBlock = <T>(kind: string, start: number, fn: () => T): T => {
+    const outer = viaBlock
+    viaBlock ??= { kind, start }
+    try { return fn() } finally { viaBlock = outer }
   }
 
   // A whitespace run (not \u00a0) becomes one character, \n if it had one.
@@ -268,27 +300,29 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (tr) {
         // The wrapper only does something in the browser: a component without an island has no code there.
         if (!stateful) fail('@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
-        if (tr.name !== null) checkExpr(tr.name, file, source, tr.nameStart)
-        if (tr.options !== null) checkExpr(tr.options, file, source, tr.optionsStart)
+        if (tr.name !== null) readExpr(tr.name, tr.nameStart)
+        if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
       }
+      blockInRawText('if', rawText, node.start)
       const block = stateful ? blockCount++ : -1
       const parent = out
       const parentScope = scopeKey
-      const branches = node.branches.map((b, i) => {
-        if (b.cond !== null) checkExpr(b.cond, file, source, b.condStart)
+      const branches = inBlock('if', node.start, () => node.branches.map((b, i) => {
+        if (b.cond !== null) readExpr(b.cond, b.condStart)
         const branchNodes: IRNode[] = []
         out = branchNodes
         if (stateful) scopeKey = `${block}.${i}`
         b.children.forEach((child) => visit(child, rawText))
         return { cond: b.cond, nodes: branchNodes }
-      })
+      }))
       out = parent
       scopeKey = parentScope
       out.push({ kind: 'if', branches, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
       return
     }
     if (node.type === 'await') {
-      checkExpr(node.expr, file, source, node.exprStart)
+      readExpr(node.expr, node.exprStart)
+      blockInRawText('await', rawText, node.start)
       const block = stateful ? blockCount++ : -1
       const parent = out
       const parentScope = scopeKey
@@ -296,7 +330,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const list: IRNode[] = []
         out = list
         if (stateful) scopeKey = `${block}.${k}`
-        children.forEach((child) => visit(child, rawText))
+        inBlock('await', node.start, () => children.forEach((child) => visit(child, rawText)))
         return list
       }
       const pending = lowerBranch(node.pending, 0)
@@ -311,11 +345,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const tr = node.transition
       if (tr) {
         if (!stateful) fail('@transition runs in the browser: this component needs a <script> or a @model input (an island)', tr.start)
-        if (tr.name !== null) checkExpr(tr.name, file, source, tr.nameStart)
-        if (tr.options !== null) checkExpr(tr.options, file, source, tr.optionsStart)
+        if (tr.name !== null) readExpr(tr.name, tr.nameStart)
+        if (tr.options !== null) readExpr(tr.options, tr.optionsStart)
       }
-      checkExpr(node.list, file, source, node.listStart)
-      if (node.track !== null) checkExpr(node.track, file, source, node.trackStart)
+      readExpr(node.list, node.listStart)
+      // track reads the row: its names are in scope there, not in the list
+      if (node.track !== null) readExpr(node.track, node.trackStart, [node.item.trim(), ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)])
+      blockInRawText('for', rawText, node.start)
       const block = stateful ? forCount++ : -1
       // A browser row's code uses __cl_ names of its own (#864 review): an item or alias named like one of them breaks
       // the row. Deprecated, not refused, as others (__cl_foo) worked: an error from the next minor. A loop that renders
@@ -331,10 +367,20 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         out = list
         loopNames = names
         if (stateful) scopeKey = key
-        children.forEach((child) => visit(child, rawText))
+        inBlock('for', node.start, () => children.forEach((child) => visit(child, rawText)))
         return list
       }
       if (node.track !== null && referencesNames(node.track, new Set([...FOR_IMPLICIT.filter((x) => x !== '$index'), ...node.aliases.filter((a) => a.of !== '$index').map((a) => a.name)]))) fail('track can use the item and $index, not $count, $first, $last, $even or $odd (a key must not change when the list grows)', node.trackStart)
+      // A key that doesn't read the row (#842): every row gets the same one (a function, `track byId`, is never called).
+      if (node.track !== null) {
+        const t = node.track
+        const kind = exprKind(t)
+        const item = node.item.trim()
+        if (kind === 'ArrowFunctionExpression' || kind === 'FunctionExpression') fail(`track takes the row's key, not a function: name the key, track ${item}.id, or call a function with the row, track key(${item})`, node.trackStart)
+        if (!referencesNames(t, new Set([item, '$index', ...node.aliases.filter((a) => a.of === '$index').map((a) => a.name)]))) {
+          fail(`track ${t} doesn't read the row (${item} or $index), so every row would get the same key: ${kind === 'Identifier' ? `call it with the row, track ${t}(${item}), or ` : ''}name the row's key, track ${item}.id`, node.trackStart)
+        }
+      }
       if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
       const nodes = lowerInto(node.children, `f${block}`, new Set([...parentLoop, node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))
       const empty = node.empty ? lowerInto(node.empty, `f${block}e`, parentLoop) : null
@@ -346,7 +392,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     }
     if (node.type === 'raw') return emitStatic(node.value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
     if (node.type === 'expr') {
-      checkExpr(node.expr, file, source, node.start)
+      readExpr(node.expr, node.start)
       if (node.json) {
         if (stateful) fail('JSON-LD is rendered on the server: put it in a component without a <script> (a layout or page)', node.start)
         out.push({ kind: 'hole', expr: node.expr, reactive: false, index: -1, json: true })
@@ -382,7 +428,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         // [...]="props" (#406): every key a prop, first, so props written on the tag win.
         if (a.kind === 'prop' && a.name === '...') {
           if (props.some((p) => p.name === '...')) fail('one [...] per element', a.start)
-          checkExpr(a.expr, file, source, a.start)
+          readExpr(a.expr, a.start)
           props.unshift({ name: '...', expr: a.expr })
           // A root that is a component takes what this one was passed (fallThrough in index.ts): its marks too, by the
           // options, as passed() drops them from the spread. First, so the ones written on this tag win.
@@ -393,8 +439,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         // options, not as props: passed() drops every data-cl-* prop, so a spread's data can't mark a step or fake the
         // runtime's wiring, while what is written on the tag here is the author's.
         if (TAG_MARKS.has(a.name.toLowerCase()) && (a.kind === 'static' || a.kind === 'prop' || a.kind === 'interp')) {
-          if (a.kind === 'prop') checkExpr(a.expr, file, source, a.start)
-          if (a.kind === 'interp') for (const p of a.parts) if (typeof p !== 'string') checkExpr(p.expr, file, source, p.start)
+          if (a.kind === 'prop') readExpr(a.expr, a.start)
+          if (a.kind === 'interp') for (const p of a.parts) if (typeof p !== 'string') readExpr(p.expr, p.start)
           const expr = a.kind === 'static' ? JSON.stringify(a.value) : a.kind === 'prop' ? a.expr
             : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` // data-cl-message="for-{{ x }}"
           marks.push({ name: a.name.toLowerCase(), expr })
@@ -406,7 +452,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           else cls = a.value
           continue
         }
-        if (a.kind === 'prop') { checkExpr(a.expr, file, source, a.start); props.push({ name: a.name, expr: a.expr }) }
+        if (a.kind === 'prop') { readExpr(a.expr, a.start); props.push({ name: a.name, expr: a.expr }) }
         else if (a.kind === 'model') {
           const set = writeBack(a.expr, '__cl_v', a.name, a.start)
           checkExpr(a.expr, file, source, a.start)
@@ -421,11 +467,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
           if (a.name.includes('.')) fail(`(${a.name}): modifiers are for elements' DOM events; handle it in the handler`, a.start)
           checkHandler(a.expr, file, source, a.start)
+          const found = source.indexOf(a.expr, a.start)
+          for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, (found === -1 ? a.start : found) + w.start)
           listens.push({ name: a.name, handler: handlerStatements(a.expr) })
         }
         else if (a.kind === 'interp') {
           // name="a {{ b }}": the text, as a string prop.
-          for (const p of a.parts) if (typeof p !== 'string') checkExpr(p.expr, file, source, p.start)
+          for (const p of a.parts) if (typeof p !== 'string') readExpr(p.expr, p.start)
           props.push({ name: a.name, expr: `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` })
         }
         else if (a.kind === 'static' && a.name !== 'attach') {
@@ -448,9 +496,16 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const lowerList = (list: TemplateNode[]) => {
         const nodes_: IRNode[] = []
         const parent = out
+        const outerTag = parentTag
+        const outerSvg = inSvg
         out = nodes_
+        // Content goes where the child puts it: maybe in a <foreignObject>, so not known to be SVG.
+        parentTag = undefined
+        inSvg = false
         list.forEach((child) => visit(child, rawText))
         out = parent
+        parentTag = outerTag
+        inSvg = outerSvg
         return nodes_
       }
       const fills: { name: string; params?: string; nodes: IRNode[] }[] = []
@@ -490,7 +545,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       for (const a of node.attrs) {
         if (a.kind === 'static' && a.name === 'name' && typeof a.value === 'string' && a.value) name = a.value
         // What the slot passes to its content (#455): [item]="r".
-        else if (a.kind === 'prop' && /^[A-Za-z_$][\w$]*$/.test(a.name)) { checkExpr(a.expr, file, source, a.start + a.name.length + 4); props.push({ name: a.name, expr: a.expr }) }
+        else if (a.kind === 'prop' && /^[A-Za-z_$][\w$]*$/.test(a.name)) { readExpr(a.expr, a.start + a.name.length + 4); props.push({ name: a.name, expr: a.expr }) }
         else fail('<slot> only takes name="…", and the data it passes to its fill as [name]="expression"', a.start)
       }
       // Fallback content belongs to this component: its holes read this component's inputs.
@@ -509,6 +564,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // would not see it. Elements with such rules are written in lowercase.
     const lower = node.tag.toLowerCase()
     if (lower !== node.tag && CASE_CHECKED.has(lower)) fail(`write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
+    if (stateful && lower === 'tr' && parentTag === 'table' && viaBlock) fail(`in an interactive component, rows a @${viaBlock.kind} renders straight inside <table> lose their place: the browser moves them into a <tbody> of its own. Wrap them in one: <table><tbody>@${viaBlock.kind} (…) { <tr>…</tr> }</tbody></table>`, viaBlock.start)
     const outerSelect = selectModel // restored after this element: a <select>'s binding reaches its options only
     const outerLoop = loopNames // bindOnce() may add to it: restored after this element
     const lets: { name: string; expr: string }[] = [] // this element's values read once: its nodes go in them
@@ -601,12 +657,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (own?.kind === 'static') mine = JSON.stringify(own.value === true ? '' : own.value)
       else if (own?.kind === 'prop' || own?.kind === 'interp') {
         const joined = own.kind === 'prop' ? own.expr : `[${own.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
-        for (const e of own.kind === 'prop' ? [own] : own.parts.filter((p) => typeof p !== 'string')) checkExpr(e.expr, file, source, e.start)
+        for (const e of own.kind === 'prop' ? [own] : own.parts.filter((p) => typeof p !== 'string')) readExpr(e.expr, e.start)
         mine = bindOnce(lets, 'opt', joined)
         attrs[attrs.indexOf(own)] = own.kind === 'prop' ? { ...own, expr: mine } : { ...own, parts: [{ expr: mine, start: own.start }] }
       } else if (plain && kids.every((c) => c.type === 'text')) mine = JSON.stringify(optionText(parts.join('')))
       else if (plain) {
-        const names = kids.map((c) => (c.type === 'expr' ? (checkExpr(c.expr, file, source, c.start), bindOnce(lets, 'opt', c.expr)) : undefined))
+        const names = kids.map((c) => (c.type === 'expr' ? (readExpr(c.expr, c.start), bindOnce(lets, 'opt', c.expr)) : undefined))
         children = kids.map((c, i) => (c.type === 'expr' ? { ...c, expr: names[i]! } : c))
         mine = `[${kids.map((c, i) => (c.type === 'text' ? JSON.stringify(parts[i]) : names[i])).join(', ')}].map((__cl_t) => (__cl_t == null ? '' : String(__cl_t))).join('').replace(/^[ \\t\\n\\f\\r]+|[ \\t\\n\\f\\r]+$/g, '').replace(/[ \\t\\n\\f\\r]+/g, ' ')`
       }
@@ -646,10 +702,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const found = source.indexOf(a.ts ?? a.expr, a.start)
         const exprStart = found === -1 ? a.start : found // a generated handler ([(value)]): at the binding
         if (inputNames.size) for (const w of writesTo(a.expr, inputNames)) readOnly(w.name, exprStart + w.start)
+        if (found !== -1) for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, exprStart + w.start)
         // A generated handler ([(value)]) writes a copy already: only handlers as written are checked.
         if (found !== -1) for (const m of mutationsOf(a.expr, stateNames)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start))
       } else if (a.kind === 'prop' && a.name === '...') {
-        checkExpr(a.expr, file, source, a.start)
+        readExpr(a.expr, a.start)
         const reactive = stateful && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))
         // Written attributes win over the spread's (class and style merge, in the fold): their names, lowercase.
         const skip = [...new Set(attrs.filter((x) => x !== a && x.kind !== 'event').map((x) => x.name.toLowerCase()))]
@@ -660,14 +717,14 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       } else if (a.kind === 'prop' && a.name === 'use') {
         // [use]="behaviour" (#464): the browser calls it with this element; what it returns, when the element goes.
         if (!stateful) fail('[use] needs a <script> (an island): behaviours run in the browser', a.start)
-        checkExpr(a.expr, file, source, a.start)
+        readExpr(a.expr, a.start)
         const index = useCount++
         emitStatic(` data-cl-u="${index}"`)
         out.push({ kind: 'use', expr: a.expr, index })
       } else if (a.kind === 'prop' && a.name === 'engine') {
         // [engine]="f": this element's form (and its fields) belong to the forms engine f (clarusjs/forms).
         if (!stateful) fail('[engine] needs a <script> (an island): the forms engine runs in the browser', a.start)
-        checkExpr(a.expr, file, source, a.start)
+        readExpr(a.expr, a.start)
         const index = formCount++
         emitStatic(` data-cl-form="${index}"`)
         out.push({ kind: 'connect', expr: a.expr, index })
@@ -686,7 +743,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const framed = !!loads && /^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' && a.kind === 'interp' && typeof a.parts[0] === 'string' && /^\/[\w.~%!$'()*+,;=:@-]/.test(a.parts[0])
         if (loads && !framed) fail(`${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
         const exprs = a.kind === 'prop' ? [{ expr: a.expr, start: a.start }] : a.parts.filter((p) => typeof p !== 'string')
-        for (const e of exprs) checkExpr(e.expr, file, source, e.start)
+        for (const e of exprs) readExpr(e.expr, e.start)
         const prop = a.kind === 'prop' && !attributeOnly.has(a) ? propertyOf(node.tag, a.name) : undefined
         if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start))
         // In an island a property is set once at least, even from a value that never changes.
@@ -738,7 +795,18 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (selectLets.length) out = []
     const keeps = KEEP_WHITESPACE.has(node.tag)
     if (keeps) keep++
-    children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))
+    const outerTag = parentTag
+    const outerBlock = viaBlock
+    const outerSvg = inSvg
+    // In <svg>, a <title> is SVG's, not raw text; its content, and a <desc>'s and <foreignObject>'s, is HTML again.
+    const raw = RAW_TEXT.has(node.tag) && !(inSvg && node.tag === 'title')
+    inSvg = lower === 'svg' || (inSvg && !['title', 'desc', 'foreignobject'].includes(lower))
+    parentTag = lower
+    viaBlock = undefined
+    children.forEach((child) => visit(child, raw ? node.tag : rawText))
+    parentTag = outerTag
+    viaBlock = outerBlock
+    inSvg = outerSvg
     if (keeps) keep--
     engineScope = outer
     selectModel = outerSelect

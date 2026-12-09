@@ -142,6 +142,7 @@ Inputs go down; events go up. A component declares what it sends in its script w
 - An event goes to the parent island and stops there. It isn't a DOM event the page sees: a child's `(change)` is never confused with an `<input>`'s inside it.
 - `clarusjs check` checks both sides: the value `emit()` gets, and what the parent does with `$event`. A misspelled `(chnage)` is an error.
 - The parent must be an island (its handler runs in the browser), and the child too (it emits from its script).
+- On the server, `emit()` does nothing and returns `true`: a script that sends an event as it runs still renders.
 - Modifiers are for DOM events on elements: `(rate.prevent)` is an error. Use `$info.cancel()` to say no.
 
 The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the languages combobox sends `(change)`, which the form cancels past three languages.

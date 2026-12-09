@@ -703,6 +703,12 @@ export function parse(source: string, file: string): ParsedFile {
       if (text && (parent || text.trim())) nodes.push({ type: 'text', value: text, start: textStart })
       text = ''
     }
+    // The block whose closing } comes right before i, with only white space between, if any.
+    const strayAfterBlock = () => {
+      if (text.trim()) return undefined
+      const last = nodes.findLast((n) => !(n.type === 'text' && !n.value.trim()))
+      return last && ['if', 'for', 'await', 'fill'].includes(last.type) ? last.type : undefined
+    }
     while (i < source.length) {
       if (source.startsWith('{{--', i)) {
         const end = source.indexOf('--}}', i)
@@ -721,6 +727,12 @@ export function parse(source: string, file: string): ParsedFile {
         flush(); nodes.push(awaitBlock()); textStart = i
       } else if (source[i] === '@' && /^@(then|catch)[\s(]/.test(source.slice(i, i + 7))) {
         fail(`${/^@\w+/.exec(source.slice(i))![0]} without @await before it`, i)
+      } else if (source[i] === '@' && /^@(else|empty)[\s({]/.test(source.slice(i, i + 7)) && strayAfterBlock()) {
+        // Right after a block's closing } that didn't take it (#842): it would be printed as page text. Anywhere else
+        // (after a hole's }}, in a sentence) it is text.
+        const before = strayAfterBlock()
+        if (source.startsWith('@else', i)) fail(before === 'for' ? "@else follows @if, not @for: a @for's empty content is @empty { … }" : `@else without @if before it (it follows @${before === 'fill' ? 'slot' : before})`, i)
+        fail(before === 'if' ? "@empty follows @for, not @if: an @if's other content is @else { … }" : `@empty without @for before it (it follows @${before === 'fill' ? 'slot' : before})`, i)
       } else if (source[i] === '@' && /^@for[\s(]/.test(source.slice(i, i + 5))) {
         flush(); nodes.push(forBlock()); textStart = i
       } else if (source[i] === '@' && /^@slot[\s(]/.test(source.slice(i, i + 6))) {

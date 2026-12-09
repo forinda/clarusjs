@@ -1,0 +1,58 @@
+// CookieOptions
+export type CookieOptions = {
+    path?: string;
+    domain?: string;
+    maxAge?: number;
+    expires?: Date;
+    httpOnly?: boolean;
+    secure?: boolean;
+    sameSite?: 'lax' | 'strict' | 'none';
+};
+
+// Cookies
+export type Cookies = {
+    get(name: string): string | undefined;
+    getAll(): Record<string, string>;
+    set(name: string, value: string, options?: CookieOptions): void;
+    delete(name: string, options?: Pick<CookieOptions, 'path' | 'domain'>): void;
+};
+
+// GuardContext
+export type GuardContext = LoadContext;
+
+// Handle
+export type Handle = (context: {
+    request: Request;
+    cookies: Cookies;
+    locals: Locals;
+    resolve(): Promise<Response>;
+}) => void | Response | Promise<void | Response>;
+
+// HandleError
+export type HandleError = (context: {
+    error: unknown;
+    request: Request;
+    locals: Locals;
+}) => void | Promise<void>;
+
+// LoadContext
+export type LoadContext = {
+    params: Params;
+    request: Request;
+    cookies: Cookies;
+    locals: Locals;
+    url: URL;
+};
+
+// Locals
+export interface Locals {
+}
+
+// redirect
+export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 308): Response;
+
+// RequestHandler
+export type RequestHandler = (context: LoadContext) => Response | Promise<Response>;
+
+// Params (not exported here, reached from the exports above)
+type Params = Record<string, string>;

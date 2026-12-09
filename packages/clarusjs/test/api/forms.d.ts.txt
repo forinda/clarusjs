@@ -1,0 +1,110 @@
+// form
+export declare function form<T extends object>(values: Signal<T> | T, options?: FormOptions<T>): Form<T>;
+
+// Form
+export type Form<T> = {
+    error(path: Path<T>): string;
+    readonly errors: FormError<T>[];
+    touched(path: Path<T>): boolean;
+    changed(path: Path<T>): boolean;
+    readonly dirty: boolean;
+    shown(path: Path<T>): boolean;
+    readonly valid: boolean;
+    readonly pending: boolean;
+    setErrors(errors: Record<string, string>): void;
+    focus(path: Path<T>): void;
+    reset(values?: T): void;
+    readonly step: string;
+    readonly steps: {
+        id: string;
+        current: boolean;
+        done: boolean;
+        errors: number;
+    }[];
+    next(): Promise<boolean>;
+    back(): void;
+    go(id: string): void;
+    readonly submitting: boolean;
+    submit(): Promise<boolean>;
+};
+
+// FormError
+export type FormError<T = any> = {
+    path: Path<T>;
+    message: string;
+    id: string;
+    step: string | null;
+};
+
+// FormOptions
+export type FormOptions<T> = {
+    schema?: StandardSchema<T>;
+    show?: 'blur' | 'input' | 'submit';
+    steps?: Record<string, (values: T, context: {
+        signal: AbortSignal;
+    }) => StepErrors | Promise<StepErrors>>;
+    messages?: Record<string, string>;
+    submit?(values: T): void | {
+        errors?: Record<string, string>;
+    } | Promise<void | {
+        errors?: Record<string, string>;
+    }>;
+};
+
+// Path
+export type Path<T> = 0 extends 1 & T ? string : PathOf<T, 6>;
+
+// StandardSchema
+export type StandardSchema<T = unknown> = {
+    readonly '~standard': {
+        readonly version: 1;
+        readonly vendor: string;
+        validate(value: unknown): StandardResult<T> | Promise<StandardResult<T>>;
+    };
+};
+
+// PathOf (not exported here, reached from the exports above)
+type PathOf<T, D extends number> = [
+    D
+] extends [
+    never
+] ? never : T extends readonly (infer U)[] ? `${number}` | `${number}.${PathOf<U, Prev[D]>}` : T extends object ? {
+    [K in keyof T & string]: K | `${K}.${PathOf<T[K], Prev[D]>}`;
+}[keyof T & string] : never;
+
+// Prev (not exported here, reached from the exports above)
+type Prev = [
+    never,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+];
+
+// Signal (not exported here, reached from the exports above)
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}
+
+// StandardIssue (not exported here, reached from the exports above)
+export type StandardIssue = {
+    readonly message: string;
+    readonly path?: ReadonlyArray<PropertyKey | {
+        readonly key: PropertyKey;
+    }>;
+};
+
+// StandardResult (not exported here, reached from the exports above)
+export type StandardResult<T> = {
+    readonly value: T;
+    readonly issues?: undefined;
+} | {
+    readonly issues: ReadonlyArray<StandardIssue>;
+};
+
+// StepErrors (not exported here, reached from the exports above)
+export type StepErrors = Record<string, string> | void | undefined;

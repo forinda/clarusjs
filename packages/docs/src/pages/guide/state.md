@@ -18,6 +18,10 @@ description: "Reactive state and derived values in islands, starting from the se
 <button (click)="count++">{{ count }} × 2 = {{ double }}</button>
 ```
 
+A plain `let` isn't state: change it in a function or a handler and the page keeps showing its first value. The [`non-reactive-update`](/guide/lint#rules) lint rule points this out with the line to write (`let count = state(0)`).
+
+Change state in an event handler, a function or an `effect()`, never in the template: an expression in `{{ }}`, a binding, an `@if` condition or a `@for` list only reads. A write there (`{{ count++ }}`) would run at every render, and in an interactive component, again at every update, so it is a compile error. So is a handler that writes a `@for` row's item or `$index` (`(click)="row = 'x'"`): that changes the row's own copy, not the list, so change the list instead: `rows = rows.map((r, i) => (i === $index ? 'x' : r))`. A callback in the template, such as `[use]="(el) => (box = el)"`, runs later and may write.
+
 ## Arrays and objects: assign a new value
 
 A signal updates the page when it is assigned. Changing the value inside it, as `items.push(x)` or `form.name = 'a'` do, assigns nothing, so nothing updates. Assign a new array or object instead:

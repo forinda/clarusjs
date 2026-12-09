@@ -1,0 +1,12 @@
+import { escape as __cl_escape, attr as __cl_attrHtml, passedHtml as __cl_passedHtml, passed as __cl_passed } from 'clarusjs/runtime/server'
+import './script-css-import.css'
+
+export function render(__cl_props = {}, __cl_slots, __cl_opts) {
+  for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <script-css-import> has no <slot /> for the content passed to it" : "[clarusjs] <script-css-import> has no slot \"" + __cl_k + '"')
+  if (__cl_opts?.attach) throw new Error("[clarusjs] <script-css-import> has no <script>, so attach=\"" + __cl_opts.attach + '" does nothing')
+  const { title } = __cl_props
+  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
+  const __cl_attrs = { ...__cl_passed(__cl_props, ["title"]), ...__cl_opts?.marks }
+  
+  return "<p" + __cl_passedHtml(__cl_attrs, ["style","class"]) + __cl_attrHtml("style", (__cl_attrs.style)) + __cl_attrHtml("class", ["cl-c-script-css-import-1htkz3w", (__cl_class)].join("")) + ">" + __cl_escape(title) + "</p>"
+}

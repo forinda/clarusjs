@@ -1,0 +1,37 @@
+// IslandInfo
+export type IslandInfo = {
+    component: string;
+    src: string;
+    attach: Attach;
+    count: number;
+    gzip: number;
+};
+
+// Manifest
+export type Manifest = {
+    version: 1;
+    routes: Record<string, RouteInfo>;
+};
+
+// readManifest
+export declare function readManifest(): Manifest | null;
+
+// RouteInfo
+export type RouteInfo = {
+    mode: 'static' | 'server' | 'client';
+    html: string | null;
+    loader: 'build' | 'request' | null;
+    cookies?: boolean;
+    islands: IslandInfo[];
+    js: {
+        files: string[];
+        gzip: number;
+        initialGzip: number;
+    };
+    css: string[];
+    layouts?: string[];
+    guards?: string[];
+};
+
+// Attach (not exported here, reached from the exports above)
+export type Attach = 'load' | 'idle' | 'visible' | 'interaction';

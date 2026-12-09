@@ -10,7 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, handlerAwaits, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -66,6 +66,8 @@ const FACTORY_DOCS: [string, string][] = [
   ['defContext', 'A value a component around this one provides, read through its key: `const tabs = defContext(tabsKey)`. Since 0.25.0 (`context()` before). @see https://clarusjs.com/reference/runtime#defcontext '],
 ]
 
+const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
+
 export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number] } {
   const parsed = parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
@@ -100,12 +102,23 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // #779: state<Row>(initial) starts from a readonly input: the state is writable by assignment, and writing it never
   // reaches the input's object (assignments and two-way bindings write a copy; changes in place are warned about).
   // Each with its docs: a hover in the script shows them (these declarations, not the runtime's, are what it reads).
-  emit('/** A reactive value, read and written as a plain variable: `let count = state(0)`, then `count++`. @see https://clarusjs.com/reference/runtime#state */\n')
-  emit('declare function state<T>(value: T | __cl_Readonly<T>): T extends never[] ? any[] : T\n')
-  emit('/** A read-only value computed from other state, kept up to date: `const total = derived(() => price * quantity)`. @see https://clarusjs.com/reference/runtime#derived */\n')
-  emit('declare function derived<T>(fn: () => T): T\n')
-  emit('/** A store\'s `state()` in this island: read and written as a plain variable, in sync with every island using it. @see https://clarusjs.com/reference/runtime#shared */\n')
-  emit('declare function shared<T>(store: { get(): T }): T\n')
+  const script = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : null
+  // #1131: a name the script binds itself (other than the runtime's own import) isn't declared: the compiler's located
+  // error says what to do, where TypeScript would only report the two declarations.
+  const ownRuntime = new Set(parsed.script && script ? runtimeBindings(parsed.script.code, script.imports).map((d) => d.name) : [])
+  if (!ownRuntime.has('state')) {
+    emit('/** A reactive value, read and written as a plain variable: `let count = state(0)`, then `count++`. @see https://clarusjs.com/reference/runtime#state */\n')
+    emit('declare function state<T>(value: T | __cl_Readonly<T>): T extends never[] ? any[] : T\n')
+  }
+  if (!ownRuntime.has('derived')) {
+    emit('/** A read-only value computed from other state, kept up to date: `const total = derived(() => price * quantity)`. @see https://clarusjs.com/reference/runtime#derived */\n')
+    emit('declare function derived<T>(fn: () => T): T\n')
+  }
+  if (!ownRuntime.has('shared')) {
+    emit('/** A store\'s `state()` in this island: read and written as a plain variable, in sync with every island using it. @see https://clarusjs.com/reference/runtime#shared */\n')
+    // #884: shared() writes the store and reads its initial: a derived() is an error saying what to pass.
+    emit('declare function shared<S>(store: S extends { get(): unknown; set(v: never): void; initial: unknown } ? S : "a state() or from() store, not a derived()"): S extends { get(): infer T } ? T : never\n')
+  }
   // defProps() and the other factories are compiled away: declared only for their hover, in a block at the factory's
   // own statement (see copyScript; a global declaration would let the script read the name as a value elsewhere, which
   // nothing compiles), and only those a script calls and doesn't declare itself (factory-shadow: then the name is the
@@ -120,6 +133,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit('declare function effect(fn: () => void | (() => void)): () => void\n')
   }
   emit('declare function __cl_use(value: unknown): void\n')
+  emit('declare function __cl_list<L extends Iterable<unknown> | null | undefined>(list: L): NonNullable<L> | []\n') // []: a null list (#842)
   emit('declare const __cl_bool: boolean\n') // a row's $first…: boolean, not narrowed to false
   // @transition (name, options): typed as clarusjs/motion takes them. Declared only where used, so a file without one
   // needs no clarusjs/motion types.
@@ -182,13 +196,21 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(` from ${JSON.stringify(d.from)}\n`)
   }
   if (options.loader) emit(`import { load as __cl_load } from ${JSON.stringify(options.loader)}\n`)
-  const script = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : null
   // provide's rules (#465), located like the build's.
   const provides = (!!parsed.script && !!script && providesIn(script, file, source, parsed.script.start))
     || (!!parsed.serverScript && providesIn(splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true), file, source, parsed.serverScript.start))
   if (parsed.script && script) {
     for (const imp of script.imports) {
-      copy(imp.text, parsed.script.start + imp.start)
+      // #1129: state(), derived() and shared() it imports itself mean what they do without the import (declared above):
+      // blanked (with a comma after), so the declarations stay the only ones.
+      const text = importedAs(imp.text, 'clarusjs/runtime').filter((x) => SIGNAL_CALLS.has(x.name))
+        .reduce((t, x) => {
+          let i = x.end, r = /\s+|\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/y // past spaces and comments to its comma
+          while ((r.lastIndex = i, r.test(t))) i = r.lastIndex
+          const end = t[i] === ',' ? i + 1 : x.end
+          return t.slice(0, x.start) + t.slice(x.start, end).replace(/[^\n]/g, ' ') + t.slice(end)
+        }, imp.text)
+      copy(text, parsed.script.start + imp.start)
       emit('\n')
     }
     if (parsed.script.ts) {
@@ -536,8 +558,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
         transitionCall(node.transition)
         emit('  for (const ')
         copy(node.item, node.itemStart)
-        emit(' of ')
+        // #842: a missing list renders @empty, as an empty one does (the runtime reads list ?? [])
+        emit(' of __cl_list(')
         copy(node.list, node.listStart)
+        emit(')')
         // The row's implicit names: $index and $count numbers; $first, $last, $even, $odd booleans.
         emit(') {\n    const $index: number = 0, $count: number = 0, $first = __cl_bool, $last = __cl_bool, $even = __cl_bool, $odd = __cl_bool; __cl_use([$index, $count, $first, $last, $even, $odd])\n')
         // let s = $index (#585): the same value under its own name.

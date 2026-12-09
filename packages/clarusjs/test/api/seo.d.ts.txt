@@ -1,0 +1,117 @@
+// article
+export declare function article(a: {
+    headline: string;
+    datePublished: string | Date;
+    dateModified?: string | Date;
+    author?: PersonInput | PersonInput[];
+    image?: string | string[];
+    description?: string;
+    url?: string;
+}): {
+    headline: string;
+    datePublished: string;
+    dateModified: string | undefined;
+    author: {
+        url?: string | undefined;
+        '@type': string;
+        name: string;
+    } | {
+        url?: string | undefined;
+        '@type': string;
+        name: string;
+    }[] | undefined;
+    image: string | string[] | undefined;
+    description: string | undefined;
+    url: string | undefined;
+    '@context': "https://schema.org";
+    '@type': "Article";
+};
+
+// breadcrumbs
+export declare function breadcrumbs(steps: {
+    name: string;
+    url: string;
+}[]): {
+    itemListElement: {
+        '@type': string;
+        position: number;
+        name: string;
+        item: string;
+    }[];
+    '@context': "https://schema.org";
+    '@type': "BreadcrumbList";
+};
+
+// organization
+export declare function organization(o: {
+    name: string;
+    url: string;
+    logo?: string;
+    sameAs?: string[];
+}): {
+    name: string;
+    url: string;
+    logo: string | undefined;
+    sameAs: string[] | undefined;
+    '@context': "https://schema.org";
+    '@type': "Organization";
+};
+
+// PersonInput
+export type PersonInput = string | {
+    name: string;
+    url?: string;
+};
+
+// product
+export declare function product(p: {
+    name: string;
+    description?: string;
+    image?: string | string[];
+    sku?: string;
+    brand?: string;
+    offers?: {
+        price: number | string;
+        currency: string;
+        availability?: 'InStock' | 'OutOfStock' | 'PreOrder' | 'BackOrder' | 'Discontinued';
+        url?: string;
+    };
+    rating?: {
+        value: number;
+        count: number;
+    };
+}): {
+    name: string;
+    description: string | undefined;
+    image: string | string[] | undefined;
+    sku: string | undefined;
+    brand: {
+        '@type': string;
+        name: string;
+    } | undefined;
+    offers: {
+        '@type': string;
+        price: string | number;
+        priceCurrency: string;
+        availability: string | undefined;
+        url: string | undefined;
+    } | undefined;
+    aggregateRating: {
+        '@type': string;
+        ratingValue: number;
+        reviewCount: number;
+    } | undefined;
+    '@context': "https://schema.org";
+    '@type': "Product";
+};
+
+// website
+export declare function website(w: {
+    name: string;
+    url: string;
+}): {
+    name: string;
+    url: string;
+    '@context': "https://schema.org";
+    '@type': "WebSite";
+};

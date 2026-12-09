@@ -1,0 +1,1 @@
+src/components/for-block-in-raw-text.tscl:6:13 @if inside <textarea> is not supported in an interactive component (raw text can't hold the block's update markers): bind its value instead: <textarea [value]="text"> (or [(value)] to write it back)

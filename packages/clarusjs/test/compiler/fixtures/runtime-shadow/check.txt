@@ -1,0 +1,1 @@
+4:12 clarus `state` is the runtime's name in a component script, which the compiler uses for state: rename this function (otherState)

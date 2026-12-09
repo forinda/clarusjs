@@ -1,0 +1,31 @@
+// from
+export declare function from<T>(source: Source<T>, options?: FromOptions<T>): Signal<T>;
+export declare function from<T>(source: Source<any> | {
+    subscribe(fn: () => void): Unsubscribe;
+}, options: FromOptions<T> & {
+    get(): T;
+}): Signal<T>;
+
+// FromOptions
+export interface FromOptions<T> {
+    get?(): T;
+    set?(value: T): void;
+    initial?: T;
+}
+
+// Source
+export type Source<S> = {
+    subscribe(fn: (value: S) => void): Unsubscribe;
+} | ((set: (value: S) => void) => Unsubscribe);
+
+// Signal (not exported here, reached from the exports above)
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}
+
+// Unsubscribe (not exported here, reached from the exports above)
+type Unsubscribe = (() => unknown) | {
+    unsubscribe(): unknown;
+} | void;
