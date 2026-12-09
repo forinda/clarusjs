@@ -307,6 +307,56 @@ export function scriptDeclarations(code: string): { name: string; start: number;
   return out
 }
 
+/**
+ * The values an import statement imports from `from` under their own name, with where each is in it (#1129: the
+ * compiler doesn't import them again, and check doesn't declare them again).
+ */
+export function importedAs(text: string, from: string): { name: string; start: number; end: number }[] {
+  const stmt = (parseScript(text).body as N[])[0]
+  if (stmt?.type !== 'ImportDeclaration' || stmt.source.value !== from || stmt.importKind === 'type') return []
+  return (stmt.specifiers as N[])
+    .filter((spec) => spec.type === 'ImportSpecifier' && spec.importKind !== 'type' && spec.imported.name === spec.local.name)
+    .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
+}
+
+const RUNTIME_USE = { state: 'state', derived: 'derived values', shared: 'shared state' } as const
+
+/** The script's own top-level bindings of state, derived or shared, other than the runtime's (imported unaliased). */
+export function runtimeBindings(code: string, imports: readonly { text: string; start: number }[]): ReturnType<typeof scriptDeclarations> {
+  const own = new Set(imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime').map((x) => imp.start + x.start)))
+  return scriptDeclarations(code).filter((d) => Object.hasOwn(RUNTIME_USE, d.name) && !(d.kind === 'import' && own.has(d.start)))
+}
+
+/**
+ * #1131: the script's own top-level `state`, `derived` or `shared` (an import from elsewhere or under an alias, a
+ * function, a class, a variable), where the compiler needs the runtime's: the script calls the name (its calls are
+ * compiled as signals, whoever's function it is) or, for `state`, the island has inputs (the client module imports
+ * it). Two bindings of one name: a SyntaxError in the browser. `code` is the whole script, `imports` its import
+ * statements (splitImports); the runtime's own name, imported unaliased from clarusjs/runtime, is allowed (#1129).
+ */
+export function runtimeShadow(code: string, imports: readonly { text: string; start: number }[], inputs: boolean): { start: number; message: string } | undefined {
+  const bound = runtimeBindings(code, imports)
+  if (!bound.length) return undefined
+  const called = new Set<string>()
+  print(parseScript(code), code, (node) => {
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier') called.add(node.callee.name)
+    return undefined
+  })
+  const d = bound.find((x) => called.has(x.name) || (x.name === 'state' && inputs))
+  if (!d) return undefined
+  const name = d.name as keyof typeof RUNTIME_USE
+  const other = `other${name[0]!.toUpperCase()}${name.slice(1)}`
+  // An import's own specifier, renamed: `{ state as otherState }`, `{ batch as otherState }`, `* as otherState`.
+  const imp = d.kind === 'import' ? imports.find((x) => d.start >= x.start && d.start < x.start + x.text.length) : undefined
+  const spec = imp && ((parseScript(imp.text).body as N[])[0]?.specifiers as N[]).find((x) => x.local.start === d.start - imp.start)
+  const renamed = !spec ? '' : spec.type === 'ImportSpecifier' ? `{ ${spec.imported.name ?? spec.imported.value} as ${other} }` : spec.type === 'ImportNamespaceSpecifier' ? `* as ${other}` : other
+  return {
+    start: d.start,
+    message: `\`${name}\` is the runtime's name in a component script, which the compiler uses for ${RUNTIME_USE[name]}: ` +
+      (spec ? `import it under another name, as ${renamed}` : `rename this ${d.kind} (${other})`),
+  }
+}
+
 export function scriptNames(code: string): Set<string> {
   const names = new Set<string>()
   for (const stmt of parseScript(code).body as N[]) {
@@ -748,21 +798,35 @@ export function rewriteServer(code: string, browser = false): string {
   }
   const again = new Set(reads.size ? (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter(isDerived) : [])
   const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
-  const hook: Hook = (node, parent, key) => {
-    if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
-    if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
-    const provided = provideCall(node, (n) => print(n, code, hook))
-    if (provided) return provided
-    const arg = node.arguments[0] as N | undefined
-    const inner = arg ? print(arg, code, hook) : 'undefined'
-    if (node.callee.name === 'state') return `(${inner})`
-    if (node.callee.name === 'derived') return `(${inner})()`
-    // A store's current value lives across requests on the server; render from its initial value instead, and from
-    // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
-    // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
-    if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
-    return undefined
+  // A state, derived or shared a function or block declares for itself (a parameter, a local) is its own: its calls
+  // there stay as written, as in the browser.
+  const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
+    const hook: Hook = (node, parent, key) => {
+      if (!entered.has(node)) {
+        const shadows = [...scopeNames(node)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        if (shadows.length) {
+          entered.add(node)
+          return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
+        }
+      }
+      if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
+      if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
+      const provided = provideCall(node, (n) => print(n, code, hook))
+      if (provided) return provided
+      if (hidden.has(node.callee.name)) return undefined
+      const arg = node.arguments[0] as N | undefined
+      const inner = arg ? print(arg, code, hook) : 'undefined'
+      if (node.callee.name === 'state') return `(${inner})`
+      if (node.callee.name === 'derived') return `(${inner})()`
+      // A store's current value lives across requests on the server; render from its initial value instead, and from
+      // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
+      // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
+      if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
+      return undefined
+    }
+    return hook
   }
+  const hook = scoped(new Set(), new WeakSet())
   const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook)}`)
   return code.slice(0, ast.start) + addLines(print(ast, code, hook), code, ast, lines) + code.slice(ast.end)
 }
@@ -863,14 +927,15 @@ function readsNames(node: N, code: string, names: Set<string>): boolean {
   return found
 }
 
-/** Does `expr` read any of `names`? */
 /**
  * Assignments and ++/-- to any of `names` in a script or event handler, skipping places where a local declaration
- * shadows the name: where each written name starts in `code`.
+ * shadows the name: where each written name starts in `code`. With `expression`, in a template expression, outside the
+ * functions it holds (a callback, `[use]="(el) => (ref = el)"`, runs later, not as the expression is read).
  */
-export function writesTo(code: string, names: Set<string>): { name: string; start: number }[] {
+export function writesTo(code: string, names: Set<string>, expression = false): { name: string; start: number }[] {
   const found: { name: string; start: number }[] = []
   const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
+    if (expression && /Function/.test(node.type)) return ''
     if (!entered.has(node)) {
       const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
       if (shadowed.length) {
@@ -889,20 +954,49 @@ export function writesTo(code: string, names: Set<string>): { name: string; star
     }
     return undefined
   }
-  print(parseScript(code), code, visit(names, new WeakSet()))
+  print(expression ? parseExpr(code) : parseScript(code), code, visit(names, new WeakSet()))
   return found
 }
 
-export function referencesNames(expr: string, names: Set<string>): boolean {
+/** Does `expr` read any of `names`? `direct`: as it is evaluated, not in the functions it holds (they run later). */
+export function referencesNames(expr: string, names: Set<string>, direct = false): boolean {
   let found = false
   let js = expr // check asks, types and all
   try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
   print(parseExpr(js), js, (node, parent, key) => {
+    if (direct && /Function/.test(node.type)) return ''
     if (node.type === 'Identifier' && names.has(node.name) && !isBinding(parent, key)) found = true
     if (node.type === 'Property' && node.shorthand && names.has(node.value?.name)) found = true
     return undefined
   })
   return found
+}
+
+/**
+ * #883 S3: the script's top-level plain `let`s (not state(), derived() or shared()) that a function in it, or one of
+ * `handlers` (statements, types and all), writes: each with where its name starts in `code` and its initial value.
+ * Nothing notifies when they change. A write outside any function (setup) is fine.
+ */
+export function unnotifiedLets(code: string, handlers: string[]): { name: string; start: number; init: string }[] {
+  const ast = parseScript(code)
+  const lets = new Map<string, { start: number; init: string }>()
+  for (const stmt of ast.body as N[]) {
+    if (stmt.type !== 'VariableDeclaration' || stmt.kind !== 'let') continue
+    for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && !signalCall(d.init)) lets.set(d.id.name, { start: d.id.start, init: d.init ? code.slice(d.init.start, d.init.end) : 'undefined' })
+  }
+  if (!lets.size) return []
+  const names = new Set(lets.keys())
+  const functions: [number, number][] = []
+  const walk = (node: N): void => {
+    if (/Function/.test(node.type)) functions.push([node.start, node.end])
+    for (const value of Object.values(node)) for (const child of Array.isArray(value) ? value : [value]) if (isNode(child)) walk(child)
+  }
+  walk(ast)
+  const written = new Set(writesTo(code, names).filter((w) => functions.some(([a, b]) => w.start > a && w.start < b)).map((w) => w.name))
+  for (const h of handlers) {
+    try { for (const w of writesTo(stripExpr(h, true).code, names)) written.add(w.name) } catch {} // the compiler reports it
+  }
+  return [...lets].filter(([name]) => written.has(name)).map(([name, l]) => ({ name, ...l }))
 }
 
 /** The type of `expr`'s outermost node (`ArrowFunctionExpression`, `Identifier`…), or undefined if it doesn't parse. */

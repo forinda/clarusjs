@@ -165,3 +165,28 @@ test('#1078 review: a click held before attach is replayed on its slot button wh
   expect(document.querySelector('.b')).toBe(b)
   expect(document.querySelector('.clicks')!.textContent).toBe('1')
 })
+
+// A child inside <svg>: its browser render was parsed as HTML (a plain <template>), so morph() compared `circle` with
+// `CIRCLE` and put HTML-namespace elements in, which don't draw. It parses as insertHtml does.
+test('a child component in <svg> keeps its namespace and its nodes at attach', async () => {
+  const dot = `<script lang="ts">\n  const { n } = defProps<{ n: number }>()\n</script>\n<g class="dot"><circle r="1" /><text class="t">{{ n }}</text></g>`
+  const pic = `<script lang="ts">\n  import { count as store } from './store.js'\n  let count = shared(store)\n</script>\n<svg viewBox="0 0 9 9"><dot-x [n]="count" /></svg>`
+  const components = { 'dot-x': './dot.tscl' }
+  const deps = {
+    './store.js': "import { state } from 'clarusjs/runtime'\nexport const count = (globalThis.__cl_test_store3 ??= state(0))\n",
+    './dot.tscl': compile(dot, { file: 'dot.tscl', target: 'server' }).code,
+    './dot.tscl?render': compile(dot, { file: 'dot.tscl', target: 'server' }).code,
+  }
+  const s = await importCode(compile(pic, { file: 'pic.tscl', target: 'server', clientUrl: '/p', components }).code, 'svg-s', deps)
+  document.body.innerHTML = s.render({})
+  const circle = document.querySelector('circle')!
+  expect(circle.namespaceURI).toBe('http://www.w3.org/2000/svg')
+  const c = await importCode(compile(pic, { file: 'pic.tscl', target: 'client', components }).code, 'svg-c', deps)
+  ;(globalThis as any).__cl_test_store3.set(4)
+  const island = document.querySelector('cl-island')!
+  const { parse } = await import('../../src/runtime/serialize.ts')
+  c.attach(island, {}, island.hasAttribute('s') ? parse(island.getAttribute('s')!) : undefined)
+  expect(document.querySelector('.t')!.textContent).toBe('4')
+  expect(document.querySelector('circle')).toBe(circle)
+  for (const el of document.querySelectorAll('svg *')) expect(el.namespaceURI).toBe('http://www.w3.org/2000/svg')
+})

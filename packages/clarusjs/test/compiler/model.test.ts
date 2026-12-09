@@ -187,3 +187,39 @@ test('review: a textarea value starting with a line break keeps it (the HTML par
   expect(s.render({ v: '\n\nfoo' })).toMatch(/<textarea[^>]*>\n\n\nfoo<\/textarea>/)
   expect(s.render({ v: 'x' })).toMatch(/<textarea[^>]*>\nx<\/textarea>/)
 })
+
+// #833: a parent's update sets a model only when the parent passes it a new value: an unbound switch stays on when the
+// parent changes another prop (its label). Bound, it still follows the parent.
+test('#833: an unbound model keeps its value when the parent changes another prop; a bound one follows', async () => {
+  const sw = `@input label: string = ''
+<script lang="ts">
+  let on = defModel<boolean>(() => false)
+</script>
+<button class="sw" (click)="on = !on">{{ label }}{{ on ? 'on' : 'off' }}</button>
+`
+  const parent = `@import sw from './sw.tscl'
+<script>
+  let n = state(0)
+  let b = state(false)
+</script>
+<div><button class="plus" (click)="n++">+</button><button class="flip" (click)="b = !b">flip</button><sw [label]="'L' + n" /><sw [label]="'B' + n" [on]="b" /></div>
+`
+  const swServer = compile(sw, { file: 'sw.tscl', target: 'server', clientUrl: '/sw.js' }).code
+  const deps = { './sw.tscl': swServer, './sw.tscl?render': swServer }
+  const s = await importCode(compile(parent, { file: 'p.tscl', target: 'server', clientUrl: '/p.js' }).code, 'model833-s', deps)
+  const pc = await importCode(compile(parent, { file: 'p.tscl', target: 'client' }).code, 'model833-pc', deps)
+  const sc = await importCode(compile(sw, { file: 'sw.tscl', target: 'client' }).code, 'model833-sc')
+  document.body.innerHTML = s.render({})
+  await attachAll(document, async (src) => (src === '/p.js' ? pc : sc))
+  const text = () => [...document.querySelectorAll('.sw')].map((b) => b.textContent).join(' ')
+  const click = (sel: string, i = 0) => (document.querySelectorAll(sel)[i] as HTMLElement).click()
+  click('.sw', 0)
+  click('.sw', 1) // one-way bound: the child keeps it until the parent passes a new value
+  expect(text()).toBe('L0on B0on')
+  click('.plus')
+  expect(text()).toBe('L1on B1on')
+  click('.flip') // the parent's value changes (false → true): the bound switch follows it
+  click('.sw', 1)
+  click('.flip') // true → false
+  expect(text()).toBe('L1on B1off')
+})

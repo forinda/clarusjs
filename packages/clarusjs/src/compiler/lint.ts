@@ -4,7 +4,7 @@
 
 import { ClarusError } from './errors.ts'
 import { awaitLists, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { scriptDeclarations, scriptNames } from './script.ts'
+import { referencesNames, scriptDeclarations, scriptNames, splitImports, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
@@ -15,7 +15,7 @@ import { ARIA, HTML_ATTRS } from './element-attrs.ts'
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -123,25 +123,25 @@ function namesIn(code: string | undefined): Set<string> {
   try { return code ? scriptNames(code) : new Set() } catch { return new Set() }
 }
 
-/** Every expression a template reads, as text: holes, bindings, conditions, lists. */
-function* expressions(nodes: TemplateNode[]): Generator<string> {
+/** Every expression a template reads, as text: holes, bindings, conditions, lists (and handlers, unless `shown`). */
+function* expressions(nodes: TemplateNode[], shown = false): Generator<string> {
   for (const n of nodes) {
     if (n.type === 'expr') yield n.expr
     else if (n.type === 'element') {
       for (const a of n.attrs) {
         if (a.kind === 'interp') for (const p of a.parts) { if (typeof p !== 'string') yield p.expr }
-        else if (a.kind !== 'static') yield a.expr
+        else if (a.kind !== 'static' && !(shown && a.kind === 'event')) yield a.expr
       }
-      yield* expressions(n.children)
+      yield* expressions(n.children, shown)
     } else if (n.type === 'if') {
       // @transition (name, options) around it reads names too.
       if (n.transition?.name) yield n.transition.name
       if (n.transition?.options) yield n.transition.options
-      for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children) }
+      for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children, shown) }
     }
-    else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children); if (n.empty) yield* expressions(n.empty) }
-    else if (n.type === 'fill') yield* expressions(n.children)
-    else if (n.type === 'await') { yield n.expr; for (const kids of awaitLists(n)) yield* expressions(kids) }
+    else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children, shown); if (n.empty) yield* expressions(n.empty, shown) }
+    else if (n.type === 'fill') yield* expressions(n.children, shown)
+    else if (n.type === 'await') { yield n.expr; for (const kids of awaitLists(n)) yield* expressions(kids, shown) }
   }
 }
 
@@ -161,6 +161,123 @@ function named(nodes: TemplateNode[], components: Set<string>): boolean {
     if (n.tag === 'img') return n.attrs.some((a) => a.name === 'alt' && !(a.kind === 'static' && (a.value === true || a.value.trim() === '')))
     return named(n.children, components)
   })
+}
+
+// #1127 html-nesting: nestings the HTML parser rewrites (the standard's "in body" and "in table" insertion modes), so
+// the browser's DOM isn't the server's HTML and an island's markers can land elsewhere. Only rewrites: what the parser
+// keeps as written (a <button> in an <a>, a stray <li> or <option>) isn't reported. Assumes no-quirks mode (a <table>
+// closes a <p>), which <!doctype html> gives.
+const words = (s: string) => new Set(s.split(' '))
+// Start tags that close an open <p> ("close a p element" if one is in button scope).
+const CLOSES_P = words('address article aside blockquote center details dialog dir div dl fieldset figcaption figure footer form header hgroup hr main menu nav ol p pre listing search section summary table ul h1 h2 h3 h4 h5 h6 li dd dt xmp plaintext')
+// "has an element in scope": these end the search (button scope adds <button>).
+const SCOPE = words('applet caption html table td th marquee object template')
+// Markers in the list of active formatting elements: an <a> outside one doesn't close at a new <a>.
+const MARKERS = words('applet object marquee template td th caption')
+// The "special" category: an <li>, <dd> or <dt> looks for an open one up to the first of these (but address, div, p).
+const SPECIAL = words('address applet area article aside base basefont bgsound blockquote body br button caption center col colgroup dd details dir div dl dt embed fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input keygen li link listing main marquee menu meta nav noembed noframes noscript object ol p param plaintext pre script search section select source style summary table tbody td template textarea tfoot th thead title tr track ul wbr xmp')
+// Table parts and the elements they may be in. Outside a table, "in body" ignores their tags. A row straight in
+// <table> or a cell straight in <tbody> stays in the table, in a <tbody> or <tr> the parser adds (ADDS).
+const ROWS = ['tbody', 'thead', 'tfoot', 'table']
+const PART_IN: Record<string, { in: string[]; place: string }> = {
+  caption: { in: ['table'], place: 'A <caption> goes inside <table>' },
+  colgroup: { in: ['table'], place: 'A <colgroup> goes inside <table>' },
+  col: { in: ['colgroup', 'table'], place: 'A <col> goes inside <colgroup>' },
+  tbody: { in: ['table'], place: 'A <tbody> goes inside <table>' },
+  thead: { in: ['table'], place: 'A <thead> goes inside <table>' },
+  tfoot: { in: ['table'], place: 'A <tfoot> goes inside <table>' },
+  tr: { in: ROWS, place: 'A <tr> goes inside <table>, <thead>, <tbody> or <tfoot>' },
+  td: { in: ['tr', ...ROWS], place: 'A <td> goes inside <tr>' },
+  th: { in: ['tr', ...ROWS], place: 'A <th> goes inside <tr>' },
+}
+// What may be straight inside a table, a row group or a row; anything else is "foster parented" out of the table.
+// ponytail: <form> and <input> there have rules of their own (kept, emptied or hidden-only): not reported.
+const KEPT = 'script template style form input'
+const TABLE_KIDS: Record<string, { kids: Set<string>; only: string }> = {
+  table: { kids: words(`caption colgroup col tbody thead tfoot tr td th ${KEPT}`), only: 'Only <caption>, <colgroup>, <thead>, <tbody>, <tfoot> and <tr> go straight inside <table>' },
+  tbody: { kids: words(`tr td th ${KEPT}`), only: 'Only <tr> rows go straight inside <tbody>' },
+  thead: { kids: words(`tr td th ${KEPT}`), only: 'Only <tr> rows go straight inside <thead>' },
+  tfoot: { kids: words(`tr td th ${KEPT}`), only: 'Only <tr> rows go straight inside <tfoot>' },
+  tr: { kids: words(`td th ${KEPT}`), only: 'Only <td> and <th> cells go straight inside <tr>' },
+}
+const ADDS: Record<string, string> = { 'tr<table': '<tbody>', 'td<table': '<tbody> and a <tr>', 'td<tbody': '<tr>', 'td<thead': '<tr>', 'td<tfoot': '<tr>', 'col<table': '<colgroup>' }
+const TABLE_PARTS = words('table caption colgroup tbody thead tfoot tr td th')
+// Their content isn't parsed as HTML here (raw text, SVG and MathML, which have rules of their own).
+const NOT_HTML = words('svg math script style textarea title xmp iframe noembed noframes noscript plaintext')
+
+function htmlNesting({ source, parsed, components, report }: LintContext): void {
+  const line = (at: number) => source.slice(0, at).split('\n').length
+  const at = (el: LintElement) => `<${el.tag}> (line ${line(el.start)})`
+  // Components and custom elements: what they render, and where, is theirs.
+  const opaque = (tag: string) => tag.includes('-') || /[A-Z]/.test(tag) || components.has(tag)
+  // block: whether an @if, @for or @await stands between the element and its parent.
+  const check = (el: LintElement, stack: LintElement[], block: boolean): string | undefined => {
+    const t = el.tag
+    const parent = stack.at(-1)
+    // The innermost open element `hit` takes, unless one `stop` takes comes first.
+    const up = (hit: (tag: string) => boolean, stop: (tag: string) => boolean) => {
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (hit(stack[i]!.tag)) return stack[i]
+        if (stop(stack[i]!.tag)) return undefined
+      }
+    }
+    const part = PART_IN[t]
+    if (part) {
+      // At the top of the template, a row or a cell is the component's root: the parent that uses it decides.
+      if (!parent) return
+      if (part.in.includes(parent.tag)) {
+        const adds = ADDS[`${t === 'th' ? 'td' : t}<${parent.tag}`]
+        // Rows a block renders straight in <table>: in an island the compiler's error (#842). ponytail: in a component
+        // without one it isn't reported either, as lint doesn't know which a component is.
+        if (!adds || (t === 'tr' && block)) return
+        return `${at(el)} straight inside ${at(parent)}: the browser adds a ${adds} around it, so the page's table isn't the template's. Write the ${adds.replace(' and a ', ' and ')} in the template`
+      }
+      return up((x) => TABLE_PARTS.has(x), () => false)
+        ? `${at(el)} inside ${at(parent)}: the browser moves it out of the <${parent.tag}>. ${part.place}`
+        : `${at(el)} inside ${at(parent)}, outside a table: the browser ignores the <${t}> tag (its content stays, without it). ${part.place}`
+    }
+    const table = parent && TABLE_KIDS[parent.tag]
+    if (table && !table.kids.has(t)) return `${at(el)} inside ${at(parent)}: the browser moves it out of the table, to just before it. ${table.only}`
+    if (CLOSES_P.has(t)) {
+      const p = up((x) => x === 'p', (x) => SCOPE.has(x) || x === 'button')
+      if (p) return `${at(el)} inside ${at(p)}: the browser closes the <p> before the <${t}>, so the <${t}> and what follows end up after it (and the </p> adds an empty <p>). Make the outer element a <div>`
+    }
+    if (t === 'a') {
+      const a = up((x) => x === 'a', (x) => MARKERS.has(x))
+      if (a) return `${at(el)} inside ${at(a)}: links can't nest, so the browser closes the outer <a> before the inner one. Move the inner link out`
+    }
+    if (t === 'button') {
+      const b = up((x) => x === 'button', (x) => SCOPE.has(x))
+      if (b) return `${at(el)} inside ${at(b)}: buttons can't nest, so the browser closes the outer <button> before the inner one. Move the inner button out`
+    }
+    if (t === 'form') {
+      const f = up((x) => x === 'form', () => false)
+      if (f) return `${at(el)} inside ${at(f)}: forms can't nest, so the browser ignores the inner <form> tag: its fields belong to the outer form, and its attributes (action, method) and events are lost`
+    }
+    if (/^h[1-6]$/.test(t) && parent && /^h[1-6]$/.test(parent.tag)) return `${at(el)} inside ${at(parent)}: the browser closes the <${parent.tag}> before the <${t}>, so they become siblings`
+    const item = t === 'li' ? ['li'] : t === 'dd' || t === 'dt' ? ['dd', 'dt'] : undefined
+    if (item) {
+      const open = up((x) => item.includes(x), (x) => SPECIAL.has(x) && x !== 'address' && x !== 'div' && x !== 'p')
+      if (open) return `${at(el)} inside ${at(open)} with no list between: the browser closes the ${open.tag === t ? `outer <${t}> before the inner one` : `<${open.tag}> before the <${t}>`}, so they become siblings. Put a ${t === 'li' ? '<ul> or <ol>' : '<dl>'} around the inner one`
+    }
+  }
+  const walk = (nodes: TemplateNode[], stack: LintElement[], block = false): void => {
+    for (const n of nodes) {
+      if (n.type === 'if') for (const b of n.branches) walk(b.children, stack, true)
+      else if (n.type === 'for') { walk(n.children, stack, true); if (n.empty) walk(n.empty, stack, true) }
+      else if (n.type === 'await') for (const kids of awaitLists(n)) walk(kids, stack, true)
+      else if (n.type === 'element' && !opaque(n.tag)) {
+        // <slot> fallback content and a <fragment>'s children render in their place.
+        if (n.tag === 'slot' || n.tag === 'fragment') { walk(n.children, stack, block); continue }
+        const message = check(n, stack, block)
+        if (message) report(n.start, message)
+        // A <template>'s content is parsed on its own, as if at the top.
+        if (n.tag === 'template') walk(n.children, [])
+        else if (!NOT_HTML.has(n.tag)) walk(n.children, [...stack, n])
+      }
+    }
+  }
+  walk(parsed.nodes, [])
 }
 
 /**
@@ -426,6 +543,48 @@ export const lintRules: LintRuleDef[] = [
       let declared: Set<string>
       try { declared = new Set(scriptDeclarations(parsed.script!.code).map((d) => d.name)) } catch { declared = new Set(Object.values(OLD)) }
       for (const o of old) report(o.start, deprecatedFactory(o.name), declared.has(OLD[o.name]!) ? undefined : { start: o.start, end: o.start + o.name.length, text: OLD[o.name]! })
+    },
+  },
+  {
+    // #883 S3: a plain `let` a function or handler changes, shown by the template: nothing tells the page it changed.
+    name: 'non-reactive-update',
+    check({ parsed, elements, report }) {
+      const script = parsed.script
+      if (!script) return
+      const handlers = elements.flatMap((el) => el.attrs.flatMap((a) => (a.kind === 'event' ? [a.expr] : a.kind === 'model' ? [`${a.expr} = undefined`] : [])))
+      let lets: ReturnType<typeof unnotifiedLets>
+      try { lets = unnotifiedLets(script.code, handlers) } catch { return } // the compiler reports it
+      if (!lets.length) return
+      // Read as the template renders: a callback in it ([use]="(el) => f(el, x)") reads the value when it runs.
+      const shown = [...expressions(parsed.nodes, true)]
+      for (const l of lets) {
+        if (!shown.some((e) => { try { return referencesNames(e, new Set([l.name]), true) } catch { return false } })) continue
+        report(script.start + l.start, `${l.name} changes but isn't state(), so the page won't show the change: let ${l.name} = state(${l.init.length > 40 || l.init.includes('\n') ? '…' : l.init === 'undefined' ? '' : l.init})`)
+      }
+    },
+  },
+  {
+    name: 'html-nesting',
+    check: htmlNesting,
+  },
+  {
+    // #1127: `import './x.css'` in a script isn't linked into any page: in a build the stylesheet is dropped (or emitted
+    // for an island and never linked). An import that gives a value (?inline, ?url, ?raw, a CSS module) is the script's own.
+    name: 'script-css-import',
+    check({ file, source, parsed, report }) {
+      for (const script of [parsed.script, parsed.serverScript]) {
+        if (!script) continue
+        let imports: { text: string; start: number }[]
+        try { imports = splitImports(script.code, file, source, script.start, true).imports } catch { continue } // the compiler reports it
+        for (const i of imports) {
+          const from = /^import\s*(['"])(.*)\1/.exec(i.text)?.[2]
+          const m = from && /\.(css|scss|sass|less|styl|stylus|pcss|postcss)(?:\?(.*))?$/.exec(from)
+          if (!m || /(^|&)(inline|url|raw)\b/.test(m[2] ?? '')) continue
+          report(script.start + i.start, m[1] === 'css'
+            ? `'${from}' is imported in the script, where no page links it: import it in the template instead, @import '${from}' (each page that uses the component links it)`
+            : `'${from}' is imported in the script, where no page links it: a template @import takes CSS, so compile it to a .css file and @import that`)
+        }
+      }
     },
   },
   {

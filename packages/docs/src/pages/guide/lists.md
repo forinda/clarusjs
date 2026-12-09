@@ -22,7 +22,7 @@ description: "Repeat content with @for: track keys, @empty, and each row's $inde
 
 - `track` gives each row a key. Without it, rows are keyed by position, and in an interactive component the compiler warns: a row's state would move to another item when the list changes order. To match rows by position on purpose, write `track $index`.
 - The key is an expression that reads the row: `track post.id`, or a function called with the row, `track keyOf(post)`. A key that reads neither the item nor `$index`, such as a function's name (`track keyOf`) or a function (`track (p) => p.id`), would give every row the same key, so it's a compile error.
-- `@empty` shows when the list is empty. It follows the `@for`'s closing `}`: `@else` belongs to `@if`, and an `@else` or `@empty` that no block takes is a compile error (it would otherwise show as text).
+- `@empty` shows when the list is empty, or `null` or `undefined` (an optional prop needs no `?? []`). It follows the `@for`'s closing `}`: `@else` belongs to `@if`, and an `@else` or `@empty` that no block takes is a compile error (it would otherwise show as text).
 
 ## A row's names
 
@@ -55,6 +55,8 @@ In an interactive component, the browser finds a list's rows by comment markers 
 - **Inside `<textarea>`, `<title>` or `<style>`.** Their content is raw text, where a marker is only text. Bind a textarea's value instead (`[value]`), and build a title's text in a component without a `<script>`.
 
 A component without a `<script>` renders on the server only and has no markers, so both work there.
+
+Other nestings the HTML parser rewrites, in any component (a `<div>` row straight in `<tbody>`, which the browser moves before the table; a `<div>` inside `<p>`), are lint warnings: [`html-nesting`](/guide/lint#rules).
 
 ## Nested loops {since=0.17.0}
 

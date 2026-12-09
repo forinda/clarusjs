@@ -1,0 +1,11 @@
+<script>
+  let count = 0
+  function inc() {
+    count++
+  }
+</script>
+
+<div>
+  <p>{{ count }}</p>
+  <button type="button" (click)="inc()">Add</button>
+</div>

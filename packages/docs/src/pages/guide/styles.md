@@ -134,6 +134,8 @@ Import a CSS file with `@import` and no name. It goes through Vite's CSS pipelin
 
 Each page links exactly the stylesheets it imports, directly or through its components, in import order with a layout's before the page's own. This site's whole stylesheet is imported that way, by its layout.
 
+Import stylesheets in the template, not in the `<script>`: an `import './card.css'` there isn't linked into any page, and lint says so ([`script-css-import`](/guide/lint#rules)).
+
 ## How styles reach the page
 
 A page links its imported stylesheets, then its components' `<style>`s: in a build, one stylesheet with every component's; in dev, one per component the page uses (`note.tscl.css`), so editing a component's `<style>` updates just that stylesheet in the browser, without a reload. With fragment navigation, a page that needs a stylesheet the current page doesn't have gets it before the swap.

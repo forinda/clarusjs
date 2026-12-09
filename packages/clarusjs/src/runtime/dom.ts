@@ -171,15 +171,19 @@ export function blocks(ctx: Ctx): Block[] {
   return scan(ctx).blocks
 }
 
+/** `html` parsed as content of `p`: inside <svg>, it only parses as SVG within an <svg> of its own (#831); not in the
+ * HTML integration points (<foreignObject>, <desc>, <title>), whose content is HTML. */
+function parse(html: string, p: Node): Node {
+  const t = document.createElement('template')
+  const svg = p instanceof SVGElement && !/^(foreignObject|desc|title)$/.test(p.localName)
+  t.innerHTML = svg ? '<svg>' + html : html
+  return svg ? t.content.firstChild! : t.content
+}
+
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
 export function insertHtml(html: string, end: Node, row?: 1): { first: Node | null; last: Node | null } {
   const p = end.parentNode!
-  const t = document.createElement('template')
-  // Inside <svg>, the HTML only parses as SVG within an <svg> of its own (#831); not in the HTML integration points
-  // (<foreignObject>, <desc>, <title>), whose content is HTML.
-  const svg = p instanceof SVGElement && !/^(foreignObject|desc|title)$/.test(p.localName)
-  t.innerHTML = svg ? '<svg>' + html : html
-  const c = svg ? t.content.firstChild! : t.content
+  const c = parse(html, p)
   const first = c.firstChild
   const last = c.lastChild
   ;(end as ChildNode).before(...c.childNodes)
@@ -299,11 +303,10 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
   effect(() => {
     const next = html(contextAt(r.start, rootOf(ctx), cx))
     untrack(() => {
-      const t = document.createElement('template')
-      t.innerHTML = next
+      const p = r.end.parentNode!
       const between: Node[] = []
       for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
-      const fresh = [...t.content.childNodes]
+      const fresh = [...parse(next, p).childNodes] // in <svg>, as SVG
       const old = onlyIsland(between)
       // At attach the server's HTML stays, matched in place to what the browser renders (#1079: a store seeded in the
       // browser, which the server couldn't see). A nested island attaches itself.
@@ -316,7 +319,6 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
         reshaped()
         insertHtml(next, r.end)
       } else if (!old) {
-        const p = r.end.parentNode!
         const added = morph(p, r.start.nextSibling, r.end, fresh)
         reshaped()
         if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)

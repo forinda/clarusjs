@@ -661,3 +661,88 @@ test('#831: {{ }} in an attribute value takes text: an object or a boolean is re
     expect.stringMatching(/^src\/a\.tscl:5:37 .*'false' is not assignable/),
   ])
 })
+
+// #884: shared() writes the store and renders its initial value on the server: a state() or from() store, not a derived().
+test('#884: shared() takes a store (state() or from()); a derived() is an error that says what to pass', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const interop = resolve(import.meta.dirname, '../../src/runtime/interop.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts', './interop': './interop.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'node_modules/clarusjs/interop.ts': `export * from ${JSON.stringify(interop)}\n`,
+    'src/stores.ts': `import { state, derived } from 'clarusjs/runtime'
+import { from } from 'clarusjs/interop'
+export const todos = state<string[]>([])
+export const count = derived(() => todos.get().length)
+let n = 0
+export const ext = from({ subscribe: () => () => {} }, { get: () => n, set: (v: number) => { n = v }, initial: 0 })
+`,
+    'src/a.tscl': `<script lang="ts">
+  import { todos, count, ext } from './stores.ts'
+  let items = shared(todos)
+  let x = shared(ext)
+  let c = shared(count)
+</script>
+<p>{{ items.length }} {{ x.toFixed() }} {{ c }}</p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:5:18 .*is not assignable to parameter of type '"a state\(\) or from\(\) store, not a derived\(\)"'/),
+  ])
+})
+
+// #1129: a script may import state(), derived(), shared() and effect() from 'clarusjs/runtime' itself; they keep the
+// meaning they have without the import (a plain variable, not a signal object).
+test('#1129: a script importing state, derived, shared and effect from clarusjs/runtime type-checks as without it', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/stores.ts': `import { state } from 'clarusjs/runtime'\nexport const store = state(5)\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { state, derived, shared, effect } from 'clarusjs/runtime'
+  import { store } from './stores.ts'
+  let n = state(0)
+  let s = shared(store)
+  const twice = derived(() => n * 2)
+  effect(() => { n = twice })
+</script>
+<button (click)="n++; s++">{{ n.toFixed() }} {{ twice.toFixed() }} {{ s.toFixed() }}</button>
+`,
+  })
+  expect(errors).toEqual([])
+})
+
+// #1131: a script's own state, derived or shared is the compiler's error at the binding; check's virtual code doesn't
+// declare the runtime's beside it, so TypeScript adds no second error about two declarations.
+test('#1131: a script binding state, derived or shared itself gets no TypeScript error about two declarations', () => {
+  const errors = check({
+    'src/stores.ts': `export const state = (x: number) => x\nexport const derived = (x: number) => x\nexport const shared = (x: number) => x\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { state, derived } from './stores.ts'
+  import { shared as shared } from './stores.ts'
+  const n: number = state(1) + derived(2) + shared(3)
+</script>
+<p>{{ n }}</p>
+`,
+  })
+  expect(errors).toEqual([])
+})
+
+// #842: @for renders @empty for a missing list, as for an empty one: check takes an optional or nullable list.
+test('#842: @for takes a list that may be null or undefined; a non-iterable is still an error', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  type Row = { id: number; name: string }
+  const { maybe, gone } = defProps<{ maybe?: Row[]; gone?: Set<Row> | null }>()
+  let n = state(1)
+</script>
+<ul>@for (r of maybe; track r.id) {<li>{{ r.name }}</li>} @empty {<li>none</li>}</ul>
+<ul>@for (r of gone; track r.id) {<li>{{ r.name.toUpperCase() }}</li>}</ul>
+<ul>@for (r of n; track r) {<li>{{ r }}</li>}</ul>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:8:16 Argument of type 'number' is not assignable to parameter of type 'Iterable<unknown>'/),
+  ])
+})
