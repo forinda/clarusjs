@@ -1,4 +1,4 @@
-import { state, on as __cl_on, attr as __cl_attr, styleValue as __cl_styleValue } from 'clarusjs/runtime'
+import { state, on as __cl_on, attr as __cl_attr } from 'clarusjs/runtime'
 
 export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : ""

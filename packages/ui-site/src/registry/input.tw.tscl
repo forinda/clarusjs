@@ -24,7 +24,7 @@
   class="
     box-border w-full min-h-[var(--ui-control-h,var(--ui-control-md))] px-3 border border-input rounded-lg bg-background text-foreground font-sans text-[length:var(--ui-control-font,var(--ui-font-size))] leading-[normal]
     placeholder:text-muted-foreground
-    focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-1
+    focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-1
     data-[variant=filled]:not-data-[status=warning]:not-aria-invalid:border-transparent
     data-[variant=filled]:bg-muted
     data-[variant=borderless]:border-0 data-[variant=borderless]:bg-transparent

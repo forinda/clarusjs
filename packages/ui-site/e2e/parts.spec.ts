@@ -240,7 +240,9 @@ test('#tokens: combobox: one focus ring, on its box, not a second outline on the
   await input.focus()
   await page.keyboard.press('a') // keyboard focus (focus-visible)
   expect(await input.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
-  expect(await input.evaluate((el) => getComputedStyle(el.closest('[data-part="control"]')!).boxShadow)).not.toBe('none')
+  // R2: the shared 2px ring (3:1), on the box, not a 1px border change with a faint halo.
+  const box = await input.evaluate((el) => { const s = getComputedStyle(el.closest('[data-part="control"]')!); return [s.outlineStyle, s.outlineWidth, s.boxShadow] })
+  expect(box).toEqual(['solid', '2px', 'none'])
 })
 
 test('#tokens: input sizes: each row\'s input, select and button line up at the bottom', async ({ page }) => {

@@ -41,6 +41,6 @@
   .scroll-tags .scroll-head {
     margin-top: var(--ui-space-2);
     border-top: 0;
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
 </style>

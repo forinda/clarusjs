@@ -165,7 +165,7 @@
     :where([data-part='chart-tick']),
     :where([data-part='chart-label']) {
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 2px);
+      font-size: var(--ui-text-xs);
     }
     :where([data-part='chart-area']) {
       fill: color-mix(in srgb, var(--ui-series) 22%, transparent);
@@ -188,7 +188,7 @@
       padding: 0;
       list-style: none;
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where([data-part='chart-legend'] li)::before {
       content: '';

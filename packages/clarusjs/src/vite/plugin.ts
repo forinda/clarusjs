@@ -78,6 +78,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   checkModes(modes)
   const sources = options.sources ?? []
   if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
+  options.layouts?.forEach(({ layout }, i) => {
+    if (!/^\.?\//.test(layout)) throw new Error(`clarusjs: layouts[${i}].layout "${layout}" must be a path from the app root, such as '/src/layouts/site.tscl'`)
+  })
   for (const src of sources) {
     if (!/^\.[\w-]+$/.test(src.extension)) throw new Error(`clarusjs: a source extension must look like ".md", got "${src.extension}"`)
     if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')

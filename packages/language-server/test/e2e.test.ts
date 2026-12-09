@@ -38,6 +38,13 @@ test('binding forms come through the HTML service: <button [dis…', async () =>
   expect(completion?.items.map((i) => i.label)).toEqual(expect.arrayContaining(['[disabled]', '(click)']))
 }, 60_000)
 
+test('ARIA values over LSP: role="… offers ARIA 1.3\'s roles, each once', async () => {
+  const doc = await server.openUntitledDocument('tscl', '<div role=""></div>')
+  const labels = (await server.sendCompletionRequest(doc.uri, { line: 0, character: 11 }))?.items.map((i) => i.label) ?? []
+  expect(labels).toEqual(expect.arrayContaining(['button', 'generic', 'paragraph']))
+  expect(labels.filter((l) => l === 'button')).toHaveLength(1)
+}, 60_000)
+
 test('semantic tokens over LSP: the template syntax is coloured', async () => {
   const doc = await server.openUntitledDocument('tscl', '@if (ok) {<p>{{ x }}</p>}\n')
   const tokens = await server.sendSemanticTokensRequest(doc.uri)

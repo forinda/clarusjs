@@ -35,7 +35,7 @@
   }
   .message {
     margin: 0;
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   .error {
     color: var(--ui-danger);
