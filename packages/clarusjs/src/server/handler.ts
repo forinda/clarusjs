@@ -403,7 +403,8 @@ export function createHandler(
         const mod = data[file] ? await data[file]!() : undefined
         return mod?.entries ? await mod.entries() : null
       })()
-      // A failed import or entries() isn't kept: the next request tries again.
+      // A failed entries() isn't kept: the next request asks again. (A module that threw while evaluating throws again
+      // when imported again: that one needs a restart.)
       list.catch(() => entriesCache.delete(route))
       entriesCache.set(route, list)
     }
