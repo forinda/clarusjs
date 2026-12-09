@@ -46,9 +46,10 @@ export async function kindPageAxe(page: Page, kind: SectionKind) {
     for (const e of sectionsOf(kind)) await page.frameLocator(`iframe[src="/view/${e.name}"]`).locator('[data-ui-preview] > *').first().waitFor()
     const framed = sectionsOf(kind).find((e) => e.uses.includes('grid-effect'))
     if (framed) {
-      // In view first: the pointer moves in viewport coordinates, and this frame can sit below the fold.
+      // In view first: the pointer moves in viewport coordinates, and this frame can sit below the fold. Its bottom at
+      // the window's, so the toolbar above it stays clear of the sticky header (a button under it fails target-size).
       const frame = page.locator(`iframe[src="/view/${framed.name}"]`)
-      await frame.scrollIntoViewIfNeeded()
+      await frame.evaluate((el) => el.scrollIntoView({ block: 'end' }))
       const box = (await frame.boundingBox())!
       await page.mouse.move(box.x + 4, box.y + 4)
       for (let i = 0; i < 6; i++) await page.mouse.move(box.x + box.width / 2 + i * 6, box.y + box.height / 3)

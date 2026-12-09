@@ -20,6 +20,19 @@ for (const mode of modes) {
   })
 }
 
+// WCAG 1.4.10: at 320 px the header (menu, brand, search, Theme, theme toggle) fits on one line, nothing clipped.
+for (const path of ['/', '/components/button']) {
+  test(`${path}: the header fits 320 px, the brand on one line`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.goto(path)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    const toggle = await page.locator('.site-header .theme-toggle').boundingBox()
+    expect(toggle!.x + toggle!.width).toBeLessThanOrEqual(320)
+    const brand = page.locator('.site-header .brand')
+    expect((await brand.boundingBox())!.height).toBeLessThan(40) // one line, not "clarus.js / ui"
+  })
+}
+
 test('the sidebar groups components the way PrimeVue does, in its order', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/components/button')
