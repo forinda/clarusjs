@@ -452,8 +452,10 @@ export async function load({ params, request }: LoadContext) {
 }
 ```
 
-`clarusjs check` checks the return type against the page's inputs; a mismatch
-is a check error.
+`clarusjs check` checks the return type against the page's inputs (for a `load`
+exported as a function, a `const`, or in an `export { … }` list): a returned value of
+the wrong type is a check error. An input the loader leaves out isn't reported, as
+the check compares with `Partial<Inputs>`.
 
 ### 7.2 One loader, three timings
 
