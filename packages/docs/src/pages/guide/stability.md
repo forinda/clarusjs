@@ -13,6 +13,7 @@ description: "What is stable in clarusjs before 1.0, what can still change, how 
 
 - **The template syntax**: holes, `@if`, `@for`, `(event)`, `[prop]` and the rest of the [template syntax](/reference/template-syntax).
 - **The script form**: `defProps()`, `defModel()`, `defEvents()` and `defContext()` in a `<script lang="ts">`. See [inputs](/guide/inputs).
+- **The API directives**: `@input`, `@model`, `@event` and `@context`, which declare the same API without a script. They stay supported as the alternative to the script form.
 
 These change only by adding, or through a deprecation (below).
 
