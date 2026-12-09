@@ -160,19 +160,23 @@ export function guardFiles(file: string): string[][] {
 
 /**
  * `handle()` in src/server.ts: runs once per request before any page loads, to resolve the session into `locals`.
- * Returning a Response (such as `redirect('/login')`) answers the request instead.
+ * Returning a Response (such as `redirect('/login')`) answers the request instead. `resolve()` gives the answer the
+ * request would get (the page, endpoint or error page), once: return it, with headers added, to change the answer.
  * @example
  * ```ts
  * // src/server.ts
  * import type { Handle } from 'clarusjs/server'
- * export const handle: Handle = async ({ cookies, locals }) => {
+ * export const handle: Handle = async ({ cookies, locals, resolve }) => {
  *   const id = cookies.get('session')
  *   if (id) locals.user = await sessions.get(id)
+ *   const response = await resolve()
+ *   response.headers.set('x-frame-options', 'DENY')
+ *   return response
  * }
  * ```
  * @see https://clarusjs.com/reference/server#handle
  */
-export type Handle = (context: { request: Request; cookies: Cookies; locals: Locals }) => void | Response | Promise<void | Response>
+export type Handle = (context: { request: Request; cookies: Cookies; locals: Locals; resolve(): Promise<Response> }) => void | Response | Promise<void | Response>
 
 /**
  * `handleError()` in src/server.ts: hears every unexpected server error (a `load()`, render, guard, endpoint or
@@ -318,10 +322,16 @@ export function createHandler(
   }
   const data = options.data ?? {}
   const guards = options.guards ?? {}
+  const heard = new WeakSet<object>()
   /** An unexpected error, to handleError() (src/server.ts) when there is one. Never throws: the answer is decided already. */
   async function report(error: unknown, request: Request, locals: Locals): Promise<void> {
     const hook = options.hooks?.handleError
     if (!hook) return
+    // Once per error: in development one thrown under handle()'s resolve() comes up through handle() too.
+    if (error !== null && typeof error === 'object') {
+      if (heard.has(error)) return
+      heard.add(error)
+    }
     try {
       await hook({ error, request, locals })
     } catch (err) {
@@ -465,18 +475,26 @@ export function createHandler(
       const locals = {} as Locals
       // Whether the answer depends on the visitor: then it is private, no-store unless it sets its own Cache-Control.
       const visitor = { only: false }
+      // resolve(): this request's answer, made once however often handle() asks (and used when it returns nothing).
+      let resolved: Promise<Response> | undefined
+      const resolve = () => (resolved ??= answer(request, jar.cookies, locals, visitor))
       if (options.hooks?.handle) {
         let early: void | Response
         try {
-          early = await options.hooks.handle({ request, cookies: jar.cookies, locals })
+          early = await options.hooks.handle({ request, cookies: jar.cookies, locals, resolve })
         } catch (err) {
           await report(err, request, locals)
           if (options.dev) throw err
           return jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
-        if (early instanceof Response) return privately(jar.apply(early), true)
+        // A Response of handle()'s own depends on the visitor; one after resolve() is as private as the answer was.
+        if (early instanceof Response && !resolved) return privately(jar.apply(early), true)
+        if (early instanceof Response) {
+          const response = jar.apply(early)
+          return privately(response, visitor.only || response.headers.has('set-cookie'))
+        }
       }
-      const response = jar.apply(await answer(request, jar.cookies, locals, visitor))
+      const response = jar.apply(await resolve())
       return privately(response, visitor.only || response.headers.has('set-cookie'))
     },
   }

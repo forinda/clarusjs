@@ -56,3 +56,10 @@ test('a 404 is not an error', async () => {
   expect((await h.fetch(new Request('http://x/missing'))).status).toBe(404)
   expect(seen).toEqual([])
 })
+
+test('an error that comes up through handle()\'s resolve() is heard once', async () => {
+  const seen: unknown[] = []
+  const h = createHandler({ '/src/pages/data.tscl': ok }, { dev: true, modes: { '/data': 'server' }, data: { '/src/pages/data.load.ts': async () => ({ load: boom }) }, hooks: { handle: ({ resolve }) => resolve(), handleError: ({ error }) => { seen.push(error) } } })
+  await expect(h.fetch(new Request('http://x/data'))).rejects.toThrow('secret detail')
+  expect(seen).toHaveLength(1)
+})

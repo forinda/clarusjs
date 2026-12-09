@@ -74,7 +74,7 @@ declare module 'clarusjs/server' {
 ## handle()
 
 ```ts
-type Handle = (context: { request: Request; cookies: Cookies; locals: Locals }) => void | Response | Promise<void | Response>
+type Handle = (context: { request: Request; cookies: Cookies; locals: Locals; resolve(): Promise<Response> }) => void | Response | Promise<void | Response>
 ```
 
 An optional `handle` export in `src/server.ts` runs once per request, before any page loads. It turns the request (usually a session cookie) into `locals`, so pages never parse cookies themselves. Returning a `Response`, such as `redirect('/login')`, answers the request instead of the page.
@@ -90,6 +90,25 @@ export const handle: Handle = async ({ cookies, locals }) => {
 ```
 
 If `handle()` throws, the request gets a 500, and the error goes to the server's log.
+
+### Changing the answer
+
+`resolve()` {since=0.26.0} gives the answer the request gets without `handle()`: the page, the endpoint's `Response`, a redirect or the error page. Return it with headers added (a per-request `Content-Security-Policy`, `Cache-Control`), or return another `Response` instead.
+
+```ts
+// src/server.ts
+export const handle: Handle = async ({ cookies, locals, resolve }) => {
+  locals.user = await sessions.find(cookies.get('session'))
+  const response = await resolve()
+  response.headers.set('x-frame-options', 'DENY')
+  return response
+}
+```
+
+- **It answers once:** calling `resolve()` again gives the same `Response`. If `handle()` calls it and returns nothing, that `Response` is the answer.
+- **Set `locals` before calling it:** pages and endpoints run inside `resolve()`. Cookies set after it still reach the answer.
+- **A `Response` from `fetch()` or `Response.redirect()` has read-only headers,** also when an endpoint or `load()` returns one: copy it (`new Response(r.body, r)`) to change them. Pages, `redirect()` and error pages can be changed as they are.
+- **Caching stays as it was:** a public page through `resolve()` stays public, while a `Response` of `handle()`'s own is `private, no-store` unless it sets `Cache-Control`.
 
 ## handleError() {since=0.26.0}
 
