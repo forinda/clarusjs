@@ -826,9 +826,10 @@ export function rewriteServer(code: string, browser = false): string {
     }
     return hook
   }
-  const hook = scoped(new Set(), new WeakSet())
-  const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook)}`)
-  return code.slice(0, ast.start) + addLines(print(ast, code, hook), code, ast, lines) + code.slice(ast.end)
+  // A hook per print: `entered` is the scopes one print went into.
+  const hook = () => scoped(new Set(), new WeakSet())
+  const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook())}`)
+  return code.slice(0, ast.start) + addLines(print(ast, code, hook()), code, ast, lines) + code.slice(ast.end)
 }
 
 export function referencesSignal(expr: string, signals: Signals): boolean {
