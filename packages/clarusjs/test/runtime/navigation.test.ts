@@ -230,6 +230,31 @@ test('viewTransitions(): a skipped transition is no unhandled rejection', async 
   delete (document as { startViewTransition?: unknown }).startViewTransition
 })
 
+// A swipe back on iOS or Android already animated the page change (NavigateEvent.hasUAVisualTransition): a view
+// transition on top would play a second one, from a snapshot of the page the swipe left.
+test('viewTransitions(): no view transition when the browser already animated the navigation; as before otherwise', async () => {
+  const navigation = new FakeNavigation()
+  vi.stubGlobal('navigation', navigation)
+  const start = vi.fn((update: () => Promise<unknown>) => ({ ready: Promise.resolve().then(update) }))
+  ;(document as { startViewTransition?: unknown }).startViewTransition = start
+  const { viewTransitions } = await import('../../src/runtime/navigation.ts')
+  viewTransitions()
+  const go = async (animated: boolean) => {
+    navigation.dispatchEvent(Object.assign(new Event('navigate'), { hasUAVisualTransition: animated }))
+    const t = { phase: 'loading' }
+    await step()('loading', t)
+    const swapping = step()('swapping', t)
+    await step()('swapped', t)
+    await swapping
+    await step()(undefined, t)
+  }
+  await go(true)
+  expect(start).not.toHaveBeenCalled()
+  await go(false)
+  expect(start).toHaveBeenCalledTimes(1)
+  delete (document as { startViewTransition?: unknown }).startViewTransition
+})
+
 test('without viewTransitions(), or without the browser API, swaps are instant as before', async () => {
   const start = vi.fn()
   ;(document as { startViewTransition?: unknown }).startViewTransition = start

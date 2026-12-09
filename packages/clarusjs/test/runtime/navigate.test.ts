@@ -7,7 +7,7 @@ type Fake = Parameters<typeof onNavigate>[0] & { handler?: () => Promise<void>; 
 const event = (url: string, over: Partial<Fake> = {}): Fake => {
   const e: Fake = {
     canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push',
-    destination: { url, sameDocument: false }, signal: new AbortController().signal,
+    destination: { url, sameDocument: false }, signal: new AbortController().signal, scroll: () => {},
     intercept: (options) => { e.handler = options.handler; e.precommit = options.precommitHandler },
     ...over,
   }
@@ -337,7 +337,7 @@ test('#1017 review: a client route installing the next page\'s <html> keeps scro
   const page = (own: string) => `<html${own ? ` style="scroll-behavior: ${own}"` : ''}><head><title>T</title></head><body></body></html>`
   const go = async (url: string, own: string) => {
     const e = event(url)
-    take(e, () => async (_url, gate) => { if (await gate()) await swapIn(page(own)) })
+    take(e, () => async (_url, gate) => { if (await gate()) await swapIn(new DOMParser().parseFromString(page(own), 'text/html')) })
     await e.handler!()
     return e
   }
