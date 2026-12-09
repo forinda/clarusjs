@@ -266,7 +266,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // Elements whose content is raw text: comment markers inside them would be literal text, not Comment nodes.
   const RAW_TEXT = new Set(['textarea', 'title', 'style'])
   const RAW_TEXT_INSTEAD: Record<string, string> = {
-    title: "compute the title in the page's load() and pass it as an input, or put <title> in a component without a <script> (a layout or the page)",
+    title: "compute the title in the page's load() and pass it as an input, or put <title> in a component with neither a <script> nor an @model (a layout or the page)",
     textarea: 'bind its value instead: <textarea [value]="text"> (or [(value)] to write it back)',
     style: 'set a CSS custom property from the template ([style.--x]="value") and use var(--x) in the <style>',
   }
@@ -394,7 +394,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (node.type === 'expr') {
       readExpr(node.expr, node.start)
       if (node.json) {
-        if (stateful) fail('JSON-LD is rendered on the server: put it in a component without a <script> (a layout or page)', node.start)
+        if (stateful) fail('JSON-LD is rendered on the server: put it in a component with neither a <script> nor an @model (a layout or page)', node.start)
         out.push({ kind: 'hole', expr: node.expr, reactive: false, index: -1, json: true })
         return
       }

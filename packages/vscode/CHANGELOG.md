@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The errors for a reactive `<title>` and for JSON-LD in an island point to a component with neither a `<script>` nor an `@model` (an `@model` makes a component an island too).
 - `non-reactive-update` no longer warns about a handler's write inside a block that binds the name (`@then (n) { <button (click)="n = 1"> }`, a `@for` row, a slot fill): there it isn't the script's `let`.
 - A script that binds `state`, `derived` or `shared` itself (an import from another module, a function, a variable) where the compiler needs the runtime's shows the compiler's error at that name, saying to rename it or import it under another name, instead of "Import declaration conflicts with local declaration" or nothing.
 - A script that imports `state`, `derived` or `shared` from `clarusjs/runtime` itself no longer shows "Import declaration conflicts with local declaration" on that import.
