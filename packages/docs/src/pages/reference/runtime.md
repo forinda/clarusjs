@@ -178,6 +178,10 @@ scope(fn: () => void): () => void
 
 Runs `fn`. Everything it creates (effects, `onDispose` cleanups, nested scopes) is undone by the function it returns. An island's script already runs in one, as do each `@if` branch and `@for` row.
 
+### Caveats
+
+- **A cleanup that throws doesn't stop the others.** Disposing runs every cleanup, then rethrows the first error.
+
 ### Usage
 
 ```ts

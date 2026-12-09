@@ -218,3 +218,15 @@ test('#885 B2: what an effect creates when it runs again is not disposed with th
   t.set('B')
   expect(seen).toEqual(['a', 'B'])
 })
+
+test('#885 C24: an onDispose that throws: the scope still disposes the rest, then rethrows', () => {
+  const s = state(0)
+  const seen: number[] = []
+  const dispose = scope(() => {
+    effect(() => { seen.push(s.get()) })
+    onDispose(() => { throw new Error('dispose') })
+  })
+  expect(dispose).toThrow('dispose')
+  s.set(1)
+  expect(seen).toEqual([0])
+})

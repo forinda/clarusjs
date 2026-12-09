@@ -42,7 +42,12 @@ export function scope(fn: () => void): () => void {
   // The outermost scope is a wiring pass: what waits for it runs at its end.
   const outer = !after
   if (outer) after = []
-  const dispose = () => { for (const c of cleanups.splice(0).reverse()) c() }
+  // Every cleanup runs even if one throws (an island leaving keeps none of its listeners); the first error comes after.
+  const dispose = () => {
+    let error: [unknown] | undefined
+    for (const c of cleanups.splice(0).reverse()) try { c() } catch (x) { error ??= [x] }
+    if (error) throw error[0]
+  }
   try {
     fn()
     currentScope = prev
