@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 // #36: fragment navigation swaps the page's region, keeps persisted elements, and lets islands attach.
 import { afterEach, expect, test, vi } from 'vitest'
-import { fragmentUrl, swap } from '../../src/runtime/fragments.ts'
+import { swap } from '../../src/runtime/fragments.ts'
 
 afterEach(() => { document.head.innerHTML = ''; document.body.innerHTML = ''; delete (globalThis as { __clAttach?: unknown }).__clAttach })
 
-test('fragmentUrl: <path>/index.frag.html, keeping the query', () => {
-  expect(fragmentUrl(new URL('http://x/'))).toBe('/index.frag.html')
-  expect(fragmentUrl(new URL('http://x/guide/lists/'))).toBe('/guide/lists/index.frag.html')
-  expect(fragmentUrl(new URL('http://x/playground?name=a'))).toBe('/playground/index.frag.html?name=a')
+test('a fragment is <path>/index.frag.html, keeping the query', async () => {
+  const get = vi.fn(async () => new Response('<title>F</title><body></body>'))
+  for (const url of ['http://x/', 'http://x/guide/lists/', 'http://x/playground?name=a']) await swap(new URL(url), get)
+  expect(get.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['/index.frag.html', '/guide/lists/index.frag.html', '/playground/index.frag.html?name=a'])
 })
 
 test('swap() replaces the region, updates the title, keeps persisted elements, and attaches islands', async () => {

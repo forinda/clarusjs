@@ -4,11 +4,6 @@
 import './loader.ts'
 import { takeOver } from './navigate.ts'
 
-/** '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query. */
-export function fragmentUrl(url: URL): string {
-  return `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
-}
-
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
@@ -20,7 +15,8 @@ export async function swap(
   // then this one must not touch the document.
   isCurrent: () => Promise<boolean> | boolean = () => true,
 ): Promise<void> {
-  const src = fragmentUrl(url)
+  // '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query.
+  const src = `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
   const res = await get(src)
   // Redirected: the page moved, and the address bar would keep the old URL. Failing loads the page normally.
   if (!res.ok || res.redirected) throw new Error(`${res.status}: ${src}`)
