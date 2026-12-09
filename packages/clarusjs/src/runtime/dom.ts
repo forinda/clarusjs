@@ -234,8 +234,9 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * values; when anything it read changes, the old HTML is disposed and replaced, and `wire()` wires the island's own
  * holes and events in the child's slot content again. A stateful child is remounted with its new props.
  */
-/** The text of `nodes`, without the markers (comments) and nested islands (their text is their own, at any depth). */
-const textOf = (nodes: Node[]): string => nodes.map((n) => (n.nodeType === 3 ? n.textContent : (n as Element).localName == 'cl-island' ? '' : textOf([...n.childNodes]))).join('')
+/** The text nodes in `nodes`, in order, without nested islands' (their text is their own, at any depth). */
+const texts = (nodes: Node[]): Text[] => nodes.flatMap((n) => (n.nodeType === 3 ? [n as Text] : (n as Element).localName == 'cl-island' ? [] : texts([...n.childNodes])))
+const textOf = (nodes: Text[]) => nodes.map((t) => t.data).join('')
 /** The one <cl-island> among `nodes` (blank text aside), or null. */
 const onlyIsland = (nodes: Node[]): Element | null => {
   const kept = nodes.filter((n) => n.nodeType !== 3 || n.textContent!.trim())
@@ -280,11 +281,17 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
       for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
       const fresh = [...t.content.childNodes]
       const old = onlyIsland(between)
-      // At attach the server's HTML stays, unless the browser renders a stateless child's text differently (#1079: a
-      // store seeded in the browser, which the server couldn't see). A nested island attaches itself, and its DOM is its own.
+      // At attach the server's HTML stays, with a stateless child's text set to what the browser renders (#1079: a store
+      // seeded in the browser, which the server couldn't see): text node by text node, so its elements (a field typed
+      // into, what the loader replays events on, nested islands) are kept. A nested island attaches itself.
       // ponytail: text only, as behaviours ([use]: roving tabindex) may have set attributes already; a prop that changes
       // only an attribute stays the server's until the next change. Comparing per attribute needs the server's HTML.
-      if (!first || (!old && textOf(between) !== textOf(fresh))) {
+      // Text nodes that don't pair up (a hole that was empty) re-render it all.
+      const was = texts(between)
+      const now = texts(fresh)
+      const pair = was.length === now.length
+      if (first && !old && pair) was.forEach((t, i) => t.data !== now[i]!.data && (t.data = now[i]!.data))
+      if (!first || (!old && !pair && textOf(was) !== textOf(now))) {
         // A nested island with new props is updated in place (DOM and state kept), not replaced.
         const island = onlyIsland(fresh)
         if (old && island && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(old, island)) return void (first = false)

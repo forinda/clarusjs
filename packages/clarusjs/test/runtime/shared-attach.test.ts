@@ -83,3 +83,27 @@ test('#1078 review: a nested island inside a stateless wrapper is kept at attach
   expect(document.querySelector('cl-island cl-island')).toBe(nested)
   expect(document.querySelector('.inner')!.textContent).toBe('k 3')
 })
+
+// #1078 review: a child re-rendered at attach (its text differs: a store seeded in the browser) dropped what the user
+// had typed into a field of its slot content before the island attached.
+test('#1078 review: a field typed into before attach keeps its value when the child around it is re-rendered', async () => {
+  const wrap = `<script lang="ts">\n  const { n } = defProps<{ n: number }>()\n</script>\n<div class="w">n {{ n }} <slot /></div>`
+  const outer = `<script lang="ts">\n  import { count as store } from './store.js'\n  let count = shared(store)\n</script>\n<div>\n  <wrap-y [n]="count"><input class="f" /></wrap-y>\n  <button type="button" (click)="count = count + 1">+</button>\n</div>`
+  const components = { 'wrap-y': './wrap.tscl' }
+  const deps = {
+    './store.js': "import { state } from 'clarusjs/runtime'\nexport const count = (globalThis.__cl_test_store3 ??= state(0))\n",
+    './wrap.tscl': compile(wrap, { file: 'wrap.tscl', target: 'server' }).code,
+    './wrap.tscl?render': compile(wrap, { file: 'wrap.tscl', target: 'server' }).code,
+  }
+  const s = await importCode(compile(outer, { file: 'outer.tscl', target: 'server', clientUrl: '/o', components }).code, 'field-s', deps)
+  document.body.innerHTML = s.render({})
+  const c = await importCode(compile(outer, { file: 'outer.tscl', target: 'client', components }).code, 'field-c', deps)
+  const field = document.querySelector('.f') as HTMLInputElement
+  field.value = 'typed' // before the island attaches (and the element a click before attach is replayed on)
+  ;(globalThis as any).__cl_test_store3.set(5) // seeded in the browser
+  const island = document.querySelector('cl-island')!
+  c.attach(island, {}, undefined)
+  expect(document.querySelector('.w')!.textContent).toContain('n 5')
+  expect(document.querySelector('.f')).toBe(field)
+  expect(field.value).toBe('typed')
+})
