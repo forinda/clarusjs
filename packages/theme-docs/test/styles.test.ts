@@ -48,5 +48,5 @@ test('no Tailwind reset: the theme keeps its own base styles, and a site its own
   const css = readFileSync(resolve(root, 'src/theme.css'), 'utf8')
   expect(css).not.toContain('preflight')
   expect(css).not.toMatch(/@layer base\s*\{[^}]*\*,\s*::after,\s*::before/)
-  expect(css).toContain('--accent: #0b6e70') // the tokens, as before
+  expect(css).toContain('--accent: var(--ui-accent, #0b6e70)') // the tokens: the --ui- one, or the theme's own
 })

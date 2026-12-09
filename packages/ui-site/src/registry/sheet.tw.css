@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -33,7 +33,7 @@
     @apply overflow-hidden;
   }
   :where([data-part='dialog']) {
-    @apply max-w-[min(32rem,_calc(100vw_-_32px))] py-(--ui-space-5) px-(--ui-space-6) border border-solid border-(color:--ui-border) rounded-[calc(var(--ui-radius)_*_1.5)] bg-(color:--ui-card) text-(color:--ui-card-fg) shadow-(--ui-shadow) font-normal text-[calc(var(--ui-font-size)_+_1px)] leading-[1.5] font-(family-name:--ui-font);
+    @apply max-w-[min(32rem,_calc(100vw_-_32px))] py-(--ui-space-5) px-(--ui-space-6) border border-solid border-(color:--ui-border) rounded-(--ui-radius-lg) bg-(color:--ui-card) text-(color:--ui-card-fg) shadow-(--ui-shadow) font-normal text-(length:--ui-font-size) leading-[1.5] font-(family-name:--ui-font);
   }
   /* A modal one centres above the on-screen keyboard (--ui-keyboard-inset, from virtual-keyboard.js; 0 without it). */
   :where([data-part='dialog']:modal) {
@@ -57,7 +57,7 @@
     @apply [--ui-backdrop-opacity:0];
   }
   :where([data-part='title']) {
-    @apply mt-0 mx-0 mb-(--ui-space-2) text-[calc(var(--ui-font-size)_+_4px)];
+    @apply mt-0 mx-0 mb-(--ui-space-2) text-(length:--ui-text-lg);
   }
 
   /* Sheet: a dialog against one side of the screen (data-side), sliding in; still under reduced motion. */
@@ -73,16 +73,16 @@
     @apply w-auto max-h-[80dvh];
   }
   :where([data-part='dialog'][data-side='left']) {
-    @apply top-0 right-auto bottom-0 left-0 animate-[ui-sheet-left_0.2s_ease-out];
+    @apply top-0 right-auto bottom-0 left-0 animate-[ui-sheet-left_var(--ui-duration-normal)_var(--ui-ease-enter)];
   }
   :where([data-part='dialog'][data-side='right']) {
-    @apply top-0 right-0 bottom-0 left-auto animate-[ui-sheet-right_0.2s_ease-out];
+    @apply top-0 right-0 bottom-0 left-auto animate-[ui-sheet-right_var(--ui-duration-normal)_var(--ui-ease-enter)];
   }
   :where([data-part='dialog'][data-side='top']) {
-    @apply top-0 right-0 bottom-auto left-0 animate-[ui-sheet-top_0.2s_ease-out];
+    @apply top-0 right-0 bottom-auto left-0 animate-[ui-sheet-top_var(--ui-duration-normal)_var(--ui-ease-enter)];
   }
   :where([data-part='dialog'][data-side='bottom']) {
-    @apply top-auto right-0 bottom-[var(--ui-keyboard-inset,0px)] left-0 animate-[ui-sheet-bottom_0.2s_ease-out];
+    @apply top-auto right-0 bottom-[var(--ui-keyboard-inset,0px)] left-0 animate-[ui-sheet-bottom_var(--ui-duration-normal)_var(--ui-ease-enter)];
   }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }
@@ -98,7 +98,7 @@
     @apply touch-pan-x;
   }
   :where([data-swipe]:not([data-swiping])) {
-    @apply [transition:transform_200ms_ease];
+    @apply [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
   }
   :where([data-swiping]) {
     @apply cursor-grabbing select-none;

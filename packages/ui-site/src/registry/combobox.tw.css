@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -25,7 +25,7 @@
     @apply grid gap-(--ui-space-1) max-w-[360px] font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-(color:--ui-fg);
   }
   :where([data-part='label']) {
-    @apply font-semibold text-[calc(var(--ui-font-size)_-_1px)] text-(color:--ui-fg);
+    @apply font-semibold text-(length:--ui-text-sm) text-(color:--ui-fg);
   }
   :where([data-part='control']) {
     @apply min-h-[var(--ui-control-h,_var(--ui-control-md))] py-(--ui-space-1) px-[calc(var(--ui-space)_*_2.5)] border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-[length:var(--ui-control-font,_var(--ui-font-size))] leading-[normal] font-(family-name:--ui-font);
@@ -33,13 +33,13 @@
   /* Sizes: the nearest data-size (on the control, or on anything around it) sets these, and they inherit, so a
      control's own size wins over its row's. */
   :where([data-size='sm']) {
-    @apply [--ui-control-h:var(--ui-control-sm)] [--ui-control-font:calc(var(--ui-font-size)_-_1px)];
+    @apply [--ui-control-h:var(--ui-control-sm)] [--ui-control-font:var(--ui-text-sm)];
   }
   :where([data-size='md']) {
     @apply [--ui-control-h:var(--ui-control-md)] [--ui-control-font:var(--ui-font-size)];
   }
   :where([data-size='lg']) {
-    @apply [--ui-control-h:var(--ui-control-lg)] [--ui-control-font:calc(var(--ui-font-size)_+_2px)];
+    @apply [--ui-control-h:var(--ui-control-lg)] [--ui-control-font:var(--ui-text-lg)];
   }
   :where([data-part='control'])[aria-invalid='true'] {
     @apply border border-solid border-(color:--ui-danger);
@@ -48,10 +48,10 @@
     @apply opacity-50 cursor-not-allowed;
   }
   :where([data-part='description']) {
-    @apply m-0 text-(color:--ui-muted) text-[calc(var(--ui-font-size)_-_1px)];
+    @apply m-0 text-(color:--ui-muted) text-(length:--ui-text-sm);
   }
   :where([data-part='error']) {
-    @apply m-0 text-(color:--ui-danger) text-[calc(var(--ui-font-size)_-_1px)];
+    @apply m-0 text-(color:--ui-danger) text-(length:--ui-text-sm);
   }
   /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
      it moves nothing below, and a press on a button there still clicks it. One line: a longer message ends in an
@@ -63,7 +63,7 @@
     @apply absolute [inset:auto_0_0] overflow-hidden leading-[1.5] whitespace-nowrap [text-overflow:ellipsis];
   }
   :where([data-part='option']) {
-    @apply py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-[calc(var(--ui-radius)_-_2px)];
+    @apply py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-(--ui-radius-sm);
   }
   :where([data-part='select']) ::picker(select) {
     @apply p-(--ui-space-1) border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);
@@ -74,7 +74,7 @@
     @apply flex-1 min-w-[6ch] min-h-[26px] py-0 px-(--ui-space-1) border-0 border-none bg-transparent text-(color:--ui-fg) [font:inherit] outline-none;
   }
   :where([data-part='chip']) {
-    @apply inline-flex items-center gap-[calc(var(--ui-space)_*_0.5)] py-0 ps-(--ui-space-2) pe-[calc(var(--ui-space)_*_0.5)] rounded-full bg-(color:--ui-accent-soft) text-[calc(var(--ui-font-size)_-_1px)];
+    @apply inline-flex items-center gap-[calc(var(--ui-space)_*_0.5)] py-0 ps-(--ui-space-2) pe-[calc(var(--ui-space)_*_0.5)] rounded-full bg-(color:--ui-accent-soft) text-(length:--ui-text-sm);
   }
   :where([data-part='chip']) button {
     @apply min-w-[24px] min-h-[24px] border-0 border-none rounded-full bg-transparent text-(color:--ui-muted) cursor-pointer;
@@ -88,7 +88,7 @@
     @apply flex flex-wrap items-center gap-(--ui-space-1) py-[calc(var(--ui-space)_*_0.5)] px-[calc(var(--ui-space)_*_1.5)];
   }
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
-    @apply border-(color:--ui-ring) shadow-[0_0_0_3px_var(--ui-accent-soft)];
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   :where([data-part='listbox']) {
     @apply mt-(--ui-space-1) p-(--ui-space-1) border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);
@@ -107,7 +107,7 @@
     @apply content-[''] flex-none w-[0.35em] h-[0.7em] ms-auto [margin-block-end:0.15em] border-solid border-(color:--ui-accent) border-t-0 border-r-2 border-b-2 border-l-0 rotate-45;
   }
   :where([data-part='status']) {
-    @apply m-0 text-(color:--ui-muted) text-[calc(var(--ui-font-size)_-_1px)];
+    @apply m-0 text-(color:--ui-muted) text-(length:--ui-text-sm);
   }
   :where([data-part='status']):empty {
     @apply hidden;

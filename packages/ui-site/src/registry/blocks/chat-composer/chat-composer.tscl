@@ -128,8 +128,8 @@
       background: var(--ui-bg);
     }
     :where(.composer:focus-within) {
-      border-color: var(--ui-ring);
-      box-shadow: 0 0 0 3px var(--ui-accent-soft);
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     :where(.field) {
       border: 0;
@@ -150,7 +150,7 @@
       margin: 0;
       padding: 0 var(--ui-space-3) var(--ui-space-2);
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
   }
 </style>

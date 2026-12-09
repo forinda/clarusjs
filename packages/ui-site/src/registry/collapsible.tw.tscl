@@ -10,7 +10,7 @@
 <details [open]="props.open" data-part="collapsible">
   <summary
     data-part="collapsible-trigger"
-    class="cursor-pointer font-sans font-semibold text-(length:--ui-font-size) leading-[normal] text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+    class="cursor-pointer font-sans font-semibold text-(length:--ui-font-size) leading-[normal] text-foreground focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-(--ui-focus-offset)"
   >
     <slot name="trigger" />
   </summary>

@@ -81,7 +81,7 @@
     :where(.login-forgot) {
       justify-self: end;
       margin-top: calc(var(--ui-space-2) * -1);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
   }
 </style>

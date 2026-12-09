@@ -29,7 +29,7 @@
       overflow: hidden;
     }
     :where(.brand) {
-      font-weight: 700;
+      font-weight: var(--ui-weight-bold);
       color: var(--ui-fg);
       text-decoration: none;
     }

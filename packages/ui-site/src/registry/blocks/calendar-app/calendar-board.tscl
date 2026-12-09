@@ -401,8 +401,8 @@
     :where(button:focus-visible),
     :where(input:focus-visible),
     :where(select:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     /* The side: New event, the month to jump around in, the categories. */
     /* The mini calendar sizes its days and arrows from the control sizes: smaller here, to fit beside the board. */
@@ -426,11 +426,11 @@
       border-radius: var(--ui-radius);
       background: var(--ui-accent);
       color: var(--ui-accent-fg);
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where(.cal-new) {
       justify-self: start;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
       box-shadow: var(--ui-shadow);
     }
     :where(.cal-categories) {
@@ -443,7 +443,7 @@
     :where(.cal-categories legend) {
       margin-bottom: var(--ui-space-2);
       padding: 0;
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where(.cal-categories label) {
       display: flex;
@@ -493,7 +493,7 @@
     }
     :where(.cal-step) {
       padding: 0;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
     }
     :where(.cal-views) {
       display: flex;
@@ -508,11 +508,23 @@
       border-radius: calc(var(--ui-radius) / 1.5);
       background: transparent;
       color: var(--ui-muted);
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where(.cal-views button[aria-pressed='true']) {
       background: var(--ui-accent-soft);
       color: var(--ui-fg);
+      box-shadow: inset 0 -2px 0 var(--ui-accent); /* not by colour alone */
+    }
+    @media (forced-colors: active) {
+      :where(.cal-views button[aria-pressed='true']) {
+        forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+        background: Highlight;
+        color: HighlightText;
+        outline-color: CanvasText;
+      }
+      :where(.cal-views button[aria-pressed='true'] *) {
+        color: inherit;
+      }
     }
 
     /* Events: a chip in the colour of their category. */
@@ -523,10 +535,10 @@
       width: 100%;
       padding: calc(var(--ui-space) / 4) var(--ui-space-1);
       border: 0;
-      border-radius: 4px;
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: var(--ui-fg);
-      font-size: calc(var(--ui-font-size) - 2px);
+      font-size: var(--ui-text-xs);
       text-align: left;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -544,7 +556,7 @@
     :where([data-part='cal-event'][data-all-day='true']) {
       border-left: 3px solid var(--ui-cal-color);
       background: color-mix(in srgb, var(--ui-cal-color) 22%, var(--ui-bg));
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where([data-part='cal-event'][data-all-day='true'])::before {
       display: none;
@@ -573,8 +585,8 @@
       border-right: 1px solid var(--ui-cal-line);
       border-bottom: 1px solid var(--ui-cal-line);
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 2px);
-      font-weight: 600;
+      font-size: var(--ui-text-xs);
+      font-weight: var(--ui-weight-semibold);
       text-align: center;
       text-transform: uppercase;
     }
@@ -604,7 +616,7 @@
       background: color-mix(in srgb, var(--ui-accent-soft) 50%, transparent);
     }
     :where(.cal-add:focus-visible) {
-      outline-offset: -2px;
+      outline-offset: calc(var(--ui-focus-width) * -1);
     }
     :where(.cal-num),
     :where(.cal-cell [data-part='cal-event']),
@@ -618,8 +630,8 @@
       width: 1.75rem;
       height: 1.75rem;
       border-radius: 50%;
-      font-size: calc(var(--ui-font-size) - 1px);
-      font-weight: 600;
+      font-size: var(--ui-text-sm);
+      font-weight: var(--ui-weight-semibold);
       pointer-events: none;
     }
     :where(.cal-cell[data-today='true'] .cal-num) {
@@ -631,11 +643,11 @@
       min-height: 1.5rem;
       padding: 0 var(--ui-space-1);
       border: 0;
-      border-radius: 4px;
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 2px);
-      font-weight: 600;
+      font-size: var(--ui-text-xs);
+      font-weight: var(--ui-weight-semibold);
     }
     :where(.cal-more:hover) {
       background: var(--ui-accent-soft);
@@ -661,7 +673,7 @@
     :where(.cal-gutter) {
       padding: var(--ui-space-1);
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 3px);
+      font-size: var(--ui-text-xs);
       text-align: right;
     }
     :where([data-part='cal-day-head']) {
@@ -670,7 +682,7 @@
       margin: 0;
       padding: var(--ui-space-2) 0;
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 2px);
+      font-size: var(--ui-text-xs);
       text-transform: uppercase;
     }
     :where([data-part='cal-day-head'] strong) {
@@ -680,7 +692,7 @@
       height: 2.25rem;
       border-radius: 50%;
       color: var(--ui-fg);
-      font-size: calc(var(--ui-font-size) + 6px);
+      font-size: var(--ui-text-xl);
       text-transform: none;
     }
     :where([data-part='cal-day-head'][data-today='true'] strong) {
@@ -709,7 +721,7 @@
     :where(.cal-hours span) {
       padding-right: var(--ui-space-2);
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 3px);
+      font-size: var(--ui-text-xs);
       text-align: right;
       transform: translateY(-0.6em);
     }
@@ -741,7 +753,7 @@
       background: color-mix(in srgb, var(--ui-cal-color) 30%, var(--ui-bg));
     }
     :where(.cal-column .cal-time) {
-      font-size: calc(var(--ui-font-size) - 3px);
+      font-size: var(--ui-text-xs);
     }
 
     /* The dialog: a native modal, centred over a dimmed page. */
@@ -770,8 +782,8 @@
     :where(.cal-form label) {
       display: grid;
       gap: var(--ui-space-1);
-      font-weight: 600;
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-weight: var(--ui-weight-semibold);
+      font-size: var(--ui-text-sm);
     }
     :where(.cal-form input:not([type='checkbox'])),
     :where(.cal-form select) {
@@ -782,7 +794,7 @@
       background: var(--ui-bg);
       color: var(--ui-fg);
       font: inherit;
-      font-weight: 400;
+      font-weight: var(--ui-weight-regular);
     }
     :where(.cal-form input:disabled) {
       opacity: 0.5;
@@ -805,7 +817,7 @@
     :where(.cal-error) {
       margin: calc(var(--ui-space-2) * -1) 0 0;
       color: var(--ui-danger);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where(.cal-error[hidden]) {
       display: none;
