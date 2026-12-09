@@ -11,7 +11,7 @@ export type Theme = { light: Record<string, string>; dark: Record<string, string
 export const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', 'space']
 /** The spacing scale: --ui-space-N = N × --ui-space, written in the same rule as the unit. */
 export const SPACE_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12]
-/** Control heights (buttons, inputs, selects) as multiples of --ui-space: 30, 36 and 44px at 4px. */
+/** Control heights (buttons, inputs, selects) as multiples of --ui-space: 30, 36 and 44px at 4px; never below 24px. */
 export const CONTROL_SIZES: [size: 'sm' | 'md' | 'lg', steps: number][] = [['sm', 7.5], ['md', 9], ['lg', 11]]
 /**
  * The scales, as [token, value]: spacing and control heights from --ui-space, radii from --ui-radius, then motion,
@@ -19,7 +19,7 @@ export const CONTROL_SIZES: [size: 'sm' | 'md' | 'lg', steps: number][] = [['sm'
  */
 export const SCALE: [name: string, value: string][] = [
   ...SPACE_STEPS.map((n): [string, string] => [`space-${n}`, `calc(var(--ui-space) * ${n})`]),
-  ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `calc(var(--ui-space) * ${n})`]),
+  ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `max(24px, calc(var(--ui-space) * ${n}))`]),
   ['type-ratio', '1.2'],
   ['text-xs', 'calc(var(--ui-font-size) - 0.125rem)'],
   ['text-sm', 'calc(var(--ui-font-size) - 0.0625rem)'],
@@ -63,7 +63,7 @@ export const DERIVED: [name: string, value: string][] = [
   ['success-soft-fg', 'var(--ui-success)'],
   ['info-soft', 'color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg))'],
   ['info-soft-fg', 'var(--ui-info)'],
-  ['subtle', 'color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))'], // a neutral fill: secondary, muted surfaces, hovers
+  ['subtle', 'color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))'], // a neutral fill: secondary, muted surfaces, hovers; from raised, so it shows on cards and sidebars in dark
   ['card', 'var(--ui-raised)'],
   ['card-fg', 'var(--ui-fg)'],
   ['popover', 'var(--ui-overlay)'],
@@ -72,13 +72,13 @@ export const DERIVED: [name: string, value: string][] = [
   ['sidebar-fg', 'var(--ui-fg)'],
   ['sidebar-border', 'var(--ui-border)'],
   ['ring', 'var(--ui-accent)'],
-  ['accent-hover', 'color-mix(in oklch, var(--ui-accent), black 10%)'],
+  ['accent-hover', 'light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%))'],
   ['accent-soft', 'color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))'],
   ['accent-soft-fg', 'var(--ui-fg)'],
   ['secondary', 'var(--ui-subtle)'],
   ['secondary-fg', 'var(--ui-fg)'],
   ['muted-bg', 'var(--ui-subtle)'],
-  ['sidebar-accent', 'var(--ui-subtle)'],
+  ['sidebar-accent', 'var(--ui-accent-soft)'],
   ['sidebar-accent-fg', 'var(--ui-accent-soft-fg)'],
 ]
 
@@ -114,14 +114,12 @@ export function toCss(theme: Theme, scope = ':root'): string {
 }
 
 /**
- * The site around the demos in the theme's accent, light and dark: the docs theme's --accent and --accent-soft (header,
- * sidebar, links) and the accent --ui- tokens (the site's own components). Saved with toCss(theme, SCOPE).
+ * The site around the demos in the theme's accent, light and dark: the accent --ui- tokens, which the docs theme reads
+ * too (header, sidebar, links; its --accent is an alias, its soft tint derived) as do the site's own components.
+ * Saved with toCss(theme, SCOPE).
  */
 export function siteCss(theme: Theme): string {
-  // The docs theme's two (its soft tint is the --ui- one, derived on the same element), and this library's accent
-  // tokens for the site's own components (the Theme sheet's controls).
-  const decls = (t: Theme['light'], pad: string) =>
-    `${pad}--accent: ${t.accent};\n${pad}--accent-soft: var(--ui-accent-soft);\n${pad}--ui-accent: ${t.accent};\n${pad}--ui-accent-fg: ${t['accent-fg']};\n`
+  const decls = (t: Theme['light'], pad: string) => `${pad}--ui-accent: ${t.accent};\n${pad}--ui-accent-fg: ${t['accent-fg']};\n`
   // html:root, one step more specific than the docs theme's :root rules: the saved theme's <style> is set early in
   // <head>, before the stylesheets, and must still win.
   return `html:root {\n${decls(theme.light, '  ')}}\n@media (prefers-color-scheme: dark) {\n  html:root:not([data-theme='light']) {\n${decls(theme.dark, '    ')}  }\n}\nhtml:root[data-theme='dark'] {\n${decls(theme.dark, '  ')}}\n`

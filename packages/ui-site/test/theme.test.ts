@@ -24,10 +24,10 @@ test('theme builder: names.ts lists the 29 input tokens theme.css defines (the s
   expect(TOKEN_NAMES).toHaveLength(29)
   expect(root).toContain('--ui-space: 4px;')
   expect(root).toContain('--ui-space-4: calc(var(--ui-space) * 4);')
-  // Control heights follow the spacing unit too (30, 36 and 44px at 4px).
-  expect(root).toContain('--ui-control-sm: calc(var(--ui-space) * 7.5);')
-  expect(root).toContain('--ui-control-md: calc(var(--ui-space) * 9);')
-  expect(root).toContain('--ui-control-lg: calc(var(--ui-space) * 11);')
+  // Control heights follow the spacing unit too (30, 36 and 44px at 4px), never below 24px.
+  expect(root).toContain('--ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));')
+  expect(root).toContain('--ui-control-md: max(24px, calc(var(--ui-space) * 9));')
+  expect(root).toContain('--ui-control-lg: max(24px, calc(var(--ui-space) * 11));')
 })
 
 test('theme builder: tailwind.css maps every colour token, the radius and the fonts into @theme inline', () => {

@@ -42,7 +42,7 @@
   }
   :where([data-part='toggle'])[aria-pressed='true'],
   :where([data-part='toggle-item'])[aria-pressed='true'] {
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) border-(color:--ui-accent);
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) border-(color:--ui-accent) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText] forced-colors:**:text-inherit;
   }
   :where([data-part='toggle-item']):disabled {
     @apply opacity-50 cursor-not-allowed;

@@ -94,7 +94,7 @@ test('R6: surfaces alias the background; the accent brings its ring, hover and s
   for (const k of ['card-fg', 'popover-fg', 'sidebar-fg', 'secondary-fg', 'accent-soft-fg']) expect(derived[k], k).toBe('var(--ui-fg)')
   expect(derived['sidebar-border']).toBe('var(--ui-border)')
   expect(derived.ring).toBe('var(--ui-accent)')
-  expect(derived['accent-hover']).toBe('color-mix(in oklch, var(--ui-accent), black 10%)')
+  expect(derived['accent-hover']).toBe('light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%))')
   expect(derived['accent-soft']).toBe('color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))')
   expect(derived['sidebar-accent-fg']).toBe('var(--ui-accent-soft-fg)')
   // No input rule copies a derived value: override --ui-accent on [data-theme] or [data-ui-theme] and all of it follows.
@@ -272,9 +272,18 @@ const oklch = (hex: string) => {
 }
 
 test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
-  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))')
-  for (const k of ['secondary', 'muted-bg', 'sidebar-accent']) expect(derived[k], k).toBe('var(--ui-subtle)')
+  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))')
+  for (const k of ['secondary', 'muted-bg']) expect(derived[k], k).toBe('var(--ui-subtle)')
   expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
+  expect(blockOf(":where([data-part='sidebar']) a:hover")).toContain('background: var(--ui-muted-bg);')
+})
+
+test('D2: the sidebar\'s current page is a selection: the soft accent tint (in dark --ui-subtle is the raised surface\'s own colour) and an accent bar, not colour alone', () => {
+  expect(derived['sidebar-accent']).toBe('var(--ui-accent-soft)')
+  const current = blockOf(":where([data-part='sidebar']) a[aria-current='page']")
+  expect(current).toContain('background: var(--ui-sidebar-accent);')
+  expect(current).toContain('box-shadow: inset 3px 0 0 var(--ui-accent);')
+  expect(blockOf(":where([data-part='sidebar']) a[aria-current='page']:dir(rtl)")).toContain('box-shadow: inset -3px 0 0 var(--ui-accent);')
 })
 
 test('R4: light neutrals are tinted toward the accent\'s hue (D2), lightly (OKLCH chroma 0.005 to 0.03)', () => {
@@ -327,4 +336,42 @@ test('R7: the dark accent is the light one lighter and less saturated (+0.1 to +
   expect(d.c / a.c).toBeLessThanOrEqual(0.85)
   for (const k of ['bg', 'fg', 'muted', 'border', 'input', 'raised', 'overlay']) expect(Math.abs(oklch(osDark[k]!).h - a.h), k).toBeLessThan(10)
   expect(ratio(osDark['accent-fg']!, osDark.accent!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R10: control heights never go below 24px (WCAG 2.5.8), whatever the density', () => {
+  for (const [s, n] of [['sm', '7.5'], ['md', '9'], ['lg', '11']]) expect(css).toContain(`--ui-control-${s}: max(24px, calc(var(--ui-space) * ${n}));`)
+})
+
+test('R10: tabs sit on the control scale; switch, checkbox and radio geometry follow --ui-space, not px literals', () => {
+  expect(blockOf(":where([data-part='tab'])")).toContain('min-height: var(--ui-control-md);')
+  // 36x20 at 4px, as before, and never smaller: at Compact density (3px) the step would give 27x15 and 13.5px boxes.
+  expect(blockOf(":where([data-part='switch']) input")).toMatch(/width: max\(36px, calc\(var\(--ui-space\) \* 9\)\);\s*height: max\(20px, var\(--ui-space-5\)\);/)
+  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='radio']) input"]) {
+    expect(blockOf(sel), sel).toMatch(/width: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);\s*height: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);/)
+  }
+  // Every length follows --ui-space, with a px floor at most.
+  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='switch']) input", ":where([data-part='switch']) input::after", ":where([data-part='switch']) input:checked::after", ":where([data-part='radio']) input"]) {
+    for (const [, v] of blockOf(sel).matchAll(/(?:width|height|top|inset-inline-start):([^;]*);/g)) expect(v!.replace(/max\(\d+px, /g, ''), `${sel}: ${v}`).not.toMatch(/\d+px/)
+  }
+})
+
+test('D2: chart series 1 is the accent, light and dark (one brand colour per mode)', () => {
+  for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) expect(set['chart-1']).toBe(set.accent)
+})
+
+test('forced colours: a switch draws its track with a CanvasText border and its on state in Highlight; the current page is underlined', () => {
+  const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input \{[^}]*border: 1px solid CanvasText;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked \{[^}]*background: Highlight;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked::after \{[^}]*background: HighlightText;/)
+  expect(forced).toMatch(/:where\(\[data-part='sidebar'\]\) a\[aria-current='page'\] \{[^}]*text-decoration: underline;/)
+})
+
+test('forced colours: a pressed toggle and a pressed editor tool are a Highlight fill (the tint, accent border and bar are dropped there)', () => {
+  const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
+  for (const sel of ["[data-part='toggle-item'])[aria-pressed='true']", "[data-part='tool'])[aria-pressed='true']"]) {
+    const rule = forced.slice(forced.indexOf(`:where(${sel} {`))
+    expect(rule, sel).toMatch(/^[^}]*forced-color-adjust: none;[^}]*background: Highlight;\s*color: HighlightText;/)
+    expect(forced, sel).toContain(`:where(${sel} * {\n      color: inherit;`)
+  }
 })

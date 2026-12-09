@@ -49,9 +49,9 @@
   --ui-space-10: calc(var(--ui-space) * 10);
   --ui-space-12: calc(var(--ui-space) * 12);
   /* Control heights (buttons, inputs, selects): sm, md and lg, from the same unit. */
-  --ui-control-sm: calc(var(--ui-space) * 7.5);
-  --ui-control-md: calc(var(--ui-space) * 9);
-  --ui-control-lg: calc(var(--ui-space) * 11);
+  --ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));
+  --ui-control-md: max(24px, calc(var(--ui-space) * 9));
+  --ui-control-lg: max(24px, calc(var(--ui-space) * 11));
   /* Type: --ui-font-size (md) in rem; larger steps by the 1.2 ratio, two small steps a sixteenth of a rem apart (text
      under 12px reads as too dense); line heights and the four weights. */
   --ui-type-ratio: 1.2;
@@ -105,7 +105,7 @@
     --ui-warning-fg: #0b1415;
     --ui-info: #80bdfb;
     --ui-info-fg: #0b1415;
-    --ui-chart-1: #4cc9cb;
+    --ui-chart-1: #69a8a9;
     --ui-chart-2: #fdba74;
     --ui-chart-3: #a5b4fc;
     --ui-chart-4: #f0abfc;
@@ -132,7 +132,7 @@
   --ui-warning-fg: #0b1415;
   --ui-info: #80bdfb;
   --ui-info-fg: #0b1415;
-  --ui-chart-1: #4cc9cb;
+  --ui-chart-1: #69a8a9;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
   --ui-chart-4: #f0abfc;
@@ -159,7 +159,7 @@
   --ui-warning-fg: #0b1415;
   --ui-info: #80bdfb;
   --ui-info-fg: #0b1415;
-  --ui-chart-1: #4cc9cb;
+  --ui-chart-1: #69a8a9;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
   --ui-chart-4: #f0abfc;
@@ -193,8 +193,9 @@
 }
 /*
   Derived from the tokens above: cards and sidebars sit on the raised surface, popovers on the overlay; a neutral fill
-  (--ui-subtle) mixes a little text into the background; the accent brings its focus ring, hover and soft tint (kept
-  for selection), and each status its soft container.
+  (--ui-subtle) mixes a little text into the raised surface, so it steps off both surfaces in dark; the accent brings
+  its focus ring, hover and soft tint (kept for selection), and each status its soft container. The hover moves the accent away from the background: darker
+  in light, lighter in dark (light-dark() follows the color-scheme each token rule sets).
   Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
   setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
 */
@@ -207,7 +208,7 @@
   --ui-success-soft-fg: var(--ui-success);
   --ui-info-soft: color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg));
   --ui-info-soft-fg: var(--ui-info);
-  --ui-subtle: color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg));
+  --ui-subtle: color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised));
   --ui-card: var(--ui-raised);
   --ui-card-fg: var(--ui-fg);
   --ui-popover: var(--ui-overlay);
@@ -216,13 +217,13 @@
   --ui-sidebar-fg: var(--ui-fg);
   --ui-sidebar-border: var(--ui-border);
   --ui-ring: var(--ui-accent);
-  --ui-accent-hover: color-mix(in oklch, var(--ui-accent), black 10%);
+  --ui-accent-hover: light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%));
   --ui-accent-soft: color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg));
   --ui-accent-soft-fg: var(--ui-fg);
   --ui-secondary: var(--ui-subtle);
   --ui-secondary-fg: var(--ui-fg);
   --ui-muted-bg: var(--ui-subtle);
-  --ui-sidebar-accent: var(--ui-subtle);
+  --ui-sidebar-accent: var(--ui-accent-soft);
   --ui-sidebar-accent-fg: var(--ui-accent-soft-fg);
 }
 
@@ -548,8 +549,9 @@
     border-bottom: 1px solid var(--ui-border);
   }
   :where([data-part='tab']) {
-    font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
-    padding: var(--ui-space-2) var(--ui-space-3);
+    font: var(--ui-weight-semibold) var(--ui-font-size)/var(--ui-leading-tight) var(--ui-font);
+    min-height: var(--ui-control-md);
+    padding: 0 var(--ui-space-3);
     margin-bottom: calc(var(--ui-space) * -0.25);
     border: 0;
     border-bottom: 2px solid transparent;
@@ -629,6 +631,20 @@
     position: relative;
     z-index: 1;
   }
+  /* Forced colours drop the tint and the accent border: pressed is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='toggle'])[aria-pressed='true'],
+    :where([data-part='toggle-item'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='toggle'])[aria-pressed='true'] *,
+    :where([data-part='toggle-item'])[aria-pressed='true'] * {
+      color: inherit;
+    }
+  }
   /* end part */
 
   /* part: toolbar */
@@ -687,14 +703,14 @@
   }
   :where([data-part='switch'], [data-part='checkbox']) input {
     accent-color: var(--ui-accent);
-    width: 18px;
-    height: 18px;
+    width: max(18px, calc(var(--ui-space) * 4.5));
+    height: max(18px, calc(var(--ui-space) * 4.5));
     margin: 0;
   }
   :where([data-part='switch']) input {
     appearance: none;
-    width: 36px;
-    height: 20px;
+    width: max(36px, calc(var(--ui-space) * 9));
+    height: max(20px, var(--ui-space-5));
     border-radius: var(--ui-radius-full);
     background: var(--ui-input);
     position: relative;
@@ -703,10 +719,10 @@
   :where([data-part='switch']) input::after {
     content: '';
     position: absolute;
-    top: 2px;
-    inset-inline-start: 2px;
-    width: 16px;
-    height: 16px;
+    top: max(2px, calc(var(--ui-space) * 0.5));
+    inset-inline-start: max(2px, calc(var(--ui-space) * 0.5));
+    width: max(16px, var(--ui-space-4));
+    height: max(16px, var(--ui-space-4));
     border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
     transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
@@ -715,11 +731,28 @@
     background: var(--ui-accent);
   }
   :where([data-part='switch']) input:checked::after {
-    inset-inline-start: calc(100% - 18px);
+    inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  /* Forced colours drop fills: a border draws the track, system colours the thumb and the on state. */
+  @media (forced-colors: active) {
+    :where([data-part='switch']) input {
+      box-sizing: content-box;
+      border: 1px solid CanvasText;
+    }
+    :where([data-part='switch']) input::after {
+      background: CanvasText;
+    }
+    :where([data-part='switch']) input:checked {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    :where([data-part='switch']) input:checked::after {
+      background: HighlightText;
+    }
   }
   /* end part */
 
@@ -747,8 +780,8 @@
   }
   :where([data-part='radio']) input {
     accent-color: var(--ui-accent);
-    width: 18px;
-    height: 18px;
+    width: max(18px, calc(var(--ui-space) * 4.5));
+    height: max(18px, calc(var(--ui-space) * 4.5));
     margin: 0;
   }
   :where([data-part='radio'])[data-disabled] {
@@ -1321,10 +1354,17 @@
     color: inherit;
     text-decoration: none;
   }
-  :where([data-part='sidebar']) a:hover,
+  :where([data-part='sidebar']) a:hover {
+    background: var(--ui-muted-bg);
+  }
+  /* The current page: the accent's soft tint, and a bar at its start edge (not by colour alone). */
   :where([data-part='sidebar']) a[aria-current='page'] {
     background: var(--ui-sidebar-accent);
     color: var(--ui-sidebar-accent-fg);
+    box-shadow: inset 3px 0 0 var(--ui-accent);
+  }
+  :where([data-part='sidebar']) a[aria-current='page']:dir(rtl) {
+    box-shadow: inset -3px 0 0 var(--ui-accent);
   }
   :where([data-part='sidebar-trigger']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
@@ -1361,6 +1401,12 @@
       height: 100dvh;
       border-inline-end: 1px solid var(--ui-sidebar-border);
       box-shadow: var(--ui-shadow);
+    }
+  }
+  /* Forced colours drop the tint and the bar: the current page is underlined. */
+  @media (forced-colors: active) {
+    :where([data-part='sidebar']) a[aria-current='page'] {
+      text-decoration: underline;
     }
   }
   /* end part */
@@ -1645,6 +1691,18 @@
   :where([data-part='suggestion'])[aria-selected='true'] {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
+  }
+  /* Forced colours drop the tint and the bar: a pressed tool is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tool'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='tool'])[aria-pressed='true'] * {
+      color: inherit;
+    }
   }
   /* end part */
 

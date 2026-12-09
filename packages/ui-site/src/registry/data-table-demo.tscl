@@ -201,7 +201,20 @@
     cursor: pointer;
   }
   .people-teams button[aria-pressed='true'] {
-    background: var(--ui-muted-bg);
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent-soft-fg);
+    box-shadow: inset 0 -2px 0 var(--ui-accent); /* not by colour alone */
+  }
+  @media (forced-colors: active) {
+    .people-teams button[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    .people-teams button[aria-pressed='true'] * {
+      color: inherit;
+    }
   }
   .people-count {
     color: var(--ui-muted);
