@@ -107,7 +107,7 @@ test('a modifier that isn\'t one, a key on an event without keys, and modifiers 
   const at = (s: string) => { try { compile(s, { file: 'x.tscl', target: 'client' }); return '' } catch (e) { return (e as ClarusError).message } }
   const island = (t: string) => `<script>\n  let n = state(0)\n</script>\n${t}\n`
   expect(at(island('<form (submit.prevnt)="n++"></form>'))).toMatch(/^x\.tscl:4:7 .*unknown modifier \.prevnt.*prevent, stop, self, once/)
-  expect(at(island('<button (click.enter)="n++"></button>'))).toMatch(/^x\.tscl:4:9 .*\.enter is a key: for \(keydown\) and \(keyup\)/)
+  expect(at(island('<button (click.enter)="n++"></button>'))).toMatch(/^x\.tscl:4:9 .*\.enter is a key: for \(keydown\), \(keyup\) and \(keypress\)/)
   expect(at("@import c from './c.tscl'\n" + island('<c (rate.prevent)="n++" />'))).toMatch(/^x\.tscl:5:4 .*modifiers are for elements' DOM events/)
 })
 

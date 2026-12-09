@@ -96,7 +96,7 @@ Then test what a visitor does. Here `counter` is an island on this site's home p
 
 - **Wait for the island to attach** before you interact: `data-cl-ready` appears on its `<cl-island>` once its JavaScript has run.
 - **Test the built site**, not the dev server: it's what you ship, and it's what `vite preview` serves.
-- **axe wants `<html lang>`**: a page that isn't a whole document gets one without `lang`. Wrap your pages in a [layout](/guide/layouts) that renders `<html lang="en">`, as the example app's `src/pages/+layout.tscl` does.
+- **`<html lang>` for axe**: a page that isn't a whole document is put in one with `<html lang="en">`. A page in another language renders its own document, or uses a [layout](/guide/layouts) that does.
 
 ## In CI
 

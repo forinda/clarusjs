@@ -1,0 +1,19 @@
+<script lang="ts">
+  type Item = { name: string; done?: boolean }
+  const { user, items } = defProps<{ user?: { name: string }; items: Item[] }>()
+  let text = state('')
+  let picked = state<Item | null>(null)
+  async function save(item: Item): Promise<void> { picked = item }
+  const focus = (e: FocusEvent) => e.relatedTarget
+</script>
+<div>
+  <p>{{ user!.name }} {{ text satisfies string }}</p>
+  <input [value]="text" (input)="text = ($event.target as HTMLInputElement).value" (focus)="(e: FocusEvent) => focus(e)" />
+  @if (picked) { <b>{{ picked!.name }}</b> }
+  @for (item of items as Item[]; track item.name) {
+    @if (item.done!) {
+      <button (click)="await save(item as Item)">{{ (item.done as boolean) ? 'done' : item.name }}</button>
+    }
+  }
+  <i>{{ text as number }}</i>
+</div>

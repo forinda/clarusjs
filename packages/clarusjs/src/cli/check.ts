@@ -332,6 +332,9 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       paths,
     },
     // env.d.ts: the env option's types (#602), when the app sets it. A missing file here is simply not matched.
+    // TypeScript 7.1's content mappers (an app's tsconfig may name clarusjs's): this check reads its own generated
+    // files, and without --runExternalCode a mapper is TS18068.
+    contentMappers: [],
     include: ['../src', './virtual', './views.d.ts', './routes.d.ts', './render.d.ts', './env.d.ts'],
   }
   const configPath = resolve(root, '.clarusjs/tsconfig.check.json')
@@ -362,9 +365,15 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     rmSync(temp, { force: true })
   }
 
+  const configFile = posix(relative(root, configPath))
+  let seen = 0 // tsc's error lines, reported or not (a package's own are left out)
   for (const line of `${run.stdout}\n${run.stderr}`.split('\n')) {
+    // An error without a file (a missing types entry, an option TypeScript refuses): the check's config, at 1:1
+    const global = /^error (TS\d+): (.*)$/.exec(line.trim())
+    if (global) { seen++; diagnostics.push({ file: configFile, line: 1, column: 1, severity: 'error', code: global[1]!, message: global[2]! }); continue }
     const m = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line.trim())
     if (!m) continue
+    seen++
     const path = resolve(root, m[1]!)
     const g = generated.get(path)
     // Errors inside a package (its components or its .ts files) are the package's, not the app's.
@@ -384,6 +393,8 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     diagnostics.push({ file: g.file, ...at, severity: 'error', code: m[4]!, message })
   }
 
+  // tsc failed and said nothing this reads (it crashed, or its output changed): never "No errors."
+  if (run.status !== 0 && !seen) diagnostics.push({ file: configFile, line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript exited with ${run.status ?? run.signal ?? run.error?.message}: ${`${run.stderr}\n${run.stdout}`.trim().split('\n')[0] || 'no output'}` })
   const errorLines = new Set(diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line}`))
   diagnostics.push(...compilerOnly.filter((d) => !errorLines.has(`${d.file}:${d.line}`)))
   diagnostics.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column)

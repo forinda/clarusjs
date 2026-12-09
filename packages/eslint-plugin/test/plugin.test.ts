@@ -134,3 +134,8 @@ test('review (#670): a name inside a type assertion in a factory default (size a
   const src = "<script lang=\"ts\">\n  import { size, gap, pad } from './s.ts'\n  const props = defProps<{ w?: number; g?: number; p?: number }>(() => ({ w: size as number, g: gap!, p: pad satisfies number }))\n</script>\n<p>{{ props.w }}{{ props.g }}{{ props.p }}</p>\n"
   expect(run(src, { 'no-unused-vars': 'error' }).map((m) => m.message)).toEqual([])
 })
+
+test('#1048: names read through x!, as and satisfies in the template are used; the template rules run on it', () => {
+  const code = "<script>\n  let t = state('')\n  let u = state(null)\n</script>\n<p (click)=\"t = ($event.target as HTMLElement).id\">{{ u!.name }} {{ t satisfies string }}</p>\n"
+  expect(run(code, { 'no-unused-vars': 'error' })).toEqual([])
+})
