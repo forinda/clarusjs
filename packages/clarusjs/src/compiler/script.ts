@@ -319,6 +319,44 @@ export function importedAs(text: string, from: string): { name: string; start: n
     .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
 }
 
+const RUNTIME_USE = { state: 'state', derived: 'derived values', shared: 'shared state' } as const
+
+/** The script's own top-level bindings of state, derived or shared, other than the runtime's (imported unaliased). */
+export function runtimeBindings(code: string, imports: readonly { text: string; start: number }[]): ReturnType<typeof scriptDeclarations> {
+  const own = new Set(imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime').map((x) => imp.start + x.start)))
+  return scriptDeclarations(code).filter((d) => Object.hasOwn(RUNTIME_USE, d.name) && !(d.kind === 'import' && own.has(d.start)))
+}
+
+/**
+ * #1131: the script's own top-level `state`, `derived` or `shared` (an import from elsewhere or under an alias, a
+ * function, a class, a variable), where the compiler needs the runtime's: the script calls the name (its calls are
+ * compiled as signals, whoever's function it is) or, for `state`, the island has inputs (the client module imports
+ * it). Two bindings of one name: a SyntaxError in the browser. `code` is the whole script, `imports` its import
+ * statements (splitImports); the runtime's own name, imported unaliased from clarusjs/runtime, is allowed (#1129).
+ */
+export function runtimeShadow(code: string, imports: readonly { text: string; start: number }[], inputs: boolean): { start: number; message: string } | undefined {
+  const bound = runtimeBindings(code, imports)
+  if (!bound.length) return undefined
+  const called = new Set<string>()
+  print(parseScript(code), code, (node) => {
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier') called.add(node.callee.name)
+    return undefined
+  })
+  const d = bound.find((x) => called.has(x.name) || (x.name === 'state' && inputs))
+  if (!d) return undefined
+  const name = d.name as keyof typeof RUNTIME_USE
+  const other = `other${name[0]!.toUpperCase()}${name.slice(1)}`
+  // An import's own specifier, renamed: `{ state as otherState }`, `{ batch as otherState }`, `* as otherState`.
+  const imp = d.kind === 'import' ? imports.find((x) => d.start >= x.start && d.start < x.start + x.text.length) : undefined
+  const spec = imp && ((parseScript(imp.text).body as N[])[0]?.specifiers as N[]).find((x) => x.local.start === d.start - imp.start)
+  const renamed = !spec ? '' : spec.type === 'ImportSpecifier' ? `{ ${spec.imported.name ?? spec.imported.value} as ${other} }` : spec.type === 'ImportNamespaceSpecifier' ? `* as ${other}` : other
+  return {
+    start: d.start,
+    message: `\`${name}\` is the runtime's name in a component script, which the compiler uses for ${RUNTIME_USE[name]}: ` +
+      (spec ? `import it under another name, as ${renamed}` : `rename this ${d.kind} (${other})`),
+  }
+}
+
 export function scriptNames(code: string): Set<string> {
   const names = new Set<string>()
   for (const stmt of parseScript(code).body as N[]) {
