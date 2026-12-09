@@ -309,3 +309,23 @@ test('#1048: hovers inside x!, x as T and x satisfies T: the value, the type, an
   expect(h('Item)">')).toBe('interface Item')
   expect(hover(files, '/app/t.tscl', '').errors).toEqual([])
 })
+
+test('state, derived, shared and effect in a script show their docs on hover, not only their types', () => {
+  const files = {
+    '/app/todos.ts': "import { state } from 'clarusjs/runtime'\nexport const todos = state<string[]>([])\n",
+    '/app/c.tscl': `<script>
+  import { todos } from './todos.ts'
+  let count = state(0)
+  const double = derived(() => count * 2)
+  let items = shared(todos)
+  effect(() => { document.title = String(count) })
+</script>
+<p>{{ double }} {{ items.length }}</p>
+`,
+  }
+  for (const [name, words] of [['state(', 'reactive value'], ['derived(', 'computed from'], ['shared(', 'store'], ['effect(', 'again when']] as const) {
+    const h = hover(files, '/app/c.tscl', name)
+    expect(h.mapped, name).toBe(true)
+    expect(h.docs, name).toContain(words)
+  }
+})
