@@ -52,6 +52,7 @@ export function highlightBlocks(source: string, warn: (message: string) => void 
  * @example
  * ```ts
  * // vite.config.ts
+ * import { defineConfig } from 'vite'
  * import clarusjs from 'clarusjs/vite'
  * import markdown, { highlightTemplates } from '@clarusjs/content'
  *

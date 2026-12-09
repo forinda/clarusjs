@@ -1,8 +1,9 @@
 // #1110 stage 1: the ```ts and ```js code in the @example JSDoc of the published packages type-checks against their
 // public entry points. Each example becomes a module: its imports stay at the top, the rest goes in a function body,
 // and the public names it mentions without importing them are imported from the package's entry points (the entry
-// that declares the documented export first). Examples are snippets, so names they leave undeclared (`count`, `toast`)
-// and their relative imports (`./stores/cart.ts`) are not errors: a wrong signature, option or export name is.
+// that declares the documented export first). Examples are snippets: their relative imports (`./stores/cart.ts`) are
+// not errors, nor the names PLACEHOLDERS leaves to the reader (`count`, `toast`). Any other undeclared name is, such as
+// a misspelt export, and so is a wrong signature or option.
 // Not run yet (stage 2).
 import { readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
@@ -14,8 +15,23 @@ const slash = (p: string) => p.replace(/\\/g, '/')
 /** Published packages with TypeScript sources and @example docs. */
 const packages = ['clarusjs', 'content', 'ui-primitives']
 
-/** Diagnostics a snippet may have: a name it leaves to the reader (also as `{ name }`), a relative import of the reader's own file. */
-const SNIPPET = new Set([2304, 2552, 2582, 2593, 18004])
+/** The names each file's examples leave to the reader (the reader's own data and helpers), not imported or declared. */
+const PLACEHOLDERS: Record<string, string[]> = {
+  'clarusjs/src/compiler/errors.ts': ['file', 'report', 'source'],
+  'clarusjs/src/compiler/index.ts': ['source'],
+  'clarusjs/src/compiler/lint.ts': ['source'],
+  'clarusjs/src/compiler/parse.ts': ['source'],
+  'clarusjs/src/fetch/index.ts': ['body', 'id', 'Item', 'page', 'title', 'toast', 'User'],
+  'clarusjs/src/runtime/env.ts': ['tick'],
+  'clarusjs/src/runtime/navigation.ts': ['analytics', 'dirty', 'input', 'post', 'report'],
+  'clarusjs/src/runtime/signals.ts': ['count', 'delay', 'first', 'last', 'log', 'page', 'query', 'tick', 'width'],
+  'clarusjs/src/server/handler.ts': ['listItemsFor', 'save', 'Sentry', 'sessions', 'userFrom'],
+  'clarusjs/src/server/views.ts': ['getWidgets'],
+}
+/** "Cannot find name 'x'" (2304, 2552 with a suggestion, 18004 as `{ x }`) for one of the file's PLACEHOLDERS. */
+const placeholder = (d: ts.Diagnostic, where: string) => [2304, 2552, 18004].includes(d.code)
+  && (PLACEHOLDERS[where.split(':')[0]!] ?? []).includes(/'([^']+)'/.exec(ts.flattenDiagnosticMessageText(d.messageText, '\n'))?.[1] ?? '')
+/** A relative import of the reader's own file. */
 const relativeImport = (d: ts.Diagnostic) => (d.code === 2307 || d.code === 2792) && /'\.\.?\//.test(ts.flattenDiagnosticMessageText(d.messageText, '\n'))
 
 type Example = { where: string; dir: string; lang: 'ts' | 'js'; code: string }
@@ -78,7 +94,7 @@ function publicNames(dirs: string[]) {
   return { names: out, program }
 }
 
-/** Each example as a module: "where: message" for every diagnostic that isn't a snippet's. */
+/** Each example as a module: "where: message" for every diagnostic but a placeholder or a relative import. */
 function check(list: Example[]): string[] {
   const { names, program: entries } = publicNames([...new Set(list.map((e) => e.dir))])
   const files = new Map<string, { text: string; where: string; source: string }>()
@@ -114,7 +130,7 @@ function check(list: Example[]): string[] {
   for (const [file, ex] of files) {
     for (const d of ts.getPreEmitDiagnostics(program, program.getSourceFile(file))) {
       if (d.file && slash(d.file.fileName) !== file) continue
-      if (SNIPPET.has(d.code) || relativeImport(d)) continue
+      if (placeholder(d, ex.where) || relativeImport(d)) continue
       const line = d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line : 0
       out.push(`${ex.where}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')} (example line: ${d.file?.text.split('\n')[line]?.trim()})`)
     }
@@ -124,11 +140,16 @@ function check(list: Example[]): string[] {
 
 test('an example that misuses the API is reported', () => {
   const dir = slash(resolve(packagesDir, 'clarusjs'))
-  const broken = [{ where: 'clarusjs/src/runtime/signals.ts:1', dir, lang: 'ts' as const, code: 'const n = state(1)\nn.set("one")\nn.push(2)' }]
+  const content = slash(resolve(packagesDir, 'content'))
+  const broken = [
+    { where: 'clarusjs/src/runtime/signals.ts:1', dir, lang: 'ts' as const, code: 'const n = state(1)\nn.set("one")\nn.push(2)' },
+    { where: 'content/src/index.ts:159', dir: content, lang: 'ts' as const, code: "slugfy('Getting started!')" }, // for slugify
+  ]
   const problems = check(broken)
   expect(problems.join('\n')).toMatch(/TS2345 .*"one"/) // a string for a number
   expect(problems.join('\n')).toMatch(/TS2339 .*'push'/) // no such method
-  expect(problems).toHaveLength(2)
+  expect(problems.join('\n')).toMatch(/content\/src\/index\.ts:159: TS2304 .*'slugfy'/) // a misspelt export
+  expect(problems).toHaveLength(3)
 }, 60_000)
 
 test('the @example code in the published packages type-checks against their public API', () => {

@@ -62,3 +62,49 @@ export type StandardSchema<T = unknown> = {
         validate(value: unknown): StandardResult<T> | Promise<StandardResult<T>>;
     };
 };
+
+// PathOf (not exported here, reached from the exports above)
+type PathOf<T, D extends number> = [
+    D
+] extends [
+    never
+] ? never : T extends readonly (infer U)[] ? `${number}` | `${number}.${PathOf<U, Prev[D]>}` : T extends object ? {
+    [K in keyof T & string]: K | `${K}.${PathOf<T[K], Prev[D]>}`;
+}[keyof T & string] : never;
+
+// Prev (not exported here, reached from the exports above)
+type Prev = [
+    never,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+];
+
+// Signal (not exported here, reached from the exports above)
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}
+
+// StandardIssue (not exported here, reached from the exports above)
+export type StandardIssue = {
+    readonly message: string;
+    readonly path?: ReadonlyArray<PropertyKey | {
+        readonly key: PropertyKey;
+    }>;
+};
+
+// StandardResult (not exported here, reached from the exports above)
+export type StandardResult<T> = {
+    readonly value: T;
+    readonly issues?: undefined;
+} | {
+    readonly issues: ReadonlyArray<StandardIssue>;
+};
+
+// StepErrors (not exported here, reached from the exports above)
+export type StepErrors = Record<string, string> | void | undefined;

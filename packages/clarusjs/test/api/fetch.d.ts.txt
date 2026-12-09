@@ -125,3 +125,18 @@ export declare function setData<T>(key: unknown[], value: T | ((prev: T | undefi
 
 // text
 export declare const text: (url: string | URL, options?: RequestOptions) => Promise<string>;
+
+// Fetcher (not exported here, reached from the exports above)
+type Fetcher<T> = (ctx: {
+    signal: AbortSignal;
+}) => T | Promise<T> | undefined | null | false;
+
+// ReadResult (not exported here, reached from the exports above)
+type ReadResult = {
+    text: string;
+    blob: Blob;
+    arrayBuffer: ArrayBuffer;
+    formData: FormData;
+    response: Response;
+    stream: ReadableStream<Uint8Array> | null;
+};

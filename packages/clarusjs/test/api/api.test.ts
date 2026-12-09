@@ -38,20 +38,47 @@ function declarations() {
 const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed })
 const internal = (decl: ts.Node) => ts.getJSDocCommentsAndTags(decl).some((d) => /@internal\b/.test(d.getText()))
 
-/** An entry's exports, sorted: `name` then each declaration (signatures, no comments). */
+/**
+ * An entry's exports, sorted: `name` then each declaration (signatures, no comments). Then the types they reach that
+ * the entry doesn't export (`PathOf` behind `Path`), transitively, once each, so a change to one shows too.
+ */
 function surface(program: ts.Program, sf: ts.SourceFile): string {
   const checker = program.getTypeChecker()
+  const print = (d: ts.Declaration) => {
+    const node = ts.isVariableDeclaration(d) ? d.parent.parent : d // `declare const x: T`, not `x: T`
+    return printer.printNode(ts.EmitHint.Unspecified, node, d.getSourceFile())
+  }
+  const resolved = (s: ts.Symbol) => (s.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s)
+  const seen = new Set<ts.Symbol>()
+  const reached: ts.Declaration[] = []
   const out: string[] = []
   for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!).sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
-    const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym
+    const target = resolved(sym)
     const decls = target.declarations ?? []
     if (decls.some(internal)) continue
-    const printed = decls.map((d) => {
-      const node = ts.isVariableDeclaration(d) ? d.parent.parent : d // `declare const x: T`, not `x: T`
-      return printer.printNode(ts.EmitHint.Unspecified, node, d.getSourceFile())
-    })
-    out.push(`// ${sym.name}${target.name !== sym.name ? ` (declared as ${target.name})` : ''}\n${printed.join('\n')}`)
+    seen.add(target)
+    reached.push(...decls)
+    out.push(`// ${sym.name}${target.name !== sym.name ? ` (declared as ${target.name})` : ''}\n${decls.map(print).join('\n')}`)
   }
+  // The package's own named types, values (`typeof x`) and classes a printed declaration mentions; not lib or node types.
+  const own = (d: ts.Node) => !program.isSourceFileDefaultLibrary(d.getSourceFile()) && !program.isSourceFileFromExternalLibrary(d.getSourceFile())
+  const named = ts.SymbolFlags.Type & ~ts.SymbolFlags.TypeParameter | ts.SymbolFlags.Value
+  const local: { name: string; text: string }[] = []
+  const visit = (n: ts.Node): void => {
+    const id = ts.isTypeReferenceNode(n) ? n.typeName : ts.isExpressionWithTypeArguments(n) ? n.expression
+      : ts.isTypeQueryNode(n) ? n.exprName : ts.isImportTypeNode(n) ? n.qualifier : undefined
+    const at = id && checker.getSymbolAtLocation(id)
+    const s = at && resolved(at)
+    if (s && !seen.has(s) && s.flags & named && s.declarations?.length && s.declarations.every(own) && !s.declarations.some(internal)) {
+      seen.add(s)
+      local.push({ name: s.name, text: s.declarations.map(print).join('\n') })
+      s.declarations.forEach(visit)
+    }
+    ts.forEachChild(n, visit)
+  }
+  reached.forEach(visit)
+  local.sort((a, b) => a.name.localeCompare(b.name, 'en') || a.text.localeCompare(b.text, 'en'))
+  for (const l of local) out.push(`// ${l.name} (not exported here, reached from the exports above)\n${l.text}`)
   return out.join('\n\n') + '\n'
 }
 
@@ -67,3 +94,32 @@ test('the public .d.ts of each entry point matches test/api/ (UPDATE=1 to refres
   }
   expect(problems).toEqual([])
 }, 60_000)
+
+/** A program of in-memory .d.ts files, for the printer's own tests. */
+function memory(files: Record<string, string>) {
+  const options: ts.CompilerOptions = { noEmit: true, strict: true, types: [], lib: ['lib.es2023.d.ts'], moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext }
+  const host = ts.createCompilerHost(options)
+  const { fileExists, readFile } = host
+  host.fileExists = (f) => slash(f) in files || fileExists(f)
+  host.readFile = (f) => files[slash(f)] ?? readFile(f)
+  host.directoryExists = (d) => slash(d) === '/m' || ts.sys.directoryExists(d)
+  const program = ts.createProgram(['/m/index.d.ts'], options, host)
+  return surface(program, program.getSourceFile('/m/index.d.ts')!)
+}
+
+test('the snapshot includes the unexported types an export reaches, once each, and nothing else', () => {
+  const types = (pathOf: string) => [
+    'type Prev = [never, 0]', `type PathOf<T> = ${pathOf}`, 'type Unused = 1', 'export type Leaf = string',
+    'export type Path<T> = PathOf<T> | PathOf<T[]>', 'export type Deep = { p: Prev }', '',
+  ].join('\n')
+  const index = `export type { Leaf, Path } from './types'\nexport declare function f(x: import('./types').Deep): import('./types').Leaf\n`
+  const a = memory({ '/m/index.d.ts': index, '/m/types.d.ts': types('keyof T') })
+  const b = memory({ '/m/index.d.ts': index, '/m/types.d.ts': types('Exclude<keyof T, symbol>') })
+  expect(a).not.toBe(b) // a change to PathOf, which only Path reaches, shows
+  expect(a).toMatch(/type PathOf<T> = keyof T/)
+  expect(a.match(/type PathOf/g)).toHaveLength(1)
+  expect(a).toMatch(/type Deep = \{/) // through import('./types').Deep
+  expect(a).toMatch(/type Prev = /) // transitively, through Deep
+  expect(a).not.toMatch(/Unused/)
+  expect(a.match(/type Leaf/g)).toHaveLength(1) // exported: printed once, as an export
+})

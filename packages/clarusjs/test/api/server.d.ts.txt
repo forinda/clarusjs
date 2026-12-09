@@ -53,3 +53,6 @@ export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 30
 
 // RequestHandler
 export type RequestHandler = (context: LoadContext) => Response | Promise<Response>;
+
+// Params (not exported here, reached from the exports above)
+type Params = Record<string, string>;

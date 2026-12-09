@@ -90,3 +90,13 @@ export declare function withBase(path: string): string;
 
 // withoutBase
 export declare function withoutBase(url: string): string;
+
+// ParamsOf (not exported here, reached from the exports above)
+type ParamsOf<R> = R extends keyof Routes ? Routes[R] : Record<string, string>;
+
+// Signal (not exported here, reached from the exports above)
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}

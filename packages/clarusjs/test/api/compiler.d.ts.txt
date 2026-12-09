@@ -297,3 +297,104 @@ export type TemplateNode = {
 
 // withLibraries
 export declare function withLibraries(own: ComponentNames, libraries: ComponentNames): ComponentNames;
+
+// AwaitBranch (not exported here, reached from the exports above)
+export type AwaitBranch = {
+    name: string;
+    nameStart: number;
+    children: TemplateNode[];
+};
+
+// DataImport (not exported here, reached from the exports above)
+export type DataImport = {
+    clause: string;
+    from: string;
+    start: number;
+    clauseStart: number;
+};
+
+// ForAlias (not exported here, reached from the exports above)
+export type ForAlias = {
+    name: string;
+    of: string;
+    start: number;
+};
+
+// IconData (not exported here, reached from the exports above)
+export type IconData = {
+    body: string;
+    width: number;
+    height: number;
+    left: number;
+    top: number;
+};
+
+// IconLookup (not exported here, reached from the exports above)
+export type IconLookup = {
+    data: IconData;
+} | {
+    missing: 'set';
+    set: string;
+} | {
+    missing: 'icon';
+    set: string;
+    suggestions: string[];
+};
+
+// Script (not exported here, reached from the exports above)
+export type Script = {
+    code: string;
+    start: number;
+    ts?: string;
+    typeImports?: {
+        text: string;
+        start: number;
+    }[];
+    typeDecls?: {
+        text: string;
+        start: number;
+    }[];
+    factories?: [
+        number,
+        number
+    ][];
+    factoryCalls?: {
+        name: string;
+        start: number;
+    }[];
+    factoryRefs?: string[];
+    oldFactories?: {
+        name: string;
+        start: number;
+    }[];
+    stayingExports?: number[];
+};
+
+// Transition (not exported here, reached from the exports above)
+export type Transition = {
+    name: string | null;
+    nameStart: number;
+    options: string | null;
+    optionsStart: number;
+    start: number;
+};
+
+// TypeDecl (not exported here, reached from the exports above)
+export type TypeDecl = {
+    kind: 'type' | 'interface';
+    name: string;
+    params?: string;
+    type: string;
+    start: number;
+    nameStart: number;
+    typeStart: number;
+    doc?: string;
+};
+
+// TypeImport (not exported here, reached from the exports above)
+export type TypeImport = {
+    clause: string;
+    from: string;
+    start: number;
+    clauseStart: number;
+};
