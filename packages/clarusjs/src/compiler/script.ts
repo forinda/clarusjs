@@ -853,6 +853,25 @@ const MUTATORS: Record<string, (name: string) => string> = {
   clear: (n) => `${n} = new Map() or new Set()`,
 }
 
+/**
+ * Walks `node` (in `code`) with `names` as they are where each node stands: inside a scope that declares one again, it
+ * isn't one of them. `fn` sees each node and the names still meant there; returning '' skips the node.
+ */
+function walkNames(node: N, code: string, names: Set<string>, fn: (n: N, active: Set<string>, parent: N | null, key: string) => string | undefined): void {
+  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
+    if (!entered.has(n)) {
+      const shadowed = [...scopeNames(n)].filter((x) => active.has(x))
+      if (shadowed.length) {
+        entered.add(n)
+        print(n, code, visit(new Set([...active].filter((x) => !shadowed.includes(x))), entered), parent, key)
+        return ''
+      }
+    }
+    return fn(n, active, parent, key)
+  }
+  print(node, code, visit(names, new WeakSet()))
+}
+
 /** The name a member chain starts from (`form` in `form.b.c`, `items` in `items[0]`), if it is an identifier. */
 function rootOf(node: N): N | undefined {
   let n = node
@@ -875,15 +894,7 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
   const found: { name: string; start: number; message: string }[] = []
   const say = (name: string, start: number, what: string, instead: string) =>
     found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})` })
-  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
-    if (!entered.has(node)) {
-      const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
-      if (shadowed.length) {
-        entered.add(node)
-        print(node, code, visit(new Set([...active].filter((n) => !shadowed.includes(n))), entered), parent, key)
-        return ''
-      }
-    }
+  walkNames(parseScript(code), code, names, (node, active) => {
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
       const root = rootOf(node.callee.object)
@@ -902,29 +913,19 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
       }
     }
     return undefined
-  }
-  print(parseScript(code), code, visit(names, new WeakSet()))
+  })
   return found
 }
 
 /** Does `node` (in `code`) read any of `names` as they are where it stands, past names its own scopes declare? */
 function readsNames(node: N, code: string, names: Set<string>): boolean {
   let found = false
-  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
+  walkNames(node, code, names, (n, active, parent, key) => {
     if (found) return ''
-    if (!entered.has(n)) {
-      const shadowed = [...scopeNames(n)].filter((name) => active.has(name))
-      if (shadowed.length) {
-        entered.add(n)
-        print(n, code, visit(new Set([...active].filter((name) => !shadowed.includes(name))), entered), parent, key)
-        return ''
-      }
-    }
     if (n.type === 'Identifier' && active.has(n.name) && !isBinding(parent, key)) found = true
     if (n.type === 'Property' && n.shorthand && active.has(n.value?.name)) found = true
     return undefined
-  }
-  print(node, code, visit(names, new WeakSet()))
+  })
   return found
 }
 
@@ -935,16 +936,8 @@ function readsNames(node: N, code: string, names: Set<string>): boolean {
  */
 export function writesTo(code: string, names: Set<string>, expression = false): { name: string; start: number }[] {
   const found: { name: string; start: number }[] = []
-  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
+  walkNames(expression ? parseExpr(code) : parseScript(code), code, names, (node, active) => {
     if (expression && /Function/.test(node.type)) return ''
-    if (!entered.has(node)) {
-      const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
-      if (shadowed.length) {
-        entered.add(node)
-        print(node, code, visit(new Set([...active].filter((n) => !shadowed.includes(n))), entered), parent, key)
-        return ''
-      }
-    }
     const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : null
     if (target?.type === 'Identifier' && active.has(target.name)) found.push({ name: target.name, start: target.start })
     // ({ value } = …) and [value] = …: each name the pattern writes.
@@ -954,8 +947,7 @@ export function writesTo(code: string, names: Set<string>, expression = false): 
       for (const name of written) if (active.has(name)) found.push({ name, start: target.start })
     }
     return undefined
-  }
-  print(expression ? parseExpr(code) : parseScript(code), code, visit(names, new WeakSet()))
+  })
   return found
 }
 
@@ -967,21 +959,12 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
   let found = false
   let js = expr // check asks, types and all
   try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
-  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
+  walkNames(parseExpr(js), js, names, (node, active, parent, key) => {
     if (direct && /Function/.test(node.type)) return ''
-    if (!entered.has(node)) {
-      const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
-      if (shadowed.length) {
-        entered.add(node)
-        print(node, js, visit(new Set([...active].filter((n) => !shadowed.includes(n))), entered), parent, key)
-        return ''
-      }
-    }
     if (node.type === 'Identifier' && active.has(node.name) && !isBinding(parent, key)) found = true
     if (node.type === 'Property' && node.shorthand && active.has(node.value?.name)) found = true
     return undefined
-  }
-  print(parseExpr(js), js, visit(names, new WeakSet()))
+  })
   return found
 }
 
