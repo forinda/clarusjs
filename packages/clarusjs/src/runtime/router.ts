@@ -68,7 +68,7 @@ export async function swapIn(html: string, title: (title: string) => string = (t
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
-  newRoot()
+  newRoot(root)
   document.title = title(doc.title) // before islands attach: the loader announces it
   document.body.replaceWith(doc.body)
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {

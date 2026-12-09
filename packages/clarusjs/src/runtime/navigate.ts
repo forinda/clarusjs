@@ -41,8 +41,7 @@ let held = ''
 let ownScroll: string | undefined
 
 /** The router put in the next page's <html> attributes: keep scrolling instant, then put back that page's own. */
-export function newRoot(): void {
-  const { style } = document.documentElement
+export function newRoot({ style }: HTMLElement): void {
   if (ownScroll != null) (ownScroll = style.scrollBehavior), (style.scrollBehavior = 'auto')
 }
 
