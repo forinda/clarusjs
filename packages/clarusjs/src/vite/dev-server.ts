@@ -6,7 +6,7 @@ import { basePath } from '../server/head.ts'
 import { routeFromFile } from '../server/handler.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
-import { bodyLimit, bodyTooLarge, sendResponse, toRequest } from './node.ts'
+import { bodyLimit, refused, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
 import { redirectFor } from './redirects.ts'
 import { ENTRY } from './shared.ts'
@@ -49,7 +49,8 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           if (to !== undefined) return void res.writeHead(301, { location: to }).end()
         }
         const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response> } }>(ENTRY)
-        if (bodyTooLarge(req, limit)) return void res.writeHead(413).end()
+        const no = refused(req, limit)
+        if (no) return void res.writeHead(no).end()
         let response = await app.default.fetch(toRequest(req, undefined, limit, res))
         const html = response.headers.get('content-type')?.startsWith('text/html')
         // The 404 page (HTML) is the answer; a plain 404 falls through to Vite.

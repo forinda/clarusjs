@@ -2038,6 +2038,11 @@ test('#95: the demo endpoints answer reads and same-site writes, and refuse a cr
   expect((await request.put('/api/demo-records', { headers: { origin: base } })).status()).toBe(405)
 })
 
+test('#896: handle() changes the answer through resolve(): server answers say they vary by cookie', async ({ request }) => {
+  const stats = await request.get('/api/demo-stats?keys=visits')
+  expect(stats.headers()['vary']).toContain('Cookie')
+})
+
 test('#96: the auth guide signs in through an endpoint; the HttpOnly cookie keeps you signed in; sign out', async ({ page, context }) => {
   await page.goto('/guide/auth')
   const demo = page.locator('.sign-in-demo')
@@ -3998,6 +4003,24 @@ test('#905: with scroll-behavior: smooth on <html>, navigations (Back included) 
   expect(await between(600, 1900)).toEqual([])
   // The author's smooth scrolling is back for everything else.
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('smooth')
+})
+
+test('#904: offline, a link stays on the page (no browser error page); back online, it works', async ({ page, context }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => { (window as { __same?: boolean }).__same = true })
+  const failed = page.evaluate(() => new Promise<string>((done) => (globalThis as unknown as { navigation: EventTarget }).navigation.addEventListener('navigateerror', (e) => done(String((e as ErrorEvent).message)), { once: true })))
+  await context.setOffline(true)
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  expect(await failed).not.toBe('') // reported (onNavigateError)
+  await page.waitForTimeout(300) // a fallback load would have started by now
+  await expect(page).toHaveURL(/\/guide\/styles$/)
+  await expect(page.locator('h1')).toContainText('Styles')
+  expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // the same document
+  await context.setOffline(false)
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Components')
+  expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // swapped in, not loaded
 })
 
 test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {

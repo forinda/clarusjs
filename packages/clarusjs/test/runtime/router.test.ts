@@ -16,9 +16,9 @@ afterEach(() => { document.head.innerHTML = ''; document.head.append(shell); doc
 test('matchRoute: same grammar as the server; trailing slash and %-escapes handled', () => {
   expect(matchRoute(table, '/app')).toEqual({ r: '/render/app.js', params: {} })
   expect(matchRoute(table, '/app/a%20b/')).toEqual({ r: '/render/app-id.js', params: { id: 'a b' } })
-  expect(matchRoute(table, '/app/1/2')).toBeNull()
-  expect(matchRoute(table, '/other')).toBeNull()
-  expect(matchRoute(table, '/app/%E0%A4%A')).toBeNull()
+  expect(matchRoute(table, '/app/1/2')).toBeUndefined()
+  expect(matchRoute(table, '/other')).toBeUndefined()
+  expect(matchRoute(table, '/app/%E0%A4%A')).toBeUndefined()
 })
 
 test('show() loads the render module and the data, swaps the document, and attaches islands', async () => {
