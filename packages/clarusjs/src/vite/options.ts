@@ -2,7 +2,7 @@
 import type { LintConfig, LintRuleDef } from '../compiler/lint.ts'
 import type { LibraryOption } from './libraries.ts'
 import type { EnvOption } from './env.ts'
-import type { HeadTag, SiteOptions } from '../server/head.ts'
+import type { HeadOptions, SiteOptions } from '../server/head.ts'
 import type { ModeTable } from '../server/modes.ts'
 import type { HeaderRules } from './headers.ts'
 import type { CspOption } from './csp.ts'
@@ -20,7 +20,14 @@ export type ClarusOptions = {
    * include: ['/*'], exclude: ['/embed/*'] }` (patterns as in `routes`; include defaults to every route). A page with
    * `@layout none` gets none.
    */
-  layouts?: { layout: string; include?: string[]; exclude?: string[] }[]
+  layouts?: {
+    /** The layout component, from the app root: `'/src/layouts/site.tscl'`. */
+    layout: string
+    /** Route patterns it wraps (as in `routes`: `'/docs/*'`). Default: every route. */
+    include?: string[]
+    /** Route patterns it leaves out, even when `include` matches them: `['/embed/*']`. */
+    exclude?: string[]
+  }[]
   /**
    * Automatic component imports (#458): a kebab-case file under these folders is used by its name, without @import
    * (`src/components/forms/text-field.tscl` → `<forms-text-field>`, or `<text-field>` when no other has that name).
@@ -28,7 +35,14 @@ export type ClarusOptions = {
    * components are used the same way (`libraries: ['@clarusjs/ui-primitives']` → `<ui-dialog>`), each described by its
    * package.json; your own components win over theirs.
    */
-  components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }
+  components?: {
+    /** Folders, from the app root, whose components are used by name without `@import`. Default: `['src/components', 'src/layouts']`. */
+    dirs?: string[]
+    /** `false`: no automatic imports; every component is imported with `@import`. Default: `true`. */
+    auto?: boolean
+    /** Installed component libraries used the same way: `['@clarusjs/ui-primitives']`, or `{ from, prefix }` for another tag prefix. */
+    libraries?: LibraryOption[]
+  }
   /**
    * Where server routes deploy. 'netlify': a Netlify Function (Frameworks API) next to the static files. 'vercel': the
    * Build Output API in .vercel/output (static files, one Node function, routes), with the server bundled.
@@ -46,7 +60,18 @@ export type ClarusOptions = {
    * `ignore`: path prefixes another build serves, left unchecked (archived docs: `['/v1/']`), written without the base.
    * Other plugins add theirs with `api.clarusLinksIgnore()` (the docs theme's archived versions).
    */
-  links?: { pages?: LinkLevel; anchors?: LinkLevel; outside?: LinkLevel; strict?: boolean; ignore?: string[] }
+  links?: {
+    /** Links to a page or file that doesn't exist. Default: `'error'`. */
+    pages?: LinkLevel
+    /** Links to a `#id` the target page doesn't have. Default: `'warn'`. */
+    anchors?: LinkLevel
+    /** Root-relative links outside the site's `base` (fine when another site shares the origin). Default: `'warn'`. */
+    outside?: LinkLevel
+    /** Warnings fail the build too. Default: `false`. */
+    strict?: boolean
+    /** Path prefixes another build serves, left unchecked, written without the base: `['/v1/']`. */
+    ignore?: string[]
+  }
   /**
    * Template lint levels for `clarusjs check`: `{ 'img-alt': 'off', 'accessible-name': 'error' }`. Rules warn by default.
    * @see https://clarusjs.com/guide/lint
@@ -91,7 +116,7 @@ export type ClarusOptions = {
    * Every page's <head>: `titleTemplate` ('%s · Site') wraps the document title, `tags` are added unless the page has
    * its own with the same key. Anything else: export `transformHead(head, page)` from src/head.ts.
    */
-  head?: { titleTemplate?: string; tags?: HeadTag[]; jsonLd?: object | object[] }
+  head?: Pick<HeadOptions, 'titleTemplate' | 'tags' | 'jsonLd'>
   /**
    * The site's public address. Every page gets a canonical URL and social cards (Open Graph, Twitter) from its title,
    * description and an image (the page's og:image, or `image`); absolute links to the site are link-checked.
@@ -105,10 +130,17 @@ export type ClarusOptions = {
    * listed with Google's image extension; `images: false` leaves them out. `include`: paths the build can't list (server
    * and client routes), or a function returning them (async, to read them from a database at build time).
    */
-  sitemap?: boolean | { exclude?: string[]; images?: boolean; include?: string[] | (() => string[] | Promise<string[]>) }
+  sitemap?: boolean | {
+    /** Paths left out: `'/legal'`, `'/tags/*'` (one segment), `'/drafts/**'` (any depth). */
+    exclude?: string[]
+    /** `false`: the pages' images aren't listed. Default: `true`. */
+    images?: boolean
+    /** Paths the build can't list (server and client routes), or a function returning them, async to read a database at build time. */
+    include?: string[] | (() => string[] | Promise<string[]>)
+  }
   /** With site.url, vite build writes robots.txt (allow all, and the sitemap), unless public/robots.txt exists. */
   robots?: boolean
-  /** Collapse whitespace in template text at build (default true). */
+  /** Collapse whitespace in template text at build. Default: `true`. */
   collapseWhitespace?: boolean
   /** At build, write .br and .gz next to dist/client's text files, for servers that serve them as is. Default false. */
   compress?: boolean

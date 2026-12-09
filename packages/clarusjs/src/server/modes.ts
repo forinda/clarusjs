@@ -2,6 +2,11 @@
 // 'client' in the browser (the server sends a shell; the router renders the page from its data).
 
 export type Mode = 'static' | 'server' | 'client'
+/**
+ * When each route renders, by route pattern: `{ '/account/*': 'server', '/app/*': 'client' }`. `'static'`: prerendered
+ * at build (the default). `'server'`: rendered for each request. `'client'`: rendered in the browser from its data.
+ * @see https://clarusjs.com/guide/rendering-modes
+ */
 export type ModeTable = Record<string, string>
 
 const MODES = ['static', 'server', 'client']
