@@ -31,6 +31,9 @@ Compiles a `.tscl` component. For the server target, the result is a module whos
   - **`renderImports`**: import child components' render functions with `?render`, for a render module that runs in the browser.
   - **`scope`**: the id that scopes the component's `<style scoped>` (default: derived from `file`).
   - **`collapseWhitespace`**: each run of whitespace in template text becomes one character (a newline if it had one), except in `<pre>`, `<textarea>`, `<script>` and `<style>`. The Vite plugin turns it on for `vite build`.
+  - **`base`**: the site's base path (`'/docs/'`). Root-relative URLs in attributes (`href`, `src`, `srcset`, `action`…) get it: static ones when compiled, dynamic ones when rendered. `'/'` or none changes nothing. The Vite plugin passes Vite's `base`. See [Deploying under a path](/guide/deploy-under-a-path).
+  - **`components`**: tag name → component path, for [automatic imports](/guide/components#automatic-imports): a tag the template uses that's listed here and not imported by the file is imported. Build it with `componentIndex(files, dirs).names` (both exported here): `files` are root-relative `.tscl` paths, `dirs` the folders to name them from (`COMPONENT_DIRS` by default). Without it, only `@import`ed components are components.
+  - **`layouts`**: the page's [layouts](/guide/layouts), outermost first, as import specifiers (`'/src/pages/+layout.tscl'`). The template is wrapped in them, each getting the route's `path` and `params`; a page with `@layout none` isn't. The Vite plugin passes its folder and config layouts.
   - **`icon`**: `(name) => IconLookup`, finds the icons of [`<icon name="set:name" />`](/guide/icons). Pass `(name) => resolveIcon(name, file)` from `clarusjs/icons`; without it, `<icon>` is an error. The Vite plugin, `clarusjs check` and the editor pass it.
 
 ### Returns
