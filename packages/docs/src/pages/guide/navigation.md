@@ -70,6 +70,7 @@ setSearch({ page: 3 }, { replace: false }) // a page is worth a Back step
 - **A key keeps its place** when you change its value; the path and the `#hash` stay.
 - **The scroll position stays** too (see [Scroll](#scroll)).
 - **It moves the page like a link**: with [fragments](/guide/fragment-navigation) the page is fetched again, so run it on submit or change, not on every keystroke.
+- **Without the [client router](/guide/client-routes) or `fragments: true`, it loads a new document**, as `navigate()` does: nothing in the page survives, including a keyed [`resource()` cache](/guide/fetching#caching). Turn on fragments to keep the page.
 
 Try it: search, filter, then reload or copy the address.
 

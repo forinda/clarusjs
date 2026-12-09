@@ -746,6 +746,48 @@ test('#916: an in-page jump puts its heading below the sticky header, not under 
   expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
 })
 
+test('#916: inline code wraps at 320px instead of widening the page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/guide/routing')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  // Only what would overflow breaks: at 375px the file names in the routes table stay whole (the table scrolls).
+  await page.setViewportSize({ width: 375, height: 800 })
+  const lines = await page.locator('.content table code').evaluateAll((codes) => codes.map((c) => c.getClientRects().length))
+  expect(lines.length).toBeGreaterThan(0)
+  expect(lines.every((n) => n === 1)).toBe(true)
+})
+
+test('#916: a <summary> gets the focus ring, like links and buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/routing')
+  const summary = page.locator('.toc-inline > summary')
+  await summary.focus()
+  const ring = await summary.evaluate((el) => ({ visible: el.matches(':focus-visible'), style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth }))
+  expect(ring).toEqual({ visible: true, style: 'solid', width: '2px' })
+})
+
+test("#916: the inline contents' links are 24px targets, the first one too (it sits right under the summary)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/routing')
+  await page.locator('.toc-inline > summary').click()
+  const heights = await page.locator('.toc-inline a').evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height))
+  expect(heights.length).toBeGreaterThan(1)
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(24)
+})
+
+test('#916: copy buttons are named by their block, and "Copied" is announced politely', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/guide/getting-started')
+  const block = page.locator('.code-block').filter({ has: page.locator('.code-title', { hasText: 'vite.config.ts' }) })
+  const button = block.getByRole('button', { name: 'Copy code: vite.config.ts' })
+  await expect(button).toBeVisible()
+  // An untitled block is named by its language.
+  await expect(page.locator('.code-block.language-sh').first().locator('button.copy')).toHaveAccessibleName('Copy code: sh')
+  await button.click()
+  await expect(block.getByRole('status')).toHaveText('Copied')
+  await expect(button).toHaveAccessibleName('Copy code: vite.config.ts') // the name stays; the region speaks
+})
+
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
