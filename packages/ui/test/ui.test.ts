@@ -344,9 +344,13 @@ test('R10: control heights never go below 24px (WCAG 2.5.8), whatever the densit
 
 test('R10: tabs sit on the control scale; switch, checkbox and radio geometry follow --ui-space, not px literals', () => {
   expect(blockOf(":where([data-part='tab'])")).toContain('min-height: var(--ui-control-md);')
-  // 36x20 at 4px, as before.
-  expect(blockOf(":where([data-part='switch']) input")).toMatch(/width: calc\(var\(--ui-space\) \* 9\);\s*height: var\(--ui-space-5\);/)
+  // 36x20 at 4px, as before, and never smaller: at Compact density (3px) the step would give 27x15 and 13.5px boxes.
+  expect(blockOf(":where([data-part='switch']) input")).toMatch(/width: max\(36px, calc\(var\(--ui-space\) \* 9\)\);\s*height: max\(20px, var\(--ui-space-5\)\);/)
+  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='radio']) input"]) {
+    expect(blockOf(sel), sel).toMatch(/width: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);\s*height: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);/)
+  }
+  // Every length follows --ui-space, with a px floor at most.
   for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='switch']) input", ":where([data-part='switch']) input::after", ":where([data-part='switch']) input:checked::after", ":where([data-part='radio']) input"]) {
-    expect(blockOf(sel), sel).not.toMatch(/(width|height|top|inset-inline-start):[^;]*\d+px/)
+    for (const [, v] of blockOf(sel).matchAll(/(?:width|height|top|inset-inline-start):([^;]*);/g)) expect(v!.replace(/max\(\d+px, /g, ''), `${sel}: ${v}`).not.toMatch(/\d+px/)
   }
 })
