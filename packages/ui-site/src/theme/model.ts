@@ -53,7 +53,16 @@ export const SCALE: [name: string, value: string][] = [
  * a region that sets its own accent or theme recomputes them; any of them can still be overridden.
  */
 export const DERIVED: [name: string, value: string][] = [
-  ['subtle', 'color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg))'], // a neutral fill: secondary, muted surfaces, hovers
+  // Each status role's soft container, mixed in oklab so it keeps the role's hue on a tinted background.
+  ['danger-soft', 'color-mix(in oklab, var(--ui-danger) 12%, var(--ui-bg))'],
+  ['danger-soft-fg', 'var(--ui-danger)'],
+  ['warning-soft', 'color-mix(in oklab, var(--ui-warning) 12%, var(--ui-bg))'],
+  ['warning-soft-fg', 'var(--ui-warning)'],
+  ['success-soft', 'color-mix(in oklab, var(--ui-success) 12%, var(--ui-bg))'],
+  ['success-soft-fg', 'var(--ui-success)'],
+  ['info-soft', 'color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg))'],
+  ['info-soft-fg', 'var(--ui-info)'],
+  ['subtle', 'color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))'], // a neutral fill: secondary, muted surfaces, hovers
   ['card', 'var(--ui-bg)'],
   ['card-fg', 'var(--ui-fg)'],
   ['popover', 'var(--ui-bg)'],
@@ -63,7 +72,7 @@ export const DERIVED: [name: string, value: string][] = [
   ['sidebar-border', 'var(--ui-border)'],
   ['ring', 'var(--ui-accent)'],
   ['accent-hover', 'color-mix(in oklch, var(--ui-accent), black 10%)'],
-  ['accent-soft', 'color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg))'],
+  ['accent-soft', 'color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))'],
   ['accent-soft-fg', 'var(--ui-fg)'],
   ['secondary', 'var(--ui-subtle)'],
   ['secondary-fg', 'var(--ui-fg)'],
@@ -75,7 +84,7 @@ export const DERIVED: [name: string, value: string][] = [
 /** Text/background pairs the builder checks for contrast (WCAG AA, 4.5:1). */
 export const PAIRS: [fg: string, bg: string][] = [
   ['fg', 'bg'], ['muted', 'bg'], ['accent-fg', 'accent'], ['danger-fg', 'danger'], ['success-fg', 'success'],
-  ['warning-fg', 'warning'],
+  ['warning-fg', 'warning'], ['info-fg', 'info'],
 ]
 
 /** Non-text pairs the builder checks at 3:1 (WCAG 1.4.11): control boundaries and the focus ring against the background. */
@@ -142,7 +151,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const SURFACES = ['bg', 'card', 'popover', 'sidebar', 'accent-soft', 'secondary', 'muted-bg']
 const LINES = ['border', 'sidebar-border']
-const BRAND = ['accent', 'ring', 'danger', 'success', 'warning', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5']
+const BRAND = ['accent', 'ring', 'danger', 'success', 'warning', 'info', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5']
 
 /** A dark set from a light one: surfaces and text swap lightness (hue kept); brand colours get light enough to read. */
 export function darkFrom(light: Record<string, string>): Record<string, string> {
@@ -160,7 +169,7 @@ export function darkFrom(light: Record<string, string>): Record<string, string> 
     else out[k] = flip(v, 0.9, 0.97) // text: fg, card-fg, popover-fg, *-fg on surfaces
   }
   // Text on a brand colour turns dark once the brand colour is light.
-  for (const k of ['accent-fg', 'danger-fg', 'success-fg', 'warning-fg']) if (k in out) out[k] = out.bg ?? '#0b1415'
+  for (const k of ['accent-fg', 'danger-fg', 'success-fg', 'warning-fg', 'info-fg']) if (k in out) out[k] = out.bg ?? '#0b1415'
   return out
 }
 

@@ -66,15 +66,16 @@ const scopedLight = tokenRule(/^:where\(\[data-theme='light'\]\) \{([^}]*)\}/m)
 const derived = tokenRule(/^:where\(:root, \[data-theme\], \[data-ui-theme\]\) \{([^}]*)\}/m)
 // The inputs: what a theme sets per mode (D2: one accent; everything else about it is derived).
 const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'accent-fg', 'danger', 'shadow']
-const NEW = ['danger-fg', 'input', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg']
-const DERIVED = ['subtle', 'card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
+const NEW = ['danger-fg', 'input', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg', 'info', 'info-fg']
+const STATUS_SOFT = ['danger', 'warning', 'success', 'info'].flatMap((k) => [`${k}-soft`, `${k}-soft-fg`])
+const DERIVED = [...STATUS_SOFT, 'subtle', 'card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
 const SPACE = ['space', ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `space-${n}`), 'control-sm', 'control-md', 'control-lg']
 const TYPE = ['type-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl', 'leading-tight', 'leading-normal', 'weight-regular', 'weight-medium', 'weight-semibold', 'weight-bold']
 const SCALES = [...TYPE, 'radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
 const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE, ...SCALES]
 
-test('theme builder: the :root rule defines 24 input tokens (5 of them chart colours) and the scales, and every dark rule defines every colour input', () => {
+test('theme builder: the :root rule defines 26 input tokens (5 of them chart colours) and the scales, and every dark rule defines every colour input', () => {
   expect(Object.keys(light).sort()).toEqual([...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].sort())
   expect(light.space).toBe('4px')
   expect(light['space-6']).toBe('calc(var(--ui-space) * 6)')
@@ -93,7 +94,7 @@ test('R6: surfaces alias the background; the accent brings its ring, hover and s
   expect(derived['sidebar-border']).toBe('var(--ui-border)')
   expect(derived.ring).toBe('var(--ui-accent)')
   expect(derived['accent-hover']).toBe('color-mix(in oklch, var(--ui-accent), black 10%)')
-  expect(derived['accent-soft']).toBe('color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg))')
+  expect(derived['accent-soft']).toBe('color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))')
   expect(derived['sidebar-accent-fg']).toBe('var(--ui-accent-soft-fg)')
   // No input rule copies a derived value: override --ui-accent on [data-theme] or [data-ui-theme] and all of it follows.
   for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) for (const k of DERIVED) expect(set, k).not.toHaveProperty(k)
@@ -171,7 +172,7 @@ test('#review: sheets size with border-box and inset, not 100vw', () => {
 
 test('toast kinds: success, error, info, warning tint the toast from their tokens; the kind word is read, not shown', () => {
   const toast = css.slice(css.indexOf('/* part: toast */'), css.indexOf('/* end part */', css.indexOf('/* part: toast */')))
-  for (const [kind, token] of [['success', 'success'], ['error', 'danger'], ['warning', 'warning'], ['info', 'accent']]) {
+  for (const [kind, token] of [['success', 'success'], ['error', 'danger'], ['warning', 'warning'], ['info', 'info']]) {
     expect(toast, kind).toMatch(new RegExp(`\\[data-type='${kind}'\\][^{]*\\{[^}]*var\\(--ui-${token}\\)`))
   }
   expect(toast).toMatch(/:where\(\[data-part='toast-kind'\]\) \{[^}]*clip-path: inset\(50%\)/)
@@ -269,7 +270,7 @@ const oklch = (hex: string) => {
 }
 
 test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
-  expect(derived.subtle).toBe('color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg))')
+  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))')
   for (const k of ['secondary', 'muted-bg', 'sidebar-accent']) expect(derived[k], k).toBe('var(--ui-subtle)')
   expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
 })
@@ -283,4 +284,22 @@ test('R4: light neutrals are tinted toward the accent\'s hue (D2), lightly (OKLC
     expect(c, `${k} chroma`).toBeLessThanOrEqual(0.03)
   }
   expect(ratio(light.muted!, light.bg!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R3: status roles: danger, warning, success and info each bring a soft container and its text (mixed in oklab, so the hue stays)', () => {
+  for (const k of ['danger', 'warning', 'success', 'info']) {
+    expect(derived[`${k}-soft`], k).toBe(`color-mix(in oklab, var(--ui-${k}) 12%, var(--ui-bg))`)
+    expect(derived[`${k}-soft-fg`], k).toBe(`var(--ui-${k})`)
+  }
+  for (const set of [light, osDark]) expect(ratio(set['info-fg']!, set.info!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R3: warning is amber (OKLCH hue 70-85) in both modes, well apart from danger (at least 30 degrees)', () => {
+  for (const set of [light, osDark]) {
+    const w = oklch(set.warning!).h, d = oklch(set.danger!).h
+    expect(w, `warning ${set.warning}`).toBeGreaterThanOrEqual(70)
+    expect(w).toBeLessThanOrEqual(85)
+    expect(w - d, `${set.warning} vs ${set.danger}`).toBeGreaterThanOrEqual(30)
+  }
+  expect(ratio(light['warning-fg']!, light.warning!)).toBeGreaterThanOrEqual(4.5)
 })

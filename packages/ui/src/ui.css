@@ -26,8 +26,10 @@
   --ui-input: #869595;
   --ui-success: #067647;
   --ui-success-fg: #ffffff;
-  --ui-warning: #b54708;
+  --ui-warning: #8d5e00;
   --ui-warning-fg: #ffffff;
+  --ui-info: #1f68bc;
+  --ui-info-fg: #ffffff;
   /* Charts: five series colours, each 3:1 or more against the background. */
   --ui-chart-1: #0b6e70;
   --ui-chart-2: #c2410c;
@@ -97,6 +99,8 @@
     --ui-success-fg: #0b1415;
     --ui-warning: #fdb022;
     --ui-warning-fg: #0b1415;
+    --ui-info: #80bdfb;
+    --ui-info-fg: #0b1415;
     --ui-chart-1: #4cc9cb;
     --ui-chart-2: #fdba74;
     --ui-chart-3: #a5b4fc;
@@ -120,6 +124,8 @@
   --ui-success-fg: #0b1415;
   --ui-warning: #fdb022;
   --ui-warning-fg: #0b1415;
+  --ui-info: #80bdfb;
+  --ui-info-fg: #0b1415;
   --ui-chart-1: #4cc9cb;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
@@ -143,6 +149,8 @@
   --ui-success-fg: #0b1415;
   --ui-warning: #fdb022;
   --ui-warning-fg: #0b1415;
+  --ui-info: #80bdfb;
+  --ui-info-fg: #0b1415;
   --ui-chart-1: #4cc9cb;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
@@ -163,8 +171,10 @@
   --ui-input: #869595;
   --ui-success: #067647;
   --ui-success-fg: #ffffff;
-  --ui-warning: #b54708;
+  --ui-warning: #8d5e00;
   --ui-warning-fg: #ffffff;
+  --ui-info: #1f68bc;
+  --ui-info-fg: #ffffff;
   --ui-chart-1: #0b6e70;
   --ui-chart-2: #c2410c;
   --ui-chart-3: #4f46e5;
@@ -173,12 +183,20 @@
 }
 /*
   Derived from the tokens above: surfaces alias the background, a neutral fill (--ui-subtle) mixes a little text into
-  it, and the accent brings its focus ring, hover and soft tint (kept for selection).
+  it, the accent brings its focus ring, hover and soft tint (kept for selection), and each status its soft container.
   Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
   setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
 */
 :where(:root, [data-theme], [data-ui-theme]) {
-  --ui-subtle: color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg));
+  --ui-danger-soft: color-mix(in oklab, var(--ui-danger) 12%, var(--ui-bg));
+  --ui-danger-soft-fg: var(--ui-danger);
+  --ui-warning-soft: color-mix(in oklab, var(--ui-warning) 12%, var(--ui-bg));
+  --ui-warning-soft-fg: var(--ui-warning);
+  --ui-success-soft: color-mix(in oklab, var(--ui-success) 12%, var(--ui-bg));
+  --ui-success-soft-fg: var(--ui-success);
+  --ui-info-soft: color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg));
+  --ui-info-soft-fg: var(--ui-info);
+  --ui-subtle: color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg));
   --ui-card: var(--ui-bg);
   --ui-card-fg: var(--ui-fg);
   --ui-popover: var(--ui-bg);
@@ -188,7 +206,7 @@
   --ui-sidebar-border: var(--ui-border);
   --ui-ring: var(--ui-accent);
   --ui-accent-hover: color-mix(in oklch, var(--ui-accent), black 10%);
-  --ui-accent-soft: color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg));
+  --ui-accent-soft: color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg));
   --ui-accent-soft-fg: var(--ui-fg);
   --ui-secondary: var(--ui-subtle);
   --ui-secondary-fg: var(--ui-fg);
@@ -1418,10 +1436,10 @@
     color: var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='info'] {
-    border-inline-start: 4px solid var(--ui-accent);
+    border-inline-start: 4px solid var(--ui-info);
   }
   :where([data-part='toast'])[data-type='info'] :where([data-part='toast-icon']) {
-    color: var(--ui-accent);
+    color: var(--ui-info);
   }
   :where([data-part='toast-icon']) {
     display: inline-flex;

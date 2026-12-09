@@ -294,7 +294,6 @@ test('#tokens: components use the token for their role', () => {
   expect(scoped('card.tscl')).toMatch(/color: var\(--ui-card-fg\)/)
   expect(scoped('button.tscl')).toMatch(/\[data-variant='secondary'\][^}]*background: var\(--ui-secondary\);[^}]*color: var\(--ui-secondary-fg\)/)
   expect(scoped('button.tscl')).toMatch(/\[data-variant='destructive'\][^}]*color: var\(--ui-danger-fg\)/)
-  expect(scoped('badge.tscl')).toMatch(/\[data-variant='destructive'\][^}]*color: var\(--ui-danger-fg\)/)
   for (const f of ['input.tscl', 'textarea.tscl']) expect(scoped(f), f).toMatch(/border: 1px solid var\(--ui-input\)/)
   expect(scoped('skeleton.tscl')).toContain('var(--ui-muted-bg)')
   expect(scoped('table.tscl')).toContain('var(--ui-card)')
@@ -312,13 +311,23 @@ test('#tokens: text sizes scale from --ui-font-size', () => {
   }
 })
 
-test('badge and alert: success and warning variants', async () => {
-  for (const variant of ['success', 'warning']) {
+test('badge and alert: success, warning and info variants', async () => {
+  for (const variant of ['success', 'warning', 'info']) {
     expect(await render('badge.tscl', { variant }, { default: 'x' })).toContain(`data-variant="${variant}"`)
     expect(await render('alert.tscl', { variant }, { default: 'x' })).toContain(`data-variant="${variant}"`)
     for (const f of ['badge.tscl', 'alert.tscl']) expect(scoped(f), f).toMatch(new RegExp(`\\[data-variant='${variant}'\\][^}]*var\\(--ui-${variant}`))
   }
-  expect(scoped('badge.tscl')).toMatch(/\[data-variant='success'\][^}]*color: var\(--ui-success-fg\)/)
+})
+
+test('R3 (D3): status badges are soft (the role\'s container and text); alerts keep plain body text, the colour on the border and icon', () => {
+  for (const [variant, role] of [['destructive', 'danger'], ['success', 'success'], ['warning', 'warning'], ['info', 'info']]) {
+    expect(scoped('badge.tscl'), variant).toMatch(new RegExp(`\\[data-variant='${variant}'\\]\\) \\{\\s*background: var\\(--ui-${role}-soft\\);\\s*color: var\\(--ui-${role}-soft-fg\\);`))
+    const alert = new RegExp(`\\[data-variant='${variant}'\\]\\) \\{([^}]*)\\}`).exec(scoped('alert.tscl'))![1]!
+    expect(alert, variant).toContain(`border-color: var(--ui-${role})`)
+    expect(alert, variant).not.toMatch(/(?<![-\w])color:/)
+    expect(scoped('alert.tscl'), variant).toMatch(new RegExp(`\\[data-variant='${variant}'\\] svg\\) \\{\\s*color: var\\(--ui-${role}\\)`))
+  }
+  for (const f of ['badge.tw.tscl', 'alert.tw.tscl']) expect(source(f), f).toContain('data-[variant=info]')
 })
 
 const pageText = (name: string) => readFileSync(resolve(import.meta.dirname, '../src/pages/components', `${name}.md`), 'utf8')

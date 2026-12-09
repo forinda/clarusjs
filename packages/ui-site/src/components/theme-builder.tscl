@@ -65,6 +65,8 @@
         t('success-fg', 'Success text'),
         t('warning', 'Warning'),
         t('warning-fg', 'Warning text'),
+        t('info', 'Info'),
+        t('info-fg', 'Info text'),
       ],
     },
     {
