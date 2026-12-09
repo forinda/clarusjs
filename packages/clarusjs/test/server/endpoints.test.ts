@@ -78,3 +78,14 @@ test('review: a write without Origin is checked by Referer, and refused when it 
 test('review: a malformed escape in an endpoint path is a 404, not a crash', async () => {
   expect((await call('/api/items/%E0%A4%A')).status).toBe(404)
 })
+test('an endpoint module import failure answers 500 and reaches handleError once', async () => {
+  const error = new Error('dependency import failed')
+  const reported: unknown[] = []
+  const broken = createHandler({}, {
+    endpoints: { '/src/pages/api/import-failure.ts': async () => { throw error } },
+    hooks: { handleError: ({ error }) => { reported.push(error) } },
+  })
+  const response = await broken.fetch(new Request('https://x.test/api/import-failure'))
+  expect(response.status).toBe(500)
+  expect(reported).toEqual([error])
+})

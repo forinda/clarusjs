@@ -523,7 +523,15 @@ export function createHandler(
         }
         // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
         visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
-        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
+        let endpoint: EndpointModule
+        try {
+          endpoint = await found.route.load()
+        } catch (err) {
+          await report(err, request, locals)
+          if (options.dev) throw err
+          return failure(`${found.route.file}: module load failed: ${(err as Error)?.message ?? err}`, err)
+        }
+        const response = await callEndpoint(found.route.file, endpoint, { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
         if (response) return response
       }
     }
