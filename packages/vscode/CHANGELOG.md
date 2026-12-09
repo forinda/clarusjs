@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ARIA values are checked, bound or written: `role="buton"`, `[aria-expanded]="'maybe'"`, `aria-live` set to `true`, a bare `aria-modal` (an empty value is ARIA's default). `[style.colr]` is an error naming a CSS property or `--custom-property`, and `{{ }}` in an attribute value is typed as text: an object, or a boolean outside `class` and `aria-*`, is reported. New lint rule `attribute-name`: an attribute HTML or ARIA doesn't have (`tabindx`, `aria-lable`) asks "did you mean…?", and JSX names (`className`, `ariaLabel`) and `xlink:href` have a quick fix.
 - Hovering `state`, `derived`, `shared` or `effect` in a script shows its docs and a link, not only its type.
 - The error for a key modifier on an event without keys (`(click.enter)`) names (keypress) too, which takes keys like (keydown) and (keyup).
 - Template expressions and handlers take `!`, `as` and `satisfies` (and typed handler parameters): no more "invalid expression" or "invalid event handler" for `{{ user!.name }}` or `($event.target as HTMLInputElement).value`, and no false "declared but never read" for what such a handler uses. A wrong cast is reported where it is; `<T>x` is an error saying to write `x as T`.

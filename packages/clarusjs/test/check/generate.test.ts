@@ -608,3 +608,56 @@ test('a two-way binding may write inside a model (value.street, and value[$index
 <input [(value)]="label.text">`,
   }).join('\n')).toMatch(/read-only|readonly/)
 })
+
+test('#831: ARIA values are typed (bound and written), role tokens too; a wide string or number is accepted', () => {
+  const errors = check({
+    'src/a.tscl': `<script>
+  let open = state(Math.random() > 1)
+  let n = state(2)
+  let mode = state(String(n))
+</script>
+<div [aria-hidden]="open" [aria-current]="open ? 'page' : false" [aria-live]="open" [aria-expanded]="'maybe'"></div>
+<div [aria-level]="n" [aria-sort]="mode" [aria-valuenow]="'two'" [aria-label]="open ? 'x' : undefined" [role]="mode"></div>
+<div role="buton" aria-hidden="yes" aria-live="polite" aria-pressed="mixed"></div>
+<div role="button menuitem" aria-describedby="a b" aria-modal></div><b role="doc-note"></b>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:6:79 .*'boolean' is not assignable/), // [aria-live]="open": true would be "true"
+    expect.stringMatching(/^src\/a\.tscl:6:102 .*'"maybe"' is not assignable/),
+    expect.stringMatching(/^src\/a\.tscl:7:59 .*'"two"' is not assignable/),
+    expect.stringMatching(/^src\/a\.tscl:8:12 .*'"buton"' is not assignable to parameter of type 'false \| __cl_Role/),
+    expect.stringMatching(/^src\/a\.tscl:8:32 .*'"yes"' is not assignable/),
+    expect.stringMatching(/^src\/a\.tscl:9:52 .*'""' is not assignable/), // a bare aria-modal is "": ARIA's default, false
+  ])
+})
+
+test('#831: [style.x] names a CSS property (either case, vendor prefixed) or a --custom-property', () => {
+  const errors = check({
+    'src/a.tscl': `<script>
+  let h = state(1)
+</script>
+<p [style.color]="'red'" [style.background-color]="'red'" [style.fontSize]="'1px'" [style.--hue]="h" [style.-webkit-line-clamp]="h"></p>
+<p [style.colr]="'red'" [style.font-sise]="'1px'"></p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:5:11 .*'"colr"' is not assignable to parameter of type '"a CSS property, or a --custom-property"'/),
+    expect.stringMatching(/^src\/a\.tscl:5:32 .*'"font-sise"' is not assignable/),
+  ])
+})
+
+test('#831: {{ }} in an attribute value takes text: an object or a boolean is reported (a boolean is fine in class and aria-*)', () => {
+  const errors = check({
+    'src/a.tscl': `<script>
+  let on = state(false)
+  let user = state({ name: 'a' })
+</script>
+<p title="a {{ user }}" data-on="{{ on }}" class="c {{ on && 'on' }}" aria-expanded="{{ on }}" id="x-{{ user.name }}-{{ 1 }}"></p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:5:16 .*'\{ name: string; \}' is not assignable to parameter of type 'string \| number \| null \| undefined'/),
+    expect.stringMatching(/^src\/a\.tscl:5:37 .*'false' is not assignable/),
+  ])
+})

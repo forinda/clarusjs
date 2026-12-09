@@ -19,6 +19,8 @@ export { checkIcons, type IconResolver } from './icon.ts'
 import type { IconResolver } from './icon.ts'
 export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLevel, type LintConfig, type LintMessage, type LintRuleDef, type LintContext, type LintElement } from './lint.ts'
 export type { ParsedFile, InputDecl, EventDecl, ImportDecl, TemplateNode, Attr } from './parse.ts'
+/** @internal The language server's attribute knowledge: HTML names, ARIA values and roles, bindings set as properties. */
+export { ARIA, HTML_ATTRS, propertyOf, ROLES } from './element-attrs.ts'
 
 /**
  * `renderImports`: import child components' render functions with `?render`, for a render module that runs in the
