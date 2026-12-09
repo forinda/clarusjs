@@ -4000,6 +4000,24 @@ test('#905: with scroll-behavior: smooth on <html>, navigations (Back included) 
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('smooth')
 })
 
+test('#904: offline, a link stays on the page (no browser error page); back online, it works', async ({ page, context }) => {
+  await page.goto('/guide/styles')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => { (window as { __same?: boolean }).__same = true })
+  const failed = page.evaluate(() => new Promise<string>((done) => (globalThis as unknown as { navigation: EventTarget }).navigation.addEventListener('navigateerror', (e) => done(String((e as ErrorEvent).message)), { once: true })))
+  await context.setOffline(true)
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  expect(await failed).not.toBe('') // reported (onNavigateError)
+  await page.waitForTimeout(300) // a fallback load would have started by now
+  await expect(page).toHaveURL(/\/guide\/styles$/)
+  await expect(page.locator('h1')).toContainText('Styles')
+  expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // the same document
+  await context.setOffline(false)
+  await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Components')
+  expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // swapped in, not loaded
+})
+
 test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {
   await page.goto('/guide/styles')
   await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
