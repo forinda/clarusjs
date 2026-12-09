@@ -182,7 +182,7 @@ export type LintMessage = {
 };
 
 // LintRule
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update';
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import';
 
 // LintRuleDef
 export type LintRuleDef = {

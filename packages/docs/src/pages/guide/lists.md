@@ -56,6 +56,8 @@ In an interactive component, the browser finds a list's rows by comment markers 
 
 A component without a `<script>` renders on the server only and has no markers, so both work there.
 
+Other nestings the HTML parser rewrites, in any component (a `<div>` row straight in `<tbody>`, which the browser moves before the table; a `<div>` inside `<p>`), are lint warnings: [`html-nesting`](/guide/lint#rules).
+
 ## Nested loops {since=0.17.0}
 
 Inside a nested `@for`, `$index` and the other names are the inner loop's. To use the outer row's, name it in the outer loop's header with `let`:

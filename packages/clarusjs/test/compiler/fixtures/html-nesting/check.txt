@@ -1,0 +1,9 @@
+6:7 html-nesting <div> (line 6) inside <p> (line 3): the browser closes the <p> before the <div>, so the <div> and what follows end up after it (and the </p> adds an empty <p>). Make the outer element a <div>
+9:22 html-nesting <a> (line 9) inside <a> (line 9): links can't nest, so the browser closes the outer <a> before the inner one. Move the inner link out
+10:25 html-nesting <button> (line 10) inside <button> (line 10): buttons can't nest, so the browser closes the outer <button> before the inner one. Move the inner button out
+11:9 html-nesting <form> (line 11) inside <form> (line 11): forms can't nest, so the browser ignores the inner <form> tag: its fields belong to the outer form, and its attributes (action, method) and events are lost
+12:7 html-nesting <h3> (line 12) inside <h2> (line 12): the browser closes the <h2> before the <h3>, so they become siblings
+13:11 html-nesting <li> (line 13) inside <li> (line 13) with no list between: the browser closes the outer <li> before the inner one, so they become siblings. Put a <ul> or <ol> around the inner one
+14:12 html-nesting <tr> (line 14) inside <section> (line 14), outside a table: the browser ignores the <tr> tag (its content stays, without it). A <tr> goes inside <table>, <thead>, <tbody> or <tfoot>
+16:12 html-nesting <div> (line 16) inside <tbody> (line 16): the browser moves it out of the table, to just before it. Only <tr> rows go straight inside <tbody>
+18:10 html-nesting <tr> (line 18) straight inside <table> (line 18): the browser adds a <tbody> around it, so the page's table isn't the template's. Write the <tbody> in the template

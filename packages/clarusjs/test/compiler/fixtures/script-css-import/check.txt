@@ -1,0 +1,2 @@
+3:3 script-css-import './script-css-import.css' is imported in the script, where no page links it: import it in the template instead, @import './script-css-import.css' (each page that uses the component links it)
+3:10 TS2882 Cannot find module or type declarations for side-effect import of './script-css-import.css'.
