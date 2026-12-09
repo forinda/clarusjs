@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -31,7 +31,7 @@
   }
   :where(textarea[data-part='editor']):focus-visible,
   :where(div[data-part='editor']):focus-within {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   :where(textarea[data-part='editor'], [data-part='editor'] > [role='textbox']) {
     @apply relative box-border w-full min-h-[calc(var(--ui-space)_*_16)] max-h-[40vh] overflow-y-auto m-0 py-(--ui-space-2) px-(--ui-space-3) text-inherit font-[family-name:inherit] text-[length:inherit] leading-[inherit] [resize:vertical] whitespace-pre-wrap wrap-anywhere;
@@ -50,11 +50,11 @@
     @apply m-0;
   }
   :where([data-part='editor'] > [role='textbox']) :where(code) {
-    @apply py-0 px-[0.25em] rounded-[calc(var(--ui-radius)_/_2)] bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-[calc(var(--ui-font-size)_-_1px)];
+    @apply py-0 px-[0.25em] rounded-(--ui-radius-sm) bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-(length:--ui-text-sm);
   }
   :where([data-part='editor'] > [role='textbox']) :where(pre) {
     /* long lines wrap (a pre would set the editor's width) */
-    @apply my-(--ui-space-1) mx-0 p-(--ui-space-2) rounded-[calc(var(--ui-radius)_/_2)] bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-[calc(var(--ui-font-size)_-_1px)] whitespace-pre-wrap wrap-anywhere;
+    @apply my-(--ui-space-1) mx-0 p-(--ui-space-2) rounded-(--ui-radius-sm) bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-(length:--ui-text-sm) whitespace-pre-wrap wrap-anywhere;
   }
   :where([data-part='editor'] > [role='textbox']) :where(pre code) {
     @apply p-0 bg-transparent;
@@ -63,20 +63,20 @@
     @apply text-(color:--ui-accent) underline;
   }
   :where([data-mention]) {
-    @apply py-0 px-[0.2em] rounded-[calc(var(--ui-radius)_/_2)] bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) font-semibold;
+    @apply py-0 px-[0.2em] rounded-(--ui-radius-sm) bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) font-semibold;
   }
   :where([data-part='toolbar']) {
     @apply flex flex-wrap gap-(--ui-space-1);
   }
   :where([data-part='tool'], [data-part='attach']) {
-    @apply min-w-(--ui-control-sm) h-(--ui-control-sm) py-0 px-(--ui-space-1) border-0 border-none rounded-[calc(var(--ui-radius)_-_2px)] bg-transparent text-(color:--ui-muted) font-(family-name:--ui-font) text-(length:--ui-font-size) font-semibold cursor-pointer;
+    @apply min-w-(--ui-control-sm) h-(--ui-control-sm) py-0 px-(--ui-space-1) border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-(color:--ui-muted) font-(family-name:--ui-font) text-(length:--ui-font-size) font-semibold cursor-pointer;
   }
   :where([data-part='tool'], [data-part='attach']):hover {
     @apply bg-(color:--ui-muted-bg) text-(color:--ui-fg);
   }
   :where([data-part='tool'])[aria-pressed='true'] {
     /* not by colour alone */
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)];
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)] forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText] forced-colors:**:text-inherit;
   }
   :where([data-part='tool']):disabled {
     @apply opacity-40 cursor-not-allowed;
@@ -85,23 +85,23 @@
     @apply hidden;
   }
   :where([data-part='count']) {
-    @apply text-(color:--ui-muted) text-[calc(var(--ui-font-size)_-_1px)] [font-variant-numeric:tabular-nums];
+    @apply text-(color:--ui-muted) text-(length:--ui-text-sm) [font-variant-numeric:tabular-nums];
   }
   :where([data-part='count'])[data-over] {
     @apply text-(color:--ui-danger) font-semibold;
   }
   :where([data-part='send']) {
-    @apply h-(--ui-control-sm) py-0 px-(--ui-space-3) border-0 border-none rounded-[calc(var(--ui-radius)_-_2px)] bg-(color:--ui-accent) text-(color:--ui-accent-fg) font-(family-name:--ui-font) text-(length:--ui-font-size) font-semibold cursor-pointer;
+    @apply h-(--ui-control-sm) py-0 px-(--ui-space-3) border-0 border-none rounded-(--ui-radius-sm) bg-(color:--ui-accent) text-(color:--ui-accent-fg) font-(family-name:--ui-font) text-(length:--ui-font-size) font-semibold cursor-pointer;
   }
   :where([data-part='send']):disabled {
     @apply opacity-[0.55] cursor-not-allowed;
   }
   /* No display here: the behaviour shows and hides the list with the hidden attribute. */
   :where([data-part='suggestions']) {
-    @apply z-[50] min-w-[200px] max-w-[calc(100vw_-_var(--ui-space-8))] max-h-[240px] overflow-y-auto m-0 p-(--ui-space-1) list-none border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow) font-(family-name:--ui-font) text-(length:--ui-font-size);
+    @apply z-(--ui-z-overlay) min-w-[200px] max-w-[calc(100vw_-_var(--ui-space-8))] max-h-[240px] overflow-y-auto m-0 p-(--ui-space-1) list-none border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow) font-(family-name:--ui-font) text-(length:--ui-font-size);
   }
   :where([data-part='suggestion']) {
-    @apply py-(--ui-space-1) px-(--ui-space-2) rounded-[calc(var(--ui-radius)_-_2px)] cursor-pointer;
+    @apply py-(--ui-space-1) px-(--ui-space-2) rounded-(--ui-radius-sm) cursor-pointer;
   }
   :where([data-part='suggestion'])[aria-selected='true'] {
     @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg);

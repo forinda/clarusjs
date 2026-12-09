@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -18,7 +18,7 @@
 
   /* Buttons: triggers and closes. */
   :where([data-part='trigger'], [data-part='close']) {
-    font: 600 var(--ui-font-size) var(--ui-font);
+    font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
     padding: var(--ui-space-2) calc(var(--ui-space) * 3.5);
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius);
@@ -38,11 +38,11 @@
     max-width: min(32rem, calc(100vw - 32px));
     padding: var(--ui-space-5) var(--ui-space-6);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) * 1.5);
+    border-radius: var(--ui-radius-lg);
     background: var(--ui-card);
     color: var(--ui-card-fg);
     box-shadow: var(--ui-shadow);
-    font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
   /* A modal one centres above the on-screen keyboard (--ui-keyboard-inset, from virtual-keyboard.js; 0 without it). */
   :where([data-part='dialog']:modal) {
@@ -68,7 +68,7 @@
   }
   :where([data-part='title']) {
     margin: 0 0 var(--ui-space-2);
-    font-size: calc(var(--ui-font-size) + 4px);
+    font-size: var(--ui-text-lg);
   }
 
   /* Sheet: a dialog against one side of the screen (data-side), sliding in; still under reduced motion. */
@@ -92,19 +92,19 @@
   }
   :where([data-part='dialog'][data-side='left']) {
     inset: 0 auto 0 0;
-    animation: ui-sheet-left 0.2s ease-out;
+    animation: ui-sheet-left var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='right']) {
     inset: 0 0 0 auto;
-    animation: ui-sheet-right 0.2s ease-out;
+    animation: ui-sheet-right var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='top']) {
     inset: 0 0 auto 0;
-    animation: ui-sheet-top 0.2s ease-out;
+    animation: ui-sheet-top var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='bottom']) {
     inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
-    animation: ui-sheet-bottom 0.2s ease-out;
+    animation: ui-sheet-bottom var(--ui-duration-normal) var(--ui-ease-enter);
   }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }
@@ -125,7 +125,7 @@
     touch-action: pan-x;
   }
   :where([data-swipe]:not([data-swiping])) {
-    transition: transform 200ms ease;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
   }
   :where([data-swiping]) {
     cursor: grabbing;

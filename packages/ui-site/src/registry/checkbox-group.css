@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -27,39 +27,56 @@
   }
   :where([data-part='switch'], [data-part='checkbox']) input {
     accent-color: var(--ui-accent);
-    width: 18px;
-    height: 18px;
+    width: max(18px, calc(var(--ui-space) * 4.5));
+    height: max(18px, calc(var(--ui-space) * 4.5));
     margin: 0;
   }
   :where([data-part='switch']) input {
     appearance: none;
-    width: 36px;
-    height: 20px;
-    border-radius: 999px;
+    width: max(36px, calc(var(--ui-space) * 9));
+    height: max(20px, var(--ui-space-5));
+    border-radius: var(--ui-radius-full);
     background: var(--ui-input);
     position: relative;
-    transition: background 150ms;
+    transition: background var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='switch']) input::after {
     content: '';
     position: absolute;
-    top: 2px;
-    inset-inline-start: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
+    top: max(2px, calc(var(--ui-space) * 0.5));
+    inset-inline-start: max(2px, calc(var(--ui-space) * 0.5));
+    width: max(16px, var(--ui-space-4));
+    height: max(16px, var(--ui-space-4));
+    border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
-    transition: inset-inline-start 150ms;
+    transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='switch']) input:checked {
     background: var(--ui-accent);
   }
   :where([data-part='switch']) input:checked::after {
-    inset-inline-start: calc(100% - 18px);
+    inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  /* Forced colours drop fills: a border draws the track, system colours the thumb and the on state. */
+  @media (forced-colors: active) {
+    :where([data-part='switch']) input {
+      box-sizing: content-box;
+      border: 1px solid CanvasText;
+    }
+    :where([data-part='switch']) input::after {
+      background: CanvasText;
+    }
+    :where([data-part='switch']) input:checked {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    :where([data-part='switch']) input:checked::after {
+      background: HighlightText;
+    }
   }
 
   /* Checkbox group: a fieldset with its legend; the boxes are the checkbox's own (the browser draws the mixed state's
@@ -76,7 +93,7 @@
   :where([data-part='checkbox-group']) > :where([data-part='legend']) {
     padding: 0;
     margin-bottom: var(--ui-space-1);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='checkbox-group']) > :where([data-all]) {
     padding-bottom: var(--ui-space-2);

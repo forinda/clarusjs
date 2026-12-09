@@ -9,38 +9,27 @@
   --ui-font: system-ui, sans-serif;
   --ui-font-heading: var(--ui-font);
   --ui-font-mono: ui-monospace, monospace;
-  --ui-font-size: 14px;
+  --ui-font-size: 0.875rem;
   --ui-radius: 8px;
   --ui-space: 4px;
   --ui-bg: #ffffff;
-  --ui-fg: #17202a;
-  --ui-muted: #5b6670;
-  --ui-border: #c9d1d9;
+  --ui-raised: #ffffff;
+  --ui-overlay: #ffffff;
+  --ui-fg: #112323;
+  --ui-muted: #576869;
+  --ui-border: #c6d3d3;
   --ui-accent: #0b6e70;
   --ui-accent-fg: #ffffff;
-  --ui-accent-soft: #e3f2f2;
   --ui-danger: #b42318;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
-  --ui-card: #ffffff;
-  --ui-card-fg: #17202a;
-  --ui-popover: #ffffff;
-  --ui-popover-fg: #17202a;
-  --ui-secondary: #e3f2f2;
-  --ui-secondary-fg: #17202a;
-  --ui-muted-bg: #e3f2f2;
-  --ui-accent-soft-fg: #17202a;
   --ui-danger-fg: #ffffff;
-  --ui-input: #8a939c;
-  --ui-ring: #0b6e70;
-  --ui-sidebar: #ffffff;
-  --ui-sidebar-fg: #17202a;
-  --ui-sidebar-accent: #e3f2f2;
-  --ui-sidebar-accent-fg: #17202a;
-  --ui-sidebar-border: #c9d1d9;
+  --ui-input: #869595;
   --ui-success: #067647;
   --ui-success-fg: #ffffff;
-  --ui-warning: #b54708;
+  --ui-warning: #8d5e00;
   --ui-warning-fg: #ffffff;
+  --ui-info: #1f68bc;
+  --ui-info-fg: #ffffff;
   /* Charts: five series colours, each 3:1 or more against the background. */
   --ui-chart-1: #0b6e70;
   --ui-chart-2: #c2410c;
@@ -58,43 +47,63 @@
   --ui-space-10: calc(var(--ui-space) * 10);
   --ui-space-12: calc(var(--ui-space) * 12);
   /* Control heights (buttons, inputs, selects): sm, md and lg, from the same unit. */
-  --ui-control-sm: calc(var(--ui-space) * 7.5);
-  --ui-control-md: calc(var(--ui-space) * 9);
-  --ui-control-lg: calc(var(--ui-space) * 11);
+  --ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));
+  --ui-control-md: max(24px, calc(var(--ui-space) * 9));
+  --ui-control-lg: max(24px, calc(var(--ui-space) * 11));
+  /* Type: --ui-font-size (md) in rem; larger steps by the 1.2 ratio, two small steps a sixteenth of a rem apart (text
+     under 12px reads as too dense); line heights and the four weights. */
+  --ui-type-ratio: 1.2;
+  --ui-text-xs: calc(var(--ui-font-size) - 0.125rem);
+  --ui-text-sm: calc(var(--ui-font-size) - 0.0625rem);
+  --ui-text-md: var(--ui-font-size);
+  --ui-text-lg: calc(var(--ui-font-size) * var(--ui-type-ratio));
+  --ui-text-xl: calc(var(--ui-text-lg) * var(--ui-type-ratio));
+  --ui-text-2xl: calc(var(--ui-text-xl) * var(--ui-type-ratio));
+  --ui-leading-tight: 1.25;
+  --ui-leading-normal: 1.5;
+  --ui-weight-regular: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-semibold: 600;
+  --ui-weight-bold: 700;
+  /* Radii from --ui-radius (md): sm for what sits inside a padded surface, lg for dialogs and cards, full for pills. */
+  --ui-radius-sm: calc(var(--ui-radius) / 2);
+  --ui-radius-md: var(--ui-radius);
+  --ui-radius-lg: calc(var(--ui-radius) * 1.5);
+  --ui-radius-full: 999px;
+  /* Motion: durations and easings by intent (standard for state changes, enter for what arrives). */
+  --ui-duration-fast: 150ms;
+  --ui-duration-normal: 200ms;
+  --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Layers: floating lists over the page, toasts over everything. */
+  --ui-z-overlay: 50;
+  --ui-z-toast: 60;
+  /* Focus: the ring's width and its gap from the control. */
+  --ui-focus-width: 2px;
+  --ui-focus-offset: 2px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --ui-bg: #121a1b;
+    --ui-bg: #121a1a;
+    --ui-raised: #1b2424;
+    --ui-overlay: #252d2d;
     --ui-fg: #e6eded;
-    --ui-muted: #9aa8a9;
-    --ui-border: #2c3a3b;
-    --ui-accent: #4cc9cb;
+    --ui-muted: #9aa8a8;
+    --ui-border: #2c3a3a;
+    --ui-accent: #69a8a9;
     --ui-accent-fg: #0b1415;
-    --ui-accent-soft: #173233;
     --ui-danger: #ff8a80;
     --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-    --ui-card: #121a1b;
-    --ui-card-fg: #e6eded;
-    --ui-popover: #121a1b;
-    --ui-popover-fg: #e6eded;
-    --ui-secondary: #173233;
-    --ui-secondary-fg: #e6eded;
-    --ui-muted-bg: #173233;
-    --ui-accent-soft-fg: #e6eded;
     --ui-danger-fg: #0b1415;
-    --ui-input: #5e7173;
-    --ui-ring: #4cc9cb;
-    --ui-sidebar: #121a1b;
-    --ui-sidebar-fg: #e6eded;
-    --ui-sidebar-accent: #173233;
-    --ui-sidebar-accent-fg: #e6eded;
-    --ui-sidebar-border: #2c3a3b;
+    --ui-input: #6b7f7f;
     --ui-success: #47cd89;
     --ui-success-fg: #0b1415;
     --ui-warning: #fdb022;
     --ui-warning-fg: #0b1415;
-    --ui-chart-1: #4cc9cb;
+    --ui-info: #80bdfb;
+    --ui-info-fg: #0b1415;
+    --ui-chart-1: #69a8a9;
     --ui-chart-2: #fdba74;
     --ui-chart-3: #a5b4fc;
     --ui-chart-4: #f0abfc;
@@ -103,38 +112,115 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ui-bg: #121a1b;
+  --ui-bg: #121a1a;
+  --ui-raised: #1b2424;
+  --ui-overlay: #252d2d;
   --ui-fg: #e6eded;
-  --ui-muted: #9aa8a9;
-  --ui-border: #2c3a3b;
-  --ui-accent: #4cc9cb;
+  --ui-muted: #9aa8a8;
+  --ui-border: #2c3a3a;
+  --ui-accent: #69a8a9;
   --ui-accent-fg: #0b1415;
-  --ui-accent-soft: #173233;
   --ui-danger: #ff8a80;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-  --ui-card: #121a1b;
-  --ui-card-fg: #e6eded;
-  --ui-popover: #121a1b;
-  --ui-popover-fg: #e6eded;
-  --ui-secondary: #173233;
-  --ui-secondary-fg: #e6eded;
-  --ui-muted-bg: #173233;
-  --ui-accent-soft-fg: #e6eded;
   --ui-danger-fg: #0b1415;
-  --ui-input: #5e7173;
-  --ui-ring: #4cc9cb;
-  --ui-sidebar: #121a1b;
-  --ui-sidebar-fg: #e6eded;
-  --ui-sidebar-accent: #173233;
-  --ui-sidebar-accent-fg: #e6eded;
-  --ui-sidebar-border: #2c3a3b;
+  --ui-input: #6b7f7f;
   --ui-success: #47cd89;
   --ui-success-fg: #0b1415;
   --ui-warning: #fdb022;
   --ui-warning-fg: #0b1415;
-  --ui-chart-1: #4cc9cb;
+  --ui-info: #80bdfb;
+  --ui-info-fg: #0b1415;
+  --ui-chart-1: #69a8a9;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
   --ui-chart-4: #f0abfc;
   --ui-chart-5: #86efac;
+}
+/* A region with data-theme="dark" or "light" (a preview, a dark sidebar) takes that mode's colours. */
+:where([data-theme='dark']) {
+  color-scheme: dark;
+  --ui-bg: #121a1a;
+  --ui-raised: #1b2424;
+  --ui-overlay: #252d2d;
+  --ui-fg: #e6eded;
+  --ui-muted: #9aa8a8;
+  --ui-border: #2c3a3a;
+  --ui-accent: #69a8a9;
+  --ui-accent-fg: #0b1415;
+  --ui-danger: #ff8a80;
+  --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  --ui-danger-fg: #0b1415;
+  --ui-input: #6b7f7f;
+  --ui-success: #47cd89;
+  --ui-success-fg: #0b1415;
+  --ui-warning: #fdb022;
+  --ui-warning-fg: #0b1415;
+  --ui-info: #80bdfb;
+  --ui-info-fg: #0b1415;
+  --ui-chart-1: #69a8a9;
+  --ui-chart-2: #fdba74;
+  --ui-chart-3: #a5b4fc;
+  --ui-chart-4: #f0abfc;
+  --ui-chart-5: #86efac;
+}
+:where([data-theme='light']) {
+  color-scheme: light;
+  --ui-bg: #ffffff;
+  --ui-raised: #ffffff;
+  --ui-overlay: #ffffff;
+  --ui-fg: #112323;
+  --ui-muted: #576869;
+  --ui-border: #c6d3d3;
+  --ui-accent: #0b6e70;
+  --ui-accent-fg: #ffffff;
+  --ui-danger: #b42318;
+  --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  --ui-danger-fg: #ffffff;
+  --ui-input: #869595;
+  --ui-success: #067647;
+  --ui-success-fg: #ffffff;
+  --ui-warning: #8d5e00;
+  --ui-warning-fg: #ffffff;
+  --ui-info: #1f68bc;
+  --ui-info-fg: #ffffff;
+  --ui-chart-1: #0b6e70;
+  --ui-chart-2: #c2410c;
+  --ui-chart-3: #4f46e5;
+  --ui-chart-4: #a21caf;
+  --ui-chart-5: #15803d;
+}
+/*
+  Derived from the tokens above: cards and sidebars sit on the raised surface, popovers on the overlay; a neutral fill
+  (--ui-subtle) mixes a little text into the raised surface, so it steps off both surfaces in dark; the accent brings
+  its focus ring, hover and soft tint (kept for selection), and each status its soft container. The hover moves the accent away from the background: darker
+  in light, lighter in dark (light-dark() follows the color-scheme each token rule sets).
+  Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
+  setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
+*/
+:where(:root, [data-theme], [data-ui-theme]) {
+  --ui-danger-soft: color-mix(in oklab, var(--ui-danger) 12%, var(--ui-bg));
+  --ui-danger-soft-fg: var(--ui-danger);
+  --ui-warning-soft: color-mix(in oklab, var(--ui-warning) 12%, var(--ui-bg));
+  --ui-warning-soft-fg: var(--ui-warning);
+  --ui-success-soft: color-mix(in oklab, var(--ui-success) 12%, var(--ui-bg));
+  --ui-success-soft-fg: var(--ui-success);
+  --ui-info-soft: color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg));
+  --ui-info-soft-fg: var(--ui-info);
+  --ui-subtle: color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised));
+  --ui-card: var(--ui-raised);
+  --ui-card-fg: var(--ui-fg);
+  --ui-popover: var(--ui-overlay);
+  --ui-popover-fg: var(--ui-fg);
+  --ui-sidebar: var(--ui-raised);
+  --ui-sidebar-fg: var(--ui-fg);
+  --ui-sidebar-border: var(--ui-border);
+  --ui-ring: var(--ui-accent);
+  --ui-accent-hover: light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%));
+  --ui-accent-soft: color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg));
+  --ui-accent-soft-fg: var(--ui-fg);
+  --ui-secondary: var(--ui-subtle);
+  --ui-secondary-fg: var(--ui-fg);
+  --ui-muted-bg: var(--ui-subtle);
+  --ui-sidebar-accent: var(--ui-accent-soft);
+  --ui-sidebar-accent-fg: var(--ui-accent-soft-fg);
 }

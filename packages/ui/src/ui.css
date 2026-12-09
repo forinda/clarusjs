@@ -11,38 +11,27 @@
   --ui-font: system-ui, sans-serif;
   --ui-font-heading: var(--ui-font);
   --ui-font-mono: ui-monospace, monospace;
-  --ui-font-size: 14px;
+  --ui-font-size: 0.875rem;
   --ui-radius: 8px;
   --ui-space: 4px;
   --ui-bg: #ffffff;
-  --ui-fg: #17202a;
-  --ui-muted: #5b6670;
-  --ui-border: #c9d1d9;
+  --ui-raised: #ffffff;
+  --ui-overlay: #ffffff;
+  --ui-fg: #112323;
+  --ui-muted: #576869;
+  --ui-border: #c6d3d3;
   --ui-accent: #0b6e70;
   --ui-accent-fg: #ffffff;
-  --ui-accent-soft: #e3f2f2;
   --ui-danger: #b42318;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
-  --ui-card: #ffffff;
-  --ui-card-fg: #17202a;
-  --ui-popover: #ffffff;
-  --ui-popover-fg: #17202a;
-  --ui-secondary: #e3f2f2;
-  --ui-secondary-fg: #17202a;
-  --ui-muted-bg: #e3f2f2;
-  --ui-accent-soft-fg: #17202a;
   --ui-danger-fg: #ffffff;
-  --ui-input: #8a939c;
-  --ui-ring: #0b6e70;
-  --ui-sidebar: #ffffff;
-  --ui-sidebar-fg: #17202a;
-  --ui-sidebar-accent: #e3f2f2;
-  --ui-sidebar-accent-fg: #17202a;
-  --ui-sidebar-border: #c9d1d9;
+  --ui-input: #869595;
   --ui-success: #067647;
   --ui-success-fg: #ffffff;
-  --ui-warning: #b54708;
+  --ui-warning: #8d5e00;
   --ui-warning-fg: #ffffff;
+  --ui-info: #1f68bc;
+  --ui-info-fg: #ffffff;
   /* Charts: five series colours, each 3:1 or more against the background. */
   --ui-chart-1: #0b6e70;
   --ui-chart-2: #c2410c;
@@ -60,43 +49,63 @@
   --ui-space-10: calc(var(--ui-space) * 10);
   --ui-space-12: calc(var(--ui-space) * 12);
   /* Control heights (buttons, inputs, selects): sm, md and lg, from the same unit. */
-  --ui-control-sm: calc(var(--ui-space) * 7.5);
-  --ui-control-md: calc(var(--ui-space) * 9);
-  --ui-control-lg: calc(var(--ui-space) * 11);
+  --ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));
+  --ui-control-md: max(24px, calc(var(--ui-space) * 9));
+  --ui-control-lg: max(24px, calc(var(--ui-space) * 11));
+  /* Type: --ui-font-size (md) in rem; larger steps by the 1.2 ratio, two small steps a sixteenth of a rem apart (text
+     under 12px reads as too dense); line heights and the four weights. */
+  --ui-type-ratio: 1.2;
+  --ui-text-xs: calc(var(--ui-font-size) - 0.125rem);
+  --ui-text-sm: calc(var(--ui-font-size) - 0.0625rem);
+  --ui-text-md: var(--ui-font-size);
+  --ui-text-lg: calc(var(--ui-font-size) * var(--ui-type-ratio));
+  --ui-text-xl: calc(var(--ui-text-lg) * var(--ui-type-ratio));
+  --ui-text-2xl: calc(var(--ui-text-xl) * var(--ui-type-ratio));
+  --ui-leading-tight: 1.25;
+  --ui-leading-normal: 1.5;
+  --ui-weight-regular: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-semibold: 600;
+  --ui-weight-bold: 700;
+  /* Radii from --ui-radius (md): sm for what sits inside a padded surface, lg for dialogs and cards, full for pills. */
+  --ui-radius-sm: calc(var(--ui-radius) / 2);
+  --ui-radius-md: var(--ui-radius);
+  --ui-radius-lg: calc(var(--ui-radius) * 1.5);
+  --ui-radius-full: 999px;
+  /* Motion: durations and easings by intent (standard for state changes, enter for what arrives). */
+  --ui-duration-fast: 150ms;
+  --ui-duration-normal: 200ms;
+  --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Layers: floating lists over the page, toasts over everything. */
+  --ui-z-overlay: 50;
+  --ui-z-toast: 60;
+  /* Focus: the ring's width and its gap from the control. */
+  --ui-focus-width: 2px;
+  --ui-focus-offset: 2px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --ui-bg: #121a1b;
+    --ui-bg: #121a1a;
+    --ui-raised: #1b2424;
+    --ui-overlay: #252d2d;
     --ui-fg: #e6eded;
-    --ui-muted: #9aa8a9;
-    --ui-border: #2c3a3b;
-    --ui-accent: #4cc9cb;
+    --ui-muted: #9aa8a8;
+    --ui-border: #2c3a3a;
+    --ui-accent: #69a8a9;
     --ui-accent-fg: #0b1415;
-    --ui-accent-soft: #173233;
     --ui-danger: #ff8a80;
     --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-    --ui-card: #121a1b;
-    --ui-card-fg: #e6eded;
-    --ui-popover: #121a1b;
-    --ui-popover-fg: #e6eded;
-    --ui-secondary: #173233;
-    --ui-secondary-fg: #e6eded;
-    --ui-muted-bg: #173233;
-    --ui-accent-soft-fg: #e6eded;
     --ui-danger-fg: #0b1415;
-    --ui-input: #5e7173;
-    --ui-ring: #4cc9cb;
-    --ui-sidebar: #121a1b;
-    --ui-sidebar-fg: #e6eded;
-    --ui-sidebar-accent: #173233;
-    --ui-sidebar-accent-fg: #e6eded;
-    --ui-sidebar-border: #2c3a3b;
+    --ui-input: #6b7f7f;
     --ui-success: #47cd89;
     --ui-success-fg: #0b1415;
     --ui-warning: #fdb022;
     --ui-warning-fg: #0b1415;
-    --ui-chart-1: #4cc9cb;
+    --ui-info: #80bdfb;
+    --ui-info-fg: #0b1415;
+    --ui-chart-1: #69a8a9;
     --ui-chart-2: #fdba74;
     --ui-chart-3: #a5b4fc;
     --ui-chart-4: #f0abfc;
@@ -105,40 +114,117 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ui-bg: #121a1b;
+  --ui-bg: #121a1a;
+  --ui-raised: #1b2424;
+  --ui-overlay: #252d2d;
   --ui-fg: #e6eded;
-  --ui-muted: #9aa8a9;
-  --ui-border: #2c3a3b;
-  --ui-accent: #4cc9cb;
+  --ui-muted: #9aa8a8;
+  --ui-border: #2c3a3a;
+  --ui-accent: #69a8a9;
   --ui-accent-fg: #0b1415;
-  --ui-accent-soft: #173233;
   --ui-danger: #ff8a80;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-  --ui-card: #121a1b;
-  --ui-card-fg: #e6eded;
-  --ui-popover: #121a1b;
-  --ui-popover-fg: #e6eded;
-  --ui-secondary: #173233;
-  --ui-secondary-fg: #e6eded;
-  --ui-muted-bg: #173233;
-  --ui-accent-soft-fg: #e6eded;
   --ui-danger-fg: #0b1415;
-  --ui-input: #5e7173;
-  --ui-ring: #4cc9cb;
-  --ui-sidebar: #121a1b;
-  --ui-sidebar-fg: #e6eded;
-  --ui-sidebar-accent: #173233;
-  --ui-sidebar-accent-fg: #e6eded;
-  --ui-sidebar-border: #2c3a3b;
+  --ui-input: #6b7f7f;
   --ui-success: #47cd89;
   --ui-success-fg: #0b1415;
   --ui-warning: #fdb022;
   --ui-warning-fg: #0b1415;
-  --ui-chart-1: #4cc9cb;
+  --ui-info: #80bdfb;
+  --ui-info-fg: #0b1415;
+  --ui-chart-1: #69a8a9;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
   --ui-chart-4: #f0abfc;
   --ui-chart-5: #86efac;
+}
+/* A region with data-theme="dark" or "light" (a preview, a dark sidebar) takes that mode's colours. */
+:where([data-theme='dark']) {
+  color-scheme: dark;
+  --ui-bg: #121a1a;
+  --ui-raised: #1b2424;
+  --ui-overlay: #252d2d;
+  --ui-fg: #e6eded;
+  --ui-muted: #9aa8a8;
+  --ui-border: #2c3a3a;
+  --ui-accent: #69a8a9;
+  --ui-accent-fg: #0b1415;
+  --ui-danger: #ff8a80;
+  --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  --ui-danger-fg: #0b1415;
+  --ui-input: #6b7f7f;
+  --ui-success: #47cd89;
+  --ui-success-fg: #0b1415;
+  --ui-warning: #fdb022;
+  --ui-warning-fg: #0b1415;
+  --ui-info: #80bdfb;
+  --ui-info-fg: #0b1415;
+  --ui-chart-1: #69a8a9;
+  --ui-chart-2: #fdba74;
+  --ui-chart-3: #a5b4fc;
+  --ui-chart-4: #f0abfc;
+  --ui-chart-5: #86efac;
+}
+:where([data-theme='light']) {
+  color-scheme: light;
+  --ui-bg: #ffffff;
+  --ui-raised: #ffffff;
+  --ui-overlay: #ffffff;
+  --ui-fg: #112323;
+  --ui-muted: #576869;
+  --ui-border: #c6d3d3;
+  --ui-accent: #0b6e70;
+  --ui-accent-fg: #ffffff;
+  --ui-danger: #b42318;
+  --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  --ui-danger-fg: #ffffff;
+  --ui-input: #869595;
+  --ui-success: #067647;
+  --ui-success-fg: #ffffff;
+  --ui-warning: #8d5e00;
+  --ui-warning-fg: #ffffff;
+  --ui-info: #1f68bc;
+  --ui-info-fg: #ffffff;
+  --ui-chart-1: #0b6e70;
+  --ui-chart-2: #c2410c;
+  --ui-chart-3: #4f46e5;
+  --ui-chart-4: #a21caf;
+  --ui-chart-5: #15803d;
+}
+/*
+  Derived from the tokens above: cards and sidebars sit on the raised surface, popovers on the overlay; a neutral fill
+  (--ui-subtle) mixes a little text into the raised surface, so it steps off both surfaces in dark; the accent brings
+  its focus ring, hover and soft tint (kept for selection), and each status its soft container. The hover moves the accent away from the background: darker
+  in light, lighter in dark (light-dark() follows the color-scheme each token rule sets).
+  Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
+  setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
+*/
+:where(:root, [data-theme], [data-ui-theme]) {
+  --ui-danger-soft: color-mix(in oklab, var(--ui-danger) 12%, var(--ui-bg));
+  --ui-danger-soft-fg: var(--ui-danger);
+  --ui-warning-soft: color-mix(in oklab, var(--ui-warning) 12%, var(--ui-bg));
+  --ui-warning-soft-fg: var(--ui-warning);
+  --ui-success-soft: color-mix(in oklab, var(--ui-success) 12%, var(--ui-bg));
+  --ui-success-soft-fg: var(--ui-success);
+  --ui-info-soft: color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg));
+  --ui-info-soft-fg: var(--ui-info);
+  --ui-subtle: color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised));
+  --ui-card: var(--ui-raised);
+  --ui-card-fg: var(--ui-fg);
+  --ui-popover: var(--ui-overlay);
+  --ui-popover-fg: var(--ui-fg);
+  --ui-sidebar: var(--ui-raised);
+  --ui-sidebar-fg: var(--ui-fg);
+  --ui-sidebar-border: var(--ui-border);
+  --ui-ring: var(--ui-accent);
+  --ui-accent-hover: light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%));
+  --ui-accent-soft: color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg));
+  --ui-accent-soft-fg: var(--ui-fg);
+  --ui-secondary: var(--ui-subtle);
+  --ui-secondary-fg: var(--ui-fg);
+  --ui-muted-bg: var(--ui-subtle);
+  --ui-sidebar-accent: var(--ui-accent-soft);
+  --ui-sidebar-accent-fg: var(--ui-accent-soft-fg);
 }
 
 @layer components {
@@ -146,8 +232,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -158,7 +244,7 @@
   /* part: buttons */
   /* Buttons: triggers and closes. */
   :where([data-part='trigger'], [data-part='close']) {
-    font: 600 var(--ui-font-size) var(--ui-font);
+    font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
     padding: var(--ui-space-2) calc(var(--ui-space) * 3.5);
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius);
@@ -180,11 +266,11 @@
     max-width: min(32rem, calc(100vw - 32px));
     padding: var(--ui-space-5) var(--ui-space-6);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) * 1.5);
+    border-radius: var(--ui-radius-lg);
     background: var(--ui-card);
     color: var(--ui-card-fg);
     box-shadow: var(--ui-shadow);
-    font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
   /* A modal one centres above the on-screen keyboard (--ui-keyboard-inset, from virtual-keyboard.js; 0 without it). */
   :where([data-part='dialog']:modal) {
@@ -210,7 +296,7 @@
   }
   :where([data-part='title']) {
     margin: 0 0 var(--ui-space-2);
-    font-size: calc(var(--ui-font-size) + 4px);
+    font-size: var(--ui-text-lg);
   }
   /* end part */
 
@@ -236,19 +322,19 @@
   }
   :where([data-part='dialog'][data-side='left']) {
     inset: 0 auto 0 0;
-    animation: ui-sheet-left 0.2s ease-out;
+    animation: ui-sheet-left var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='right']) {
     inset: 0 0 0 auto;
-    animation: ui-sheet-right 0.2s ease-out;
+    animation: ui-sheet-right var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='top']) {
     inset: 0 0 auto 0;
-    animation: ui-sheet-top 0.2s ease-out;
+    animation: ui-sheet-top var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='bottom']) {
     inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
-    animation: ui-sheet-bottom 0.2s ease-out;
+    animation: ui-sheet-bottom var(--ui-duration-normal) var(--ui-ease-enter);
   }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }
@@ -270,9 +356,8 @@
     border-radius: var(--ui-radius);
     background: var(--ui-popover);
     color: var(--ui-popover-fg);
-    color: var(--ui-fg);
     box-shadow: var(--ui-shadow);
-    font: var(--ui-font-size)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
   /* end part */
 
@@ -282,10 +367,10 @@
     margin: calc(var(--ui-space) * 1.5);
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-fg);
     color: var(--ui-bg);
-    font: calc(var(--ui-font-size) - 1px)/1.4 var(--ui-font);
+    font: var(--ui-text-sm)/1.4 var(--ui-font);
     max-width: 240px;
   }
   /* end part */
@@ -323,7 +408,6 @@
     border-radius: var(--ui-radius);
     background: var(--ui-popover);
     color: var(--ui-popover-fg);
-    color: var(--ui-fg);
     box-shadow: var(--ui-shadow);
   }
   :where([data-part='menu-item']) {
@@ -331,7 +415,7 @@
     width: 100%;
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: none;
     color: inherit;
     font: var(--ui-font-size) var(--ui-font);
@@ -363,7 +447,7 @@
     border: 0;
     background: transparent;
     color: var(--ui-fg);
-    font-weight: 500;
+    font-weight: var(--ui-weight-medium);
   }
   :where([data-part='menubar']) :where([data-part='trigger']):is(:hover, [aria-expanded='true']) {
     background: var(--ui-muted-bg);
@@ -389,13 +473,13 @@
     display: inline-flex;
     padding: var(--ui-space-2) var(--ui-space-3);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font-family: inherit;
     font-size: inherit;
     line-height: inherit;
-    font-weight: 500;
+    font-weight: var(--ui-weight-medium);
     text-decoration: none;
     cursor: pointer;
   }
@@ -411,7 +495,7 @@
     background: var(--ui-accent);
     opacity: 0;
     transform: translateX(var(--ui-nav-indicator-x, 0));
-    transition: transform 200ms ease, width 200ms ease, opacity 150ms;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='nav-menu'][data-open]) > :where([data-part='nav-indicator']) {
     opacity: 1;
@@ -437,7 +521,7 @@
   /* Accordion. */
   :where([data-part='accordion-item']) {
     border-bottom: 1px solid var(--ui-border);
-    font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
     color: var(--ui-fg);
   }
   :where([data-part='accordion-item']) > :where([data-part='trigger']) {
@@ -456,7 +540,7 @@
   /* part: tabs */
   /* Tabs: a row of tabs over the panels; the selected one is underlined (not colour alone). */
   :where([data-part='tabs']) {
-    font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
     color: var(--ui-fg);
   }
   :where([data-part='tabs']) > :where([data-part='list']) {
@@ -465,8 +549,9 @@
     border-bottom: 1px solid var(--ui-border);
   }
   :where([data-part='tab']) {
-    font: 600 var(--ui-font-size) var(--ui-font);
-    padding: var(--ui-space-2) var(--ui-space-3);
+    font: var(--ui-weight-semibold) var(--ui-font-size)/var(--ui-leading-tight) var(--ui-font);
+    min-height: var(--ui-control-md);
+    padding: 0 var(--ui-space-3);
     margin-bottom: calc(var(--ui-space) * -0.25);
     border: 0;
     border-bottom: 2px solid transparent;
@@ -499,14 +584,14 @@
     border-radius: var(--ui-radius);
     background: var(--ui-bg);
     color: var(--ui-fg);
-    font: 500 var(--ui-control-font, var(--ui-font-size)) var(--ui-font);
+    font: var(--ui-weight-medium) var(--ui-control-font, var(--ui-font-size)) var(--ui-font);
     cursor: pointer;
   }
   /* Sizes: the nearest data-size (on the control, or on anything around it) sets these, and they inherit, so a
      control's own size wins over its row's. */
   :where([data-size='sm']) {
     --ui-control-h: var(--ui-control-sm);
-    --ui-control-font: calc(var(--ui-font-size) - 1px);
+    --ui-control-font: var(--ui-text-sm);
   }
   :where([data-size='md']) {
     --ui-control-h: var(--ui-control-md);
@@ -514,7 +599,7 @@
   }
   :where([data-size='lg']) {
     --ui-control-h: var(--ui-control-lg);
-    --ui-control-font: calc(var(--ui-font-size) + 2px);
+    --ui-control-font: var(--ui-text-lg);
   }
   :where([data-part='toggle']):hover,
   :where([data-part='toggle-item']):hover {
@@ -546,6 +631,20 @@
     position: relative;
     z-index: 1;
   }
+  /* Forced colours drop the tint and the accent border: pressed is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='toggle'])[aria-pressed='true'],
+    :where([data-part='toggle-item'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='toggle'])[aria-pressed='true'] *,
+    :where([data-part='toggle-item'])[aria-pressed='true'] * {
+      color: inherit;
+    }
+  }
   /* end part */
 
   /* part: toolbar */
@@ -570,7 +669,7 @@
   :where([data-part='toolbar']) > :where(button:not([data-part]), a[href]) {
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -604,39 +703,56 @@
   }
   :where([data-part='switch'], [data-part='checkbox']) input {
     accent-color: var(--ui-accent);
-    width: 18px;
-    height: 18px;
+    width: max(18px, calc(var(--ui-space) * 4.5));
+    height: max(18px, calc(var(--ui-space) * 4.5));
     margin: 0;
   }
   :where([data-part='switch']) input {
     appearance: none;
-    width: 36px;
-    height: 20px;
-    border-radius: 999px;
+    width: max(36px, calc(var(--ui-space) * 9));
+    height: max(20px, var(--ui-space-5));
+    border-radius: var(--ui-radius-full);
     background: var(--ui-input);
     position: relative;
-    transition: background 150ms;
+    transition: background var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='switch']) input::after {
     content: '';
     position: absolute;
-    top: 2px;
-    inset-inline-start: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
+    top: max(2px, calc(var(--ui-space) * 0.5));
+    inset-inline-start: max(2px, calc(var(--ui-space) * 0.5));
+    width: max(16px, var(--ui-space-4));
+    height: max(16px, var(--ui-space-4));
+    border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
-    transition: inset-inline-start 150ms;
+    transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='switch']) input:checked {
     background: var(--ui-accent);
   }
   :where([data-part='switch']) input:checked::after {
-    inset-inline-start: calc(100% - 18px);
+    inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  /* Forced colours drop fills: a border draws the track, system colours the thumb and the on state. */
+  @media (forced-colors: active) {
+    :where([data-part='switch']) input {
+      box-sizing: content-box;
+      border: 1px solid CanvasText;
+    }
+    :where([data-part='switch']) input::after {
+      background: CanvasText;
+    }
+    :where([data-part='switch']) input:checked {
+      border-color: Highlight;
+      background: Highlight;
+    }
+    :where([data-part='switch']) input:checked::after {
+      background: HighlightText;
+    }
   }
   /* end part */
 
@@ -654,7 +770,7 @@
   :where([data-part='radio-group']) > :where([data-part='legend']) {
     padding: 0;
     margin-bottom: var(--ui-space-1);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='radio']) {
     display: inline-flex;
@@ -664,8 +780,8 @@
   }
   :where([data-part='radio']) input {
     accent-color: var(--ui-accent);
-    width: 18px;
-    height: 18px;
+    width: max(18px, calc(var(--ui-space) * 4.5));
+    height: max(18px, calc(var(--ui-space) * 4.5));
     margin: 0;
   }
   :where([data-part='radio'])[data-disabled] {
@@ -689,7 +805,7 @@
   :where([data-part='checkbox-group']) > :where([data-part='legend']) {
     padding: 0;
     margin-bottom: var(--ui-space-1);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='checkbox-group']) > :where([data-all]) {
     padding-bottom: var(--ui-space-2);
@@ -712,7 +828,7 @@
   }
   :where([data-part='fieldset']) > :where([data-part='legend']) {
     padding: 0 var(--ui-space-1);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='fieldset']:has([data-invalid])) {
     border-color: var(--ui-danger);
@@ -731,8 +847,8 @@
     color: var(--ui-fg);
   }
   :where([data-part='label']) {
-    font-weight: 600;
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-weight: var(--ui-weight-semibold);
+    font-size: var(--ui-text-sm);
     color: var(--ui-fg);
   }
   :where([data-part='control']) {
@@ -748,7 +864,7 @@
      control's own size wins over its row's. */
   :where([data-size='sm']) {
     --ui-control-h: var(--ui-control-sm);
-    --ui-control-font: calc(var(--ui-font-size) - 1px);
+    --ui-control-font: var(--ui-text-sm);
   }
   :where([data-size='md']) {
     --ui-control-h: var(--ui-control-md);
@@ -756,7 +872,7 @@
   }
   :where([data-size='lg']) {
     --ui-control-h: var(--ui-control-lg);
-    --ui-control-font: calc(var(--ui-font-size) + 2px);
+    --ui-control-font: var(--ui-text-lg);
   }
   :where([data-part='control'])[aria-invalid='true'] {
     border: 1px solid var(--ui-danger);
@@ -768,12 +884,12 @@
   :where([data-part='description']) {
     margin: 0;
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='error']) {
     margin: 0;
     color: var(--ui-danger);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
      it moves nothing below, and a press on a button there still clicks it. One line: a longer message ends in an
@@ -786,13 +902,13 @@
     position: absolute;
     inset: auto 0 0;
     overflow: hidden;
-    line-height: 1.5;
+    line-height: var(--ui-leading-normal);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
   :where([data-part='option']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
   }
   :where([data-part='select']) ::picker(select) {
     padding: var(--ui-space-1);
@@ -826,8 +942,8 @@
     font-variant-numeric: tabular-nums;
   }
   :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']) {
     display: inline-flex;
@@ -836,7 +952,7 @@
     min-width: calc(var(--ui-space) * 6);
     min-height: calc(var(--ui-space) * 6);
     padding: 0 calc(var(--ui-space) * 0.5);
-    border-radius: 4px;
+    border-radius: var(--ui-radius-sm);
   }
   :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']):focus-visible {
     outline: none;
@@ -872,15 +988,15 @@
     gap: calc(var(--ui-space) * 0.5);
     padding-block: 0;
     padding-inline: var(--ui-space-2) calc(var(--ui-space) * 0.5);
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: var(--ui-accent-soft);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='chip']) button {
     min-width: 24px;
     min-height: 24px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: none;
     color: var(--ui-muted);
     cursor: pointer;
@@ -904,8 +1020,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='listbox']) {
     margin-top: var(--ui-space-1);
@@ -926,7 +1042,7 @@
   :where([data-part='option'])[aria-selected='true'] {
     display: flex;
     align-items: center;
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='option'])[aria-selected='true']::after {
     content: '';
@@ -942,7 +1058,7 @@
   :where([data-part='status']) {
     margin: 0;
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='status']):empty {
     display: none;
@@ -964,7 +1080,7 @@
   }
   :where([data-part='autocomplete']) :where([data-part='option']) {
     padding: var(--ui-space-1) var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
   }
   /* end part */
   /* part: chip-input */
@@ -984,13 +1100,13 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='chip-input']) > :where([data-part='control']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='hint']) {
     margin: 0;
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   /* end part */
 
@@ -1013,8 +1129,8 @@
     overflow: hidden;
   }
   :where([data-part='number-field']) > :where([data-part='group']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='number-field']) :where([data-part='input']) {
     flex: 1;
@@ -1055,7 +1171,7 @@
   }
   :where([data-part='number-field']) > :where([data-part='value']) {
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
     font-variant-numeric: tabular-nums;
   }
   /* end part */
@@ -1067,8 +1183,8 @@
     touch-action: none;
   }
   :where([data-drag]):focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-drag][data-grabbed]) {
     position: relative;
@@ -1077,8 +1193,8 @@
     box-shadow: var(--ui-shadow);
   }
   :where([data-drop][data-over]) {
-    outline: 2px dashed var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) dashed var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-drop-before]) {
     box-shadow: inset 0 2px 0 var(--ui-accent);
@@ -1100,7 +1216,7 @@
   :where([data-part='sortable-item']) {
     padding: var(--ui-space-2) var(--ui-space-3);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-bg);
     color: var(--ui-fg);
     font: var(--ui-font-size) var(--ui-font);
@@ -1116,7 +1232,7 @@
     touch-action: pan-x;
   }
   :where([data-swipe]:not([data-swiping])) {
-    transition: transform 200ms ease;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
   }
   :where([data-swiping]) {
     cursor: grabbing;
@@ -1141,8 +1257,8 @@
     border-bottom: 1px solid var(--ui-border);
   }
   :where([data-part='virtual-list']) :where([data-index]:focus-visible) {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: -2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
   }
   /* end part */
   /* part: virtual-grid */
@@ -1180,11 +1296,11 @@
     top: 0;
     z-index: 1;
     background: var(--ui-muted-bg);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: -2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
   }
   /* end part */
   /* part: form-errors */
@@ -1205,7 +1321,7 @@
   }
   :where([data-part='form-errors-title']) {
     margin: 0;
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='form-errors']) :where(ul) {
     margin: 0;
@@ -1238,10 +1354,17 @@
     color: inherit;
     text-decoration: none;
   }
-  :where([data-part='sidebar']) a:hover,
+  :where([data-part='sidebar']) a:hover {
+    background: var(--ui-muted-bg);
+  }
+  /* The current page: the accent's soft tint, and a bar at its start edge (not by colour alone). */
   :where([data-part='sidebar']) a[aria-current='page'] {
     background: var(--ui-sidebar-accent);
     color: var(--ui-sidebar-accent-fg);
+    box-shadow: inset 3px 0 0 var(--ui-accent);
+  }
+  :where([data-part='sidebar']) a[aria-current='page']:dir(rtl) {
+    box-shadow: inset -3px 0 0 var(--ui-accent);
   }
   :where([data-part='sidebar-trigger']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
@@ -1280,6 +1403,12 @@
       box-shadow: var(--ui-shadow);
     }
   }
+  /* Forced colours drop the tint and the bar: the current page is underlined. */
+  @media (forced-colors: active) {
+    :where([data-part='sidebar']) a[aria-current='page'] {
+      text-decoration: underline;
+    }
+  }
   /* end part */
 
   /* part: toast */
@@ -1289,7 +1418,7 @@
     position: fixed;
     inset-block: auto calc(16px + var(--ui-keyboard-inset, 0px));
     inset-inline: auto 16px;
-    z-index: 50;
+    z-index: var(--ui-z-toast);
     width: min(22rem, calc(100vw - 32px));
   }
   :where([data-part='toast-list']) {
@@ -1334,7 +1463,7 @@
   :where([data-part='toast-close']) {
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -1364,10 +1493,10 @@
     color: var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='info'] {
-    border-inline-start: 4px solid var(--ui-accent);
+    border-inline-start: 4px solid var(--ui-info);
   }
   :where([data-part='toast'])[data-type='info'] :where([data-part='toast-icon']) {
-    color: var(--ui-accent);
+    color: var(--ui-info);
   }
   :where([data-part='toast-icon']) {
     display: inline-flex;
@@ -1405,12 +1534,12 @@
     color: var(--ui-fg);
     font-family: var(--ui-font);
     font-size: var(--ui-font-size);
-    line-height: 1.5;
+    line-height: var(--ui-leading-normal);
   }
   :where(textarea[data-part='editor']):focus-visible,
   :where(div[data-part='editor']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where(textarea[data-part='editor'], [data-part='editor'] > [role='textbox']) {
     position: relative;
@@ -1447,18 +1576,18 @@
   }
   :where([data-part='editor'] > [role='textbox']) :where(code) {
     padding: 0 0.25em;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-muted-bg);
     font-family: var(--ui-font-mono);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='editor'] > [role='textbox']) :where(pre) {
     margin: var(--ui-space-1) 0;
     padding: var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-muted-bg);
     font-family: var(--ui-font-mono);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
     white-space: pre-wrap; /* long lines wrap (a pre would set the editor's width) */
     overflow-wrap: anywhere;
   }
@@ -1472,10 +1601,10 @@
   }
   :where([data-mention]) {
     padding: 0 0.2em;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='toolbar']) {
     display: flex;
@@ -1487,12 +1616,12 @@
     height: var(--ui-control-sm);
     padding: 0 var(--ui-space-1);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: var(--ui-muted);
     font-family: var(--ui-font);
     font-size: var(--ui-font-size);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
     cursor: pointer;
   }
   :where([data-part='tool'], [data-part='attach']):hover {
@@ -1513,23 +1642,23 @@
   }
   :where([data-part='count']) {
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
     font-variant-numeric: tabular-nums;
   }
   :where([data-part='count'])[data-over] {
     color: var(--ui-danger);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='send']) {
     height: var(--ui-control-sm);
     padding: 0 var(--ui-space-3);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-accent);
     color: var(--ui-accent-fg);
     font-family: var(--ui-font);
     font-size: var(--ui-font-size);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
     cursor: pointer;
   }
   :where([data-part='send']):disabled {
@@ -1538,7 +1667,7 @@
   }
   /* No display here: the behaviour shows and hides the list with the hidden attribute. */
   :where([data-part='suggestions']) {
-    z-index: 50;
+    z-index: var(--ui-z-overlay);
     min-width: 200px;
     max-width: calc(100vw - var(--ui-space-8));
     max-height: 240px;
@@ -1556,12 +1685,24 @@
   }
   :where([data-part='suggestion']) {
     padding: var(--ui-space-1) var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     cursor: pointer;
   }
   :where([data-part='suggestion'])[aria-selected='true'] {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
+  }
+  /* Forced colours drop the tint and the bar: a pressed tool is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tool'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='tool'])[aria-pressed='true'] * {
+      color: inherit;
+    }
   }
   /* end part */
 

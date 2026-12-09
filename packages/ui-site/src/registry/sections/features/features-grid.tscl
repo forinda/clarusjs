@@ -40,7 +40,7 @@
     :where(h2) {
       max-width: 22ch;
       margin: 0;
-      font: 700 calc(var(--ui-font-size) * 2) / 1.15 var(--ui-font-heading);
+      font: var(--ui-weight-bold) calc(var(--ui-font-size) * 2) / 1.15 var(--ui-font-heading);
       letter-spacing: -0.02em;
     }
     :where(ul) {
@@ -79,7 +79,7 @@
     }
     :where(.text) {
       margin: 0;
-      font: 600 calc(var(--ui-font-size) * 1.1) / 1.4 var(--ui-font-heading);
+      font: var(--ui-weight-semibold) calc(var(--ui-font-size) * 1.1) / 1.4 var(--ui-font-heading);
     }
     :where(a) {
       display: grid;

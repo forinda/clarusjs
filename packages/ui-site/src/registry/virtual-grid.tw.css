@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -35,7 +35,7 @@
     @apply sticky top-0 z-1 bg-(color:--ui-muted-bg) font-semibold;
   }
   :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) -outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-[calc(var(--ui-focus-width)_*_-1)];
   }
 
   @media (prefers-reduced-motion: reduce) {

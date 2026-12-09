@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -32,12 +32,12 @@
     color: var(--ui-fg);
     font-family: var(--ui-font);
     font-size: var(--ui-font-size);
-    line-height: 1.5;
+    line-height: var(--ui-leading-normal);
   }
   :where(textarea[data-part='editor']):focus-visible,
   :where(div[data-part='editor']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where(textarea[data-part='editor'], [data-part='editor'] > [role='textbox']) {
     position: relative;
@@ -74,18 +74,18 @@
   }
   :where([data-part='editor'] > [role='textbox']) :where(code) {
     padding: 0 0.25em;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-muted-bg);
     font-family: var(--ui-font-mono);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='editor'] > [role='textbox']) :where(pre) {
     margin: var(--ui-space-1) 0;
     padding: var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-muted-bg);
     font-family: var(--ui-font-mono);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
     white-space: pre-wrap; /* long lines wrap (a pre would set the editor's width) */
     overflow-wrap: anywhere;
   }
@@ -99,10 +99,10 @@
   }
   :where([data-mention]) {
     padding: 0 0.2em;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='toolbar']) {
     display: flex;
@@ -114,12 +114,12 @@
     height: var(--ui-control-sm);
     padding: 0 var(--ui-space-1);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: var(--ui-muted);
     font-family: var(--ui-font);
     font-size: var(--ui-font-size);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
     cursor: pointer;
   }
   :where([data-part='tool'], [data-part='attach']):hover {
@@ -140,23 +140,23 @@
   }
   :where([data-part='count']) {
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
     font-variant-numeric: tabular-nums;
   }
   :where([data-part='count'])[data-over] {
     color: var(--ui-danger);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='send']) {
     height: var(--ui-control-sm);
     padding: 0 var(--ui-space-3);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-accent);
     color: var(--ui-accent-fg);
     font-family: var(--ui-font);
     font-size: var(--ui-font-size);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
     cursor: pointer;
   }
   :where([data-part='send']):disabled {
@@ -165,7 +165,7 @@
   }
   /* No display here: the behaviour shows and hides the list with the hidden attribute. */
   :where([data-part='suggestions']) {
-    z-index: 50;
+    z-index: var(--ui-z-overlay);
     min-width: 200px;
     max-width: calc(100vw - var(--ui-space-8));
     max-height: 240px;
@@ -183,12 +183,24 @@
   }
   :where([data-part='suggestion']) {
     padding: var(--ui-space-1) var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     cursor: pointer;
   }
   :where([data-part='suggestion'])[aria-selected='true'] {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
+  }
+  /* Forced colours drop the tint and the bar: a pressed tool is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tool'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='tool'])[aria-pressed='true'] * {
+      color: inherit;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

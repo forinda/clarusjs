@@ -61,42 +61,51 @@ const tokenRule = (re: RegExp) => Object.fromEntries([...(css.match(re)?.[1] ?? 
 const light = tokenRule(/^:root \{([^}]*)\}/m)
 const osDark = tokenRule(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme='light'\]\) \{([^}]*)\}/)
 const toggleDark = tokenRule(/^:root\[data-theme='dark'\] \{([^}]*)\}/m)
-const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'accent-fg', 'accent-soft', 'danger', 'shadow']
-const NEW = ['card', 'card-fg', 'popover', 'popover-fg', 'secondary', 'secondary-fg', 'muted-bg', 'accent-soft-fg', 'danger-fg', 'input', 'ring', 'sidebar', 'sidebar-fg', 'sidebar-accent', 'sidebar-accent-fg', 'sidebar-border', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg']
+const scopedDark = tokenRule(/^:where\(\[data-theme='dark'\]\) \{([^}]*)\}/m)
+const scopedLight = tokenRule(/^:where\(\[data-theme='light'\]\) \{([^}]*)\}/m)
+const derived = tokenRule(/^:where\(:root, \[data-theme\], \[data-ui-theme\]\) \{([^}]*)\}/m)
+// The inputs: what a theme sets per mode (D2: one accent; everything else about it is derived).
+const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'accent-fg', 'danger', 'shadow']
+const NEW = ['raised', 'overlay', 'danger-fg', 'input', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg', 'info', 'info-fg']
+const STATUS_SOFT = ['danger', 'warning', 'success', 'info'].flatMap((k) => [`${k}-soft`, `${k}-soft-fg`])
+const DERIVED = [...STATUS_SOFT, 'subtle', 'card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
 const SPACE = ['space', ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `space-${n}`), 'control-sm', 'control-md', 'control-lg']
-const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE]
+const TYPE = ['type-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl', 'leading-tight', 'leading-normal', 'weight-regular', 'weight-medium', 'weight-semibold', 'weight-bold']
+const SCALES = [...TYPE, 'radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
+const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE, ...SCALES]
 
-test('theme builder: the :root rule defines 40 tokens (5 of them chart colours) and the spacing scale, and both dark rules define every colour token', () => {
-  expect(Object.keys(light).sort()).toEqual([...EXISTING, ...NEW, ...CHART, ...SPACE].sort())
+test('theme builder: the :root rule defines 28 input tokens (5 of them chart colours) and the scales, and every dark rule defines every colour input', () => {
+  expect(Object.keys(light).sort()).toEqual([...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].sort())
   expect(light.space).toBe('4px')
   expect(light['space-6']).toBe('calc(var(--ui-space) * 6)')
-  const colours = [...EXISTING, ...NEW, ...CHART, ...SPACE].filter((t) => !MODELESS.includes(t)).sort()
+  const colours = [...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].filter((t) => !MODELESS.includes(t)).sort()
   expect(Object.keys(osDark).sort()).toEqual(colours)
   expect(toggleDark).toEqual(osDark)
+  expect(scopedDark).toEqual(osDark)
+  expect(Object.keys(scopedLight).sort()).toEqual(colours)
+  for (const k of colours) expect(scopedLight[k], k).toBe(light[k])
 })
 
-test('theme builder: new tokens default to today\'s values', () => {
-  for (const set of [light, osDark]) {
-    expect(set.card).toBe(set.bg)
-    expect(set.popover).toBe(set.bg)
-    expect(set['card-fg']).toBe(set.fg)
-    expect(set['popover-fg']).toBe(set.fg)
-    expect(set.ring).toBe(set.accent)
-    expect(set.secondary).toBe(set['accent-soft'])
-    expect(set['secondary-fg']).toBe(set.fg)
-    expect(set['muted-bg']).toBe(set['accent-soft'])
-    expect(set['accent-soft-fg']).toBe(set.fg)
-    expect(set.sidebar).toBe(set.bg)
-    expect(set['sidebar-fg']).toBe(set.fg)
-    expect(set['sidebar-accent']).toBe(set['accent-soft'])
-    expect(set['sidebar-accent-fg']).toBe(set.fg)
-    expect(set['sidebar-border']).toBe(set.border)
-  }
+test('R6: surfaces alias the background; the accent brings its ring, hover and soft tint (color-mix); declared where a theme can change', () => {
+  expect(Object.keys(derived).sort()).toEqual([...DERIVED].sort())
+  for (const k of ['card', 'sidebar']) expect(derived[k], k).toBe('var(--ui-raised)')
+  expect(derived.popover).toBe('var(--ui-overlay)')
+  for (const k of ['card-fg', 'popover-fg', 'sidebar-fg', 'secondary-fg', 'accent-soft-fg']) expect(derived[k], k).toBe('var(--ui-fg)')
+  expect(derived['sidebar-border']).toBe('var(--ui-border)')
+  expect(derived.ring).toBe('var(--ui-accent)')
+  expect(derived['accent-hover']).toBe('light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%))')
+  expect(derived['accent-soft']).toBe('color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))')
+  expect(derived['sidebar-accent-fg']).toBe('var(--ui-accent-soft-fg)')
+  // No input rule copies a derived value: override --ui-accent on [data-theme] or [data-ui-theme] and all of it follows.
+  for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) for (const k of DERIVED) expect(set, k).not.toHaveProperty(k)
   expect(light['danger-fg']).toBe('#ffffff')
-  expect(light['font-size']).toBe('14px')
   expect(light['font-heading']).toBe('var(--ui-font)')
   expect(light['font-mono']).toBe('ui-monospace, monospace')
+})
+
+test('R6 (#828 item 4): a floating surface takes its text colour from --ui-popover-fg, not a second color that overrides it', () => {
+  expect(css).not.toMatch(/color: var\(--ui-popover-fg\);\s*color: var\(--ui-fg\);/)
 })
 
 const rulesPart = css.slice(css.indexOf('/* part: '))
@@ -129,8 +138,8 @@ test('theme builder: text sizes scale from --ui-font-size', () => {
   const sizes = [...rulesPart.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1]!)
   const fonts = [...rulesPart.matchAll(/(?<![-\w])font:\s*([^;]+);/g)].map((m) => m[1]!)
   expect(sizes.length + fonts.length).toBeGreaterThan(0)
-  for (const v of sizes) expect(v).toMatch(/var\(--ui-font-size\)|^inherit$/)
-  for (const v of fonts) expect(v).toMatch(/var\(--ui-font-size\)|^inherit$/)
+  for (const v of sizes) expect(v).toMatch(/var\(--ui-(font-size|text-[\w]+)\)|^inherit$/)
+  for (const v of fonts) expect(v).toMatch(/var\(--ui-(font-size|text-[\w]+)\)|^inherit$/)
 })
 
 test('theme builder: no literal colours outside the token rules', () => {
@@ -140,7 +149,7 @@ test('theme builder: no literal colours outside the token rules', () => {
 })
 
 test('theme builder: all rules after the tokens sit in one @layer components; the tokens stay unlayered', () => {
-  const after = css.slice(css.indexOf("[data-theme='dark'] {"))
+  const after = css.slice(css.indexOf(":where(:root, [data-theme], [data-ui-theme]) {"))
   const rest = after.slice(after.indexOf('}') + 1).trim()
   expect(rest).toMatch(/^@layer components \{[\s\S]*\}$/)
   expect(css.slice(0, css.indexOf('@layer'))).not.toContain('/* part: ')
@@ -164,7 +173,7 @@ test('#review: sheets size with border-box and inset, not 100vw', () => {
 
 test('toast kinds: success, error, info, warning tint the toast from their tokens; the kind word is read, not shown', () => {
   const toast = css.slice(css.indexOf('/* part: toast */'), css.indexOf('/* end part */', css.indexOf('/* part: toast */')))
-  for (const [kind, token] of [['success', 'success'], ['error', 'danger'], ['warning', 'warning'], ['info', 'accent']]) {
+  for (const [kind, token] of [['success', 'success'], ['error', 'danger'], ['warning', 'warning'], ['info', 'info']]) {
     expect(toast, kind).toMatch(new RegExp(`\\[data-type='${kind}'\\][^{]*\\{[^}]*var\\(--ui-${token}\\)`))
   }
   expect(toast).toMatch(/:where\(\[data-part='toast-kind'\]\) \{[^}]*clip-path: inset\(50%\)/)
@@ -199,7 +208,7 @@ const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((
 test('R2: control boundaries (--ui-input) and the focus ring (--ui-ring) meet 3:1 against the background, light and dark (WCAG 1.4.11)', () => {
   for (const [mode, set] of [['light', light], ['os dark', osDark], ['toggle dark', toggleDark]] as const) {
     expect(ratio(set.input!, set.bg!), `${mode} input`).toBeGreaterThanOrEqual(3)
-    expect(ratio(set.ring!, set.bg!), `${mode} ring`).toBeGreaterThanOrEqual(3)
+    expect(ratio(set.accent!, set.bg!), `${mode} ring (= accent)`).toBeGreaterThanOrEqual(3)
   }
 })
 
@@ -213,6 +222,156 @@ test('R2: the switch track and the composite fields\' boxes draw with --ui-input
     ":where([data-part='number-field']) > :where([data-part='group']):focus-within",
     ":where(textarea[data-part='editor']):focus-visible,\n  :where(div[data-part='editor']):focus-within",
   ]) {
-    expect(blockOf(sel), sel).toMatch(/outline: 2px solid var\(--ui-ring\);\s*outline-offset: 2px;/)
+    expect(blockOf(sel), sel).toMatch(/outline: var\(--ui-focus-width\) solid var\(--ui-ring\);\s*outline-offset: var\(--ui-focus-offset\);/)
+  }
+})
+
+test('R5a: radius, motion, layer and focus scales: tokens on :root, and every rule reads them instead of literals', () => {
+  expect(light['radius-sm']).toBe('calc(var(--ui-radius) / 2)')
+  expect(light['radius-md']).toBe('var(--ui-radius)')
+  expect(light['radius-lg']).toBe('calc(var(--ui-radius) * 1.5)')
+  expect(light['radius-full']).toBe('999px')
+  expect(light['duration-fast']).toBe('150ms')
+  expect(light['duration-normal']).toBe('200ms')
+  expect(light['ease-standard']).toBe('cubic-bezier(0.2, 0, 0, 1)')
+  expect(light['ease-enter']).toBe('cubic-bezier(0.05, 0.7, 0.1, 1)')
+  expect([light['z-overlay'], light['z-toast']]).toEqual(['50', '60'])
+  expect([light['focus-width'], light['focus-offset']]).toEqual(['2px', '2px'])
+  const rules = rulesPart.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const [, v] of rules.matchAll(/border(?:-[a-z]+)*-radius:\s*([^;]+);/g)) expect(v, `radius ${v}`).toMatch(/^(0|50%|var\(--ui-(radius(-sm|-md|-lg|-full)?|group-radius-(start|end), var\(--ui-radius\))\))$/)
+  for (const [, v] of rules.matchAll(/(?<![-\w])(?:transition|animation):\s*([^;]+);/g)) expect(v, `motion ${v}`).not.toMatch(/\d(ms|s)\b|(?<![-\w])ease(-out|-in|-in-out)?(?![-\w])/)
+  for (const [, v] of rules.matchAll(/z-index:\s*([^;]+);/g)) expect(v, `z ${v}`).toMatch(/^(1|var\(--ui-z-[a-z]+\))$/)
+  for (const [, v] of rules.matchAll(/outline:\s*([^;]+);/g)) if (v !== 'none') expect(v, `outline ${v}`).toMatch(/^var\(--ui-focus-width\) (solid|dashed) var\(--ui-ring\)$/)
+  for (const [, v] of rules.matchAll(/outline-offset:\s*([^;]+);/g)) expect(v, `offset ${v}`).toMatch(/^(var\(--ui-focus-offset\)|calc\(var\(--ui-focus-width\) \* -1\))$/)
+})
+
+test('R5b: type scale from a rem base: 1.2 ratio upward, two small steps, leading and weights as tokens; rules use them', () => {
+  expect(light['font-size']).toBe('0.875rem') // follows the reader's browser setting (D4)
+  expect(light['type-ratio']).toBe('1.2')
+  expect(light['text-xs']).toBe('calc(var(--ui-font-size) - 0.125rem)')
+  expect(light['text-sm']).toBe('calc(var(--ui-font-size) - 0.0625rem)')
+  expect(light['text-md']).toBe('var(--ui-font-size)')
+  expect(light['text-lg']).toBe('calc(var(--ui-font-size) * var(--ui-type-ratio))')
+  expect(light['text-xl']).toBe('calc(var(--ui-text-lg) * var(--ui-type-ratio))')
+  expect(light['text-2xl']).toBe('calc(var(--ui-text-xl) * var(--ui-type-ratio))')
+  expect([light['leading-tight'], light['leading-normal']]).toEqual(['1.25', '1.5'])
+  expect(['regular', 'medium', 'semibold', 'bold'].map((w) => light[`weight-${w}`])).toEqual(['400', '500', '600', '700'])
+  const rules = rulesPart.replace(/\/\*[\s\S]*?\*\//g, '')
+  expect(rules).not.toMatch(/calc\(var\(--ui-font-size\) [-+]/)
+  for (const [, v] of rules.matchAll(/font-weight:\s*([^;]+);/g)) expect(v, `weight ${v}`).toMatch(/^(var\(--ui-weight-(regular|medium|semibold|bold)\)|inherit)$/)
+  for (const [, v] of rules.matchAll(/(?<![-\w])font:\s*([^;]+);/g)) expect(v, `font ${v}`).not.toMatch(/^\d/)
+  for (const [, v] of rules.matchAll(/line-height:\s*([^;]+);/g)) expect(v, `leading ${v}`).not.toMatch(/^1\.5$/)
+})
+
+const oklch = (hex: string) => {
+  // l is OKLCH lightness
+  const [r, g, b] = hex.slice(1).match(/../g)!.map((x) => lin(parseInt(x, 16) / 255)) as [number, number, number]
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 }
+}
+
+test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
+  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))')
+  for (const k of ['secondary', 'muted-bg']) expect(derived[k], k).toBe('var(--ui-subtle)')
+  expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
+  expect(blockOf(":where([data-part='sidebar']) a:hover")).toContain('background: var(--ui-muted-bg);')
+})
+
+test('D2: the sidebar\'s current page is a selection: the soft accent tint (in dark --ui-subtle is the raised surface\'s own colour) and an accent bar, not colour alone', () => {
+  expect(derived['sidebar-accent']).toBe('var(--ui-accent-soft)')
+  const current = blockOf(":where([data-part='sidebar']) a[aria-current='page']")
+  expect(current).toContain('background: var(--ui-sidebar-accent);')
+  expect(current).toContain('box-shadow: inset 3px 0 0 var(--ui-accent);')
+  expect(blockOf(":where([data-part='sidebar']) a[aria-current='page']:dir(rtl)")).toContain('box-shadow: inset -3px 0 0 var(--ui-accent);')
+})
+
+test('R4: light neutrals are tinted toward the accent\'s hue (D2), lightly (OKLCH chroma 0.005 to 0.03)', () => {
+  const hue = oklch(light.accent!).h
+  for (const k of ['fg', 'muted', 'border', 'input']) {
+    const { c, h } = oklch(light[k]!)
+    expect(Math.abs(h - hue), `${k} hue ${h}`).toBeLessThan(10)
+    expect(c, `${k} chroma`).toBeGreaterThanOrEqual(0.005)
+    expect(c, `${k} chroma`).toBeLessThanOrEqual(0.03)
+  }
+  expect(ratio(light.muted!, light.bg!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R3: status roles: danger, warning, success and info each bring a soft container and its text (mixed in oklab, so the hue stays)', () => {
+  for (const k of ['danger', 'warning', 'success', 'info']) {
+    expect(derived[`${k}-soft`], k).toBe(`color-mix(in oklab, var(--ui-${k}) 12%, var(--ui-bg))`)
+    expect(derived[`${k}-soft-fg`], k).toBe(`var(--ui-${k})`)
+  }
+  for (const set of [light, osDark]) expect(ratio(set['info-fg']!, set.info!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R3: warning is amber (OKLCH hue 70-85) in both modes, well apart from danger (at least 30 degrees)', () => {
+  for (const set of [light, osDark]) {
+    const w = oklch(set.warning!).h, d = oklch(set.danger!).h
+    expect(w, `warning ${set.warning}`).toBeGreaterThanOrEqual(70)
+    expect(w).toBeLessThanOrEqual(85)
+    expect(w - d, `${set.warning} vs ${set.danger}`).toBeGreaterThanOrEqual(30)
+  }
+  expect(ratio(light['warning-fg']!, light.warning!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R7: dark surfaces step lighter (raised +0.04 L, overlay +0.08 L), light ones stay the background; what sits on them still reads', () => {
+  expect([light.raised, light.overlay]).toEqual([light.bg, light.bg])
+  for (const set of [osDark, toggleDark, scopedDark]) {
+    const bg = oklch(set.bg!).l
+    expect(oklch(set.raised!).l - bg).toBeCloseTo(0.04, 2)
+    expect(oklch(set.overlay!).l - bg).toBeCloseTo(0.08, 2)
+    for (const s of [set.bg!, set.raised!, set.overlay!]) {
+      expect(ratio(set.input!, s), `input on ${s}`).toBeGreaterThanOrEqual(3)
+      for (const t of ['fg', 'muted', 'accent', 'danger', 'success', 'warning', 'info']) expect(ratio(set[t]!, s), `${t} on ${s}`).toBeGreaterThanOrEqual(4.5)
+    }
+  }
+})
+
+test('R7: the dark accent is the light one lighter and less saturated (+0.1 to +0.25 L, chroma down 15 to 25%); dark neutrals share its hue', () => {
+  const a = oklch(light.accent!), d = oklch(osDark.accent!)
+  expect(d.l - a.l).toBeGreaterThanOrEqual(0.1)
+  expect(d.l - a.l).toBeLessThanOrEqual(0.25)
+  expect(d.c / a.c).toBeGreaterThanOrEqual(0.75)
+  expect(d.c / a.c).toBeLessThanOrEqual(0.85)
+  for (const k of ['bg', 'fg', 'muted', 'border', 'input', 'raised', 'overlay']) expect(Math.abs(oklch(osDark[k]!).h - a.h), k).toBeLessThan(10)
+  expect(ratio(osDark['accent-fg']!, osDark.accent!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R10: control heights never go below 24px (WCAG 2.5.8), whatever the density', () => {
+  for (const [s, n] of [['sm', '7.5'], ['md', '9'], ['lg', '11']]) expect(css).toContain(`--ui-control-${s}: max(24px, calc(var(--ui-space) * ${n}));`)
+})
+
+test('R10: tabs sit on the control scale; switch, checkbox and radio geometry follow --ui-space, not px literals', () => {
+  expect(blockOf(":where([data-part='tab'])")).toContain('min-height: var(--ui-control-md);')
+  // 36x20 at 4px, as before, and never smaller: at Compact density (3px) the step would give 27x15 and 13.5px boxes.
+  expect(blockOf(":where([data-part='switch']) input")).toMatch(/width: max\(36px, calc\(var\(--ui-space\) \* 9\)\);\s*height: max\(20px, var\(--ui-space-5\)\);/)
+  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='radio']) input"]) {
+    expect(blockOf(sel), sel).toMatch(/width: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);\s*height: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);/)
+  }
+  // Every length follows --ui-space, with a px floor at most.
+  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='switch']) input", ":where([data-part='switch']) input::after", ":where([data-part='switch']) input:checked::after", ":where([data-part='radio']) input"]) {
+    for (const [, v] of blockOf(sel).matchAll(/(?:width|height|top|inset-inline-start):([^;]*);/g)) expect(v!.replace(/max\(\d+px, /g, ''), `${sel}: ${v}`).not.toMatch(/\d+px/)
+  }
+})
+
+test('D2: chart series 1 is the accent, light and dark (one brand colour per mode)', () => {
+  for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) expect(set['chart-1']).toBe(set.accent)
+})
+
+test('forced colours: a switch draws its track with a CanvasText border and its on state in Highlight; the current page is underlined', () => {
+  const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input \{[^}]*border: 1px solid CanvasText;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked \{[^}]*background: Highlight;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked::after \{[^}]*background: HighlightText;/)
+  expect(forced).toMatch(/:where\(\[data-part='sidebar'\]\) a\[aria-current='page'\] \{[^}]*text-decoration: underline;/)
+})
+
+test('forced colours: a pressed toggle and a pressed editor tool are a Highlight fill (the tint, accent border and bar are dropped there)', () => {
+  const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
+  for (const sel of ["[data-part='toggle-item'])[aria-pressed='true']", "[data-part='tool'])[aria-pressed='true']"]) {
+    const rule = forced.slice(forced.indexOf(`:where(${sel} {`))
+    expect(rule, sel).toMatch(/^[^}]*forced-color-adjust: none;[^}]*background: Highlight;\s*color: HighlightText;/)
+    expect(forced, sel).toContain(`:where(${sel} * {\n      color: inherit;`)
   }
 })

@@ -35,6 +35,6 @@
     margin: 0;
     padding-inline-start: calc(var(--ui-space) * 11);
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
 </style>
