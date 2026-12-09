@@ -872,6 +872,12 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
   const write = (name: string, value: string, o: CookieOptions) => {
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
+    // Browsers drop a __Secure- cookie without Secure, and a __Host- one that also has a Path other than / or a
+    // Domain (prefixes compared ignoring case): refused here, where the mistake is, not lost in the browser.
+    const host = /^__host-/i.test(name)
+    const prefixed = host || /^__secure-/i.test(name)
+    if (prefixed && o.secure === false) throw new Error(`cookies.set: ${name} must be secure (its prefix says so)`)
+    if (host && (path !== '/' || o.domain !== undefined)) throw new Error(`cookies.set: ${name} must have path '/' and no domain (its __Host- prefix says so)`)
     // An attribute value ends at ';': one with ;, a comma, whitespace or a control character would add attributes.
     for (const [key, v] of [['path', path], ['domain', o.domain]] as const) if (v !== undefined && /[;,\s\x00-\x1f\x7f]/.test(v)) throw new Error(`cookies.set: ${key} ${JSON.stringify(v)} has a character a cookie attribute can't hold`)
     let header = `${name}=${encodeURIComponent(value)}; Path=${path}`
@@ -882,7 +888,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     header += `; SameSite=${({ lax: 'Lax', strict: 'Strict', none: 'None' } as const)[o.sameSite ?? 'lax']}`
     // Secure unless the Vite dev server answers: never guessed from the request's URL, which behind a proxy can be
     // http://localhost in production. (Browsers accept Secure cookies on http://localhost, so vite preview works.)
-    if (o.secure ?? !dev) header += '; Secure'
+    if (o.secure ?? (prefixed || !dev)) header += '; Secure'
     out.set(`${name};${path};${o.domain ?? ''}`, header)
   }
   return {
