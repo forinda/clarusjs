@@ -272,10 +272,12 @@ export function effect(fn: () => void | (() => void)): () => void {
  * A value computed from other signals, kept up to date as they change. Read-only. In an island's script it reads as
  * a plain variable.
  * @example
- * ```ts
- * let price = state(20)
- * let quantity = state(3)
- * const total = derived(() => price * quantity) // 60, then follows both
+ * ```tscl
+ * <script lang="ts">
+ *   let price = state(20)
+ *   let quantity = state(3)
+ *   const total = derived(() => price * quantity) // 60, then follows both
+ * </script>
  * ```
  * @see https://clarusjs.com/reference/runtime#derived
  */
@@ -303,10 +305,12 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
  * Use a store (a module-level `state()`) in an island: `let items = shared(todos)` makes `items` read and write the
  * store, so every island using it stays in sync. On the server it renders the store's initial value.
  * @example
- * ```ts
- * import { todos } from '../stores/todos.ts'
- * let items = shared(todos)
- * function add(text) { items = [...items, text] } // every island showing todos updates
+ * ```tscl
+ * <script lang="ts">
+ *   import { todos } from '../stores/todos.ts'
+ *   let items = shared(todos)
+ *   function add(text: string) { items = [...items, text] } // every island showing todos updates
+ * </script>
  * ```
  * @see https://clarusjs.com/reference/runtime#shared
  */

@@ -38,10 +38,12 @@ test('the bundled server answers over LSP: a template error comes back', async (
 
 // Size budget, set from the first build with the server (2.6 MB of bundles, a 625 KB .vsix): raising it is a
 // deliberate change in its own PR (AGENTS.md).
-test('size budget: the two bundles stay within 3 MB', async () => {
+// 3.1 MB (approved by the maintainer, 2026-12-09): main is at 3,145,565 B (163 B of room); batch 10's compile checks
+// and the non-reactive-update lint rule, bundled with the compiler, take it to 3,149,775 B.
+test('size budget: the two bundles stay within 3.1 MB', async () => {
   const { statSync } = await import('node:fs')
   const total = ['extension.js', 'server.js'].reduce((n, f) => n + statSync(resolve(pkg, 'dist', f)).size, 0)
-  expect(total, `${total} B`).toBeLessThanOrEqual(3 * 1024 * 1024)
+  expect(total, `${total} B`).toBeLessThanOrEqual(3.1 * 1024 * 1024)
 })
 
 test('the extension declares limited support for untrusted workspaces (the server then uses its bundled compiler)', () => {

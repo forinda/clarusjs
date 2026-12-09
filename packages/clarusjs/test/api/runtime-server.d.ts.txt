@@ -1,0 +1,5 @@
+// classValue
+export declare function classValue(value: unknown): string;
+
+// styleValue
+export declare function styleValue(value: unknown): string;

@@ -1,0 +1,7 @@
+{{-- A stylesheet imported in the script isn't linked into any page: @import it in the template (#1127). --}}
+<script>
+  import './script-css-import.css'
+  const { title } = defProps()
+</script>
+
+<p>{{ title }}</p>

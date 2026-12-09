@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -157,6 +157,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     signals.set(name, 'input')
     scriptScope.add(name)
   }
+  // #1131: the script's own state, derived or shared where the compiler needs the runtime's
+  const shadow = parsed.script ? runtimeShadow(parsed.script.code, split.imports, inputNames.size > 0) : undefined
+  if (shadow) fail(shadow.message, parsed.script!.start + shadow.start)
   // @model inputs may be written: the write goes to the parent island (or, with none, stays here).
   for (const i of stateful ? parsed.inputs.filter((x) => x.model && !signals.has(x.name)) : []) {
     signals.set(i.name, 'model')

@@ -479,7 +479,7 @@ export function invalidate(prefix: unknown[] = []): void {
  * Set a cached answer (an optimistic edit) and show it in every resource using that key; creates it if missing.
  * @example
  * ```ts
- * setData(['items', { page }], (rows) => rows.map((r) => (r.id === id ? { ...r, name } : r)))
+ * setData<Item[]>(['items', { page }], (rows = []) => rows.map((r) => (r.id === id ? { ...r, name } : r)))
  * ```
  * @see https://clarusjs.com/reference/fetch#setdata
  */
