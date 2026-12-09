@@ -395,10 +395,13 @@ export function createHandler(
   function entriesOf(route: Route): Promise<Params[] | null> {
     if (!entriesCache.has(route)) {
       const file = `/${route.file.replace(/\.[^./]+$/, '.load.ts')}`
-      entriesCache.set(route, (async () => {
+      const list = (async () => {
         const mod = data[file] ? await data[file]!() : undefined
         return mod?.entries ? await mod.entries() : null
-      })())
+      })()
+      // A failed import or entries() isn't kept: the next request tries again.
+      list.catch(() => entriesCache.delete(route))
+      entriesCache.set(route, list)
     }
     return entriesCache.get(route)!
   }

@@ -96,3 +96,12 @@ test('a page\'s .load.ts that fails to import answers the 500 and is heard, for 
   }
   expect(seen).toHaveLength(2)
 })
+
+test('a dynamic route\'s .load.ts that fails to import once is imported again on the next request', async () => {
+  let tries = 0
+  const h = createHandler({ '/src/pages/item/[id].tscl': ok }, {
+    data: { '/src/pages/item/[id].load.ts': async () => (++tries === 1 ? boom() : { entries: () => [{ id: '1' }] }) },
+  })
+  expect((await h.fetch(new Request('http://x/item/1'))).status).toBe(500)
+  expect((await h.fetch(new Request('http://x/item/1'))).status).toBe(200)
+})
