@@ -3,6 +3,7 @@
 ## Unreleased
 
 - New lint rule `for-outer-row`: in a nested `@for`, an inner row that reads neither its item nor `$index` but uses `$first`, `$last`, `$even`, `$odd` or `$count` is flagged: those are the inner loop's, and the message shows how to name the outer row's (`let first = $first`).
+- In a `.ts` test next to a component, `import { render } from './x.tscl'` is typed with the component's props (a wrong or unknown prop is an error), and `attach` is known; before, the import was an error ("has no exported member 'render'").
 
 ## 0.7.0
 
