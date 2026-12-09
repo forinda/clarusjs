@@ -690,3 +690,21 @@ export const ext = from({ subscribe: () => () => {} }, { get: () => n, set: (v: 
     expect.stringMatching(/^src\/a\.tscl:5:18 .*is not assignable to parameter of type '"a state\(\) or from\(\) store, not a derived\(\)"'/),
   ])
 })
+
+// #842: @for renders @empty for a missing list, as for an empty one: check takes an optional or nullable list.
+test('#842: @for takes a list that may be null or undefined; a non-iterable is still an error', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  type Row = { id: number; name: string }
+  const { maybe, gone } = defProps<{ maybe?: Row[]; gone?: Set<Row> | null }>()
+  let n = state(1)
+</script>
+<ul>@for (r of maybe; track r.id) {<li>{{ r.name }}</li>} @empty {<li>none</li>}</ul>
+<ul>@for (r of gone; track r.id) {<li>{{ r.name.toUpperCase() }}</li>}</ul>
+<ul>@for (r of n; track r) {<li>{{ r }}</li>}</ul>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:8:16 Argument of type 'number' is not assignable to parameter of type 'Iterable<unknown>'/),
+  ])
+})

@@ -121,6 +121,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit('declare function effect(fn: () => void | (() => void)): () => void\n')
   }
   emit('declare function __cl_use(value: unknown): void\n')
+  emit('declare function __cl_list<L extends Iterable<unknown> | null | undefined>(list: L): NonNullable<L>\n')
   emit('declare const __cl_bool: boolean\n') // a row's $first…: boolean, not narrowed to false
   // @transition (name, options): typed as clarusjs/motion takes them. Declared only where used, so a file without one
   // needs no clarusjs/motion types.
@@ -537,8 +538,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
         transitionCall(node.transition)
         emit('  for (const ')
         copy(node.item, node.itemStart)
-        emit(' of ')
+        // #842: a missing list renders @empty, as an empty one does (the runtime reads list ?? [])
+        emit(' of __cl_list(')
         copy(node.list, node.listStart)
+        emit(')')
         // The row's implicit names: $index and $count numbers; $first, $last, $even, $odd booleans.
         emit(') {\n    const $index: number = 0, $count: number = 0, $first = __cl_bool, $last = __cl_bool, $even = __cl_bool, $odd = __cl_bool; __cl_use([$index, $count, $first, $last, $even, $odd])\n')
         // let s = $index (#585): the same value under its own name.
