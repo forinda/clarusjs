@@ -108,7 +108,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 /* Focused by the skip link and after navigation (the new page's heading or <main>), not controls: no ring after a
    click; keyboard users keep it so they can see where they are. */
 [tabindex="-1"]:focus:not(:focus-visible) { outline: none; } /* keyboard focus (the skip link) keeps its ring */
-a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
 .site-header {
   position: sticky;

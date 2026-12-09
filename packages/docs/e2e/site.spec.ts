@@ -757,6 +757,15 @@ test('#916: inline code wraps at 320px instead of widening the page', async ({ p
   expect(lines.every((n) => n === 1)).toBe(true)
 })
 
+test('#916: a <summary> gets the focus ring, like links and buttons', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/routing')
+  const summary = page.locator('.toc-inline > summary')
+  await summary.focus()
+  const ring = await summary.evaluate((el) => ({ visible: el.matches(':focus-visible'), style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth }))
+  expect(ring).toEqual({ visible: true, style: 'solid', width: '2px' })
+})
+
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
