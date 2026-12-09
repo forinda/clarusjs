@@ -86,8 +86,8 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
       name: 'check',
       description: 'Type-check and lint the clarusjs project (every .tscl file and page, and the .ts they use): errors and warnings at file:line:col, as `clarusjs check` reports them. Run it after editing. It loads the project\'s vite.config and TypeScript, so it runs only on the server\'s folder or one of its workspace packages that uses clarusjs.',
       inputSchema: { type: 'object', properties: { root: { type: 'string', description: "The server's folder (the default) or one of its workspace packages whose package.json lists clarusjs" } } },
-      run(args) {
-        const run = runClarus(['check', rootOf(args), '--json'], options.cwd)
+      async run(args) {
+        const run = await runClarus(['check', rootOf(args), '--json'], options.cwd)
         let diagnostics: { file: string; line: number; column: number; severity: string; code: string; message: string }[]
         try { diagnostics = JSON.parse(run.stdout) } catch { return reply(run.stderr || run.stdout || 'clarusjs check failed', true) }
         if (!diagnostics.length) return reply('No errors.')
@@ -100,8 +100,8 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
       name: 'explain',
       description: "Where each part of a built route runs: rendering (build, server, browser), data, islands with their size and attach mode, JavaScript and CSS. Needs `vite build` first. Without a route, lists the routes.",
       inputSchema: { type: 'object', properties: { route: { type: 'string', description: 'A route such as /guide/intro' }, root: { type: 'string', description: "The project's folder, inside the server's folder" } } },
-      run(args) {
-        const run = runClarus(['explain', ...(str(args.route) ? [str(args.route)!] : []), '--root', rootOf(args)], options.cwd)
+      async run(args) {
+        const run = await runClarus(['explain', ...(str(args.route) ? [str(args.route)!] : []), '--root', rootOf(args)], options.cwd)
         return run.status ? reply(run.stderr.trim() || run.stdout.trim(), true) : reply(run.stdout.trim())
       },
     },
