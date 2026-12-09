@@ -1,5 +1,15 @@
 # @clarusjs/language-server
 
+## 0.8.1
+
+### Patch Changes
+
+- [#939](https://github.com/forinda/clarusjs/pull/939) [`61b27f9`](https://github.com/forinda/clarusjs/commit/61b27f998899925ac38c97ec773db358710abfef) Thanks [@forinda](https://github.com/forinda)! - Scanning a `.tscl` file stays linear with unclosed `{{` in attribute values and unclosed `@if (` conditions: each was scanned to the end of the file, so a file with thousands of them took seconds per keystroke (and at startup). A hole now ends with its attribute value, and a condition with its line once it runs past 1,024 characters.
+
+- [#816](https://github.com/forinda/clarusjs/pull/816) [`5d09531`](https://github.com/forinda/clarusjs/commit/5d0953131cd18bc45406817dd231a6fd24a397bb) Thanks [@forinda](https://github.com/forinda)! - Language server: a compile warning that a lint rule also reports at the same place (`one-root`) is shown once, as the lint finding with its quick fix. Theme: the page head and the contents part have one root, as components now must ([#810](https://github.com/forinda/clarusjs/issues/810)).
+
+- [#1022](https://github.com/forinda/clarusjs/pull/1022) [`5b567e4`](https://github.com/forinda/clarusjs/commit/5b567e434b6c06e87bdcf12a77202643e3353200) Thanks [@forinda](https://github.com/forinda)! - Hovering a component's event shows `name: Type`, as an input's hover does, instead of an `@event` line, so components declared with `defEvents()` read in their own form. The `h()` JSDoc example declares its page's input with `defProps()`.
+
 ## 0.8.0
 
 ### Minor Changes
