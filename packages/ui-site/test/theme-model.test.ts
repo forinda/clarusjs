@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { PAIRS, contrast, darkFrom, decode, encode, toCss, type Theme } from '../src/theme/model.ts'
+import { NON_TEXT, PAIRS, contrast, darkFrom, decode, encode, toCss, type Theme } from '../src/theme/model.ts'
 import { presets } from '../src/theme/presets.ts'
 import { TOKEN_NAMES } from '../src/theme/names.ts'
 import { collapse, tokenRules } from './css.ts'
@@ -125,4 +125,13 @@ test('brandTokens: a custom brand colour brings its ring, its readable text and 
   expect(contrast(t['accent-soft-fg'], t['accent-soft'])).toBeGreaterThanOrEqual(4.5)
   expect(t['accent-soft']).not.toBe('#c2185b')
   expect(brandTokens('#ffe066')['accent-fg']).not.toBe('#ffffff') // a light brand takes dark text
+})
+
+test('R2: every preset, and darkFrom, give control boundaries and the focus ring 3:1 against the background (NON_TEXT)', () => {
+  expect(NON_TEXT).toEqual([['input', 'bg'], ['ring', 'bg']])
+  for (const [name, t] of Object.entries(presets)) for (const mode of ['light', 'dark'] as const) {
+    for (const [fg, bg] of NON_TEXT) expect(contrast(t[mode][fg]!, t[mode][bg]!), `${name} ${mode} ${fg}/${bg}`).toBeGreaterThanOrEqual(3)
+  }
+  const dark = darkFrom(presets.teal.light)
+  for (const [fg, bg] of NON_TEXT) expect(contrast(dark[fg]!, dark[bg]!), `darkFrom ${fg}`).toBeGreaterThanOrEqual(3)
 })

@@ -36,9 +36,8 @@
   }
   :where(textarea[data-part='editor']):focus-visible,
   :where(div[data-part='editor']):focus-within {
-    outline: none;
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where(textarea[data-part='editor'], [data-part='editor'] > [role='textbox']) {
     position: relative;

@@ -26,6 +26,9 @@ export const PAIRS: [fg: string, bg: string][] = [
   ['warning-fg', 'warning'], ['sidebar-fg', 'sidebar'], ['sidebar-accent-fg', 'sidebar-accent'],
 ]
 
+/** Non-text pairs the builder checks at 3:1 (WCAG 1.4.11): control boundaries and the focus ring against the background. */
+export const NON_TEXT: [part: string, bg: string][] = [['input', 'bg'], ['ring', 'bg']]
+
 const decl = (set: Record<string, string>, indent: string) => Object.entries(set).map(([k, v]) => `${indent}--ui-${k}: ${v};\n`).join('')
 const under = (prefix: string, scope: string) => scope.split(',').map((s) => `${prefix} ${s.trim()}`).join(', ')
 
@@ -77,7 +80,7 @@ export function fromOklch([L, C, h]: [number, number, number]): string {
 const HEX = /^#[0-9a-f]{6}$/i
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const SURFACES = ['bg', 'card', 'popover', 'sidebar', 'accent-soft', 'secondary', 'muted-bg']
-const LINES = ['border', 'input', 'sidebar-border']
+const LINES = ['border', 'sidebar-border']
 const BRAND = ['accent', 'ring', 'danger', 'success', 'warning', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5']
 
 /** A dark set from a light one: surfaces and text swap lightness (hue kept); brand colours get light enough to read. */
@@ -90,6 +93,7 @@ export function darkFrom(light: Record<string, string>): Record<string, string> 
     else if (!HEX.test(v)) out[k] = v
     else if (SURFACES.includes(k)) out[k] = flip(v, 0.12, 0.3)
     else if (LINES.includes(k)) out[k] = flip(v, 0.3, 0.42)
+    else if (k === 'input') out[k] = flip(v, 0.54, 0.6) // a control's boundary: 3:1 on the dark background
     else if (BRAND.includes(k)) { const [L, C, h] = toOklch(v); out[k] = fromOklch([Math.max(L, 0.75), C, h]) }
     else if (k === 'muted') out[k] = flip(v, 0.72, 0.8)
     else out[k] = flip(v, 0.9, 0.97) // text: fg, card-fg, popover-fg, *-fg on surfaces

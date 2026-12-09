@@ -31,7 +31,7 @@
   }
   :where(textarea[data-part='editor']):focus-visible,
   :where(div[data-part='editor']):focus-within {
-    @apply outline-none border-(color:--ui-ring) shadow-[0_0_0_3px_var(--ui-accent-soft)];
+    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
   }
   :where(textarea[data-part='editor'], [data-part='editor'] > [role='textbox']) {
     @apply relative box-border w-full min-h-[calc(var(--ui-space)_*_16)] max-h-[40vh] overflow-y-auto m-0 py-(--ui-space-2) px-(--ui-space-3) text-inherit font-[family-name:inherit] text-[length:inherit] leading-[inherit] [resize:vertical] whitespace-pre-wrap wrap-anywhere;

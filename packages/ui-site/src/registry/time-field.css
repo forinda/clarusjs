@@ -118,8 +118,8 @@
     font-variant-numeric: tabular-nums;
   }
   :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']) {
     display: inline-flex;

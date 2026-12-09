@@ -89,12 +89,12 @@
     :where(:scope[data-variant='outline']) {
       background: var(--ui-bg);
       color: var(--ui-fg);
-      border-color: var(--ui-border);
+      border-color: var(--ui-input);
     }
     :where(:scope[data-variant='dashed']) {
       background: var(--ui-bg);
       color: var(--ui-fg);
-      border-color: var(--ui-border);
+      border-color: var(--ui-input);
       border-style: dashed;
     }
     :where(:scope[data-variant='dashed']:hover) {

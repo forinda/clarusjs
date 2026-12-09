@@ -78,7 +78,7 @@
     @apply flex min-h-[var(--ui-control-h,_var(--ui-control-md))] border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) overflow-hidden;
   }
   :where([data-part='number-field']) > :where([data-part='group']):focus-within {
-    @apply border-(color:--ui-ring) shadow-[0_0_0_3px_var(--ui-accent-soft)];
+    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
   }
   :where([data-part='number-field']) :where([data-part='input']) {
     @apply flex-1 min-w-0 py-0 px-(--ui-space-2) border-0 border-none bg-transparent text-(color:--ui-fg) [font:inherit] text-center [appearance:textfield];

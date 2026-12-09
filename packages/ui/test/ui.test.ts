@@ -83,7 +83,6 @@ test('theme builder: new tokens default to today\'s values', () => {
     expect(set['card-fg']).toBe(set.fg)
     expect(set['popover-fg']).toBe(set.fg)
     expect(set.ring).toBe(set.accent)
-    expect(set.input).toBe(set.border)
     expect(set.secondary).toBe(set['accent-soft'])
     expect(set['secondary-fg']).toBe(set.fg)
     expect(set['muted-bg']).toBe(set['accent-soft'])
@@ -190,4 +189,30 @@ test('dialog backdrop: data-backdrop light, dark, blur or none set two knobs the
   expect(dialog).toMatch(/::backdrop \{[^}]*var\(--ui-backdrop-opacity, 0\.45\)[^}]*var\(--ui-backdrop-blur, 0px\)/)
   for (const [variant, knob] of [['light', '--ui-backdrop-opacity: 0.2'], ['dark', '--ui-backdrop-opacity: 0.7'], ['none', '--ui-backdrop-opacity: 0'], ['blur', '--ui-backdrop-blur: 6px']])
     expect(dialog, variant).toContain(`:where([data-part='dialog'][data-backdrop='${variant}']) {\n    ${knob};`)
+})
+
+// WCAG contrast of two #rrggbb colours.
+const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+const lum = (hex: string) => { const [r, g, b] = hex.slice(1).match(/../g)!.map((x) => lin(parseInt(x, 16) / 255)) as [number, number, number]; return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05) }
+
+test('R2: control boundaries (--ui-input) and the focus ring (--ui-ring) meet 3:1 against the background, light and dark (WCAG 1.4.11)', () => {
+  for (const [mode, set] of [['light', light], ['os dark', osDark], ['toggle dark', toggleDark]] as const) {
+    expect(ratio(set.input!, set.bg!), `${mode} input`).toBeGreaterThanOrEqual(3)
+    expect(ratio(set.ring!, set.bg!), `${mode} ring`).toBeGreaterThanOrEqual(3)
+  }
+})
+
+test('R2: the switch track and the composite fields\' boxes draw with --ui-input; their focus is the shared 2px ring, no soft halo', () => {
+  expect(blockOf(":where([data-part='switch']) input")).toMatch(/background: var\(--ui-input\)/)
+  expect(css).not.toContain('0 0 0 3px var(--ui-accent-soft)')
+  for (const sel of [
+    ":where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within",
+    ":where([data-part='combobox']) > :where([data-part='control']):focus-within",
+    ":where([data-part='chip-input']) > :where([data-part='control']):focus-within",
+    ":where([data-part='number-field']) > :where([data-part='group']):focus-within",
+    ":where(textarea[data-part='editor']):focus-visible,\n  :where(div[data-part='editor']):focus-within",
+  ]) {
+    expect(blockOf(sel), sel).toMatch(/outline: 2px solid var\(--ui-ring\);\s*outline-offset: 2px;/)
+  }
 })

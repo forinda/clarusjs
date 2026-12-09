@@ -145,8 +145,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='chip-input']) > :where([data-part='control']):focus-within {
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where([data-part='hint']) {
     margin: 0;

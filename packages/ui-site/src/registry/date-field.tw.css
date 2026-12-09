@@ -78,7 +78,7 @@
     @apply inline-flex items-center w-fit min-h-[var(--ui-control-h,_var(--ui-control-md))] py-0 px-(--ui-space-2) border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) tabular-nums;
   }
   :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
-    @apply border-(color:--ui-ring) shadow-[0_0_0_3px_var(--ui-accent-soft)];
+    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
   }
   :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']) {
     @apply inline-flex items-center justify-center min-w-[calc(var(--ui-space)_*_6)] min-h-[calc(var(--ui-space)_*_6)] py-0 px-[calc(var(--ui-space)_*_0.5)] rounded-[4px];

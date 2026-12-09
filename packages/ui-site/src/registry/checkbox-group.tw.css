@@ -28,7 +28,7 @@
     @apply accent-(color:--ui-accent) w-[18px] h-[18px] m-0;
   }
   :where([data-part='switch']) input {
-    @apply appearance-none w-[36px] h-[20px] rounded-full bg-(color:--ui-border) relative transition-[background] duration-150;
+    @apply appearance-none w-[36px] h-[20px] rounded-full bg-(color:--ui-input) relative transition-[background] duration-150;
   }
   :where([data-part='switch']) input::after {
     @apply content-[''] absolute top-[2px] start-[2px] w-[16px] h-[16px] rounded-full bg-(color:--ui-bg) transition-[inset-inline-start] duration-150;

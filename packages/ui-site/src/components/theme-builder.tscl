@@ -15,6 +15,7 @@
   import { presets } from '~/theme/presets.ts'
   import {
     MODELESS,
+    NON_TEXT,
     PAIRS,
     SCALE,
     contrast,
@@ -107,9 +108,11 @@
   let shared = state(false)
   // Saved only after an edit here: opening /theme or a shared link never overwrites a saved theme.
   let dirty = state(false)
-  const BG = Object.fromEntries(PAIRS)
+  // Text needs 4.5:1; control boundaries and the focus ring 3:1 (NON_TEXT).
+  const BG = Object.fromEntries([...PAIRS, ...NON_TEXT])
+  const needs = (key) => (NON_TEXT.some(([k]) => k === key) ? 3 : 4.5)
   const ratio = (key) => (BG[key] ? Math.floor(contrast(theme[mode][key], theme[mode][BG[key]]) * 10) / 10 : 21)
-  const low = (key) => ratio(key) < 4.5
+  const low = (key) => ratio(key) < needs(key)
 
   function pick(name) {
     dirty = true
@@ -312,7 +315,7 @@
                 />
                 <code>{{ theme[mode][tok.key] }}</code>
                 <p class="warn" [id]="'tb-' + tok.key + '-warn'" [hidden]="!low(tok.key)">
-                  Low contrast ({{ ratio(tok.key) }}:1, needs 4.5)
+                  Low contrast ({{ ratio(tok.key) }}:1, needs {{ needs(tok.key) }})
                 </p>
               </div>
             }

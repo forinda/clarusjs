@@ -36,9 +36,9 @@
       disabled:opacity-50 disabled:cursor-not-allowed
       aria-busy:cursor-progress
       data-[variant=secondary]:bg-secondary data-[variant=secondary]:text-secondary-foreground
-      data-[variant=outline]:bg-background data-[variant=outline]:text-foreground data-[variant=outline]:border-border
+      data-[variant=outline]:bg-background data-[variant=outline]:text-foreground data-[variant=outline]:border-input
       data-[variant=outline]:hover:bg-accent data-[variant=outline]:hover:filter-none
-      data-[variant=dashed]:bg-background data-[variant=dashed]:text-foreground data-[variant=dashed]:border-border data-[variant=dashed]:border-dashed
+      data-[variant=dashed]:bg-background data-[variant=dashed]:text-foreground data-[variant=dashed]:border-input data-[variant=dashed]:border-dashed
       data-[variant=dashed]:hover:border-primary data-[variant=dashed]:hover:text-primary data-[variant=dashed]:hover:filter-none
       data-[variant=ghost]:bg-transparent data-[variant=ghost]:text-foreground
       data-[variant=ghost]:hover:bg-accent data-[variant=ghost]:hover:filter-none
@@ -71,9 +71,9 @@
       disabled:opacity-50 disabled:cursor-not-allowed
       aria-busy:cursor-progress
       data-[variant=secondary]:bg-secondary data-[variant=secondary]:text-secondary-foreground
-      data-[variant=outline]:bg-background data-[variant=outline]:text-foreground data-[variant=outline]:border-border
+      data-[variant=outline]:bg-background data-[variant=outline]:text-foreground data-[variant=outline]:border-input
       data-[variant=outline]:hover:bg-accent data-[variant=outline]:hover:filter-none
-      data-[variant=dashed]:bg-background data-[variant=dashed]:text-foreground data-[variant=dashed]:border-border data-[variant=dashed]:border-dashed
+      data-[variant=dashed]:bg-background data-[variant=dashed]:text-foreground data-[variant=dashed]:border-input data-[variant=dashed]:border-dashed
       data-[variant=dashed]:hover:border-primary data-[variant=dashed]:hover:text-primary data-[variant=dashed]:hover:filter-none
       data-[variant=ghost]:bg-transparent data-[variant=ghost]:text-foreground
       data-[variant=ghost]:hover:bg-accent data-[variant=ghost]:hover:filter-none

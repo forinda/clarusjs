@@ -36,7 +36,7 @@
     width: 36px;
     height: 20px;
     border-radius: 999px;
-    background: var(--ui-border);
+    background: var(--ui-input);
     position: relative;
     transition: background 150ms;
   }

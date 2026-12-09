@@ -32,7 +32,7 @@
   --ui-muted-bg: #e3f2f2;
   --ui-accent-soft-fg: #17202a;
   --ui-danger-fg: #ffffff;
-  --ui-input: #c9d1d9;
+  --ui-input: #8a939c;
   --ui-ring: #0b6e70;
   --ui-sidebar: #ffffff;
   --ui-sidebar-fg: #17202a;
@@ -85,7 +85,7 @@
     --ui-muted-bg: #173233;
     --ui-accent-soft-fg: #e6eded;
     --ui-danger-fg: #0b1415;
-    --ui-input: #2c3a3b;
+    --ui-input: #5e7173;
     --ui-ring: #4cc9cb;
     --ui-sidebar: #121a1b;
     --ui-sidebar-fg: #e6eded;
@@ -123,7 +123,7 @@
   --ui-muted-bg: #173233;
   --ui-accent-soft-fg: #e6eded;
   --ui-danger-fg: #0b1415;
-  --ui-input: #2c3a3b;
+  --ui-input: #5e7173;
   --ui-ring: #4cc9cb;
   --ui-sidebar: #121a1b;
   --ui-sidebar-fg: #e6eded;
@@ -613,7 +613,7 @@
     width: 36px;
     height: 20px;
     border-radius: 999px;
-    background: var(--ui-border);
+    background: var(--ui-input);
     position: relative;
     transition: background 150ms;
   }
@@ -826,8 +826,8 @@
     font-variant-numeric: tabular-nums;
   }
   :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']) {
     display: inline-flex;
@@ -904,8 +904,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where([data-part='listbox']) {
     margin-top: var(--ui-space-1);
@@ -984,8 +984,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='chip-input']) > :where([data-part='control']):focus-within {
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where([data-part='hint']) {
     margin: 0;
@@ -1013,8 +1013,8 @@
     overflow: hidden;
   }
   :where([data-part='number-field']) > :where([data-part='group']):focus-within {
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where([data-part='number-field']) :where([data-part='input']) {
     flex: 1;
@@ -1409,9 +1409,8 @@
   }
   :where(textarea[data-part='editor']):focus-visible,
   :where(div[data-part='editor']):focus-within {
-    outline: none;
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
   }
   :where(textarea[data-part='editor'], [data-part='editor'] > [role='textbox']) {
     position: relative;

@@ -88,7 +88,7 @@
     @apply flex flex-wrap items-center gap-(--ui-space-1) py-[calc(var(--ui-space)_*_0.5)] px-[calc(var(--ui-space)_*_1.5)];
   }
   :where([data-part='chip-input']) > :where([data-part='control']):focus-within {
-    @apply border-(color:--ui-ring) shadow-[0_0_0_3px_var(--ui-accent-soft)];
+    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
   }
   :where([data-part='hint']) {
     @apply m-0 text-(color:--ui-muted) text-[calc(var(--ui-font-size)_-_1px)];

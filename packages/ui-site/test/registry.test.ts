@@ -614,3 +614,11 @@ test('every input and model in a component\'s API table has a description (its J
   }
   expect(missing).toEqual([])
 })
+
+test('R2: outline and dashed buttons and the switch track draw their boundary with --ui-input (3:1), not the decorative --ui-border', () => {
+  expect(scoped('button.tscl')).toMatch(/\[data-variant='outline'\]\) \{[^}]*border-color: var\(--ui-input\)/)
+  expect(scoped('button.tscl')).toMatch(/\[data-variant='dashed'\]\) \{[^}]*border-color: var\(--ui-input\)/)
+  for (const f of registry.flatMap((e) => [...e.files, ...(e.tailwind ?? [])]).filter((x) => /\.(tscl|css)$/.test(x))) {
+    expect(source(f), f).not.toMatch(/bg-\(color:--ui-border\) relative|border-radius: 999px;\s*background: var\(--ui-border\)/)
+  }
+})
