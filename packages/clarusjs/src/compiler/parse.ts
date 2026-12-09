@@ -10,7 +10,7 @@ import { factories } from './factories.ts'
  */
 export type Attr =
   | { kind: 'static'; name: string; value: string | true; start: number }
-  | { kind: 'event'; name: string; expr: string; start: number } // (click)="..."
+  | { kind: 'event'; name: string; expr: string; start: number; /** The handler as written, when it has TypeScript in it: `expr` is it as JavaScript (#776). */ ts?: string } // (click)="..."
   | { kind: 'prop'; name: string; expr: string; start: number } // [start]="..."
   | { kind: 'model'; name: string; expr: string; start: number } // [(value)]="form.name": two-way binding
   | { kind: 'interp'; name: string; parts: (string | { expr: string; start: number })[]; start: number } // a="x {{ y }}"

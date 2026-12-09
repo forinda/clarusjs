@@ -1,8 +1,10 @@
-{{-- A copy button for the code it sits next to: a .sample wrapper, or a highlighted .code-block from Markdown. --}}
+{{-- A copy button for the code it sits next to: a .sample wrapper, or a highlighted .code-block from Markdown.
+     label names the code (a file title, a language), so each button has its own name; "Copied" is announced. --}}
 
-<script>
+<script lang="ts">
+  const props = defProps<{ label?: string }>()
   let copied = state(false)
-  async function copy(button) {
+  async function copy(button: Element) {
     const block = button.closest('.sample, .code-block')?.querySelector('code')
     // Removed diff lines aren't part of the code to copy.
     const clone = block?.cloneNode(true)
@@ -22,4 +24,4 @@
   }
 </script>
 
-<button type="button" class="copy" (click)="copy($event.currentTarget)">@if (copied) {Copied} @else {Copy}</button>
+<span class="copy-root"><button type="button" class="copy" [aria-label]="props.label ? 'Copy code: ' + props.label : 'Copy code'" (click)="copy($event.currentTarget)">{{ copied ? 'Copied' : 'Copy' }}</button><span class="status-note" role="status">{{ copied ? 'Copied' : '' }}</span></span>

@@ -404,3 +404,8 @@ test('LintRule names every built-in rule, and only those', () => {
   const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
+
+test('#1048: TypeScript in template expressions (x!, as, satisfies) counts as reads, and breaks no rule', () => {
+  const src = "<script lang=\"ts\">\n  const { user, size } = defProps<{ user?: { name: string }; size: unknown }>()\n  let t = state('')\n</script>\n<p (click)=\"t = ($event.target as HTMLElement).id\" [title]=\"size as string\">{{ user!.name }}{{ t satisfies string }}</p>\n"
+  expect(lint(src, 'src/components/user-name.tscl')).toEqual([])
+})

@@ -162,3 +162,11 @@ test('#944: a script that declares a new name itself keeps that factory\'s old n
   expect(code).toContain('const emit = defEvents<{ go: string }>()')
   expect(notes.join('\n')).toMatch(/c\.tscl: the script declares its own defProps.*props\(\) left as it is/)
 })
+
+test('#1048: TypeScript in the template (x!, as) moves with its reads, and the result compiles', () => {
+  const old = "@input user: { name: string } | null\n<script>\n  let t = state('')\n</script>\n<p (click)=\"t = ($event.target as HTMLElement).id\">{{ user!.name }}{{ t }}</p>\n"
+  const { code } = migrate(old, 'src/components/user-name.tscl')
+  expect(code).toContain('{{ props.user!.name }}')
+  expect(code).toContain('($event.target as HTMLElement).id')
+  expect(compile(code, { file: 'user-name.tscl', target: 'client' }).code).not.toContain(' as HTMLElement')
+})

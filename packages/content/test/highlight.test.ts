@@ -69,7 +69,15 @@ test('::: code-group: radio tabs labelled from the titles, the first checked; no
 test('with copy: { tag, from }, each block gets your copy component', () => {
   const out = md('```ts\na()\n```\n', { copy: { tag: 'copy', from: '/src/components/copy.tscl' } })
   expect(out.split('\n')[0]).toBe("@import copy from '/src/components/copy.tscl'")
-  expect(out).toMatch(/<\/pre><copy attach="interaction" \/><\/div>/)
+  expect(out).toMatch(/<\/pre><copy attach="interaction" \[label\]="'ts'" \/><\/div>/)
+  expect(() => compile(out, { file: 'x.tscl', target: 'server' })).not.toThrow()
+})
+
+test("#916: the copy component gets the block's title, else its language, as label (so each button has its own name)", () => {
+  const copy = { tag: 'copy', from: '/src/components/copy.tscl' }
+  expect(md('```ts [it\'s "a.ts"]\na()\n```\n', { copy })).toContain(`<copy attach="interaction" [label]="'it\\'s \\u0022a.ts\\u0022'" />`)
+  expect(md('```\na()\n```\n', { copy })).toContain(`<copy attach="interaction" [label]="'text'" />`) // no language: text
+  const out = md('```ts [a.ts]\na()\n```\n', { copy })
   expect(() => compile(out, { file: 'x.tscl', target: 'server' })).not.toThrow()
 })
 
