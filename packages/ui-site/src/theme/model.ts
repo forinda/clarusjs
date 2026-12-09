@@ -48,11 +48,12 @@ export const SCALE: [name: string, value: string][] = [
 ]
 
 /**
- * The tokens derived from the inputs (D2), as [token, value]: surfaces alias the background, and the accent brings its
- * ring, hover and soft tint. toCss declares them on :where(:root, [data-theme], [data-ui-theme]) (or on its scope), so
+ * The tokens derived from the inputs (D2), as [token, value]: surfaces alias the background, a neutral fill (subtle)
+ * mixes a little text into it, and the accent brings its ring, hover and soft tint (kept for selection). toCss declares them on :where(:root, [data-theme], [data-ui-theme]) (or on its scope), so
  * a region that sets its own accent or theme recomputes them; any of them can still be overridden.
  */
 export const DERIVED: [name: string, value: string][] = [
+  ['subtle', 'color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg))'], // a neutral fill: secondary, muted surfaces, hovers
   ['card', 'var(--ui-bg)'],
   ['card-fg', 'var(--ui-fg)'],
   ['popover', 'var(--ui-bg)'],
@@ -64,10 +65,10 @@ export const DERIVED: [name: string, value: string][] = [
   ['accent-hover', 'color-mix(in oklch, var(--ui-accent), black 10%)'],
   ['accent-soft', 'color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg))'],
   ['accent-soft-fg', 'var(--ui-fg)'],
-  ['secondary', 'var(--ui-accent-soft)'],
+  ['secondary', 'var(--ui-subtle)'],
   ['secondary-fg', 'var(--ui-fg)'],
-  ['muted-bg', 'var(--ui-accent-soft)'],
-  ['sidebar-accent', 'var(--ui-accent-soft)'],
+  ['muted-bg', 'var(--ui-subtle)'],
+  ['sidebar-accent', 'var(--ui-subtle)'],
   ['sidebar-accent-fg', 'var(--ui-accent-soft-fg)'],
 ]
 

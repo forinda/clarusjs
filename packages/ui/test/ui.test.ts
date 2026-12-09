@@ -67,7 +67,7 @@ const derived = tokenRule(/^:where\(:root, \[data-theme\], \[data-ui-theme\]\) \
 // The inputs: what a theme sets per mode (D2: one accent; everything else about it is derived).
 const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'accent-fg', 'danger', 'shadow']
 const NEW = ['danger-fg', 'input', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg']
-const DERIVED = ['card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
+const DERIVED = ['subtle', 'card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
 const SPACE = ['space', ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `space-${n}`), 'control-sm', 'control-md', 'control-lg']
 const TYPE = ['type-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl', 'leading-tight', 'leading-normal', 'weight-regular', 'weight-medium', 'weight-semibold', 'weight-bold']
@@ -94,7 +94,6 @@ test('R6: surfaces alias the background; the accent brings its ring, hover and s
   expect(derived.ring).toBe('var(--ui-accent)')
   expect(derived['accent-hover']).toBe('color-mix(in oklch, var(--ui-accent), black 10%)')
   expect(derived['accent-soft']).toBe('color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg))')
-  for (const k of ['secondary', 'muted-bg', 'sidebar-accent']) expect(derived[k], k).toBe('var(--ui-accent-soft)')
   expect(derived['sidebar-accent-fg']).toBe('var(--ui-accent-soft-fg)')
   // No input rule copies a derived value: override --ui-accent on [data-theme] or [data-ui-theme] and all of it follows.
   for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) for (const k of DERIVED) expect(set, k).not.toHaveProperty(k)
@@ -260,4 +259,28 @@ test('R5b: type scale from a rem base: 1.2 ratio upward, two small steps, leadin
   for (const [, v] of rules.matchAll(/font-weight:\s*([^;]+);/g)) expect(v, `weight ${v}`).toMatch(/^(var\(--ui-weight-(regular|medium|semibold|bold)\)|inherit)$/)
   for (const [, v] of rules.matchAll(/(?<![-\w])font:\s*([^;]+);/g)) expect(v, `font ${v}`).not.toMatch(/^\d/)
   for (const [, v] of rules.matchAll(/line-height:\s*([^;]+);/g)) expect(v, `leading ${v}`).not.toMatch(/^1\.5$/)
+})
+
+const oklch = (hex: string) => {
+  const [r, g, b] = hex.slice(1).match(/../g)!.map((x) => lin(parseInt(x, 16) / 255)) as [number, number, number]
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return { c: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 }
+}
+
+test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
+  expect(derived.subtle).toBe('color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg))')
+  for (const k of ['secondary', 'muted-bg', 'sidebar-accent']) expect(derived[k], k).toBe('var(--ui-subtle)')
+  expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
+})
+
+test('R4: light neutrals are tinted toward the accent\'s hue (D2), lightly (OKLCH chroma 0.005 to 0.03)', () => {
+  const hue = oklch(light.accent!).h
+  for (const k of ['fg', 'muted', 'border', 'input']) {
+    const { c, h } = oklch(light[k]!)
+    expect(Math.abs(h - hue), `${k} hue ${h}`).toBeLessThan(10)
+    expect(c, `${k} chroma`).toBeGreaterThanOrEqual(0.005)
+    expect(c, `${k} chroma`).toBeLessThanOrEqual(0.03)
+  }
+  expect(ratio(light.muted!, light.bg!)).toBeGreaterThanOrEqual(4.5)
 })

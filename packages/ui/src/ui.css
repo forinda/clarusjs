@@ -15,15 +15,15 @@
   --ui-radius: 8px;
   --ui-space: 4px;
   --ui-bg: #ffffff;
-  --ui-fg: #17202a;
-  --ui-muted: #5b6670;
-  --ui-border: #c9d1d9;
+  --ui-fg: #112323;
+  --ui-muted: #576869;
+  --ui-border: #c6d3d3;
   --ui-accent: #0b6e70;
   --ui-accent-fg: #ffffff;
   --ui-danger: #b42318;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
   --ui-danger-fg: #ffffff;
-  --ui-input: #8a939c;
+  --ui-input: #869595;
   --ui-success: #067647;
   --ui-success-fg: #ffffff;
   --ui-warning: #b54708;
@@ -152,15 +152,15 @@
 :where([data-theme='light']) {
   color-scheme: light;
   --ui-bg: #ffffff;
-  --ui-fg: #17202a;
-  --ui-muted: #5b6670;
-  --ui-border: #c9d1d9;
+  --ui-fg: #112323;
+  --ui-muted: #576869;
+  --ui-border: #c6d3d3;
   --ui-accent: #0b6e70;
   --ui-accent-fg: #ffffff;
   --ui-danger: #b42318;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
   --ui-danger-fg: #ffffff;
-  --ui-input: #8a939c;
+  --ui-input: #869595;
   --ui-success: #067647;
   --ui-success-fg: #ffffff;
   --ui-warning: #b54708;
@@ -172,11 +172,13 @@
   --ui-chart-5: #15803d;
 }
 /*
-  Derived from the tokens above: surfaces alias the background; the accent brings its focus ring, hover and soft tint.
+  Derived from the tokens above: surfaces alias the background, a neutral fill (--ui-subtle) mixes a little text into
+  it, and the accent brings its focus ring, hover and soft tint (kept for selection).
   Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
   setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
 */
 :where(:root, [data-theme], [data-ui-theme]) {
+  --ui-subtle: color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg));
   --ui-card: var(--ui-bg);
   --ui-card-fg: var(--ui-fg);
   --ui-popover: var(--ui-bg);
@@ -188,10 +190,10 @@
   --ui-accent-hover: color-mix(in oklch, var(--ui-accent), black 10%);
   --ui-accent-soft: color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg));
   --ui-accent-soft-fg: var(--ui-fg);
-  --ui-secondary: var(--ui-accent-soft);
+  --ui-secondary: var(--ui-subtle);
   --ui-secondary-fg: var(--ui-fg);
-  --ui-muted-bg: var(--ui-accent-soft);
-  --ui-sidebar-accent: var(--ui-accent-soft);
+  --ui-muted-bg: var(--ui-subtle);
+  --ui-sidebar-accent: var(--ui-subtle);
   --ui-sidebar-accent-fg: var(--ui-accent-soft-fg);
 }
 

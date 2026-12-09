@@ -112,7 +112,7 @@
     }
     :where(:scope[data-variant='ghost']:hover),
     :where(:scope[data-variant='outline']:hover) {
-      background: var(--ui-accent-soft);
+      background: var(--ui-muted-bg);
       filter: none;
     }
     :where(:scope[data-variant='destructive']) {

@@ -158,9 +158,9 @@ test('R6: toCss writes the derived tokens on :where(:root, [data-theme], [data-u
   const root = toCss(presets.teal)
   expect(root).toContain(":where([data-theme='dark']) {\n  color-scheme: dark;\n")
   expect(root).toContain(":where([data-theme='light']) {\n  color-scheme: light;\n")
-  expect(root).toContain(':where(:root, [data-theme], [data-ui-theme]) {\n  --ui-card: var(--ui-bg);\n')
+  expect(root).toContain(':where(:root, [data-theme], [data-ui-theme]) {\n  --ui-subtle: color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg));\n')
   const scoped = toCss(presets.teal, '.demo, [data-ui-preview]')
-  expect(scoped).toContain(':where(.demo, [data-ui-preview]) {\n  --ui-card: var(--ui-bg);\n')
+  expect(scoped).toContain(':where(.demo, [data-ui-preview]) {\n  --ui-subtle: color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg));\n')
   expect(scoped).not.toContain("[data-theme='light']) {")
   for (const [k, v] of DERIVED) expect(root).toContain(`--ui-${k}: ${v};`)
 })
@@ -188,5 +188,13 @@ test('R6: in every preset and mode, text reads on the derived soft tint (seconda
     const set = { ...t.light, ...(mode === 'dark' ? t.dark : {}) }
     const soft = mix(set.accent!, 0.12, set.bg!)
     expect(contrast(set.fg!, soft), `${name} ${mode} fg on ${soft}`).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+test('R4: text reads on the neutral fill (--ui-subtle: 6% of the text in the background) in every preset and mode', () => {
+  for (const [name, t] of Object.entries(presets)) for (const mode of ['light', 'dark'] as const) {
+    const set = { ...t.light, ...(mode === 'dark' ? t.dark : {}) }
+    expect(contrast(set.fg!, mix(set.fg!, 0.06, set.bg!)), `${name} ${mode}`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(set.muted!, mix(set.fg!, 0.06, set.bg!)), `${name} ${mode} muted`).toBeGreaterThanOrEqual(4.5)
   }
 })

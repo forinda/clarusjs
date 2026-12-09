@@ -629,3 +629,8 @@ test('R5b: no size a px step off the base and no weight outside 400-700: the typ
     expect(source(f), f).not.toMatch(/font-weight: (100|200|300|650|800|900)\b|font: (100|200|300|650|800|900) /)
   }
 })
+
+test('R4: ghost and outline buttons hover to the neutral fill, not the accent tint', () => {
+  expect(scoped('button.tscl')).toMatch(/\[data-variant='ghost'\]:hover\),\s*:where\(:scope\[data-variant='outline'\]:hover\) \{\s*background: var\(--ui-muted-bg\)/)
+  expect(source('button.tw.tscl')).not.toMatch(/data-\[variant=(ghost|outline)\]:hover:bg-accent/)
+})
