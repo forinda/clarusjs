@@ -52,7 +52,7 @@ export default defineConfig({
         layout: '/src/layouts/site.tscl',
         components: ['/src/registry', '/src/components'],
         container: { tag: 'callout', from: '@clarusjs/theme-docs/callout.tscl' },
-        copy: { tag: 'copy', from: '@clarusjs/theme-docs/copy.tscl' },
+        copy: { tag: 'copy', from: '@clarusjs/theme-docs/copy.tscl', label: true },
       })],
     }),
   ],

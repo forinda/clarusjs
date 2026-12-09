@@ -29,8 +29,13 @@ export type MarkdownOptions = {
   container?: { tag: string; from: string }
   /** Block titles, to localize them: { tip: 'Astuce', note: 'Remarque', … }. */
   titles?: Partial<Record<string, string>>
-  /** Put your copy component in every code block: `<tag attach="interaction" />` (it finds the code itself). */
-  copy?: { tag: string; from: string }
+  /**
+   * Put your copy component in every code block: `<tag attach="interaction" />` (it finds the code itself). With
+   * `label: true` it also gets `[label]`: the block's title, else its language, for the button's accessible name
+   * ("Copy code: a.ts"); the component must then declare a `label` prop. theme-docs' copy does.
+   * @see https://clarusjs.com/reference/content
+   */
+  copy?: { tag: string; from: string; label?: boolean }
   /**
    * Render ```mermaid blocks as diagrams: each becomes its source in `<pre class="mermaid">` (not highlighted) with your
    * diagram component after it, `<tag attach="visible" />`, which draws it in the browser. theme-docs ships one:
@@ -363,8 +368,8 @@ function renderer(options: MarkdownOptions): Md {
       out += `<div class="line-numbers-column" aria-hidden="true">${Array.from({ length: count }, (_, n) => `<span>${n + 1}</span>`).join('')}</div>`
     }
     if (options.copy) {
-      // Its name says which block it copies (#916): the title, else the language.
-      e.tags.push(`<${options.copy.tag} attach="interaction" [label]="${quote(title ?? lang)}" />`)
+      // With label: its name says which block it copies (#916): the title, else the language.
+      e.tags.push(`<${options.copy.tag} attach="interaction"${options.copy.label ? ` [label]="${quote(title ?? lang)}"` : ''} />`)
       out += `<!--cl-tag-${e.tags.length - 1}-->`
     }
     return `${out}</div>${e.group ? '' : '\n'}`
