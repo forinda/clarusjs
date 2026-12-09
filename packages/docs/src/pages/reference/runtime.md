@@ -103,6 +103,26 @@ In an island's script, gives a local name to a store (a module-level `state()`).
 </script>
 ```
 
+## from() {since=0.26.0}
+
+```ts
+import { from } from 'clarusjs/interop'
+
+from<T>(source: Source<T>, options?: { get?(): T; set?(value: T): void; initial?: T }): Signal<T>
+```
+
+Turns a store from another library into a signal, for `shared()`: `let n = shared(from(store, { get, set }))`. `source` is an object with `subscribe(listener)` that returns a stop function or `{ unsubscribe }`, or a function `(set) => stop`. See [External stores](/guide/external-stores) for each library.
+
+- `get()` reads the store's value: when `from()` is called, and on each change (whatever the store passes its listeners).
+- `set(value)` writes to the store; the signal then takes what `get()` reads. Without `set`, a write changes the signal only, until the store's next change.
+- `initial` is the value before the store first calls back, when there's no `get`.
+
+### Caveats
+
+- **On the server** it never subscribes: its value is what `get()` read (or `initial`).
+- **In the browser** it subscribes, and unsubscribes when its scope ends (an island leaving the page). Made in a module, it stays subscribed for the page's life.
+- **A store that calls its listeners when they subscribe**, or that echoes a write back, changes nothing when the value is the same (`Object.is`).
+
 ## effect()
 
 ```ts

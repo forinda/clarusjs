@@ -1691,11 +1691,18 @@
       transform: scaleX(0.9);
     }
   }
+  @keyframes cl-navigating-shown {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 0.6;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     html[data-cl-navigating]::before {
-      animation: none;
+      animation: cl-navigating-shown 0s 150ms both;
       transform: scaleX(1);
-      opacity: 0.6;
     }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
       animation: none;
