@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
-import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, searchForWorkspaceRoot, type Plugin, type UserConfig } from 'vite'
+import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
@@ -100,6 +100,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const converted = new Map<string, Converted>()
   // vite build: the conversions are the build's, shared with the other plugins Vite makes for it (set in config).
   let building = false
+  let preview = false
   const mtime = (file: string) => { try { return statSync(file).mtimeMs } catch { return -1 } }
   const convert = (src: Source, code: string, file: string, context: SourceContext): string => {
     // One key per file, however it's named: files found on disk keep the project's path as given (a symlink, a Windows
@@ -191,6 +192,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes },
     config(userConfig, env) {
       building = env.command === 'build' && !env.isPreview
+      preview = !!env.isPreview
       extra = (appRoot) => pluginsOf(userConfig.plugins).flatMap((p) => (p.api as { clarusComponents?: (root: string) => string[] } | undefined)?.clarusComponents?.(appRoot) ?? [])
       // The plugin's own component and stylesheet discovery resolves the same aliases Vite does.
       const projectRoot = resolve(userConfig.root ?? process.cwd())
@@ -212,10 +214,6 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         },
       }
       if (env.isPreview) config.build = { outDir: CLIENT_OUT } // preview serves the static site
-      // The runtime pages load in dev (/cl-loader.js and its imports) is served from clarusjs's own folder, outside the
-      // app when clarusjs is linked (#889). Added to the project's fs.allow, or to Vite's default (the workspace root),
-      // which a plugin's list would otherwise replace.
-      else config.server = { fs: { allow: [...(userConfig.server?.fs?.allow ? [] : [searchForWorkspaceRoot(projectRoot)]), dirname(here('../runtime/loader'))] } }
       // .env files for server code (process.env), in dev, build and preview; then the env option's required variables.
       // envDir: false loads no file; the required variables are still checked, against the environment.
       releaseServerEnv()
@@ -331,6 +329,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       root = config.root
       command = config.command
       base = config.base
+      // The runtime pages load in dev (/cl-loader.js and its imports) is served from clarusjs's own folder, outside the
+      // app when clarusjs is linked (#889). Appended to the resolved list (read on every request), normalised as Vite
+      // normalises its own entries: Vite's default or the project's list stays exactly as Vite resolved it (from the
+      // real root, not a symlink or a Windows short name like RUNNER~1).
+      const runtimeDir = normalizePath(dirname(here('../runtime/loader')))
+      if (command === 'serve' && !preview && !config.server.fs.allow.includes(runtimeDir)) config.server.fs.allow.push(runtimeDir)
       // Component files the automatic imports can't name (#458), said once.
       if (options.components?.auto !== false) {
         const found = files.find(resolve(root, 'src')).filter((f) => f.endsWith('.tscl')).map((f) => relative(root, f).split(sep).join('/'))
