@@ -30,11 +30,11 @@
   "type": "module",
   "sideEffects": [
     "./src/runtime/loader.ts",
-    "./src/runtime/router-start.ts",
+    "./src/runtime/router.ts",
     "./src/runtime/fragments.ts",
     "./src/runtime/navigation.ts",
     "./dist/runtime/loader.js",
-    "./dist/runtime/router-start.js",
+    "./dist/runtime/router.js",
     "./dist/runtime/fragments.js",
     "./dist/runtime/navigation.js"
   ],

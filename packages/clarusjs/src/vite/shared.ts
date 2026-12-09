@@ -41,6 +41,7 @@ export const forgetReal = () => reals.clear()
 
 export const LOADER_ENTRY = 'cl-loader'
 export const ROUTER_ENTRY = 'cl-router'
+export const ROUTER_MODULE = 'virtual:clarusjs/router'
 export const NAV_ENTRY = 'cl-nav'
 export const STYLES_ENTRY = 'cl-styles'
 // Every component's <style>, generated into one stylesheet (gitignored, like the rest of .clarusjs/).

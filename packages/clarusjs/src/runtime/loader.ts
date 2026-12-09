@@ -60,9 +60,7 @@ function replay(recorded: ReturnType<typeof record>): void {
   for (const { target, e } of recorded.events) {
     if (!target.isConnected) continue
     if (e.type === 'submit') {
-      // With its submitter (a script's requestSubmit(button): the button's name and value are sent), unless it has
-      // left the form meanwhile (requestSubmit() throws for a button not in it). Every browser this loader runs in
-      // (adoptedStyleSheets) has requestSubmit().
+      // With its submitter (its name and value), unless it left the form (requestSubmit() would throw).
       const by = (e as SubmitEvent).submitter as HTMLButtonElement | null
       ;(target as HTMLFormElement).requestSubmit(by?.form == target ? by : null)
     }

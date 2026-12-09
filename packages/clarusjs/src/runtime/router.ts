@@ -1,9 +1,9 @@
 // Client router: renders client-mode routes in the browser. Browser only. The server sends a shell with the client
 // route table; the router loads the page's render module and its <path>/__data.json, swaps the document, and lets
 // the island loader attach. Later navigations between client routes are intercepted with the Navigation API;
-// browsers without it simply load pages normally. router-start.ts starts it: this module has no side effects.
+// browsers without it simply load pages normally.
 import { parse } from './serialize.ts'
-import { newRoot } from './navigate.ts'
+import { latest, newRoot, takeOver } from './navigate.ts'
 
 export type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
@@ -70,14 +70,14 @@ export async function swapIn(html: string, title: (title: string) => string = (t
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
   document.title = title(doc.title) // before islands attach: the loader announces it
-  // Its viewport (#1063): the shell has the site's (or the default), then the page's own if it sets one. The new page's
-  // own is its last one (a <cl-head> one is in its body), else the site's. Set after the body is in, so it wins.
+  // The shell has the site's viewport, then the page's own (#1063): set to the next page's last (<cl-head> or head),
+  // else the site's. After the body, so it wins.
   const q = 'meta[name=viewport]'
   const [site, own] = document.head.querySelectorAll<HTMLMetaElement>(q)
   const next = [...doc.querySelectorAll<HTMLMetaElement>(q)].pop() ?? site
   document.body.replaceWith(doc.body)
   if (own) own.content = next!.content
-  else if (next) document.head.append(next) // the page's own, after the site's (or the site's again, moved last)
+  else if (next) document.head.append(next)
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
     // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
     if (!/^(module|(text|application)\/javascript)?$/i.test(old.type)) continue
@@ -88,4 +88,19 @@ export async function swapIn(html: string, title: (title: string) => string = (t
     script.remove()
   }
   await (globalThis as { __clAttach?: (root: ParentNode, navigated: 1) => Promise<void> }).__clAttach?.(document.body, 1) // 1: navigated (bytes)
+}
+
+const routes = globalThis.document?.getElementById('cl-routes')
+if (routes) {
+  const table = JSON.parse(routes.textContent!) as Entry[]
+  // The first render is current until a navigation is taken over.
+  show(new URL(location.href), table, () => !latest).catch((err: Error) => {
+    if (latest) return
+    // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
+    fetch(routes.dataset.base! + (/^404/.test(err.message) ? 404 : 500))
+      .then((res) => (res.ok ? res.text() : Promise.reject()))
+      .then(swapIn, () => { document.body.textContent = 'Could not load page.' })
+  })
+  // Later navigations to client routes.
+  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, signal)))
 }
