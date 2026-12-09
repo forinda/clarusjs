@@ -769,3 +769,23 @@ test('a second check is incremental and sees edited, added and deleted component
   expect(check({ root, typescript }).diagnostics).toEqual([])
   expect(existsSync(resolve(root, '.clarusjs/virtual/src/components/bad.tscl.ts'))).toBe(false)
 })
+
+test('#894: test files next to components check clean: render (node), x.tscl?render and attach (DOM), with typed props', () => {
+  const root = project({
+    'src/components/greeting.tscl': "<script lang=\"ts\">\n  import { render } from './helpers.ts'\n  const { name } = defProps<{ name: string }>()\n</script>\n\n<p>Hello, {{ render(name) }}<slot /></p>\n",
+    'src/components/helpers.ts': 'export const render = (s: string) => s\n',
+    'src/components/counter.tscl': '<script lang="ts">\n  const props = defProps<{ start?: number }>(() => ({ start: 0 }))\n  let count = state(props.start)\n</script>\n\n<button (click)="count++">{{ count }}</button>\n',
+    'src/components/greeting.test.ts': [
+      "import { render } from './greeting.tscl'",
+      "export const a = render({ name: 'Ada', id: 'x', 'data-test': 'y' }, { default: '!' }, { class: 'hero' })",
+    ].join('\n') + '\n',
+    'src/components/counter.test.ts': [
+      "import * as server from './counter.tscl?render'",
+      "import * as client from './counter.tscl'",
+      "export const html: string | Promise<string> = server.render({ start: 2 }, undefined, { class: 'x' })",
+      'export const update = client.attach(document.body, { start: 2 }, undefined)',
+    ].join('\n') + '\n',
+    'src/components/wrong.test.ts': "import { render } from './greeting.tscl'\nexport const b = render({ name: 42 })\nexport const c = render({ name: 'Ada', nope: true })\n",
+  })
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/wrong.test.ts:2 TS2322', 'src/components/wrong.test.ts:3 TS2353'])
+}, 30_000) // a tsc process: slow on Windows runners

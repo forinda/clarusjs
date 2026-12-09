@@ -44,3 +44,9 @@ test('the guidance names the features agents miss without it: enter animations, 
   for (const s of ['@starting-style', 'viewTransitions()', 'setSearch(', 'searchParams', "{ scroll: false }", 'navigationState()', '`<user-card>`'])
     expect(text, s).toContain(s)
 })
+
+test('#894: the guidance says where tests go and how to write them (render() in Vitest, data-cl-ready in Playwright)', () => {
+  const text = guidance()
+  expect(text).toContain('### Tests')
+  for (const t of ['src/**/*.test.ts', "import { render } from './x.tscl'", 'dist/server/index.mjs', 'data-cl-ready', 'https://clarusjs.com/guide/testing']) expect(text).toContain(t)
+})
