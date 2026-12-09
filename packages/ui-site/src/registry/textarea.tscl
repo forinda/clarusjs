@@ -24,14 +24,14 @@
       border-radius: var(--ui-radius);
       background: var(--ui-bg);
       color: var(--ui-fg);
-      font: var(--ui-font-size)/1.5 var(--ui-font);
+      font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
       resize: vertical;
     }
     :where(:scope)::placeholder {
       color: var(--ui-muted);
     }
     :where(:scope:focus-visible) {
-      outline: 2px solid var(--ui-ring);
+      outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: 1px;
     }
     :where(:scope[aria-invalid='true']) {

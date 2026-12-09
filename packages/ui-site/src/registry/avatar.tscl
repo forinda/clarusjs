@@ -31,7 +31,7 @@
       border-radius: 50%;
       background: var(--ui-accent-soft);
       color: var(--ui-fg);
-      font: 600 var(--ui-font-size) var(--ui-font);
+      font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
     }
     :where([data-part='avatar-image']) {
       width: 100%;

@@ -7,6 +7,12 @@
     }
     A new version is ready.
   </uiAlert>
+  <uiAlert variant="info">
+    @slot('title') {
+      Maintenance on Sunday
+    }
+    Publishing pauses from 02:00 to 03:00 UTC.
+  </uiAlert>
   <uiAlert variant="success">
     @slot('title') {
       Saved

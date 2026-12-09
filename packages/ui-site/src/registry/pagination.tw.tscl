@@ -19,7 +19,7 @@
   const box =
     'inline-flex items-center justify-center min-w-[36px] min-h-[36px] px-2.5 rounded-lg text-foreground no-underline'
   const anchor =
-    box + ' hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
+    box + ' hover:bg-accent focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-(--ui-focus-offset)'
   const shown = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages))
   if (pages <= 7) for (let n = 1; n <= pages; n++) shown.add(n)
   // Typed by its first shape, then emptied: a plain [] would type as never[].

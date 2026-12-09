@@ -41,14 +41,14 @@
       background: var(--ui-card);
     }
     :where(:scope:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     :where(table) {
       width: 100%;
       border-collapse: collapse;
       color: var(--ui-fg);
-      font: var(--ui-font-size)/1.5 var(--ui-font);
+      font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
     }
     :where(caption) {
       padding: var(--ui-space-2) var(--ui-space-3);
@@ -63,7 +63,7 @@
       white-space: nowrap;
     }
     :where(th) {
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where(tr:last-child > td) {
       border-bottom: 0;

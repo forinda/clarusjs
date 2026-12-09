@@ -17,10 +17,10 @@
   [aria-label]="props.label || null"
   data-part="progress"
   class="
-    w-full h-[8px] border-0 border-none rounded-[999px] overflow-hidden bg-muted accent-primary appearance-none
+    w-full h-[8px] border-0 border-none rounded-(--ui-radius-full) overflow-hidden bg-muted accent-primary appearance-none
     [&::-webkit-progress-bar]:bg-muted
-    [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:rounded-[999px]
-    [&::-moz-progress-bar]:bg-primary [&::-moz-progress-bar]:rounded-[999px]
+    [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:rounded-(--ui-radius-full)
+    [&::-moz-progress-bar]:bg-primary [&::-moz-progress-bar]:rounded-(--ui-radius-full)
     indeterminate:bg-[linear-gradient(var(--ui-accent),var(--ui-accent))] indeterminate:bg-size-[40%_100%] indeterminate:bg-no-repeat
     indeterminate:animate-[ui-progress-slide_1.2s_ease-in-out_infinite]
     indeterminate:[&::-webkit-progress-bar]:bg-transparent indeterminate:[&::-moz-progress-bar]:bg-transparent

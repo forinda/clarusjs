@@ -8,7 +8,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -25,7 +25,7 @@
 
   /* Accordion. */
   :where([data-part='accordion-item']) {
-    @apply border-b [border-bottom-style:solid] border-b-(color:--ui-border) font-normal text-[calc(var(--ui-font-size)_+_1px)] leading-[1.5] font-(family-name:--ui-font) text-(color:--ui-fg);
+    @apply border-b [border-bottom-style:solid] border-b-(color:--ui-border) font-normal text-(length:--ui-font-size) leading-[1.5] font-(family-name:--ui-font) text-(color:--ui-fg);
   }
   :where([data-part='accordion-item']) > :where([data-part='trigger']) {
     @apply list-item py-[calc(var(--ui-space)_*_2.5)] px-[calc(var(--ui-space)_*_0.5)] border-0 border-none bg-transparent cursor-pointer;

@@ -68,15 +68,19 @@
       border-end-end-radius: var(--ui-group-radius-end, var(--ui-radius));
       background: var(--ui-accent);
       color: var(--ui-accent-fg);
-      font: 600 var(--ui-font-size)/1 var(--ui-font);
+      font: var(--ui-weight-semibold) var(--ui-font-size)/1 var(--ui-font);
       cursor: pointer;
     }
     :where(:scope:hover) {
       filter: brightness(1.08);
     }
+    :where(:scope[data-variant='default']:hover) {
+      background: var(--ui-accent-hover);
+      filter: none;
+    }
     :where(:scope:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     :where(:scope:disabled) {
       opacity: 0.5;
@@ -89,12 +93,12 @@
     :where(:scope[data-variant='outline']) {
       background: var(--ui-bg);
       color: var(--ui-fg);
-      border-color: var(--ui-border);
+      border-color: var(--ui-input);
     }
     :where(:scope[data-variant='dashed']) {
       background: var(--ui-bg);
       color: var(--ui-fg);
-      border-color: var(--ui-border);
+      border-color: var(--ui-input);
       border-style: dashed;
     }
     :where(:scope[data-variant='dashed']:hover) {
@@ -108,7 +112,7 @@
     }
     :where(:scope[data-variant='ghost']:hover),
     :where(:scope[data-variant='outline']:hover) {
-      background: var(--ui-accent-soft);
+      background: var(--ui-muted-bg);
       filter: none;
     }
     :where(:scope[data-variant='destructive']) {
@@ -121,24 +125,24 @@
       text-decoration: underline;
       text-underline-offset: 3px;
       padding: 0;
-      min-height: 0;
+      min-height: 24px;
     }
     :where(:scope[data-size='sm']) {
       min-height: var(--ui-control-sm);
       padding: 0 calc(var(--ui-space) * 2.5);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where(:scope[data-size='lg']) {
       min-height: var(--ui-control-lg);
       padding: 0 var(--ui-space-5);
-      font-size: calc(var(--ui-font-size) + 2px);
+      font-size: var(--ui-text-lg);
     }
     :where(:scope[data-block='true']) {
       display: flex;
       width: 100%;
     }
     :where(:scope[data-shape='round']) {
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
     }
     /* An icon alone: as wide as it is tall. */
     :where(:scope[data-shape='circle']) {

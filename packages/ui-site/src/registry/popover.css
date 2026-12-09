@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -18,7 +18,7 @@
 
   /* Buttons: triggers and closes. */
   :where([data-part='trigger'], [data-part='close']) {
-    font: 600 var(--ui-font-size) var(--ui-font);
+    font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
     padding: var(--ui-space-2) calc(var(--ui-space) * 3.5);
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius);
@@ -38,9 +38,8 @@
     border-radius: var(--ui-radius);
     background: var(--ui-popover);
     color: var(--ui-popover-fg);
-    color: var(--ui-fg);
     box-shadow: var(--ui-shadow);
-    font: var(--ui-font-size)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
 
   @media (prefers-reduced-motion: reduce) {

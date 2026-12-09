@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -25,8 +25,8 @@
     color: var(--ui-fg);
   }
   :where([data-part='label']) {
-    font-weight: 600;
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-weight: var(--ui-weight-semibold);
+    font-size: var(--ui-text-sm);
     color: var(--ui-fg);
   }
   :where([data-part='control']) {
@@ -42,7 +42,7 @@
      control's own size wins over its row's. */
   :where([data-size='sm']) {
     --ui-control-h: var(--ui-control-sm);
-    --ui-control-font: calc(var(--ui-font-size) - 1px);
+    --ui-control-font: var(--ui-text-sm);
   }
   :where([data-size='md']) {
     --ui-control-h: var(--ui-control-md);
@@ -50,7 +50,7 @@
   }
   :where([data-size='lg']) {
     --ui-control-h: var(--ui-control-lg);
-    --ui-control-font: calc(var(--ui-font-size) + 2px);
+    --ui-control-font: var(--ui-text-lg);
   }
   :where([data-part='control'])[aria-invalid='true'] {
     border: 1px solid var(--ui-danger);
@@ -62,12 +62,12 @@
   :where([data-part='description']) {
     margin: 0;
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='error']) {
     margin: 0;
     color: var(--ui-danger);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
      it moves nothing below, and a press on a button there still clicks it. One line: a longer message ends in an
@@ -80,13 +80,13 @@
     position: absolute;
     inset: auto 0 0;
     overflow: hidden;
-    line-height: 1.5;
+    line-height: var(--ui-leading-normal);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
   :where([data-part='option']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
   }
   :where([data-part='select']) ::picker(select) {
     padding: var(--ui-space-1);
@@ -115,15 +115,15 @@
     gap: calc(var(--ui-space) * 0.5);
     padding-block: 0;
     padding-inline: var(--ui-space-2) calc(var(--ui-space) * 0.5);
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: var(--ui-accent-soft);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='chip']) button {
     min-width: 24px;
     min-height: 24px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: none;
     color: var(--ui-muted);
     cursor: pointer;
@@ -145,8 +145,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
-    border-color: var(--ui-ring);
-    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='listbox']) {
     margin-top: var(--ui-space-1);
@@ -167,7 +167,7 @@
   :where([data-part='option'])[aria-selected='true'] {
     display: flex;
     align-items: center;
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='option'])[aria-selected='true']::after {
     content: '';
@@ -183,7 +183,7 @@
   :where([data-part='status']) {
     margin: 0;
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='status']):empty {
     display: none;

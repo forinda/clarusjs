@@ -262,7 +262,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    font-weight: 650;
+    font-weight: var(--ui-weight-semibold, 600);
     cursor: pointer;
   }
   .explained td:nth-child(n + 3) {

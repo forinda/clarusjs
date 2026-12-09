@@ -200,7 +200,7 @@
       display: none;
     }
     :where([data-part='signature-typed'] label) {
-      font-weight: 500;
+      font-weight: var(--ui-weight-medium);
     }
     :where([data-part='signature-typed'] input) {
       min-height: var(--ui-control-md);
@@ -239,8 +239,8 @@
     :where([data-part='signature-actions'] button:focus-visible),
     :where([data-part='signature-typed'] input:focus-visible),
     :where([data-part='signature-canvas']:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
   }
 </style>
