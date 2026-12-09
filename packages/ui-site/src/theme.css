@@ -47,9 +47,9 @@
   --ui-space-10: calc(var(--ui-space) * 10);
   --ui-space-12: calc(var(--ui-space) * 12);
   /* Control heights (buttons, inputs, selects): sm, md and lg, from the same unit. */
-  --ui-control-sm: calc(var(--ui-space) * 7.5);
-  --ui-control-md: calc(var(--ui-space) * 9);
-  --ui-control-lg: calc(var(--ui-space) * 11);
+  --ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));
+  --ui-control-md: max(24px, calc(var(--ui-space) * 9));
+  --ui-control-lg: max(24px, calc(var(--ui-space) * 11));
   /* Type: --ui-font-size (md) in rem; larger steps by the 1.2 ratio, two small steps a sixteenth of a rem apart (text
      under 12px reads as too dense); line heights and the four weights. */
   --ui-type-ratio: 1.2;

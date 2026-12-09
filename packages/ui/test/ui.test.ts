@@ -328,3 +328,16 @@ test('R7: the dark accent is the light one lighter and less saturated (+0.1 to +
   for (const k of ['bg', 'fg', 'muted', 'border', 'input', 'raised', 'overlay']) expect(Math.abs(oklch(osDark[k]!).h - a.h), k).toBeLessThan(10)
   expect(ratio(osDark['accent-fg']!, osDark.accent!)).toBeGreaterThanOrEqual(4.5)
 })
+
+test('R10: control heights never go below 24px (WCAG 2.5.8), whatever the density', () => {
+  for (const [s, n] of [['sm', '7.5'], ['md', '9'], ['lg', '11']]) expect(css).toContain(`--ui-control-${s}: max(24px, calc(var(--ui-space) * ${n}));`)
+})
+
+test('R10: tabs sit on the control scale; switch, checkbox and radio geometry follow --ui-space, not px literals', () => {
+  expect(blockOf(":where([data-part='tab'])")).toContain('min-height: var(--ui-control-md);')
+  // 36x20 at 4px, as before.
+  expect(blockOf(":where([data-part='switch']) input")).toMatch(/width: calc\(var\(--ui-space\) \* 9\);\s*height: var\(--ui-space-5\);/)
+  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='switch']) input", ":where([data-part='switch']) input::after", ":where([data-part='switch']) input:checked::after", ":where([data-part='radio']) input"]) {
+    expect(blockOf(sel), sel).not.toMatch(/(width|height|top|inset-inline-start):[^;]*\d+px/)
+  }
+})

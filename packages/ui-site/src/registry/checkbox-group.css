@@ -27,14 +27,14 @@
   }
   :where([data-part='switch'], [data-part='checkbox']) input {
     accent-color: var(--ui-accent);
-    width: 18px;
-    height: 18px;
+    width: calc(var(--ui-space) * 4.5);
+    height: calc(var(--ui-space) * 4.5);
     margin: 0;
   }
   :where([data-part='switch']) input {
     appearance: none;
-    width: 36px;
-    height: 20px;
+    width: calc(var(--ui-space) * 9);
+    height: var(--ui-space-5);
     border-radius: var(--ui-radius-full);
     background: var(--ui-input);
     position: relative;
@@ -43,10 +43,10 @@
   :where([data-part='switch']) input::after {
     content: '';
     position: absolute;
-    top: 2px;
-    inset-inline-start: 2px;
-    width: 16px;
-    height: 16px;
+    top: calc(var(--ui-space) * 0.5);
+    inset-inline-start: calc(var(--ui-space) * 0.5);
+    width: var(--ui-space-4);
+    height: var(--ui-space-4);
     border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
     transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
@@ -55,7 +55,7 @@
     background: var(--ui-accent);
   }
   :where([data-part='switch']) input:checked::after {
-    inset-inline-start: calc(100% - 18px);
+    inset-inline-start: calc(100% - var(--ui-space) * 4.5);
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;

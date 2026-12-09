@@ -11,7 +11,7 @@ export type Theme = { light: Record<string, string>; dark: Record<string, string
 export const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', 'space']
 /** The spacing scale: --ui-space-N = N × --ui-space, written in the same rule as the unit. */
 export const SPACE_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12]
-/** Control heights (buttons, inputs, selects) as multiples of --ui-space: 30, 36 and 44px at 4px. */
+/** Control heights (buttons, inputs, selects) as multiples of --ui-space: 30, 36 and 44px at 4px; never below 24px. */
 export const CONTROL_SIZES: [size: 'sm' | 'md' | 'lg', steps: number][] = [['sm', 7.5], ['md', 9], ['lg', 11]]
 /**
  * The scales, as [token, value]: spacing and control heights from --ui-space, radii from --ui-radius, then motion,
@@ -19,7 +19,7 @@ export const CONTROL_SIZES: [size: 'sm' | 'md' | 'lg', steps: number][] = [['sm'
  */
 export const SCALE: [name: string, value: string][] = [
   ...SPACE_STEPS.map((n): [string, string] => [`space-${n}`, `calc(var(--ui-space) * ${n})`]),
-  ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `calc(var(--ui-space) * ${n})`]),
+  ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `max(24px, calc(var(--ui-space) * ${n}))`]),
   ['type-ratio', '1.2'],
   ['text-xs', 'calc(var(--ui-font-size) - 0.125rem)'],
   ['text-sm', 'calc(var(--ui-font-size) - 0.0625rem)'],

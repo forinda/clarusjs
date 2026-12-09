@@ -213,3 +213,8 @@ test('R7: darkFrom lifts the raised and overlay surfaces above the dark backgrou
   expect(luminance(dark.overlay!)).toBeGreaterThan(luminance(dark.raised!))
   for (const s of ['bg', 'raised', 'overlay']) expect(contrast(dark.input!, dark[s]!), s).toBeGreaterThanOrEqual(3)
 })
+
+test('R10: the control heights the builder writes are clamped to 24px, so Compact (3px) still gives 24px small controls', () => {
+  const css = toCss({ ...presets.teal, light: { ...presets.teal.light, space: '3px' } }, '.demo')
+  expect(css).toContain('--ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));')
+})

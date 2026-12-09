@@ -26,7 +26,7 @@
     @apply inline-flex items-center gap-(--ui-space-2) cursor-pointer;
   }
   :where([data-part='radio']) input {
-    @apply accent-(color:--ui-accent) w-[18px] h-[18px] m-0;
+    @apply accent-(color:--ui-accent) w-[calc(var(--ui-space)*4.5)] h-[calc(var(--ui-space)*4.5)] m-0;
   }
   :where([data-part='radio'])[data-disabled] {
     @apply opacity-[0.55] cursor-not-allowed;

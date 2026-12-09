@@ -59,8 +59,8 @@
     }
     :where([data-part='radio']) input {
       accent-color: var(--ui-accent);
-      width: 18px;
-      height: 18px;
+      width: calc(var(--ui-space) * 4.5);
+      height: calc(var(--ui-space) * 4.5);
       margin: 0;
     }
     :where([data-part='radio'])[data-disabled] {

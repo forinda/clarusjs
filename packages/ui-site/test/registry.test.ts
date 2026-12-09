@@ -643,3 +643,11 @@ test('R4: ghost and outline buttons hover to the neutral fill, not the accent ti
   expect(scoped('button.tscl')).toMatch(/\[data-variant='ghost'\]:hover\),\s*:where\(:scope\[data-variant='outline'\]:hover\) \{\s*background: var\(--ui-muted-bg\)/)
   expect(source('button.tw.tscl')).not.toMatch(/data-\[variant=(ghost|outline)\]:hover:bg-accent/)
 })
+
+test('R10: a link-variant button keeps a 24px target (WCAG 2.5.8), in CSS and Tailwind', () => {
+  expect(source('button.tscl')).toMatch(/\[data-variant='link'\]\) \{[^}]*min-height: 24px;/)
+  expect(source('button.tscl')).not.toMatch(/\[data-variant='link'\]\) \{[^}]*min-height: 0;/)
+  const tw = source('button.tw.tscl')
+  expect(tw).toContain('data-[variant=link]:min-h-6')
+  expect(tw).not.toContain('data-[variant=link]:min-h-0')
+})

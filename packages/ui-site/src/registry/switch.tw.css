@@ -20,19 +20,19 @@
     @apply inline-flex items-center gap-(--ui-space-2) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-(color:--ui-fg) cursor-pointer;
   }
   :where([data-part='switch'], [data-part='checkbox']) input {
-    @apply accent-(color:--ui-accent) w-[18px] h-[18px] m-0;
+    @apply accent-(color:--ui-accent) w-[calc(var(--ui-space)*4.5)] h-[calc(var(--ui-space)*4.5)] m-0;
   }
   :where([data-part='switch']) input {
-    @apply appearance-none w-[36px] h-[20px] rounded-full bg-(color:--ui-input) relative transition-[background] duration-(--ui-duration-fast) ease-(--ui-ease-standard);
+    @apply appearance-none w-[calc(var(--ui-space)*9)] h-(--ui-space-5) rounded-full bg-(color:--ui-input) relative transition-[background] duration-(--ui-duration-fast) ease-(--ui-ease-standard);
   }
   :where([data-part='switch']) input::after {
-    @apply content-[''] absolute top-[2px] start-[2px] w-[16px] h-[16px] rounded-full bg-(color:--ui-bg) transition-[inset-inline-start] duration-(--ui-duration-fast) ease-(--ui-ease-standard);
+    @apply content-[''] absolute top-[calc(var(--ui-space)*0.5)] start-[calc(var(--ui-space)*0.5)] w-(--ui-space-4) h-(--ui-space-4) rounded-full bg-(color:--ui-bg) transition-[inset-inline-start] duration-(--ui-duration-fast) ease-(--ui-ease-standard);
   }
   :where([data-part='switch']) input:checked {
     @apply bg-(color:--ui-accent);
   }
   :where([data-part='switch']) input:checked::after {
-    @apply start-[calc(100%_-_18px)];
+    @apply start-[calc(100%-var(--ui-space)*4.5)];
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     @apply opacity-[0.55] cursor-not-allowed;
