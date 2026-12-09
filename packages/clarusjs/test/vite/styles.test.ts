@@ -1,9 +1,9 @@
 // Component styles (#728 review): compiled CSS is cached per source and per scope; dev and build order them alike.
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { componentCss, styleOrder } from '../../src/vite/styles.ts'
+import { componentCss, styleOrder, writeStyles } from '../../src/vite/styles.ts'
 import type { Files } from '../../src/vite/graph.ts'
 
 const files = (found: string[] = []) => ({ read: (f: string) => readFileSync(f, 'utf8'), layouts: () => undefined, names: () => undefined, find: () => found }) as unknown as Files
@@ -26,4 +26,23 @@ test('styleOrder: src/ files in the order src/ lists them, then the rest (packag
   const root = '/app'
   const order = styleOrder(root, files(['/app/src/b.tscl', '/app/src/a.tscl']))
   expect(['/pkg/z/x.tscl', '/app/src/a.tscl', '/pkg/a/y.tscl', '/app/src/b.tscl'].sort(order)).toEqual(['/app/src/b.tscl', '/app/src/a.tscl', '/pkg/a/y.tscl', '/pkg/z/x.tscl'])
+})
+
+test('writeStyles leaves .clarusjs/styles.css alone when its content is unchanged (#1051: the config hook runs per environment)', () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-styles-write-'))
+  const card = resolve(root, 'src/card.tscl')
+  mkdirSync(resolve(root, 'src'), { recursive: true })
+  writeFileSync(card, '<p>card</p>\n<style>\n  p { color: red; }\n</style>\n')
+  const app = { ...files([card]), components: () => [card] } as unknown as Files
+  expect(writeStyles(root, app)).toBe(true)
+  const out = resolve(root, '.clarusjs/styles.css')
+  const past = new Date(Date.now() - 60_000)
+  utimesSync(out, past, past)
+  const before = statSync(out).mtimeMs
+  expect(writeStyles(root, app)).toBe(true)
+  expect(statSync(out).mtimeMs).toBe(before)
+  // A change is written.
+  writeFileSync(card, '<p>card</p>\n<style>\n  p { color: blue; }\n</style>\n')
+  writeStyles(root, app)
+  expect(readFileSync(out, 'utf8')).toContain('blue')
 })
