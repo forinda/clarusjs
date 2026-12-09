@@ -107,3 +107,61 @@ test('#1078 review: a field typed into before attach keeps its value when the ch
   expect(document.querySelector('.f')).toBe(field)
   expect(field.value).toBe('typed')
 })
+
+// #1078 review (follow-up): a child whose text nodes came out a different number in the browser (a hole empty on the
+// server, filled in the browser, or the other way) was rendered again whole at attach: a field typed into before attach
+// lost its value, and a click held for replay its element. At attach the child is matched to the browser's render in
+// place instead.
+const holed = `<script lang="ts">\n  const { v } = defProps<{ v: string }>()\n</script>\n<div class="w"><span class="v">{{ v }}</span><slot /></div>`
+async function holedPage(name: string, server: string, browser: string, slot = '<input class="f" />', attach = '') {
+  const g = `__cl_test_holed_${name}`
+  const outer = `<script lang="ts">\n  import { v as store } from './store.js'\n  let v = shared(store)\n  let clicks = state(0)\n</script>\n<div>\n  <holed-x [v]="v">${slot}</holed-x>\n  <p class="clicks">{{ clicks }}</p>\n</div>`
+  const components = { 'holed-x': './holed.tscl' }
+  const deps = {
+    './store.js': `import { state } from 'clarusjs/runtime'\nexport const v = (globalThis.${g} ??= state(${JSON.stringify(server)}))\n`,
+    './holed.tscl': compile(holed, { file: 'holed.tscl', target: 'server' }).code,
+    './holed.tscl?render': compile(holed, { file: 'holed.tscl', target: 'server' }).code,
+  }
+  const outerServer = compile(outer, { file: 'outer.tscl', target: 'server', clientUrl: '/outer.js', components }).code
+  const { render } = await importCode(compile(`@import outer from './outer.tscl'\n<outer${attach} />`, { file: 'page.tscl', target: 'server' }).code, `holed-p-${name}`, { ...deps, './outer.tscl': outerServer })
+  document.body.innerHTML = render()
+  const c = await importCode(compile(outer, { file: 'outer.tscl', target: 'client', components }).code, `holed-c-${name}`, deps)
+  return { c, seed: () => (globalThis as any)[g].set(browser) }
+}
+
+test('#1078 review: a hole empty on the server and filled in the browser keeps a slot field typed into before attach', async () => {
+  const { c, seed } = await holedPage('fill', '', 'from the hash')
+  const field = document.querySelector('.f') as HTMLInputElement
+  field.value = 'typed'
+  seed()
+  const island = document.querySelector('cl-island')!
+  c.attach(island, {}, undefined)
+  expect(document.querySelector('.v')!.textContent).toBe('from the hash')
+  expect(document.querySelector('.f')).toBe(field)
+  expect(field.value).toBe('typed')
+})
+
+test('#1078 review: a hole filled on the server and empty in the browser keeps a slot field typed into before attach', async () => {
+  const { c, seed } = await holedPage('empty', 'server', '')
+  const field = document.querySelector('.f') as HTMLInputElement
+  field.value = 'typed'
+  seed()
+  const island = document.querySelector('cl-island')!
+  c.attach(island, {}, undefined)
+  expect(document.querySelector('.v')!.textContent).toBe('')
+  expect(document.querySelector('.f')).toBe(field)
+  expect(field.value).toBe('typed')
+})
+
+test('#1078 review: a click held before attach is replayed on its slot button when the child\'s text nodes change', async () => {
+  const { attachAll } = await import('../../src/runtime/loader.ts')
+  const { c, seed } = await holedPage('click', '', 'seeded', '<button type="button" class="b" (click)="clicks = clicks + 1">+</button>', ' attach="interaction"')
+  seed()
+  await attachAll(document, async () => c)
+  const b = document.querySelector('.b') as HTMLElement
+  b.click() // loads the island; the click is held, then replayed after attach
+  for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0))
+  expect(document.querySelector('.v')!.textContent).toBe('seeded')
+  expect(document.querySelector('.b')).toBe(b)
+  expect(document.querySelector('.clicks')!.textContent).toBe('1')
+})
