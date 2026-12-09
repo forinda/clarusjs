@@ -256,7 +256,8 @@ export function effect(fn: () => void | (() => void)): () => void {
     f: 0,
     // It forgets what it read before the cleanup runs: a cleanup's write doesn't queue it (#885 review). A throwing
     // cleanup still lets it run; the error comes after.
-    r: () => track(e, () => { try { clean() } finally { cleanup = fn() } }),
+    // One that stopped itself while it ran (f 3) has the cleanup it returned run now (#885 C20): nothing would after.
+    r: () => track(e, () => { try { clean() } finally { cleanup = fn(); if (e.f > 2) clean() } }),
   }
   // Its first run is a batch of its own: what it writes runs after it, not inside it.
   batch(e.r!)

@@ -230,3 +230,15 @@ test('#885 C24: an onDispose that throws: the scope still disposes the rest, the
   s.set(1)
   expect(seen).toEqual([0])
 })
+
+test('#885 C20: an effect that stops itself while it runs has its cleanup run, not kept', () => {
+  let cleaned = 0
+  const s = state(0)
+  let self: (() => void) | undefined
+  self = effect(() => {
+    if (s.get()) self!()
+    return () => { cleaned++ }
+  })
+  s.set(1) // cleanup of run 1 runs before run 2; run 2 stops itself: its cleanup runs too
+  expect(cleaned).toBe(2)
+})
