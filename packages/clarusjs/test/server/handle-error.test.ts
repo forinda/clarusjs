@@ -63,3 +63,36 @@ test('an error that comes up through handle()\'s resolve() is heard once', async
   await expect(h.fetch(new Request('http://x/data'))).rejects.toThrow('secret detail')
   expect(seen).toHaveLength(1)
 })
+
+test('an endpoint module that fails to import answers the 500, logged once with its stack, and is heard (#1050)', async () => {
+  const seen: unknown[] = []
+  const h = createHandler({ '/src/pages/data.tscl': ok }, { endpoints: { '/src/pages/api/x.ts': async () => boom() }, hooks: { handleError: ({ error }) => { seen.push(error) } } })
+  const res = await h.fetch(new Request('http://x/api/x'))
+  expect([res.status, await res.text()]).toEqual([500, 'Internal Server Error'])
+  expect(seen).toHaveLength(1)
+  expect(log).toHaveBeenCalledTimes(1)
+  expect(log.mock.calls[0]![1]).toMatchObject({ message: 'secret detail', stack: expect.any(String) })
+})
+
+test('a page module that fails to import answers the 500 and is heard', async () => {
+  const seen: unknown[] = []
+  const h = createHandler({ '/src/pages/data.tscl': async () => boom() }, { hooks: { handleError: ({ error }) => { seen.push(error) } } })
+  const res = await h.fetch(new Request('http://x/data'))
+  expect([res.status, await res.text()]).toEqual([500, 'Internal Server Error'])
+  expect(seen).toHaveLength(1)
+  expect(log).toHaveBeenCalledTimes(1)
+})
+
+test('a page\'s .load.ts that fails to import answers the 500 and is heard, for a static and a dynamic route', async () => {
+  const seen: unknown[] = []
+  const h = createHandler({ '/src/pages/data.tscl': ok, '/src/pages/item/[id].tscl': ok }, {
+    modes: { '/data': 'server' },
+    data: { '/src/pages/data.load.ts': async () => boom(), '/src/pages/item/[id].load.ts': async () => boom() },
+    hooks: { handleError: ({ error }) => { seen.push(error) } },
+  })
+  for (const path of ['/data', '/item/1']) {
+    const res = await h.fetch(new Request(`http://x${path}`))
+    expect([res.status, await res.text()], path).toEqual([500, 'Internal Server Error'])
+  }
+  expect(seen).toHaveLength(2)
+})

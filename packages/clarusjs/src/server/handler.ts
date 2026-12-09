@@ -523,7 +523,15 @@ export function createHandler(
         }
         // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
         visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
-        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
+        let mod: EndpointModule
+        try {
+          mod = await found.route.load()
+        } catch (err) {
+          await report(err, request, locals)
+          if (options.dev) throw err
+          return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
+        }
+        const response = await callEndpoint(found.route.file, mod, { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
         if (response) return response
       }
     }
@@ -591,7 +599,11 @@ export function createHandler(
       // A server route's page, fragment, redirect or error is rendered for this visitor.
       if (mode === 'server') visitor.only = true
       // A prerendered dynamic route only has the pages its entries() lists, as on a static host.
-      if (mode !== 'server' && found.route.keys.length && !(await listed(found.route, found.params))) return notFound()
+      try {
+        if (mode !== 'server' && found.route.keys.length && !(await listed(found.route, found.params))) return notFound()
+      } catch (err) {
+        return fail(`${found.route.file}: entries() failed: ${(err as Error)?.message ?? err}`, err)
+      }
       // Component loaders (#97) run on the server around the page's render; a client route renders in the browser.
       const componentFiles = options.componentLoaders?.[found.route.path] ?? []
       if (mode === 'client' && componentFiles.length) {
@@ -617,7 +629,12 @@ export function createHandler(
       if (request.signal.aborted) return gone()
       let props: object = found.route.path === '/500' ? { status: 500, ...found.params } : found.params
       const dataFile = found.route.file.replace(/\.[^./]+$/, '.load.ts')
-      const mod = data[`/${dataFile}`] ? await data[`/${dataFile}`]!() : undefined
+      let mod: DataModule | undefined
+      try {
+        mod = data[`/${dataFile}`] ? await data[`/${dataFile}`]!() : undefined
+      } catch (err) {
+        return fail(`${dataFile}: import failed: ${(err as Error)?.message ?? err}`, err)
+      }
       if (request.signal.aborted) return gone()
       if (mod?.load) {
         let loaded: unknown
