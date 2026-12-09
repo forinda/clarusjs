@@ -962,7 +962,7 @@ export function writesTo(code: string, names: Set<string>, expression = false): 
 }
 
 /**
- * Does `expr` read any of `names`? `direct`: as it is evaluated, not in the functions it holds (they run later). A name
+ * Does `expr` read any of `names`? `direct`: as it is evaluated, not in the functions it holds (`held`). A name
  * a function or block in `expr` declares again is its own there, not one of `names`.
  */
 export function referencesNames(expr: string, names: Set<string>, direct = false): boolean {
@@ -970,7 +970,7 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
   let js = expr // check asks, types and all
   try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
   walkNames(parseExpr(js), js, names, (node, active, parent, key) => {
-    if (direct && /Function/.test(node.type)) return ''
+    if (direct && held(node, parent, key)) return ''
     if (node.type === 'Identifier' && active.has(node.name) && !isBinding(parent, key)) found = true
     if (node.type === 'Property' && node.shorthand && active.has(node.value?.name)) found = true
     return undefined

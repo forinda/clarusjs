@@ -479,6 +479,10 @@ test('non-reactive-update: a let read only in a callback the template holds is r
   expect(unnotified('<script>let el; const keep = (x) => { el = x }</script><p [use]="keep">a</p><p [use]="(x) => f(x, el)">b</p>')).toEqual([])
 })
 
+test('non-reactive-update: a let read in a callback the expression runs as it renders (map, filter…) is shown', () => {
+  expect(unnotified('<script>let n = 0; function inc() { n++ }</script><p>{{ [0].map(() => n).join() }}</p><button (click)="inc()">+</button>')).toHaveLength(1)
+})
+
 const nesting = (source: string) => lint(source, file).filter((m) => m.rule === 'html-nesting').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
 
 test('html-nesting (#1127): a block element inside <p> closes it, through blocks and inline elements', () => {
