@@ -50,6 +50,8 @@
       title: 'Surfaces',
       tokens: [
         t('bg', 'Background'),
+        t('raised', 'Raised surface'),
+        t('overlay', 'Overlay surface'),
         t('fg', 'Text'),
         t('muted', 'Muted text'),
         t('border', 'Border'),

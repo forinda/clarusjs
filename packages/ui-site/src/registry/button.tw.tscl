@@ -43,7 +43,7 @@
       data-[variant=ghost]:bg-transparent data-[variant=ghost]:text-foreground
       data-[variant=ghost]:hover:bg-muted data-[variant=ghost]:hover:filter-none
       data-[variant=destructive]:bg-destructive data-[variant=destructive]:text-destructive-foreground
-      data-[variant=link]:bg-transparent data-[variant=link]:text-primary data-[variant=link]:underline data-[variant=link]:underline-offset-3 data-[variant=link]:p-0 data-[variant=link]:min-h-0
+      data-[variant=link]:bg-transparent data-[variant=link]:text-primary data-[variant=link]:underline data-[variant=link]:underline-offset-3 data-[variant=link]:p-0 data-[variant=link]:min-h-6
       data-[size=sm]:min-h-(--ui-control-sm) data-[size=sm]:px-2.5 data-[size=sm]:text-(length:--ui-text-sm)
       data-[size=lg]:min-h-(--ui-control-lg) data-[size=lg]:px-5 data-[size=lg]:text-(length:--ui-text-lg)
       data-[block=true]:flex data-[block=true]:w-full
@@ -78,7 +78,7 @@
       data-[variant=ghost]:bg-transparent data-[variant=ghost]:text-foreground
       data-[variant=ghost]:hover:bg-muted data-[variant=ghost]:hover:filter-none
       data-[variant=destructive]:bg-destructive data-[variant=destructive]:text-destructive-foreground
-      data-[variant=link]:bg-transparent data-[variant=link]:text-primary data-[variant=link]:underline data-[variant=link]:underline-offset-3 data-[variant=link]:p-0 data-[variant=link]:min-h-0
+      data-[variant=link]:bg-transparent data-[variant=link]:text-primary data-[variant=link]:underline data-[variant=link]:underline-offset-3 data-[variant=link]:p-0 data-[variant=link]:min-h-6
       data-[size=sm]:min-h-(--ui-control-sm) data-[size=sm]:px-2.5 data-[size=sm]:text-(length:--ui-text-sm)
       data-[size=lg]:min-h-(--ui-control-lg) data-[size=lg]:px-5 data-[size=lg]:text-(length:--ui-text-lg)
       data-[block=true]:flex data-[block=true]:w-full

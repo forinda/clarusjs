@@ -14,20 +14,20 @@ test('theme.css is ui.css\'s token rules, light and dark', () => {
   }
 })
 
-test('theme builder: names.ts lists the 27 input tokens theme.css defines (the scales, SCALE, come from --ui-space, --ui-radius and constants)', async () => {
+test('theme builder: names.ts lists the 29 input tokens theme.css defines (the scales, SCALE, come from --ui-space, --ui-radius and constants)', async () => {
   const { TOKEN_NAMES } = await import('../src/theme/names.ts')
   const { SCALE } = await import('../src/theme/model.ts')
   const scale = SCALE.map(([k]) => k)
   const root = read('../src/theme.css').match(/:root \{([^}]*)\}/)![1]!
   const defined = [...root.matchAll(/--ui-([\w-]+):/g)].map((m) => m[1]!)
   expect([...TOKEN_NAMES].sort()).toEqual(defined.filter((n) => !scale.includes(n)).sort())
-  expect(TOKEN_NAMES).toHaveLength(27)
+  expect(TOKEN_NAMES).toHaveLength(29)
   expect(root).toContain('--ui-space: 4px;')
   expect(root).toContain('--ui-space-4: calc(var(--ui-space) * 4);')
-  // Control heights follow the spacing unit too (30, 36 and 44px at 4px).
-  expect(root).toContain('--ui-control-sm: calc(var(--ui-space) * 7.5);')
-  expect(root).toContain('--ui-control-md: calc(var(--ui-space) * 9);')
-  expect(root).toContain('--ui-control-lg: calc(var(--ui-space) * 11);')
+  // Control heights follow the spacing unit too (30, 36 and 44px at 4px), never below 24px.
+  expect(root).toContain('--ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));')
+  expect(root).toContain('--ui-control-md: max(24px, calc(var(--ui-space) * 9));')
+  expect(root).toContain('--ui-control-lg: max(24px, calc(var(--ui-space) * 11));')
 })
 
 test('theme builder: tailwind.css maps every colour token, the radius and the fonts into @theme inline', () => {

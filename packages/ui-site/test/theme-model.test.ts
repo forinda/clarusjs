@@ -24,7 +24,7 @@ test('toCss with a scope prefixes the dark selectors, for each selector in the l
   expect(css).toContain(":root[data-theme='dark'] .demo, :root[data-theme='dark'] [data-ui-preview] {")
 })
 
-test('every preset defines all 27 input tokens in light and the colour tokens in dark', () => {
+test('every preset defines all 29 input tokens in light and the colour tokens in dark', () => {
   for (const [name, t] of Object.entries(presets)) {
     expect(Object.keys(t.light).sort(), name).toEqual([...TOKEN_NAMES].sort())
     expect(Object.keys(t.dark).sort(), name).toEqual(TOKEN_NAMES.filter((n) => !MODELESS.includes(n)).sort())
@@ -100,14 +100,15 @@ test('chart colours: five distinct, each at least 3:1 against the background in 
   for (const n of [1, 2, 3, 4, 5]) expect(contrast(darkFrom(presets.teal.light)[`chart-${n}`]!, presets.teal.dark.bg!)).toBeGreaterThanOrEqual(3)
 })
 
-test('siteCss: the site around the demos takes the theme\'s accent too, light and dark', async () => {
+test('siteCss: the site around the demos takes the theme\'s accent too, light and dark, through --ui-accent alone', async () => {
   const { siteCss } = await import('../src/theme/model.ts')
   const { presets } = await import('../src/theme/presets.ts')
   const css = siteCss({ light: { ...presets.teal.light, accent: '#c2185b' }, dark: { ...presets.teal.dark, accent: '#f48fb1' } })
-  // The docs theme's soft tint is the --ui- one, derived on the same element from the accent set here.
-  expect(css).toContain('html:root {\n  --accent: #c2185b;\n  --accent-soft: var(--ui-accent-soft);\n')
-  expect(css).toContain("html:root[data-theme='dark'] {\n  --accent: #f48fb1;\n  --accent-soft: var(--ui-accent-soft);\n")
-  expect(css).toContain("@media (prefers-color-scheme: dark) {\n  html:root:not([data-theme='light']) {\n    --accent: #f48fb1;")
+  // The docs theme reads --ui-accent (its --accent is an alias) and derives its soft tint: no bridge to its own names.
+  expect(css).toContain('html:root {\n  --ui-accent: #c2185b;\n')
+  expect(css).toContain("html:root[data-theme='dark'] {\n  --ui-accent: #f48fb1;\n")
+  expect(css).toContain("@media (prefers-color-scheme: dark) {\n  html:root:not([data-theme='light']) {\n    --ui-accent: #f48fb1;")
+  expect(css).not.toMatch(/--accent(-soft)?:/)
 })
 
 test('siteCss: the site\'s own components (the Theme sheet\'s buttons, slider, focus rings) take the accent too', async () => {
@@ -205,4 +206,16 @@ test('R3: in every preset and mode, each status colour reads on its soft contain
     const set = { ...t.light, ...(mode === 'dark' ? t.dark : {}) }
     for (const k of ['danger', 'warning', 'success', 'info']) expect(contrast(set[k]!, mix(set[k]!, 0.12, set.bg!)), `${name} ${mode} ${k}`).toBeGreaterThanOrEqual(4.5)
   }
+})
+
+test('R7: darkFrom lifts the raised and overlay surfaces above the dark background, and keeps input 3:1 on all three', () => {
+  const dark = darkFrom(presets.teal.light)
+  expect(luminance(dark.raised!)).toBeGreaterThan(luminance(dark.bg!))
+  expect(luminance(dark.overlay!)).toBeGreaterThan(luminance(dark.raised!))
+  for (const s of ['bg', 'raised', 'overlay']) expect(contrast(dark.input!, dark[s]!), s).toBeGreaterThanOrEqual(3)
+})
+
+test('R10: the control heights the builder writes are clamped to 24px, so Compact (3px) still gives 24px small controls', () => {
+  const css = toCss({ ...presets.teal, light: { ...presets.teal.light, space: '3px' } }, '.demo')
+  expect(css).toContain('--ui-control-sm: max(24px, calc(var(--ui-space) * 7.5));')
 })
