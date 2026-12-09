@@ -2,7 +2,7 @@
 title: "@clarusjs/content"
 group: "APIs"
 order: 6
-description: "markdown() and slugify(): Markdown pages as a page source, with every option, caveats and usage."
+description: "markdown(), slugify() and highlightTemplates(): Markdown pages as a page source, with every option, caveats and usage."
 ---
 
 # @clarusjs/content
@@ -10,7 +10,7 @@ description: "markdown() and slugify(): Markdown pages as a page source, with ev
 <p class="lead">Markdown pages as a page source. For the how-to, see <a href="/docs-sites/markdown-pages">Markdown pages</a>.</p>
 
 ```ts
-import markdown, { slugify } from '@clarusjs/content'
+import markdown, { slugify, highlightTemplates } from '@clarusjs/content'
 ```
 
 ## markdown()
@@ -40,6 +40,8 @@ It runs at build time only: nothing of it reaches the browser.
   - **`codeGroups`** (`{ tag, from }`): your sync component in each named code group (`::: code-group sdk`); theme-docs ships one, `@clarusjs/theme-docs/code-tabs.tscl`. See [Synced tabs](/docs-sites/code-blocks#synced-tabs).
   - **`mermaid`** (`{ tag, from }`): ` ```mermaid ` blocks become `<pre class="mermaid">` with your diagram component before each (`attach="visible"`: it draws as the diagram's top comes into view); theme-docs ships one, `@clarusjs/theme-docs/mermaid.tscl`. See [Diagrams](/docs-sites/diagrams).
   - **`lineNumbers`** (`boolean`): number the lines of every code block except shell commands (`sh`, `bash`, `shell`, `zsh`, `console`, `powershell`, `ps1`). A shell script, with a file title (`[deploy.sh]`) or a `#!` first line, is numbered. `:no-line-numbers` after the language turns one block off.
+  - **`langs`**: languages to load up front, Shiki's by name (`['rust']`, where a typo fails the build) or grammars of your own. Without it, every language Shiki has is still highlighted, loaded the first time a page uses it; one Shiki doesn't have is plain text. See [Code](/docs-sites/code-blocks#code).
+  - **`components`**: a folder of components a page uses by tag without importing them, root-relative (`'/src/components'`), or several, searched in order. `<counter />` imports `counter.tscl`, `<todoSummary />` `todo-summary.tscl`. An explicit `@import` wins, an unknown camelCase tag fails the build, and tags in code stay text. See [Components in Markdown](/docs-sites/components).
   - **`quiz`** (`{ tag, from }`): render `::: quiz` blocks through your quiz component (an island). Without it they're static HTML that works without JavaScript.
   - **`quizzes`** (default `'lessons'`): `::: quiz` is for lessons (frontmatter `steps: true`); `'everywhere'` allows it on any page.
   - **`schema`**: validate each page's frontmatter, with one [Standard Schema](https://standardschema.dev) or one per folder (`{ 'guide/**': Guide, 'blog/*.md': Post }`, where the first matching glob wins).
@@ -76,4 +78,20 @@ A heading's anchor: lowercase, accents and punctuation removed, words joined by 
 
 ```ts
 slugify('Getting started!') // 'getting-started'
+```
+
+## highlightTemplates()
+
+```ts
+highlightTemplates(): Plugin
+```
+
+A Vite plugin that highlights code blocks in `.tscl` templates at build time, with the same Shiki setup as Markdown pages. Add it before clarusjs, and mark each block with its language: `<pre><code verbatim lang="ts">…</code></pre>`. See [Code in templates](/docs-sites/code-blocks#code-in-templates).
+
+```ts
+// vite.config.ts
+import clarusjs from 'clarusjs/vite'
+import markdown, { highlightTemplates } from '@clarusjs/content'
+
+export default defineConfig({ plugins: [highlightTemplates(), clarusjs({ sources: [markdown()] })] })
 ```
