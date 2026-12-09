@@ -353,3 +353,48 @@ test('#832 event-name: a misspelled DOM event on an HTML element, with the name 
     '7:10 warning <input> gets no event named "inptu": did you mean (input)?',
   ])
 })
+
+// #1036: inside a nested @for, $first, $last, $even, $odd and $count are the inner loop's.
+const outerRow = (source: string) => lint(source, file).filter((m) => m.rule === 'for-outer-row').map((m) => `${m.line}:${m.column} ${m.message}`)
+
+test('for-outer-row: an inner row that reads nothing of its own uses $first: the outer row\'s was meant', () => {
+  const source = `@for (section of sections; track section.id) {
+  @for (step of section.steps; track $index) {
+    @if ($first) { <span class="new">New</span> }
+  }
+}
+`
+  expect(outerRow(source)).toEqual([
+    "3:10 $first here is the inner @for's (over section.steps), not the outer row's: this row reads neither step nor $index. For the outer row's, name it in that loop's header, @for (section of sections; …; let first = $first), and use first",
+  ])
+  expect(lint(source, file).find((m) => m.rule === 'for-outer-row')!.severity).toBe('warning')
+})
+
+test('for-outer-row: an inner row reading its item or $index styles its own rows, and an outermost loop is its own', () => {
+  const quiet = [
+    // separators and dividers between an inner list's rows
+    `@for (post of posts; track post.id) { <p>@for (tag of post.tags; track tag) { {{ tag }}@if (!$last) {, } }</p> }`,
+    `@for (g of groups; track g.id) { @for (item of g.items; track item.id) { @if (!$first) { <hr /> } <a [href]="item.url">{{ item.name }}</a> } }`,
+    // the inner row's own first, striped rows, a count
+    `@for (s of sections; track s.id) { <ol>@for (step of s.steps; track $index) { <li [class.first]="$first" [class.odd]="$odd">{{ step }}</li> }</ol> }`,
+    `@for (s of sections; track s.id) { @for (x of s.xs; track x) { <i>{{ $index + 1 }} of {{ $count }}</i> } }`,
+    // a loop deeper down reads the inner item
+    `@for (s of sections; track s.id) { @for (step of s.steps; track step.id) { @if ($first) { <h3>Steps</h3> } @for (x of step.items; track x) { <i>{{ x }}</i> } } }`,
+    // an outermost loop
+    `@for (step of steps; track $index) { @if ($first) { <span>New</span> } }`,
+    // the inner loop names its own: its author knows whose they are
+    `@for (s of sections; track s.id) { @for (step of s.steps; track $index; let f = $first) { @if (f) { <span>New</span> } } }`,
+    // in a string, not a read
+    `@for (s of sections; track s.id) { @for (step of s.steps; track $index) { <i title="$first">x</i> } }`,
+    // the outer row's, through its alias
+    `@for (s of sections; track s.id; let first = $first) { @for (step of s.steps; track $index) { @if (first) { <span>New</span> } } }`,
+  ]
+  for (const source of quiet) expect(outerRow(source), source).toEqual([])
+})
+
+test('for-outer-row: the innermost loop of three is checked against its own item', () => {
+  const source = `@for (a of as; track a) { @for (b of a.bs; track b) { {{ b }} @for (c of b.cs; track c) { <hr [class.wide]="$last" /> } } }`
+  expect(outerRow(source)).toEqual([
+    "1:95 $last here is the inner @for's (over b.cs), not the outer row's: this row reads neither c nor $index. For the outer row's, name it in that loop's header, @for (b of a.bs; …; let last = $last), and use last",
+  ])
+})
