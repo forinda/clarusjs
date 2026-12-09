@@ -2,7 +2,7 @@
 import { Readable } from 'node:stream'
 import type { IncomingMessage } from 'node:http'
 import { expect, test } from 'vitest'
-import { bodyTooLarge, toRequest } from '../../src/vite/node.ts'
+import { bodyLimit, bodyTooLarge, toRequest } from '../../src/vite/node.ts'
 
 const incoming = (method: string, body?: string) =>
   Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(body)]), { method, url: '/api/x?a=1', headers: { host: 'localhost:5173', 'content-type': 'application/json' } }) as unknown as IncomingMessage
@@ -47,6 +47,16 @@ test('a Content-Length over the limit is too large; at or under it is not', () =
   expect(bodyTooLarge(post([], 1024 * 1024))).toBe(false)
   expect(bodyTooLarge(post([], 11), 10)).toBe(true)
   expect(bodyTooLarge(post([]))).toBe(false)
+})
+
+test('BODY_LIMIT: unset or empty is 1 MB, a positive whole number of bytes is the limit, anything else is refused', () => {
+  expect(bodyLimit(undefined)).toBe(1024 * 1024)
+  expect(bodyLimit('')).toBe(1024 * 1024)
+  expect(bodyLimit('10485760')).toBe(10485760)
+  expect(bodyLimit(' 100 ')).toBe(100)
+  for (const bad of ['0', 'abc', '-5', '1.5', '1.5MB', '1e3', '0x10']) {
+    expect(() => bodyLimit(bad)).toThrow(`BODY_LIMIT must be a positive whole number of bytes, got "${bad}"`)
+  }
 })
 
 test('a body streamed past the limit fails to read instead of filling memory', async () => {

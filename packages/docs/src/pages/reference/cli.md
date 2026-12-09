@@ -12,15 +12,17 @@ description: "The clarusjs command line: check, explain, migrate and serve."
 Type-checks every `.tscl` file under `src/`, and the TypeScript they use, with your project's TypeScript. Errors are reported at `file.tscl:line:col`.
 
 ```sh
-clarusjs check [dir] [--json]
+clarusjs check [dir] [--json] [--strict] [--fix]
 ```
 
 | Option | Meaning |
 |---|---|
 | `dir` | project folder (default: the current folder) |
-| `--json` | print diagnostics as JSON: file, line, column, code, message |
+| `--json` | print diagnostics as JSON: file, line, column, severity (`error` or `warning`), code, message. Files `--fix` rewrote are listed on stderr |
+| `--strict` | fail on [lint](/guide/lint) warnings too |
+| `--fix` | apply lint [fixes](/guide/lint#fixes) to the `.tscl` files, then check |
 
-Exits with 1 when there are errors. See [Type checking](/guide/type-checking) for what it checks and how to run it in CI.
+Exits with 1 when there are errors, or with `--strict`, any warning. See [Type checking](/guide/type-checking) for what it checks and how to run it in CI.
 
 ## clarusjs explain
 
@@ -78,7 +80,7 @@ It also wraps a component's several root elements in a `<div>` (a root `<fragmen
 Serves a built site on Node: run `vite build` first. For any Node host or a container; see [Deploying](/guide/deploy#node).
 
 ```sh
-clarusjs serve [dir] [--port 3000] [--host 0.0.0.0]
+clarusjs serve [dir] [--port 3000] [--host 0.0.0.0] [--origin url] [--allowed-hosts hosts]
 ```
 
 | Option | Meaning |
@@ -86,5 +88,7 @@ clarusjs serve [dir] [--port 3000] [--host 0.0.0.0]
 | `dir` | project folder, the one with `dist/` (default: the current folder) |
 | `--port` | port (default: `$PORT`, else 3000) |
 | `--host` | interface to listen on (default: `$HOST`, else `0.0.0.0`, every interface) |
+| `--origin url` | the site's public address, the origin of `request.url` (default: `$ORIGIN`, else [`site.url`](/guide/seo), else the `Host` header). See [setting the site's address](/guide/deploy#node) |
+| `--allowed-hosts hosts` | without an origin, the `Host` names served besides `localhost` and IP addresses: `a.com,.b.com` (a leading `.` allows subdomains) or `*` (any) (default: `$ALLOWED_HOSTS`) |
 
 Each request gets a file from `dist/client` (a page from `<path>/index.html`), else a server route or endpoint, else `404.html` with status 404. It applies `dist/client/_headers` (see [headers](/reference/vite-plugin#headers)) and sends files with an ETag. Hashed assets are cached for a year, and everything else is revalidated (`Cache-Control: no-cache`). The `.br` and `.gz` copies from [`compress: true`](/reference/vite-plugin#compress) are sent when the browser accepts them. On `SIGTERM` it finishes the requests in flight, then exits.
