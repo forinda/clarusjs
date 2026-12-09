@@ -1,0 +1,49 @@
+---
+title: "Stability"
+group: "Introduction"
+order: 7
+description: "What is stable in clarusjs before 1.0, what can still change, how deprecations work, and what 1.0 will freeze."
+---
+
+# Stability
+
+<p class="lead">clarusjs is at 0.x. The way you write components is stable now. The rest of the public API can still change until 1.0, and each such change is announced.</p>
+
+## Stable now
+
+- **The template syntax**: holes, `@if`, `@for`, `(event)`, `[prop]` and the rest of the [template syntax](/reference/template-syntax).
+- **The script form**: `defProps()`, `defModel()`, `defEvents()` and `defContext()` in a `<script lang="ts">`. See [inputs](/guide/inputs).
+- **The API directives**: `@input`, `@model`, `@event` and `@context`, which declare the same API without a script. They stay supported as the alternative to the script form.
+
+These change only by adding, or through a deprecation (below).
+
+## Can change until 1.0
+
+- **The Vite plugin's options**: `clarusjs({ ... })`. See [the Vite plugin](/reference/vite-plugin).
+- **The documented exports**: `clarusjs/runtime`, `clarusjs/forms`, `clarusjs/fetch`, `clarusjs/navigation` and the others on the reference pages.
+- **The CLI**: its commands and flags. See [the CLI](/reference/cli).
+- **The HTML contract**: the markers and attributes in the server's HTML (`<cl-island>`, `data-cl-e` and the others) that the browser runtime reads.
+
+A change to one of these comes with a changeset that says so, in the [release notes](/releases) for that version.
+
+## Deprecations
+
+A stable part is renamed or removed in steps:
+
+1. The old form keeps working for at least one minor version, with a warning.
+2. `clarusjs migrate` rewrites your files to the new form. See [`clarusjs migrate`](/reference/cli#clarusjs-migrate).
+3. The version that removes the old form marks the change **Breaking** in its release notes.
+
+For example, `props()`, `model()`, `events()` and `context()` were renamed `defProps()`, `defModel()`, `defEvents()` and `defContext()` in 0.25. The old names still work, with a warning, and `clarusjs migrate --write` renames the calls.
+
+## What 1.0 will freeze
+
+From 1.0, under semver, these change only in a major version:
+
+- the template syntax and the script form;
+- the Vite plugin's options;
+- the documented exports, of `clarusjs` and of the content, theme and ui packages;
+- the CLI's documented commands, flags and exit codes;
+- the HTML contract: server HTML from one 1.x release keeps working with the runtime of a later 1.x release.
+
+Not frozen: the runtime's internals, anything marked `@internal`, generated names (they start with `__cl_`), the exact text of compiled output, and the size budgets.

@@ -30,7 +30,7 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 
 | Modifier | What it does |
 |---|---|
-| a key: `.enter`, `.esc`, `.space`, `.tab`, `.up`, `.down`, `.left`, `.right`, `.delete`, `.backspace`, `.home`, `.end`, `.pageup`, `.pagedown`, or a letter or digit (`.s`) | Runs only for that key (any of them, when there are several). For `(keydown)` and `(keyup)` |
+| a key: `.enter`, `.esc` (or `.escape`), `.space`, `.tab`, `.up`, `.down`, `.left`, `.right`, `.delete`, `.backspace`, `.home`, `.end`, `.pageup`, `.pagedown`, or a letter or digit (`.s`) | Runs only for that key (any of them, when there are several). For `(keydown)`, `(keyup)` and `(keypress)` |
 | `.ctrl`, `.shift`, `.alt`, `.meta` | Runs only while that key is held: `(keydown.ctrl.s)` |
 | `.self` | Runs only when the event started on this element, not in a child |
 | `.once` | Runs the first time only |
@@ -43,7 +43,7 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 <div class="backdrop" (click.self)="close()">…</div>
 ```
 
-An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's: before its code has loaded, or without JavaScript, a form posts the usual way. A misspelled modifier, or a key on `(click)`, is an error where you wrote it.
+An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Before the island attaches, a submit or click on it is held and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)). A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so are `.capture`, `.passive` and `.exact`, which clarusjs doesn't have.
 
 ## $values {since=0.17.0}
 

@@ -203,6 +203,13 @@ clarusjs({
 
 Config layouts go outermost, in the order written, then folder layouts from `src/pages` down, then a layout the page imports. `include` defaults to every route; `exclude` wins over it. They get the same `path` and `params`.
 
+### Rules
+
+- **Every matching config entry applies**, nested in the order written. Unlike [rendering modes](/guide/rendering-modes), nothing picks the most specific pattern: a route under `/admin/*` above gets both `site.tscl` and `admin.tscl`.
+- **`@layout` takes only `none`.** `@layout other.tscl` is a compile error. A page can't skip one layout of several with it: leave the route out of that entry with `exclude`.
+- **Named slot fills go to the innermost layout.** A page's top-level `@slot('aside') { }` fills the nearest layout's `aside` slot, never an outer one's.
+- **Components never get layouts.** Only pages in `src/pages` are wrapped; a component outside it renders as it is, whatever the config says.
+
 ## Islands in a layout
 
 A layout can contain islands: a theme toggle, a search box, a menu button. They ship on every page that uses the layout, so keep them small and give them an [attach mode](/guide/lazy-attach) (`attach="idle"`, `"visible"` or `"interaction"`) when they aren't needed right away. A layout itself has no `<script>` of its own in the usual case: a `<script>` would make the whole layout one island, with everything inside it.
