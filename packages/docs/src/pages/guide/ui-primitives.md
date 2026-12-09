@@ -95,7 +95,7 @@ toast('Saved', { type: 'success' })
 toast('Message deleted', { action: { label: 'Undo', onClick: restore } })
 ```
 
-| Option | |
+| Option | What it does |
 |---|---|
 | `duration` | milliseconds shown, paused while hovered or focused; default 5000, or `Infinity` (until dismissed) for a toast with an `action` |
 | `action` | `{ label, onClick }`: one button; pressing it runs `onClick`, then dismisses the toast |
