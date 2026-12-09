@@ -929,15 +929,25 @@ function readsNames(node: N, code: string, names: Set<string>): boolean {
   return found
 }
 
+// Methods that call the function they're given before they return.
+const CALLS_NOW = new Set(['map', 'filter', 'forEach', 'reduce', 'reduceRight', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'sort', 'toSorted', 'replace', 'replaceAll'])
+
+/**
+ * A function a template expression holds, to run later (`[use]="(el) => …"`, a prop), rather than one it runs as it is
+ * read: called at once, `(() => …)()`, or given to a method in CALLS_NOW, `items.map((x) => …)`.
+ */
+const held = (node: N, parent: N | null, key: string) =>
+  /Function/.test(node.type) && !(parent?.type === 'CallExpression' && (key === 'callee' || CALLS_NOW.has(parent.callee.property?.name)))
+
 /**
  * Assignments and ++/-- to any of `names` in a script or event handler, skipping places where a local declaration
  * shadows the name: where each written name starts in `code`. With `expression`, in a template expression, outside the
- * functions it holds (a callback, `[use]="(el) => (ref = el)"`, runs later, not as the expression is read).
+ * functions it holds (they run later, not as the expression is read).
  */
 export function writesTo(code: string, names: Set<string>, expression = false): { name: string; start: number }[] {
   const found: { name: string; start: number }[] = []
-  walkNames(expression ? parseExpr(code) : parseScript(code), code, names, (node, active) => {
-    if (expression && /Function/.test(node.type)) return ''
+  walkNames(expression ? parseExpr(code) : parseScript(code), code, names, (node, active, parent, key) => {
+    if (expression && held(node, parent, key)) return ''
     const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : null
     if (target?.type === 'Identifier' && active.has(target.name)) found.push({ name: target.name, start: target.start })
     // ({ value } = …) and [value] = …: each name the pattern writes.

@@ -30,3 +30,12 @@ test('#883 S4: a handler writing a @for row name or $index is an error, as [(x)]
   expect(() => build(island('<ul>@for (row of rows; track row) {<li (click)="let row = 1; row++">a</li>}</ul>'))).not.toThrow()
   expect(() => build(island('<ul>@for (row of rows; track row) {<li (click)="rows = rows.map((r, i) => (i === $index ? \'b\' : r))">a</li>}</ul>'))).not.toThrow()
 })
+
+test('a function the expression runs as it is read (called at once, or given to map, filter, sort…) is checked; one it holds is not', () => {
+  expect(() => build(island('<p>{{ (() => n++)() }}</p>'))).toThrow(/this expression writes n/)
+  expect(() => build(island('<p>{{ rows.map(() => (n += 1)).join() }}</p>'))).toThrow(/this expression writes n/)
+  expect(() => build(island('<p>{{ rows.filter((r) => r).forEach(function () { ref = 1 }) }}</p>'))).toThrow(/this expression writes ref/)
+  // its own parameter or local, and a function it holds (a prop, an unknown method's callback) are fine
+  expect(() => build(island('<p>{{ rows.map((n) => n++).join() }}</p>'))).not.toThrow()
+  expect(() => build(island('<p [title]="later(() => n++)">a</p>'))).not.toThrow()
+})
