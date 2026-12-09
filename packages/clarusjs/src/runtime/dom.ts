@@ -234,6 +234,33 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * values; when anything it read changes, the old HTML is disposed and replaced, and `wire()` wires the island's own
  * holes and events in the child's slot content again. A stateful child is remounted with its new props.
  */
+/**
+ * At attach (#1079): the nodes from `o` to `end` in `p` made to match the browser's render `fresh`, in place, by position.
+ * Text and markers are set; an element of the same tag is kept and matched inside (a nested island is kept whole: its
+ * DOM is its own); a text node or marker the render doesn't have is removed, one it has is inserted, and an element of
+ * another tag is replaced. So a field typed into before attach, the element the loader replays a click on, and nested
+ * islands stay. True if it put an element in (its islands need attaching).
+ * ponytail: attributes stay the server's, as behaviours ([use]: roving tabindex) may have set some already; a prop that
+ * changes only an attribute shows at the next change. Comparing per attribute needs the server's HTML.
+ */
+const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[]): boolean => {
+  let added = false
+  const drop = () => { const n = o!.nextSibling; (o as ChildNode).remove(); o = n }
+  for (const f of fresh) {
+    while (o != end && o!.nodeType != 1 && o!.nodeName != f.nodeName) drop()
+    if (o != end && o!.nodeName == f.nodeName) {
+      if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
+      else if ((o as Element).localName != 'cl-island') added = morph(o!, o!.firstChild, null, [...f.childNodes]) || added
+      o = o!.nextSibling
+    } else {
+      if (o != end && o!.nodeType == 1 && f.nodeType == 1) drop()
+      p.insertBefore(f, o)
+      added ||= f.nodeType == 1
+    }
+  }
+  while (o != end) drop()
+  return added
+}
 /** The one <cl-island> among `nodes` (blank text aside), or null. */
 const onlyIsland = (nodes: Node[]): Element | null => {
   const kept = nodes.filter((n) => n.nodeType !== 3 || n.textContent!.trim())
@@ -272,19 +299,27 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
   effect(() => {
     const next = html(contextAt(r.start, rootOf(ctx), cx))
     untrack(() => {
+      const t = document.createElement('template')
+      t.innerHTML = next
+      const between: Node[] = []
+      for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
+      const fresh = [...t.content.childNodes]
+      const old = onlyIsland(between)
+      // At attach the server's HTML stays, matched in place to what the browser renders (#1079: a store seeded in the
+      // browser, which the server couldn't see). A nested island attaches itself.
       if (!first) {
         // A nested island with new props is updated in place (DOM and state kept), not replaced.
-        const t = document.createElement('template')
-        t.innerHTML = next
-        const between: Node[] = []
-        for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
-        const old = onlyIsland(between)
-        const fresh = onlyIsland([...t.content.childNodes])
-        if (old && fresh && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(old, fresh)) return
+        const island = onlyIsland(fresh)
+        if (old && island && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(old, island)) return void (first = false)
         dispose?.()
         while (r.start.nextSibling && r.start.nextSibling !== r.end) r.start.nextSibling.remove()
         reshaped()
         insertHtml(next, r.end)
+      } else if (!old) {
+        const p = r.end.parentNode!
+        const added = morph(p, r.start.nextSibling, r.end, fresh)
+        reshaped()
+        if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       }
       first = false
       dispose = scope(wire)

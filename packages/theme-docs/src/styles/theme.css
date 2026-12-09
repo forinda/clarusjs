@@ -445,7 +445,9 @@ html[data-cl-navigating]::before {
   transform-origin: left; animation: cl-navigating 8s cubic-bezier(0.1, 0.7, 0.2, 1) 150ms both;
 }
 @keyframes cl-navigating { from { transform: scaleX(0); } to { transform: scaleX(0.9); } }
-@media (prefers-reduced-motion: reduce) { html[data-cl-navigating]::before { animation: none; transform: scaleX(1); opacity: 0.6; } }
+/* Reduced motion: no growing bar, but still only after the delay (shown at once, a fast swap would flash it). */
+@keyframes cl-navigating-shown { from { opacity: 0; } to { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { html[data-cl-navigating]::before { animation: cl-navigating-shown 0s 150ms both; transform: scaleX(1); } }
 
 /* View transitions (config.viewTransitions): the default cross-fade, none with reduced motion. */
 @media (prefers-reduced-motion: reduce) {

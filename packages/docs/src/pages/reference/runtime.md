@@ -103,6 +103,26 @@ In an island's script, gives a local name to a store (a module-level `state()`).
 </script>
 ```
 
+## from() {since=0.26.0}
+
+```ts
+import { from } from 'clarusjs/interop'
+
+from<T>(source: Source<T>, options?: { get?(): T; set?(value: T): void; initial?: T }): Signal<T>
+```
+
+Turns a store from another library into a signal, for `shared()`: `let n = shared(from(store, { get, set }))`. `source` is an object with `subscribe(listener)` that returns a stop function or `{ unsubscribe }`, or a function `(set) => stop`. See [External stores](/guide/external-stores) for each library.
+
+- `get()` reads the store's value: when `from()` is called, and on each change (whatever the store passes its listeners).
+- `set(value)` writes to the store; the signal then takes what `get()` reads. Without `set`, a write changes the signal only, until the store's next change.
+- `initial` is the value before the store first calls back, when there's no `get`.
+
+### Caveats
+
+- **On the server** it never subscribes: its value is what `get()` read (or `initial`).
+- **In the browser** it subscribes, and unsubscribes when its scope ends (an island leaving the page). Made in a module, it stays subscribed for the page's life.
+- **A store that calls its listeners when they subscribe**, or that echoes a write back, changes nothing when the value is the same (`Object.is`).
+
 ## effect()
 
 ```ts
@@ -223,10 +243,10 @@ Everything an island starts in the browser (a timer, a listener, a subscription)
 
 An island's script already runs in a scope, as does each `@if` branch and `@for` row, so in a component you rarely call `scope()` yourself: `onDispose`, effects and `[use]` are undone with the part of the page they belong to.
 
-## defProps() {since=0.20.0}
+## defProps() {since=0.25.0}
 
 ::: tip Renamed in 0.25
-`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` until 0.25. The old names still work for one minor, with a warning (the [`deprecated-factory`](/guide/lint#rules) rule); `clarusjs migrate` renames the calls.
+`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` from 0.20 until 0.25: on clarusjs 0.24 or older, a `defProps()` call isn't compiled away, and fails with "Cannot find name 'defProps'" in `clarusjs check` and "defProps is not defined" when the page renders. Upgrade clarusjs, or use the old names there. The old names still work for one minor, with a warning (the [`deprecated-factory`](/guide/lint#rules) rule); `clarusjs migrate` renames the calls.
 :::
 
 ```ts
@@ -267,7 +287,7 @@ Or destructure them by name: `const { name, size = 'sm' } = defProps<Props>()`. 
 <p>{{ props.name }} ({{ props.age }})</p>
 ```
 
-## defModel() {since=0.20.0}
+## defModel() {since=0.25.0}
 
 ```ts
 defModel<T>(fallback?: () => T): T
@@ -288,7 +308,7 @@ A two-way input, named like the variable: `let open = defModel<boolean>(() => fa
 <button (click)="open = !open">{{ open ? 'Hide' : 'Show' }}</button>
 ```
 
-## defEvents() {since=0.20.0}
+## defEvents() {since=0.25.0}
 
 ```ts
 defEvents<T>(): (name: keyof T, value: T[keyof T]) => boolean
@@ -310,7 +330,7 @@ The events the component sends its parent, one per member of `T` (`name: Type`).
 <button (click)="emit('pick', 'a')">A</button>
 ```
 
-## defContext() {since=0.20.0}
+## defContext() {since=0.25.0}
 
 ```ts
 defContext<T>(key: ContextKey<T> & { public: true }, fallback?: () => T): T

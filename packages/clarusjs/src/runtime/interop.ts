@@ -1,0 +1,54 @@
+// clarusjs/interop: other libraries' stores as clarusjs signals (#884). Its own entry: only islands importing it pay.
+import { browser } from './env.ts'
+import { onDispose, state, type Signal } from './signals.ts'
+
+// What a subscription returns: a stop function (Svelte, nanostores, Zustand, Redux) or { unsubscribe } (RxJS, XState).
+type Unsubscribe = (() => unknown) | { unsubscribe(): unknown } | void
+
+/**
+ * A store `from()` follows: an object with `subscribe(fn)` (Svelte's store contract, nanostores, RxJS, XState, Preact
+ * signals, Zustand, Redux), or a producer `(set) => stop`.
+ * @see https://clarusjs.com/reference/runtime#from
+ */
+export type Source<S> = { subscribe(fn: (value: S) => void): Unsubscribe } | ((set: (value: S) => void) => Unsubscribe)
+
+/**
+ * Options for `from()`: `get` reads the store, `set` writes it, `initial` is the value before it first calls back.
+ * @see https://clarusjs.com/reference/runtime#from
+ */
+export interface FromOptions<T> {
+  /** Reads the store's value: when made, and on each change. */
+  get?(): T
+  /** Writes to the store. Without it, a write changes the signal only. */
+  set?(value: T): void
+  /** The value before the store first calls back, without `get`. */
+  initial?: T
+}
+
+/**
+ * Another library's store as a signal, for `shared()`. It starts from `get()` (or `initial`); in the browser it
+ * subscribes until its scope (the island) ends. The server never subscribes.
+ * @example
+ * ```ts
+ * import { from } from 'clarusjs/interop'
+ * import { counter } from '../stores/counter.ts' // a Zustand store
+ * let n = shared(from(counter, { get: () => counter.getState().n, set: (n) => counter.setState({ n }) }))
+ * ```
+ * @see https://clarusjs.com/reference/runtime#from
+ */
+export function from<T>(source: Source<T>, options?: FromOptions<T>): Signal<T>
+// With get, what the store passes its listeners doesn't matter (Redux passes nothing).
+export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsubscribe }, options: FromOptions<T> & { get(): T }): Signal<T>
+export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsubscribe }, { get, set, initial }: FromOptions<T> = {}): Signal<T> {
+  const s = state(get ? get() : initial as T)
+  let heard: unknown
+  if (browser) {
+    // A store calling back now (or echoing a write) gives the value s has already: Object.is makes it no change.
+    const fn = (v?: T) => s.set(get ? get() : heard = v as T)
+    const stop = typeof source == 'function' ? source(fn) : source.subscribe(fn)
+    onDispose(() => (typeof stop == 'function' ? stop() : stop?.unsubscribe()))
+  }
+  // A write goes to the store, then s takes what the store made of it (its change may come later, or not at all).
+  // Without get, a value the store sent back during the write wins (s marks "nothing heard").
+  return set ? { ...s, set: (v) => (heard = s, set(v), s.set(get ? get() : heard == s ? v : heard as T)) } : s
+}

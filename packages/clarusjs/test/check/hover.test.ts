@@ -329,3 +329,59 @@ test('state, derived, shared and effect in a script show their docs on hover, no
     expect(h.docs, name).toContain(words)
   }
 })
+
+test('defProps, defModel, defEvents and defContext in a script show their docs on hover', () => {
+  const files = {
+    '/app/keys.ts': "import { contextKey } from 'clarusjs/runtime'\nexport const themeKey = contextKey<string>('theme')\n",
+    '/app/c.tscl': `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  const { size = 'md' } = defProps<{ size?: 'sm' | 'md' }>()
+  let value = defModel<string>()
+  const emit = defEvents<{ pick: string }>()
+  const theme = defContext(themeKey)
+</script>
+<p (click)="emit('pick', size)">{{ value }} {{ theme }}</p>
+`,
+  }
+  for (const [name, words] of [['defProps', 'inputs'], ['defModel', 'two-way'], ['defEvents', 'events'], ['defContext', 'context']] as const) {
+    const h = hover(files, '/app/c.tscl', name)
+    expect(h.mapped, name).toBe(true)
+    expect(h.docs, name).toContain(words)
+  }
+  expect(hover(files, '/app/c.tscl', '').errors).toEqual([])
+})
+
+// #1078 review: the hover's declaration was global, so a factory used as a value elsewhere in the script (compiled
+// away nowhere, a ReferenceError when it runs) type-checked. It is declared only at the factory's own statement.
+test('#1078 review: a factory read as a value is still an unknown name; the factory itself still hovers', () => {
+  const files = {
+    '/app/c.tscl': `<script lang="ts">
+  const { size } = defProps<{ size?: string }>()
+  const factory = defProps
+  factory()
+</script>
+<p>{{ size }}</p>
+`,
+  }
+  expect(hover(files, '/app/c.tscl', 'defProps').docs).toContain('inputs')
+  expect((hover(files, '/app/c.tscl', '') as { errors: string[] }).errors.join('\n')).toContain("Cannot find name 'defProps'")
+})
+
+test('#1078 review: the factories hover in a JavaScript script, and a comment or a string naming one changes nothing', () => {
+  const js = { '/app/c.tscl': `<script>\n  /** @type {{ size?: string }} */\n  const { size } = defProps()\n</script>\n<p>{{ size }}</p>\n` }
+  expect(hover(js, '/app/c.tscl', 'defProps').docs).toContain('inputs')
+  const files = {
+    '/app/c.tscl': `<script lang="ts">
+  // const defProps is the inputs factory
+  const { name = 'defModel(' } = defProps<{ name?: string }>()
+  let value = defModel<string>()
+</script>
+<p>{{ name }} {{ value }}</p>
+`,
+  }
+  expect(hover(files, '/app/c.tscl', 'defProps', { n: 1 }).docs).toContain('inputs')
+  const model = hover(files, '/app/c.tscl', 'defModel', { n: 1 })
+  expect(model.mapped).toBe(true)
+  expect(model.docs).toContain('two-way')
+  expect(hover(files, '/app/c.tscl', '').errors).toEqual([])
+})

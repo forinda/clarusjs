@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hovering `defProps`, `defModel`, `defEvents` or `defContext` in a script shows its docs and a link. Reading one as a value elsewhere (`const f = defProps`) is still an error.
 - Binding completions say what they set: `[title]`, `[disabled]` and most others are attribute bindings (with what `true`, `false` and `null` do), and only the ones the compiler sets as DOM properties (`[selected]` on `<option>`, `[muted]`, `[indeterminate]`, `[srcObject]`, a custom element's object or function) are called property bindings. Before, every `[x]` was a "property binding". `[indeterminate]` and `[srcObject]` are offered too.
 - Inside a static `role="…"` or `aria-*="…"`, completion offers ARIA 1.3's values, including the roles the HTML data lacks (`generic`, `paragraph`, `code`, `meter`…).
 - ARIA values are checked, bound or written: `role="buton"`, `[aria-expanded]="'maybe'"`, `aria-live` set to `true`, a bare `aria-modal` (an empty value is ARIA's default). `[style.colr]` is an error naming a CSS property or `--custom-property`, and `{{ }}` in an attribute value is typed as text: an object, or a boolean outside `class` and `aria-*`, is reported. New lint rule `attribute-name`: an attribute HTML or ARIA doesn't have (`tabindx`, `aria-lable`) asks "did you mean…?", and JSX names (`className`, `ariaLabel`) and `xlink:href` have a quick fix.
