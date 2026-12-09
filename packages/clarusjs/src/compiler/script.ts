@@ -188,12 +188,19 @@ export function checkExpr(expr: string, file: string, source: string, offset: nu
  * one: where that function is in `code`, so the compiler and check call it with $event (#832). `chain`: an optional
  * member (`obj?.save`), called inside its chain (`obj?.save($event)`) so a missing `obj` is a no-op. Statements: undefined.
  */
-export function handlerFunction(code: string): { start: number; end: number; chain?: true } | undefined {
+export function handlerFunction(code: string): { start: number; end: number; chain?: true; typed: [number, number] } | undefined {
   try {
-    const body = (acornParse(stripExpr(code, true).code, OPTS) as unknown as N).body as N[] // check reads it with its types
+    const js = stripExpr(code, true).code // check reads it with its types
+    const body = (acornParse(js, OPTS) as unknown as N).body as N[]
     const e = body.length === 1 && body[0]!.type === 'ExpressionStatement' ? (body[0]!.expression as N) : undefined
-    if (e?.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true }
-    return e && /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end } : undefined
+    if (!e) return undefined
+    // `typed`: the function with the parentheses and assertions around it (`cb as Handler`, `(cb satisfies H)`), as
+    // check gives it to TypeScript. Stripping turns types to spaces in place (and trims the end), so they are the blanked text around it.
+    let [start, end] = [e.start, e.end]
+    for (let i = e.start - 1; i >= 0 && /[\s(]/.test(js[i]!); i--) if (!/\s/.test(code[i]!)) start = i
+    for (let i = e.end; i < code.length && /[\s)]/.test(js[i] ?? ' '); i++) if (!/\s/.test(code[i]!)) end = i + 1
+    if (e.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true, typed: [start, end] }
+    return /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end, typed: [start, end] } : undefined
   } catch { return undefined }
 }
 
@@ -891,7 +898,7 @@ export function writesTo(code: string, names: Set<string>): { name: string; star
 export function referencesNames(expr: string, names: Set<string>): boolean {
   let found = false
   let js = expr // check asks, types and all
-  try { js = stripExpr(expr).code } catch { /* <T>x: the compiler reports it */ }
+  try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
   print(parseExpr(js), js, (node, parent, key) => {
     if (node.type === 'Identifier' && names.has(node.name) && !isBinding(parent, key)) found = true
     if (node.type === 'Property' && node.shorthand && names.has(node.value?.name)) found = true

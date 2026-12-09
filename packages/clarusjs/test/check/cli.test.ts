@@ -800,6 +800,12 @@ test('#1048, #776: check reads a template\'s types as written: x! narrows, casts
   expect(at('<p>{{ t as number }}</p>')).toEqual(['6:7 TS2352'])
   expect(at('<input (focus)="(e: FocusEvent) => key(e)" />')).toEqual(['6:40 TS2740']) // FocusEvent isn't a KeyboardEvent
   expect(at('<p [title]="<string>t"></p>')).toEqual(['6:13 clarus'])
+  // A handler given as a function keeps its assertion for the checker: cb is unknown, cb as any is a fine handler.
+  const cb = (handler: string) => check({ root: project({ 'src/pages/index.tscl': `<script lang="ts">\n  const cb: unknown = () => {}\n</script>\n<button (click)="${handler}">x</button>\n` }), typescript }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)
+  expect(cb('cb')).toEqual([expect.stringMatching(/^4:\d+ TS/)])
+  expect(cb('cb as any')).toEqual([])
+  expect(cb('(cb as () => void)')).toEqual([])
+  expect(cb('cb satisfies () => void')).toContainEqual(expect.stringMatching(/^4:\d+ TS1360/)) // the satisfies is checked too
 })
 
 test('an error TypeScript reports without a file (a missing types entry) is reported, and fails the check', () => {

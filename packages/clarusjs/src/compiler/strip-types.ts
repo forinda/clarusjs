@@ -209,7 +209,8 @@ export function stripTemplate(nodes: TemplateNode[], file: string, source: strin
     else if (a.kind === 'model') {
       const out = strip(a.expr, a.start)
       if (out.cast) throw new ClarusError(`[(${a.name})] is a two-way binding: it writes back to its path, and "${a.expr.trim()}" is a cast, not a path: bind the path itself (form.name), and give the type in the script`, file, source, a.start)
-      if (out.code !== a.expr) a.expr = out.code.replace(/\s+(?=[.[\]]|$)/g, '')
+      // only the spaces the types left (in place: same offsets), never one in the path's own text ('a .b')
+      if (out.code !== a.expr) a.expr = out.code.replace(/\s/g, (c, i: number) => (/\s/.test(a.expr[i]!) ? c : ''))
     }
   }
   for (const n of nodes) {

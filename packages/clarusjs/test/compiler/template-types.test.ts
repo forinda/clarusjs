@@ -96,3 +96,19 @@ test('the emitted handler runs as TypeScript reads it', async () => {
   document.querySelector('button')!.click()
   expect((globalThis as { seen?: unknown }).seen).toBe(5)
 })
+
+test('[(value)]="form![\'a .b\']": spaces inside the path\'s string stay, only the ! goes', async () => {
+  const field = "@model value: string = ''\n<input [value]=\"value\" (input)=\"value = $event.target.value\" />\n"
+  const use = (path: string) => `@import field from './field.tscl'\n<script lang="ts">\n  let form = state<Record<string, string> | null>({ 'a .b': 'spaced', 'a.b': 'dotted' })\n</script>\n<field [(value)]="${path}" />\n`
+  expect(compile(field, { file: 'field.tscl', target: 'client' }).code).toBeTruthy()
+  const client = compile(use("form!['a .b']"), { file: 'b.tscl', target: 'client' }).code
+  expect(client).toContain("['a .b']")
+  expect(client).not.toContain("['a.b']")
+})
+
+test('an @if condition written <T>x around an @for is a located error in check, not a raw SyntaxError', async () => {
+  const { generateTs } = await import('../../src/check/generate.ts')
+  const src = '@input x: unknown\n@input items: number[]\n@if (<boolean>x) {\n@for (i of items; track i) { <p>{{ i }}</p> }\n}\n'
+  expect(() => { try { generateTs(src, 'a.tscl') } catch (e) { if (e instanceof SyntaxError) throw e } }).not.toThrow()
+  expect(() => compile(src, { file: 'a.tscl', target: 'server' })).toThrow(/a\.tscl:3:\d+ .*<boolean>x/)
+})

@@ -80,7 +80,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // Given to an event-callback type, not called: a function that takes no event (() => n++) is a fine handler, an
     // inline one's parameter takes the event's type, and a non-function is an error at it. obj?.save may be missing.
     emit(`__cl_on${f.chain ? 'Maybe' : ''}<typeof $event>(`)
-    copy(text.slice(f.start, f.end), start + f.start)
+    copy(text.slice(...f.typed), start + f.typed[0])
     emit(')')
   }
   const components = new Map(parsed.imports.map((imp) => [imp.name, imp]))
