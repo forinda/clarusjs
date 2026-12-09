@@ -242,3 +242,12 @@ test('#885 C20: an effect that stops itself while it runs has its cleanup run, n
   s.set(1) // cleanup of run 1 runs before run 2; run 2 stops itself: its cleanup runs too
   expect(cleaned).toBe(2)
 })
+
+test('#885 C26: a derived that throws when made throws where it is read, not where it is declared', () => {
+  const text = state('')
+  let d!: { get(): unknown }
+  expect(() => { d = derived(() => JSON.parse(text.get())) }).not.toThrow()
+  expect(() => d.get()).toThrow()
+  text.set('1')
+  expect(d.get()).toBe(1)
+})

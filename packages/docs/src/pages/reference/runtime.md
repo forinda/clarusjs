@@ -66,7 +66,8 @@ A value computed from other signals, kept up to date as they change. Read-only.
 
 ### Caveats
 
-- **It computes eagerly,** when a signal it reads changes, not when it's read.
+- **It computes when made, then when read** after a signal it reads changed. One nothing reads isn't computed again.
+- **An error `fn` throws is thrown where it's read,** as when it's made: `derived(() => JSON.parse(text))` with an empty `text` throws from the template or handler reading it, not from its declaration. It computes again once what it read changes.
 - **Keep `fn` free of side effects.** For side effects, use `effect()`.
 
 ### Usage

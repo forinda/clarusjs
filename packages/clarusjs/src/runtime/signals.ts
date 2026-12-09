@@ -290,7 +290,8 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
       if (!Object.is(v, value)) { value = v; n.s!.forEach((x) => x.f == 1 && (x.f = 2)) }
     },
   }
-  n.r!()
+  // One that throws when made throws where it's read (#885 C26), not where it's declared: dirty, it computes then.
+  try { n.r!() } catch { n.f = 2 }
   onDispose(() => drop(n))
   // read before up: if computing throws, the reader still depends on n, so fixing n's input runs it again.
   return { get: () => (read(n), up(n), value) }
