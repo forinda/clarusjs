@@ -61,6 +61,8 @@ function replay(recorded: ReturnType<typeof record>): void {
     if (!target.isConnected) continue
     if (e.type === 'submit') {
       const form = target as HTMLFormElement
+      // ponytail: without its submitter (a script's requestSubmit(button) loses the button's name and value; a click on
+      // it is replayed as a click and keeps them): passing it, checked to be the form's, is ~19 B the runtime hasn't got.
       if (typeof form.requestSubmit === 'function') form.requestSubmit()
       else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     }
