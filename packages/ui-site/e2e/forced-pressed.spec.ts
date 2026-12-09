@@ -3,7 +3,7 @@
 // backplate behind its text (forced-color-adjust: none), which would hide HighlightText; what's inside takes its colour.
 import { expect, test } from '@playwright/test'
 
-test.use({ contextOptions: { forcedColors: 'active', reducedMotion: 'reduce' } }) // no transition: read the end state
+test.use({ contextOptions: { forcedColors: 'active' } })
 
 const cases = [
   ['editor tool', '/components/editor', ".demo [data-part='tool']"],
@@ -19,10 +19,15 @@ for (const [name, route, sel] of cases)
   test(`forced colours: a pressed ${name} is filled with Highlight, the others are not`, async ({ page }) => {
     await page.goto(route)
     await page.locator(sel).nth(1).waitFor()
-    const [on, off, highlight, adjust, inner] = await page.locator(sel).first().evaluate((_, sel) => {
+    await page.evaluate((sel) => {
       const [a, b] = document.querySelectorAll(sel)
       a!.setAttribute('aria-pressed', 'true')
       b!.setAttribute('aria-pressed', 'false')
+    }, sel)
+    // Read the end state, after any transition the change started.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+    const [on, off, highlight, adjust, inner] = await page.locator(sel).first().evaluate((_, sel) => {
+      const [a, b] = document.querySelectorAll(sel)
       const probe = document.body.appendChild(document.createElement('i'))
       probe.style.background = 'Highlight'
       const h = getComputedStyle(probe).backgroundColor
