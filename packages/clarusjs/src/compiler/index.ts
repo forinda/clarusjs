@@ -21,6 +21,8 @@ export { applyFixes, lint, lintRules, type LintFix, type LintRule, type LintLeve
 export type { ParsedFile, InputDecl, EventDecl, ImportDecl, TemplateNode, Attr } from './parse.ts'
 /** @internal The language server's attribute knowledge: HTML names, ARIA values and roles, bindings set as properties. */
 export { ARIA, HTML_ATTRS, propertyOf, ROLES } from './element-attrs.ts'
+/** @internal attrValue()'s boolean and enumerated attributes, for the language server's binding completions. */
+export { BOOLEAN_ATTRS, ENUMERATED } from '../runtime/attrs.ts'
 
 /**
  * `renderImports`: import child components' render functions with `?render`, for a render module that runs in the
