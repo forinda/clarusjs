@@ -351,6 +351,22 @@ test('defProps, defModel, defEvents and defContext in a script show their docs o
   expect(hover(files, '/app/c.tscl', '').errors).toEqual([])
 })
 
+// #1078 review: the hover's declaration was global, so a factory used as a value elsewhere in the script (compiled
+// away nowhere, a ReferenceError when it runs) type-checked. It is declared only at the factory's own statement.
+test('#1078 review: a factory read as a value is still an unknown name; the factory itself still hovers', () => {
+  const files = {
+    '/app/c.tscl': `<script lang="ts">
+  const { size } = defProps<{ size?: string }>()
+  const factory = defProps
+  factory()
+</script>
+<p>{{ size }}</p>
+`,
+  }
+  expect(hover(files, '/app/c.tscl', 'defProps').docs).toContain('inputs')
+  expect(hover(files, '/app/c.tscl', '').errors.join('\n')).toContain("Cannot find name 'defProps'")
+})
+
 test('#1078 review: the factories hover in a JavaScript script, and a comment or a string naming one changes nothing', () => {
   const js = { '/app/c.tscl': `<script>\n  /** @type {{ size?: string }} */\n  const { size } = defProps()\n</script>\n<p>{{ size }}</p>\n` }
   expect(hover(js, '/app/c.tscl', 'defProps').docs).toContain('inputs')

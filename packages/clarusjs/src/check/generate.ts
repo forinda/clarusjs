@@ -106,17 +106,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('declare function derived<T>(fn: () => T): T\n')
   emit('/** A store\'s `state()` in this island: read and written as a plain variable, in sync with every island using it. @see https://clarusjs.com/reference/runtime#shared */\n')
   emit('declare function shared<T>(store: { get(): T }): T\n')
-  // defProps() and the other factories are compiled away: declared here only for their hover (see copyScript), and
-  // only those a script calls and doesn't declare itself (factory-shadow: then the name is the script's own).
-  // The calls are the parser's (by the call's own name, not the text: not in a comment or a string).
+  // defProps() and the other factories are compiled away: declared only for their hover, in a block at the factory's
+  // own statement (see copyScript; a global declaration would let the script read the name as a value elsewhere, which
+  // nothing compiles), and only those a script calls and doesn't declare itself (factory-shadow: then the name is the
+  // script's own). The calls are the parser's (by the call's own name, not the text: not in a comment or a string).
   const scripts = [parsed.serverScript, parsed.script].filter((x): x is Script => !!x)
   const called = new Set(scripts.flatMap((x) => (x.factoryCalls ?? []).map((c) => c.name)))
   const declared = new Set(scripts.flatMap((x) => { try { return scriptDeclarations(x.code).map((d) => d.name) } catch { return [] } }))
-  for (const [name, doc] of FACTORY_DOCS) {
-    if (!called.has(name) || declared.has(name)) continue
-    factoryNames.add(name)
-    emit(`/** ${doc} */\ndeclare function ${name}(...args: unknown[]): unknown\n`)
-  }
+  for (const [name] of FACTORY_DOCS) if (called.has(name) && !declared.has(name)) factoryNames.add(name)
   // effect() is used without importing it too (the compiler adds the import); not when the script imports it itself
   if (parsed.script && usesRuntime(parsed.script.code, [], 'effect')) {
     emit('/** Runs `fn` in the browser, and again when the state it read changes; it may return a cleanup. Returns a function that stops it. @see https://clarusjs.com/reference/runtime#effect */\n')
@@ -377,7 +374,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // defProps()/defModel()/defEvents() statements: declared above, from what they stand for
     // (in JavaScript, #734, the code already has them as spaces: the cut is the same length)
     for (const [s, e] of from.factories ?? []) moved.push({ text: (from.ts ?? from.code).slice(s, e), start: s })
-    // ...but the factory's name stays, as `void defProps;` at its place, so it hovers with its docs (declared above).
+    // ...but the factory's name stays, as `void defProps;` at its place, so it hovers with its docs (declared there).
     const named = new Map<number, { name: string; at: number }>() // statement start → its factory call's name, where it is
     for (const [s, e] of from.factories ?? []) {
       const call = from.factoryCalls?.find((c) => c.start >= s && c.start < e && factoryNames.has(c.name))
@@ -395,9 +392,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
     for (const cut of cuts) {
       if (cut.at > pos) copy(body.slice(pos, cut.at), from.start + pos)
       if (cut.factory) {
-        emit(';void ')
+        const doc = FACTORY_DOCS.find(([n]) => n === cut.factory!.name)![1]
+        emit(`;{\n/** ${doc} */\nfunction ${cut.factory.name}(...__cl_args: unknown[]): unknown { return undefined } void `)
         copy(cut.factory.name, from.start + cut.factory.at) // verbatim: it hovers (and renames) as written
-        emit(';')
+        emit('; }')
       }
       emit(cut.text)
       pos = Math.max(pos, cut.end)
