@@ -3,6 +3,8 @@
 // errors stay located; type checking reads the original. Syntax that would need generated code is an error.
 import { Parser } from 'acorn'
 import { tsPlugin } from '@sveltejs/acorn-typescript'
+import { ClarusError } from './errors.ts'
+import type { Attr, TemplateNode } from './parse.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
 const TS = Parser.extend(tsPlugin() as never)
@@ -137,4 +139,89 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   // `export` on a type that stays in the script: type checking reads the script inside a function, where it can't be
   const stayingExports = [...outer].filter(([d]) => stays.has(d.id?.name)).map(([, s]) => s.start as number)
   return { code: out.join(''), typeImports, typeDecls, stayingExports }
+}
+
+const JS = Parser
+const PARSE = { ecmaVersion: 'latest', sourceType: 'module' } as const
+const parses = (parser: typeof Parser, code: string): N | null => { try { return parser.parse(code, PARSE) as unknown as N } catch { return null } }
+
+/**
+ * A template expression (`statements`: an event handler) with TypeScript's expression-level types turned to spaces
+ * (#1048, #776): `x!`, `x as T`, `x satisfies T`, a parameter's annotation. Code that parses as JavaScript is left as
+ * it is (a < b > (c) stays two comparisons), and so is code that parses neither way (the compiler says why). `<T>x`
+ * is a StripError: next to HTML it reads as a tag. `cast`: the whole expression is an `as` or a `satisfies`.
+ */
+export function stripExpr(code: string, statements = false): { code: string; cast: boolean } {
+  if (!/[!<:]|\bas\b|\bsatisfies\b/.test(code)) return { code, cast: false } // no type syntax can be in it: no parse
+  // An expression in parentheses: a module would read `{ a: 1 }` as a block.
+  const wrapped = statements ? code : `(${code}\n)`
+  if (parses(JS, wrapped)) return { code, cast: false }
+  const ast = parses(TS, wrapped)
+  if (!ast) return { code, cast: false }
+  const shift = statements ? 0 : 1
+  const find = (node: N): void => {
+    if (node.type === 'TSTypeAssertion') {
+      const expr = code.slice(node.expression.start - shift, node.expression.end - shift)
+      throw new StripError(`<${code.slice(node.typeAnnotation.start - shift, node.typeAnnotation.end - shift)}>${expr} reads as a tag in a template: write ${expr} as ${code.slice(node.typeAnnotation.start - shift, node.typeAnnotation.end - shift)}`, node.start - shift)
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'loc') continue
+      for (const child of [node[key]].flat()) if (child && typeof child.type === 'string') find(child)
+    }
+  }
+  find(ast)
+  const top = statements ? undefined : ((ast.body as N[])[0]?.expression as N | undefined)
+  // (the spaces the types leave at the end go: nothing points past them)
+  const out = stripTypes(wrapped).code
+  return { code: (statements ? out : out.slice(1, -2)).trimEnd(), cast: !!top && (top.type === 'TSAsExpression' || top.type === 'TSSatisfiesExpression') }
+}
+
+/**
+ * A parsed template's expressions as JavaScript (stripExpr), in place: what the compiler reads. clarusjs check reads
+ * the template as written, types and all. A two-way binding's path loses the spaces its `!` leaves (form!.b → form.b);
+ * one that is a cast isn't a path to write to.
+ */
+export function stripTemplate(nodes: TemplateNode[], file: string, source: string): void {
+  const strip = (code: string, at: number, statements = false): { code: string; cast: boolean } => {
+    try { return stripExpr(code, statements) } catch (e) {
+      if (!(e instanceof StripError)) throw e
+      const from = source.indexOf(code, at)
+      throw new ClarusError(e.message, file, source, from === -1 ? at : from + e.pos)
+    }
+  }
+  const expr = (code: string, at: number) => strip(code, at).code
+  const transition = (t?: { name: string | null; nameStart: number; options: string | null; optionsStart: number }) => {
+    if (t?.name) t.name = expr(t.name, t.nameStart)
+    if (t?.options) t.options = expr(t.options, t.optionsStart)
+  }
+  const attr = (a: Attr) => {
+    if (a.kind === 'event') {
+      const out = strip(a.expr, a.start, true).code
+      if (out !== a.expr) [a.ts, a.expr] = [a.expr, out]
+    }
+    else if (a.kind === 'prop') a.expr = expr(a.expr, a.start)
+    else if (a.kind === 'interp') for (const p of a.parts) { if (typeof p !== 'string') p.expr = expr(p.expr, p.start) }
+    else if (a.kind === 'model') {
+      const out = strip(a.expr, a.start)
+      if (out.cast) throw new ClarusError(`[(${a.name})] is a two-way binding: it writes back to its path, and "${a.expr.trim()}" is a cast, not a path: bind the path itself (form.name), and give the type in the script`, file, source, a.start)
+      if (out.code !== a.expr) a.expr = out.code.replace(/\s+(?=[.[\]]|$)/g, '')
+    }
+  }
+  for (const n of nodes) {
+    if (n.type === 'expr') n.expr = expr(n.expr, n.start)
+    else if (n.type === 'element') { n.attrs.forEach(attr); stripTemplate(n.children, file, source) }
+    else if (n.type === 'if') {
+      transition(n.transition)
+      for (const b of n.branches) { if (b.cond !== null) b.cond = expr(b.cond, b.condStart); stripTemplate(b.children, file, source) }
+    } else if (n.type === 'for') {
+      transition(n.transition)
+      n.list = expr(n.list, n.listStart)
+      if (n.track !== null) n.track = expr(n.track, n.trackStart)
+      stripTemplate(n.children, file, source)
+      if (n.empty) stripTemplate(n.empty, file, source)
+    } else if (n.type === 'await') {
+      n.expr = expr(n.expr, n.exprStart)
+      for (const list of [n.pending, n.then?.children ?? [], n.catch?.children ?? []]) stripTemplate(list, file, source)
+    } else if (n.type === 'fill') stripTemplate(n.children, file, source)
+  }
 }

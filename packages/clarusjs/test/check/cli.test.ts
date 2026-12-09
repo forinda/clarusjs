@@ -789,3 +789,15 @@ test('#894: test files next to components check clean: render (node), x.tscl?ren
   })
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/wrong.test.ts:2 TS2322', 'src/components/wrong.test.ts:3 TS2353'])
 }, 30_000) // a tsc process: slow on Windows runners
+
+test('#1048, #776: check reads a template\'s types as written: x! narrows, casts and annotations are checked where they are', () => {
+  const at = (template: string) => {
+    const root = project({ 'src/pages/index.tscl': `<script lang="ts">\n  let t = state('x')\n  let u = state<{ name: string } | null>(null)\n  const key = (e: KeyboardEvent) => e.key\n</script>\n${template}\n` })
+    return check({ root, typescript }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)
+  }
+  expect(at('<input [value]="u!.name" (input)="t = ($event.target as HTMLInputElement).value" />')).toEqual([])
+  expect(at('<p>{{ u.name }}</p>')).toEqual(['6:7 TS18047'])
+  expect(at('<p>{{ t as number }}</p>')).toEqual(['6:7 TS2352'])
+  expect(at('<input (focus)="(e: FocusEvent) => key(e)" />')).toEqual(['6:40 TS2740']) // FocusEvent isn't a KeyboardEvent
+  expect(at('<p [title]="<string>t"></p>')).toEqual(['6:13 clarus'])
+})
