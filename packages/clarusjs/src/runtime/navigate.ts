@@ -38,7 +38,7 @@ let swapping = false
 // The URL a held navigation is loading (not committed yet).
 let held = ''
 // The page's own inline scroll-behavior while a navigation's commit has made scrolling instant (else undefined).
-let ownScroll: string | undefined
+let ownScroll: string | null | undefined
 
 /** The router put in the next page's <html> attributes: keep scrolling instant, then put back that page's own. */
 export function newRoot({ style }: HTMLElement): void {
@@ -59,8 +59,8 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   // load, except while a swap runs after its URL changed: they abort it, so this navigation shows the new page.
   // A reload is a reload (location.reload(), the dev server's after an edit): the page's scripts run again.
   if (!e.canIntercept || e.hashChange || e.downloadRequest != null || e.formData || e.navigationType == 'reload') return
-  // Push and replace (same-document ones too: never reloads; back/forward is a traverse).
-  const hold = /^(p|rep)/.test(e.navigationType)
+  // Push and replace (same-document ones too): not a traverse (back/forward), and reloads are left above.
+  const hold = e.navigationType != 'traverse'
   if (e.destination.sameDocument && hold && !swapping) {
     // The page's own history change aborts a navigation whose URL is held: it goes on to its page right after.
     if (held) setTimeout((navigation as { navigate(url: string): unknown }).navigate.bind(navigation, held)) // it fired this event
@@ -115,7 +115,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
       swapping = false
       step()
       setTimeout(() => latest == id && (held = ''))
-      setTimeout(() => latest == id && ownScroll != null && ((style.scrollBehavior = ownScroll), (ownScroll = undefined)), 300)
+      setTimeout(() => latest == id && ownScroll != null && ((style.scrollBehavior = ownScroll), (ownScroll = null)), 300)
     }
   }
   e.signal.onabort = end
