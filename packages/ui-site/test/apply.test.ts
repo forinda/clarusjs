@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from 'vitest'
-import { APPLY_SCRIPT, STORAGE_KEY } from '../src/theme/apply.ts'
+import { APPLY_SCRIPT, STORAGE_KEY, loadFonts } from '../src/theme/apply.ts'
 
 const run = () => new Function(APPLY_SCRIPT)()
 afterEach(() => { document.head.innerHTML = ''; localStorage.clear(); vi.restoreAllMocks() })
@@ -36,4 +36,9 @@ test('a theme saved in another tab or the page around a frame (a storage event) 
   localStorage.removeItem(STORAGE_KEY)
   dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
   expect(document.getElementById('ui-theme')).toBeNull()
+})
+
+test('a Google Font a theme names loads every weight the tokens use: 400, 500 (--ui-weight-medium), 600 and 700', () => {
+  loadFonts("--ui-font: 'Inter', sans-serif;")
+  expect(document.querySelector<HTMLLinkElement>('link[data-font="Inter"]')?.href).toContain('wght@400;500;600;700')
 })

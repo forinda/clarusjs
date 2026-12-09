@@ -53,7 +53,7 @@ const teal: Theme = {
     'warning-fg': '#0b1415',
     'info': '#80bdfb',
     'info-fg': '#0b1415',
-    'chart-1': '#4cc9cb',
+    'chart-1': '#69a8a9',
     'chart-2': '#fdba74',
     'chart-3': '#a5b4fc',
     'chart-4': '#f0abfc',

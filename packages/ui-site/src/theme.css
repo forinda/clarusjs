@@ -103,7 +103,7 @@
     --ui-warning-fg: #0b1415;
     --ui-info: #80bdfb;
     --ui-info-fg: #0b1415;
-    --ui-chart-1: #4cc9cb;
+    --ui-chart-1: #69a8a9;
     --ui-chart-2: #fdba74;
     --ui-chart-3: #a5b4fc;
     --ui-chart-4: #f0abfc;
@@ -130,7 +130,7 @@
   --ui-warning-fg: #0b1415;
   --ui-info: #80bdfb;
   --ui-info-fg: #0b1415;
-  --ui-chart-1: #4cc9cb;
+  --ui-chart-1: #69a8a9;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
   --ui-chart-4: #f0abfc;
@@ -157,7 +157,7 @@
   --ui-warning-fg: #0b1415;
   --ui-info: #80bdfb;
   --ui-info-fg: #0b1415;
-  --ui-chart-1: #4cc9cb;
+  --ui-chart-1: #69a8a9;
   --ui-chart-2: #fdba74;
   --ui-chart-3: #a5b4fc;
   --ui-chart-4: #f0abfc;
@@ -192,7 +192,8 @@
 /*
   Derived from the tokens above: cards and sidebars sit on the raised surface, popovers on the overlay; a neutral fill
   (--ui-subtle) mixes a little text into the background; the accent brings its focus ring, hover and soft tint (kept
-  for selection), and each status its soft container.
+  for selection), and each status its soft container. The hover moves the accent away from the background: darker
+  in light, lighter in dark (light-dark() follows the color-scheme each token rule sets).
   Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
   setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
 */
@@ -214,12 +215,12 @@
   --ui-sidebar-fg: var(--ui-fg);
   --ui-sidebar-border: var(--ui-border);
   --ui-ring: var(--ui-accent);
-  --ui-accent-hover: color-mix(in oklch, var(--ui-accent), black 10%);
+  --ui-accent-hover: light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%));
   --ui-accent-soft: color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg));
   --ui-accent-soft-fg: var(--ui-fg);
   --ui-secondary: var(--ui-subtle);
   --ui-secondary-fg: var(--ui-fg);
   --ui-muted-bg: var(--ui-subtle);
-  --ui-sidebar-accent: var(--ui-subtle);
+  --ui-sidebar-accent: var(--ui-accent-soft);
   --ui-sidebar-accent-fg: var(--ui-accent-soft-fg);
 }
