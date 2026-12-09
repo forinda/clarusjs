@@ -565,6 +565,7 @@ function protectTags(body: string, components: Set<string>, saved: string[]): { 
  * @example
  * ```ts
  * // vite.config.ts
+ * import { defineConfig } from 'vite'
  * import clarusjs from 'clarusjs/vite'
  * import markdown from '@clarusjs/content'
  *
