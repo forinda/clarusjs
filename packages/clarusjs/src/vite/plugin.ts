@@ -273,7 +273,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // clarusjs's own entries first, through add() too: a component named like one (cl-router.tscl) is an error.
         add(LOADER_ENTRY, here('../runtime/loader'))
         const client = clientPages(appRoot, modes, files)
-        if (client.size) add(ROUTER_ENTRY, here('../runtime/router'))
+        if (client.size) add(ROUTER_ENTRY, here('../runtime/router-start'))
         if (options.fragments) add(NAV_ENTRY, here('../runtime/fragments'))
         if (writeStyles(appRoot, files)) add(STYLES_ENTRY, resolve(appRoot, STYLES_FILE))
         const components = files.components(appRoot)
@@ -365,11 +365,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (bare && bare === id) this.error(serverOnlyMessage(bare, importer && relative(root, importer)))
       // The navigation guard is shared in the source, but a page loads either the router or the fragment navigator,
       // never both: each gets its own copy, as a shared chunk would cost every page a request and ~200 bytes.
-      if (/^\.\/navigate\.[jt]s$/.test(id) && importer && /[\\/]runtime[\\/](router|fragments)\.[jt]s$/.test(importer)) {
-        return `${here('../runtime/navigate')}?cl-copy=${/router\.[jt]s$/.test(importer) ? 'router' : 'nav'}`
+      if (/^\.\/navigate\.[jt]s$/.test(id) && importer && /[\\/]runtime[\\/](router(-start)?|fragments)\.[jt]s$/.test(importer)) {
+        return `${here('../runtime/navigate')}?cl-copy=${/router(-start)?\.[jt]s$/.test(importer) ? 'router' : 'nav'}`
       }
       if (id === '/cl-loader.js') return here('../runtime/loader')
-      if (id === '/cl-router.js') return here('../runtime/router')
+      if (id === '/cl-router.js') return here('../runtime/router-start')
       if (id === '/cl-nav.js') return here('../runtime/fragments')
       if (id === '/cl-hot.js') return here('../runtime/hot')
       if (id === ENTRY) return '\0' + ENTRY

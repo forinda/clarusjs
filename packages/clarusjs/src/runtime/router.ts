@@ -1,11 +1,11 @@
 // Client router: renders client-mode routes in the browser. Browser only. The server sends a shell with the client
 // route table; the router loads the page's render module and its <path>/__data.json, swaps the document, and lets
 // the island loader attach. Later navigations between client routes are intercepted with the Navigation API;
-// browsers without it simply load pages normally.
+// browsers without it simply load pages normally. router-start.ts starts it: this module has no side effects.
 import { parse } from './serialize.ts'
-import { latest, newRoot, takeOver } from './navigate.ts'
+import { newRoot } from './navigate.ts'
 
-type Entry = { p: string; r: string }
+export type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
 
 /** The route a path belongs to, with its decoded params. Same grammar as the server: whole [param] segments. */
@@ -80,19 +80,4 @@ export async function swapIn(html: string, title: (title: string) => string = (t
     script.remove()
   }
   await (globalThis as { __clAttach?: (root: ParentNode, navigated: 1) => Promise<void> }).__clAttach?.(document.body, 1) // 1: navigated (bytes)
-}
-
-const routes = globalThis.document?.getElementById('cl-routes')
-if (routes) {
-  const table = JSON.parse(routes.textContent!) as Entry[]
-  // The first render is current until a navigation is taken over.
-  show(new URL(location.href), table, () => !latest).catch((err: Error) => {
-    if (latest) return
-    // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
-    fetch(routes.dataset.base! + (/^404/.test(err.message) ? 404 : 500))
-      .then((res) => (res.ok ? res.text() : Promise.reject()))
-      .then((html) => swapIn(html), () => { document.body.textContent = 'Could not load page.' })
-  })
-  // Later navigations to client routes.
-  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, undefined, (src) => fetch(src, { signal }))))
 }
