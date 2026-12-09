@@ -112,6 +112,10 @@ With TypeScript 7.1 beta and `contentMappers` configured, `clarusjs check` can m
 - run: pnpm check
 ```
 
+## Plain tsc
+
+Plain `tsc` doesn't know `.tscl` files: a `.ts` file that imports a component (a test, say) fails with `TS2307: Cannot find module './card.tscl'`. Check those files with `clarusjs check`, which resolves the imports. Or use TypeScript 7.1's [content mapper](./editor.md#type-errors-as-you-type): add `contentMappers` at the top level of `tsconfig.json`, include your `.tscl` folders, and run `tsc --noEmit --runExternalCode`.
+
 ## How it works
 
 Each `.tscl` file is turned into a TypeScript file that means the same thing (`@if` becomes `if`, a component tag becomes an object typed as its inputs) and is never run. TypeScript checks those files, and each error is mapped back to the template. They are written to `.clarusjs/`: keep that folder out of version control.

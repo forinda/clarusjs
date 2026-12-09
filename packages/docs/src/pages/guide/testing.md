@@ -110,6 +110,8 @@ pnpm exec playwright test  # islands and accessibility, in a browser
 
 `clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. Props passed to an `x.tscl?render` import aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
 
+Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tscl` imports (TS2307) unless TypeScript 7.1's content mapper is set up. See [plain tsc](./type-checking.md#plain-tsc).
+
 ## Not covered yet
 
 - **Nested islands** (an island inside another, `[(x)]` between two islands, a parent island handling a child's event) are wired by the page's island loader, which isn't public, so `mount` doesn't connect them. Test those with Playwright.
