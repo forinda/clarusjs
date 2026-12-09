@@ -1,10 +1,14 @@
 // #889 P11: clarusjs linked from outside the app (pnpm link, a monorepo outside the root) is outside Vite's default
 // server.fs.allow (the workspace root), so the runtime the dev pages load was refused.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createServer } from 'vite'
 import { expect, test } from 'vitest'
+
+// Vite writes its default allow entry from the root's real path (on Windows runners the temp folder is a short name,
+// C:/Users/RUNNER~1/…, and its real path the long one), so compare in both forms.
+const forms = (p: string) => [p, realpathSync.native(p)].map((d) => d.replace(/\\/g, '/'))
 import clarusjs from '../../src/vite/plugin.ts'
 
 const app = () => {
@@ -29,7 +33,7 @@ test('dev: the runtime is served when clarusjs lives outside the app, keeping Vi
     const dep = /from\s+["']([^"']+)["']/.exec(await loader.text())?.[1]
     expect(dep).toBeTruthy()
     expect((await fetch(new URL(dep!, url))).status).toBe(200)
-    expect(server.config.server.fs.allow.map((d) => d.replace(/\\/g, '/'))).toContain(root.replace(/\\/g, '/'))
+    expect(server.config.server.fs.allow.map((d) => d.replace(/\\/g, '/')).some((d) => forms(root).includes(d))).toBe(true)
   } finally {
     await server.close()
   }
@@ -43,7 +47,7 @@ test('dev: a project\'s own fs.allow is kept, with the runtime added', async () 
     const url = server.resolvedUrls!.local[0]!
     expect((await fetch(new URL('/cl-loader.js', url))).status).toBe(200)
     // Not widened to the app root: only what the project allowed, plus the runtime.
-    expect(server.config.server.fs.allow.map((d) => d.replace(/\\/g, '/'))).not.toContain(root.replace(/\\/g, '/'))
+    expect(server.config.server.fs.allow.map((d) => d.replace(/\\/g, '/')).some((d) => forms(root).includes(d))).toBe(false)
   } finally {
     await server.close()
   }
