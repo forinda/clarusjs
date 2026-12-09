@@ -801,3 +801,23 @@ test('#1048, #776: check reads a template\'s types as written: x! narrows, casts
   expect(at('<input (focus)="(e: FocusEvent) => key(e)" />')).toEqual(['6:40 TS2740']) // FocusEvent isn't a KeyboardEvent
   expect(at('<p [title]="<string>t"></p>')).toEqual(['6:13 clarus'])
 })
+
+test('an error TypeScript reports without a file (a missing types entry) is reported, and fails the check', () => {
+  const root = project({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, types: ['no-such-types'] } }),
+    'src/pages/index.tscl': '<p>hi</p>\n',
+  })
+  const result = check({ root, typescript })
+  expect(result.diagnostics).toEqual([expect.objectContaining({ file: '.clarusjs/tsconfig.check.json', line: 1, column: 1, code: 'TS2688', message: expect.stringContaining("'no-such-types'") })])
+  expect(result.exitCode).toBe(1)
+})
+
+test('TypeScript 7.1 with contentMappers in the tsconfig: check runs without the mapper (no TS18068), and still finds errors', () => {
+  const files = (template: string) => project({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true }, contentMappers: [{ package: 'clarusjs', extensions: ['.tscl'] }] }),
+    'src/pages/index.tscl': `@input n: number\n${template}\n`,
+  })
+  const beta = resolve(import.meta.dirname, '../../node_modules/typescript-beta')
+  expect(check({ root: files('<p>{{ n }}</p>'), typescript: beta })).toMatchObject({ diagnostics: [], exitCode: 0 })
+  expect(check({ root: files('<p>{{ n.nope }}</p>'), typescript: beta }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['2:9 TS2339'])
+})
