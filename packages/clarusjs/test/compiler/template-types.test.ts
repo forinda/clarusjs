@@ -112,3 +112,14 @@ test('an @if condition written <T>x around an @for is a located error in check, 
   expect(() => { try { generateTs(src, 'a.tscl') } catch (e) { if (e instanceof SyntaxError) throw e } }).not.toThrow()
   expect(() => compile(src, { file: 'a.tscl', target: 'server' })).toThrow(/a\.tscl:3:\d+ .*<boolean>x/)
 })
+
+test('a handler function\'s typed range is balanced, with comments and parentheses around it', async () => {
+  const { handlerFunction } = await import('../../src/compiler/script.ts')
+  const typed = (code: string) => { const f = handlerFunction(code)!; return code.slice(...f.typed) }
+  expect(typed('(/* keep */ cb)')).toBe('cb')
+  expect(typed('(cb as any)')).toBe('cb as any')
+  expect(typed('(cb) as any')).toBe('(cb) as any')
+  expect(typed('(/* keep */ cb as any) // note')).toBe('cb as any')
+  expect(typed('obj?.save satisfies Handler')).toBe('obj?.save satisfies Handler')
+  expect(typed('cb')).toBe('cb')
+})

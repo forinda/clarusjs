@@ -2,7 +2,7 @@
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
-import { stripExpr } from './strip-types.ts'
+import { stripExpr, typedExprRange } from './strip-types.ts'
 import { jsdocImports, tags, typedefs } from './jsdoc.ts'
 
 // state(): local state; derived(): computed; shared(store): a local name for a store's signal (see runtime/signals.ts).
@@ -194,13 +194,11 @@ export function handlerFunction(code: string): { start: number; end: number; cha
     const body = (acornParse(js, OPTS) as unknown as N).body as N[]
     const e = body.length === 1 && body[0]!.type === 'ExpressionStatement' ? (body[0]!.expression as N) : undefined
     if (!e) return undefined
-    // `typed`: the function with the parentheses and assertions around it (`cb as Handler`, `(cb satisfies H)`), as
-    // check gives it to TypeScript. Stripping turns types to spaces in place (and trims the end), so they are the blanked text around it.
-    let [start, end] = [e.start, e.end]
-    for (let i = e.start - 1; i >= 0 && /[\s(]/.test(js[i]!); i--) if (!/\s/.test(code[i]!)) start = i
-    for (let i = e.end; i < code.length && /[\s)]/.test(js[i] ?? ' '); i++) if (!/\s/.test(code[i]!)) end = i + 1
-    if (e.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true, typed: [start, end] }
-    return /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end, typed: [start, end] } : undefined
+    // `typed`: the function with its assertions (`cb as Handler`, `(cb satisfies H)`), as check gives it to TypeScript:
+    // the statement's expression as TypeScript reads it (parentheses and comments around it left out, so it's balanced).
+    const typed = js === code ? [e.start, e.end] as [number, number] : typedExprRange(code) ?? [e.start, e.end]
+    if (e.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true, typed }
+    return /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end, typed } : undefined
   } catch { return undefined }
 }
 

@@ -805,6 +805,8 @@ test('#1048, #776: check reads a template\'s types as written: x! narrows, casts
   expect(cb('cb')).toEqual([expect.stringMatching(/^4:\d+ TS/)])
   expect(cb('cb as any')).toEqual([])
   expect(cb('(cb as () => void)')).toEqual([])
+  expect(cb('(/* keep */ cb as () => void)')).toEqual([]) // a comment in the parentheses: still balanced
+  expect(cb('(cb) as () => void')).toEqual([])
   expect(cb('cb satisfies () => void')).toContainEqual(expect.stringMatching(/^4:\d+ TS1360/)) // the satisfies is checked too
 })
 

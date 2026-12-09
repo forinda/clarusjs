@@ -151,6 +151,16 @@ const PARSE = { ecmaVersion: 'latest', sourceType: 'module' } as const
 const parses = (parser: typeof Parser, code: string): N | null => { try { return parser.parse(code, PARSE) as unknown as N } catch { return null } }
 
 /**
+ * Where the one expression of `code` (statements, TypeScript) is, assertions included and its outer parentheses and
+ * comments left out (`(cb as any)` → `cb as any`), or undefined when `code` isn't one expression statement.
+ */
+export function typedExprRange(code: string): [number, number] | undefined {
+  const body = parses(TS, code)?.body as N[] | undefined
+  const e = body?.length === 1 && body[0]!.type === 'ExpressionStatement' ? (body[0]!.expression as N) : undefined
+  return e && [e.start, e.end]
+}
+
+/**
  * A template expression (`statements`: an event handler) with TypeScript's expression-level types turned to spaces
  * (#1048, #776): `x!`, `x as T`, `x satisfies T`, a parameter's annotation. Code that parses as JavaScript is left as
  * it is (a < b > (c) stays two comparisons), and so is code that parses neither way (the compiler says why). `<T>x`
