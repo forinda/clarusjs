@@ -181,7 +181,7 @@ Runs `fn`. Everything it creates (effects, `onDispose` cleanups, nested scopes) 
 
 ### Caveats
 
-- **A cleanup that throws doesn't stop the others.** Disposing runs every cleanup, then rethrows the first error.
+- **A cleanup that throws doesn't stop the others.** Disposing runs every cleanup, then rethrows the first error; later ones are logged (`console.error`). If `fn` itself throws, what it created is undone and its error is the one thrown.
 
 ### Usage
 

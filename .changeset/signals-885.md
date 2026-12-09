@@ -9,3 +9,4 @@ Signal fixes (#885):
 - An effect that stops itself while it runs has the cleanup that run returns called, rather than kept and never run.
 - A `derived()` whose function throws when it's made throws where it's read, not from its declaration (as when it throws later). The runtime reference no longer calls `derived()` eager: it has computed when read since push-pull signals.
 - When `batch()`'s function and an effect it runs both throw, or two effects do, the first error (the function's, if it threw) is still thrown and the others are now logged with `console.error` rather than lost.
+- When undoing a `scope()` whose function threw also throws, the function's error is what's thrown and the cleanup's is logged; when several cleanups throw, the first is thrown and the rest are logged.

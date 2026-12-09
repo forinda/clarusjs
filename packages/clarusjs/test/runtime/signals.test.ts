@@ -274,3 +274,24 @@ test('batch: when two effects throw, the first is thrown and the second reported
   effect(() => { if (s.get()) throw new Error('two') })
   expect(reported(() => s.set(1))).toEqual({ thrown: 'one', reported: ['two'] })
 })
+
+test('scope: when fn throws and undoing it throws too, fn\'s error is thrown and the cleanup\'s reported', () => {
+  expect(reported(() => scope(() => { onDispose(() => { throw new Error('dispose') }); throw new Error('fn') }))).toEqual({ thrown: 'fn', reported: ['dispose'] })
+})
+
+test('scope: when two cleanups throw, the first to run is thrown and the other reported', () => {
+  const dispose = scope(() => {
+    onDispose(() => { throw new Error('runs second') })
+    onDispose(() => { throw new Error('runs first') })
+  })
+  expect(reported(dispose)).toEqual({ thrown: 'runs first', reported: ['runs second'] })
+})
+
+test('scope: its dispose, called with an argument (as a listener, with the event), disposes and throws nothing', () => {
+  const s = state(0)
+  const seen: number[] = []
+  const dispose = scope(() => { effect(() => { seen.push(s.get()) }) }) as (x?: unknown) => void
+  expect(() => dispose(new Event('click'))).not.toThrow()
+  s.set(1)
+  expect(seen).toEqual([0])
+})

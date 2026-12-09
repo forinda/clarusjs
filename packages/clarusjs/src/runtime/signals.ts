@@ -42,10 +42,10 @@ export function scope(fn: () => void): () => void {
   // The outermost scope is a wiring pass: what waits for it runs at its end.
   const outer = !after
   if (outer) after = []
-  // Every cleanup runs even if one throws (an island leaving keeps none of its listeners); the first error comes after.
-  const dispose = () => {
-    let error: [unknown] | undefined
-    for (const c of cleanups.splice(0).reverse()) try { c() } catch (x) { error ??= [x] }
+  // Every cleanup runs even if one throws (an island leaving keeps none of its listeners); the first error comes after,
+  // the rest are reported. Undoing a failed fn passes its error, to be the one thrown.
+  const dispose = (error?: [unknown]) => {
+    for (const c of cleanups.splice(0).reverse()) try { c() } catch (x) { error ? report(x) : (error = [x]) }
     if (error) throw error[0]
   }
   try {
@@ -57,15 +57,15 @@ export function scope(fn: () => void): () => void {
       for (const run of waiting) run()
     }
   } catch (err) {
-    // Half wired, or what waited for the wiring threw: undone (a failed island attach leaves no handler behind)
-    dispose()
-    throw err
+    // Half wired, or what waited for the wiring threw: undone (a failed island attach leaves no handler behind). err is
+    // what's thrown; a cleanup's error is reported.
+    dispose([err])
   } finally {
     currentScope = prev
     if (outer) after = null
   }
   onDispose(dispose)
-  return dispose
+  return () => dispose() // never with an argument (a listener's event) taken for an error
 }
 
 // What waits for the wiring pass that's running (null when none is).
