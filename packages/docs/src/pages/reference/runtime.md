@@ -398,3 +398,33 @@ What a value becomes as the attribute `name`: `null` removes it, `true` makes it
 import { attrValue, UNSAFE_URL } from 'clarusjs/runtime'
 attrValue('href', 'javascript:alert(1)') === UNSAFE_URL // true
 ```
+
+## classValue() {since=0.13.0}
+
+```ts
+classValue(value: unknown): string
+```
+
+A `class` value from a string (as written), an object (its keys whose values are truthy) or an array (flattened, falsy entries left out), as [clsx](https://github.com/lukeed/clsx) does. Each class appears once, with single spaces between. It's what templates use for `[class]` and `[class.name]` ([Attributes](/guide/attributes#class)), for code that builds a class itself.
+
+```ts
+import { classValue } from 'clarusjs/runtime'
+classValue(['card', wide && 'card-wide', { active: true, muted: false }]) // 'card card-wide active' when wide
+```
+
+## styleValue() {since=0.13.0}
+
+```ts
+styleValue(value: unknown): string
+```
+
+A `style` value from a string (as written), an object or an array of those. An object's camelCase keys become kebab-case (`fontSize` → `font-size`), custom properties (`--accent`) stay as written, `null`, `undefined`, `false` and `''` leave a property out, and no units are added. Each declaration ends with `;`. It's what templates use for `[style]` and `[style.prop]` ([Attributes](/guide/attributes#style)).
+
+```ts
+import { styleValue } from 'clarusjs/runtime'
+styleValue({ fontSize: '2em', '--accent': 'teal', color: null }) // 'font-size: 2em; --accent: teal;'
+```
+
+### Caveats
+
+- **On the server, a value that could reach past its place is left out**: an object's value with a `;`, and a string or value with `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the URL check refuses (see [`attrValue()`](#attrvalue)). In the browser, values are written as they are.
