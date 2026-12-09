@@ -381,3 +381,26 @@ Server code reads `process.env`, and the browser gets only `VITE_` variables, wh
 | Docker | `docker run -e NAME=value`, or `--env-file` |
 
 A variable a prerendered page reads is read once, when the site builds: set it for the build too, and build again when it changes.
+
+## Report errors {since=0.26.0}
+
+In production, an error on the server goes to its log, and the visitor gets the [500 page](/guide/routing#error-pages). To send it to an error tracker too, export `handleError` from `src/server.ts`:
+
+```ts
+// src/server.ts
+import type { HandleError } from 'clarusjs/server'
+
+export const handleError: HandleError = async ({ error, request, locals }) => {
+  Sentry.captureException(error, { extra: { url: request.url, user: locals.user?.id } })
+  await Sentry.flush(2000)
+}
+```
+
+It gets the error, the request and the request's `locals`, and hears every unexpected error: a `load()`, render, guard, endpoint or `handle()` that throws.
+
+- **Visitors still get the 500,** with nothing of the error in it.
+- **Each error is reported once,** and the 500 waits for `handleError()`, so a serverless function can flush its reports first.
+- **Not for a 404.**
+- **It runs in development too,** before the dev server shows the error.
+
+See [handleError()](/reference/server#handleerror) in the server reference.
