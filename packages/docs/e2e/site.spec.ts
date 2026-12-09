@@ -1031,6 +1031,17 @@ test('forms: field components bound two ways update one state object; native sel
   expect(await page.evaluate((el) => el!.isConnected, nameField)).toBe(true) // the same field, updated in place
 })
 
+test('type checking: a component with x!, as and satisfies in its template renders and handles events', async ({ page }) => {
+  await page.goto('/guide/type-checking')
+  const demo = page.locator('cl-island[c="type-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await expect(demo.locator('.type-demo-user')).toHaveText('Ada') // user!.name
+  await expect(demo.locator('li')).toHaveText(['one', 'two']) // rows as Row[]
+  await expect(demo.locator('.type-demo-text')).toHaveText('Type something')
+  await demo.getByLabel('Text').fill('typed') // ($event.target as HTMLInputElement).value
+  await expect(demo.locator('.type-demo-text')).toHaveText('TYPED') // (text satisfies string).toUpperCase()
+})
+
 test('events: a custom event from a child island, mouseenter, keys, focus and blur, and submit without a reload', async ({ page }) => {
   const documents: string[] = []
   page.on('request', (r) => { if (r.resourceType() === 'document') documents.push(new URL(r.url()).pathname) })

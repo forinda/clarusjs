@@ -258,7 +258,7 @@ Give a resource a `key`, and its answers are cached by it: a key seen before com
 - **Shared.** Resources with the same key, in any island on the page, share one entry and one request.
 - **`invalidate(prefix)`** matches keys element by element: `invalidate(['records'])` matches `['records', { page: 2 }]`, not `['recordsArchive']`.
 - **`setData(key, fn)`** changes a cached answer right away (an optimistic edit); **`prefetch(key, fetcher)`** fetches one ahead.
-- **Memory.** An answer nothing shows is dropped after 5 minutes (`keep`). The cache lives in the page: it survives [fragment navigation](./fragment-navigation.md), not a full reload. Without the [client router](/guide/client-routes) or `fragments: true`, a link, `navigate()` and [`setSearch()`](/guide/navigation#query-strings) all load a new document, so a filter or page number kept in the query starts the cache empty each time.
+- **Memory.** An answer nothing shows is dropped after 5 minutes (`keep`). The cache lives in the page: it survives [fragment navigation](./fragment-navigation.md), not a full reload. Without the [client router](/guide/client-routes) or `fragments: true`, a link to another page, `navigate()` and [`setSearch()`](/guide/navigation#query-strings) all load a new document (a link to a `#section` of the same page doesn't), so a filter or page number kept in the query starts the cache empty each time.
 
 ## On the server
 

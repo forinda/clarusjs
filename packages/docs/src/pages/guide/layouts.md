@@ -205,10 +205,10 @@ Config layouts go outermost, in the order written, then folder layouts from `src
 
 ### Rules
 
-- **Every matching config entry applies**, nested in the order written. Unlike [rendering modes](/guide/rendering-modes), nothing picks the most specific pattern: a route under `/admin/*` above gets both `site.tscl` and `admin.tscl`.
+- **Every matching config entry applies**, nested in the order written. Unlike [rendering modes](/guide/rendering-modes), nothing picks the most specific pattern: a route under `/admin/*` above gets both `site.tscl` and `admin.tscl` (but `/admin/sign-in`, excluded from the second entry, gets only `site.tscl`).
 - **`@layout` takes only `none`.** `@layout other.tscl` is a compile error. A page can't skip one layout of several with it: leave the route out of that entry with `exclude`.
 - **Named slot fills go to the innermost layout.** A page's top-level `@slot('aside') { }` fills the nearest layout's `aside` slot, never an outer one's.
-- **Components never get layouts.** Only pages in `src/pages` are wrapped; a component outside it renders as it is, whatever the config says.
+- **Components outside `src/pages` never get layouts**, whatever the config says. A page file's layouts are part of the file: another page that imports it as a component gets its layouts too, so put shared parts outside `src/pages`.
 
 ## Islands in a layout
 
