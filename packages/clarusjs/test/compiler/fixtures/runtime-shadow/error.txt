@@ -1,0 +1,1 @@
+src/components/runtime-shadow.tscl:4:12 `state` is the runtime's name in a component script, which the compiler uses for state: rename this function (otherState)
