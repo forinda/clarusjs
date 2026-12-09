@@ -7,9 +7,9 @@
 //   dev-server.ts    pages through the server entry in dev  build-app.ts  vite build: client, server, prerender, …
 //   preview.ts       vite preview, as a static host serves  output.ts     sitemap markers, compression, --watch
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
-import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
+import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, searchForWorkspaceRoot, type Plugin, type UserConfig } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
@@ -208,6 +208,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         },
       }
       if (env.isPreview) config.build = { outDir: CLIENT_OUT } // preview serves the static site
+      // The runtime pages load in dev (/cl-loader.js and its imports) is served from clarusjs's own folder, outside the
+      // app when clarusjs is linked (#889). Added to the project's fs.allow, or to Vite's default (the workspace root),
+      // which a plugin's list would otherwise replace.
+      else config.server = { fs: { allow: [...(userConfig.server?.fs?.allow ? [] : [searchForWorkspaceRoot(projectRoot)]), dirname(here('../runtime/loader'))] } }
       // .env files for server code (process.env), in dev, build and preview; then the env option's required variables.
       // envDir: false loads no file; the required variables are still checked, against the environment.
       releaseServerEnv()
