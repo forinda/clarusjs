@@ -115,7 +115,9 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // All at once (a batch): an effect reading two inputs never sees one updated and the other not.
   // Dev (#53): the island's state, read by the next version of this module when the file changes (runtime/hot.ts).
   if (hot) out += `  __cl_root.__cl_hot = () => ({ ${[...ir.signals].filter(([, kind]) => kind === 'state').map(([name]) => `${name}: ${name}.get()`).join(', ')} })\n`
-  if (inputs.length) out += `  return (__cl_p) => __cl_batch(() => {\n${inputs.map((i) => `    ${i.name}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')})\n`).join('')}  })\n`
+  // #833: a model follows its prop only when that prop changes (__cl_props: the previous props).
+  // ponytail: props are decoded per update, so an object model follows every one; compare structurally if needed.
+  if (inputs.length) out += `  return (__cl_p) => __cl_batch(() => {\n${inputs.map((i) => `    ${i.model ? `if (__cl_p.${i.name} !== __cl_props.${i.name}) ${i.name}.own` : `${i.name}.set`}(${value(i, '__cl_p')})\n`).join('')}${inputs.some((i) => i.model) ? '    __cl_props = __cl_p\n' : ''}  })\n`
   out += '}\n'
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`
