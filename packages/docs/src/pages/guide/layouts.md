@@ -26,7 +26,7 @@ description: "A layout is a component that renders the whole document around a p
     <title>{{ title }}</title>
   </head>
   <body>
-    <header><a href="/">My site</a></header>
+    <header><a href="/" [aria-current]="path === '/' ? 'page' : false">My site</a></header>
     <main><slot /></main>
     <footer>© 2026</footer>
   </body>
@@ -122,6 +122,8 @@ A page's tag wins over the layout's and the site's with the same key (the title,
 - **The page's content:** a `<style scoped>` in the page reaches its content inside the layout too: the page's elements carry the page's scope class, even in the layout's slot.
 - **A theme set before the first paint:** a `<script inline>` at the top of the layout's `<head>` ([Styles](/guide/styles)).
 
+clarusjs links imported stylesheets before the first `</head>` in the page, so they hold back the first paint only when the layout that renders the document is the outermost one ([The document goes outermost](#the-document-goes-outermost)). More in [Styles for every page](/guide/styles#styles-for-every-page).
+
 ## Layouts inside layouts
 
 A section's layout can wrap the site's: it adds what the section shares (a sidebar, a breadcrumb) and passes the rest on.
@@ -210,6 +212,84 @@ Config layouts go outermost, in the order written, then folder layouts from `src
 - **`@layout` takes only `none`.** `@layout other.tscl` is a compile error. A page can't skip one layout of several with it: leave the route out of that entry with `exclude`.
 - **Named slot fills go to the innermost layout.** A page's top-level `@slot('aside') { }` fills the nearest layout's `aside` slot, never an outer one's.
 - **Components outside `src/pages` never get layouts**, whatever the config says. A page file's layouts are part of the file: another page that imports it as a component gets its layouts too, so put shared parts outside `src/pages`.
+
+## The document goes outermost
+
+Only one layout renders the document (`<!doctype html>`, `<html>`, `<head>`, `<body>`), and it must be the outermost one. Layouts nest config first, then folders, then the page's own import ([above](#layouts-in-the-config)), so a document layout inside another layout puts the outer one's markup before `<html>`.
+
+::: warning
+Don't wrap a layout that renders the document in another layout. clarusjs doesn't warn about it yet ([#1125](https://github.com/forinda/clarusjs/issues/1125)).
+:::
+
+Here a config layout wraps every page, and the folder layout inside it renders the document:
+
+```ts
+// vite.config.ts
+clarusjs({ layouts: [{ layout: '/src/layouts/shell.tscl', include: ['/*'] }] })
+```
+
+```tscl
+{{-- src/layouts/shell.tscl: wraps every page, outermost --}}
+<script lang="ts">
+  const { path = '' } = defProps<{ path?: string }>()
+</script>
+<div class="shell">
+  <header><a href="/" [aria-current]="path === '/' ? 'page' : false">My site</a></header>
+  <main><slot /></main>
+</div>
+```
+
+```tscl
+{{-- src/pages/+layout.tscl: inside it --}}
+@import '~/styles.css'
+
+<!doctype html>
+<html lang="en">
+  <head><title>My site</title></head>
+  <body><slot /></body>
+</html>
+```
+
+The page comes out with the header first:
+
+```html
+<!doctype html><div class="shell cl-c-shell-…">
+<header>…</header>
+<main>
+<!doctype html>
+<html lang="en">
+<head><title>My site</title><link rel="stylesheet" href="/assets/css/src/styles-….css"></head>
+<body>…
+```
+
+The page has an `<html>` tag, so clarusjs treats it as a whole document: it adds `<!doctype html>` in front and puts the stylesheet links before the first `</head>`, after the header. The browser starts the `<body>` at the first `<div>` and keeps everything after it there, the `<head>`'s links too. A stylesheet in the `<body>` doesn't hold back what comes before it, so:
+
+- **The header paints unstyled** on the first load, in dev and in a build.
+- **The rest of the page shows up late**, once those stylesheets load: a frame or more after the header, on every page load.
+- **Cross-document view transitions are skipped:** a `@view-transition { navigation: auto; }` rule in those stylesheets is read too late.
+
+Make the document layout the outermost one, and render the shared markup as a component inside its `<body>`. Remove the config entry, and:
+
+```tscl
+{{-- src/pages/+layout.tscl: the outermost layout --}}
+@import '~/styles.css'
+@import shell from '~/layouts/shell.tscl'
+<script lang="ts">
+  const { path = '' } = defProps<{ path?: string }>()
+</script>
+
+<!doctype html>
+<html lang="en">
+  <head><title>My site</title></head>
+  <body>
+    <shell [path]="path"><slot /></shell>
+  </body>
+</html>
+```
+
+`shell.tscl` stays as it is: a config layout and a component take `path` the same way. This site's [client tour](/tour/1) does the same: `src/pages/tour/+layout.tscl` renders the docs layout as a component. Or move the shell's markup into `+layout.tscl` and delete `shell.tscl`.
+
+The same holds for a page that imports a document layout (`<site>` [above](#a-layout-and-a-page)) under a folder or config layout: they wrap it. Give that page `@layout none`, or keep the document in the outermost layout. For where a site-wide stylesheet goes, see [Styles for every page](/guide/styles#styles-for-every-page).
 
 ## Islands in a layout
 

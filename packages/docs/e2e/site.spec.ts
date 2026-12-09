@@ -692,6 +692,21 @@ test('the theme and site stylesheets go through Vite: imported by the layouts, h
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.site-header')!).borderBottomStyle)).toBe('solid')
 })
 
+test('#1125: every page is one document, <html> first and every stylesheet in <head> (the layout guide\'s rule)', async ({ page }) => {
+  const wrong: string[] = []
+  for (const path of sitemapPaths()) {
+    const html = await (await page.request.get(path)).text()
+    const head = html.search(/<\/head>/i)
+    if (!/^\s*<!doctype html>\s*<html[\s>]/i.test(html)) wrong.push(`${path}: content before <html>`)
+    else if ([...html.matchAll(/<link rel="stylesheet"/gi)].some((m) => m.index! > head)) wrong.push(`${path}: a stylesheet after </head>`)
+  }
+  expect(wrong).toEqual([])
+  // As the browser parses it: no stylesheet moved into <body>.
+  await page.goto('/guide/layouts')
+  expect(await page.locator('head link[rel="stylesheet"]').count()).toBeGreaterThan(0)
+  expect(await page.locator('body link[rel="stylesheet"]').count()).toBe(0)
+})
+
 test('last updated: each page shows the last commit date of its source file from git', async ({ page }) => {
   const { execFileSync } = await import('node:child_process')
   for (const [path, file] of [['/guide/lists', 'guide/lists.md'], ['/guide/verbatim', 'guide/verbatim.tscl']]) {
