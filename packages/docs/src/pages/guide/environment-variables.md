@@ -28,6 +28,8 @@ When a value is read depends on the route. A prerendered page reads it once, at 
 
 A component's `<script>` runs in the browser, and so does `<script inline>`. There, `process.env` doesn't exist, and `import.meta.env` holds only the variables that start with `VITE_`, plus Vite's own `MODE`, `DEV`, `PROD`, `SSR` and `BASE_URL`. Vite writes them into the JavaScript at build time, so anyone can read them: never give a secret the `VITE_` prefix.
 
+`VITE_` is Vite's default. With your own [`envPrefix`](https://vite.dev/config/shared-options#envprefix) in `vite.config.ts`, that prefix takes its place everywhere on this page: in what reaches the browser, the lint rule, the secret check and the `env` option.
+
 ```tscl [src/components/search-box.tscl]
 <script>
   const endpoint = import.meta.env.VITE_SEARCH_URL
@@ -39,8 +41,8 @@ A component's `<script>` runs in the browser, and so does `<script inline>`. The
 
 A value read on the server and handed to an island still reaches the browser: an island's props and state are written into the page. So is a module an island imports, with everything in it. Two build checks catch the common cases:
 
-- **Server-only modules.** A file under `src/server/`, one named `*.server.ts`, and `clarusjs/server` and `clarusjs/node` can't be imported by code that runs in the browser. The build (and the dev server, as an error overlay) names the module and what imports it. Use them from `load()`, an endpoint or `<script server>`, and pass the island only what it needs.
-- **Secrets in the built site.** `vite build` fails when the value of a variable named like a secret (its name holds `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE`, `CREDENTIAL` or `AUTH`, and it doesn't start with `VITE_`) appears in any file under `dist/client`, naming the variable and the file.
+- **Server-only modules.** A file under `src/server/`, `src/server.ts`, one named `*.server.ts`, a loader (`*.load.ts`), a guard (`+guard.ts`), and `clarusjs/server` and `clarusjs/node` can't be imported by code that runs in the browser. The build (and the dev server, as an error overlay) names the module and what imports it. Use them from `load()`, an endpoint or `<script server>`, and pass the island only what it needs.
+- **Secrets in the built site.** `vite build` fails when the value of a variable named like a secret (its name holds `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PASSWD`, `PRIVATE`, `CREDENTIAL` or `AUTH`, in any case, and it doesn't start with the `envPrefix`) appears in any file under `dist/client`, naming the variable and the file.
 
 ## .env files
 
@@ -83,3 +85,17 @@ clarusjs({
 ```
 
 `process.env.API_KEY` is then a `string`, not `string | undefined`, and `import.meta.env.VITE_SEARCH_URL` is known. A typo is a type error.
+
+## Variables clarusjs reads
+
+On Node (`clarusjs serve`, and `createListener()`, the dev server and `vite preview` for `BODY_LIMIT`):
+
+| Variable | Meaning |
+|---|---|
+| `PORT` | port for `clarusjs serve` (default 3000; `--port` wins) |
+| `HOST` | interface for `clarusjs serve` (default `0.0.0.0`; `--host` wins) |
+| `ORIGIN` | the site's public address, the origin of `request.url` (`--origin` wins; else [`site.url`](/guide/seo), else the `Host` header) |
+| `ALLOWED_HOSTS` | without an origin, the `Host` names served besides `localhost` and IP addresses: `a.com,.b.com` or `*` (`--allowed-hosts` wins) |
+| `BODY_LIMIT` {since=0.25.0} | the most a request body may hold, in bytes (default 1 MB, `1048576`). A larger declared body is answered `413` |
+
+See [Deploying on Node](/guide/deploy#node).
