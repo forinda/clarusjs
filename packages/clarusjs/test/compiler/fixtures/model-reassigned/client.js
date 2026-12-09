@@ -9,7 +9,6 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_text(__cl_h[0], () => value.get())
   __cl_on(__cl_root, 0, "click", ($event) => { pick('a') })
   return (__cl_p) => __cl_batch(() => {
-    if (__cl_p.value !== __cl_props.value) value.own(__cl_p.value === undefined ? ('') : __cl_p.value)
-    __cl_props = __cl_p
+    value.own(__cl_p.value === undefined ? ('') : __cl_p.value)
   })
 }

@@ -223,3 +223,37 @@ test('#833: an unbound model keeps its value when the parent changes another pro
   click('.flip') // true → false
   expect(text()).toBe('L1on B1off')
 })
+
+// #833: props are decoded afresh on each update, so an object prop the parent didn't change is a new object: it's
+// compared by its serialized value, so a one-way object model keeps its local edit; a changed object still applies.
+test('#833: a one-way object model keeps its edit when the parent changes another prop; a new object follows', async () => {
+  const pick = `@input label: string = ''
+<script lang="ts">
+  let sel = defModel<{ id: number }>(() => ({ id: 0 }))
+</script>
+<button class="pick" (click)="sel = { id: sel.id + 1 }">{{ label }}{{ sel.id }}</button>
+`
+  const parent = `@import pick from './pick.tscl'
+<script>
+  let n = state(0)
+  let obj = state({ id: 5 })
+</script>
+<div><button class="plus" (click)="n++">+</button><button class="set" (click)="obj = { id: 9 }">set</button><pick [label]="'L' + n" [sel]="obj" /></div>
+`
+  const pickServer = compile(pick, { file: 'pick.tscl', target: 'server', clientUrl: '/pick.js' }).code
+  const deps = { './pick.tscl': pickServer, './pick.tscl?render': pickServer }
+  const s = await importCode(compile(parent, { file: 'p.tscl', target: 'server', clientUrl: '/p.js' }).code, 'model833o-s', deps)
+  const pc = await importCode(compile(parent, { file: 'p.tscl', target: 'client' }).code, 'model833o-pc', deps)
+  const sc = await importCode(compile(pick, { file: 'pick.tscl', target: 'client' }).code, 'model833o-sc')
+  document.body.innerHTML = s.render({})
+  await attachAll(document, async (src) => (src === '/p.js' ? pc : sc))
+  const text = () => document.querySelector('.pick')!.textContent
+  const click = (sel: string) => (document.querySelector(sel) as HTMLElement).click()
+  expect(text()).toBe('L05')
+  click('.pick')
+  expect(text()).toBe('L06')
+  click('.plus') // only the label changes: the edit stays
+  expect(text()).toBe('L16')
+  click('.set') // a new value: the child follows it
+  expect(text()).toBe('L19')
+})

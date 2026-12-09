@@ -685,10 +685,13 @@ export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, c
  */
 export function modelInput<T>(root: Element, name: string, initial: T): Signal<T> & { own(value: T): void } {
   const value = state(initial)
+  // #833: own() skips a prop whose JSON in p is unchanged (decoded, an object is always new)
+  const sent = () => JSON.stringify(JSON.parse(root.getAttribute('p') ?? '{}')[name])
+  let was = sent()
   return {
     initial,
     get: value.get,
-    own: value.set,
+    own(next) { if (was !== (was = sent())) value.set(next) },
     set(next) {
       if (root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))) value.set(next)
     },
