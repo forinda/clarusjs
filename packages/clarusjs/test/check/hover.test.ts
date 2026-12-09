@@ -350,3 +350,22 @@ test('defProps, defModel, defEvents and defContext in a script show their docs o
   }
   expect(hover(files, '/app/c.tscl', '').errors).toEqual([])
 })
+
+test('#1078 review: the factories hover in a JavaScript script, and a comment or a string naming one changes nothing', () => {
+  const js = { '/app/c.tscl': `<script>\n  /** @type {{ size?: string }} */\n  const { size } = defProps()\n</script>\n<p>{{ size }}</p>\n` }
+  expect(hover(js, '/app/c.tscl', 'defProps').docs).toContain('inputs')
+  const files = {
+    '/app/c.tscl': `<script lang="ts">
+  // const defProps is the inputs factory
+  const { name = 'defModel(' } = defProps<{ name?: string }>()
+  let value = defModel<string>()
+</script>
+<p>{{ name }} {{ value }}</p>
+`,
+  }
+  expect(hover(files, '/app/c.tscl', 'defProps', { n: 1 }).docs).toContain('inputs')
+  const model = hover(files, '/app/c.tscl', 'defModel', { n: 1 })
+  expect(model.mapped).toBe(true)
+  expect(model.docs).toContain('two-way')
+  expect(hover(files, '/app/c.tscl', '').errors).toEqual([])
+})
