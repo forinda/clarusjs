@@ -307,6 +307,18 @@ export function scriptDeclarations(code: string): { name: string; start: number;
   return out
 }
 
+/**
+ * The values an import statement imports from `from` under their own name, with where each is in it (#1129: the
+ * compiler doesn't import them again, and check doesn't declare them again).
+ */
+export function importedAs(text: string, from: string): { name: string; start: number; end: number }[] {
+  const stmt = (parseScript(text).body as N[])[0]
+  if (stmt?.type !== 'ImportDeclaration' || stmt.source.value !== from || stmt.importKind === 'type') return []
+  return (stmt.specifiers as N[])
+    .filter((spec) => spec.type === 'ImportSpecifier' && spec.importKind !== 'type' && spec.imported.name === spec.local.name)
+    .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
+}
+
 export function scriptNames(code: string): Set<string> {
   const names = new Set<string>()
   for (const stmt of parseScript(code).body as N[]) {

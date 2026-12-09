@@ -10,7 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, handlerAwaits, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerAwaits, importedAs, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -65,6 +65,8 @@ const FACTORY_DOCS: [string, string][] = [
   ['defEvents', 'The events this component sends, typed by `T`: `const emit = defEvents<{ pick: string }>()`, then `emit(\'pick\', id)`. Since 0.25.0 (`events()` before). @see https://clarusjs.com/reference/runtime#defevents '],
   ['defContext', 'A value a component around this one provides, read through its key: `const tabs = defContext(tabsKey)`. Since 0.25.0 (`context()` before). @see https://clarusjs.com/reference/runtime#defcontext '],
 ]
+
+const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
 
 export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number] } {
   const parsed = parse(source, file)
@@ -190,7 +192,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
     || (!!parsed.serverScript && providesIn(splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true), file, source, parsed.serverScript.start))
   if (parsed.script && script) {
     for (const imp of script.imports) {
-      copy(imp.text, parsed.script.start + imp.start)
+      // #1129: state(), derived() and shared() it imports itself mean what they do without the import (declared above):
+      // blanked (with a comma after), so the declarations stay the only ones.
+      const text = importedAs(imp.text, 'clarusjs/runtime').filter((x) => SIGNAL_CALLS.has(x.name))
+        .reduce((t, x) => { const end = x.end + (/^\s*,/.exec(t.slice(x.end))?.[0].length ?? 0); return t.slice(0, x.start) + ' '.repeat(end - x.start) + t.slice(end) }, imp.text)
+      copy(text, parsed.script.start + imp.start)
       emit('\n')
     }
     if (parsed.script.ts) {

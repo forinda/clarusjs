@@ -691,6 +691,28 @@ export const ext = from({ subscribe: () => () => {} }, { get: () => n, set: (v: 
   ])
 })
 
+// #1129: a script may import state(), derived(), shared() and effect() from 'clarusjs/runtime' itself; they keep the
+// meaning they have without the import (a plain variable, not a signal object).
+test('#1129: a script importing state, derived, shared and effect from clarusjs/runtime type-checks as without it', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/stores.ts': `import { state } from 'clarusjs/runtime'\nexport const store = state(5)\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { state, derived, shared, effect } from 'clarusjs/runtime'
+  import { store } from './stores.ts'
+  let n = state(0)
+  let s = shared(store)
+  const twice = derived(() => n * 2)
+  effect(() => { n = twice })
+</script>
+<button (click)="n++; s++">{{ n.toFixed() }} {{ twice.toFixed() }} {{ s.toFixed() }}</button>
+`,
+  })
+  expect(errors).toEqual([])
+})
+
 // #842: @for renders @empty for a missing list, as for an empty one: check takes an optional or nullable list.
 test('#842: @for takes a list that may be null or undefined; a non-iterable is still an error', () => {
   const errors = check({
