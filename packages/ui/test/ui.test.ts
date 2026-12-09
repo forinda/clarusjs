@@ -354,3 +354,7 @@ test('R10: tabs sit on the control scale; switch, checkbox and radio geometry fo
     for (const [, v] of blockOf(sel).matchAll(/(?:width|height|top|inset-inline-start):([^;]*);/g)) expect(v!.replace(/max\(\d+px, /g, ''), `${sel}: ${v}`).not.toMatch(/\d+px/)
   }
 })
+
+test('D2: chart series 1 is the accent, light and dark (one brand colour per mode)', () => {
+  for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) expect(set['chart-1']).toBe(set.accent)
+})
