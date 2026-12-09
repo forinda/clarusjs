@@ -139,14 +139,14 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return names.get(key)
     },
     forget: () => (names.clear(), walks.clear(), forgetReal()),
-    components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),
-    read: (file, appRoot) => {
+    components: (appRoot, onRead, onDependency) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot, onDependency) }, extensions, aliases, files.names(appRoot)),
+    read: (file, appRoot, onDependency) => {
       const code = readFileSync(file, 'utf8')
       const src = sources.find((x) => file.endsWith(x.extension))
       if (!src) return code
       // Real paths on both sides: the app root may be a symlink or a Windows short name while the file is resolved
       const rel = relative(real(appRoot), real(file)).split(sep).join('/')
-      return convert(src, code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: () => {} })
+      return convert(src, code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: (dep) => onDependency?.(dep) })
     },
   }
   const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
@@ -237,7 +237,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       let listed = memo?.listed ?? []
       if (!env.isPreview && !memo) {
         const reading = progress('reading components', 0, say)
-        listed = files.components(projectRoot, (file) => { read.set(file, mtime(file)); reading.tick(relative(projectRoot, file).split(sep).join('/')) })
+        // Files a page source included are read too: an edit to one can make its page an island (or not).
+        listed = files.components(projectRoot, (file) => { read.set(file, mtime(file)); reading.tick(relative(projectRoot, file).split(sep).join('/')) }, (dep) => read.set(dep, mtime(dep)))
         reading.done(`${listed.length} files`)
       }
       if (!env.isPreview) {

@@ -1,7 +1,7 @@
 // #887 P7: Vite resolves the config again for each environment (client, ssr), so the plugin's config hook runs three
 // times per build. The later runs reuse the first's component list and client entries, unless a file it read changed or
 // src/ lists other files (a build whose config ran without buildApp must not hand its entries to the next).
-import { mkdirSync, mkdtempSync, renameSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder } from 'vite'
@@ -53,4 +53,21 @@ test('a component added, or a file edited, after a config run without buildApp i
   expect(await inputs(root)).toEqual(expect.arrayContaining(['src/components/timer']))
   // Other options.
   expect(await inputs(root, { fragments: true })).toContain('cl-nav')
+}, 30_000)
+
+test('a file a page source included (addDependency), edited after a config run without buildApp, is seen by the next build', async () => {
+  const { root, w } = app()
+  // A source whose page is an island or not by the file it includes.
+  const included = resolve(root, 'content/body.txt')
+  const source = { extension: '.page', toTscl: (_code: string, _file: string, ctx: { addDependency(f: string): void }) => {
+    ctx.addDependency(included)
+    return readFileSync(included, 'utf8')
+  } }
+  w('content/body.txt', '<script lang="ts">\nlet n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
+  w('src/pages/doc.page', 'x\n')
+  expect(await inputs(root, { sources: [source] })).toContain('src/pages/doc')
+  w('content/body.txt', '<p>static</p>\n')
+  const later = new Date(Date.now() + 5_000)
+  utimesSync(included, later, later)
+  expect(await inputs(root, { sources: [source] })).not.toContain('src/pages/doc')
 }, 30_000)
