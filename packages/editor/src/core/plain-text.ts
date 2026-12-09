@@ -1,6 +1,13 @@
 // A value as plain text, as a textarea shows it before the editor loads: paragraphs apart by a blank line, a hard break
 // as a line break, a mention as @label. DOM-free (it runs on the server).
 
+/**
+ * How a value is stored: ProseMirror JSON (an object, or its string) or HTML; or plain text, as a textarea posts it
+ * before the editor loads (a field's <name>-format says which).
+ * @see https://clarusjs.com/guide/editor-composer#format
+ */
+export type Format = 'json' | 'html' | 'text'
+
 type JSONNode = { type: string; text?: string; attrs?: Record<string, unknown>; content?: JSONNode[] }
 
 const inline = (node: JSONNode): string =>
@@ -18,13 +25,15 @@ const decode = (s: string) =>
       : e.toLowerCase() === 'amp' ? '&' : ENTITIES[e.toLowerCase()] ?? m)
 
 /**
- * The plain text of a value in `format`.
+ * The plain text of a value in `format`: 'text' as it is (line endings as LF); an unknown format gives ''.
  * @example
  * plainText('<p>Hi</p><p>there</p>', 'html') // 'Hi\n\nthere'
  * @see https://clarusjs.com/guide/editor-composer#loading
  */
-export function plainText(value: unknown, format: 'json' | 'html'): string {
+export function plainText(value: unknown, format: Format): string {
   if (value == null || value === '') return ''
+  if (format === 'text') return typeof value === 'string' ? value.replace(/\r\n?/g, '\n') : ''
+  if (format !== 'json' && format !== 'html') return ''
   if (format === 'json') {
     // It runs while a page renders: a value that isn't a document gives no text, never an error.
     try {

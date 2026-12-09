@@ -47,12 +47,13 @@ From the server `<editor-field>` is a plain `<textarea>`: people can type, and w
 
 With JavaScript, a send that isn't cancelled also posts the form, when the field has a `[name]` and is inside one, so a form handler works either way. The field posts `<name>-format` beside the value: `text` from the bare textarea, `json` or `html` from the editor; pass it to `validate()`.
 
-The textarea's text comes from `plainText(value, format)` (`format` is `'json'` or `'html'`), from `@clarusjs/editor/plain-text`, which loads no editor code and runs on the server: paragraphs apart by a blank line, a hard break as a line break, a mention as `@label`. Use it for a preview or a notification's text too. A value it can't read gives `''`, never an error.
+The textarea's text comes from `plainText(value, format)`, from `@clarusjs/editor/plain-text`, which loads no editor code and runs on the server: paragraphs apart by a blank line, a hard break as a line break, a mention as `@label`. It takes every format a field posts: `'json'`, `'html'`, and `'text'`, which comes back as it was typed, with its line endings as `\n` (a form sends `\r\n`) and nothing trimmed. Use it for a preview or a notification's text too, straight from a post. A value it can't read, or a format it doesn't know, gives `''`, never an error.
 
 ```ts
-import { plainText } from '@clarusjs/editor/plain-text'
+import { plainText, type Format } from '@clarusjs/editor/plain-text'
 
 plainText('<p>Hi</p><p>there</p>', 'html') // 'Hi\n\nthere'
+const preview = plainText(form.get('message'), form.get('message-format') as Format)
 ```
 
 ## Format
