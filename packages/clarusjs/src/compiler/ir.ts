@@ -62,7 +62,7 @@ export type ComponentIR = {
   stateful: boolean
   nodes: IRNode[]
   events: IREvent[]
-  /** The component sends events to its parent (@event, #442): its script gets emit(). */
+  /** The component sends events to its parent (@event, #442), or declares emit = defEvents() with none (#1165): its script gets emit(). */
   sends: boolean
   /** Their names: the parent's (name) listens for these as component events, not DOM events. */
   sendNames: string[]
@@ -843,7 +843,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     stateful,
     nodes,
     events,
-    sends: parsed.events.length > 0,
+    sends: parsed.events.length > 0 || parsed.emitStart !== undefined,
     sendNames: parsed.events.map((e) => e.name),
     contexts: parsed.contexts,
     provides,
