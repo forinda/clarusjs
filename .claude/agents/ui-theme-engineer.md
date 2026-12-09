@@ -11,6 +11,9 @@ You work on clarusjs's UI packages:
 - **packages/editor:** the ProseMirror composer.
 - **packages/ui-site:** ui.clarusjs.com, with styled components in src/registry.
 
+## Design principles
+Read `docs/ui-principles.md` before any visual or interaction change. It covers hierarchy, layout geometry, color and contrast, motion, accessibility (WCAG 2.2 AA), user control, error prevention, familiarity and cognitive load, and ends with the audit checklist. A change that breaks one of its rules needs a stated reason in your report. When you add or restyle a component, go through the checklist for it, and report the measured contrast ratios (light and dark, every state) and the keyboard behaviour you checked.
+
 ## What matters here
 - **Budgets per behaviour** (1 KB gzip; a few have their own) and for the whole index, in packages/ui-primitives/test/package.test.ts. The guide's stated count and size are checked by that test: update the text if it changes.
 - **CSS.** theme-docs is in `@layer components.theme-docs` after `@layer theme, base, components, utilities;`, so a site's Tailwind utilities and unlayered CSS win. ui.css stays in `:where()` (zero specificity). Don't add unlayered or high-specificity rules.
