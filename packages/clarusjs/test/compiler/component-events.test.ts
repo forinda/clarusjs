@@ -101,3 +101,16 @@ test('#833: a top-level emit() renders on the server (@event, defEvents() and th
     expect(render({})).toMatch(name === 'factory' ? />true</ : /<p[^>]*>hi<\/p>/)
   }
 })
+
+test('#1165: defEvents() and events() with no members still define emit, on the server and in the browser (it sends nothing declared)', async () => {
+  for (const [factory, i] of [['defEvents<{}>', 0], ['events<{}>', 1]] as const) {
+    const source = `<script lang="ts">\n  const emit = ${factory}()\n  const ready = emit('ready')\n  let sent = state('')\n  function go() { sent = String(emit('go', 1)) }\n</script>\n<button (click)="go()">{{ ready }}:{{ sent }}</button>\n`
+    const s = await importCode(compile(source, { file: 'e.tscl', target: 'server', clientUrl: '/e.js' }).code, `ev-empty-s${i}`)
+    const c = await importCode(compile(source, { file: 'e.tscl', target: 'client' }).code, `ev-empty-c${i}`)
+    document.body.innerHTML = s.render({})
+    expect(document.querySelector('button')!.textContent).toBe('true:')
+    await attachAll(document, async () => c)
+    document.querySelector('button')!.click()
+    expect(document.querySelector('button')!.textContent).toBe('true:true')
+  }
+})

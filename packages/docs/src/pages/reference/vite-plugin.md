@@ -116,7 +116,7 @@ Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<t
 
 A page adds its own tags anywhere in its template with `<cl-head>…</cl-head>`: they move into the `<head>` and win over the site's. A `<title>` there is used as written, without the template. For anything else, export `transformHead(head, page)` from `src/head.ts`: it gets the head's HTML and `{ route, path }`, and returns the new HTML.
 
-`jsonLd` (an object or a list) adds schema.org structured data to every page, one `<script type="application/ld+json">` each. In a template, a JSON-LD script takes one `{{ }}` hole with the whole value, written as JSON (safe inside the script, never HTML-escaped): `<script type="application/ld+json">{{ { '@type': 'Article', headline: title } }}</script>`. Components with a `<script>` can't have one: JSON-LD is rendered on the server.
+`jsonLd` (an object or a list) adds schema.org structured data to every page, one `<script type="application/ld+json">` each. In a template, a JSON-LD script takes one `{{ }}` hole with the whole value, written as JSON (safe inside the script, never HTML-escaped): `<script type="application/ld+json">{{ { '@type': 'Article', headline: title } }}</script>`. Islands (a component with a `<script>` or an `@model`) can't have one: JSON-LD is rendered on the server.
 
 Analytics such as Google's gtag are site tags too. A script's content is written as given, and boolean attributes are `true`:
 

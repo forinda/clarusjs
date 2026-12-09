@@ -125,16 +125,18 @@ function namesIn(code: string | undefined): Set<string> {
 
 /**
  * Every expression a template reads, as text: holes, bindings, conditions, lists (and handlers, unless `shown`). With
- * `name`, not those where an @then, @catch, @for row or slot fill binds it: there it isn't the script's.
+ * `name`, not those where an @then, @catch, @for row or slot fill binds it: there it isn't the script's. With 'writes', a
+ * two-way binding's path as the write it is (`path = undefined`).
  */
-function* expressions(nodes: TemplateNode[], shown = false, name?: string): Generator<string> {
+function* expressions(nodes: TemplateNode[], shown: boolean | 'writes' = false, name?: string): Generator<string> {
   const free = (bound: string[]) => !name || !bound.includes(name)
   for (const n of nodes) {
     if (n.type === 'expr') yield n.expr
     else if (n.type === 'element') {
       for (const a of n.attrs) {
         if (a.kind === 'interp') for (const p of a.parts) { if (typeof p !== 'string') yield p.expr }
-        else if (a.kind !== 'static' && !(shown && a.kind === 'event')) yield a.expr
+        else if (shown === 'writes' && a.kind === 'model') yield `${a.expr} = undefined`
+        else if (a.kind !== 'static' && !(shown === true && a.kind === 'event')) yield a.expr
       }
       yield* expressions(n.children, shown, name)
     } else if (n.type === 'if') {
@@ -571,6 +573,8 @@ export const lintRules: LintRuleDef[] = [
       if (!lets.length) return
       // Read as the template renders: a callback in it ([use]="(el) => f(el, x)") reads the value when it runs.
       for (const l of lets) {
+        // #1137: a write in a block that binds the name is to the block's.
+        if (!unnotifiedLets(script.code, [...expressions(parsed.nodes, 'writes', l.name)]).some((w) => w.name === l.name)) continue
         if (![...expressions(parsed.nodes, true, l.name)].some((e) => { try { return referencesNames(e, new Set([l.name]), true) } catch { return false } })) continue
         report(script.start + l.start, `${l.name} changes but isn't state(), so the page won't show the change: let ${l.name} = state(${l.init.length > 40 || l.init.includes('\n') ? '…' : l.init === 'undefined' ? '' : l.init})`)
       }
