@@ -154,6 +154,8 @@ View transitions are the browser's, for navigation: they animate the old page tu
 @keyframes slide-in { from { translate: 100% 0; } }
 ```
 
+While a transition animates, the page doesn't take clicks (the browser sends them to the transition, not to the elements under it): keep page-change animations short.
+
 Name a part of the page (`view-transition-name: hero`) and it animates on its own, from where it was to where it is on the new page. [Try it on two demo pages](/demos/view-transitions/one): a card named the same on both moves and grows between them.
 
 ## Reduced motion

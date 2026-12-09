@@ -63,7 +63,7 @@ Inside a nested `@for`, `$index` and the other names are the inner loop's. To us
 
 <nestedRows />
 
-Indexing an outer loop's list with the inner `$index`, as in `sections[$index]` inside the steps loop, is a compile error that points to `let`: that `$index` counts steps, not sections, so it would read or write the wrong section. Binding a nested field two ways goes through the outer alias ([Forms](/guide/forms#large-forms)):
+Indexing an outer loop's list with the inner `$index`, as in `sections[$index]` inside the steps loop, is a compile error that points to `let`: that `$index` counts steps, not sections, so it would read or write the wrong section. An inner row that reads neither its item nor `$index` and uses `$first`, `$last`, `$even`, `$odd` or `$count` gets a lint warning ([`for-outer-row`](/guide/lint#rules)): it most likely meant the outer row's. Binding a nested field two ways goes through the outer alias ([Forms](/guide/forms#large-forms)):
 
 ```tscl
 <input [(value)]="order.sections[s].items[$index].name">
