@@ -107,6 +107,6 @@ export async function load({ request }) {
 
 ## Error pages
 
-`src/pages/404.tscl` is shown for any unknown address, with status 404. `src/pages/500.tscl` is shown, with status 500, when a page rendered on request fails: its `load()` throws or it can't render. It gets a `status` input; the error itself only goes to the server log, so nothing internal reaches visitors. Both are also written as `404.html` and `500.html` for hosts that serve them, with links resolved from the site root.
+`src/pages/404.tscl` is shown for any unknown address, with status 404. `src/pages/500.tscl` is shown, with status 500, when a page rendered on request fails: its `load()` throws or it can't render. It gets a `status` input; the error itself only goes to the server log, so nothing internal reaches visitors. On the server, either one renders as part of the visitor's request: [`handle()`](/reference/server#handle) has already run, and the page's `load()` sees the same `locals` and cookies (a signed-in visitor's 404 page can show their name). Both are also written as `404.html` and `500.html` for hosts that serve them, with links resolved from the site root.
 
 In development a failing page shows the error itself instead, with its stack and source location, from the dev server.

@@ -65,6 +65,24 @@ describe('cookies', () => {
     expect(r.headers.get('set-cookie')).toBeNull()
   })
 
+  test('#896: __Secure- and __Host- names are Secure even in dev; __Host- ones have Path=/ and no Domain', async () => {
+    const h = make(({ cookies }) => { cookies.set('__Secure-a', '1'); cookies.set('__Host-b', '2'); return {} }, undefined, 'server', true)
+    expect((await get(h)).headers.getSetCookie()).toEqual(['__Secure-a=1; Path=/; HttpOnly; SameSite=Lax; Secure', '__Host-b=2; Path=/; HttpOnly; SameSite=Lax; Secure'])
+  })
+
+  test.each([
+    ['__Secure-a', { secure: false }],
+    ['__Host-a', { secure: false }],
+    ['__Host-a', { path: '/account' }],
+    ['__Host-a', { domain: 'x.test' }],
+    ['__host-a', { domain: 'x.test' }],
+  ])('#896: %s with %o, which browsers drop, is refused', async (name, options) => {
+    const h = make(({ cookies }) => { cookies.set(name, '1', options); return {} })
+    const r = await get(h)
+    expect(r.status).toBe(500)
+    expect(r.headers.get('set-cookie')).toBeNull()
+  })
+
   test('Set-Cookie goes on a redirect from load() too', async () => {
     const h = make(({ cookies, request }) => { cookies.set('seen', '1'); return new URL(request.url).searchParams.has('go') ? redirect('/home') : {} })
     const r = await get(h, 'https://x.test/account?go')

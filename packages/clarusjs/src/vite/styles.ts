@@ -2,28 +2,18 @@
 // #728) and gathered into one stylesheet for a build.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
-import { compile } from '../compiler/index.ts'
-import type { Files } from './graph.ts'
+import { clientCompile, type Files } from './graph.ts'
 import { normalizePath } from 'vite'
-import { iconsFor, real, scopeFor, STYLES_FILE } from './shared.ts'
-
-/**
- * Each component's compiled CSS by file, with the source it came from: a change recompiles only the file that changed
- * (a site with hundreds of styled components otherwise compiles all of them on every edit).
- */
-const compiledStyles = new Map<string, { text: string; scope: string; css: string }>()
+import { real, scopeFor, STYLES_FILE } from './shared.ts'
 
 /** A component's compiled CSS ('' without a top-level <style>), from the cache while its source is unchanged. */
 export function componentCss(root: string, files: Files, file: string, text = files.read(file, root)): string {
   // Only a top-level <style> gives a component CSS: most files (every Markdown page) have none, so skip compiling.
   if (!/<style[\s>]/i.test(text)) return ''
   // The scope comes from the path relative to the app root: one file in two apps (a workspace) has two.
-  const scope = scopeFor(root, file)
-  const known = compiledStyles.get(file)
-  if (known?.text === text && known.scope === scope) return known.css
-  const css = compile(text, { file, target: 'client', scope, icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
-  compiledStyles.set(file, { text, scope, css })
-  return css
+  // Cached by its source (clientCompile): a change recompiles only the file that changed (a site with hundreds of
+  // styled components otherwise compiles all of them on every edit).
+  return clientCompile(file, text, scopeFor(root, file), files.layouts(file, root), files.names(root)).css
 }
 
 /**
