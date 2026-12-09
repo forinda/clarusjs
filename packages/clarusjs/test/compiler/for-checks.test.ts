@@ -28,6 +28,12 @@ test('#842 P3: track reads the row; a function, or a name that is not the row, i
   expect(() => build('<ul>@for (row of [1]; track id) {<li>a</li>}</ul>')).toThrow(/track id doesn't read the row/)
 })
 
+test('#842 P3: a track that reads only a local of its own named like the row is an error', () => {
+  expect(() => build(island('<ul>@for (row of rows; track (() => { const row = { id: 0 }; return row.id })()) {<li>a</li>}</ul>'))).toThrow(/doesn't read the row/)
+  expect(() => build(island('<ul>@for (row of rows; track ((row) => row.id)({ id: 0 })) {<li>a</li>}</ul>'))).toThrow(/doesn't read the row/)
+  expect(() => build(island('<ul>@for (row of rows; track ((r) => r.id)(row)) {<li>a</li>}</ul>'))).not.toThrow()
+})
+
 test('#842 P4: @for and @await in raw text in an island are errors; on the server only they render', () => {
   expect(() => build(island('<textarea>@for (row of rows; track row.id) {a}</textarea>'))).toThrow(/@for inside <textarea>/)
   expect(() => build(island('<cl-head><title>@await (Promise.resolve(1)) {a}</title></cl-head>'))).toThrow(/@await inside <title>/)

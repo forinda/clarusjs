@@ -958,17 +958,29 @@ export function writesTo(code: string, names: Set<string>, expression = false): 
   return found
 }
 
-/** Does `expr` read any of `names`? `direct`: as it is evaluated, not in the functions it holds (they run later). */
+/**
+ * Does `expr` read any of `names`? `direct`: as it is evaluated, not in the functions it holds (they run later). A name
+ * a function or block in `expr` declares again is its own there, not one of `names`.
+ */
 export function referencesNames(expr: string, names: Set<string>, direct = false): boolean {
   let found = false
   let js = expr // check asks, types and all
   try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
-  print(parseExpr(js), js, (node, parent, key) => {
+  const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
     if (direct && /Function/.test(node.type)) return ''
-    if (node.type === 'Identifier' && names.has(node.name) && !isBinding(parent, key)) found = true
-    if (node.type === 'Property' && node.shorthand && names.has(node.value?.name)) found = true
+    if (!entered.has(node)) {
+      const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
+      if (shadowed.length) {
+        entered.add(node)
+        print(node, js, visit(new Set([...active].filter((n) => !shadowed.includes(n))), entered), parent, key)
+        return ''
+      }
+    }
+    if (node.type === 'Identifier' && active.has(node.name) && !isBinding(parent, key)) found = true
+    if (node.type === 'Property' && node.shorthand && active.has(node.value?.name)) found = true
     return undefined
-  })
+  }
+  print(parseExpr(js), js, visit(names, new WeakSet()))
   return found
 }
 
