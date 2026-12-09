@@ -127,7 +127,7 @@ Where a field's error comes from. Each field has one error at a time: the [serve
 | Schema | none (its own messages) | 300 ms after input, on leaving a field, `next()`, submit | no | on the next check that passes |
 | Server errors | none (the server's messages) | when set (`submit` or `setErrors`) | no | when that path's value changes, or `reset()` |
 | Step checks | `step` (when one fails) | `next()` leaving its step, submit | no | like server errors |
-| Schema failure | `schema` | when the schema rejects | no | on the next check that passes |
+| Schema failure | `schema` | when the schema throws or rejects | no | on the next check that passes |
 
 Native and schema errors show by [`show`](#parameters) (or after `next()` checks their step, or a submit). Server errors and step checks' errors show at once.
 
@@ -179,7 +179,7 @@ form(signup, { steps: { account: async (v, { signal }) => (await taken(v.usernam
 
 ### The form couldn't be checked
 
-When an async schema rejects, the engine keeps the schema's last issues and adds a path-less error: `messages.schema`, or "The form couldn't be checked. Try again.". The form is invalid, so nothing is submitted, until a later check passes. It shows after a submit, in `errors` and `error('')`.
+When the schema throws or an async schema rejects, the engine keeps the schema's last issues and adds a path-less error: `messages.schema`, or "The form couldn't be checked. Try again.". The form is invalid, so nothing is submitted, until a later check passes. It shows after a submit, in `errors` and `error('')`.
 
 ```ts
 form(signup, { schema, messages: { schema: 'We could not check the form. Try again.' } })
