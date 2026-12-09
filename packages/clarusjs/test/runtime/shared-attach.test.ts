@@ -59,3 +59,27 @@ test('#1080: a child whose attributes a behaviour changed before attach is kept,
   c.attach(island, {}, island.hasAttribute('s') ? parse(island.getAttribute('s')!) : undefined)
   expect(document.querySelector('.child')).toBe(b)
 })
+
+// #1078 review: a stateless wrapper's region compared its whole text at attach, a nested island's included, so an
+// island that had changed its own text before the outer one attached was replaced, its state lost. Its text is its own.
+test('#1078 review: a nested island inside a stateless wrapper is kept at attach when only its own text changed', async () => {
+  const inner = `<script lang="ts">\n  let k = state(0)\n</script>\n<button type="button" class="inner" (click)="k = k + 1">k {{ k }}</button>`
+  const wrap = `<script lang="ts">\n  const { label } = defProps<{ label: number }>()\n</script>\n<div class="wrap">{{ label }} <slot /></div>`
+  const outer = `<script lang="ts">\n  let count = state(0)\n</script>\n<div>\n  <wrap-x [label]="count"><inner-x /></wrap-x>\n  <button type="button" (click)="count = count + 1">+</button>\n</div>`
+  const components = { 'wrap-x': './wrap.tscl', 'inner-x': './inner.tscl' }
+  const server = (src: string, file: string) => compile(src, { file, target: 'server', clientUrl: `/${file}` }).code
+  const deps = {
+    './wrap.tscl': server(wrap, 'wrap.tscl'), './wrap.tscl?render': server(wrap, 'wrap.tscl'),
+    './inner.tscl': server(inner, 'inner.tscl'), './inner.tscl?render': server(inner, 'inner.tscl'),
+  }
+  const s = await importCode(compile(outer, { file: 'outer.tscl', target: 'server', clientUrl: '/o', components }).code, 'nested-s', deps)
+  document.body.innerHTML = s.render({})
+  const nested = document.querySelector('cl-island[c="inner"], cl-island cl-island')!
+  expect(nested).not.toBeNull()
+  document.querySelector('.inner')!.textContent = 'k 3' // the nested island attached first and was clicked
+  const c = await importCode(compile(outer, { file: 'outer.tscl', target: 'client', components }).code, 'nested-c', deps)
+  const island = document.querySelector('cl-island')!
+  c.attach(island, {}, undefined)
+  expect(document.querySelector('cl-island cl-island')).toBe(nested)
+  expect(document.querySelector('.inner')!.textContent).toBe('k 3')
+})

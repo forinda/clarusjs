@@ -234,8 +234,8 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * values; when anything it read changes, the old HTML is disposed and replaced, and `wire()` wires the island's own
  * holes and events in the child's slot content again. A stateful child is remounted with its new props.
  */
-/** The text of `nodes`, without the markers (comments). */
-const textOf = (nodes: Node[]) => nodes.map((n) => (n.nodeType === 8 ? '' : n.textContent)).join('')
+/** The text of `nodes`, without the markers (comments) and nested islands (their text is their own, at any depth). */
+const textOf = (nodes: Node[]): string => nodes.map((n) => (n.nodeType === 3 ? n.textContent : (n as Element).localName == 'cl-island' ? '' : textOf([...n.childNodes]))).join('')
 /** The one <cl-island> among `nodes` (blank text aside), or null. */
 const onlyIsland = (nodes: Node[]): Element | null => {
   const kept = nodes.filter((n) => n.nodeType !== 3 || n.textContent!.trim())
