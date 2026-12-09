@@ -157,8 +157,8 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 }
 
 /**
- * The completed `shell` with the completed `page`'s head tags that have a key (title, meta name/property, canonical,
- * its viewport; not its charset) in place of its own, or after its viewport: a client route's shell, so a shared link
+ * The completed `shell` with the completed `page`'s head tags that have a key (title, meta name/property, canonical;
+ * not its charset or viewport: the shell keeps the site's) in place of its own, or after its viewport: a client route's shell, so a shared link
  * unfurls without JavaScript (#852). Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.
  */
 export function withPageTags(shell: string, page: string, mask: (html: string) => string): string {
@@ -169,7 +169,8 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
   let added = '' // tags the shell has no key for: early in its head (after the viewport), where unfurlers look first
   for (const t of spansOf(page.slice(...from), mask)) {
     const k = key(t.text)
-    if (k === undefined || k === 'meta:charset') continue
+    // Not its viewport: the router swaps the body, not the viewport, so a page's own one would stay on for the next route.
+    if (k === undefined || k === 'meta:charset' || k === 'meta:name:viewport') continue
     if (spansOf(head, mask).some((s) => key(s.text) === k)) head = setTag(head, t.text, mask)
     else added += t.text
   }

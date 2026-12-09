@@ -386,7 +386,8 @@ export function createHandler(
 
   // A page's stylesheet links: what it imports, then the component styles (so components can build on the base).
   // The viewport of a document the handler writes (a page without its own, a client route's shell): the site's
-  // head.tags one if it has one, so it isn't lost behind the default (a page's <cl-head> one still wins).
+  // head.tags one if it has one, so it isn't lost behind the default (a page's <cl-head> one still wins, in a page the
+  // server renders; a client route's shell keeps this one: the router doesn't change it from route to route).
   const siteViewport = options.head?.tags?.find(([tag, attrs]) => tag === 'meta' && attrs.name === 'viewport')
   const viewport = siteViewport ? renderTag(siteViewport) : '<meta name="viewport" content="width=device-width, initial-scale=1">'
   const links = (urls: string[]) => [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])].map((u) => `<link rel="stylesheet" href="${u}">`).join('')
