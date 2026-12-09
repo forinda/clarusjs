@@ -80,6 +80,7 @@ Set one property with `[style.prop]`, or bind `[style]` to an object:
 - `null`, `undefined` and `false` leave a property out.
 - Values are written as they are: no units are added, so `width: 50` is not `50px` (write `'50px'` or `n + 'px'`).
 - Written `style="…"`, `[style]` and the properties merge, in that order.
+- In an island, `[style.prop]` sets or removes only its own property, so properties set by other code (a `[use]` behaviour, say) stay. A bound `[style]` replaces the whole attribute.
 - In server-rendered HTML, a property's value stays one value: one containing `;`, `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the [URL check](#safety) refuses is left out, so data can't add other declarations. A bound declaration string (`[style]="'--split: ' + n + '%'"`) keeps its `;` but not the rest. A `data:` URL holds a `;`: put it in a declaration string, not in one property. An island's updates in the browser write values as they are.
 
 ## Spread

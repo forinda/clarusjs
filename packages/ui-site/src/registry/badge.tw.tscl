@@ -2,8 +2,8 @@
      into src/components/ui/ as badge.tscl. --}}
 <script lang="ts">
   const props = defProps<{
-    /** Its look: default, secondary, outline, destructive, success or warning. */
-    variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning'
+    /** Its look: default, secondary, outline, destructive, success, warning or info (the status ones soft). */
+    variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning' | 'info'
   }>(() => ({ variant: 'default' }))
 </script>
 
@@ -14,9 +14,10 @@
     inline-flex items-center gap-1 py-[calc(var(--ui-space)*0.5)] px-2 border border-transparent rounded-(--ui-radius-full) bg-primary text-primary-foreground font-sans font-semibold text-(length:--ui-text-xs) leading-[1.4]
     data-[variant=secondary]:bg-secondary data-[variant=secondary]:text-secondary-foreground
     data-[variant=outline]:bg-transparent data-[variant=outline]:text-foreground data-[variant=outline]:border-border
-    data-[variant=destructive]:bg-destructive data-[variant=destructive]:text-destructive-foreground
-    data-[variant=success]:bg-success data-[variant=success]:text-success-foreground
-    data-[variant=warning]:bg-warning data-[variant=warning]:text-warning-foreground
+    data-[variant=destructive]:bg-(color:--ui-danger-soft) data-[variant=destructive]:text-(color:--ui-danger-soft-fg)
+    data-[variant=success]:bg-(color:--ui-success-soft) data-[variant=success]:text-(color:--ui-success-soft-fg)
+    data-[variant=warning]:bg-(color:--ui-warning-soft) data-[variant=warning]:text-(color:--ui-warning-soft-fg)
+    data-[variant=info]:bg-(color:--ui-info-soft) data-[variant=info]:text-(color:--ui-info-soft-fg)
   "
   ><slot
 /></span>

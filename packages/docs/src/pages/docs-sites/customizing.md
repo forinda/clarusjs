@@ -85,26 +85,30 @@ The names are `header`, `sidebar`, `contents`, `pageFooter` and `footer`. Your f
 
 ## Tokens
 
-Every colour, font and size is a CSS custom property on `:root`, so you can restyle the theme from your own stylesheet without overriding its rules:
+The theme's colours and fonts are CSS custom properties on `:root`, so you can restyle it from your own stylesheet without overriding its rules. It reads the `--ui-*` tokens of [`@clarusjs/ui`](https://ui.clarusjs.com/components), so one set of tokens styles the theme and the UI parts alike:
 
 ```css
 :root {
-  --accent: #7c3aed;
-  --accent-soft: rgba(124, 58, 237, 0.1);
+  --ui-accent: #7c3aed;
   --sidebar-width: 280px;
 }
 ```
 
-| Token | What |
-|---|---|
-| `--bg`, `--surface`, `--fg`, `--muted`, `--rule` | page, raised surfaces, text, secondary text, lines |
-| `--accent`, `--accent-soft` | links, the current page, focus rings, and their tint |
-| `--code-bg`, `--shiki-bg` | inline code, and highlighted code blocks |
-| `--line-highlight`, `--line-add`, `--line-remove` | highlighted and diff lines in code |
-| `--sans`, `--mono` | fonts |
-| `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
+When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses its own value. Its older names still work: each reads its `--ui-*` token, so setting `--accent` itself still changes the theme, though not the UI parts.
 
-Dark mode redefines the colour tokens under `prefers-color-scheme: dark` and `[data-theme='dark']` (the toggle); redefine yours in the same places.
+| Token | Reads | What |
+|---|---|---|
+| `--bg`, `--fg`, `--muted`, `--rule` | `--ui-bg`, `--ui-fg`, `--ui-muted`, `--ui-border` | page, text, secondary text, lines |
+| `--accent` | `--ui-accent` | links, the current page, focus rings |
+| `--surface`, `--accent-soft` | derived from the above | raised surfaces (a step from `--bg` toward `--fg`), the accent's tint |
+| `--code-bg`, `--shiki-bg` | `--surface` (`--code-bg`) | inline code, and highlighted code blocks |
+| `--line-highlight`, `--line-add`, `--line-remove` | the theme's own | highlighted and diff lines in code |
+| `--sans`, `--mono` | `--ui-font`, `--ui-font-mono` | fonts |
+| `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | the theme's own | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
+
+Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes are the theme's own: one heading ramp on a 1.25 ratio.
+
+Dark mode sets the colour tokens again under `prefers-color-scheme: dark` and `[data-theme='dark']` (the toggle); set yours in the same places. The derived ones follow.
 
 The theme's styles are written with Tailwind and shipped as a built stylesheet, so your site needs no Tailwind to use it. Its utilities are built on these tokens, so changing a token restyles them too. Only the utilities its own parts use are in it (`flex`, `bg-surface`…), with Tailwind's names: a site using Tailwind gets the same meaning for the same class.
 

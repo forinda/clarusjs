@@ -52,6 +52,18 @@
   .content [data-part='prose'] * {
     all: revert-layer;
   }
+  /* Under 380 px the header (menu, brand, search, Theme, theme toggle) needs tighter gaps and a smaller brand to fit
+     on one line at 320 px (WCAG 1.4.10). */
+  @media (max-width: 379px) {
+    .site-header {
+      column-gap: 8px;
+    }
+    .site-header .brand {
+      gap: 6px;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+  }
   /* The docs theme spaces every paragraph (unlayered, so it wins): a toast's message is one, and stays flush. */
   [data-part='toast-message'] {
     margin: 0;

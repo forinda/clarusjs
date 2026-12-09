@@ -14,9 +14,16 @@ pnpm add @clarusjs/ui @clarusjs/ui-primitives
 @import '@clarusjs/ui/ui.css';
 ```
 
-- **Change the look with tokens:** `--ui-bg`, `--ui-fg`, `--ui-muted`, `--ui-border`, `--ui-accent`, `--ui-accent-fg`,
-  `--ui-accent-soft`, `--ui-danger`, `--ui-shadow`, `--ui-radius`, `--ui-font`, on `:root` or any element around the
-  parts. Dark values follow `prefers-color-scheme`, or `data-theme="dark"` / `"light"` on the root element.
+- **Change the look with tokens:** `--ui-bg`, `--ui-fg`, `--ui-muted`, `--ui-border`, `--ui-input`, `--ui-accent`,
+  `--ui-accent-fg`, `--ui-danger`, `--ui-shadow`, `--ui-radius`, `--ui-font`, on `:root` or any element around the
+  parts. Dark values follow `prefers-color-scheme`, or `data-theme="dark"` / `"light"` on the root element or on any
+  region.
+- **One accent, the rest derived:** cards and sidebars sit on `--ui-raised`, popovers on
+  `--ui-overlay` (the background in light; in dark one and two steps lighter, so floating surfaces stand apart), `--ui-subtle` (the
+  secondary and muted fill, and hovers) mixes 6% of the text into it, and the accent brings
+  its focus ring (`--ui-ring`), hover (`--ui-accent-hover`) and soft tint (`--ui-accent-soft`, by `color-mix()`). They
+  recompute wherever a theme can change: the root, a `[data-theme]` region, or any element you mark `data-ui-theme`
+  (`<div data-ui-theme style="--ui-accent: #c2185b">`). Set any of them yourself to override it.
 - **One spacing scale:** every padding, margin and gap is a step of `--ui-space` (4px): `--ui-space-1` to
   `--ui-space-12`, declared beside it. Set `--ui-space: 3px` for a compact look or `5px` for a roomy one; where you set
   it below `:root`, declare the steps there too (`--ui-space-4: calc(var(--ui-space) * 4)`…), as they're computed

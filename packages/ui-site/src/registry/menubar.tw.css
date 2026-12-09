@@ -33,7 +33,7 @@
     @apply inline-block;
   }
   :where([data-part='menu-list']) {
-    @apply my-(--ui-space-1) mx-0 p-(--ui-space-1) min-w-[160px] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) text-(color:--ui-fg) shadow-(--ui-shadow);
+    @apply my-(--ui-space-1) mx-0 p-(--ui-space-1) min-w-[160px] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);
   }
   :where([data-part='menu-item']) {
     @apply block w-full py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-inherit font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-start cursor-pointer;
