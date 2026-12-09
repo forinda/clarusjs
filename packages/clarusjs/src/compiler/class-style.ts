@@ -11,11 +11,14 @@ const spreadOf = (node: Extract<TemplateNode, { type: 'element' }>): string | un
 /** A class or style source: written or bound, never an event that happens to be named (class) or (style). */
 const isSource = (a: Attr, name: string): boolean => a.name === name && a.kind !== 'event'
 
+/** Drops false parts from a class's joined parts (#831): null and undefined already join as ''. */
+export const DROP_FALSE = '.filter((__cl_v) => __cl_v !== false)'
+
 /** The expression a class source contributes: a string, the bound value, or a toggle as { name: cond }. */
 function part(a: Attr): string {
   if (a.kind === 'static') return JSON.stringify(a.value === true ? '' : a.value)
-  // Joined as attribute interpolation is: null and undefined are empty, numbers are text.
-  if (a.kind === 'interp') return `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+  // Joined as attribute interpolation is: null, undefined and (a class's) false are empty, numbers are text.
+  if (a.kind === 'interp') return `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}]${a.name === 'class' ? DROP_FALSE : ''}.join('')`
   return `(${(a as { expr: string }).expr})`
 }
 

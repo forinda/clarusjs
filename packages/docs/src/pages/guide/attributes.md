@@ -58,6 +58,7 @@ Toggle one class with `[class.name]`, or bind `[class]` to a string, an object o
 ```
 
 - An object adds its keys whose values are truthy; an array adds its entries, leaving out `false`, `null`, `undefined`, `0` and `''`, and may hold strings, objects and arrays (as [clsx](https://github.com/lukeed/clsx) does).
+- In `class="card {{ wide && 'wide' }}"` a `false`, `null` or `undefined` part adds nothing, so it's `card` when `wide` is false, not `card false`. Parts still join as written, so `btn-{{ size }}` is `btn-sm`, and `0` stays `0`. In other attributes `false` is text: `title="a {{ flag }}"` is `a false`.
 - Every class source on an element merges: `class="…"`, `{{ }}` in it, `[class]`, the toggles (last) and the component's scope class. Each class appears once, so `class="star" [class]="hover ? 'star on' : 'star'"` is `star on`.
 - An element whose class ends up empty has no `class` attribute.
 - In an island the whole `class` attribute is rewritten when state changes: a class an island script adds by hand is gone on the next update, so let the template own `class`.
