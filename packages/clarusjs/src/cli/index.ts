@@ -78,7 +78,10 @@ program
   .action(async (dir: string, options: { port?: string; host?: string; origin?: string; allowedHosts?: string }) => {
     const hosts = options.allowedHosts
     const allowedHosts = hosts === undefined ? undefined : hosts === '*' || hosts === 'true' ? true : hosts.split(',')
+    // A setup error (no build yet, a bad BODY_LIMIT) is a message, not an unhandled rejection's stack.
     const server = await serve({ root: dir, port: options.port === undefined ? undefined : Number(options.port), host: options.host, origin: options.origin, allowedHosts })
+      .catch((err: Error) => { console.error(err.message); process.exitCode = 1 })
+    if (!server) return
     const address = server.address()
     console.log(`clarusjs: serving ${dir} at http://${typeof address === 'object' && address ? `${address.address === '0.0.0.0' ? 'localhost' : address.address}:${address.port}` : address}/`)
     // A container stops with SIGTERM: finish the requests in flight, then exit.

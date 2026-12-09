@@ -96,6 +96,6 @@ On Node (`clarusjs serve`, and `createListener()`, the dev server and `vite prev
 | `HOST` | interface for `clarusjs serve` (default `0.0.0.0`; `--host` wins) |
 | `ORIGIN` | the site's public address, the origin of `request.url` (`--origin` wins; else [`site.url`](/guide/seo), else the `Host` header) |
 | `ALLOWED_HOSTS` | without an origin, the `Host` names served besides `localhost` and IP addresses: `a.com,.b.com` or `*` (`--allowed-hosts` wins) |
-| `BODY_LIMIT` {since=0.25.0} | the most a request body may hold, in bytes (default 1 MB, `1048576`). A larger declared body is answered `413` |
+| `BODY_LIMIT` {since=0.25.0} | the most a request body may hold, in bytes (default 1 MB, `1048576`). A larger declared body is answered `413`. Anything but a positive whole number (`0`, `1.5MB`) stops the server at startup with an error naming it |
 
 See [Deploying on Node](/guide/deploy#node).
