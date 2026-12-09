@@ -639,7 +639,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const { type, mods } = splitEvent(a.name)
         const wrong = modifierError(type, mods)
         if (wrong) fail(wrong, a.start)
-        const target = targetWarning(type)
+        // A custom element dispatches its own events, (document:keydown) among them; components don't come here.
+        const target = node.tag.includes('-') ? null : targetWarning(type)
         if (target) warnings.push(new ClarusError(target, file, source, a.start))
         checkHandler(a.expr, file, source, a.start)
         const found = source.indexOf(a.expr, a.start)
