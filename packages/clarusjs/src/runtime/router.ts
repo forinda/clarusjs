@@ -80,8 +80,11 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   const site = document.head.querySelector('meta[name=viewport]')
   for (const e of added) e.remove()
   added = [...doc.querySelectorAll('cl-head>*,head>meta')]
-  for (const e of document.head.querySelectorAll('*')) e != site && added.some((t) => key(t) && key(t) == key(e)) && e.remove()
-  document.head.append(...added)
+  // one at a time, so a <cl-head> tag (after the page head's) replaces the one put in just before it with the same key
+  for (const t of added) {
+    for (const e of document.head.querySelectorAll('*')) e != site && key(t) && key(t) == key(e) && e.remove()
+    document.head.append(t)
+  }
   for (const e of doc.querySelectorAll('cl-head')) e.remove()
   document.body.replaceWith(doc.body)
   swapped()

@@ -170,6 +170,14 @@ test('#1074: a client navigation moves the page\'s <cl-head> tags into <head>, r
   expect(head()).toEqual(['<link rel="icon" href="/site.ico">', '<meta property="og:site_name" content="Site">'])
 })
 
+// review: a layout's description in the page's <head> and the page's own in <cl-head> were both put in, the layout's
+// first. As on a full load (server/head.ts), the <cl-head> tag wins; unkeyed tags stay distinct.
+test('swapIn: a <cl-head> tag wins over the page head\'s tag with the same key', async () => {
+  await swapIn(doc('<html><head><title>A</title><meta name="description" content="layout"><meta charset="utf-8"></head><body><cl-head><meta name="description" content="page"><meta charset="utf-8"></cl-head><h1>A</h1></body></html>'))
+  expect([...document.head.querySelectorAll('meta[name=description]')].map((m) => m.getAttribute('content'))).toEqual(['page'])
+  expect(document.head.querySelectorAll('meta[charset]')).toHaveLength(2)
+})
+
 test('review (#186): show() resolves once the new page\'s islands that attach right away are attached', async () => {
   let attached = false
   ;(globalThis as { __clAttach?: unknown }).__clAttach = () => new Promise<void>((r) => setTimeout(() => { attached = true; r() }, 10))
