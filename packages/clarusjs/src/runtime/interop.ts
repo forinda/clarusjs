@@ -41,12 +41,14 @@ export function from<T>(source: Source<T>, options?: FromOptions<T>): Signal<T>
 export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsubscribe }, options: FromOptions<T> & { get(): T }): Signal<T>
 export function from<T>(source: Source<any> | { subscribe(fn: () => void): Unsubscribe }, { get, set, initial }: FromOptions<T> = {}): Signal<T> {
   const s = state(get ? get() : initial as T)
+  let heard: unknown
   if (browser) {
     // A store calling back now (or echoing a write) gives the value s has already: Object.is makes it no change.
-    const fn = (v?: T) => s.set(get ? get() : v as T)
+    const fn = (v?: T) => s.set(get ? get() : heard = v as T)
     const stop = typeof source == 'function' ? source(fn) : source.subscribe(fn)
     onDispose(() => (typeof stop == 'function' ? stop() : stop?.unsubscribe()))
   }
   // A write goes to the store, then s takes what the store made of it (its change may come later, or not at all).
-  return set ? { initial: s.initial, get: s.get, set: (v) => (set(v), s.set(get ? get() : v)) } : s
+  // Without get, a value the store sent back during the write wins (s marks "nothing heard").
+  return set ? { ...s, set: (v) => (heard = s, set(v), s.set(get ? get() : heard == s ? v : heard as T)) } : s
 }

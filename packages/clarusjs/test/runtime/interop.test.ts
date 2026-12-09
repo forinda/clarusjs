@@ -135,6 +135,20 @@ test('set keeps what the store made of the write (a store that clamps)', () => {
   expect(n.get()).toBe(10)
 })
 
+test('without get, set keeps a value the store sends back during the write (a store that clamps)', () => {
+  const store = writable(0)
+  scope(() => {
+    const n = from(store, { set: (v) => store.set(Math.min(v, 10)) })
+    const seen: number[] = []
+    effect(() => { seen.push(n.get()) })
+    n.set(50)
+    expect(n.get()).toBe(10)
+    expect(seen).toEqual([0, 10])
+    n.set(5) // a silent store would leave 5 too; this one sends it back
+    expect(seen).toEqual([0, 10, 5])
+  })
+})
+
 // #884 P1: the island's state() was serialized and the browser started from the server's value. shared(from()) reads
 // the store's own value when the island attaches (late, or again after a fragment navigation).
 const island = `<script lang="ts">
