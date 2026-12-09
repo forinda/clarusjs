@@ -22,7 +22,7 @@ export function modifierError(type: string, mods: string[]): string | null {
     if (ORDER.includes(key)) continue
     if (KEYS[key] || SYSTEM.includes(key) || /^[a-z0-9]$/.test(key)) {
       // (document:keydown.esc): targetWarning says what's wrong with it
-      if (!KEY_EVENTS.has(type.replace(/^(window|document):/i, ''))) return `.${m} is a key: for (keydown) and (keyup)`
+      if (!KEY_EVENTS.has(type.replace(/^(window|document):/i, ''))) return `.${m} is a key: for ${[...KEY_EVENTS].map((e) => `(${e})`).join(', ').replace(/, ([^,]*)$/, ' and $1')}`
       continue
     }
     return `unknown modifier .${m}: use ${ORDER.join(', ')}, a key (enter, esc, space, tab, up, down, left, right, a letter…) or ctrl, shift, alt, meta`

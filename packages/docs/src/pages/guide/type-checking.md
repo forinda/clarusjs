@@ -67,6 +67,18 @@ An `interface` or `type` at the top of the script is visible to `@input` too: `@
 
 TypeScript that needs generated code isn't supported, as in Node's type stripping: `enum` (use a union of strings, or an object with `as const`), `namespace`, constructor parameter properties, class modifiers (`private`, `readonly`…) and decorators. Each is an error at its place.
 
+## Types in template expressions {since=0.26.0}
+
+Template expressions and event handlers take TypeScript's assertions, in any component: the non-null `x!`, `x as T`, `x satisfies T`, and a type on a handler's parameter. The build removes them, as it does a `<script lang="ts">`'s types; `clarusjs check` and your editor read them as written, so `x!` narrows and a cast that can't hold is an error at its place.
+
+```tscl
+<p>{{ user!.name }}</p>
+<input (input)="text = ($event.target as HTMLInputElement).value" />
+@for (row of rows as Row[]; track row.id) { <li>{{ row.label }}</li> }
+```
+
+Two forms are errors, at their place: `<T>x` (next to HTML it reads as a tag: write `x as T`), and a two-way binding to a cast, `[(value)]="form as Form"` (bind the path itself; `[(value)]="form!.name"` writes back to `form.name`). An expression that is valid JavaScript keeps its JavaScript meaning: `a < b > (c)` is two comparisons, not a call with a type argument.
+
 ## Scripts without lang are JavaScript {since=0.17.0}
 
 A `<script>` without `lang` runs as JavaScript, so TypeScript-only syntax in it is an error, in the build and in `clarusjs check` alike, at its place:
@@ -106,7 +118,7 @@ Types come from elsewhere:
 
 The command exits with 1 when there are errors, so it fails a CI job on its own. [Lint](/guide/lint) warnings don't, unless you add `--strict`. Add `--json` to get the diagnostics (file, line, column, severity, code, message) for other tools. `--fix` applies lint [fixes](/guide/lint#fixes) to your files first. This site checks itself in CI the same way.
 
-With TypeScript 7.1 beta and `contentMappers` configured, `clarusjs check` can miss the TS18068 configuration error and exit successfully. Do not rely on it alone in CI in that setup: see the [editor guide](./editor.md#type-errors-as-you-type) for a separate mapper check and its Markdown limitation.
+With TypeScript 7.1 beta and `contentMappers` in your tsconfig, `clarusjs check` runs without the mapper (it reads its own generated files), so it needs no `--runExternalCode` and checks the same files as on TypeScript 7.0. An error TypeScript reports without a file, such as a missing `types` entry, is reported at `.clarusjs/tsconfig.check.json` and fails the check.
 
 ```yaml
 - run: pnpm check
