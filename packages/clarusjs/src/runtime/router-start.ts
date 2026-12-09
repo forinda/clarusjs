@@ -15,5 +15,5 @@ if (routes) {
       .then((html) => swapIn(html), () => { document.body.textContent = 'Could not load page.' })
   })
   // Later navigations to client routes.
-  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, undefined, (src) => fetch(src, { signal }))))
+  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, undefined, signal)))
 }

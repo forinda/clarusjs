@@ -35,14 +35,15 @@ export async function show(
   // then this one must not touch the document.
   isCurrent: () => Promise<boolean> | boolean = () => true,
   load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
-  get: (url: string) => Promise<Response> = fetch,
+  // Aborts the page's requests (with its navigation).
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const found = matchRoute(table, url.pathname)
   if (!found) return false
   const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
-    get(data).then((res) => {
+    fetch(data, { signal }).then((res) => {
       if (!res.ok) throw new Error(`${res.status} ${data}`)
       return res.text()
     }),
