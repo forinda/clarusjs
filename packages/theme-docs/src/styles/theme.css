@@ -2,8 +2,10 @@
    built one; a test fails when they differ. Sites using the theme get the built, plain CSS: they need no Tailwind.
 
    - No preflight: the theme keeps its own base styles below, and a site its own.
-   - Utilities are unlayered, like the rules below: ordinary specificity decides, so a utility (a class) wins over a
-     base rule for an element (a, li). In a layer, every unlayered rule would win over it.
+   - Everything is in one cascade layer, components.theme-docs (#915), after Tailwind's base and before its utilities:
+     a site's Tailwind utilities, and any CSS of its own outside layers, win over the theme; Tailwind's reset doesn't.
+     The order statement names Tailwind's layers, so it holds whichever stylesheet loads first. Inside the layer,
+     ordinary specificity decides, so the theme's own utility (a class) wins over its base rule for an element (a, li).
    - The tokens (--bg, --accent…) stay the public way to restyle the theme; Tailwind's colours and fonts are built on
      them (bg-surface, text-muted, border-rule, bg-accent-soft, font-mono…), so utilities follow light and dark.
    - Classes come from the theme's own templates only, and only from their class="…" attributes: scripts/classes.js
@@ -12,9 +14,9 @@
    - Rules below use @apply for keywords and token colours (flex items-center border border-rule text-muted), and
      plain declarations for sizes: Tailwind's spacing and radii are in rem, the theme's sizes in px. No hover: variant
      either (it adds @media (hover: hover)); :hover rules @apply instead. */
-@layer theme;
+@layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme) source(none);
-@import 'tailwindcss/utilities.css' source(none);
+@import 'tailwindcss/utilities.css' layer(components.theme-docs) source(none);
 @source '../../node_modules/.cache/theme-docs/classes.txt'; /* the templates' class names: scripts/classes.js */
 
 @theme inline {
@@ -30,7 +32,8 @@
   --font-mono: var(--mono);
 }
 
-/* The theme's own rules: unlayered, as before (in a layer, any rule of a site's would win over them). */
+/* The theme's own rules, in its layer (closed at the end of the file). */
+@layer components.theme-docs {
 /* @clarusjs/theme-docs: a quiet reading layout. Every colour, font and size is a custom property on :root (tokens). */
 :root {
   --header-height: 64px;
@@ -307,10 +310,17 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 
 /* Highlighted code from Markdown (Shiki, build time). Tokens carry both themes as variables; the page picks one. */
 .code-block { position: relative; margin: 0 0 20px; }
-.code-block pre { margin: 0; padding-right: 72px; }
-.code-block .lang { position: absolute; top: 8px; right: 64px; font: 12px var(--mono); color: var(--muted); pointer-events: none; }
-.code-block .code-title { margin: 0; padding: 6px 12px; font: 600 13px/20px var(--mono); border: 1px solid var(--rule); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--code-bg); }
-.code-block .code-title + .lang + pre { border-top-left-radius: 0; border-top-right-radius: 0; }
+/* A bar above the code: the title or the language on the left, Copy on the right. The code scrolls below it, so
+   neither ever covers code, however long a line (#914). The bar is the block's ::before, under its first grid row. */
+.code-block { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: minmax(33px, auto); align-items: center; }
+.code-block > * { grid-column: 1 / -1; }
+.code-block[hidden] { display: none; } /* a grid still honours hidden (a page showing one block at a time) */
+.code-block::before { content: ''; grid-area: 1 / 1 / 2 / -1; align-self: stretch; border: 1px solid var(--rule); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--code-bg); }
+.code-block pre { grid-row: 2; margin: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.code-block .lang { grid-area: 1 / 1; padding: 0 12px; font: 12px var(--mono); color: var(--muted); pointer-events: none; }
+.code-block .code-title { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; margin: 0; padding: 6px 12px; font: 600 13px/20px var(--mono); }
+.code-block .code-title ~ .lang { grid-area: 1 / 2; padding: 0 4px; }
+.code-block .copy { grid-area: 1 / 3; position: static; margin: 3px 4px 3px 0; }
 .shiki span { color: var(--shiki-light); }
 .shiki { background: var(--shiki-bg); border: 1px solid var(--rule); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .shiki span { color: var(--shiki-dark); } }
@@ -325,9 +335,7 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .shiki.has-focused .line:not(.focused) { opacity: 0.45; filter: blur(0.5px); }
 .shiki.has-focused:hover .line { opacity: 1; filter: none; }
 .code-block.line-numbers pre { padding-left: 44px; }
-.line-numbers-column { position: absolute; top: 14px; left: 0; width: 32px; display: flex; flex-direction: column; text-align: right; font: 14px/1.55 var(--mono); color: var(--muted); }
-/* Below a title (6 + 20 + 6 px, and its 1px top border) the code, and so the numbers, start lower. */
-.code-block .code-title ~ .line-numbers-column { top: calc(14px + 33px); }
+.line-numbers-column { position: absolute; grid-area: 2 / 1; top: 14px; left: 0; width: 32px; display: flex; flex-direction: column; text-align: right; font: 14px/1.55 var(--mono); color: var(--muted); }
 
 /* ::: code-group: radio tabs, no JavaScript. The checked tab's label is followed by its block. */
 .code-group { display: flex; flex-wrap: wrap; margin: 0 0 20px; }
@@ -340,8 +348,8 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .mermaid-svg { display: flex; overflow-x: auto; }
 .mermaid-svg svg { margin: 0 auto; height: auto; } /* centred; wider than the column, it scrolls (flex centring would cut off its start) */
 .code-group > .code-block { order: 1; width: 100%; display: none; margin: 0; }
-.code-group > input:checked + label + .code-block { display: block; }
-.code-group > .code-block pre { border-top-left-radius: 0; }
+.code-group > input:checked + label + .code-block { display: grid; }
+.code-group > .code-block::before { border-top-left-radius: 0; }
 /* ::: code-group :scroll (or codeGroups: 'scroll' in the theme config, unless the group says :wrap): the tabs on one row
    that scrolls sideways, the code staying in place. A grid of --tabs pairs: each radio in a zero-width column before its
    label, so focusing it (arrow keys) scrolls its tab into view; the code spans the row below at the group's own width
@@ -436,3 +444,5 @@ html[data-cl-navigating]::before {
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
 }
+
+} /* @layer components.theme-docs */

@@ -22,4 +22,4 @@
   }
 </script>
 
-<button type="button" class="copy" (click)="copy($event.currentTarget ?? $event.target)">@if (copied) {Copied} @else {Copy}</button>
+<button type="button" class="copy" (click)="copy($event.currentTarget)">@if (copied) {Copied} @else {Copy}</button>

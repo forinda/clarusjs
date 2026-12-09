@@ -6,7 +6,7 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
-import { prerender, routeToFile } from './build.ts'
+import { prerender, routeToFile, writeFlatPages } from './build.ts'
 import { writeManifest } from './manifest.ts'
 import { writeNetlifyFunction } from './netlify.ts'
 import { writeVercelOutput } from './vercel.ts'
@@ -14,7 +14,7 @@ import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
 import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
-import { checkHeaders, writeHeaders } from './headers.ts'
+import { checkHeaders, headersFor, readHeaders, writeHeaders } from './headers.ts'
 import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
@@ -70,9 +70,18 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // A page's own sitemap markers (opt-out, lastmod): read, then removed from every built page (error pages and
     // client routes too, before 404.html and 500.html are copied), whether a sitemap is written or not.
     const markers = new Map<string, { out: boolean; lastmod?: number }>()
+    const fonts = new Set<string>()
+    const mount = basePath(builder.config.base)
     for (const page of pageRoutes) {
       const file = resolve(out, routeToFile(page))
       let html = readFileSync(file, 'utf8')
+      for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
+        if (/^preload$/i.test(metaAttr(tag, 'rel') ?? '') && /^font$/i.test(metaAttr(tag, 'as') ?? '')) {
+          // From the page's URL under the base (as the browser resolves it); another origin's is never a public file.
+          const url = new URL(metaAttr(tag, 'href') ?? '', `http://x${mount}${page.slice(1)}`)
+          if (url.origin === 'http://x' && url.pathname.startsWith(mount)) fonts.add(url.pathname)
+        }
+      }
       const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
       const optOut = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap' && metaAttr(tag, 'content') === 'false')
       const dated = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap:lastmod')
@@ -111,6 +120,11 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
         headers['/*'] = { ...headers['/*'], [name]: value }
       }
       writeHeaders(out, headers, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+    }
+    // #1023. ponytail: same-origin, unencoded paths
+    for (const path of fonts) {
+      if (!publicFiles(builder.config.publicDir).includes(path.slice(mount.length - 1)) || headersFor(readHeaders(out), path).has('cache-control')) continue
+      builder.config.logger.warn(`clarusjs: preloaded font ${path} from public/ revalidates on every load: use url() in CSS under src/, or a headers rule (immutable, rename on change)`)
     }
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.
@@ -214,6 +228,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const sitemap = options.sitemap !== false ? `\nSitemap: ${new URL('sitemap.xml', new URL(builder.config.base, options.site.url.replace(/\/?$/, '/'))).href}\n` : ''
       writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
     }
+    // Before precompressing, so the copies get their .br/.gz too.
+    if (options.adapter === 'netlify' || options.adapter === 'cloudflare') writeFlatPages(out, routes, server.map((s) => s.route))
     if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })

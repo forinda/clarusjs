@@ -171,3 +171,37 @@ test('#1017 review: a slot placed twice by a stateless component: both copies of
   on.set(true)
   expect(els.map((el) => [el.indeterminate, el.title])).toEqual([[false, 'false'], [false, 'false']])
 })
+
+test('#832 item 2: $event.currentTarget is the handler\'s element (as check types it), then the island\'s again', async () => {
+  const src = `<script>
+  let log = state([])
+  let kept = null
+  const add = (x) => { log = [...log, x] }
+  const boom = () => { throw new Error('boom') }
+</script>
+<div class="outer" (click)="add($event.currentTarget.className); kept = $event"><input class="f" (input)="add($event.currentTarget.value.toUpperCase())"><button class="b" (click.once)="add($event.currentTarget.className)" (click)="boom()"><svg><path class="p"/></svg></button><p class="log">{{ log.join(',') }}</p><i class="k">{{ kept ? 'y' : 'n' }}</i></div>
+`
+  const s = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code, 'ev832ct-s')
+  const c = await importCode(compile(src, { file: 'x.tscl', target: 'client' }).code, 'ev832ct-c')
+  document.body.innerHTML = s.render({})
+  const island = document.querySelector('cl-island')!
+  c.attach(island, {})
+  const seen: (EventTarget | null)[] = []
+  island.addEventListener('click', (e) => { seen.push(e.currentTarget) }) // a listener of the island's own, after
+  const reported: unknown[] = []
+  const g = globalThis as { reportError?: (e: unknown) => void }
+  const had = g.reportError
+  g.reportError = (err) => { reported.push(err) }
+  try {
+    const f = document.querySelector('.f') as HTMLInputElement
+    f.value = 'hi'
+    f.dispatchEvent(new Event('input', { bubbles: true }))
+    const click = new MouseEvent('click', { bubbles: true })
+    document.querySelector('.p')!.dispatchEvent(click) // a throwing handler and a .once one on the button, one outside
+    document.querySelector('.p')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect((reported as Error[]).map((err) => err.message)).toEqual(['boom', 'boom'])
+    expect(document.querySelector('.log')!.textContent).toBe('HI,b,outer,outer')
+    expect(seen).toEqual([island, island])
+    expect(click.currentTarget).toBe(null) // after dispatch, as without delegation
+  } finally { g.reportError = had }
+})

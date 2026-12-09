@@ -85,6 +85,14 @@ test('trailing-slash URLs resolve too', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText(/Islands/)
 })
 
+test('#917: a missing path, at any depth, gets the 404 page with status 404, its links from the site root', async ({ page }) => {
+  const response = await page.goto('/no/such/page')
+  expect(response?.status()).toBe(404)
+  await expect(page.locator('h1')).toHaveText('Page not found')
+  await page.getByRole('link', { name: 'Get started' }).click()
+  await expect(page).toHaveURL(/\/guide\/getting-started\/?$/)
+})
+
 test('home: only the loader and island code load, and the counter island works', async ({ page }) => {
   const { scripts, errors } = await visit(page, '/')
   expect(scripts.some((s) => /cl-loader-.+\.js$/.test(s))).toBe(true)
@@ -2095,6 +2103,69 @@ test('code blocks have line numbers, except shell commands', async ({ page }) =>
   const sh = page.locator('.code-block.language-sh').first()
   await expect(sh).toBeVisible()
   await expect(sh).not.toHaveClass(/line-numbers/)
+})
+
+test('#914: Copy and the language label never cover code, however long the first line, on a phone and a desktop', async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/guide/tailwind', '/docs-sites/code-blocks']) {
+      await page.goto(path)
+      const { long, covered } = await page.evaluate(() => {
+        const meets = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        let long = 0
+        const covered: string[] = []
+        for (const block of document.querySelectorAll('.code-block')) {
+          const pre = block.querySelector('pre')!
+          const line = block.querySelector('.line')
+          if (!block.checkVisibility() || !line) continue
+          if (line.scrollWidth > pre.clientWidth) long++
+          // The first line's text where it shows: inside the pre's box (the rest is scrolled out of view).
+          const box = pre.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(line)
+          const text = [...range.getClientRects()]
+            .map((r) => new DOMRect(Math.max(r.left, box.left), r.top, Math.min(r.right, box.right) - Math.max(r.left, box.left), r.height))
+            .filter((r) => r.width > 0)
+          for (const control of block.querySelectorAll('.copy, .lang')) {
+            const rect = control.getBoundingClientRect()
+            if (text.some((r) => meets(r, rect))) covered.push(`${control.classList[0]} over "${line.textContent!.slice(0, 40)}"`)
+          }
+        }
+        return { long, covered }
+      })
+      expect(long, `${path} at ${width}px has a first line wider than its block`).toBeGreaterThan(0)
+      expect(covered, `${path} at ${width}px`).toEqual([])
+    }
+  }
+  // Copy is still shown, and reached from the keyboard.
+  const copy = page.locator('.code-block .copy').first()
+  await copy.focus()
+  await expect(copy).toBeFocused()
+  await expect(copy).toBeInViewport()
+})
+
+test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility; its reset does not', async ({ page }) => {
+  await page.goto('/guide/tailwind')
+  // What a Tailwind v4 site adds: its layers, a reset in base, utilities in utilities.
+  await page.addStyleTag({
+    content: `@layer theme, base, components, utilities;
+      @layer base { h1, h2 { font-size: inherit; margin: 0 } }
+      @layer utilities { .text-6xl { font-size: 60px } .lg\\:hidden { display: none } }`,
+  })
+  const css = await page.evaluate(() => {
+    const content = document.querySelector('#content')!
+    const h1 = content.querySelector('h1')!
+    h1.classList.add('text-6xl')
+    content.insertAdjacentHTML('beforeend', '<div id="t-mobile" class="flex lg:hidden">phones</div><div id="t-flex" class="flex">x</div>')
+    const style = (el: Element) => getComputedStyle(el)
+    return {
+      h1: style(h1).fontSize,
+      h2: style(content.querySelector('h2')!).fontSize,
+      mobile: style(document.querySelector('#t-mobile')!).display,
+      flex: style(document.querySelector('#t-flex')!).display,
+    }
+  })
+  expect(css).toEqual({ h1: '60px', h2: '22px', mobile: 'none', flex: 'flex' })
 })
 
 test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, and a links row', async ({ page }) => {

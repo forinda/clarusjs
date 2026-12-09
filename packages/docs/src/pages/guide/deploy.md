@@ -152,13 +152,13 @@ clarusjs({ adapter: 'cloudflare', routes: { '/account/*': 'server' } })
 }
 ```
 
-A site with no server routes (and no base) gets no worker: deploy the folder as static assets alone.
+A site with no server routes (and no base) gets no worker: deploy the folder as static assets alone. `not_found_handling` sends `404.html` for unknown paths; without it they get an empty 404. (With a worker, an unknown path goes to the worker, which answers with the 404 page itself.)
 
 ```jsonc [wrangler.jsonc]
 {
   "name": "my-site",
   "compatibility_date": "2025-09-01",
-  "assets": { "directory": "dist/client" }
+  "assets": { "directory": "dist/client", "not_found_handling": "404-page" }
 }
 ```
 
@@ -327,6 +327,20 @@ The example tracks no lockfile, so copy it into your own project and run `npm in
 Set response headers in the plugin's [`headers`](/reference/vite-plugin#headers) option. The build writes them to `_headers`. Netlify and Cloudflare Pages read that file as it is for static files, and the Netlify function and the Cloudflare worker apply it to the responses they make (a header a route sets itself wins). `clarusjs serve` and `vite preview` apply it, and the Vercel adapter turns it into routes. Every site already sends `X-Content-Type-Options: nosniff`, a `Referrer-Policy`, and immutable caching for hashed assets. A pattern applies to its path with and without the trailing slash, and its case is ignored.
 
 Set `Strict-Transport-Security` and the like there. For a Content-Security-Policy, use the `csp` option below.
+
+### Caching files from public/
+
+Only Vite's hashed assets (`/assets/*`) are cached for a year. Files in `public/` keep their names, so they get the host's default, which on Netlify is to revalidate on every load. For fonts this shows: with `font-display: swap`, a page draws in fallback fonts until every font's revalidation comes back.
+
+Load a font from CSS under `src/` with a relative `url()` and Vite hashes it into `/assets/`. A font that stays in `public/` can be cached with a `headers` rule:
+
+```ts
+clarusjs({
+  headers: { '/fonts/*': { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+})
+```
+
+Browsers then keep the file for a year without asking again, so give a changed font a new name. `vite build` warns about a `<link rel="preload" as="font">` that points at a file in `public/` which no rule caches.
 
 ### Content-Security-Policy {since=0.25.0}
 

@@ -141,3 +141,19 @@ test('$values keeps a field named __proto__ as a field, one value or several', a
   submit(document.querySelector('form')!)
   expect(log()).toBe('{"__proto__":["x","y"],"a":"1"}Object')
 })
+
+test('#832 (window:resize) and (document:keydown) listen on the element for an event of that name: a located warning says what to write; (document:keydown.esc) is not a modifier error', () => {
+  const src = `<script>\n  let n = state(0)\n</script>\n<div (window:resize)="n++" (document:keydown.esc)="n = 0" (cl:dismiss)="n = 1">{{ n }}</div>\n`
+  const { warnings } = compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' })
+  expect(warnings.map((w) => w.message)).toEqual([
+    "x.tscl:4:6 (window:resize) never fires: it listens on this element. Add the listener to window in the script, see https://clarusjs.com/guide/events#the-window-and-the-document",
+    "x.tscl:4:28 (document:keydown) never fires: it listens on this element. Add the listener to document in the script, see https://clarusjs.com/guide/events#the-window-and-the-document",
+  ])
+})
+
+test('#832 (document:keydown) on a custom element is an event it can dispatch: no warning (a component\'s own is its event channel)', () => {
+  const src = `<script>\n  let n = state(0)\n</script>\n<my-widget (document:keydown)="n++" (window:resize)="n++">{{ n }}</my-widget>\n`
+  expect(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).warnings).toEqual([])
+  const parent = `@import fancyButton from './fancy-button.tscl'\n<script>\n  let n = state(0)\n</script>\n<div><fancy-button (document:keydown)="n++" />{{ n }}</div>\n`
+  expect(compile(parent, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).warnings).toEqual([])
+})
