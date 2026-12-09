@@ -223,6 +223,15 @@ A camelCase or PascalCase import name also works as a kebab-case tag: `@import u
 `UserCard`) is `<user-card>`. Give components multi-word names: one-word names (`Button`) have no kebab form, so they
 never take an HTML element's place. Files in `src/components/` named in kebab case are used without an import.
 
+### Tests
+
+Tests sit next to what they test, in `src/**/*.test.ts`, run by Vitest with its settings (`test: { include }`) in
+`vite.config.ts`. In Vitest's default `node` environment, `import { render } from './x.tscl'` gives the HTML the
+component renders: `await render(props, slots)`, then check the string. Test pages and endpoints by building once
+(`createBuilder().buildApp()` from `vite`) and calling `fetch(new Request(url))` on `dist/server/index.mjs`'s default
+export. Test the built site in Playwright (`vite build && vite preview`, not the dev server), and wait for an island's
+`<cl-island>` to have `data-cl-ready` before clicking in it. Guide: https://clarusjs.com/guide/testing
+
 ### Check your work
 
 Run `npx clarusjs check` after editing `.tscl` files, and fix what it reports before calling the work done: it
