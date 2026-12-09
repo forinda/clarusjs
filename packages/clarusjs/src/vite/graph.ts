@@ -152,7 +152,7 @@ export function layoutsFor(root: string, file: string, config: { layout: string;
   const route = routeFromFile(`/src/pages/${rel.split(sep).join('/')}`)
   const out = config
     .filter((l) => (l.include ?? ['/*']).some((p) => routeMatches(route, p)) && !(l.exclude ?? []).some((p) => routeMatches(route, p)))
-    .map((l) => l.layout)
+    .map((l) => l.layout.replace(/^\.\//, '/')) // './src/x' is the root path '/src/x' (#1077)
   // In dev, adding or removing a +layout.tscl compiles the pages under it again (configureServer: relayout).
   const folders = dirname(rel) === '.' ? [] : dirname(rel).split(sep)
   for (let i = 0; i <= folders.length; i++) {

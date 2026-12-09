@@ -8,7 +8,7 @@ export const SOURCE_KEY = 'ui-theme-source'
 /** Google Fonts the builder offers: loaded when a theme names them. */
 export const GOOGLE_FONTS = ['Inter', 'Geist', 'Lora', 'JetBrains Mono']
 
-const FONT_LOADER = `function(t){${JSON.stringify(GOOGLE_FONTS)}.forEach(function(f){if(t.indexOf("'"+f+"'")>=0&&!document.querySelector('link[data-font="'+f+'"]')){var l=document.createElement("link");l.rel="stylesheet";l.setAttribute("data-font",f);l.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(f)+":wght@400;600;700&display=swap";document.head.appendChild(l)}})}`
+const FONT_LOADER = `function(t){${JSON.stringify(GOOGLE_FONTS)}.forEach(function(f){if(t.indexOf("'"+f+"'")>=0&&!document.querySelector('link[data-font="'+f+'"]')){var l=document.createElement("link");l.rel="stylesheet";l.setAttribute("data-font",f);l.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(f)+":wght@400;500;600;700&display=swap";document.head.appendChild(l)}})}`
 
 /** Adds a stylesheet link for each offered Google Font that `text` (CSS or token values) names in quotes. */
 export const loadFonts: (text: string) => void = new Function(`return ${FONT_LOADER}`)()

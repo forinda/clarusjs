@@ -3,6 +3,7 @@
 import { FOR_IMPLICIT } from './parse.ts'
 import type { IRNode } from './ir.ts'
 import { renderName } from './shared.ts'
+import { DROP_FALSE } from './class-style.ts'
 import { wrapExpr } from './script.ts'
 
 /**
@@ -113,15 +114,20 @@ export function whichExpr(n: Extract<IRNode, { kind: 'if' }>, rw: Rewriter): str
   return `(${expr})`
 }
 
-/** JS expression for an attribute's value: the bound expression, or the parts joined (null/undefined join as ''). */
-export function attrValueExpr(value: Extract<IRNode, { kind: 'attr' }>['value'], rewrite: (e: string) => string): string {
+/**
+ * JS expression for an attribute's value: the bound expression, or the parts joined (null/undefined join as ''). In a
+ * class, a false part is dropped too (#831): class="card {{ wide && 'wide' }}" is "card ", not "card false".
+ */
+export function attrValueExpr(value: Extract<IRNode, { kind: 'attr' }>['value'], rewrite: (e: string) => string, name?: string): string {
   if ('expr' in value) return `(${rewrite(value.expr)})`
-  return `[${value.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${rewrite(p.expr)})`)).join(', ')}].join("")`
+  // Only a class with a written {{ }}: the scope class and a folded class (generated, __cl_) never hold false.
+  const drop = name === 'class' && value.parts.some((p) => typeof p !== 'string' && !p.expr.startsWith('__cl_'))
+  return `[${value.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${rewrite(p.expr)})`)).join(', ')}]${drop ? DROP_FALSE : ''}.join("")`
 }
 
 /** An attribute's value, through baseUrl() when it's a URL attribute under a base. */
 export function attrValue(n: Extract<IRNode, { kind: 'attr' }>, rewrite: (e: string) => string): string {
-  const value = attrValueExpr(n.value, rewrite)
+  const value = attrValueExpr(n.value, rewrite, n.name)
   return n.base ? `__cl_baseUrl(${JSON.stringify(n.base)}, ${JSON.stringify(n.name)}, ${value})` : value
 }
 

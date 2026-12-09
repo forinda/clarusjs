@@ -376,7 +376,7 @@
     :where(:scope legend) {
       margin-bottom: var(--ui-space-2);
       padding: 0;
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
       font-size: calc(var(--ui-font-size) * 1.1);
     }
     :where(:scope [data-part='field']),
@@ -410,7 +410,7 @@
     :where(.checkout-line-name span),
     :where(.checkout-empty) {
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where(.checkout-money),
     :where(.checkout-totals dd) {
@@ -428,7 +428,7 @@
     }
     :where(.checkout-total-label),
     :where(.checkout-total) {
-      font-weight: 700;
+      font-weight: var(--ui-weight-bold);
     }
     :where(:scope fieldset[hidden]) {
       display: none;
@@ -440,7 +440,7 @@
       padding: 0;
       list-style: none;
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where(.checkout-steps li) {
       display: flex;
@@ -456,7 +456,7 @@
       color: var(--ui-fg);
     }
     :where(.checkout-steps li[aria-current='step']) {
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where(.checkout-step-n) {
       display: inline-grid;

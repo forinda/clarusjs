@@ -47,7 +47,7 @@
   }
   .title {
     margin: 0 0 var(--ui-space-2);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   ul {
     display: grid;
@@ -62,7 +62,7 @@
   li {
     padding: var(--ui-space-2) var(--ui-space-3);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-bg);
   }
 </style>

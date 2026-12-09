@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -28,13 +28,13 @@
   /* Sizes: the nearest data-size (on the control, or on anything around it) sets these, and they inherit, so a
      control's own size wins over its row's. */
   :where([data-size='sm']) {
-    @apply [--ui-control-h:var(--ui-control-sm)] [--ui-control-font:calc(var(--ui-font-size)_-_1px)];
+    @apply [--ui-control-h:var(--ui-control-sm)] [--ui-control-font:var(--ui-text-sm)];
   }
   :where([data-size='md']) {
     @apply [--ui-control-h:var(--ui-control-md)] [--ui-control-font:var(--ui-font-size)];
   }
   :where([data-size='lg']) {
-    @apply [--ui-control-h:var(--ui-control-lg)] [--ui-control-font:calc(var(--ui-font-size)_+_2px)];
+    @apply [--ui-control-h:var(--ui-control-lg)] [--ui-control-font:var(--ui-text-lg)];
   }
   :where([data-part='toggle']):hover,
   :where([data-part='toggle-item']):hover {
@@ -42,7 +42,7 @@
   }
   :where([data-part='toggle'])[aria-pressed='true'],
   :where([data-part='toggle-item'])[aria-pressed='true'] {
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) border-(color:--ui-accent);
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) border-(color:--ui-accent) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText] forced-colors:**:text-inherit;
   }
   :where([data-part='toggle-item']):disabled {
     @apply opacity-50 cursor-not-allowed;
@@ -69,7 +69,7 @@
     @apply flex-col items-stretch;
   }
   :where([data-part='toolbar']) > :where(button:not([data-part]), a[href]) {
-    @apply py-(--ui-space-1) px-(--ui-space-2) border-0 border-none rounded-[calc(var(--ui-radius)_-_2px)] bg-transparent text-inherit [font:inherit] no-underline cursor-pointer;
+    @apply py-(--ui-space-1) px-(--ui-space-2) border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-inherit [font:inherit] no-underline cursor-pointer;
   }
   :where([data-part='toolbar']) > :where(button:not([data-part]), a[href]):hover {
     @apply bg-(color:--ui-muted-bg);

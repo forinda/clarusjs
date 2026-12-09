@@ -32,7 +32,7 @@
     }
     :where([data-part='empty-title']) {
       margin: 0;
-      font: 600 calc(var(--ui-font-size) + 2px) var(--ui-font-heading);
+      font: var(--ui-weight-semibold) var(--ui-text-lg) var(--ui-font-heading);
     }
     :where([data-part='empty-description']) {
       max-width: 40ch;

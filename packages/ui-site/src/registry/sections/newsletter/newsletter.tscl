@@ -55,7 +55,7 @@
     }
     :where(h2) {
       margin: 0 0 var(--ui-space-2);
-      font: 700 calc(var(--ui-font-size) * 1.75) / 1.15 var(--ui-font-heading);
+      font: var(--ui-weight-bold) calc(var(--ui-font-size) * 1.75) / 1.15 var(--ui-font-heading);
       letter-spacing: -0.02em;
     }
     :where(p) {
@@ -73,7 +73,7 @@
     }
     :where(.thanks) {
       color: var(--ui-fg);
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
   }
 </style>

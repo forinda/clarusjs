@@ -47,6 +47,17 @@
     border-color: var(--ui-accent);
     background: var(--ui-accent-soft);
   }
+  @media (forced-colors: active) {
+    .ratios button[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    .ratios button[aria-pressed='true'] * {
+      color: inherit;
+    }
+  }
 </style>
 <style global>
   .fill {
@@ -57,6 +68,6 @@
     border-radius: var(--ui-radius);
     background: linear-gradient(135deg, var(--ui-accent-soft), var(--ui-muted-bg));
     color: var(--ui-muted);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
 </style>
