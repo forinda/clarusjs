@@ -34,6 +34,8 @@
   --color-success-foreground: var(--ui-success-fg);
   --color-warning: var(--ui-warning);
   --color-warning-foreground: var(--ui-warning-fg);
+  --color-info: var(--ui-info);
+  --color-info-foreground: var(--ui-info-fg);
   --color-chart-1: var(--ui-chart-1);
   --color-chart-2: var(--ui-chart-2);
   --color-chart-3: var(--ui-chart-3);

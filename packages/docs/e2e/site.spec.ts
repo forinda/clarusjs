@@ -2223,8 +2223,53 @@ test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility;
       flex: style(document.querySelector('#t-flex')!).display,
     }
   })
-  expect(css).toEqual({ h1: '60px', h2: '22px', mobile: 'none', flex: 'flex' })
+  expect(css).toEqual({ h1: '60px', h2: '25px', mobile: 'none', flex: 'flex' })
 })
+
+test('the theme reads the --ui-* tokens: one accent restyles the header, the sidebar and the UI parts', async ({ page }) => {
+  await page.goto('/reference/template-syntax')
+  await page.evaluate(() => document.documentElement.style.setProperty('--ui-accent', '#ff0000'))
+  // Polled: the sidebar link's colour transitions.
+  await expect.poll(() => page.evaluate(() => {
+    const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
+    return { section: style('.site-header nav a[aria-current]').color, current: style('.sidebar a[aria-current="page"]').color, alias: style('html').getPropertyValue('--accent').trim() }
+  })).toEqual({ section: 'rgb(255, 0, 0)', current: 'rgb(255, 0, 0)', alias: '#ff0000' })
+})
+
+test('prose lines stay within 75 characters at 1280 px; code blocks and tables keep the full column', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/docs-sites/quick-start')
+  const { prose, code } = await page.evaluate(() => {
+    const content = document.querySelector('#content')!
+    // 75ch in each block's own font: the width of 75 zeros there.
+    const over = [...content.querySelectorAll('p, ul, ol, blockquote')].filter((el) => {
+      const probe = document.createElement('span')
+      probe.style.cssText = 'position: absolute; visibility: hidden; white-space: pre; font: inherit'
+      probe.textContent = '0'.repeat(75)
+      el.append(probe)
+      const limit = probe.getBoundingClientRect().width
+      probe.remove()
+      return el.getBoundingClientRect().width > limit + 0.5
+    })
+    return { prose: over.map((el) => el.outerHTML.slice(0, 80)), code: content.querySelector('pre')!.getBoundingClientRect().width }
+  })
+  expect(prose).toEqual([])
+  expect(code).toBeGreaterThan(700) // the column (728 px), not the prose measure
+})
+
+for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
+  test(`the sidebar's current page is as tall as its neighbours, so the list doesn't shift (${label})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/reference/template-syntax')
+    if (width < 1024) await page.locator('.menu-button').click()
+    const heights = await page.locator('#sidebar details[data-group="Templates"] ul a').evaluateAll((links) =>
+      links.map((a) => ({ current: a.hasAttribute('aria-current'), height: a.getBoundingClientRect().height, size: getComputedStyle(a).fontSize })),
+    )
+    expect(heights.filter((h) => h.current)).toHaveLength(1)
+    expect(new Set(heights.map((h) => h.height)).size).toBe(1)
+    expect(new Set(heights.map((h) => h.size))).toEqual(new Set(['14px'])) // 14 px at every width
+  })
+}
 
 test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, and a links row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })

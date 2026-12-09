@@ -112,7 +112,7 @@
     }
     :where(:scope[data-variant='ghost']:hover),
     :where(:scope[data-variant='outline']:hover) {
-      background: var(--ui-accent-soft);
+      background: var(--ui-muted-bg);
       filter: none;
     }
     :where(:scope[data-variant='destructive']) {
@@ -125,7 +125,7 @@
       text-decoration: underline;
       text-underline-offset: 3px;
       padding: 0;
-      min-height: 0;
+      min-height: 24px;
     }
     :where(:scope[data-size='sm']) {
       min-height: var(--ui-control-sm);

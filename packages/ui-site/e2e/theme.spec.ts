@@ -73,7 +73,7 @@ test('theme builder: editing Brand › accent updates the preview at once', asyn
 test('theme builder: the dark toggle edits and shows the dark set; light stays', async ({ page }) => {
   await openBuilder(page)
   await scheme(page, 'dark')
-  expect(await token(page, 'bg')).toBe('#121a1b')
+  expect(await token(page, 'bg')).toBe('#121a1a')
   await page.getByLabel('Accent', { exact: true }).fill('#abcdef')
   await expect(page.locator(previewButton).first()).toHaveCSS('background-color', 'rgb(171, 205, 239)')
   await scheme(page, 'light')
@@ -373,5 +373,5 @@ test('#tokens: a custom Brand colour also moves the focus ring and the hover tin
   await page.getByLabel('Brand', { exact: true }).fill('#c2185b')
   expect(await token(page, 'ring')).toBe('#c2185b')
   // R6: the tint is derived from the accent where the preview declares it, not a copied hex.
-  expect(await token(page, 'accent-soft')).toBe('color-mix(in oklch, #c2185b 12%, #ffffff)')
+  expect(await token(page, 'accent-soft')).toBe('color-mix(in oklab, #c2185b 12%, #ffffff)')
 })

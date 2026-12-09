@@ -1,8 +1,8 @@
-{{-- Badge: a short label in a <span>, in six variants. --}}
+{{-- Badge: a short label in a <span>, in seven variants; the status ones (destructive, success, warning, info) are soft. --}}
 <script lang="ts">
   const props = defProps<{
-    /** Its look: default, secondary, outline, destructive, success or warning. */
-    variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning'
+    /** Its look: default, secondary, outline, destructive, success, warning or info (the status ones soft). */
+    variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning' | 'info'
   }>(() => ({ variant: 'default' }))
 </script>
 
@@ -32,16 +32,20 @@
       border-color: var(--ui-border);
     }
     :where(:scope[data-variant='destructive']) {
-      background: var(--ui-danger);
-      color: var(--ui-danger-fg);
+      background: var(--ui-danger-soft);
+      color: var(--ui-danger-soft-fg);
     }
     :where(:scope[data-variant='success']) {
-      background: var(--ui-success);
-      color: var(--ui-success-fg);
+      background: var(--ui-success-soft);
+      color: var(--ui-success-soft-fg);
     }
     :where(:scope[data-variant='warning']) {
-      background: var(--ui-warning);
-      color: var(--ui-warning-fg);
+      background: var(--ui-warning-soft);
+      color: var(--ui-warning-soft-fg);
+    }
+    :where(:scope[data-variant='info']) {
+      background: var(--ui-info-soft);
+      color: var(--ui-info-soft-fg);
     }
   }
 </style>
