@@ -42,13 +42,13 @@ export async function show(
   const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
-    get(data).then(async (res) => {
+    get(data).then((res) => {
       if (!res.ok) throw new Error(`${res.status} ${data}`)
-      return parse(await res.text()) as object
+      return res.text()
     }),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
-  const html = await page.render(props, undefined, { route: { path: url.pathname, params: found.params } })
+  const html = await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } })
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
   // titleTemplate, from the shell (always set: '%s' without one).
