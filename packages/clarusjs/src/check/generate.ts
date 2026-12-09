@@ -105,7 +105,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('/** A read-only value computed from other state, kept up to date: `const total = derived(() => price * quantity)`. @see https://clarusjs.com/reference/runtime#derived */\n')
   emit('declare function derived<T>(fn: () => T): T\n')
   emit('/** A store\'s `state()` in this island: read and written as a plain variable, in sync with every island using it. @see https://clarusjs.com/reference/runtime#shared */\n')
-  emit('declare function shared<T>(store: { get(): T }): T\n')
+  // #884: shared() writes the store and reads its initial: a derived() is an error saying what to pass.
+  emit('declare function shared<S>(store: S extends { set(v: never): void; initial: unknown } ? S : "a state() or from() store, not a derived()"): S extends { get(): infer T } ? T : never\n')
   // defProps() and the other factories are compiled away: declared only for their hover, in a block at the factory's
   // own statement (see copyScript; a global declaration would let the script read the name as a value elsewhere, which
   // nothing compiles), and only those a script calls and doesn't declare itself (factory-shadow: then the name is the

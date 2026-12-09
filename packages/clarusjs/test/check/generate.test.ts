@@ -661,3 +661,32 @@ test('#831: {{ }} in an attribute value takes text: an object or a boolean is re
     expect.stringMatching(/^src\/a\.tscl:5:37 .*'false' is not assignable/),
   ])
 })
+
+// #884: shared() writes the store and renders its initial value on the server: a state() or from() store, not a derived().
+test('#884: shared() takes a store (state() or from()); a derived() is an error that says what to pass', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const interop = resolve(import.meta.dirname, '../../src/runtime/interop.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts', './interop': './interop.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'node_modules/clarusjs/interop.ts': `export * from ${JSON.stringify(interop)}\n`,
+    'src/stores.ts': `import { state, derived } from 'clarusjs/runtime'
+import { from } from 'clarusjs/interop'
+export const todos = state<string[]>([])
+export const count = derived(() => todos.get().length)
+let n = 0
+export const ext = from({ subscribe: () => () => {} }, { get: () => n, set: (v: number) => { n = v }, initial: 0 })
+`,
+    'src/a.tscl': `<script lang="ts">
+  import { todos, count, ext } from './stores.ts'
+  let items = shared(todos)
+  let x = shared(ext)
+  let c = shared(count)
+</script>
+<p>{{ items.length }} {{ x.toFixed() }} {{ c }}</p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:5:18 .*is not assignable to parameter of type '"a state\(\) or from\(\) store, not a derived\(\)"'/),
+  ])
+})

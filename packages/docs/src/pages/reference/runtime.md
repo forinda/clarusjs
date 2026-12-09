@@ -92,6 +92,7 @@ In an island's script, gives a local name to a store (a module-level `state()`).
 ### Caveats
 
 - **On the server** it renders a copy of the store's initial value, never a value another request set.
+- **A `derived()` is no store:** it can't be written and has no initial value. Pass a `state()`, or a signal made with `from()`; `clarusjs check` reports anything else.
 
 ### Usage
 
