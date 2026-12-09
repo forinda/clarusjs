@@ -61,44 +61,50 @@ const tokenRule = (re: RegExp) => Object.fromEntries([...(css.match(re)?.[1] ?? 
 const light = tokenRule(/^:root \{([^}]*)\}/m)
 const osDark = tokenRule(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme='light'\]\) \{([^}]*)\}/)
 const toggleDark = tokenRule(/^:root\[data-theme='dark'\] \{([^}]*)\}/m)
-const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'accent-fg', 'accent-soft', 'danger', 'shadow']
-const NEW = ['card', 'card-fg', 'popover', 'popover-fg', 'secondary', 'secondary-fg', 'muted-bg', 'accent-soft-fg', 'danger-fg', 'input', 'ring', 'sidebar', 'sidebar-fg', 'sidebar-accent', 'sidebar-accent-fg', 'sidebar-border', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg']
+const scopedDark = tokenRule(/^:where\(\[data-theme='dark'\]\) \{([^}]*)\}/m)
+const scopedLight = tokenRule(/^:where\(\[data-theme='light'\]\) \{([^}]*)\}/m)
+const derived = tokenRule(/^:where\(:root, \[data-theme\], \[data-ui-theme\]\) \{([^}]*)\}/m)
+// The inputs: what a theme sets per mode (D2: one accent; everything else about it is derived).
+const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'accent-fg', 'danger', 'shadow']
+const NEW = ['danger-fg', 'input', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg']
+const DERIVED = ['card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
 const SPACE = ['space', ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `space-${n}`), 'control-sm', 'control-md', 'control-lg']
 const TYPE = ['type-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl', 'leading-tight', 'leading-normal', 'weight-regular', 'weight-medium', 'weight-semibold', 'weight-bold']
 const SCALES = [...TYPE, 'radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
 const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE, ...SCALES]
 
-test('theme builder: the :root rule defines 40 tokens (5 of them chart colours) and the spacing scale, and both dark rules define every colour token', () => {
+test('theme builder: the :root rule defines 24 input tokens (5 of them chart colours) and the scales, and every dark rule defines every colour input', () => {
   expect(Object.keys(light).sort()).toEqual([...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].sort())
   expect(light.space).toBe('4px')
   expect(light['space-6']).toBe('calc(var(--ui-space) * 6)')
   const colours = [...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].filter((t) => !MODELESS.includes(t)).sort()
   expect(Object.keys(osDark).sort()).toEqual(colours)
   expect(toggleDark).toEqual(osDark)
+  expect(scopedDark).toEqual(osDark)
+  expect(Object.keys(scopedLight).sort()).toEqual(colours)
+  for (const k of colours) expect(scopedLight[k], k).toBe(light[k])
 })
 
-test('theme builder: new tokens default to today\'s values', () => {
-  for (const set of [light, osDark]) {
-    expect(set.card).toBe(set.bg)
-    expect(set.popover).toBe(set.bg)
-    expect(set['card-fg']).toBe(set.fg)
-    expect(set['popover-fg']).toBe(set.fg)
-    expect(set.ring).toBe(set.accent)
-    expect(set.secondary).toBe(set['accent-soft'])
-    expect(set['secondary-fg']).toBe(set.fg)
-    expect(set['muted-bg']).toBe(set['accent-soft'])
-    expect(set['accent-soft-fg']).toBe(set.fg)
-    expect(set.sidebar).toBe(set.bg)
-    expect(set['sidebar-fg']).toBe(set.fg)
-    expect(set['sidebar-accent']).toBe(set['accent-soft'])
-    expect(set['sidebar-accent-fg']).toBe(set.fg)
-    expect(set['sidebar-border']).toBe(set.border)
-  }
+test('R6: surfaces alias the background; the accent brings its ring, hover and soft tint (color-mix); declared where a theme can change', () => {
+  expect(Object.keys(derived).sort()).toEqual([...DERIVED].sort())
+  for (const k of ['card', 'popover', 'sidebar']) expect(derived[k], k).toBe('var(--ui-bg)')
+  for (const k of ['card-fg', 'popover-fg', 'sidebar-fg', 'secondary-fg', 'accent-soft-fg']) expect(derived[k], k).toBe('var(--ui-fg)')
+  expect(derived['sidebar-border']).toBe('var(--ui-border)')
+  expect(derived.ring).toBe('var(--ui-accent)')
+  expect(derived['accent-hover']).toBe('color-mix(in oklch, var(--ui-accent), black 10%)')
+  expect(derived['accent-soft']).toBe('color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg))')
+  for (const k of ['secondary', 'muted-bg', 'sidebar-accent']) expect(derived[k], k).toBe('var(--ui-accent-soft)')
+  expect(derived['sidebar-accent-fg']).toBe('var(--ui-accent-soft-fg)')
+  // No input rule copies a derived value: override --ui-accent on [data-theme] or [data-ui-theme] and all of it follows.
+  for (const set of [light, osDark, toggleDark, scopedDark, scopedLight]) for (const k of DERIVED) expect(set, k).not.toHaveProperty(k)
   expect(light['danger-fg']).toBe('#ffffff')
-  expect(light['font-size']).toBe('0.875rem')
   expect(light['font-heading']).toBe('var(--ui-font)')
   expect(light['font-mono']).toBe('ui-monospace, monospace')
+})
+
+test('R6 (#828 item 4): a floating surface takes its text colour from --ui-popover-fg, not a second color that overrides it', () => {
+  expect(css).not.toMatch(/color: var\(--ui-popover-fg\);\s*color: var\(--ui-fg\);/)
 })
 
 const rulesPart = css.slice(css.indexOf('/* part: '))
@@ -142,7 +148,7 @@ test('theme builder: no literal colours outside the token rules', () => {
 })
 
 test('theme builder: all rules after the tokens sit in one @layer components; the tokens stay unlayered', () => {
-  const after = css.slice(css.indexOf("[data-theme='dark'] {"))
+  const after = css.slice(css.indexOf(":where(:root, [data-theme], [data-ui-theme]) {"))
   const rest = after.slice(after.indexOf('}') + 1).trim()
   expect(rest).toMatch(/^@layer components \{[\s\S]*\}$/)
   expect(css.slice(0, css.indexOf('@layer'))).not.toContain('/* part: ')
@@ -201,7 +207,7 @@ const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((
 test('R2: control boundaries (--ui-input) and the focus ring (--ui-ring) meet 3:1 against the background, light and dark (WCAG 1.4.11)', () => {
   for (const [mode, set] of [['light', light], ['os dark', osDark], ['toggle dark', toggleDark]] as const) {
     expect(ratio(set.input!, set.bg!), `${mode} input`).toBeGreaterThanOrEqual(3)
-    expect(ratio(set.ring!, set.bg!), `${mode} ring`).toBeGreaterThanOrEqual(3)
+    expect(ratio(set.accent!, set.bg!), `${mode} ring (= accent)`).toBeGreaterThanOrEqual(3)
   }
 })
 

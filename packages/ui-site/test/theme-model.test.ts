@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { NON_TEXT, PAIRS, contrast, darkFrom, decode, encode, toCss, type Theme } from '../src/theme/model.ts'
+import { NON_TEXT, PAIRS, contrast, darkFrom, decode, encode, fromOklch, toCss, type Theme } from '../src/theme/model.ts'
 import { presets } from '../src/theme/presets.ts'
 import { TOKEN_NAMES } from '../src/theme/names.ts'
 import { collapse, tokenRules } from './css.ts'
@@ -24,7 +24,7 @@ test('toCss with a scope prefixes the dark selectors, for each selector in the l
   expect(css).toContain(":root[data-theme='dark'] .demo, :root[data-theme='dark'] [data-ui-preview] {")
 })
 
-test('every preset defines all 40 tokens in light and the colour tokens in dark', () => {
+test('every preset defines all 25 input tokens in light and the colour tokens in dark', () => {
   for (const [name, t] of Object.entries(presets)) {
     expect(Object.keys(t.light).sort(), name).toEqual([...TOKEN_NAMES].sort())
     expect(Object.keys(t.dark).sort(), name).toEqual(TOKEN_NAMES.filter((n) => !MODELESS.includes(n)).sort())
@@ -103,9 +103,10 @@ test('chart colours: five distinct, each at least 3:1 against the background in 
 test('siteCss: the site around the demos takes the theme\'s accent too, light and dark', async () => {
   const { siteCss } = await import('../src/theme/model.ts')
   const { presets } = await import('../src/theme/presets.ts')
-  const css = siteCss({ light: { ...presets.teal.light, accent: '#c2185b', 'accent-soft': '#fde7ef' }, dark: { ...presets.teal.dark, accent: '#f48fb1', 'accent-soft': '#3a1422' } })
-  expect(css).toContain('html:root {\n  --accent: #c2185b;\n  --accent-soft: #fde7ef;\n')
-  expect(css).toContain("html:root[data-theme='dark'] {\n  --accent: #f48fb1;\n  --accent-soft: #3a1422;\n")
+  const css = siteCss({ light: { ...presets.teal.light, accent: '#c2185b' }, dark: { ...presets.teal.dark, accent: '#f48fb1' } })
+  // The docs theme's soft tint is the --ui- one, derived on the same element from the accent set here.
+  expect(css).toContain('html:root {\n  --accent: #c2185b;\n  --accent-soft: var(--ui-accent-soft);\n')
+  expect(css).toContain("html:root[data-theme='dark'] {\n  --accent: #f48fb1;\n  --accent-soft: var(--ui-accent-soft);\n")
   expect(css).toContain("@media (prefers-color-scheme: dark) {\n  html:root:not([data-theme='light']) {\n    --accent: #f48fb1;")
 })
 
@@ -113,22 +114,19 @@ test('siteCss: the site\'s own components (the Theme sheet\'s buttons, slider, f
   const { siteCss } = await import('../src/theme/model.ts')
   const { presets } = await import('../src/theme/presets.ts')
   const css = siteCss({ light: { ...presets.teal.light, accent: '#c2185b' }, dark: presets.teal.dark })
-  for (const token of ['--ui-accent: #c2185b', '--ui-accent-fg:', '--ui-accent-soft:', '--ui-accent-soft-fg:', '--ui-ring:']) expect(css).toContain(token)
+  for (const token of ['--ui-accent: #c2185b', '--ui-accent-fg:']) expect(css).toContain(token)
 })
 
-test('brandTokens: a custom brand colour brings its ring, its readable text and its soft tint (in the brand\'s hue)', async () => {
+test('brandTokens: a custom brand colour brings its readable text (its ring and soft tint are derived in CSS)', async () => {
   const { brandTokens, contrast } = await import('../src/theme/model.ts')
   const t = brandTokens('#c2185b')
-  expect(t.accent).toBe('#c2185b')
-  expect(t.ring).toBe('#c2185b')
+  expect(t).toEqual({ accent: '#c2185b', 'accent-fg': t['accent-fg'] })
   expect(contrast(t['accent-fg'], '#c2185b')).toBeGreaterThanOrEqual(4.5)
-  expect(contrast(t['accent-soft-fg'], t['accent-soft'])).toBeGreaterThanOrEqual(4.5)
-  expect(t['accent-soft']).not.toBe('#c2185b')
   expect(brandTokens('#ffe066')['accent-fg']).not.toBe('#ffffff') // a light brand takes dark text
 })
 
 test('R2: every preset, and darkFrom, give control boundaries and the focus ring 3:1 against the background (NON_TEXT)', () => {
-  expect(NON_TEXT).toEqual([['input', 'bg'], ['ring', 'bg']])
+  expect(NON_TEXT).toEqual([['input', 'bg'], ['accent', 'bg']]) // the ring is the accent (derived)
   for (const [name, t] of Object.entries(presets)) for (const mode of ['light', 'dark'] as const) {
     for (const [fg, bg] of NON_TEXT) expect(contrast(t[mode][fg]!, t[mode][bg]!), `${name} ${mode} ${fg}/${bg}`).toBeGreaterThanOrEqual(3)
   }
@@ -153,4 +151,42 @@ test('R5b: the builder offers text sizes in rem (they follow the reader\'s setti
   expect(decode('teal~l!font-size!1rem')!.theme.light['font-size']).toBe('1rem')
   expect(decode('teal~l!font-size!16px')).not.toBeNull()
   expect(decode('teal~l!font-size!2rem')).toBeNull()
+})
+
+test('R6: toCss writes the derived tokens on :where(:root, [data-theme], [data-ui-theme]), or on the scope, and the scoped [data-theme] rules at the root', async () => {
+  const { DERIVED } = await import('../src/theme/model.ts')
+  const root = toCss(presets.teal)
+  expect(root).toContain(":where([data-theme='dark']) {\n  color-scheme: dark;\n")
+  expect(root).toContain(":where([data-theme='light']) {\n  color-scheme: light;\n")
+  expect(root).toContain(':where(:root, [data-theme], [data-ui-theme]) {\n  --ui-card: var(--ui-bg);\n')
+  const scoped = toCss(presets.teal, '.demo, [data-ui-preview]')
+  expect(scoped).toContain(':where(.demo, [data-ui-preview]) {\n  --ui-card: var(--ui-bg);\n')
+  expect(scoped).not.toContain("[data-theme='light']) {")
+  for (const [k, v] of DERIVED) expect(root).toContain(`--ui-${k}: ${v};`)
+})
+
+test('R6: links made before the tokens were derived still open; their derived values are dropped', () => {
+  expect(decode('teal~l!accent-soft!%23fde7ef~l!ring!%23c2185b~l!accent!%23c2185b')).toEqual({ base: 'teal', theme: { light: { ...presets.teal.light, accent: '#c2185b' }, dark: presets.teal.dark } })
+})
+
+// color-mix(in oklch, a p, b): what the browser computes for the derived soft tint (powerless hue on a grey).
+const toOk = (hex: string) => {
+  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  const [r, g, b] = hex.slice(1).match(/../g)!.map((x) => lin(parseInt(x, 16) / 255)) as [number, number, number]
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return [L, Math.hypot(A, B), Math.atan2(B, A)] as [number, number, number]
+}
+export const mix = (a: string, p: number, b: string) => {
+  const [la, ca, ha] = toOk(a), [lb, cb, hb] = toOk(b)
+  const h = cb < 0.002 ? ha : ca < 0.002 ? hb : ha + (((hb - ha + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * (1 - p)
+  return fromOklch([la * p + lb * (1 - p), ca * p + cb * (1 - p), h])
+}
+
+test('R6: in every preset and mode, text reads on the derived soft tint (secondary, muted surface, hover) at 4.5:1', () => {
+  for (const [name, t] of Object.entries(presets)) for (const mode of ['light', 'dark'] as const) {
+    const set = { ...t.light, ...(mode === 'dark' ? t.dark : {}) }
+    const soft = mix(set.accent!, 0.12, set.bg!)
+    expect(contrast(set.fg!, soft), `${name} ${mode} fg on ${soft}`).toBeGreaterThanOrEqual(4.5)
+  }
 })

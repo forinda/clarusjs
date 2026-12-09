@@ -31,7 +31,7 @@
     [data-shape]="props.shape === 'default' ? false : props.shape"
     class="
       inline-flex items-center justify-center gap-1.5 min-h-(--ui-control-md) px-3.5 border border-transparent rounded-ss-[var(--ui-group-radius-start,var(--ui-radius))] rounded-es-[var(--ui-group-radius-start,var(--ui-radius))] rounded-se-[var(--ui-group-radius-end,var(--ui-radius))] rounded-ee-[var(--ui-group-radius-end,var(--ui-radius))] bg-primary text-primary-foreground font-sans font-semibold text-(length:--ui-font-size) leading-none cursor-pointer
-      hover:brightness-[1.08]
+      hover:brightness-[1.08] data-[variant=default]:hover:bg-(color:--ui-accent-hover) data-[variant=default]:hover:filter-none
       focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-(--ui-focus-offset)
       disabled:opacity-50 disabled:cursor-not-allowed
       aria-busy:cursor-progress
@@ -66,7 +66,7 @@
     [disabled]="props.disabled || props.loading"
     class="
       inline-flex items-center justify-center gap-1.5 min-h-(--ui-control-md) px-3.5 border border-transparent rounded-ss-[var(--ui-group-radius-start,var(--ui-radius))] rounded-es-[var(--ui-group-radius-start,var(--ui-radius))] rounded-se-[var(--ui-group-radius-end,var(--ui-radius))] rounded-ee-[var(--ui-group-radius-end,var(--ui-radius))] bg-primary text-primary-foreground font-sans font-semibold text-(length:--ui-font-size) leading-none cursor-pointer
-      hover:brightness-[1.08]
+      hover:brightness-[1.08] data-[variant=default]:hover:bg-(color:--ui-accent-hover) data-[variant=default]:hover:filter-none
       focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-(--ui-focus-offset)
       disabled:opacity-50 disabled:cursor-not-allowed
       aria-busy:cursor-progress

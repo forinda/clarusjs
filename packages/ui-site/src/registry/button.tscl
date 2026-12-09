@@ -74,6 +74,10 @@
     :where(:scope:hover) {
       filter: brightness(1.08);
     }
+    :where(:scope[data-variant='default']:hover) {
+      background: var(--ui-accent-hover);
+      filter: none;
+    }
     :where(:scope:focus-visible) {
       outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: var(--ui-focus-offset);

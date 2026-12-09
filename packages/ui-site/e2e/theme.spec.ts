@@ -372,5 +372,6 @@ test('#tokens: a custom Brand colour also moves the focus ring and the hover tin
   await openSheet(page)
   await page.getByLabel('Brand', { exact: true }).fill('#c2185b')
   expect(await token(page, 'ring')).toBe('#c2185b')
-  expect(await token(page, 'accent-soft')).not.toBe('#e3f2f2') // the teal preset's tint
+  // R6: the tint is derived from the accent where the preview declares it, not a copied hex.
+  expect(await token(page, 'accent-soft')).toBe('color-mix(in oklch, #c2185b 12%, #ffffff)')
 })

@@ -20,25 +20,10 @@
   --ui-border: #c9d1d9;
   --ui-accent: #0b6e70;
   --ui-accent-fg: #ffffff;
-  --ui-accent-soft: #e3f2f2;
   --ui-danger: #b42318;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
-  --ui-card: #ffffff;
-  --ui-card-fg: #17202a;
-  --ui-popover: #ffffff;
-  --ui-popover-fg: #17202a;
-  --ui-secondary: #e3f2f2;
-  --ui-secondary-fg: #17202a;
-  --ui-muted-bg: #e3f2f2;
-  --ui-accent-soft-fg: #17202a;
   --ui-danger-fg: #ffffff;
   --ui-input: #8a939c;
-  --ui-ring: #0b6e70;
-  --ui-sidebar: #ffffff;
-  --ui-sidebar-fg: #17202a;
-  --ui-sidebar-accent: #e3f2f2;
-  --ui-sidebar-accent-fg: #17202a;
-  --ui-sidebar-border: #c9d1d9;
   --ui-success: #067647;
   --ui-success-fg: #ffffff;
   --ui-warning: #b54708;
@@ -104,25 +89,10 @@
     --ui-border: #2c3a3b;
     --ui-accent: #4cc9cb;
     --ui-accent-fg: #0b1415;
-    --ui-accent-soft: #173233;
     --ui-danger: #ff8a80;
     --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-    --ui-card: #121a1b;
-    --ui-card-fg: #e6eded;
-    --ui-popover: #121a1b;
-    --ui-popover-fg: #e6eded;
-    --ui-secondary: #173233;
-    --ui-secondary-fg: #e6eded;
-    --ui-muted-bg: #173233;
-    --ui-accent-soft-fg: #e6eded;
     --ui-danger-fg: #0b1415;
     --ui-input: #5e7173;
-    --ui-ring: #4cc9cb;
-    --ui-sidebar: #121a1b;
-    --ui-sidebar-fg: #e6eded;
-    --ui-sidebar-accent: #173233;
-    --ui-sidebar-accent-fg: #e6eded;
-    --ui-sidebar-border: #2c3a3b;
     --ui-success: #47cd89;
     --ui-success-fg: #0b1415;
     --ui-warning: #fdb022;
@@ -142,25 +112,10 @@
   --ui-border: #2c3a3b;
   --ui-accent: #4cc9cb;
   --ui-accent-fg: #0b1415;
-  --ui-accent-soft: #173233;
   --ui-danger: #ff8a80;
   --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-  --ui-card: #121a1b;
-  --ui-card-fg: #e6eded;
-  --ui-popover: #121a1b;
-  --ui-popover-fg: #e6eded;
-  --ui-secondary: #173233;
-  --ui-secondary-fg: #e6eded;
-  --ui-muted-bg: #173233;
-  --ui-accent-soft-fg: #e6eded;
   --ui-danger-fg: #0b1415;
   --ui-input: #5e7173;
-  --ui-ring: #4cc9cb;
-  --ui-sidebar: #121a1b;
-  --ui-sidebar-fg: #e6eded;
-  --ui-sidebar-accent: #173233;
-  --ui-sidebar-accent-fg: #e6eded;
-  --ui-sidebar-border: #2c3a3b;
   --ui-success: #47cd89;
   --ui-success-fg: #0b1415;
   --ui-warning: #fdb022;
@@ -170,6 +125,74 @@
   --ui-chart-3: #a5b4fc;
   --ui-chart-4: #f0abfc;
   --ui-chart-5: #86efac;
+}
+/* A region with data-theme="dark" or "light" (a preview, a dark sidebar) takes that mode's colours. */
+:where([data-theme='dark']) {
+  color-scheme: dark;
+  --ui-bg: #121a1b;
+  --ui-fg: #e6eded;
+  --ui-muted: #9aa8a9;
+  --ui-border: #2c3a3b;
+  --ui-accent: #4cc9cb;
+  --ui-accent-fg: #0b1415;
+  --ui-danger: #ff8a80;
+  --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  --ui-danger-fg: #0b1415;
+  --ui-input: #5e7173;
+  --ui-success: #47cd89;
+  --ui-success-fg: #0b1415;
+  --ui-warning: #fdb022;
+  --ui-warning-fg: #0b1415;
+  --ui-chart-1: #4cc9cb;
+  --ui-chart-2: #fdba74;
+  --ui-chart-3: #a5b4fc;
+  --ui-chart-4: #f0abfc;
+  --ui-chart-5: #86efac;
+}
+:where([data-theme='light']) {
+  color-scheme: light;
+  --ui-bg: #ffffff;
+  --ui-fg: #17202a;
+  --ui-muted: #5b6670;
+  --ui-border: #c9d1d9;
+  --ui-accent: #0b6e70;
+  --ui-accent-fg: #ffffff;
+  --ui-danger: #b42318;
+  --ui-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  --ui-danger-fg: #ffffff;
+  --ui-input: #8a939c;
+  --ui-success: #067647;
+  --ui-success-fg: #ffffff;
+  --ui-warning: #b54708;
+  --ui-warning-fg: #ffffff;
+  --ui-chart-1: #0b6e70;
+  --ui-chart-2: #c2410c;
+  --ui-chart-3: #4f46e5;
+  --ui-chart-4: #a21caf;
+  --ui-chart-5: #15803d;
+}
+/*
+  Derived from the tokens above: surfaces alias the background; the accent brings its focus ring, hover and soft tint.
+  Declared wherever a theme can change (the root, a [data-theme] region, or any element marked data-ui-theme), so
+  setting --ui-accent or --ui-bg there recomputes them. Set any of them yourself to override.
+*/
+:where(:root, [data-theme], [data-ui-theme]) {
+  --ui-card: var(--ui-bg);
+  --ui-card-fg: var(--ui-fg);
+  --ui-popover: var(--ui-bg);
+  --ui-popover-fg: var(--ui-fg);
+  --ui-sidebar: var(--ui-bg);
+  --ui-sidebar-fg: var(--ui-fg);
+  --ui-sidebar-border: var(--ui-border);
+  --ui-ring: var(--ui-accent);
+  --ui-accent-hover: color-mix(in oklch, var(--ui-accent), black 10%);
+  --ui-accent-soft: color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg));
+  --ui-accent-soft-fg: var(--ui-fg);
+  --ui-secondary: var(--ui-accent-soft);
+  --ui-secondary-fg: var(--ui-fg);
+  --ui-muted-bg: var(--ui-accent-soft);
+  --ui-sidebar-accent: var(--ui-accent-soft);
+  --ui-sidebar-accent-fg: var(--ui-accent-soft-fg);
 }
 
 @layer components {
@@ -301,7 +324,6 @@
     border-radius: var(--ui-radius);
     background: var(--ui-popover);
     color: var(--ui-popover-fg);
-    color: var(--ui-fg);
     box-shadow: var(--ui-shadow);
     font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
@@ -354,7 +376,6 @@
     border-radius: var(--ui-radius);
     background: var(--ui-popover);
     color: var(--ui-popover-fg);
-    color: var(--ui-fg);
     box-shadow: var(--ui-shadow);
   }
   :where([data-part='menu-item']) {

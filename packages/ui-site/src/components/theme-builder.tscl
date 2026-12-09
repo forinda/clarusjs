@@ -14,6 +14,7 @@
   import { effect } from 'clarusjs/runtime'
   import { presets } from '~/theme/presets.ts'
   import {
+    DERIVED,
     MODELESS,
     NON_TEXT,
     PAIRS,
@@ -43,8 +44,6 @@
       tokens: [
         t('accent', 'Accent'),
         t('accent-fg', 'Accent text'),
-        t('secondary', 'Secondary'),
-        t('secondary-fg', 'Secondary text'),
       ],
     },
     {
@@ -52,17 +51,9 @@
       tokens: [
         t('bg', 'Background'),
         t('fg', 'Text'),
-        t('card', 'Card'),
-        t('card-fg', 'Card text'),
-        t('popover', 'Popover'),
-        t('popover-fg', 'Popover text'),
-        t('muted-bg', 'Muted surface'),
         t('muted', 'Muted text'),
-        t('accent-soft', 'Hover tint'),
-        t('accent-soft-fg', 'Hover tint text'),
         t('border', 'Border'),
         t('input', 'Input border'),
-        t('ring', 'Focus ring'),
       ],
     },
     {
@@ -79,16 +70,6 @@
     {
       title: 'Chart',
       tokens: [1, 2, 3, 4, 5].map((n) => t(`chart-${n}`, `Series ${n}`)),
-    },
-    {
-      title: 'Sidebar',
-      tokens: [
-        t('sidebar', 'Sidebar'),
-        t('sidebar-fg', 'Sidebar text'),
-        t('sidebar-accent', 'Sidebar accent'),
-        t('sidebar-accent-fg', 'Sidebar accent text'),
-        t('sidebar-border', 'Sidebar border'),
-      ],
     },
   ]
   const SIZE_OPTIONS = SIZES.map((z) => ({ value: z, label: parseFloat(z) * 16 + 'px' })) // rem values, labelled at the default 16px
@@ -133,7 +114,7 @@
       theme = { light, dark: edited.includes(key) ? theme.dark : { ...theme.dark, [key]: darkFrom(light)[key] } }
     }
   }
-  // A custom brand colour: the accent, and the ring, text and tint that go with it (else focus rings stay the preset's).
+  // A custom brand colour: the accent and the text that reads on it (its ring, hover and tint follow in CSS).
   function brand(value) {
     for (const [key, v] of Object.entries(brandTokens(value))) set(key, v)
   }
@@ -151,19 +132,10 @@
   function shuffle() {
     dirty = true
     const h = Math.random() * Math.PI * 2
-    const tint = (set, accent, fg, soft) => ({
-      ...set,
-      accent,
-      'accent-fg': fg,
-      ring: accent,
-      'accent-soft': soft,
-      secondary: soft,
-      'muted-bg': soft,
-      'sidebar-accent': soft,
-    })
+    const tint = (set, accent, fg) => ({ ...set, accent, 'accent-fg': fg })
     theme = {
-      light: tint(theme.light, fromOklch([0.5, 0.15, h]), '#ffffff', fromOklch([0.96, 0.03, h])),
-      dark: tint(theme.dark, fromOklch([0.78, 0.13, h]), theme.dark.bg, fromOklch([0.27, 0.05, h])),
+      light: tint(theme.light, fromOklch([0.5, 0.15, h]), '#ffffff'),
+      dark: tint(theme.dark, fromOklch([0.78, 0.13, h]), theme.dark.bg),
     }
   }
   // Reset: the default theme, and the saved one forgotten (every page, tab and frame back to theme.css).
@@ -224,8 +196,9 @@
       if (!(preview instanceof HTMLElement)) return
       const values = { ...theme.light, ...(mode === 'dark' ? theme.dark : {}) }
       for (const [key, value] of Object.entries(values)) preview.style.setProperty(`--ui-${key}`, String(value))
-      // The scale is computed where it's declared: declare it here too, so it follows this unit, not the page's.
-      for (const [k, v] of SCALE) preview.style.setProperty(`--ui-${k}`, v)
+      // The scales and derived tokens are computed where they're declared: declare them here too, so they follow this
+      // unit and accent, not the page's.
+      for (const [k, v] of [...SCALE, ...DERIVED]) preview.style.setProperty(`--ui-${k}`, v)
     })
     // Saved, and set on this page at once: the stylesheet every demo and block reads. Other tabs and the block
     // frames hear the save (a storage event) and set it too (APPLY_SCRIPT).

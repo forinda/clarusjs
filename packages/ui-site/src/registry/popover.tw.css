@@ -30,7 +30,7 @@
 
   /* Popover: a little gap from its trigger, wherever it's placed. */
   :where([data-part='popover']) {
-    @apply m-[calc(var(--ui-space)_*_1.5)] py-(--ui-space-3) px-[calc(var(--ui-space)_*_3.5)] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) text-(color:--ui-fg) shadow-(--ui-shadow) font-normal text-(length:--ui-font-size) leading-[1.5] font-(family-name:--ui-font);
+    @apply m-[calc(var(--ui-space)_*_1.5)] py-(--ui-space-3) px-[calc(var(--ui-space)_*_3.5)] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow) font-normal text-(length:--ui-font-size) leading-[1.5] font-(family-name:--ui-font);
   }
 
   @media (prefers-reduced-motion: reduce) {

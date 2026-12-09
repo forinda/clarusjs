@@ -47,27 +47,59 @@ export const SCALE: [name: string, value: string][] = [
   ['focus-offset', '2px'],
 ]
 
+/**
+ * The tokens derived from the inputs (D2), as [token, value]: surfaces alias the background, and the accent brings its
+ * ring, hover and soft tint. toCss declares them on :where(:root, [data-theme], [data-ui-theme]) (or on its scope), so
+ * a region that sets its own accent or theme recomputes them; any of them can still be overridden.
+ */
+export const DERIVED: [name: string, value: string][] = [
+  ['card', 'var(--ui-bg)'],
+  ['card-fg', 'var(--ui-fg)'],
+  ['popover', 'var(--ui-bg)'],
+  ['popover-fg', 'var(--ui-fg)'],
+  ['sidebar', 'var(--ui-bg)'],
+  ['sidebar-fg', 'var(--ui-fg)'],
+  ['sidebar-border', 'var(--ui-border)'],
+  ['ring', 'var(--ui-accent)'],
+  ['accent-hover', 'color-mix(in oklch, var(--ui-accent), black 10%)'],
+  ['accent-soft', 'color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg))'],
+  ['accent-soft-fg', 'var(--ui-fg)'],
+  ['secondary', 'var(--ui-accent-soft)'],
+  ['secondary-fg', 'var(--ui-fg)'],
+  ['muted-bg', 'var(--ui-accent-soft)'],
+  ['sidebar-accent', 'var(--ui-accent-soft)'],
+  ['sidebar-accent-fg', 'var(--ui-accent-soft-fg)'],
+]
+
 /** Text/background pairs the builder checks for contrast (WCAG AA, 4.5:1). */
 export const PAIRS: [fg: string, bg: string][] = [
-  ['fg', 'bg'], ['muted', 'bg'], ['accent-fg', 'accent'], ['secondary-fg', 'secondary'], ['card-fg', 'card'],
-  ['popover-fg', 'popover'], ['accent-soft-fg', 'accent-soft'], ['danger-fg', 'danger'], ['success-fg', 'success'],
-  ['warning-fg', 'warning'], ['sidebar-fg', 'sidebar'], ['sidebar-accent-fg', 'sidebar-accent'],
+  ['fg', 'bg'], ['muted', 'bg'], ['accent-fg', 'accent'], ['danger-fg', 'danger'], ['success-fg', 'success'],
+  ['warning-fg', 'warning'],
 ]
 
 /** Non-text pairs the builder checks at 3:1 (WCAG 1.4.11): control boundaries and the focus ring against the background. */
-export const NON_TEXT: [part: string, bg: string][] = [['input', 'bg'], ['ring', 'bg']]
+export const NON_TEXT: [part: string, bg: string][] = [['input', 'bg'], ['accent', 'bg']] // the ring is the accent
 
 const decl = (set: Record<string, string>, indent: string) => Object.entries(set).map(([k, v]) => `${indent}--ui-${k}: ${v};\n`).join('')
 const under = (prefix: string, scope: string) => scope.split(',').map((s) => `${prefix} ${s.trim()}`).join(', ')
 
-/** theme.css text: the light rule, the dark rule for the OS setting, and the dark rule for data-theme="dark". */
+/**
+ * theme.css text: the light rule, the dark rule for the OS setting, the dark rule for data-theme="dark", then (at the
+ * root) the dark and light rules for a [data-theme] region, and the derived tokens.
+ */
 export function toCss(theme: Theme, scope = ':root'): string {
   const root = scope === ':root'
   const osDark = root ? ":root:not([data-theme='light'])" : under(":root:not([data-theme='light'])", scope)
   const toggleDark = root ? ":root[data-theme='dark']" : under(":root[data-theme='dark']", scope)
   const scale = `\n  /* Scales: steps of --ui-space (4px) and --ui-radius, set in the same rule so changing a unit rescales them. */\n${SCALE.map(([k, v]) => `  --ui-${k}: ${v};\n`).join('')}`
+  const colours = Object.fromEntries(Object.entries(theme.light).filter(([k]) => !MODELESS.includes(k)))
+  // A region with data-theme="dark" or "light" inside a page in the other mode.
+  const regions = root
+    ? `:where([data-theme='dark']) {\n  color-scheme: dark;\n${decl(theme.dark, '  ')}}\n:where([data-theme='light']) {\n  color-scheme: light;\n${decl(colours, '  ')}}\n`
+    : ''
+  const derived = `:where(${root ? ':root, [data-theme], [data-ui-theme]' : scope}) {\n${DERIVED.map(([k, v]) => `  --ui-${k}: ${v};\n`).join('')}}\n`
   // color-scheme: native controls (select popups, date pickers, scrollbars) follow light and dark too.
-  return `${scope} {\n  color-scheme: light;\n${decl(theme.light, '  ')}${scale}}\n@media (prefers-color-scheme: dark) {\n  ${osDark} {\n    color-scheme: dark;\n${decl(theme.dark, '    ')}  }\n}\n${toggleDark} {\n  color-scheme: dark;\n${decl(theme.dark, '  ')}}\n`
+  return `${scope} {\n  color-scheme: light;\n${decl(theme.light, '  ')}${scale}}\n@media (prefers-color-scheme: dark) {\n  ${osDark} {\n    color-scheme: dark;\n${decl(theme.dark, '    ')}  }\n}\n${toggleDark} {\n  color-scheme: dark;\n${decl(theme.dark, '  ')}}\n${regions}${derived}`
 }
 
 /**
@@ -75,10 +107,10 @@ export function toCss(theme: Theme, scope = ':root'): string {
  * sidebar, links) and the accent --ui- tokens (the site's own components). Saved with toCss(theme, SCOPE).
  */
 export function siteCss(theme: Theme): string {
-  // The docs theme's two, and this library's accent tokens for the site's own components (the Theme sheet's controls).
-  const keys = ['accent', 'accent-fg', 'accent-soft', 'accent-soft-fg', 'ring'] as const
+  // The docs theme's two (its soft tint is the --ui- one, derived on the same element), and this library's accent
+  // tokens for the site's own components (the Theme sheet's controls).
   const decls = (t: Theme['light'], pad: string) =>
-    `${pad}--accent: ${t.accent};\n${pad}--accent-soft: ${t['accent-soft']};\n` + keys.map((k) => `${pad}--ui-${k}: ${t[k]};\n`).join('')
+    `${pad}--accent: ${t.accent};\n${pad}--accent-soft: var(--ui-accent-soft);\n${pad}--ui-accent: ${t.accent};\n${pad}--ui-accent-fg: ${t['accent-fg']};\n`
   // html:root, one step more specific than the docs theme's :root rules: the saved theme's <style> is set early in
   // <head>, before the stylesheets, and must still win.
   return `html:root {\n${decls(theme.light, '  ')}}\n@media (prefers-color-scheme: dark) {\n  html:root:not([data-theme='light']) {\n${decls(theme.dark, '    ')}  }\n}\nhtml:root[data-theme='dark'] {\n${decls(theme.dark, '  ')}}\n`
@@ -181,6 +213,7 @@ export function decode(text: string): { base: PresetName; theme: Theme } | null 
   const theme: Theme = { light: { ...preset.light }, dark: { ...preset.dark } }
   for (const entry of entries) {
     const [m, name, raw] = entry.split('!')
+    if (DERIVED.some(([k]) => k === name)) continue // a link made before these were derived: they follow the accent now
     if ((m !== 'l' && m !== 'd') || !name || raw === undefined || !(TOKEN_NAMES as readonly string[]).includes(name)) return null
     let value: string
     try { value = decodeURIComponent(raw) } catch { return null }
@@ -192,13 +225,9 @@ export function decode(text: string): { base: PresetName; theme: Theme } | null 
 }
 
 /**
- * What a custom brand colour brings with it, so a theme built from one colour stays whole: the focus ring, text that
- * reads on it (white or near-black, whichever passes 4.5:1), and a soft tint in its hue for hovers and selections, with
- * text that reads on that.
+ * What a custom brand colour brings with it: text that reads on it (white or near-black, whichever passes 4.5:1). Its
+ * focus ring, hover and soft tint follow it in CSS (DERIVED).
  */
-export function brandTokens(accent: string): Record<'accent' | 'ring' | 'accent-fg' | 'accent-soft' | 'accent-soft-fg', string> {
-  const [, , h] = toOklch(accent)
-  const on = (bg: string) => (contrast('#ffffff', bg) >= 4.5 ? '#ffffff' : '#111827')
-  const soft = fromOklch([0.95, 0.035, h])
-  return { accent, ring: accent, 'accent-fg': on(accent), 'accent-soft': soft, 'accent-soft-fg': fromOklch([0.35, 0.09, h]) }
+export function brandTokens(accent: string): Record<'accent' | 'accent-fg', string> {
+  return { accent, 'accent-fg': contrast('#ffffff', accent) >= 4.5 ? '#ffffff' : '#111827' }
 }

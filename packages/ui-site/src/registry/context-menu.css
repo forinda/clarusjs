@@ -28,7 +28,6 @@
     border-radius: var(--ui-radius);
     background: var(--ui-popover);
     color: var(--ui-popover-fg);
-    color: var(--ui-fg);
     box-shadow: var(--ui-shadow);
   }
   :where([data-part='menu-item']) {
