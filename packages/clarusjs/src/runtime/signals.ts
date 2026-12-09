@@ -120,6 +120,10 @@ export function untrack<T>(fn: () => T): T {
 // never inside its own run: a write to what it read queues it again, to run after.
 let queue: Node[] | null = null
 
+// An error after the first (which is thrown): logged, not lost. ponytail: console.error, not reportError (which
+// window.onerror sees, and the server lacks): that costs 10 B more than the runtime's budget has room for.
+const report = (x: unknown) => console.error(x)
+
 // Mark n (and, the first time, what reads it) as needing a look; an effect joins the queue.
 const mark = (n: Node, f: number) => {
   if (n.f < f) {
@@ -175,20 +179,18 @@ export function batch(fn: () => void): void {
   queue = []
   const owner = currentScope
   let error: [unknown] | undefined
-  try {
-    fn()
-  } finally {
-    const waiting = queue
-    queue = null
-    // Each effect runs in a batch of its own: what it writes runs right after it, before the rest (an @if's branch
-    // updates before the effects inside it, which it may remove), and never inside it. Every effect runs even if one
-    // throws (a store's other islands keep updating); the first error is rethrown after. up() skips one stopped or
-    // already brought up to date in the meantime. A run again belongs to no scope (#885 B2): what it creates (an @if's
-    // branch, a @for's rows) is its own block's to dispose, not that of an island whose wiring wrote what it read.
-    currentScope = null
-    for (const e of waiting) try { batch(() => up(e)) } catch (x) { error ??= [x] }
-    currentScope = owner
-  }
+  try { fn() } catch (x) { error = [x] }
+  const waiting = queue
+  queue = null
+  // Each effect runs in a batch of its own: what it writes runs right after it, before the rest (an @if's branch
+  // updates before the effects inside it, which it may remove), and never inside it. Every effect runs even if one
+  // throws (a store's other islands keep updating); the first error (fn's, if it threw) is rethrown after, the rest
+  // reported. up() skips one stopped or already brought up to date in the meantime. A run again belongs to no scope
+  // (#885 B2): what it creates (an @if's branch, a @for's rows) is its own block's to dispose, not that of an island
+  // whose wiring wrote what it read.
+  currentScope = null
+  for (const e of waiting) try { batch(() => up(e)) } catch (x) { error ? report(x) : (error = [x]) }
+  currentScope = owner
   if (error) throw error[0]
 }
 

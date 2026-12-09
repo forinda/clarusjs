@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { derived, effect, onDispose, scope, state, untrack } from '../../src/runtime/signals.ts'
+import { expect, test, vi } from 'vitest'
+import { batch, derived, effect, onDispose, scope, state, untrack } from '../../src/runtime/signals.ts'
 
 test('effect re-runs once per set', () => {
   const s = state(1)
@@ -250,4 +250,27 @@ test('#885 C26: a derived that throws when made throws where it is read, not whe
   expect(() => d.get()).toThrow()
   text.set('1')
   expect(d.get()).toBe(1)
+})
+
+// The first error is the one thrown; one after it is reported (reportError in a browser, console.error elsewhere).
+const reported = (run: () => void) => {
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let thrown: unknown
+  try { run() } catch (x) { thrown = x }
+  const calls = spy.mock.calls.map((c) => (c[0] as Error).message)
+  spy.mockRestore()
+  return { thrown: (thrown as Error | undefined)?.message, reported: calls }
+}
+
+test('batch: when fn and an effect it runs both throw, fn\'s error is thrown and the effect\'s reported', () => {
+  const s = state(0)
+  effect(() => { if (s.get()) throw new Error('effect') })
+  expect(reported(() => batch(() => { s.set(1); throw new Error('fn') }))).toEqual({ thrown: 'fn', reported: ['effect'] })
+})
+
+test('batch: when two effects throw, the first is thrown and the second reported', () => {
+  const s = state(0)
+  effect(() => { if (s.get()) throw new Error('one') })
+  effect(() => { if (s.get()) throw new Error('two') })
+  expect(reported(() => s.set(1))).toEqual({ thrown: 'one', reported: ['two'] })
 })
