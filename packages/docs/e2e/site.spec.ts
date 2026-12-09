@@ -2038,6 +2038,11 @@ test('#95: the demo endpoints answer reads and same-site writes, and refuse a cr
   expect((await request.put('/api/demo-records', { headers: { origin: base } })).status()).toBe(405)
 })
 
+test('#896: handle() changes the answer through resolve(): server answers say they vary by cookie', async ({ request }) => {
+  const stats = await request.get('/api/demo-stats?keys=visits')
+  expect(stats.headers()['vary']).toContain('Cookie')
+})
+
 test('#96: the auth guide signs in through an endpoint; the HttpOnly cookie keeps you signed in; sign out', async ({ page, context }) => {
   await page.goto('/guide/auth')
   const demo = page.locator('.sign-in-demo')
