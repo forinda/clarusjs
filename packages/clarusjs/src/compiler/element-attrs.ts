@@ -59,6 +59,7 @@ const PROPERTIES: Record<string, string[]> = { input: ['indeterminate'], option:
  * The property `[name]` on `<tag>` sets in the browser, if any (#831): a known DOM one (`only`: it has no attribute),
  * or on a custom element (a tag with a -) its own, for an object or a function (`custom`). Not a URL attribute (its
  * value goes through the URL check), data-*, aria-*, class, style, value or checked (their own handling).
+ * @internal
  */
 export function propertyOf(tag: string, name: string): { name: string; only?: true; custom?: true } | undefined {
   const lower = tag.toLowerCase()
@@ -67,3 +68,32 @@ export function propertyOf(tag: string, name: string): { name: string; only?: tr
   if (tag.includes('-') && !isUrlAttr(name) && !/^(data-|aria-|(value|checked|class|style)$)/i.test(name)) return { name, custom: true }
   return undefined
 }
+
+const words = (s: string) => s.split(' ')
+
+/** @internal Every HTML attribute name (#831). ponytail: one list for all elements; one per element if needed. */
+export const HTML_ATTRS = new Set([...Object.keys(GLOBAL), ...Object.values(ELEMENT_ATTRS).flatMap(Object.keys), ...words('abbr allow allowfullscreen alpha anchor as async ' +
+  'autocorrect autoplay blocking charset cite class color colorspace colspan content controls coords data datetime default defer dir exportparts headers hidden high http-equiv id ' +
+  'imagesizes imagesrcset integrity interestfor is itemid itemprop itemref itemscope itemtype kind lang loop low media muted nomodule nonce optimum part playsinline poster preload ' +
+  'property reversed role rowspan sandbox scope shadowrootclonable shadowrootdelegatesfocus shadowrootmode shadowrootserializable shape slot span srcdoc srclang start style tabindex ' +
+  'writingsuggestions xmlns')])
+
+const TF = `${B} | ${union('true', 'false')}`, TFU = `${TF} | "undefined"`, TRI = `${TFU} | "mixed"`
+/** @internal ARIA 1.3's attributes (no `aria-`) and their values' types (#831). */
+export const ARIA: Record<string, string> = {
+  ...Object.fromEntries(words('atomic busy disabled modal multiline multiselectable readonly required').map((k) => [k, TF])),
+  ...Object.fromEntries(words('expanded hidden selected grabbed').map((k) => [k, TFU])),
+  ...Object.fromEntries(words('colcount colindex colspan level posinset rowcount rowindex rowspan setsize valuemax valuemin valuenow').map((k) => [k, 'number | `${number}`'])),
+  ...Object.fromEntries(words('activedescendant braillelabel brailleroledescription colindextext controls describedby description details dropeffect errormessage flowto ' +
+    'keyshortcuts label labelledby owns placeholder relevant roledescription rowindextext valuetext').map((k) => [k, N])),
+  checked: TRI, pressed: TRI, current: `${TF} | ${union('page', 'step', 'location', 'date', 'time')}`, haspopup: `${TF} | ${union('menu', 'listbox', 'tree', 'grid', 'dialog')}`,
+  invalid: `${TF} | ${union('grammar', 'spelling')}`, live: union('off', 'polite', 'assertive'), autocomplete: union('inline', 'list', 'both', 'none'),
+  orientation: union('horizontal', 'vertical', 'undefined'), sort: union('ascending', 'descending', 'none', 'other'),
+}
+
+/** @internal ARIA's roles, not the abstract ones (`doc-*`, `graphics-*` go by prefix). */
+export const ROLES = words('alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox comment complementary contentinfo ' +
+  'definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading img image insertion link list listbox listitem log main mark marquee ' +
+  'math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader ' +
+  'scrollbar search searchbox separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip ' +
+  'tree treegrid treeitem')

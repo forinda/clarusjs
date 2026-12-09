@@ -54,7 +54,7 @@
     :where(h1) {
       max-width: 18ch;
       margin: 0;
-      font: 700 clamp(calc(var(--ui-font-size) * 2.25), 6vw, calc(var(--ui-font-size) * 4)) / 1.05 var(--ui-font-heading);
+      font: var(--ui-weight-bold) clamp(calc(var(--ui-font-size) * 2.25), 6vw, calc(var(--ui-font-size) * 4)) / 1.05 var(--ui-font-heading);
       letter-spacing: -0.03em;
       text-wrap: balance;
     }
@@ -91,7 +91,7 @@
       display: flex;
       align-items: center;
       gap: var(--ui-space-2);
-      font: 700 calc(var(--ui-font-size) * 1.2) var(--ui-font-heading);
+      font: var(--ui-weight-bold) calc(var(--ui-font-size) * 1.2) var(--ui-font-heading);
       color: var(--ui-muted);
     }
     :where(.logos svg) {

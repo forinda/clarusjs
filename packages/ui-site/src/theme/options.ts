@@ -14,7 +14,8 @@ export const MONOS: Option[] = [
   { label: 'System mono', value: 'ui-monospace, monospace' },
   { label: 'JetBrains Mono', value: "'JetBrains Mono', ui-monospace, monospace", google: 'JetBrains Mono' },
 ]
-export const SIZES = ['13px', '14px', '15px', '16px', '18px']
+/** The base text size, in rem so it follows the reader's browser setting (13 to 18px at the default 16px). */
+export const SIZES = ['0.8125rem', '0.875rem', '0.9375rem', '1rem', '1.125rem']
 /** The spacing unit (--ui-space): every padding, margin and gap is a step of it. */
 export const DENSITIES: Option[] = [
   { label: 'Compact', value: '3px' },

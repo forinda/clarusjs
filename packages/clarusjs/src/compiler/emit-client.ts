@@ -32,7 +32,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     hasHoles && 'text as __cl_text',
     ir.events.length > 0 && 'on as __cl_on',
     ir.events.some((e) => /\$values\b/.test(e.handler)) && 'values as __cl_values',
-    all.some((n) => n.kind === 'attr' && n.reactive && n.name !== '...' && !n.prop) && 'attr as __cl_attr',
+    all.some((n) => n.kind === 'attr' && n.reactive && n.name !== '...' && !n.prop && !n.own) && 'attr as __cl_attr',
+    all.some((n) => n.kind === 'attr' && n.reactive && !!n.own) && 'styleProps as __cl_styleProps',
     all.some((n) => n.kind === 'attr' && n.reactive && !!n.prop) && 'prop as __cl_prop',
     all.some((n) => n.kind === 'attr' && n.reactive && n.name === '...') && 'spread as __cl_spread',
     all.some((n) => ((n.kind === 'if' && !n.transition) || n.kind === 'await') && n.block >= 0) && 'block as __cl_block',
@@ -61,7 +62,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_classValue(')) && 'classValue as __cl_classValue',
     all.some((n) => n.kind === 'attr' && n.name !== '...' && !!n.base) && 'baseUrl as __cl_baseUrl',
     all.some((n) => n.kind === 'attr' && n.name === '...' && !!n.base) && 'baseAttrs as __cl_baseAttrs',
-    all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_styleValue(')) && 'styleValue as __cl_styleValue',
+    all.some((n) => n.kind === 'attr' && (rendersHtml || !n.own) && JSON.stringify(n.value).includes('__cl_styleValue(')) && 'styleValue as __cl_styleValue',
   ].filter(Boolean)
 
   let out = used.length ? `import { ${used.join(', ')} } from 'clarusjs/runtime'\n` : ''
@@ -148,6 +149,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
   for (const a of nodes) {
     if (a.kind === 'attr' && a.reactive && a.name === '...') lines.push(`__cl_spread(${ctx}, ${a.index}, () => ${a.base ? `__cl_baseAttrs(${JSON.stringify(a.base)}, ${attrValueExpr(a.value, rw.expr)})` : attrValueExpr(a.value, rw.expr)}, ${JSON.stringify(a.skip ?? [])}, ${JSON.stringify(a.tag)})`)
     else if (a.kind === 'attr' && a.reactive && a.prop) lines.push(`__cl_prop(${ctx}, ${a.index}, ${JSON.stringify(a.prop.name)}, () => ${attrValue(a, rw.expr)}${a.prop.custom ? ', 1' : ''})`)
+    else if (a.kind === 'attr' && a.reactive && a.own) lines.push(`__cl_styleProps(${ctx}, ${a.index}, { ${a.own.map(([k, e]) => `${JSON.stringify(k)}: () => ${wrapExpr(rw.expr(e))}`).join(', ')} })`)
     else if (a.kind === 'attr' && a.reactive) lines.push(`__cl_attr(${ctx}, ${a.index}, ${JSON.stringify(a.name)}, () => ${attrValue(a, rw.expr)}${tagArg(a)})`)
     if (a.kind === 'connect') lines.push(`__cl_connect(${ctx}, ${a.index}, () => ${wrapExpr(rw.expr(a.expr))})`)
     if (a.kind === 'use') lines.push(`__cl_useOn(${ctx}, ${a.index}, () => ${wrapExpr(rw.expr(a.expr))})`)

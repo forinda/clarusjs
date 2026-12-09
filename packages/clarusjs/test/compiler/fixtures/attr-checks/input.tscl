@@ -1,0 +1,10 @@
+{{-- Attribute checks (#831): ARIA values and roles, [style.x] names, {{ }} parts as text; lint's attribute-name. --}}
+<script>
+  let open = state(Math.random() > 1)
+  let user = state({ name: 'a' })
+</script>
+
+<div role="buton" [aria-expanded]="open" [aria-live]="open" aria-lable="Menu">
+  <p [style.colr]="'red'" [style.--hue]="1" title="by {{ user }}" class="note {{ open && 'open' }}" tabindx="0">x</p>
+  <span className="a" (click)="open = !open">y</span>
+</div>

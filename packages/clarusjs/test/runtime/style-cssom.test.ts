@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // #898: under a strict style-src, a style="" attribute (the server's, or setAttribute's) isn't applied; CSSOM writes
-// (el.style.cssText) are. Style bindings are written through CSSOM, once at attach too.
+// (el.style.cssText, setProperty) are. Style bindings are written through CSSOM, once at attach too.
 import { expect, test, vi } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { importCode } from '../helpers.ts'
@@ -16,12 +16,14 @@ test('a style binding is written with style.cssText, including at attach', async
   document.body.innerHTML = s.render({})
   const p = document.querySelector('p') as HTMLElement
   const css = vi.spyOn(CSSStyleDeclaration.prototype, 'cssText', 'set')
+  const set = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty')
   c.attach(document.querySelector('cl-island')!, {})
   expect(css).toHaveBeenCalledWith('color: red;') // the server's value, applied by script: a blocked attribute isn't
   p.click()
   expect(p.style.color).toBe('blue')
-  expect(css).toHaveBeenLastCalledWith('color: blue;')
+  expect(set).toHaveBeenLastCalledWith('color', 'blue', '') // its own property, through CSSOM (#831)
   css.mockRestore()
+  set.mockRestore()
 })
 
 test('review: a form with a field named style: the binding styles the form, not the field', async () => {

@@ -6,6 +6,7 @@
   <uiBadge variant="outline">Outline</uiBadge>
   <uiBadge variant="success">Success</uiBadge>
   <uiBadge variant="warning">Warning</uiBadge>
+  <uiBadge variant="info">Info</uiBadge>
   <uiBadge variant="destructive">Destructive</uiBadge>
 </div>
 

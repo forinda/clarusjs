@@ -37,6 +37,8 @@ For a longer example to edit (toggles, objects, style properties and a spread fr
 - `true` adds a boolean attribute; `false`, `null` and `undefined` remove it. Except where `false` is a value: on the enumerated `spellcheck`, `draggable` and `contenteditable`, and the ARIA states `aria-expanded`, `aria-pressed`, `aria-checked` and `aria-selected`, `true` and `false` become `"true"` and `"false"` (`translate`: `"yes"` and `"no"`). A missing `aria-expanded` would mean nothing expands; `"false"` means it's closed. On every other `aria-*` attribute `true` becomes `"true"` (ARIA reads an empty value as not set, so `aria-hidden=""` wouldn't hide) and `false` removes it, so `[aria-current]="active ? 'page' : false"` leaves it off.
 - On HTML's boolean attributes (`disabled`, `hidden`, `open`, `checked`, `required` and the rest), any falsy value removes it, as in Vue: `[disabled]="selected.length"` is off when nothing is selected, not `disabled="0"`. `''` keeps it on (as `disabled=""` does), and a string stays a value (`[hidden]="'until-found'"`). The same goes for a spread (`[...]`) and for attributes passed to a component.
 - Inside an interactive component, attributes that read state update when it changes.
+- `clarusjs check` types ARIA values, bound or written: `aria-live` takes `off`, `polite` or `assertive`, `aria-level` a number, and `role="buton"` or `[aria-expanded]="'maybe'"` is an error. A bare `aria-modal` is too: an empty value is ARIA's default, so write `aria-modal="true"`. A value typed wider, a `string` or a `number`, is accepted. [Lint](/guide/lint#rules) reports names HTML or ARIA doesn't have (`tabindx`, `className`, `aria-lable`).
+- `{{ }}` inside a value takes text: a string, a number, `null` or `undefined` (left empty). `check` reports an object (`[object Object]`) or a boolean, which would read `true` or `false`, except in `class` and `aria-*`.
 
 ## Properties
 
@@ -74,10 +76,11 @@ Set one property with `[style.prop]`, or bind `[style]` to an object:
 <p [style]="{ fontSize: big ? '2em' : null, color: tone }">…</p>
 ```
 
-- Property names in kebab-case (`[style.font-size]`) or camelCase (`[style.fontSize]`); custom properties (`[style.--accent]`) as written.
+- Property names in kebab-case (`[style.font-size]`) or camelCase (`[style.fontSize]`); custom properties (`[style.--accent]`) as written. `clarusjs check` reports a name that isn't a CSS property (`[style.colr]`).
 - `null`, `undefined` and `false` leave a property out.
 - Values are written as they are: no units are added, so `width: 50` is not `50px` (write `'50px'` or `n + 'px'`).
 - Written `style="…"`, `[style]` and the properties merge, in that order.
+- In an island, `[style.prop]` sets or removes only its own property, so properties set by other code (a `[use]` behaviour, say) stay. A bound `[style]` replaces the whole attribute.
 - In server-rendered HTML, a property's value stays one value: one containing `;`, `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the [URL check](#safety) refuses is left out, so data can't add other declarations. A bound declaration string (`[style]="'--split: ' + n + '%'"`) keeps its `;` but not the rest. A `data:` URL holds a `;`: put it in a declaration string, not in one property. An island's updates in the browser write values as they are.
 
 ## Spread

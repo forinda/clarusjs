@@ -19,7 +19,7 @@
       width: 100%;
       height: 8px;
       border: 0;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
       overflow: hidden;
       background: var(--ui-muted-bg);
       accent-color: var(--ui-accent);
@@ -30,11 +30,11 @@
     }
     :where(:scope)::-webkit-progress-value {
       background: var(--ui-accent);
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
     }
     :where(:scope)::-moz-progress-bar {
       background: var(--ui-accent);
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
     }
     /* Indeterminate (no value): a segment sliding along the track, drawn on the bar itself (the browser draws no
        value), the track's own part made see-through. Under reduced motion, still stripes. */

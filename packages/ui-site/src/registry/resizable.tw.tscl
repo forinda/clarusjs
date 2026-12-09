@@ -56,7 +56,7 @@
     [&>[data-part=resizable-handle]]:before:content-[''] [&>[data-part=resizable-handle]]:before:absolute [&>[data-part=resizable-handle]]:before:inset-y-0 [&>[data-part=resizable-handle]]:before:-inset-x-[calc(var(--ui-space)*1.5)]
     [&[data-orientation=vertical]>[data-part=resizable-handle]]:w-auto [&[data-orientation=vertical]>[data-part=resizable-handle]]:h-px [&[data-orientation=vertical]>[data-part=resizable-handle]]:cursor-row-resize [&[data-orientation=vertical]>[data-part=resizable-handle]]:before:inset-x-0 [&[data-orientation=vertical]>[data-part=resizable-handle]]:before:-inset-y-[calc(var(--ui-space)*1.5)]
     [&>[data-part=resizable-handle]:hover]:bg-primary [&[data-dragging=true]>[data-part=resizable-handle]]:bg-primary
-    [&>[data-part=resizable-handle]:focus-visible]:outline-2 [&>[data-part=resizable-handle]:focus-visible]:outline-ring [&>[data-part=resizable-handle]:focus-visible]:outline-offset-1
+    [&>[data-part=resizable-handle]:focus-visible]:outline-(length:--ui-focus-width) [&>[data-part=resizable-handle]:focus-visible]:outline-ring [&>[data-part=resizable-handle]:focus-visible]:outline-offset-1
   "
   [data-orientation]="props.orientation"
   [data-dragging]="dragging ? 'true' : false"

@@ -81,7 +81,7 @@
       font: var(--ui-font-size) var(--ui-font);
     }
     :where([data-part='otp-label']) {
-      font-weight: 500;
+      font-weight: var(--ui-weight-medium);
     }
     :where([data-part='otp-field']) {
       position: relative;
@@ -98,8 +98,8 @@
       border: 1px solid var(--ui-input);
       border-radius: var(--ui-radius);
       background: var(--ui-bg);
-      font-size: calc(var(--ui-font-size) + 6px);
-      font-weight: 600;
+      font-size: var(--ui-text-xl);
+      font-weight: var(--ui-weight-semibold);
       font-variant-numeric: tabular-nums;
     }
     :where([data-part='otp-cell'][data-active='true']) {

@@ -37,7 +37,8 @@ function safeUrl(url: string, image: boolean): boolean {
 // false is a value here, not a missing attribute: enumerated attributes (removing one means its default), and the
 // ARIA states whose absence means "doesn't apply" (no aria-expanded: nothing expands). Other aria-* (aria-current:
 // `active ? 'page' : false`) keep false = removed.
-const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck', 'translate', 'aria-expanded', 'aria-pressed', 'aria-checked', 'aria-selected'])
+/** @internal */
+export const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck', 'translate', 'aria-expanded', 'aria-pressed', 'aria-checked', 'aria-selected'])
 
 /**
  * A class from a string (as written), an object (its truthy keys) or an array (flattened, falsy entries dropped), like
@@ -92,7 +93,8 @@ const checked = (v: unknown): unknown =>
     ? Object.fromEntries(Object.entries(v).filter(([, x]) => x == null || cssOk(String(x), true))) : v
 
 // HTML's boolean attributes (Vue's list, plus playsinline), for attrValue() (#831).
-const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled disablepictureinpicture disableremoteplayback formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
+/** @internal */
+export const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay checked controls default defer disabled disablepictureinpicture disableremoteplayback formnovalidate hidden inert ismap itemscope loop multiple muted nomodule novalidate open playsinline readonly required reversed selected'.split(' '))
 
 /**
  * What an attribute should become: `null` removes it, `true` makes it a bare boolean attribute (`"true"` on `aria-*`), a string is its value.

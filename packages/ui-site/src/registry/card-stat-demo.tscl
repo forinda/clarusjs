@@ -40,6 +40,6 @@
   :where(.demo) .stat-value {
     margin: var(--ui-space-1) 0 0;
     font-size: calc(var(--ui-font-size) * 1.8);
-    font-weight: 700;
+    font-weight: var(--ui-weight-bold);
   }
 </style>
