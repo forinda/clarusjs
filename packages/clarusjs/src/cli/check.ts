@@ -90,7 +90,13 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
   const virtualRoot = resolve(root, VIRTUAL)
-  rmSync(virtualRoot, { recursive: true, force: true })
+  // Kept between runs with TypeScript's build info (#887: a cold tsc was ~1 s of a docs check): a file is written only
+  // when its text changed, and the files of components gone since the last run are removed before tsc runs.
+  const put = (path: string, code: string) => {
+    if (existsSync(path) && readFileSync(path, 'utf8') === code) return
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, code)
+  }
   const diagnostics: Diagnostic[] = []
   const compilerOnly: Diagnostic[] = []
   // `source`: the .tscl text checked; `original`: the file's own text, when a page source converted it.
@@ -168,8 +174,7 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
       const loader = loaderOf(path)
       const { code, mappings, loaderSpan } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names })
       const vpath = resolve(virtualRoot, `${file}.ts`)
-      mkdirSync(dirname(vpath), { recursive: true })
-      writeFileSync(vpath, code)
+      put(vpath, code)
       generated.set(vpath, { file, source, code, mappings, loaderSpan, ...(src ? { original } : {}) })
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
@@ -211,8 +216,7 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
       spec.endsWith('.tscl') ? all : `${head}${q}${posix(resolve(dirname(path), spec))}${q}`)
     try {
       const { code, mappings } = generateTs(source, posix(relative(root, path)))
-      mkdirSync(dirname(vpath), { recursive: true })
-      writeFileSync(vpath, code)
+      put(vpath, code)
       generated.set(vpath, { file: posix(relative(root, path)), source, code, mappings, fromPackage: true })
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err // a package's own template errors are its own
@@ -283,9 +287,20 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   mkdirSync(dirname(configPath), { recursive: true })
   writeFileSync(configPath, JSON.stringify(config, null, 2))
 
+  // Generated files of components deleted (or no longer generating) since the last run.
+  const stale = (dir: string): void => {
+    for (const e of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+      const path = resolve(dir, e.name)
+      if (e.isDirectory()) stale(path)
+      else if (!generated.has(path)) rmSync(path)
+    }
+  }
+  stale(virtualRoot)
+
   const tsDir = typescriptDir(root, options.typescript)
   const tsc = tscOf(tsDir)
-  const run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false'], { cwd: root, encoding: 'utf8' })
+  const buildInfo = resolve(root, '.clarusjs/check.tsbuildinfo')
+  const run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', buildInfo], { cwd: root, encoding: 'utf8' })
 
   for (const line of `${run.stdout}\n${run.stderr}`.split('\n')) {
     const m = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line.trim())

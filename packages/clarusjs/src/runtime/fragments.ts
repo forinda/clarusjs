@@ -4,11 +4,6 @@
 import './loader.ts'
 import { takeOver } from './navigate.ts'
 
-/** '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query. */
-export function fragmentUrl(url: URL): string {
-  return `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
-}
-
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
@@ -20,7 +15,8 @@ export async function swap(
   // then this one must not touch the document.
   isCurrent: () => Promise<boolean> | boolean = () => true,
 ): Promise<void> {
-  const src = fragmentUrl(url)
+  // '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query.
+  const src = `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
   const res = await get(src)
   // Redirected: the page moved, and the address bar would keep the old URL. Failing loads the page normally.
   if (!res.ok || res.redirected) throw new Error(`${res.status}: ${src}`)
@@ -50,9 +46,12 @@ export async function swap(
   }
   await Promise.all(loading)
   if (!(await isCurrent())) return
-  // Persisted elements move into the new page as they are, with their state and attached islands.
-  for (const old of document.querySelectorAll('[data-cl-persist]')) {
-    next.querySelector(`[data-cl-persist="${CSS.escape(old.getAttribute('data-cl-persist')!)}"]`)?.replaceWith(old)
+  // Persisted elements move into the new page as they are, with their state and attached islands: each of the new
+  // page's spots takes the first live element with its key, if any. By spot, so a key used twice never swaps out
+  // the element just moved in (#903).
+  for (const spot of next.querySelectorAll('[data-cl-persist]')) {
+    const live = document.querySelector(`[data-cl-persist="${CSS.escape(spot.getAttribute('data-cl-persist')!)}"]`)
+    if (live) spot.replaceWith(live)
   }
   document.title = doc.title
   old.replaceWith(next)

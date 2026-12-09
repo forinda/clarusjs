@@ -189,7 +189,7 @@ beforeNavigate((to, nav) => {
 afterNavigate(fn: (to: URL) => void): void
 ```
 
-Runs after a navigation within the page has finished: the new page is in, and its islands are attached.
+Runs after a navigation within the page has finished: the new page is in, and its islands are attached. It runs for a `#hash` link on the same page too (the URL changed, the page didn't): compare `to.pathname` with the last one to count page views only.
 
 ```ts
 afterNavigate((to) => analytics.page(to.pathname))
@@ -201,7 +201,7 @@ afterNavigate((to) => analytics.page(to.pathname))
 onNavigateError(fn: (to: URL, error: unknown) => void): void
 ```
 
-Runs when a navigation fails: a fragment or a client page couldn't be loaded. The page then loads normally.
+Runs when a navigation fails: a fragment or a client page couldn't be loaded. The page then loads normally, except offline: the visitor stays on the page, and the link works again once they are back online.
 
 ```ts
 onNavigateError((to, error) => report(error, { url: to.href }))

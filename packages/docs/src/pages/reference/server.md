@@ -2,7 +2,7 @@
 title: "Server"
 group: "APIs"
 order: 3
-description: "Server code: load()'s context (cookies, locals), handle() in src/server.ts, redirect(), render() a view to HTML, readManifest(), and the built handler."
+description: "Server code: load()'s context (cookies, locals), handle() and handleError() in src/server.ts, redirect(), render() a view to HTML, readManifest(), and the built handler."
 ---
 
 # Server
@@ -55,6 +55,7 @@ The request's cookies, read from its `Cookie` header. What `set()` and `delete()
 - **Secure by default:** `path: '/'`, `httpOnly: true` (scripts can't read it), `sameSite: 'lax'`, and `secure: true`, so the cookie is only sent over HTTPS. The exception is the Vite dev server, so development over plain http works; browsers also accept secure cookies from `http://localhost`, so `vite preview` works. It's never guessed from the request's address: behind a proxy, production can see `http://localhost` too. Pass an option to change one.
 - **Only on the server:** a static page's `load()` runs once at build, for everyone, so it has no visitor's cookies or headers to read. Using `cookies` or `request.headers` there fails the build: `"/account reads cookies, but static routes are built once for everyone: make it 'server'"`. The same goes for a client route's data. `handle()` still runs for static pages, with no cookies. `clarusjs explain` shows which server routes read cookies.
 - **Names** must be cookie tokens: no spaces or separators. Values are URL-encoded on the way out and decoded on the way in.
+- **Prefixed names** are checked as browsers check them: a `__Secure-` or `__Host-` cookie is always `secure` (in the dev server too), and a `__Host-` one keeps `path: '/'` and no `domain`. Setting one otherwise is an error, rather than a cookie the browser silently drops.
 
 ## locals
 
@@ -74,7 +75,7 @@ declare module 'clarusjs/server' {
 ## handle()
 
 ```ts
-type Handle = (context: { request: Request; cookies: Cookies; locals: Locals }) => void | Response | Promise<void | Response>
+type Handle = (context: { request: Request; cookies: Cookies; locals: Locals; resolve(): Promise<Response> }) => void | Response | Promise<void | Response>
 ```
 
 An optional `handle` export in `src/server.ts` runs once per request, before any page loads. It turns the request (usually a session cookie) into `locals`, so pages never parse cookies themselves. Returning a `Response`, such as `redirect('/login')`, answers the request instead of the page.
@@ -90,6 +91,49 @@ export const handle: Handle = async ({ cookies, locals }) => {
 ```
 
 If `handle()` throws, the request gets a 500, and the error goes to the server's log.
+
+### Changing the answer
+
+`resolve()` {since=0.26.0} gives the answer the request gets without `handle()`: the page, the endpoint's `Response`, a redirect or the error page. Return it with headers added (a per-request `Content-Security-Policy`, `Cache-Control`), or return another `Response` instead.
+
+```ts
+// src/server.ts
+export const handle: Handle = async ({ cookies, locals, resolve }) => {
+  locals.user = await sessions.find(cookies.get('session'))
+  const response = await resolve()
+  response.headers.set('x-frame-options', 'DENY')
+  return response
+}
+```
+
+- **It answers once:** calling `resolve()` again gives the same `Response`. If `handle()` calls it and returns nothing, that `Response` is the answer.
+- **Set `locals` before calling it:** pages and endpoints run inside `resolve()`. Cookies set after it still reach the answer.
+- **A `Response` from `fetch()` or `Response.redirect()` has read-only headers,** also when an endpoint or `load()` returns one: copy it (`new Response(r.body, r)`) to change them. Pages, `redirect()` and error pages can be changed as they are.
+- **Caching:** the `Response` `resolve()` gave, returned itself (headers changed on it or not), is cached as it would be without `handle()`, so a public page stays public. Any other `Response`, a copy of it included, is `private, no-store` unless it sets `Cache-Control`: it may hold the visitor's data.
+
+## handleError() {since=0.26.0}
+
+```ts
+type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
+```
+
+An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
+
+```ts
+// src/server.ts
+import type { HandleError } from 'clarusjs/server'
+
+export const handleError: HandleError = ({ error, request, locals }) => {
+  Sentry.captureException(error, { extra: { url: request.url, user: locals.user?.id } })
+}
+```
+
+### Caveats
+
+- **It can't change the answer:** the visitor gets the [500 page](/guide/routing) (or plain text), with nothing of the error in it, whatever `handleError()` does. The error is still logged.
+- **It is awaited** before the 500 is sent. If it throws, that is logged too, and the answer is the same.
+- **Not for a 404,** nor for a request whose visitor went away before the answer.
+- **In development it runs too,** before the dev server shows the error.
 
 ## Endpoints
 
@@ -116,7 +160,7 @@ An island calls it with `fetch('/api/items')`, and the visitor's cookies go alon
 ### Caveats
 
 - **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server). They are never prerendered.
-- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. A request without an `Origin`, from a server or a script, isn't a browser acting for a visitor, so it's allowed.
+- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused.
 - **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does.
 - **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
@@ -284,5 +328,7 @@ import handler from './dist/server/index.mjs'
 
 export default { fetch: (request: Request) => handler.fetch(request) }
 ```
+
+Pages answer `GET` and `HEAD`. Any other method gets 405 with `Allow: GET, HEAD`, and `OPTIONS` gets 204 with the same header.
 
 With `adapter: 'netlify'`, the build writes that function for you (see [Vite plugin](/reference/vite-plugin#adapter)).

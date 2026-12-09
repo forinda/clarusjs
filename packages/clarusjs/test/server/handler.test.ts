@@ -33,6 +33,13 @@ test('non-GET is 405 and unknown path is 404', async () => {
   expect(missing.headers.get('content-type')).toContain('text/plain')
 })
 
+test('#896: a page answers 405 with Allow: GET, HEAD, and OPTIONS with 204 and the same Allow', async () => {
+  const post = await handler.fetch(new Request('http://x/', { method: 'POST' }))
+  expect([post.status, post.headers.get('allow')]).toEqual([405, 'GET, HEAD'])
+  const options = await handler.fetch(new Request('http://x/', { method: 'OPTIONS' }))
+  expect([options.status, options.headers.get('allow'), await options.text()]).toEqual([204, 'GET, HEAD', ''])
+})
+
 test('pages with islands make cl-island layout-neutral (display: contents)', async () => {
   const html = await (await handler.fetch(new Request('http://x/app'))).text()
   expect(html).toContain('<style>cl-island{display:contents}</style>')
