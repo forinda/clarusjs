@@ -124,8 +124,9 @@
       cursor: pointer;
     }
     :where([data-part='chart-ranges'] button[aria-pressed='true']) {
-      background: var(--ui-muted-bg);
-      color: var(--ui-fg);
+      background: var(--ui-accent-soft);
+      color: var(--ui-accent-soft-fg);
+      box-shadow: inset 0 -2px 0 var(--ui-accent); /* not by colour alone */
     }
     :where([data-part='chart-ranges'] button:focus-visible),
     :where([data-part='chart-surface']:focus-visible) {
