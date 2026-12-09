@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -255,6 +255,21 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     style: 'set a CSS custom property from the template ([style.--x]="value") and use var(--x) in the <style>',
   }
 
+  // A block in raw text (#842): its markers would be literal text in an island, so the browser can't find them.
+  const blockInRawText = (kind: string, rawText: string | undefined, at: number) => {
+    if (stateful && rawText) fail(`@${kind} inside <${rawText}> is not supported in an interactive component (raw text can't hold the block's update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, at)
+  }
+  // Rows straight inside <table> (#842): the HTML parser moves them into a <tbody> of its own, away from the markers an
+  // island's block puts around them. parentTag: the element being lowered into; viaBlock: the block in between, if any.
+  let parentTag: string | undefined
+  let inSvg = false
+  let viaBlock: { kind: string; start: number } | undefined
+  const inBlock = <T>(kind: string, start: number, fn: () => T): T => {
+    const outer = viaBlock
+    viaBlock ??= { kind, start }
+    try { return fn() } finally { viaBlock = outer }
+  }
+
   // A whitespace run (not \u00a0) becomes one character, \n if it had one.
   const KEEP_WHITESPACE = new Set(['pre', 'textarea', 'script', 'style'])
   let keep = 0
@@ -271,17 +286,18 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (tr.name !== null) checkExpr(tr.name, file, source, tr.nameStart)
         if (tr.options !== null) checkExpr(tr.options, file, source, tr.optionsStart)
       }
+      blockInRawText('if', rawText, node.start)
       const block = stateful ? blockCount++ : -1
       const parent = out
       const parentScope = scopeKey
-      const branches = node.branches.map((b, i) => {
+      const branches = inBlock('if', node.start, () => node.branches.map((b, i) => {
         if (b.cond !== null) checkExpr(b.cond, file, source, b.condStart)
         const branchNodes: IRNode[] = []
         out = branchNodes
         if (stateful) scopeKey = `${block}.${i}`
         b.children.forEach((child) => visit(child, rawText))
         return { cond: b.cond, nodes: branchNodes }
-      })
+      }))
       out = parent
       scopeKey = parentScope
       out.push({ kind: 'if', branches, block, ...(tr ? { transition: { name: tr.name, options: tr.options } } : {}) })
@@ -289,6 +305,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     }
     if (node.type === 'await') {
       checkExpr(node.expr, file, source, node.exprStart)
+      blockInRawText('await', rawText, node.start)
       const block = stateful ? blockCount++ : -1
       const parent = out
       const parentScope = scopeKey
@@ -296,7 +313,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const list: IRNode[] = []
         out = list
         if (stateful) scopeKey = `${block}.${k}`
-        children.forEach((child) => visit(child, rawText))
+        inBlock('await', node.start, () => children.forEach((child) => visit(child, rawText)))
         return list
       }
       const pending = lowerBranch(node.pending, 0)
@@ -316,6 +333,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       }
       checkExpr(node.list, file, source, node.listStart)
       if (node.track !== null) checkExpr(node.track, file, source, node.trackStart)
+      blockInRawText('for', rawText, node.start)
       const block = stateful ? forCount++ : -1
       // A browser row's code uses __cl_ names of its own (#864 review): an item or alias named like one of them breaks
       // the row. Deprecated, not refused, as others (__cl_foo) worked: an error from the next minor. A loop that renders
@@ -331,10 +349,20 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         out = list
         loopNames = names
         if (stateful) scopeKey = key
-        children.forEach((child) => visit(child, rawText))
+        inBlock('for', node.start, () => children.forEach((child) => visit(child, rawText)))
         return list
       }
       if (node.track !== null && referencesNames(node.track, new Set([...FOR_IMPLICIT.filter((x) => x !== '$index'), ...node.aliases.filter((a) => a.of !== '$index').map((a) => a.name)]))) fail('track can use the item and $index, not $count, $first, $last, $even or $odd (a key must not change when the list grows)', node.trackStart)
+      // A key that doesn't read the row (#842): every row gets the same one (a function, `track byId`, is never called).
+      if (node.track !== null) {
+        const t = node.track
+        const kind = exprKind(t)
+        const item = node.item.trim()
+        if (kind === 'ArrowFunctionExpression' || kind === 'FunctionExpression') fail(`track takes the row's key, not a function: name the key, track ${item}.id, or call a function with the row, track key(${item})`, node.trackStart)
+        if (!referencesNames(t, new Set([item, '$index', ...node.aliases.filter((a) => a.of === '$index').map((a) => a.name)]))) {
+          fail(`track ${t} doesn't read the row (${item} or $index), so every row would get the same key: ${kind === 'Identifier' ? `call it with the row, track ${t}(${item}), or ` : ''}name the row's key, track ${item}.id`, node.trackStart)
+        }
+      }
       if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
       const nodes = lowerInto(node.children, `f${block}`, new Set([...parentLoop, node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))
       const empty = node.empty ? lowerInto(node.empty, `f${block}e`, parentLoop) : null
@@ -448,9 +476,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const lowerList = (list: TemplateNode[]) => {
         const nodes_: IRNode[] = []
         const parent = out
+        const outerTag = parentTag
         out = nodes_
+        parentTag = undefined // content goes where the child puts it
         list.forEach((child) => visit(child, rawText))
         out = parent
+        parentTag = outerTag
         return nodes_
       }
       const fills: { name: string; params?: string; nodes: IRNode[] }[] = []
@@ -509,6 +540,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // would not see it. Elements with such rules are written in lowercase.
     const lower = node.tag.toLowerCase()
     if (lower !== node.tag && CASE_CHECKED.has(lower)) fail(`write <${lower}> in lowercase (HTML reads <${node.tag}> as <${lower}>, and its rules apply to the lowercase name)`, node.start)
+    if (stateful && lower === 'tr' && parentTag === 'table' && viaBlock) fail(`in an interactive component, rows a @${viaBlock.kind} renders straight inside <table> lose their place: the browser moves them into a <tbody> of its own. Wrap them in one: <table><tbody>@${viaBlock.kind} (…) { <tr>…</tr> }</tbody></table>`, viaBlock.start)
     const outerSelect = selectModel // restored after this element: a <select>'s binding reaches its options only
     const outerLoop = loopNames // bindOnce() may add to it: restored after this element
     const lets: { name: string; expr: string }[] = [] // this element's values read once: its nodes go in them
@@ -738,7 +770,18 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (selectLets.length) out = []
     const keeps = KEEP_WHITESPACE.has(node.tag)
     if (keeps) keep++
-    children.forEach((child) => visit(child, RAW_TEXT.has(node.tag) ? node.tag : rawText))
+    const outerTag = parentTag
+    const outerBlock = viaBlock
+    const outerSvg = inSvg
+    // In <svg>, a <title> is SVG's, not raw text; its content, and a <desc>'s and <foreignObject>'s, is HTML again.
+    const raw = RAW_TEXT.has(node.tag) && !(inSvg && node.tag === 'title')
+    inSvg = lower === 'svg' || (inSvg && !['title', 'desc', 'foreignobject'].includes(lower))
+    parentTag = lower
+    viaBlock = undefined
+    children.forEach((child) => visit(child, raw ? node.tag : rawText))
+    parentTag = outerTag
+    viaBlock = outerBlock
+    inSvg = outerSvg
     if (keeps) keep--
     engineScope = outer
     selectModel = outerSelect

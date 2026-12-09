@@ -3,13 +3,15 @@
 // The input is compiled as src/components/<folder>.tscl; a `components/` folder beside it holds other components it
 // uses by name (#458), as src/components/<path>.tscl. To accept a change in output, run
 //   UPDATE=1 pnpm --filter clarusjs exec vitest run test/compiler/fixtures.test.ts
-// and review the diff of the expected files in the PR.
+// and review the diff of the expected files in the PR. A fixture that doesn't compile holds error.txt (the located
+// ClarusError's message) in place of server.js and client.js.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { check } from '../../src/cli/check.ts'
 import { compile } from '../../src/compiler/index.ts'
+import { ClarusError } from '../../src/compiler/errors.ts'
 import { COMPONENT_DIRS, componentIndex } from '../../src/compiler/components.ts'
 import { resolveIcon } from '../../src/icons.ts'
 
@@ -73,7 +75,14 @@ test.each(cases)('%s', (name) => {
   const components = componentIndex(Object.keys(others(name)), COMPONENT_DIRS).names
   // options.json beside it: compile options this fixture needs (a base, say)
   const extra = existsSync(resolve(dir, name, 'options.json')) ? JSON.parse(readFileSync(resolve(dir, name, 'options.json'), 'utf8')) : {}
-  matches(resolve(dir, name, 'server.js'), compile(source, { file, target: 'server', clientUrl: `/${file}?import`, icon, components, ...extra }).code)
-  matches(resolve(dir, name, 'client.js'), compile(source, { file, target: 'client', icon, components, ...extra }).code)
+  if (existsSync(resolve(dir, name, 'error.txt'))) {
+    expect(() => compile(source, { file, target: 'server', clientUrl: `/${file}?import`, icon, components, ...extra })).toThrow(ClarusError)
+    let message = ''
+    try { compile(source, { file, target: 'client', icon, components, ...extra }) } catch (e) { message = `${(e as Error).message}\n` }
+    matches(resolve(dir, name, 'error.txt'), message)
+  } else {
+    matches(resolve(dir, name, 'server.js'), compile(source, { file, target: 'server', clientUrl: `/${file}?import`, icon, components, ...extra }).code)
+    matches(resolve(dir, name, 'client.js'), compile(source, { file, target: 'client', icon, components, ...extra }).code)
+  }
   matches(resolve(dir, name, 'check.txt'), diagnostics(name, source))
 }, 60_000)

@@ -1,0 +1,1 @@
+10:32 clarus track byId doesn't read the row (item or $index), so every row would get the same key: call it with the row, track byId(item), or name the row's key, track item.id

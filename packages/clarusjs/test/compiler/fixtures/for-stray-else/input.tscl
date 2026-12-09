@@ -1,0 +1,9 @@
+@input items: string[] = []
+
+<ul>
+  @for (item of items; track item) {
+    <li>{{ item }}</li>
+  } @else {
+    <li>None</li>
+  }
+</ul>

@@ -1,0 +1,12 @@
+<script>
+  let rows = state([{ id: 1, name: 'a' }])
+</script>
+
+<div>
+  <table>
+    @for (row of rows; track row.id) {
+      <tr><td>{{ row.name }}</td></tr>
+    }
+  </table>
+  <button type="button" (click)="rows = [...rows, { id: rows.length + 1, name: 'b' }]">Add</button>
+</div>

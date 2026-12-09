@@ -1,0 +1,1 @@
+src/components/for-stray-else.tscl:6:5 @else follows @if, not @for: a @for's empty content is @empty { … }

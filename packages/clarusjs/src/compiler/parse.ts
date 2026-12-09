@@ -721,6 +721,11 @@ export function parse(source: string, file: string): ParsedFile {
         flush(); nodes.push(awaitBlock()); textStart = i
       } else if (source[i] === '@' && /^@(then|catch)[\s(]/.test(source.slice(i, i + 7))) {
         fail(`${/^@\w+/.exec(source.slice(i))![0]} without @await before it`, i)
+      } else if (source[i] === '@' && /^@(else|empty)[\s({]/.test(source.slice(i, i + 7))) {
+        // Not taken by the block before it (#842): it would be printed as page text.
+        const before = text.trim() ? undefined : nodes.findLast((n) => !(n.type === 'text' && !n.value.trim()))?.type
+        if (source.startsWith('@else', i)) fail(before === 'for' ? "@else follows @if, not @for: a @for's empty content is @empty { … }" : '@else without @if before it', i)
+        fail(before === 'if' ? "@empty follows @for, not @if: an @if's other content is @else { … }" : '@empty without @for before it', i)
       } else if (source[i] === '@' && /^@for[\s(]/.test(source.slice(i, i + 5))) {
         flush(); nodes.push(forBlock()); textStart = i
       } else if (source[i] === '@' && /^@slot[\s(]/.test(source.slice(i, i + 6))) {

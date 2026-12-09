@@ -905,6 +905,11 @@ export function referencesNames(expr: string, names: Set<string>): boolean {
   return found
 }
 
+/** The type of `expr`'s outermost node (`ArrowFunctionExpression`, `Identifier`…), or undefined if it doesn't parse. */
+export function exprKind(expr: string): string | undefined {
+  try { return parseExpr(expr).type as string } catch { return undefined }
+}
+
 /** The first `await` (or `for await`) outside any function in a script, or undefined. */
 function topLevelAwait(node: N): N | undefined {
   if (/Function/.test(node.type)) return undefined // its own scope: await there is fine

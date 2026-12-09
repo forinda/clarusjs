@@ -129,11 +129,11 @@ test('#588 review: the guard ignores text in strings, and checks an inner loopâ€
   expect(error(src('<b>{{ item.id }}</b>', 'order.sections[$index].items.length'))).toMatch(/\$index here is the inner @for's/)
 })
 
-test('#589 review: rows of a table (the parser puts a <tbody> between a rowâ€™s markers) bind and show their own values', async () => {
+test('#589 review: rows of a table bind and show their own values (in a <tbody>: #842 refuses rows straight in <table>)', async () => {
   await mount(`<script>
   let rows = state(['a', 'b', 'c'])
 </script>
-<table>@for (row of rows; track $index) {<tr><td class="v">{{ row }}</td><td><input [(value)]="rows[$index]"></td></tr>}</table>
+<table><tbody>@for (row of rows; track $index) {<tr><td class="v">{{ row }}</td><td><input [(value)]="rows[$index]"></td></tr>}</tbody></table>
 <output>{{ rows.join(',') }}</output>
 `, 'table')
   const inputs = [...document.querySelectorAll('input')] as HTMLInputElement[]

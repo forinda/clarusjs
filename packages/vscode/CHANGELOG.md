@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New errors for `@for` and its blocks, each where it's written: an `@else` or `@empty` no block takes (after a `@for`, an `@else` showed as page text), a `track` that doesn't read the row (`track byId`, a function never called, or `track (x) => x.id`: every row got the same key), an `@if`, `@for` or `@await` inside `<textarea>`, `<title>` or `<style>` in an island, and in an island a block rendering `<tr>` rows straight inside `<table>` ("wrap the rows in <tbody>"). A `<title>` inside `<svg>` is no longer taken for raw text.
 - Hovering `defProps`, `defModel`, `defEvents` or `defContext` in a script shows its docs and a link. Reading one as a value elsewhere (`const f = defProps`) is still an error.
 - Binding completions say what they set: `[title]`, `[disabled]` and most others are attribute bindings (with what `true`, `false` and `null` do), and only the ones the compiler sets as DOM properties (`[selected]` on `<option>`, `[muted]`, `[indeterminate]`, `[srcObject]`, a custom element's object or function) are called property bindings. Before, every `[x]` was a "property binding". `[indeterminate]` and `[srcObject]` are offered too.
 - Inside a static `role="…"` or `aria-*="…"`, completion offers ARIA 1.3's values, including the roles the HTML data lacks (`generic`, `paragraph`, `code`, `meter`…).

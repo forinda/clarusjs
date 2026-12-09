@@ -1,0 +1,8 @@
+<script>
+  let more = state(false)
+</script>
+
+<div>
+  <textarea>@if (more) {More} @else {Less}</textarea>
+  <button type="button" (click)="more = !more">Toggle</button>
+</div>
