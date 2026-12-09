@@ -68,10 +68,20 @@ export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLim
  */
 export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
   res.statusCode = response.status
-  response.headers.forEach((value, key) => { if (key !== 'set-cookie') res.setHeader(key, value) })
+  // List headers an earlier middleware set (Vary, Link, Set-Cookie) are added to, not replaced (#1049).
+  const before = (key: string) => [res.getHeader(key) ?? []].flat().map(String)
+  response.headers.forEach((value, key) => {
+    if (key === 'set-cookie') return
+    const had = key === 'vary' || key === 'link' ? before(key) : []
+    if (key === 'vary') {
+      const names = had.concat(value).flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean)
+      value = names.filter((n, i) => names.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i).join(', ')
+    } else if (had.length) value = [...had, value].join(', ')
+    res.setHeader(key, value)
+  })
   // Each cookie its own Set-Cookie field: forEach gives them one at a time, and setHeader would keep only the last.
   const cookies = response.headers.getSetCookie()
-  if (cookies.length) res.setHeader('set-cookie', cookies)
+  if (cookies.length) res.setHeader('set-cookie', [...before('set-cookie'), ...cookies])
   if (!response.body) return void res.end()
   await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream), res).catch(() => {})
 }

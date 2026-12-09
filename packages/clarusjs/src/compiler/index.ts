@@ -6,6 +6,7 @@ import { isIsland, lower, SPREAD_REFUSED } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS, knownElement } from './element-attrs.ts'
 import { deprecatedFactory } from './factories.ts'
+import { stripTemplate } from './strip-types.ts'
 import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
 
 export { ClarusError } from './errors.ts'
@@ -81,6 +82,7 @@ export type CompileResult = { code: string; stateful: boolean; css: string; warn
  */
 export function compile(source: string, options: CompileOptions): CompileResult {
   const parsed = parse(source, options.file)
+  stripTemplate(parsed.nodes, options.file, source) // TypeScript in expressions (#1048): check reads it as written
   // An island page (#472): its layouts go around the island, not inside it.
   if (options.layouts?.length && parsed.layout !== 'none' && isIsland(parsed, options.file, source)) return compileIslandPage(parsed, source, options)
   return compileParsed(parsed, source, options)

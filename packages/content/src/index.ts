@@ -363,7 +363,8 @@ function renderer(options: MarkdownOptions): Md {
       out += `<div class="line-numbers-column" aria-hidden="true">${Array.from({ length: count }, (_, n) => `<span>${n + 1}</span>`).join('')}</div>`
     }
     if (options.copy) {
-      e.tags.push(`<${options.copy.tag} attach="interaction" />`)
+      // Its name says which block it copies (#916): the title, else the language.
+      e.tags.push(`<${options.copy.tag} attach="interaction" [label]="${quote(title ?? lang)}" />`)
       out += `<!--cl-tag-${e.tags.length - 1}-->`
     }
     return `${out}</div>${e.group ? '' : '\n'}`
