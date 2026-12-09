@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0
+
 - New lint rule `event-name`: `(window:resize)` and `(document:keydown)`, which listen on the element and never fire, are flagged with what to write instead (the listener in the script; not on a component or custom element, whose own event can have that name), and a misspelled DOM event on an HTML element (`(clik)`, `(onclick)`, `(keyDown)`) asks "did you mean (click)?".
 - `[srcObject]` on `<video>`/`<audio>` is typed as the DOM property (a `MediaStream`), and a custom element's bindings (other than URL attributes, `class`, `style`, `data-*`, `aria-*`, `value`, `checked`) take its declared property type, or anything. `[innerHTML]`, `[outerHTML]`, `[textContent]` and `[innerText]` are reported as errors; `[indeterminate]` outside an island is a warning.
 - `<select [value]>` marks the matching option `selected` in the server HTML, as `[(value)]` does; an option without a `value` matches by its text.
