@@ -120,6 +120,27 @@ test('#196: swapIn() puts a whole page in: body, <html> attributes, title, islan
   expect(attach).toHaveBeenCalledWith(document.body, 1)
 })
 
+// #1063 review: the viewport followed the first page across client navigation. The shell has the site's viewport, then
+// the page's own if it sets one (server/head.ts); a swap sets the page's own from the next page, else the site's.
+test("swapIn() puts in the next page's viewport, or the site's for a page without one", async () => {
+  const meta = (content: string) => Object.assign(document.createElement('meta'), { name: 'viewport', content })
+  document.head.prepend(meta('width=device-width'), meta('width=500'))
+  const viewport = () => [...document.head.querySelectorAll('meta[name=viewport]')].map((m) => m.getAttribute('content'))
+  expect(viewport()).toEqual(['width=device-width', 'width=500'])
+  await swapIn('<html><head><title>B</title></head><body><h1>B</h1></body></html>')
+  expect(viewport().at(-1)).toBe('width=device-width')
+  await swapIn('<html><head><title>C</title></head><body><cl-head><meta name="viewport" content="width=600"></cl-head><h1>C</h1></body></html>')
+  expect(viewport().at(-1)).toBe('width=600')
+  await swapIn('<html><head><title>D</title><meta name="viewport" content="width=700"></head><body><h1>D</h1></body></html>')
+  expect(viewport()).toEqual(['width=device-width', 'width=700'])
+  // a shell whose first page had none: the page's own is added after the site's
+  document.head.querySelectorAll('meta[name=viewport]')[1]!.remove()
+  await swapIn('<html><head><title>D2</title></head><body><h1>D2</h1></body></html>')
+  expect(viewport()).toEqual(['width=device-width'])
+  await swapIn('<html><head><title>E</title></head><body><cl-head><meta name="viewport" content="width=800"></cl-head></body></html>')
+  expect(viewport()).toEqual(['width=device-width', 'width=800'])
+})
+
 test('review (#186): show() resolves once the new page\'s islands that attach right away are attached', async () => {
   let attached = false
   ;(globalThis as { __clAttach?: unknown }).__clAttach = () => new Promise<void>((r) => setTimeout(() => { attached = true; r() }, 10))

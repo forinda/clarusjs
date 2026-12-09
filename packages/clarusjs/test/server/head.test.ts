@@ -127,14 +127,14 @@ test("a site's viewport tag replaces the default one of a page without its own d
   expect((await get(own)).match(/<meta name="viewport"[^>]*>/g)).toEqual(['<meta name="viewport" content="width=500">'])
 })
 
-// The router swaps the body, not the head's viewport: a page's own one in the shell would stay on for the next client
-// route, so the shell has the site's (or the default) whatever the page sets.
-test("a client route's shell has the site's viewport, not its page's own", async () => {
+// #1063 review: a client route's shell has its page's own viewport, after the site's (or the default): the router falls
+// back to that first one when it swaps in a page without its own.
+test("a client route's shell has its page's own viewport after the site's", async () => {
   const tags: HeadTag[] = [['meta', { name: 'viewport', content: 'width=device-width, viewport-fit=cover' }]]
   const shell = async (render: string) => {
     const h = createHandler({ '/src/pages/app.tscl': async () => ({ render: () => render }) }, { modes: { '/app': 'client' }, client: { '/app': '/r.js' }, head: { tags } })
     return ((await (await h.fetch(new Request('http://x/app'))).text()).match(/<meta name="viewport"[^>]*>/g))
   }
   expect(await shell('<h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">'])
-  expect(await shell('<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">'])
+  expect(await shell('<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">', '<meta name="viewport" content="width=500">'])
 })

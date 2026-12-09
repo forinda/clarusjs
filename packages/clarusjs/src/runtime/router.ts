@@ -70,7 +70,14 @@ export async function swapIn(html: string, title: (title: string) => string = (t
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
   document.title = title(doc.title) // before islands attach: the loader announces it
+  // Its viewport (#1063): the shell has the site's (or the default), then the page's own if it sets one. The new page's
+  // own is its last one (a <cl-head> one is in its body), else the site's. Set after the body is in, so it wins.
+  const q = 'meta[name=viewport]'
+  const [site, own] = document.head.querySelectorAll<HTMLMetaElement>(q)
+  const next = [...doc.querySelectorAll<HTMLMetaElement>(q)].pop() ?? site
   document.body.replaceWith(doc.body)
+  if (own) own.content = next!.content
+  else if (next) document.head.append(next) // the page's own, after the site's (or the site's again, moved last)
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
     // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
     if (!/^(module|(text|application)\/javascript)?$/i.test(old.type)) continue

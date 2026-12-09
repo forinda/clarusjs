@@ -158,8 +158,8 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 
 /**
  * The completed `shell` with the completed `page`'s head tags that have a key (title, meta name/property, canonical;
- * not its charset or viewport: the shell keeps the site's) in place of its own, or after its viewport: a client route's shell, so a shared link
- * unfurls without JavaScript (#852). Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.
+ * not its charset) in place of its own, or after its viewport: a client route's shell, so a shared link unfurls without
+ * JavaScript (#852). The page's own viewport is added after the shell's, which the router falls back to. Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.
  */
 export function withPageTags(shell: string, page: string, mask: (html: string) => string): string {
   const from = headOf(page, mask)
@@ -169,9 +169,12 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
   let added = '' // tags the shell has no key for: early in its head (after the viewport), where unfurlers look first
   for (const t of spansOf(page.slice(...from), mask)) {
     const k = key(t.text)
-    // Not its viewport: the router swaps the body, not the viewport, so a page's own one would stay on for the next route.
-    if (k === undefined || k === 'meta:charset' || k === 'meta:name:viewport') continue
-    if (spansOf(head, mask).some((s) => key(s.text) === k)) head = setTag(head, t.text, mask)
+    if (k === undefined || k === 'meta:charset') continue
+    const same = spansOf(head, mask).find((s) => key(s.text) === k)
+    // Its own viewport goes after the site's (or the default), which stays: the router falls back to that one for a
+    // client route without its own (#1063). Only one when they're the same.
+    if (k === 'meta:name:viewport') { if (same?.text !== t.text) added += t.text }
+    else if (same) head = setTag(head, t.text, mask)
     else added += t.text
   }
   const viewport = spansOf(head, mask).find((s) => key(s.text) === 'meta:name:viewport')
