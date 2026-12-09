@@ -272,15 +272,18 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
   effect(() => {
     const next = html(contextAt(r.start, rootOf(ctx), cx))
     untrack(() => {
-      if (!first) {
+      const t = document.createElement('template')
+      t.innerHTML = next
+      const between: Node[] = []
+      for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
+      const fresh = [...t.content.childNodes]
+      const old = onlyIsland(between)
+      // At attach the server's HTML stays, unless the browser renders a stateless child differently (#1079: a store
+      // seeded in the browser, which the server couldn't see). A nested island attaches itself, and its DOM is its own.
+      if (!first || (!old && (between.length !== fresh.length || between.some((n, i) => !n.isEqualNode(fresh[i]!))))) {
         // A nested island with new props is updated in place (DOM and state kept), not replaced.
-        const t = document.createElement('template')
-        t.innerHTML = next
-        const between: Node[] = []
-        for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
-        const old = onlyIsland(between)
-        const fresh = onlyIsland([...t.content.childNodes])
-        if (old && fresh && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(old, fresh)) return
+        const island = onlyIsland(fresh)
+        if (old && island && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(old, island)) return void (first = false)
         dispose?.()
         while (r.start.nextSibling && r.start.nextSibling !== r.end) r.start.nextSibling.remove()
         reshaped()
