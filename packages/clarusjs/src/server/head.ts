@@ -24,7 +24,18 @@ export type HeadOptions = {
   transform?: (head: string, page: { route: string; path: string }) => string
 }
 
-export type SiteOptions = { url: string; name?: string; image?: string }
+/**
+ * The site's public address and card defaults.
+ * @see https://clarusjs.com/reference/vite-plugin#site
+ */
+export type SiteOptions = {
+  /** The site's address, with its scheme: `'https://example.com'`. Canonical URLs, social cards and the sitemap use it. */
+  url: string
+  /** The site's name, as `og:site_name` on every page. */
+  name?: string
+  /** The social card image of a page that sets no `og:image`: a full URL, or a path from the site's root. */
+  image?: string
+}
 
 const VOID = new Set(['meta', 'link', 'base'])
 

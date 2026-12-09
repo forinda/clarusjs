@@ -12,7 +12,12 @@ import { findClarusFiles } from './build.ts'
  * @since 0.16.0
  * @see https://clarusjs.com/guide/components#components-from-libraries
  */
-export type LibraryOption = string | { from: string; prefix?: string }
+export type LibraryOption = string | {
+  /** The library's package name: `'@clarusjs/ui-primitives'`. */
+  from: string
+  /** The tag prefix to use instead of the library's own: `'x'` gives `<x-dialog>`. */
+  prefix?: string
+}
 
 const posix = (path: string) => path.split(sep).join('/')
 
