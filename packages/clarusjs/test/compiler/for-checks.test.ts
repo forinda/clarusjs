@@ -8,9 +8,12 @@ const build = (source: string) => compile(source, { file: 'x.tscl', target: 'ser
 
 test('#842 P5: @empty after @if, and @else or @empty after nothing, are located errors', () => {
   expect(() => build('<div>@if (true) {a} @empty {b}</div>')).toThrow(/^x\.tscl:1:21 @empty follows @for, not @if/)
-  expect(() => build('<div>@else {b}</div>')).toThrow(/^x\.tscl:1:6 @else without @if before it/)
-  expect(() => build('<div>text @empty {b}</div>')).toThrow(/@empty without @for before it/)
-  expect(() => build('<p>a@else.com</p>')).not.toThrow() // not a block
+  expect(() => build('<div>@await (p) {a} @then (v) {b} @else {c}</div>')).toThrow(/@else without @if before it/)
+  expect(() => build('<div>@slot("x") {a} @empty {b}</div>')).toThrow(/@empty without @for before it/)
+  // Anywhere but right after a block's closing }, they stay text (prettier-plugin R8).
+  for (const text of ['<div>@else {b}</div>', '<div>text @empty {b}</div>', '<p>a@else.com</p>', '<p>{{ n }}@empty</p>', '<p>Count {{ n }} @else text</p>', '<p>@if (a) {x} y @else z</p>']) {
+    expect(() => build(`@input n: number = 0\n${text}`), text).not.toThrow()
+  }
 })
 
 test('#842 P3: track reads the row; a function, or a name that is not the row, is an error', () => {
