@@ -50,7 +50,7 @@
     top: 0;
     z-index: 1;
     background: var(--ui-muted-bg);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
     outline: var(--ui-focus-width) solid var(--ui-ring);

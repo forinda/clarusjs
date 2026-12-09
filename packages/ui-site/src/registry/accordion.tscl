@@ -33,7 +33,7 @@
 
     /* Buttons: triggers and closes. */
     :where([data-part='trigger'], [data-part='close']) {
-      font: 600 var(--ui-font-size) var(--ui-font);
+      font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
       padding: var(--ui-space-2) calc(var(--ui-space) * 3.5);
       border: 1px solid var(--ui-border);
       border-radius: var(--ui-radius);
@@ -48,7 +48,7 @@
     /* Accordion. */
     :where([data-part='accordion-item']) {
       border-bottom: 1px solid var(--ui-border);
-      font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
+      font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
       color: var(--ui-fg);
     }
     :where([data-part='accordion-item']) > :where([data-part='trigger']) {

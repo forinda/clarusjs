@@ -38,7 +38,7 @@
     @apply text-pretty;
   }
   :where([data-part='prose']) :where(strong) {
-    @apply font-[650];
+    @apply font-semibold;
   }
 
   :where([data-part='prose']) :where(a) {

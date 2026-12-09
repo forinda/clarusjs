@@ -25,8 +25,8 @@
     color: var(--ui-fg);
   }
   :where([data-part='label']) {
-    font-weight: 600;
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-weight: var(--ui-weight-semibold);
+    font-size: var(--ui-text-sm);
     color: var(--ui-fg);
   }
   :where([data-part='control']) {
@@ -42,7 +42,7 @@
      control's own size wins over its row's. */
   :where([data-size='sm']) {
     --ui-control-h: var(--ui-control-sm);
-    --ui-control-font: calc(var(--ui-font-size) - 1px);
+    --ui-control-font: var(--ui-text-sm);
   }
   :where([data-size='md']) {
     --ui-control-h: var(--ui-control-md);
@@ -50,7 +50,7 @@
   }
   :where([data-size='lg']) {
     --ui-control-h: var(--ui-control-lg);
-    --ui-control-font: calc(var(--ui-font-size) + 2px);
+    --ui-control-font: var(--ui-text-lg);
   }
   :where([data-part='control'])[aria-invalid='true'] {
     border: 1px solid var(--ui-danger);
@@ -62,12 +62,12 @@
   :where([data-part='description']) {
     margin: 0;
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='error']) {
     margin: 0;
     color: var(--ui-danger);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
      it moves nothing below, and a press on a button there still clicks it. One line: a longer message ends in an
@@ -80,7 +80,7 @@
     position: absolute;
     inset: auto 0 0;
     overflow: hidden;
-    line-height: 1.5;
+    line-height: var(--ui-leading-normal);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -117,7 +117,7 @@
     padding-inline: var(--ui-space-2) calc(var(--ui-space) * 0.5);
     border-radius: var(--ui-radius-full);
     background: var(--ui-accent-soft);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
   :where([data-part='chip']) button {
     min-width: 24px;
@@ -151,7 +151,7 @@
   :where([data-part='hint']) {
     margin: 0;
     color: var(--ui-muted);
-    font-size: calc(var(--ui-font-size) - 1px);
+    font-size: var(--ui-text-sm);
   }
 
   @media (prefers-reduced-motion: reduce) {

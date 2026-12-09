@@ -33,7 +33,7 @@
   }
   :where([data-part='form-errors-title']) {
     margin: 0;
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='form-errors']) :where(ul) {
     margin: 0;

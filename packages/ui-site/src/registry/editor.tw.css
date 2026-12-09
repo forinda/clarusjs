@@ -50,11 +50,11 @@
     @apply m-0;
   }
   :where([data-part='editor'] > [role='textbox']) :where(code) {
-    @apply py-0 px-[0.25em] rounded-(--ui-radius-sm) bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-[calc(var(--ui-font-size)_-_1px)];
+    @apply py-0 px-[0.25em] rounded-(--ui-radius-sm) bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-(length:--ui-text-sm);
   }
   :where([data-part='editor'] > [role='textbox']) :where(pre) {
     /* long lines wrap (a pre would set the editor's width) */
-    @apply my-(--ui-space-1) mx-0 p-(--ui-space-2) rounded-(--ui-radius-sm) bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-[calc(var(--ui-font-size)_-_1px)] whitespace-pre-wrap wrap-anywhere;
+    @apply my-(--ui-space-1) mx-0 p-(--ui-space-2) rounded-(--ui-radius-sm) bg-(color:--ui-muted-bg) font-(family-name:--ui-font-mono) text-(length:--ui-text-sm) whitespace-pre-wrap wrap-anywhere;
   }
   :where([data-part='editor'] > [role='textbox']) :where(pre code) {
     @apply p-0 bg-transparent;
@@ -76,7 +76,7 @@
   }
   :where([data-part='tool'])[aria-pressed='true'] {
     /* not by colour alone */
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)];
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)] forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText] forced-colors:**:text-inherit;
   }
   :where([data-part='tool']):disabled {
     @apply opacity-40 cursor-not-allowed;
@@ -85,7 +85,7 @@
     @apply hidden;
   }
   :where([data-part='count']) {
-    @apply text-(color:--ui-muted) text-[calc(var(--ui-font-size)_-_1px)] [font-variant-numeric:tabular-nums];
+    @apply text-(color:--ui-muted) text-(length:--ui-text-sm) [font-variant-numeric:tabular-nums];
   }
   :where([data-part='count'])[data-over] {
     @apply text-(color:--ui-danger) font-semibold;

@@ -196,16 +196,16 @@
       outline-offset: var(--ui-focus-offset);
     }
     :where([data-part='file-label']) {
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where([data-part='file-hint']) {
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where([data-part='file-error']) {
       margin: 0;
       color: var(--ui-danger);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where([data-part='file-list']) {
       display: grid;
@@ -239,7 +239,7 @@
     }
     :where([data-part='file-size']) {
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
       font-variant-numeric: tabular-nums;
     }
     :where([data-part='file-remove']) {

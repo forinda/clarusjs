@@ -2,7 +2,7 @@
 // only). Turned into theme.css text, a dark set from a light one, a WCAG contrast check, and a compact link.
 import { TOKEN_NAMES } from './names.ts'
 import { presets, type PresetName } from './presets.ts'
-import { DENSITIES, FONTS, HEADINGS, MONOS, SHADOWS } from './options.ts'
+import { DENSITIES, FONTS, HEADINGS, MONOS, SHADOWS, SIZES } from './options.ts'
 
 export type Mode = 'light' | 'dark'
 export type Theme = { light: Record<string, string>; dark: Record<string, string> }
@@ -11,15 +11,28 @@ export type Theme = { light: Record<string, string>; dark: Record<string, string
 export const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', 'space']
 /** The spacing scale: --ui-space-N = N × --ui-space, written in the same rule as the unit. */
 export const SPACE_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12]
-/** Control heights (buttons, inputs, selects) as multiples of --ui-space: 30, 36 and 44px at 4px. */
+/** Control heights (buttons, inputs, selects) as multiples of --ui-space: 30, 36 and 44px at 4px; never below 24px. */
 export const CONTROL_SIZES: [size: 'sm' | 'md' | 'lg', steps: number][] = [['sm', 7.5], ['md', 9], ['lg', 11]]
 /**
  * The scales, as [token, value]: spacing and control heights from --ui-space, radii from --ui-radius, then motion,
- * layers and focus. Computed where they're declared, so wherever a unit changes, declare these too.
+ * type, layers and focus. Computed where they're declared, so wherever a unit changes, declare these too.
  */
 export const SCALE: [name: string, value: string][] = [
   ...SPACE_STEPS.map((n): [string, string] => [`space-${n}`, `calc(var(--ui-space) * ${n})`]),
-  ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `calc(var(--ui-space) * ${n})`]),
+  ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `max(24px, calc(var(--ui-space) * ${n}))`]),
+  ['type-ratio', '1.2'],
+  ['text-xs', 'calc(var(--ui-font-size) - 0.125rem)'],
+  ['text-sm', 'calc(var(--ui-font-size) - 0.0625rem)'],
+  ['text-md', 'var(--ui-font-size)'],
+  ['text-lg', 'calc(var(--ui-font-size) * var(--ui-type-ratio))'],
+  ['text-xl', 'calc(var(--ui-text-lg) * var(--ui-type-ratio))'],
+  ['text-2xl', 'calc(var(--ui-text-xl) * var(--ui-type-ratio))'],
+  ['leading-tight', '1.25'],
+  ['leading-normal', '1.5'],
+  ['weight-regular', '400'],
+  ['weight-medium', '500'],
+  ['weight-semibold', '600'],
+  ['weight-bold', '700'],
   ['radius-sm', 'calc(var(--ui-radius) / 2)'],
   ['radius-md', 'var(--ui-radius)'],
   ['radius-lg', 'calc(var(--ui-radius) * 1.5)'],
@@ -34,38 +47,79 @@ export const SCALE: [name: string, value: string][] = [
   ['focus-offset', '2px'],
 ]
 
+/**
+ * The tokens derived from the inputs (D2), as [token, value]: cards and sidebars sit on the raised surface, popovers on
+ * the overlay, a neutral fill (subtle)
+ * mixes a little text into it, and the accent brings its ring, hover and soft tint (kept for selection). toCss declares them on :where(:root, [data-theme], [data-ui-theme]) (or on its scope), so
+ * a region that sets its own accent or theme recomputes them; any of them can still be overridden.
+ */
+export const DERIVED: [name: string, value: string][] = [
+  // Each status role's soft container, mixed in oklab so it keeps the role's hue on a tinted background.
+  ['danger-soft', 'color-mix(in oklab, var(--ui-danger) 12%, var(--ui-bg))'],
+  ['danger-soft-fg', 'var(--ui-danger)'],
+  ['warning-soft', 'color-mix(in oklab, var(--ui-warning) 12%, var(--ui-bg))'],
+  ['warning-soft-fg', 'var(--ui-warning)'],
+  ['success-soft', 'color-mix(in oklab, var(--ui-success) 12%, var(--ui-bg))'],
+  ['success-soft-fg', 'var(--ui-success)'],
+  ['info-soft', 'color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg))'],
+  ['info-soft-fg', 'var(--ui-info)'],
+  ['subtle', 'color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))'], // a neutral fill: secondary, muted surfaces, hovers; from raised, so it shows on cards and sidebars in dark
+  ['card', 'var(--ui-raised)'],
+  ['card-fg', 'var(--ui-fg)'],
+  ['popover', 'var(--ui-overlay)'],
+  ['popover-fg', 'var(--ui-fg)'],
+  ['sidebar', 'var(--ui-raised)'],
+  ['sidebar-fg', 'var(--ui-fg)'],
+  ['sidebar-border', 'var(--ui-border)'],
+  ['ring', 'var(--ui-accent)'],
+  ['accent-hover', 'light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%))'],
+  ['accent-soft', 'color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))'],
+  ['accent-soft-fg', 'var(--ui-fg)'],
+  ['secondary', 'var(--ui-subtle)'],
+  ['secondary-fg', 'var(--ui-fg)'],
+  ['muted-bg', 'var(--ui-subtle)'],
+  ['sidebar-accent', 'var(--ui-accent-soft)'],
+  ['sidebar-accent-fg', 'var(--ui-accent-soft-fg)'],
+]
+
 /** Text/background pairs the builder checks for contrast (WCAG AA, 4.5:1). */
 export const PAIRS: [fg: string, bg: string][] = [
-  ['fg', 'bg'], ['muted', 'bg'], ['accent-fg', 'accent'], ['secondary-fg', 'secondary'], ['card-fg', 'card'],
-  ['popover-fg', 'popover'], ['accent-soft-fg', 'accent-soft'], ['danger-fg', 'danger'], ['success-fg', 'success'],
-  ['warning-fg', 'warning'], ['sidebar-fg', 'sidebar'], ['sidebar-accent-fg', 'sidebar-accent'],
+  ['fg', 'bg'], ['muted', 'bg'], ['accent-fg', 'accent'], ['danger-fg', 'danger'], ['success-fg', 'success'],
+  ['warning-fg', 'warning'], ['info-fg', 'info'],
 ]
 
 /** Non-text pairs the builder checks at 3:1 (WCAG 1.4.11): control boundaries and the focus ring against the background. */
-export const NON_TEXT: [part: string, bg: string][] = [['input', 'bg'], ['ring', 'bg']]
+export const NON_TEXT: [part: string, bg: string][] = [['input', 'bg'], ['accent', 'bg']] // the ring is the accent
 
 const decl = (set: Record<string, string>, indent: string) => Object.entries(set).map(([k, v]) => `${indent}--ui-${k}: ${v};\n`).join('')
 const under = (prefix: string, scope: string) => scope.split(',').map((s) => `${prefix} ${s.trim()}`).join(', ')
 
-/** theme.css text: the light rule, the dark rule for the OS setting, and the dark rule for data-theme="dark". */
+/**
+ * theme.css text: the light rule, the dark rule for the OS setting, the dark rule for data-theme="dark", then (at the
+ * root) the dark and light rules for a [data-theme] region, and the derived tokens.
+ */
 export function toCss(theme: Theme, scope = ':root'): string {
   const root = scope === ':root'
   const osDark = root ? ":root:not([data-theme='light'])" : under(":root:not([data-theme='light'])", scope)
   const toggleDark = root ? ":root[data-theme='dark']" : under(":root[data-theme='dark']", scope)
   const scale = `\n  /* Scales: steps of --ui-space (4px) and --ui-radius, set in the same rule so changing a unit rescales them. */\n${SCALE.map(([k, v]) => `  --ui-${k}: ${v};\n`).join('')}`
+  const colours = Object.fromEntries(Object.entries(theme.light).filter(([k]) => !MODELESS.includes(k)))
+  // A region with data-theme="dark" or "light" inside a page in the other mode.
+  const regions = root
+    ? `:where([data-theme='dark']) {\n  color-scheme: dark;\n${decl(theme.dark, '  ')}}\n:where([data-theme='light']) {\n  color-scheme: light;\n${decl(colours, '  ')}}\n`
+    : ''
+  const derived = `:where(${root ? ':root, [data-theme], [data-ui-theme]' : scope}) {\n${DERIVED.map(([k, v]) => `  --ui-${k}: ${v};\n`).join('')}}\n`
   // color-scheme: native controls (select popups, date pickers, scrollbars) follow light and dark too.
-  return `${scope} {\n  color-scheme: light;\n${decl(theme.light, '  ')}${scale}}\n@media (prefers-color-scheme: dark) {\n  ${osDark} {\n    color-scheme: dark;\n${decl(theme.dark, '    ')}  }\n}\n${toggleDark} {\n  color-scheme: dark;\n${decl(theme.dark, '  ')}}\n`
+  return `${scope} {\n  color-scheme: light;\n${decl(theme.light, '  ')}${scale}}\n@media (prefers-color-scheme: dark) {\n  ${osDark} {\n    color-scheme: dark;\n${decl(theme.dark, '    ')}  }\n}\n${toggleDark} {\n  color-scheme: dark;\n${decl(theme.dark, '  ')}}\n${regions}${derived}`
 }
 
 /**
- * The site around the demos in the theme's accent, light and dark: the docs theme's --accent and --accent-soft (header,
- * sidebar, links) and the accent --ui- tokens (the site's own components). Saved with toCss(theme, SCOPE).
+ * The site around the demos in the theme's accent, light and dark: the accent --ui- tokens, which the docs theme reads
+ * too (header, sidebar, links; its --accent is an alias, its soft tint derived) as do the site's own components.
+ * Saved with toCss(theme, SCOPE).
  */
 export function siteCss(theme: Theme): string {
-  // The docs theme's two, and this library's accent tokens for the site's own components (the Theme sheet's controls).
-  const keys = ['accent', 'accent-fg', 'accent-soft', 'accent-soft-fg', 'ring'] as const
-  const decls = (t: Theme['light'], pad: string) =>
-    `${pad}--accent: ${t.accent};\n${pad}--accent-soft: ${t['accent-soft']};\n` + keys.map((k) => `${pad}--ui-${k}: ${t[k]};\n`).join('')
+  const decls = (t: Theme['light'], pad: string) => `${pad}--ui-accent: ${t.accent};\n${pad}--ui-accent-fg: ${t['accent-fg']};\n`
   // html:root, one step more specific than the docs theme's :root rules: the saved theme's <style> is set early in
   // <head>, before the stylesheets, and must still win.
   return `html:root {\n${decls(theme.light, '  ')}}\n@media (prefers-color-scheme: dark) {\n  html:root:not([data-theme='light']) {\n${decls(theme.dark, '    ')}  }\n}\nhtml:root[data-theme='dark'] {\n${decls(theme.dark, '  ')}}\n`
@@ -96,7 +150,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const SURFACES = ['bg', 'card', 'popover', 'sidebar', 'accent-soft', 'secondary', 'muted-bg']
 const LINES = ['border', 'sidebar-border']
-const BRAND = ['accent', 'ring', 'danger', 'success', 'warning', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5']
+const BRAND = ['accent', 'ring', 'danger', 'success', 'warning', 'info', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5']
 
 /** A dark set from a light one: surfaces and text swap lightness (hue kept); brand colours get light enough to read. */
 export function darkFrom(light: Record<string, string>): Record<string, string> {
@@ -108,13 +162,21 @@ export function darkFrom(light: Record<string, string>): Record<string, string> 
     else if (!HEX.test(v)) out[k] = v
     else if (SURFACES.includes(k)) out[k] = flip(v, 0.12, 0.3)
     else if (LINES.includes(k)) out[k] = flip(v, 0.3, 0.42)
-    else if (k === 'input') out[k] = flip(v, 0.54, 0.6) // a control's boundary: 3:1 on the dark background
+    else if (k === 'input') out[k] = flip(v, 0.58, 0.62) // a control's boundary: 3:1 on the dark surfaces
     else if (BRAND.includes(k)) { const [L, C, h] = toOklch(v); out[k] = fromOklch([Math.max(L, 0.75), C, h]) }
     else if (k === 'muted') out[k] = flip(v, 0.72, 0.8)
     else out[k] = flip(v, 0.9, 0.97) // text: fg, card-fg, popover-fg, *-fg on surfaces
   }
+  // Dark surfaces step lighter: raised (cards, sidebars) +0.04 L, overlay (popovers) +0.08 L, in the background's hue.
+  if (out.bg) {
+    const [L, C, h] = toOklch(out.bg)
+    if ('raised' in light) out.raised = fromOklch([L + 0.04, C, h])
+    if ('overlay' in light) out.overlay = fromOklch([L + 0.08, C, h])
+  }
+  // The accent: lighter and less saturated than in light (+0.2 L, chroma down 20%).
+  if (out.accent && HEX.test(light.accent ?? '')) { const [L, C, h] = toOklch(light.accent!); out.accent = fromOklch([Math.max(L + 0.2, 0.68), C * 0.8, h]) }
   // Text on a brand colour turns dark once the brand colour is light.
-  for (const k of ['accent-fg', 'danger-fg', 'success-fg', 'warning-fg']) if (k in out) out[k] = out.bg ?? '#0b1415'
+  for (const k of ['accent-fg', 'danger-fg', 'success-fg', 'warning-fg', 'info-fg']) if (k in out) out[k] = out.bg ?? '#0b1415'
   return out
 }
 
@@ -139,13 +201,14 @@ export function encode(theme: Theme, name: string): string {
   return parts.join('~')
 }
 
-const PX = /^\d{1,2}px$/
+const PX = /^\d{1,2}px$/ // radii, and text sizes in links made before they were rem
 /** A value the builder could have produced: a #rrggbb colour, or one of its font, size, radius or shadow options. */
 function allowed(name: string, value: string, m: 'l' | 'd'): boolean {
   if (name === 'font') return FONTS.some((f) => f.value === value)
   if (name === 'font-heading') return HEADINGS.some((f) => f.value === value)
   if (name === 'font-mono') return MONOS.some((f) => f.value === value)
-  if (name === 'font-size' || name === 'radius') return PX.test(value)
+  if (name === 'font-size') return SIZES.includes(value) || PX.test(value)
+  if (name === 'radius') return PX.test(value)
   if (name === 'space') return DENSITIES.some((d) => d.value === value)
   if (name === 'shadow') return Object.values(SHADOWS).some((pair) => pair[m === 'l' ? 0 : 1] === value)
   return HEX.test(value)
@@ -167,6 +230,7 @@ export function decode(text: string): { base: PresetName; theme: Theme } | null 
   const theme: Theme = { light: { ...preset.light }, dark: { ...preset.dark } }
   for (const entry of entries) {
     const [m, name, raw] = entry.split('!')
+    if (DERIVED.some(([k]) => k === name)) continue // a link made before these were derived: they follow the accent now
     if ((m !== 'l' && m !== 'd') || !name || raw === undefined || !(TOKEN_NAMES as readonly string[]).includes(name)) return null
     let value: string
     try { value = decodeURIComponent(raw) } catch { return null }
@@ -178,13 +242,9 @@ export function decode(text: string): { base: PresetName; theme: Theme } | null 
 }
 
 /**
- * What a custom brand colour brings with it, so a theme built from one colour stays whole: the focus ring, text that
- * reads on it (white or near-black, whichever passes 4.5:1), and a soft tint in its hue for hovers and selections, with
- * text that reads on that.
+ * What a custom brand colour brings with it: text that reads on it (white or near-black, whichever passes 4.5:1). Its
+ * focus ring, hover and soft tint follow it in CSS (DERIVED).
  */
-export function brandTokens(accent: string): Record<'accent' | 'ring' | 'accent-fg' | 'accent-soft' | 'accent-soft-fg', string> {
-  const [, , h] = toOklch(accent)
-  const on = (bg: string) => (contrast('#ffffff', bg) >= 4.5 ? '#ffffff' : '#111827')
-  const soft = fromOklch([0.95, 0.035, h])
-  return { accent, ring: accent, 'accent-fg': on(accent), 'accent-soft': soft, 'accent-soft-fg': fromOklch([0.35, 0.09, h]) }
+export function brandTokens(accent: string): Record<'accent' | 'accent-fg', string> {
+  return { accent, 'accent-fg': contrast('#ffffff', accent) >= 4.5 ? '#ffffff' : '#111827' }
 }

@@ -86,7 +86,7 @@
     }
     :where([data-part='pagination-current']) {
       border: 1px solid var(--ui-border);
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where([data-part='pagination-ellipsis']) {
       color: var(--ui-muted);

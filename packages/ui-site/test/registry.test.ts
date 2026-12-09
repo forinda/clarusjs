@@ -294,7 +294,6 @@ test('#tokens: components use the token for their role', () => {
   expect(scoped('card.tscl')).toMatch(/color: var\(--ui-card-fg\)/)
   expect(scoped('button.tscl')).toMatch(/\[data-variant='secondary'\][^}]*background: var\(--ui-secondary\);[^}]*color: var\(--ui-secondary-fg\)/)
   expect(scoped('button.tscl')).toMatch(/\[data-variant='destructive'\][^}]*color: var\(--ui-danger-fg\)/)
-  expect(scoped('badge.tscl')).toMatch(/\[data-variant='destructive'\][^}]*color: var\(--ui-danger-fg\)/)
   for (const f of ['input.tscl', 'textarea.tscl']) expect(scoped(f), f).toMatch(/border: 1px solid var\(--ui-input\)/)
   expect(scoped('skeleton.tscl')).toContain('var(--ui-muted-bg)')
   expect(scoped('table.tscl')).toContain('var(--ui-card)')
@@ -307,18 +306,28 @@ test('#tokens: components use the token for their role', () => {
 test('#tokens: text sizes scale from --ui-font-size', () => {
   for (const e of registry) for (const f of e.files.filter((x) => x.endsWith('.tscl'))) {
     const css = scoped(f)
-    for (const [, v] of css.matchAll(/font-size:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-font-size\)|^inherit$/)
-    for (const [, v] of css.matchAll(/(?<![-\w])font:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-font-size\)|^inherit$/)
+    for (const [, v] of css.matchAll(/font-size:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-(font-size|text-\w+)\)|^inherit$/)
+    for (const [, v] of css.matchAll(/(?<![-\w])font:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-(font-size|text-\w+)\)|^inherit$/)
   }
 })
 
-test('badge and alert: success and warning variants', async () => {
-  for (const variant of ['success', 'warning']) {
+test('badge and alert: success, warning and info variants', async () => {
+  for (const variant of ['success', 'warning', 'info']) {
     expect(await render('badge.tscl', { variant }, { default: 'x' })).toContain(`data-variant="${variant}"`)
     expect(await render('alert.tscl', { variant }, { default: 'x' })).toContain(`data-variant="${variant}"`)
     for (const f of ['badge.tscl', 'alert.tscl']) expect(scoped(f), f).toMatch(new RegExp(`\\[data-variant='${variant}'\\][^}]*var\\(--ui-${variant}`))
   }
-  expect(scoped('badge.tscl')).toMatch(/\[data-variant='success'\][^}]*color: var\(--ui-success-fg\)/)
+})
+
+test('R3 (D3): status badges are soft (the role\'s container and text); alerts keep plain body text, the colour on the border and icon', () => {
+  for (const [variant, role] of [['destructive', 'danger'], ['success', 'success'], ['warning', 'warning'], ['info', 'info']]) {
+    expect(scoped('badge.tscl'), variant).toMatch(new RegExp(`\\[data-variant='${variant}'\\]\\) \\{\\s*background: var\\(--ui-${role}-soft\\);\\s*color: var\\(--ui-${role}-soft-fg\\);`))
+    const alert = new RegExp(`\\[data-variant='${variant}'\\]\\) \\{([^}]*)\\}`).exec(scoped('alert.tscl'))![1]!
+    expect(alert, variant).toContain(`border-color: var(--ui-${role})`)
+    expect(alert, variant).not.toMatch(/(?<![-\w])color:/)
+    expect(scoped('alert.tscl'), variant).toMatch(new RegExp(`\\[data-variant='${variant}'\\] svg\\) \\{\\s*color: var\\(--ui-${role}\\)`))
+  }
+  for (const f of ['badge.tw.tscl', 'alert.tw.tscl']) expect(source(f), f).toContain('data-[variant=info]')
 })
 
 const pageText = (name: string) => readFileSync(resolve(import.meta.dirname, '../src/pages/components', `${name}.md`), 'utf8')
@@ -621,4 +630,24 @@ test('R2: outline and dashed buttons and the switch track draw their boundary wi
   for (const f of registry.flatMap((e) => [...e.files, ...(e.tailwind ?? [])]).filter((x) => /\.(tscl|css)$/.test(x))) {
     expect(source(f), f).not.toMatch(/bg-\(color:--ui-border\) relative|border-radius: 999px;\s*background: var\(--ui-border\)/)
   }
+})
+
+test('R5b: no size a px step off the base and no weight outside 400-700: the type tokens instead', () => {
+  for (const f of registry.flatMap((e) => [...e.files, ...(e.tailwind ?? [])]).filter((x) => /\.(tscl|css)$/.test(x))) {
+    expect(source(f), f).not.toMatch(/calc\(var\(--ui-font-size\)(\s|_)?[-+](\s|_)?\d+px\)/)
+    expect(source(f), f).not.toMatch(/font-weight: (100|200|300|650|800|900)\b|font: (100|200|300|650|800|900) /)
+  }
+})
+
+test('R4: ghost and outline buttons hover to the neutral fill, not the accent tint', () => {
+  expect(scoped('button.tscl')).toMatch(/\[data-variant='ghost'\]:hover\),\s*:where\(:scope\[data-variant='outline'\]:hover\) \{\s*background: var\(--ui-muted-bg\)/)
+  expect(source('button.tw.tscl')).not.toMatch(/data-\[variant=(ghost|outline)\]:hover:bg-accent/)
+})
+
+test('R10: a link-variant button keeps a 24px target (WCAG 2.5.8), in CSS and Tailwind', () => {
+  expect(source('button.tscl')).toMatch(/\[data-variant='link'\]\) \{[^}]*min-height: 24px;/)
+  expect(source('button.tscl')).not.toMatch(/\[data-variant='link'\]\) \{[^}]*min-height: 0;/)
+  const tw = source('button.tw.tscl')
+  expect(tw).toContain('data-[variant=link]:min-h-6')
+  expect(tw).not.toContain('data-[variant=link]:min-h-0')
 })

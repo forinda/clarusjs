@@ -200,7 +200,7 @@
       display: none;
     }
     :where([data-part='signature-typed'] label) {
-      font-weight: 500;
+      font-weight: var(--ui-weight-medium);
     }
     :where([data-part='signature-typed'] input) {
       min-height: var(--ui-control-md);

@@ -18,7 +18,7 @@
 
   /* Buttons: triggers and closes. */
   :where([data-part='trigger'], [data-part='close']) {
-    font: 600 var(--ui-font-size) var(--ui-font);
+    font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
     padding: var(--ui-space-2) calc(var(--ui-space) * 3.5);
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius);
@@ -42,7 +42,6 @@
     border-radius: var(--ui-radius);
     background: var(--ui-popover);
     color: var(--ui-popover-fg);
-    color: var(--ui-fg);
     box-shadow: var(--ui-shadow);
   }
   :where([data-part='menu-item']) {
