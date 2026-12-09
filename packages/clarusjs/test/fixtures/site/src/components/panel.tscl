@@ -1,5 +1,6 @@
 @import counter from './counter.tscl'
+@import badge from './badge.tscl'
 
 <script>let open = state(false)</script>
 
-<button class="open" (click)="open = !open">open</button>@if (open) {<counter [start]="7" />}
+<button class="open" (click)="open = !open">open</button><badge [label]="open ? 'open' : 'closed'">panel</badge>@if (open) {<counter [start]="7" />}
