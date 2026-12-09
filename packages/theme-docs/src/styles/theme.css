@@ -29,61 +29,60 @@
   --color-accent-soft: var(--accent-soft); --color-xp: var(--xp); --color-xp-soft: var(--xp-soft);
   --color-code: var(--code-bg);
   --font-sans: var(--sans);
+  --font-weight-medium: var(--ui-weight-medium, 500); --font-weight-semibold: var(--ui-weight-semibold, 600); --font-weight-bold: var(--ui-weight-bold, 700);
   --font-mono: var(--mono);
 }
 
 /* The theme's own rules, in its layer (closed at the end of the file). */
 @layer components.theme-docs {
-/* @clarusjs/theme-docs: a quiet reading layout. Every colour, font and size is a custom property on :root (tokens). */
+/* @clarusjs/theme-docs: a quiet reading layout. Its colours and fonts are custom properties on :root (tokens), read from
+   @clarusjs/ui's --ui-* tokens when a site sets them (or loads @clarusjs/ui), with the theme's own values otherwise:
+   set --ui-accent once and the theme and the UI parts follow. The theme's names (--bg, --accent…) stay as aliases.
+   Radii, shadows, weights and the focus ring read the --ui-* scales the same way; text sizes are the theme's own. */
 :root {
   --header-height: 64px;
   --page-width: 1440px; /* the header, sidebar, content and contents columns together */
   --sidebar-width: 260px;
   --toc-width: 220px;
-  --bg: #fbfcfc;
-  --surface: #f1f5f5;
-  --fg: #1a2526;
-  --muted: #566768;
-  --rule: #dbe4e4;
-  --accent: #0b6e70;
-  --accent-soft: rgba(11, 110, 112, 0.1);
-  --code-bg: #f1f5f5;
+  --bg: var(--ui-bg, #fbfcfc);
+  --fg: var(--ui-fg, #1a2526);
+  --muted: var(--ui-muted, #566768);
+  --rule: var(--ui-border, #dbe4e4);
+  --accent: var(--ui-accent, #0b6e70);
+  /* Derived, in light and dark alike: a raised surface a step from the page, and the accent's tint. */
+  --surface: color-mix(in oklab, var(--fg) 4%, var(--bg)); /* oklab: no hue to swing between two greys */
+  --accent-soft: color-mix(in oklch, var(--accent) 12%, var(--bg));
+  --code-bg: var(--surface);
   /* Highlighted code: the theme's own background, and line tints light enough that every token keeps WCAG AA. */
   --shiki-bg: #ffffff;
   --line-highlight: rgba(11, 110, 112, 0.07);
   --line-add: rgba(47, 158, 110, 0.1);
   --line-remove: rgba(208, 69, 59, 0.08);
-  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: var(--ui-font, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif);
+  --mono: var(--ui-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   color-scheme: light;
 }
 /* Dark: when the system is dark and light wasn't chosen, or when dark was chosen (theme toggle). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0c1213;
-    --surface: #121b1c;
-    --fg: #e3eded;
-    --muted: #93a6a7;
-    --rule: #223031;
-    --accent: #4cc9cb;
-    --accent-soft: rgba(76, 201, 203, 0.12);
-    --code-bg: #121b1c;
-  --shiki-bg: var(--code-bg);
-  --line-highlight: rgba(76, 201, 203, 0.12);
-  --line-add: rgba(47, 158, 110, 0.14);
-  --line-remove: rgba(208, 69, 59, 0.14);
+    --bg: var(--ui-bg, #0c1213);
+    --fg: var(--ui-fg, #e3eded);
+    --muted: var(--ui-muted, #93a6a7);
+    --rule: var(--ui-border, #223031);
+    --accent: var(--ui-accent, #4cc9cb);
+    --shiki-bg: var(--code-bg);
+    --line-highlight: rgba(76, 201, 203, 0.12);
+    --line-add: rgba(47, 158, 110, 0.14);
+    --line-remove: rgba(208, 69, 59, 0.14);
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #0c1213;
-  --surface: #121b1c;
-  --fg: #e3eded;
-  --muted: #93a6a7;
-  --rule: #223031;
-  --accent: #4cc9cb;
-  --accent-soft: rgba(76, 201, 203, 0.12);
-  --code-bg: #121b1c;
+  --bg: var(--ui-bg, #0c1213);
+  --fg: var(--ui-fg, #e3eded);
+  --muted: var(--ui-muted, #93a6a7);
+  --rule: var(--ui-border, #223031);
+  --accent: var(--ui-accent, #4cc9cb);
   --shiki-bg: var(--code-bg);
   --line-highlight: rgba(76, 201, 203, 0.12);
   --line-add: rgba(47, 158, 110, 0.14);
@@ -103,12 +102,12 @@ body {
 }
 a { color: var(--accent); text-underline-offset: 3px; }
 /* Skip link: off screen until it has keyboard focus. */
-.skip-link { position: absolute; left: 12px; top: -48px; z-index: 100; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: var(--bg); font-weight: 600; text-decoration: none; }
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 100; padding: 8px 14px; border-radius: var(--ui-radius-md, 8px); background: var(--accent); color: var(--bg); font-weight: var(--ui-weight-semibold, 600); text-decoration: none; }
 .skip-link:focus { top: 12px; }
 /* Focused by the skip link and after navigation (the new page's heading or <main>), not controls: no ring after a
    click; keyboard users keep it so they can see where they are. */
 [tabindex="-1"]:focus:not(:focus-visible) { outline: none; } /* keyboard focus (the skip link) keeps its ring */
-a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui-focus-width, 2px) solid var(--accent); outline-offset: var(--ui-focus-offset, 2px); border-radius: var(--ui-radius-sm, 4px); }
 
 .site-header {
   position: sticky;
@@ -124,8 +123,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
   padding: 0 max(16px, env(safe-area-inset-right, 0px), calc((100% - var(--page-width)) / 2 + 16px)) 0 max(16px, env(safe-area-inset-left, 0px), calc((100% - var(--page-width)) / 2 + 16px));
   border-bottom: 1px solid var(--rule);
 }
-.brand { @apply inline-flex items-center text-fg no-underline; gap: 10px; font-weight: 600; font-size: 18px; }
-.js { color: var(--accent); font-weight: 500; }
+.brand { @apply inline-flex items-center text-fg no-underline; gap: 10px; font-weight: var(--ui-weight-semibold, 600); font-size: 18px; }
+.js { color: var(--accent); font-weight: var(--ui-weight-medium, 500); }
 .site-header nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .site-header nav a { @apply text-muted no-underline; font-size: 15px; }
 .site-header nav a:hover { @apply text-fg; }
@@ -152,11 +151,11 @@ li { margin-bottom: 6px; }
 
 /* A long inline name breaks rather than widen the page at 320px (WCAG 1.4.10); code blocks scroll in their own box.
    break-word, not anywhere: anywhere also shrinks min-content, so table columns squeeze code mid-word at 375px. */
-code { font: 0.9em var(--mono); background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; overflow-wrap: break-word; }
+code { font: 0.9em var(--mono); background: var(--code-bg); padding: 0.1em 0.35em; border-radius: var(--ui-radius-sm, 4px); overflow-wrap: break-word; }
 pre {
   background: var(--code-bg);
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md, 8px);
   padding: 14px 16px;
   overflow-x: auto;
   margin: 0 0 20px;
@@ -175,12 +174,12 @@ pre code { background: none; padding: 0; font-size: 14px; line-height: 1.55; ove
 .sample pre { padding-right: 72px; }
 .copy {
   @apply absolute border border-rule bg-bg text-muted cursor-pointer;
-  top: 8px; right: 8px; font: 600 12px var(--sans); padding: 4px 10px; border-radius: 6px;
+  top: 8px; right: 8px; font: 600 12px var(--sans); padding: 4px 10px; border-radius: var(--ui-radius-sm, 4px);
 }
 .copy:hover { @apply text-accent border-accent; }
 .theme-toggle {
   @apply border border-rule bg-transparent text-fg cursor-pointer;
-  font-size: 16px; line-height: 1; width: 30px; height: 30px; border-radius: 8px;
+  font-size: 16px; line-height: 1; width: 30px; height: 30px; border-radius: var(--ui-radius-md, 8px);
 }
 .theme-toggle:hover { @apply border-accent text-accent; }
 .site-header nav { align-items: center; }
@@ -197,7 +196,7 @@ pre code { background: none; padding: 0; font-size: 14px; line-height: 1.55; ove
 .edit { font-size: 14px; }
 .updated { @apply text-muted; margin: 4px 0 0; font-size: 14px; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
-.pager a { @apply block border border-rule no-underline font-semibold; padding: 12px 14px; border-radius: 8px; }
+.pager a { @apply block border border-rule no-underline font-semibold; padding: 12px 14px; border-radius: var(--ui-radius-md, 8px); }
 .pager a:hover { @apply border-accent; }
 .pager small { @apply block font-normal text-muted; font-size: 12px; }
 .pager .next { @apply col-start-2 text-right; }
@@ -214,28 +213,28 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 .social { @apply flex items-center; gap: 2px; }
 .social a, .more-button, .menu-button {
   @apply inline-flex items-center justify-center border-0 bg-transparent text-muted cursor-pointer no-underline;
-  min-width: 40px; height: 40px; padding: 0 6px; border-radius: 8px;
+  min-width: 40px; height: 40px; padding: 0 6px; border-radius: var(--ui-radius-md, 8px);
 }
 .social a:hover, .more-button:hover, .menu-button:hover { @apply text-fg bg-accent-soft; }
-.npm { padding: 1px 5px; border: 1.8px solid currentColor; border-radius: 4px; font: 700 11px/1.3 var(--mono); }
+.npm { padding: 1px 5px; border: 1.8px solid currentColor; border-radius: var(--ui-radius-sm, 4px); font: 700 11px/1.3 var(--mono); }
 .more-button, .menu-button { display: none; }
 .more {
   @apply m-0 border border-rule bg-bg text-fg;
-  inset: auto; padding: 6px; min-width: 200px; border-radius: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18); position-area: bottom span-left;
+  inset: auto; padding: 6px; min-width: 200px; border-radius: var(--ui-radius-lg, 12px); box-shadow: var(--ui-shadow, 0 16px 40px rgba(0, 0, 0, 0.18)); position-area: bottom span-left;
 }
-.more a { @apply flex items-center text-fg no-underline; min-height: 44px; padding: 0 12px; border-radius: 8px; }
+.more a { @apply flex items-center text-fg no-underline; min-height: 44px; padding: 0 12px; border-radius: var(--ui-radius-md, 8px); }
 .more a:hover { @apply bg-accent-soft; }
 
 /* Search: a button in the header, a modal dialog with the results. */
 .search-button {
   @apply inline-flex items-center border border-rule bg-bg text-muted cursor-pointer;
-  gap: 8px; height: 40px; min-width: 40px; padding: 0 10px; border-radius: 10px; font: inherit; font-size: 14px;
+  gap: 8px; height: 40px; min-width: 40px; padding: 0 10px; border-radius: var(--ui-radius-md, 8px); font: inherit; font-size: 14px;
 }
 .search-button:hover { @apply text-fg border-accent; }
-.search-button kbd { @apply border border-rule; padding: 1px 6px; border-radius: 6px; font: 12px var(--mono); }
+.search-button kbd { @apply border border-rule; padding: 1px 6px; border-radius: var(--ui-radius-sm, 4px); font: 12px var(--mono); }
 .search-dialog {
   @apply p-0 border border-rule bg-bg text-fg;
-  width: min(640px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 96px)); margin: 72px auto auto; border-radius: 14px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+  width: min(640px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 96px)); margin: 72px auto auto; border-radius: var(--ui-radius-lg, 12px); box-shadow: var(--ui-shadow, 0 24px 64px rgba(0, 0, 0, 0.3));
 }
 .search-dialog::backdrop { background: rgba(15, 23, 25, 0.45); }
 .search-box { @apply flex flex-col; max-height: inherit; }
@@ -245,9 +244,9 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 .search-status { @apply m-0 text-muted; padding: 8px 16px 0; font-size: 13px; }
 .search-status:empty { display: none; }
 #search-results { @apply list-none m-0 overflow-y-auto; padding: 8px; }
-#search-results a { @apply grid text-fg no-underline; gap: 2px; padding: 10px 12px; border-radius: 10px; }
+#search-results a { @apply grid text-fg no-underline; gap: 2px; padding: 10px 12px; border-radius: var(--ui-radius-md, 8px); }
 #search-results a[aria-selected="true"], #search-results a:hover { @apply bg-accent-soft; }
-.search-heading { font-weight: 600; }
+.search-heading { font-weight: var(--ui-weight-semibold, 600); }
 .search-page { @apply text-accent; font-size: 13px; }
 .search-text { @apply text-muted line-clamp-2; font-size: 13px; }
 
@@ -260,14 +259,14 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 
 /* On this page */
 .toc { position: sticky; top: var(--header-height); align-self: start; max-height: calc(100vh - var(--header-height)); overflow-y: auto; padding: 36px 16px; font-size: 14px; }
-.toc p { margin: 0 0 8px; font-weight: 600; }
+.toc p { margin: 0 0 8px; font-weight: var(--ui-weight-semibold, 600); }
 .toc ul, .toc-inline ul { @apply list-none m-0 p-0; }
 .toc li, .toc-inline li { margin: 0 0 6px; }
 .toc li.sub, .toc-inline li.sub { padding-left: 14px; }
 .toc a, .toc-inline a { @apply text-muted no-underline; }
 .toc a:hover, .toc-inline a:hover { @apply text-accent; }
-.toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: 10px; }
-.toc-inline > summary { @apply flex items-center cursor-pointer; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 600; }
+.toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: var(--ui-radius-md, 8px); }
+.toc-inline > summary { @apply flex items-center cursor-pointer; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: var(--ui-weight-semibold, 600); }
 .toc-inline ul { padding: 0 14px 12px; font-size: 14px; }
 /* 24px targets (WCAG 2.5.8): the first link sits right under the summary, too close to pass by spacing. */
 .toc-inline a { display: inline-block; min-height: 24px; }
@@ -289,7 +288,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
   .sidebar[popover]:popover-open { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: min(340px, 86vw); height: 100%; max-height: none; padding: 0 12px 16px; border-right: 1px solid var(--rule); background: var(--bg); box-shadow: 8px 0 32px rgba(0, 0, 0, 0.25); }
   .sidebar[popover]::backdrop { background: rgba(15, 23, 25, 0.45); }
   .sidebar-head { @apply flex items-center justify-between font-bold border-b border-rule; min-height: 60px; margin: 0 -12px 8px; padding: 0 8px 0 16px; }
-  .sidebar-head button { @apply border-0 bg-transparent text-muted cursor-pointer; width: 44px; height: 44px; border-radius: 8px; }
+  .sidebar-head button { @apply border-0 bg-transparent text-muted cursor-pointer; width: 44px; height: 44px; border-radius: var(--ui-radius-md, 8px); }
   /* Pinned to the bottom of the drawer, over the list as it scrolls (the drawer's 16px bottom padding included). */
   .sidebar-links { display: flex; flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -12px -16px; padding: 12px 16px 16px; background: var(--bg); }
   .sidebar-switch { display: grid; }
@@ -309,11 +308,11 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 }
 
 /* ::: details blocks from Markdown: a native <details>. */
-details.custom-block { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin: 20px 0; }
-details.custom-block > summary { cursor: pointer; font-weight: 600; }
+details.custom-block { border: 1px solid var(--rule); border-radius: var(--ui-radius-md, 8px); padding: 10px 14px; margin: 20px 0; }
+details.custom-block > summary { cursor: pointer; font-weight: var(--ui-weight-semibold, 600); }
 details.custom-block[open] > summary { margin-bottom: 8px; }
 /* {since=…} / {deprecated=…} badges from @clarusjs/content: when a feature came, and when it goes. */
-.version { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 1.6; white-space: nowrap; color: var(--accent); background: var(--accent-soft); }
+.version { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 1px 8px; border-radius: var(--ui-radius-full, 999px); font-size: 12px; font-weight: var(--ui-weight-medium, 500); line-height: 1.6; white-space: nowrap; color: var(--accent); background: var(--accent-soft); }
 .version[data-version='deprecated'], .version[data-version='removed'] { color: var(--muted); background: var(--surface); border: 1px solid var(--rule); }
 
 /* Highlighted code from Markdown (Shiki, build time). Tokens carry both themes as variables; the page picks one. */
@@ -323,7 +322,7 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .code-block { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: minmax(33px, auto); align-items: center; }
 .code-block > * { grid-column: 1 / -1; }
 .code-block[hidden] { display: none; } /* a grid still honours hidden (a page showing one block at a time) */
-.code-block::before { content: ''; grid-area: 1 / 1 / 2 / -1; align-self: stretch; border: 1px solid var(--rule); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--code-bg); }
+.code-block::before { content: ''; grid-area: 1 / 1 / 2 / -1; align-self: stretch; border: 1px solid var(--rule); border-bottom: 0; border-radius: var(--ui-radius-md, 8px) 8px 0 0; background: var(--code-bg); }
 .code-block pre { grid-row: 2; margin: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 .code-block .lang { grid-area: 1 / 1; padding: 0 12px; font: 12px var(--mono); color: var(--muted); pointer-events: none; }
 .code-block .code-title { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; margin: 0; padding: 6px 12px; font: 600 13px/20px var(--mono); }
@@ -348,9 +347,9 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 /* ::: code-group: radio tabs, no JavaScript. The checked tab's label is followed by its block. */
 .code-group { display: flex; flex-wrap: wrap; margin: 0 0 20px; }
 .code-group > input { position: absolute; opacity: 0; pointer-events: none; }
-.code-group > label { order: 0; font: 600 13px var(--mono); padding: 6px 12px; border: 1px solid var(--rule); border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--muted); cursor: pointer; }
+.code-group > label { order: 0; font: 600 13px var(--mono); padding: 6px 12px; border: 1px solid var(--rule); border-bottom: 0; border-radius: var(--ui-radius-md, 8px) 8px 0 0; color: var(--muted); cursor: pointer; }
 .code-group > input:checked + label { color: var(--accent); background: var(--code-bg); }
-.code-group > input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.code-group > input:focus-visible + label { outline: var(--ui-focus-width, 2px) solid var(--accent); outline-offset: var(--ui-focus-offset, 2px); }
 /* ```mermaid diagrams (mermaid.tscl): the source until drawn, then the SVG at full size, scrolling sideways when wider than the column */
 .mermaid-diagram { margin: 0 0 20px; }
 .mermaid-svg { display: flex; overflow-x: auto; }
@@ -393,30 +392,30 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 :root[data-theme='dark'] { --xp: #ffd23f; --xp-soft: rgba(255, 210, 63, 0.12); }
 
 /* Quizzes: big options to tap, then the right one green and a wrong pick red. */
-.quiz { @apply border border-rule bg-surface; margin: 24px 0; padding: 18px; border-radius: 14px; }
-.quiz-question { font-weight: 600; margin: 0 0 12px; }
+.quiz { @apply border border-rule bg-surface; margin: 24px 0; padding: 18px; border-radius: var(--ui-radius-lg, 12px); }
+.quiz-question { font-weight: var(--ui-weight-semibold, 600); margin: 0 0 12px; }
 .quiz-options { @apply grid; gap: 8px; }
-.quiz-options label { @apply flex items-center bg-bg cursor-pointer; gap: 10px; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--rule); border-radius: 12px; }
+.quiz-options label { @apply flex items-center bg-bg cursor-pointer; gap: 10px; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--rule); border-radius: var(--ui-radius-lg, 12px); }
 .quiz-options label:has(input:checked) { @apply border-accent bg-accent-soft; }
-.quiz-options label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.quiz-options label:has(input:focus-visible) { outline: var(--ui-focus-width, 2px) solid var(--accent); outline-offset: var(--ui-focus-offset, 2px); }
 .quiz .quiz-options label.right { border-color: var(--ok); background: var(--ok-soft); }
 .quiz .quiz-options label.wrong { border-color: var(--bad); background: var(--bad-soft); }
-.quiz-options .mark { margin-left: auto; font-size: 13px; font-weight: 700; }
+.quiz-options .mark { margin-left: auto; font-size: 13px; font-weight: var(--ui-weight-bold, 700); }
 .quiz-options .right .mark { color: var(--ok); }
 .quiz-options .wrong .mark { color: var(--bad); }
 .quiz-options input { accent-color: var(--accent); width: 18px; height: 18px; }
-.quiz-check { @apply border-0 bg-accent text-bg cursor-pointer; margin-top: 12px; min-height: 44px; padding: 0 18px; border-radius: 10px; font: inherit; font-weight: 700; }
+.quiz-check { @apply border-0 bg-accent text-bg cursor-pointer; margin-top: 12px; min-height: 44px; padding: 0 18px; border-radius: var(--ui-radius-md, 8px); font: inherit; font-weight: var(--ui-weight-bold, 700); }
 .quiz-check:disabled { opacity: 0.5; cursor: default; }
 .quiz-status { margin: 8px 0 0; font-size: 14px; }
 .quiz-status:empty { display: none; }
 .quiz-answer { margin-top: 12px; font-size: 15px; }
 .quiz-answer > summary { @apply cursor-pointer text-muted; }
-.quiz-correct { font-weight: 600; margin: 8px 0; }
+.quiz-correct { font-weight: var(--ui-weight-semibold, 600); margin: 8px 0; }
 
 /* Learn: the XP chip, lesson states in the sidebar (a hint: every lesson stays open), the progress page. */
 .xp-chip {
   @apply inline-flex items-center border border-rule bg-bg text-fg font-bold no-underline whitespace-nowrap;
-  gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 14px;
+  gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--ui-radius-full, 999px); font-size: 14px;
 }
 .xp-chip[hidden] { display: none; }
 .xp-chip svg { color: #c99400; }
@@ -427,17 +426,17 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .sidebar a[data-status="locked"] { color: var(--muted); }
 .status-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .progress-board .status-note { position: static; width: auto; height: auto; clip-path: none; color: var(--muted); font-size: 14px; }
-.progress-note { @apply border border-rule bg-surface; padding: 12px 14px; border-radius: 10px; }
+.progress-note { @apply border border-rule bg-surface; padding: 12px 14px; border-radius: var(--ui-radius-md, 8px); }
 .progress-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 24px; }
-.progress-stats div { @apply border border-rule bg-surface; padding: 14px 16px; border-radius: 12px; }
+.progress-stats div { @apply border border-rule bg-surface; padding: 14px 16px; border-radius: var(--ui-radius-lg, 12px); }
 .progress-stats dt { @apply text-muted; font-size: 13px; }
-.progress-stats dd { margin: 4px 0 0; font-size: 22px; font-weight: 700; }
+.progress-stats dd { margin: 4px 0 0; font-size: 22px; font-weight: var(--ui-weight-bold, 700); }
 .badges { @apply grid p-0 list-none; gap: 8px; }
-.badges li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 12px 14px; border: 1px dashed var(--rule); border-radius: 12px; color: var(--muted); }
+.badges li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 12px 14px; border: 1px dashed var(--rule); border-radius: var(--ui-radius-lg, 12px); color: var(--muted); }
 .badges li.earned { border-style: solid; border-color: var(--ok); color: var(--fg); background: var(--ok-soft); }
-.badges em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: 700; }
+.badges em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: var(--ui-weight-bold, 700); }
 .progress-lessons li[data-status="done"] a::after { content: ' ✓'; color: var(--ok); }
-.progress-reset { @apply bg-transparent cursor-pointer; margin-top: 16px; min-height: 44px; padding: 0 16px; border: 1px solid var(--bad); border-radius: 10px; color: var(--bad); font: inherit; font-weight: 600; }
+.progress-reset { @apply bg-transparent cursor-pointer; margin-top: 16px; min-height: 44px; padding: 0 16px; border: 1px solid var(--bad); border-radius: var(--ui-radius-md, 8px); color: var(--bad); font: inherit; font-weight: var(--ui-weight-semibold, 600); }
 
 /* While a page change runs (fragments or the client router set data-cl-navigating on <html>): a thin bar at the top.
    Shown after a short delay, so fast swaps don't flash it. */
