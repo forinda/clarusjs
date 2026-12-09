@@ -36,10 +36,17 @@
     color: inherit;
     text-decoration: none;
   }
-  :where([data-part='sidebar']) a:hover,
+  :where([data-part='sidebar']) a:hover {
+    background: var(--ui-muted-bg);
+  }
+  /* The current page: the accent's soft tint, and a bar at its start edge (not by colour alone). */
   :where([data-part='sidebar']) a[aria-current='page'] {
     background: var(--ui-sidebar-accent);
     color: var(--ui-sidebar-accent-fg);
+    box-shadow: inset 3px 0 0 var(--ui-accent);
+  }
+  :where([data-part='sidebar']) a[aria-current='page']:dir(rtl) {
+    box-shadow: inset -3px 0 0 var(--ui-accent);
   }
   :where([data-part='sidebar-trigger']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);

@@ -273,8 +273,17 @@ const oklch = (hex: string) => {
 
 test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
   expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))')
-  for (const k of ['secondary', 'muted-bg', 'sidebar-accent']) expect(derived[k], k).toBe('var(--ui-subtle)')
+  for (const k of ['secondary', 'muted-bg']) expect(derived[k], k).toBe('var(--ui-subtle)')
   expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
+  expect(blockOf(":where([data-part='sidebar']) a:hover")).toContain('background: var(--ui-muted-bg);')
+})
+
+test('D2: the sidebar\'s current page is a selection: the soft accent tint (in dark --ui-subtle is the raised surface\'s own colour) and an accent bar, not colour alone', () => {
+  expect(derived['sidebar-accent']).toBe('var(--ui-accent-soft)')
+  const current = blockOf(":where([data-part='sidebar']) a[aria-current='page']")
+  expect(current).toContain('background: var(--ui-sidebar-accent);')
+  expect(current).toContain('box-shadow: inset 3px 0 0 var(--ui-accent);')
+  expect(blockOf(":where([data-part='sidebar']) a[aria-current='page']:dir(rtl)")).toContain('box-shadow: inset -3px 0 0 var(--ui-accent);')
 })
 
 test('R4: light neutrals are tinted toward the accent\'s hue (D2), lightly (OKLCH chroma 0.005 to 0.03)', () => {

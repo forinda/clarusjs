@@ -220,6 +220,6 @@
   --ui-secondary: var(--ui-subtle);
   --ui-secondary-fg: var(--ui-fg);
   --ui-muted-bg: var(--ui-subtle);
-  --ui-sidebar-accent: var(--ui-subtle);
+  --ui-sidebar-accent: var(--ui-accent-soft);
   --ui-sidebar-accent-fg: var(--ui-accent-soft-fg);
 }

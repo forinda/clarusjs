@@ -78,7 +78,7 @@ export const DERIVED: [name: string, value: string][] = [
   ['secondary', 'var(--ui-subtle)'],
   ['secondary-fg', 'var(--ui-fg)'],
   ['muted-bg', 'var(--ui-subtle)'],
-  ['sidebar-accent', 'var(--ui-subtle)'],
+  ['sidebar-accent', 'var(--ui-accent-soft)'],
   ['sidebar-accent-fg', 'var(--ui-accent-soft-fg)'],
 ]
 
