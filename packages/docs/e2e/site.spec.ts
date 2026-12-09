@@ -291,6 +291,27 @@ test('home: two islands share the to-do store', async ({ page }) => {
   await expect(summary).toContainText('2 items')
 })
 
+test('external stores (#884): two islands share a Zustand-shaped store through from(), and show its value after a fragment navigation', async ({ page }) => {
+  const documents: string[] = []
+  page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
+  await page.goto('/guide/external-stores')
+  const counters = page.locator('cl-island[c="external-counter"]')
+  for (const island of await counters.all()) await expect(island).toHaveAttribute('data-cl-ready', '')
+  await counters.first().locator('button').click()
+  await counters.first().locator('button').click()
+  await expect(counters.locator('button')).toHaveText(['Clicked 2 times', 'Clicked 2 times'])
+  // Away and back by fragment navigation: the server rendered 0; the islands read the store when they attach.
+  await page.locator('.sidebar a[href="/guide/stores"]').click()
+  await expect(page.locator('h1')).toHaveText('Shared stores')
+  await page.locator('#content').getByRole('link', { name: 'External stores', exact: true }).click()
+  await expect(page.locator('h1')).toHaveText('External stores')
+  for (const island of await counters.all()) await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(counters.locator('button')).toHaveText(['Clicked 2 times', 'Clicked 2 times'])
+  await counters.last().locator('button').click()
+  await expect(counters.locator('button')).toHaveText(['Clicked 3 times', 'Clicked 3 times'])
+  expect(documents).toEqual(['/guide/external-stores'])
+})
+
 test('theme toggle cycles system → light → dark and is remembered across pages', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/guide/islands')

@@ -389,6 +389,15 @@ test('size budget: clarusjs/motion stays within 2,720 B gzip on its own, and a s
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)
 
+// 320 B: clarusjs/interop's from() (#884) measured 305 B, with env.ts's `browser` inlined (an app shares it with the
+// runtime). Its own entry: the runtime and the fixture site don't change.
+test('size budget: clarusjs/interop stays within 320 B gzip on its own, and a site without it ships none of it', async () => {
+  const size = await moduleSize('interop.ts')
+  expect(size, `clarusjs/interop: ${size} B gzip`).toBeLessThanOrEqual(320)
+  const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
+  for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('unsubscribe')
+}, 60_000)
+
 // 4 KB: clarusjs/forms is at 3,582 B of 3,584 after #585 (one pass over the fields per change, dirty, shown); its
 // review fixes (dirty telling arrays from objects, slot counts kept per refresh for long lists) take it to 3,609 B.
 // 4 KB + 64 (4,160 B): per-step remote checks (form()'s steps option: run, abort, land their errors) take it from 3,819 B
