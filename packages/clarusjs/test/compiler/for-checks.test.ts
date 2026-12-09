@@ -53,3 +53,9 @@ test('#842 P4: a <title> inside <svg> is not raw text: @if and reactive holes in
   expect(() => build(island('<svg><title>@if (on) {a}{{ on }}</title></svg>'))).not.toThrow()
   expect(() => build(island('<svg><foreignObject><textarea>@if (on) {a}</textarea></foreignObject></svg>'))).toThrow(/@if inside <textarea>/)
 })
+
+test('#842 P4: content passed to a component inside <svg> may land in HTML (a <foreignObject> slot): its <title> is raw text', () => {
+  const box = (inner: string) => build(`@import htmlBox from './html-box.tscl'\n<script>let on = state(true)</script>\n<div><svg><html-box>${inner}</html-box></svg><button (click)="on = !on">x</button></div>`)
+  expect(() => box('<title>{{ on }}</title>')).toThrow(/reactive \{\{ \}\} inside <title>/)
+  expect(() => box('<title>@if (on) {a}</title>')).toThrow(/@if inside <title>/)
+})

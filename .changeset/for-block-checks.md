@@ -9,4 +9,4 @@
 - In an island, an `@if`, `@for` or `@await` inside `<textarea>`, `<title>` or `<style>`: their content is raw text, where the block's markers are only text, so the block never updated. Reactive `{{ }}` holes there were already an error.
 - In an island, a block rendering `<tr>` rows straight inside `<table>`: the HTML parser moves the rows into a `<tbody>` of its own, away from the list's markers, and the list corrupted on its first reorder or removal. Wrap the rows in `<tbody>`.
 
-A `<title>` inside `<svg>` is no longer taken for raw text: a reactive `{{ }}` in it, refused before, now compiles in an island.
+A `<title>` inside `<svg>` is no longer taken for raw text: a reactive `{{ }}` in it, refused before, now compiles in an island (a `<title>` in content passed to a component stays raw text: the component may put it in a `<foreignObject>`).

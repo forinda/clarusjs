@@ -495,11 +495,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const nodes_: IRNode[] = []
         const parent = out
         const outerTag = parentTag
+        const outerSvg = inSvg
         out = nodes_
-        parentTag = undefined // content goes where the child puts it
+        // Content goes where the child puts it: maybe in a <foreignObject>, so not known to be SVG.
+        parentTag = undefined
+        inSvg = false
         list.forEach((child) => visit(child, rawText))
         out = parent
         parentTag = outerTag
+        inSvg = outerSvg
         return nodes_
       }
       const fills: { name: string; params?: string; nodes: IRNode[] }[] = []
