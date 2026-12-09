@@ -33,7 +33,6 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   }, null)
   return (__cl_p) => __cl_batch(() => {
     max.set(__cl_p.max === undefined ? (5) : __cl_p.max)
-    if (__cl_p.value !== __cl_props.value) value.own(__cl_p.value === undefined ? (0) : __cl_p.value)
-    __cl_props = __cl_p
+    value.own(__cl_p.value === undefined ? (0) : __cl_p.value)
   })
 }

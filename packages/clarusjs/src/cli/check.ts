@@ -61,7 +61,9 @@ function inSource(original: string, converted: string, offset: number): number |
 /** A page's .load.ts that exports load(), as an import specifier: what it returns is checked against the inputs. */
 export function loaderOf(path: string): string | undefined {
   const loaderPath = path.replace(/\.[^./]+$/, '.load.ts')
-  const hasLoad = existsSync(loaderPath) && /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b/.test(readFileSync(loaderPath, 'utf8'))
+  const code = existsSync(loaderPath) ? readFileSync(loaderPath, 'utf8') : ''
+  const hasLoad = /export\s+(async\s+)?function\s+load\b|export\s+(const|let)\s+load\b/.test(code)
+    || [...code.matchAll(/export\s*\{([^}]*)\}/g)].some((m) => m[1]!.split(',').some((s) => /^(?:[\w$]+\s+as\s+)?load$/.test(s.trim())))
   return hasLoad ? `./${basename(loaderPath)}` : undefined
 }
 

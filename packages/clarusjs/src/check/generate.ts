@@ -117,7 +117,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (!ownRuntime.has('shared')) {
     emit('/** A store\'s `state()` in this island: read and written as a plain variable, in sync with every island using it. @see https://clarusjs.com/reference/runtime#shared */\n')
     // #884: shared() writes the store and reads its initial: a derived() is an error saying what to pass.
-    emit('declare function shared<S>(store: S extends { set(v: never): void; initial: unknown } ? S : "a state() or from() store, not a derived()"): S extends { get(): infer T } ? T : never\n')
+    emit('declare function shared<S>(store: S extends { get(): unknown; set(v: never): void; initial: unknown } ? S : "a state() or from() store, not a derived()"): S extends { get(): infer T } ? T : never\n')
   }
   // defProps() and the other factories are compiled away: declared only for their hover, in a block at the factory's
   // own statement (see copyScript; a global declaration would let the script read the name as a value elsewhere, which
@@ -133,7 +133,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit('declare function effect(fn: () => void | (() => void)): () => void\n')
   }
   emit('declare function __cl_use(value: unknown): void\n')
-  emit('declare function __cl_list<L extends Iterable<unknown> | null | undefined>(list: L): NonNullable<L>\n')
+  emit('declare function __cl_list<L extends Iterable<unknown> | null | undefined>(list: L): NonNullable<L> | []\n') // []: a null list (#842)
   emit('declare const __cl_bool: boolean\n') // a row's $first…: boolean, not narrowed to false
   // @transition (name, options): typed as clarusjs/motion takes them. Declared only where used, so a file without one
   // needs no clarusjs/motion types.
@@ -204,7 +204,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
       // #1129: state(), derived() and shared() it imports itself mean what they do without the import (declared above):
       // blanked (with a comma after), so the declarations stay the only ones.
       const text = importedAs(imp.text, 'clarusjs/runtime').filter((x) => SIGNAL_CALLS.has(x.name))
-        .reduce((t, x) => { const end = x.end + (/^\s*,/.exec(t.slice(x.end))?.[0].length ?? 0); return t.slice(0, x.start) + ' '.repeat(end - x.start) + t.slice(end) }, imp.text)
+        .reduce((t, x) => {
+          let i = x.end, r = /\s+|\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/y // past spaces and comments to its comma
+          while ((r.lastIndex = i, r.test(t))) i = r.lastIndex
+          const end = t[i] === ',' ? i + 1 : x.end
+          return t.slice(0, x.start) + t.slice(x.start, end).replace(/[^\n]/g, ' ') + t.slice(end)
+        }, imp.text)
       copy(text, parsed.script.start + imp.start)
       emit('\n')
     }

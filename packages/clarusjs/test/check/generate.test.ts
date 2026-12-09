@@ -746,3 +746,71 @@ test('#842: @for takes a list that may be null or undefined; a non-iterable is s
     expect.stringMatching(/^src\/a\.tscl:8:16 Argument of type 'number' is not assignable to parameter of type 'Iterable<unknown>'/),
   ])
 })
+
+// A shared() store must have get(): the compiled reads call it. A store without one is the error that says what to pass.
+test('#884: shared() of a store without get() is an error, not a never value', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  let x = shared({ initial: 0, set(_v: number) {} })
+  let y = shared({ initial: 0, get: () => 1, set(_v: number) {} })
+</script>
+<p>{{ x }} {{ y.toFixed() }}</p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:2:18 .*is not assignable to parameter of type '"a state\(\) or from\(\) store, not a derived\(\)"'/),
+  ])
+})
+
+// #842: a list that is only ever null or undefined renders @empty; it type-checks as an empty list. any stays any.
+test('#842: @for over null, undefined or any type-checks', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  const loose: any = [1]
+</script>
+<ul>@for (r of null; track r) {<li>{{ r }}</li>} @empty {<li>none</li>}</ul>
+<ul>@for (r of undefined; track r) {<li>{{ r }}</li>} @empty {<li>none</li>}</ul>
+<ul>@for (r of loose; track r) {<li>{{ r.anything }}</li>}</ul>
+`,
+  })
+  expect(errors).toEqual([])
+})
+
+// #1129: a comment between an imported state() and its comma: the specifier is blanked with its comma all the same.
+test('#1129: a runtime import with a comment before a comma type-checks', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { state /* c */, derived // d
+    , effect } from 'clarusjs/runtime'
+  let n = state(0)
+  const twice = derived(() => n * 2)
+  effect(() => { n = twice })
+</script>
+<button (click)="n++">{{ n.toFixed() }}</button>
+`,
+  })
+  expect(errors).toEqual([])
+})
+
+// The comma is found by a scan, not a regex: a long run of slashes or comments with no comma after is quick.
+test('#1129: a runtime import with a long comment run and no comma type-checks quickly', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const started = Date.now()
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { effect, state ${'/'.repeat(50_000)}
+    ${'/**/'.repeat(12_500)} } from 'clarusjs/runtime'
+  let n = state(0)
+  effect(() => { n = 1 })
+</script>
+<button (click)="n++">{{ n.toFixed() }}</button>
+`,
+  })
+  expect(errors).toEqual([])
+  expect(Date.now() - started).toBeLessThan(10_000)
+})
