@@ -59,3 +59,10 @@ test('#842 P4: content passed to a component inside <svg> may land in HTML (a <f
   expect(() => box('<title>{{ on }}</title>')).toThrow(/reactive \{\{ \}\} inside <title>/)
   expect(() => box('<title>@if (on) {a}</title>')).toThrow(/@if inside <title>/)
 })
+
+test('#842 P4: an SVG <style> is not raw text (its comments stay Comment nodes): blocks in it are allowed, {{ }} holes are not', () => {
+  expect(() => build(island('<svg><style>@if (on) {circle} @else {rect} { fill: red; }</style></svg>'))).not.toThrow()
+  expect(() => build(island('<svg><style>{{ on }}</style></svg>'))).toThrow(/\{\{ \}\} holes are not supported in a <style>/)
+  expect(() => build(island('<style>@if (on) {circle} { fill: red; }</style>'))).toThrow(/@if inside <style>/)
+  expect(() => build(island('<svg><foreignObject><style>@if (on) {circle} { fill: red; }</style></foreignObject></svg>'))).toThrow(/@if inside <style>/)
+})

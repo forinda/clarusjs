@@ -271,9 +271,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     style: 'set a CSS custom property from the template ([style.--x]="value") and use var(--x) in the <style>',
   }
 
-  // A block in raw text (#842): its markers would be literal text in an island, so the browser can't find them.
+  // A block in raw text (#842): its markers would be literal text in an island, so the browser can't find them. An SVG
+  // <style> is parsed as markup, so they stay Comment nodes there ({{ }} holes in it are still refused, as CSS).
   const blockInRawText = (kind: string, rawText: string | undefined, at: number) => {
-    if (stateful && rawText) fail(`@${kind} inside <${rawText}> is not supported in an interactive component (raw text can't hold the block's update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, at)
+    if (stateful && rawText && !(inSvg && rawText === 'style')) fail(`@${kind} inside <${rawText}> is not supported in an interactive component (raw text can't hold the block's update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, at)
   }
   // Rows straight inside <table> (#842): the HTML parser moves them into a <tbody> of its own, away from the markers an
   // island's block puts around them. parentTag: the element being lowered into; viaBlock: the block in between, if any.
