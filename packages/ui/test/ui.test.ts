@@ -66,7 +66,7 @@ const scopedLight = tokenRule(/^:where\(\[data-theme='light'\]\) \{([^}]*)\}/m)
 const derived = tokenRule(/^:where\(:root, \[data-theme\], \[data-ui-theme\]\) \{([^}]*)\}/m)
 // The inputs: what a theme sets per mode (D2: one accent; everything else about it is derived).
 const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'accent-fg', 'danger', 'shadow']
-const NEW = ['danger-fg', 'input', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg', 'info', 'info-fg']
+const NEW = ['raised', 'overlay', 'danger-fg', 'input', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg', 'info', 'info-fg']
 const STATUS_SOFT = ['danger', 'warning', 'success', 'info'].flatMap((k) => [`${k}-soft`, `${k}-soft-fg`])
 const DERIVED = [...STATUS_SOFT, 'subtle', 'card', 'card-fg', 'popover', 'popover-fg', 'sidebar', 'sidebar-fg', 'sidebar-border', 'ring', 'accent-hover', 'accent-soft', 'accent-soft-fg', 'secondary', 'secondary-fg', 'muted-bg', 'sidebar-accent', 'sidebar-accent-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
@@ -75,7 +75,7 @@ const TYPE = ['type-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl
 const SCALES = [...TYPE, 'radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
 const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE, ...SCALES]
 
-test('theme builder: the :root rule defines 26 input tokens (5 of them chart colours) and the scales, and every dark rule defines every colour input', () => {
+test('theme builder: the :root rule defines 28 input tokens (5 of them chart colours) and the scales, and every dark rule defines every colour input', () => {
   expect(Object.keys(light).sort()).toEqual([...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].sort())
   expect(light.space).toBe('4px')
   expect(light['space-6']).toBe('calc(var(--ui-space) * 6)')
@@ -89,7 +89,8 @@ test('theme builder: the :root rule defines 26 input tokens (5 of them chart col
 
 test('R6: surfaces alias the background; the accent brings its ring, hover and soft tint (color-mix); declared where a theme can change', () => {
   expect(Object.keys(derived).sort()).toEqual([...DERIVED].sort())
-  for (const k of ['card', 'popover', 'sidebar']) expect(derived[k], k).toBe('var(--ui-bg)')
+  for (const k of ['card', 'sidebar']) expect(derived[k], k).toBe('var(--ui-raised)')
+  expect(derived.popover).toBe('var(--ui-overlay)')
   for (const k of ['card-fg', 'popover-fg', 'sidebar-fg', 'secondary-fg', 'accent-soft-fg']) expect(derived[k], k).toBe('var(--ui-fg)')
   expect(derived['sidebar-border']).toBe('var(--ui-border)')
   expect(derived.ring).toBe('var(--ui-accent)')
@@ -263,10 +264,11 @@ test('R5b: type scale from a rem base: 1.2 ratio upward, two small steps, leadin
 })
 
 const oklch = (hex: string) => {
+  // l is OKLCH lightness
   const [r, g, b] = hex.slice(1).match(/../g)!.map((x) => lin(parseInt(x, 16) / 255)) as [number, number, number]
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
   const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-  return { c: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 }
+  return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 }
 }
 
 test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
@@ -302,4 +304,27 @@ test('R3: warning is amber (OKLCH hue 70-85) in both modes, well apart from dang
     expect(w - d, `${set.warning} vs ${set.danger}`).toBeGreaterThanOrEqual(30)
   }
   expect(ratio(light['warning-fg']!, light.warning!)).toBeGreaterThanOrEqual(4.5)
+})
+
+test('R7: dark surfaces step lighter (raised +0.04 L, overlay +0.08 L), light ones stay the background; what sits on them still reads', () => {
+  expect([light.raised, light.overlay]).toEqual([light.bg, light.bg])
+  for (const set of [osDark, toggleDark, scopedDark]) {
+    const bg = oklch(set.bg!).l
+    expect(oklch(set.raised!).l - bg).toBeCloseTo(0.04, 2)
+    expect(oklch(set.overlay!).l - bg).toBeCloseTo(0.08, 2)
+    for (const s of [set.bg!, set.raised!, set.overlay!]) {
+      expect(ratio(set.input!, s), `input on ${s}`).toBeGreaterThanOrEqual(3)
+      for (const t of ['fg', 'muted', 'accent', 'danger', 'success', 'warning', 'info']) expect(ratio(set[t]!, s), `${t} on ${s}`).toBeGreaterThanOrEqual(4.5)
+    }
+  }
+})
+
+test('R7: the dark accent is the light one lighter and less saturated (+0.1 to +0.25 L, chroma down 15 to 25%); dark neutrals share its hue', () => {
+  const a = oklch(light.accent!), d = oklch(osDark.accent!)
+  expect(d.l - a.l).toBeGreaterThanOrEqual(0.1)
+  expect(d.l - a.l).toBeLessThanOrEqual(0.25)
+  expect(d.c / a.c).toBeGreaterThanOrEqual(0.75)
+  expect(d.c / a.c).toBeLessThanOrEqual(0.85)
+  for (const k of ['bg', 'fg', 'muted', 'border', 'input', 'raised', 'overlay']) expect(Math.abs(oklch(osDark[k]!).h - a.h), k).toBeLessThan(10)
+  expect(ratio(osDark['accent-fg']!, osDark.accent!)).toBeGreaterThanOrEqual(4.5)
 })

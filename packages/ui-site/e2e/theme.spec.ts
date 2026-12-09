@@ -73,7 +73,7 @@ test('theme builder: editing Brand › accent updates the preview at once', asyn
 test('theme builder: the dark toggle edits and shows the dark set; light stays', async ({ page }) => {
   await openBuilder(page)
   await scheme(page, 'dark')
-  expect(await token(page, 'bg')).toBe('#121a1b')
+  expect(await token(page, 'bg')).toBe('#121a1a')
   await page.getByLabel('Accent', { exact: true }).fill('#abcdef')
   await expect(page.locator(previewButton).first()).toHaveCSS('background-color', 'rgb(171, 205, 239)')
   await scheme(page, 'light')

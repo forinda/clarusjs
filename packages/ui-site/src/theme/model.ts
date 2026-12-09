@@ -48,7 +48,8 @@ export const SCALE: [name: string, value: string][] = [
 ]
 
 /**
- * The tokens derived from the inputs (D2), as [token, value]: surfaces alias the background, a neutral fill (subtle)
+ * The tokens derived from the inputs (D2), as [token, value]: cards and sidebars sit on the raised surface, popovers on
+ * the overlay, a neutral fill (subtle)
  * mixes a little text into it, and the accent brings its ring, hover and soft tint (kept for selection). toCss declares them on :where(:root, [data-theme], [data-ui-theme]) (or on its scope), so
  * a region that sets its own accent or theme recomputes them; any of them can still be overridden.
  */
@@ -63,11 +64,11 @@ export const DERIVED: [name: string, value: string][] = [
   ['info-soft', 'color-mix(in oklab, var(--ui-info) 12%, var(--ui-bg))'],
   ['info-soft-fg', 'var(--ui-info)'],
   ['subtle', 'color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))'], // a neutral fill: secondary, muted surfaces, hovers
-  ['card', 'var(--ui-bg)'],
+  ['card', 'var(--ui-raised)'],
   ['card-fg', 'var(--ui-fg)'],
-  ['popover', 'var(--ui-bg)'],
+  ['popover', 'var(--ui-overlay)'],
   ['popover-fg', 'var(--ui-fg)'],
-  ['sidebar', 'var(--ui-bg)'],
+  ['sidebar', 'var(--ui-raised)'],
   ['sidebar-fg', 'var(--ui-fg)'],
   ['sidebar-border', 'var(--ui-border)'],
   ['ring', 'var(--ui-accent)'],
@@ -163,11 +164,19 @@ export function darkFrom(light: Record<string, string>): Record<string, string> 
     else if (!HEX.test(v)) out[k] = v
     else if (SURFACES.includes(k)) out[k] = flip(v, 0.12, 0.3)
     else if (LINES.includes(k)) out[k] = flip(v, 0.3, 0.42)
-    else if (k === 'input') out[k] = flip(v, 0.54, 0.6) // a control's boundary: 3:1 on the dark background
+    else if (k === 'input') out[k] = flip(v, 0.58, 0.62) // a control's boundary: 3:1 on the dark surfaces
     else if (BRAND.includes(k)) { const [L, C, h] = toOklch(v); out[k] = fromOklch([Math.max(L, 0.75), C, h]) }
     else if (k === 'muted') out[k] = flip(v, 0.72, 0.8)
     else out[k] = flip(v, 0.9, 0.97) // text: fg, card-fg, popover-fg, *-fg on surfaces
   }
+  // Dark surfaces step lighter: raised (cards, sidebars) +0.04 L, overlay (popovers) +0.08 L, in the background's hue.
+  if (out.bg) {
+    const [L, C, h] = toOklch(out.bg)
+    if ('raised' in light) out.raised = fromOklch([L + 0.04, C, h])
+    if ('overlay' in light) out.overlay = fromOklch([L + 0.08, C, h])
+  }
+  // The accent: lighter and less saturated than in light (+0.2 L, chroma down 20%).
+  if (out.accent && HEX.test(light.accent ?? '')) { const [L, C, h] = toOklch(light.accent!); out.accent = fromOklch([Math.max(L + 0.2, 0.68), C * 0.8, h]) }
   // Text on a brand colour turns dark once the brand colour is light.
   for (const k of ['accent-fg', 'danger-fg', 'success-fg', 'warning-fg', 'info-fg']) if (k in out) out[k] = out.bg ?? '#0b1415'
   return out

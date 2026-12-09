@@ -24,7 +24,7 @@ test('toCss with a scope prefixes the dark selectors, for each selector in the l
   expect(css).toContain(":root[data-theme='dark'] .demo, :root[data-theme='dark'] [data-ui-preview] {")
 })
 
-test('every preset defines all 27 input tokens in light and the colour tokens in dark', () => {
+test('every preset defines all 29 input tokens in light and the colour tokens in dark', () => {
   for (const [name, t] of Object.entries(presets)) {
     expect(Object.keys(t.light).sort(), name).toEqual([...TOKEN_NAMES].sort())
     expect(Object.keys(t.dark).sort(), name).toEqual(TOKEN_NAMES.filter((n) => !MODELESS.includes(n)).sort())
@@ -205,4 +205,11 @@ test('R3: in every preset and mode, each status colour reads on its soft contain
     const set = { ...t.light, ...(mode === 'dark' ? t.dark : {}) }
     for (const k of ['danger', 'warning', 'success', 'info']) expect(contrast(set[k]!, mix(set[k]!, 0.12, set.bg!)), `${name} ${mode} ${k}`).toBeGreaterThanOrEqual(4.5)
   }
+})
+
+test('R7: darkFrom lifts the raised and overlay surfaces above the dark background, and keeps input 3:1 on all three', () => {
+  const dark = darkFrom(presets.teal.light)
+  expect(luminance(dark.raised!)).toBeGreaterThan(luminance(dark.bg!))
+  expect(luminance(dark.overlay!)).toBeGreaterThan(luminance(dark.raised!))
+  for (const s of ['bg', 'raised', 'overlay']) expect(contrast(dark.input!, dark[s]!), s).toBeGreaterThanOrEqual(3)
 })
