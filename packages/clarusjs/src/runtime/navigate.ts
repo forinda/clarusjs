@@ -28,6 +28,7 @@ type NavigateEvent = {
   signal: AbortSignal
   intercept(options: { handler(): Promise<void>; precommitHandler?(): Promise<void>; scroll?: 'after-transition' | 'manual' }): void
   info?: unknown
+  scroll(): void
 }
 
 /** The number of the latest navigation taken over (0 before any): only that one may change the document. */
@@ -39,6 +40,28 @@ let swapping = false
 let held = ''
 // The page's own inline scroll-behavior while a navigation's commit has made scrolling instant (else undefined).
 let ownScroll: string | null | undefined
+
+/**
+ * The navigator calls it right after it puts the new page in, before its islands load: the navigation's scroll (to the
+ * top, its #hash, or the position Back and Forward restore) happens then. Left to the browser, it waits until the
+ * navigation ends, after the islands' modules arrive: on a first visit the new page showed at the old page's position.
+ */
+export let swapped = () => {}
+
+/**
+ * Starts loading the new page's islands that attach right away (no `a` mode) as soon as its HTML is parsed, so their
+ * chunks arrive alongside the stylesheets and the in-between hooks; never awaited (a slow chunk must not hold the old
+ * page, #903). Resolved against the page, as the loader resolves them after the swap, so its own import finds them in
+ * the module map. Failures are the loader's to report.
+ * ponytail: from the page's origin only, within what the loader allows; a CDN base's islands (the loader's origin)
+ * still load when they attach. Add `new URL(import.meta.url).origin` (~19 B) when the budget has room.
+ */
+export function preload(doc: ParentNode, url: URL): void {
+  for (const el of doc.querySelectorAll('cl-island:not([a])')) {
+    const { href } = new URL(el.getAttribute('src')!, url)
+    if (href.startsWith(url.origin + '/')) import(/* @vite-ignore */ href).catch(() => {})
+  }
+}
 
 /** The router put in the next page's <html> attributes: keep scrolling instant, then put back that page's own. */
 export function newRoot({ style }: HTMLElement): void {
@@ -124,7 +147,8 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     ready()
     await onCommit
     await step('swapping')
-    return isCurrent()
+    // Once: the browser doesn't scroll again when the navigation ends. scroll: false keeps the position (restored below).
+    return isCurrent() && !!(swapped = () => (swapped = () => {}, keep || e.scroll()))
   }, e.signal).then((): unknown => isCurrent() && (keep && scrollTo(...keep), step('swapped'))).catch((err: unknown) => {
     if (!isCurrent()) return
     // Loaded normally: a reload once the URL changed (assign() would only move within the page with a #hash), else

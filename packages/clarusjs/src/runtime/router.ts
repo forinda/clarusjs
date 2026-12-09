@@ -3,7 +3,7 @@
 // the island loader attach. Later navigations between client routes are intercepted with the Navigation API;
 // browsers without it simply load pages normally.
 import { parse } from './serialize.ts'
-import { latest, newRoot, takeOver } from './navigate.ts'
+import { latest, newRoot, preload, swapped, takeOver } from './navigate.ts'
 
 export type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
@@ -17,7 +17,7 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
       const params: Record<string, string> = {}
       // Segment by segment: a [param] takes any one non-empty segment, anything else must be equal.
       const hit = want.length == got.length && want.every((w, i) => {
-        const key = /^\[([A-Za-z_$][\w$]*)\]$/.exec(w)?.[1]
+        const key = /^\[([A-Za-z_$][\w$]*)]$/.exec(w)?.[1]
         if (key == undefined) return w == got[i]
         params[key] = decodeURIComponent(got[i]!)
         return got[i] != ''
@@ -27,18 +27,16 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
   } catch {} // a malformed %-escape names no page
 }
 
-/** Render the client route at `url` into the document. False when `url` is not a client route. */
+/** Render the client route at `url` (`found`: its match in the route table) into the document. False when a newer navigation won. */
 export async function show(
   url: URL,
-  table: Entry[],
+  found: { r: string; params: Record<string, string> },
   // Awaited right before the swap (where the in-between hooks run): false once a newer navigation has started,
   // then this one must not touch the document.
   isCurrent: () => Promise<boolean> | boolean,
   signal?: AbortSignal,
   load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
 ): Promise<boolean> {
-  const found = matchRoute(table, url.pathname)
-  if (!found) return false
   const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
@@ -48,34 +46,45 @@ export async function show(
     }),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
-  const html = await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } })
+  const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
+  preload(doc, url)
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
   // titleTemplate, from the shell (always set: '%s' without one).
-  await swapIn(html, (title) => document.getElementById('cl-routes')!.dataset.title!.replace('%s', () => title))
+  await swapIn(doc, document.getElementById('cl-routes')!.dataset.title)
   return true
 }
 
 /**
- * Puts a whole page in: its body, its own <html> attributes (lang, dir, …), its title (through `title`, else as
+ * Puts a whole page in: its body, its own <html> attributes (lang, dir, …), its title (through the title `template`, else as
  * written) and its inline head scripts (such as setting the theme before paint, run once as on a normal load); then
  * attaches its islands (the loader also releases the old page's). The head stays. Resolves once the islands that
  * attach right away are attached.
  */
-export async function swapIn(html: string, title: (title: string) => string = (t) => t): Promise<void> {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
+let added: Element[] = []
+// A head tag's key (server/head.ts): two tags with the same one are the same tag. False: never replaced.
+const key = (e: Element) => (e as HTMLMetaElement).name || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
+
+export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
-  document.title = title(doc.title) // before islands attach: the loader announces it
-  // the shell: the site's viewport, then the page's own
-  const q = 'meta[name=viewport]'
-  const [site, own] = document.head.querySelectorAll<HTMLMetaElement>(q)
-  const next = [...doc.querySelectorAll<HTMLMetaElement>(q)].pop() ?? site
+  document.title = template.replace('%s', () => doc.title) // before islands attach: the loader announces it
+  // The page's <cl-head> tags and its own head's <meta>s (a layout's description, its viewport) go into the head, as on
+  // a full load (server/head.ts), in place of the head's tags with the same key (description, canonical, og:*…; the
+  // site's viewport, the shell's first, stays: a page without one gets it); the next swap takes them out again. (Its
+  // charset comes along too: unkeyed, it changes nothing.)
+  // ponytail: what they replaced isn't put back (it was the shell's: the first page's own, or a site default), so a
+  // page that doesn't set a key has none after a navigation, never another page's; keep the replaced tags to restore site defaults.
+  const site = document.head.querySelector('meta[name=viewport]')
+  for (const e of added) e.remove()
+  added = [...doc.querySelectorAll('cl-head>*,head>meta')]
+  for (const e of document.head.querySelectorAll('*')) e != site && added.some((t) => key(t) && key(t) == key(e)) && e.remove()
+  document.head.append(...added)
+  for (const e of doc.querySelectorAll('cl-head')) e.remove()
   document.body.replaceWith(doc.body)
-  if (own) own.content = next!.content
-  else if (next) document.head.append(next)
+  swapped()
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
     // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
     if (!/^(module|(text|application)\/javascript)?$/i.test(old.type)) continue
@@ -92,13 +101,16 @@ const routes = globalThis.document?.getElementById('cl-routes')
 if (routes) {
   const table = JSON.parse(routes.textContent!) as Entry[]
   // The first render is current until a navigation is taken over.
-  show(new URL(location.href), table, () => !latest).catch((err: Error) => {
+  show(new URL(location.href), matchRoute(table, location.pathname)!, () => !latest).catch((err: Error) => {
     if (latest) return
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
     fetch(routes.dataset.base! + (/^404/.test(err.message) ? 404 : 500))
       .then((res) => (res.ok ? res.text() : Promise.reject()))
-      .then(swapIn, () => { document.body.textContent = 'Could not load page.' })
+      .then((html) => swapIn(new DOMParser().parseFromString(html, 'text/html')), () => { document.body.textContent = 'Could not load page.' })
   })
   // Later navigations to client routes.
-  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, signal)))
+  takeOver((url) => {
+    const found = matchRoute(table, url.pathname)
+    return found && ((url, isCurrent, signal) => show(url, found, isCurrent, signal))
+  })
 }
