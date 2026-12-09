@@ -33,10 +33,10 @@ export async function show(
   table: Entry[],
   // Awaited right before the swap (where the in-between hooks run): false once a newer navigation has started,
   // then this one must not touch the document.
-  isCurrent: () => Promise<boolean> | boolean = () => true,
-  load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
+  isCurrent: () => Promise<boolean> | boolean,
   // Aborts the page's requests (with its navigation).
   signal?: AbortSignal,
+  load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
 ): Promise<boolean> {
   const found = matchRoute(table, url.pathname)
   if (!found) return false

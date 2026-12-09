@@ -10,6 +10,7 @@ const shell = Object.assign(document.createElement('script'), { id: 'cl-routes' 
 shell.dataset.title = '%s'
 document.head.append(shell)
 
+const now = () => true // isCurrent: no newer navigation
 const table = [{ p: '/app', r: '/render/app.js' }, { p: '/app/[id]', r: '/render/app-id.js' }]
 beforeEach(() => { vi.stubGlobal('fetch', async () => new Response('{}')) })
 afterEach(() => { vi.unstubAllGlobals(); document.head.innerHTML = ''; document.head.append(shell); document.body.innerHTML = ''; delete (globalThis as { __clAttach?: unknown }).__clAttach })
@@ -28,7 +29,7 @@ test('show() loads the render module and the data, swaps the document, and attac
   const load = vi.fn(async () => ({ render: (p: { id: string; when: Date }) => `<!doctype html><html><head><title>Item ${p.id}</title></head><body><h1>${p.id} ${p.when.getUTCFullYear()}</h1><cl-island c="x"></cl-island></body></html>` }))
   const get = vi.fn(async () => new Response(stringify({ id: '7', when: new Date(0) })))
   vi.stubGlobal('fetch', get)
-  expect(await show(new URL('http://x/app/7/'), table, undefined, load)).toBe(true)
+  expect(await show(new URL('http://x/app/7/'), table, now, undefined, load)).toBe(true)
   expect(load).toHaveBeenCalledWith('/render/app-id.js')
   expect(get).toHaveBeenCalledWith('/app/7/__data.json', { signal: undefined })
   expect(document.title).toBe('Item 7')
@@ -38,36 +39,36 @@ test('show() loads the render module and the data, swaps the document, and attac
 
 test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
   const load = async () => ({ render: async () => '<html><head><title>t</title></head><body><p>done</p></body></html>' })
-  expect(await show(new URL('http://x/app'), table, undefined, load)).toBe(true)
+  expect(await show(new URL('http://x/app'), table, now, undefined, load)).toBe(true)
   expect(document.body.innerHTML).toBe('<p>done</p>')
 })
 
 test('show() leaves other routes alone, and a failed data request is an error', async () => {
-  expect(await show(new URL('http://x/elsewhere'), table)).toBe(false)
+  expect(await show(new URL('http://x/elsewhere'), table, now)).toBe(false)
   const get = async () => new Response('nope', { status: 500 })
   vi.stubGlobal('fetch', get)
-  await expect(show(new URL('http://x/app'), table, undefined, async () => ({ render: () => '' }))).rejects.toThrow('500 /app/__data.json')
+  await expect(show(new URL('http://x/app'), table, now, undefined, async () => ({ render: () => '' }))).rejects.toThrow('500 /app/__data.json')
 })
 
 test('review: the rendered <html> attributes replace the old ones (lang, dir)', async () => {
   document.documentElement.setAttribute('data-old', 'x')
   const load = async () => ({ render: () => '<html lang="ar" dir="rtl"><head><title>t</title></head><body><p>x</p></body></html>' })
-  await show(new URL('http://x/app'), table, undefined, load)
+  await show(new URL('http://x/app'), table, now, undefined, load)
   expect(document.documentElement.getAttribute('lang')).toBe('ar')
   expect(document.documentElement.getAttribute('dir')).toBe('rtl')
   expect(document.documentElement.hasAttribute('data-old')).toBe(false)
-  await show(new URL('http://x/app'), table, undefined, async () => ({ render: () => '<html lang="en"><body></body></html>' }))
+  await show(new URL('http://x/app'), table, now, undefined, async () => ({ render: () => '<html lang="en"><body></body></html>' }))
   expect(document.documentElement.getAttribute('lang')).toBe('en')
   expect(document.documentElement.hasAttribute('dir')).toBe(false)
 })
 
 test('review: a navigation that is no longer current never touches the document', async () => {
   let current = 'second'
-  const slow = show(new URL('http://x/app/1'), table, () => current === 'first', async () => {
+  const slow = show(new URL('http://x/app/1'), table, () => current === 'first', undefined, async () => {
     await new Promise((r) => setTimeout(r, 20))
     return { render: () => '<p>first</p>' }
   })
-  await show(new URL('http://x/app/2'), table, () => current === 'second', async () => ({ render: () => '<p>second</p>' }))
+  await show(new URL('http://x/app/2'), table, () => current === 'second', undefined, async () => ({ render: () => '<p>second</p>' }))
   expect(await slow).toBe(false)
   expect(document.body.textContent).toBe('second')
 })
@@ -75,14 +76,14 @@ test('review: a navigation that is no longer current never touches the document'
 test('review: a missing page (404 data) is reported as not found', async () => {
   const get = async () => new Response('Not Found', { status: 404 })
   vi.stubGlobal('fetch', get)
-  await expect(show(new URL('http://x/app/9'), table, undefined, async () => ({ render: () => '' }))).rejects.toThrow(/^404 \/app\/9\/__data\.json$/)
+  await expect(show(new URL('http://x/app/9'), table, now, undefined, async () => ({ render: () => '' }))).rejects.toThrow(/^404 \/app\/9\/__data\.json$/)
 })
 
 test('review: under a base, the route table holds browser paths and data stays under the base', async () => {
   const based = [{ p: '/docs/app/[id]', r: '/docs/r.js' }]
   const get = vi.fn(async () => new Response('{}'))
   vi.stubGlobal('fetch', get)
-  expect(await show(new URL('http://x/docs/app/7'), based, undefined, async () => ({ render: () => '<p>ok</p>' }))).toBe(true)
+  expect(await show(new URL('http://x/docs/app/7'), based, now, undefined, async () => ({ render: () => '<p>ok</p>' }))).toBe(true)
   expect(get).toHaveBeenCalledWith('/docs/app/7/__data.json', { signal: undefined })
 })
 
@@ -90,7 +91,7 @@ test('#40: the router keeps the head (its stylesheets stay); it updates the titl
   document.head.innerHTML = '<link rel="stylesheet" href="/site.css"><title>Old</title>'
   document.head.append(shell)
   const render = () => '<html><head><title>New</title><script>window.__ran = 1</script></head><body><p>x</p></body></html>'
-  await show(new URL('http://x/app'), table, undefined, async () => ({ render }))
+  await show(new URL('http://x/app'), table, now, undefined, async () => ({ render }))
   expect(document.title).toBe('New')
   expect(document.head.querySelector('link[href="/site.css"]')).not.toBeNull()
   expect(document.head.querySelectorAll('script:not(#cl-routes)')).toHaveLength(0) // run once, then removed (Playwright checks they run)
@@ -98,7 +99,7 @@ test('#40: the router keeps the head (its stylesheets stay); it updates the titl
 
 test('show() applies the title template the shell carries on #cl-routes', async () => {
   shell.dataset.title = '%s · Site'
-  await show(new URL('http://x/app'), table, undefined, async () => ({ render: () => '<html><head><title>Page</title></head><body></body></html>' }))
+  await show(new URL('http://x/app'), table, now, undefined, async () => ({ render: () => '<html><head><title>Page</title></head><body></body></html>' }))
   expect(document.title).toBe('Page · Site')
   shell.dataset.title = '%s'
 })
@@ -106,7 +107,7 @@ test('show() applies the title template the shell carries on #cl-routes', async 
 test('#192: a redirected __data.json request (the server sent the page) is an error: the page then loads normally', async () => {
   const html = async () => new Response('<!doctype html><html><body><p>moved</p></body></html>', { headers: { 'content-type': 'text/html' } })
   vi.stubGlobal('fetch', html)
-  await expect(show(new URL('http://x/app'), table, undefined, async () => ({ render: () => '<p>x</p>' }))).rejects.toThrow()
+  await expect(show(new URL('http://x/app'), table, now, undefined, async () => ({ render: () => '<p>x</p>' }))).rejects.toThrow()
 })
 
 test('#196: swapIn() puts a whole page in: body, <html> attributes, title, islands (inline scripts: e2e)', async () => {
@@ -122,7 +123,7 @@ test('#196: swapIn() puts a whole page in: body, <html> attributes, title, islan
 test('review (#186): show() resolves once the new page\'s islands that attach right away are attached', async () => {
   let attached = false
   ;(globalThis as { __clAttach?: unknown }).__clAttach = () => new Promise<void>((r) => setTimeout(() => { attached = true; r() }, 10))
-  await show(new URL('http://x/app'), table, undefined, async () => ({ render: () => '<p>x</p>' }))
+  await show(new URL('http://x/app'), table, now, undefined, async () => ({ render: () => '<p>x</p>' }))
   expect(attached).toBe(true)
 })
 

@@ -12,8 +12,8 @@ if (routes) {
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
     fetch(routes.dataset.base! + (/^404/.test(err.message) ? 404 : 500))
       .then((res) => (res.ok ? res.text() : Promise.reject()))
-      .then((html) => swapIn(html), () => { document.body.textContent = 'Could not load page.' })
+      .then(swapIn, () => { document.body.textContent = 'Could not load page.' })
   })
   // Later navigations to client routes.
-  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, undefined, signal)))
+  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, signal)))
 }
