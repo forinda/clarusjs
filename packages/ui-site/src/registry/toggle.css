@@ -77,6 +77,20 @@
     position: relative;
     z-index: 1;
   }
+  /* Forced colours drop the tint and the accent border: pressed is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='toggle'])[aria-pressed='true'],
+    :where([data-part='toggle-item'])[aria-pressed='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='toggle'])[aria-pressed='true'] *,
+    :where([data-part='toggle-item'])[aria-pressed='true'] * {
+      color: inherit;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),

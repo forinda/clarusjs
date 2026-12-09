@@ -513,6 +513,18 @@
     :where(.cal-views button[aria-pressed='true']) {
       background: var(--ui-accent-soft);
       color: var(--ui-fg);
+      box-shadow: inset 0 -2px 0 var(--ui-accent); /* not by colour alone */
+    }
+    @media (forced-colors: active) {
+      :where(.cal-views button[aria-pressed='true']) {
+        forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+        background: Highlight;
+        color: HighlightText;
+        outline-color: CanvasText;
+      }
+      :where(.cal-views button[aria-pressed='true'] *) {
+        color: inherit;
+      }
     }
 
     /* Events: a chip in the colour of their category. */

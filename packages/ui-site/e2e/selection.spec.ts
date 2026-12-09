@@ -7,6 +7,7 @@ const cases = [
   { name: 'sidebar current page (on raised)', route: '/view/dashboard', on: "[data-part='sidebar'] a[aria-current='page']", off: "[data-part='sidebar'] a:not([aria-current])" },
   { name: 'dashboard status filter', route: '/view/dashboard', on: ".dash-table-status button[aria-pressed='true']", off: ".dash-table-status button[aria-pressed='false']" },
   { name: 'chart range', route: '/components/chart-interactive', on: ".demo [data-part='chart-ranges'] button[aria-pressed='true']", off: ".demo [data-part='chart-ranges'] button[aria-pressed='false']" },
+  { name: 'calendar view switch', route: '/view/calendar-app', on: ".cal-views button[aria-pressed='true']", off: ".cal-views button[aria-pressed='false']" },
   { name: 'data table team filter', route: '/components/data-table', on: ".people-teams button[aria-pressed='true']", off: ".people-teams button[aria-pressed='false']", click: '.people-teams button' },
 ]
 
