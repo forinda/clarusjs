@@ -17,7 +17,7 @@
       gap: var(--ui-space-1);
       padding: calc(var(--ui-space) * 0.5) var(--ui-space-2);
       border: 1px solid transparent;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
       background: var(--ui-accent);
       color: var(--ui-accent-fg);
       font: 600 calc(var(--ui-font-size) - 2px)/1.4 var(--ui-font);

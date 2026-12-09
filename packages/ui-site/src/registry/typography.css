@@ -84,7 +84,7 @@
 
   :where([data-part='prose']) :where(code) {
     padding: 0.15em 0.35em;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-accent-soft);
     font: 0.9em var(--ui-font-mono, ui-monospace, monospace);
   }
@@ -104,7 +104,7 @@
     padding: 0.1em 0.4em;
     border: 1px solid var(--ui-border);
     border-bottom-width: 2px;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     font: 0.85em var(--ui-font-mono, ui-monospace, monospace);
   }
 

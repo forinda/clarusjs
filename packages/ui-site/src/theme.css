@@ -61,6 +61,22 @@
   --ui-control-sm: calc(var(--ui-space) * 7.5);
   --ui-control-md: calc(var(--ui-space) * 9);
   --ui-control-lg: calc(var(--ui-space) * 11);
+  /* Radii from --ui-radius (md): sm for what sits inside a padded surface, lg for dialogs and cards, full for pills. */
+  --ui-radius-sm: calc(var(--ui-radius) / 2);
+  --ui-radius-md: var(--ui-radius);
+  --ui-radius-lg: calc(var(--ui-radius) * 1.5);
+  --ui-radius-full: 999px;
+  /* Motion: durations and easings by intent (standard for state changes, enter for what arrives). */
+  --ui-duration-fast: 150ms;
+  --ui-duration-normal: 200ms;
+  --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Layers: floating lists over the page, toasts over everything. */
+  --ui-z-overlay: 50;
+  --ui-z-toast: 60;
+  /* Focus: the ring's width and its gap from the control. */
+  --ui-focus-width: 2px;
+  --ui-focus-offset: 2px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {

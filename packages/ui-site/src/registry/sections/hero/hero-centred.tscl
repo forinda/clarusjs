@@ -32,7 +32,7 @@
       margin: 0;
       padding: var(--ui-space-1) var(--ui-space-3);
       border: 1px solid var(--ui-border);
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
       font-size: calc(var(--ui-font-size) * 0.85);
       color: var(--ui-muted);
     }

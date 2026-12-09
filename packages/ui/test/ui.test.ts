@@ -65,13 +65,14 @@ const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'ac
 const NEW = ['card', 'card-fg', 'popover', 'popover-fg', 'secondary', 'secondary-fg', 'muted-bg', 'accent-soft-fg', 'danger-fg', 'input', 'ring', 'sidebar', 'sidebar-fg', 'sidebar-accent', 'sidebar-accent-fg', 'sidebar-border', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
 const SPACE = ['space', ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `space-${n}`), 'control-sm', 'control-md', 'control-lg']
-const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE]
+const SCALES = ['radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
+const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE, ...SCALES]
 
 test('theme builder: the :root rule defines 40 tokens (5 of them chart colours) and the spacing scale, and both dark rules define every colour token', () => {
-  expect(Object.keys(light).sort()).toEqual([...EXISTING, ...NEW, ...CHART, ...SPACE].sort())
+  expect(Object.keys(light).sort()).toEqual([...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].sort())
   expect(light.space).toBe('4px')
   expect(light['space-6']).toBe('calc(var(--ui-space) * 6)')
-  const colours = [...EXISTING, ...NEW, ...CHART, ...SPACE].filter((t) => !MODELESS.includes(t)).sort()
+  const colours = [...EXISTING, ...NEW, ...CHART, ...SPACE, ...SCALES].filter((t) => !MODELESS.includes(t)).sort()
   expect(Object.keys(osDark).sort()).toEqual(colours)
   expect(toggleDark).toEqual(osDark)
 })
@@ -213,6 +214,25 @@ test('R2: the switch track and the composite fields\' boxes draw with --ui-input
     ":where([data-part='number-field']) > :where([data-part='group']):focus-within",
     ":where(textarea[data-part='editor']):focus-visible,\n  :where(div[data-part='editor']):focus-within",
   ]) {
-    expect(blockOf(sel), sel).toMatch(/outline: 2px solid var\(--ui-ring\);\s*outline-offset: 2px;/)
+    expect(blockOf(sel), sel).toMatch(/outline: var\(--ui-focus-width\) solid var\(--ui-ring\);\s*outline-offset: var\(--ui-focus-offset\);/)
   }
+})
+
+test('R5a: radius, motion, layer and focus scales: tokens on :root, and every rule reads them instead of literals', () => {
+  expect(light['radius-sm']).toBe('calc(var(--ui-radius) / 2)')
+  expect(light['radius-md']).toBe('var(--ui-radius)')
+  expect(light['radius-lg']).toBe('calc(var(--ui-radius) * 1.5)')
+  expect(light['radius-full']).toBe('999px')
+  expect(light['duration-fast']).toBe('150ms')
+  expect(light['duration-normal']).toBe('200ms')
+  expect(light['ease-standard']).toBe('cubic-bezier(0.2, 0, 0, 1)')
+  expect(light['ease-enter']).toBe('cubic-bezier(0.05, 0.7, 0.1, 1)')
+  expect([light['z-overlay'], light['z-toast']]).toEqual(['50', '60'])
+  expect([light['focus-width'], light['focus-offset']]).toEqual(['2px', '2px'])
+  const rules = rulesPart.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const [, v] of rules.matchAll(/border(?:-[a-z]+)*-radius:\s*([^;]+);/g)) expect(v, `radius ${v}`).toMatch(/^(0|50%|var\(--ui-(radius(-sm|-md|-lg|-full)?|group-radius-(start|end), var\(--ui-radius\))\))$/)
+  for (const [, v] of rules.matchAll(/(?<![-\w])(?:transition|animation):\s*([^;]+);/g)) expect(v, `motion ${v}`).not.toMatch(/\d(ms|s)\b|(?<![-\w])ease(-out|-in|-in-out)?(?![-\w])/)
+  for (const [, v] of rules.matchAll(/z-index:\s*([^;]+);/g)) expect(v, `z ${v}`).toMatch(/^(1|var\(--ui-z-[a-z]+\))$/)
+  for (const [, v] of rules.matchAll(/outline:\s*([^;]+);/g)) if (v !== 'none') expect(v, `outline ${v}`).toMatch(/^var\(--ui-focus-width\) (solid|dashed) var\(--ui-ring\)$/)
+  for (const [, v] of rules.matchAll(/outline-offset:\s*([^;]+);/g)) expect(v, `offset ${v}`).toMatch(/^(var\(--ui-focus-offset\)|calc\(var\(--ui-focus-width\) \* -1\))$/)
 })

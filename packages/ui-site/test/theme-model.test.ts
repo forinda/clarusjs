@@ -135,3 +135,13 @@ test('R2: every preset, and darkFrom, give control boundaries and the focus ring
   const dark = darkFrom(presets.teal.light)
   for (const [fg, bg] of NON_TEXT) expect(contrast(dark[fg]!, dark[bg]!), `darkFrom ${fg}`).toBeGreaterThanOrEqual(3)
 })
+
+test('R5a: toCss writes the radius, motion, layer and focus scales in the light rule, so a scope that changes --ui-radius rescales', async () => {
+  const { SCALE } = await import('../src/theme/model.ts')
+  const names = SCALE.map(([k]) => k)
+  for (const n of ['radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']) expect(names).toContain(n)
+  const css = toCss({ ...presets.teal, light: { ...presets.teal.light, radius: '12px' } }, '.demo')
+  const first = css.slice(0, css.indexOf('}'))
+  expect(first).toContain('--ui-radius: 12px;')
+  expect(first).toContain('--ui-radius-sm: calc(var(--ui-radius) / 2);')
+})

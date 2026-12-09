@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -79,7 +79,7 @@
     @apply absolute [inset:auto_0_0] overflow-hidden leading-[1.5] whitespace-nowrap [text-overflow:ellipsis];
   }
   :where([data-part='option']) {
-    @apply py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-[calc(var(--ui-radius)_-_2px)];
+    @apply py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-(--ui-radius-sm);
   }
   :where([data-part='select']) ::picker(select) {
     @apply p-(--ui-space-1) border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);

@@ -47,7 +47,7 @@
       margin: 0;
       padding: var(--ui-space-6);
       border: 1px solid var(--ui-border);
-      border-radius: calc(var(--ui-radius) * 1.5);
+      border-radius: var(--ui-radius-lg);
       background: var(--ui-card);
     }
     :where(blockquote) {

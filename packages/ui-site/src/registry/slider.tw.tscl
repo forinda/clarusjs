@@ -30,7 +30,7 @@
   data-part="slider"
   class="
     w-full accent-primary
-    focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2
+    focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-(--ui-focus-offset)
     disabled:opacity-50
   "
 />

@@ -181,7 +181,7 @@
       align-items: center;
       padding: var(--ui-space-1) var(--ui-space-2);
       border: 0;
-      border-radius: calc(var(--ui-radius) - 2px);
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: inherit;
       font: inherit;
@@ -198,8 +198,8 @@
     }
     :where(.dash-table-status button:focus-visible),
     :where(.dash-table th button:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     :where(.dash-table th) {
       text-align: left;

@@ -401,8 +401,8 @@
     :where(button:focus-visible),
     :where(input:focus-visible),
     :where(select:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     /* The side: New event, the month to jump around in, the categories. */
     /* The mini calendar sizes its days and arrows from the control sizes: smaller here, to fit beside the board. */
@@ -430,7 +430,7 @@
     }
     :where(.cal-new) {
       justify-self: start;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
       box-shadow: var(--ui-shadow);
     }
     :where(.cal-categories) {
@@ -493,7 +493,7 @@
     }
     :where(.cal-step) {
       padding: 0;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
     }
     :where(.cal-views) {
       display: flex;
@@ -523,7 +523,7 @@
       width: 100%;
       padding: calc(var(--ui-space) / 4) var(--ui-space-1);
       border: 0;
-      border-radius: 4px;
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: var(--ui-fg);
       font-size: calc(var(--ui-font-size) - 2px);
@@ -604,7 +604,7 @@
       background: color-mix(in srgb, var(--ui-accent-soft) 50%, transparent);
     }
     :where(.cal-add:focus-visible) {
-      outline-offset: -2px;
+      outline-offset: calc(var(--ui-focus-width) * -1);
     }
     :where(.cal-num),
     :where(.cal-cell [data-part='cal-event']),
@@ -631,7 +631,7 @@
       min-height: 1.5rem;
       padding: 0 var(--ui-space-1);
       border: 0;
-      border-radius: 4px;
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: var(--ui-muted);
       font-size: calc(var(--ui-font-size) - 2px);

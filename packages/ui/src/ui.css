@@ -63,6 +63,22 @@
   --ui-control-sm: calc(var(--ui-space) * 7.5);
   --ui-control-md: calc(var(--ui-space) * 9);
   --ui-control-lg: calc(var(--ui-space) * 11);
+  /* Radii from --ui-radius (md): sm for what sits inside a padded surface, lg for dialogs and cards, full for pills. */
+  --ui-radius-sm: calc(var(--ui-radius) / 2);
+  --ui-radius-md: var(--ui-radius);
+  --ui-radius-lg: calc(var(--ui-radius) * 1.5);
+  --ui-radius-full: 999px;
+  /* Motion: durations and easings by intent (standard for state changes, enter for what arrives). */
+  --ui-duration-fast: 150ms;
+  --ui-duration-normal: 200ms;
+  --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Layers: floating lists over the page, toasts over everything. */
+  --ui-z-overlay: 50;
+  --ui-z-toast: 60;
+  /* Focus: the ring's width and its gap from the control. */
+  --ui-focus-width: 2px;
+  --ui-focus-offset: 2px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -146,8 +162,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -180,7 +196,7 @@
     max-width: min(32rem, calc(100vw - 32px));
     padding: var(--ui-space-5) var(--ui-space-6);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) * 1.5);
+    border-radius: var(--ui-radius-lg);
     background: var(--ui-card);
     color: var(--ui-card-fg);
     box-shadow: var(--ui-shadow);
@@ -236,19 +252,19 @@
   }
   :where([data-part='dialog'][data-side='left']) {
     inset: 0 auto 0 0;
-    animation: ui-sheet-left 0.2s ease-out;
+    animation: ui-sheet-left var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='right']) {
     inset: 0 0 0 auto;
-    animation: ui-sheet-right 0.2s ease-out;
+    animation: ui-sheet-right var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='top']) {
     inset: 0 0 auto 0;
-    animation: ui-sheet-top 0.2s ease-out;
+    animation: ui-sheet-top var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='bottom']) {
     inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
-    animation: ui-sheet-bottom 0.2s ease-out;
+    animation: ui-sheet-bottom var(--ui-duration-normal) var(--ui-ease-enter);
   }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }
@@ -282,7 +298,7 @@
     margin: calc(var(--ui-space) * 1.5);
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-fg);
     color: var(--ui-bg);
     font: calc(var(--ui-font-size) - 1px)/1.4 var(--ui-font);
@@ -331,7 +347,7 @@
     width: 100%;
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: none;
     color: inherit;
     font: var(--ui-font-size) var(--ui-font);
@@ -389,7 +405,7 @@
     display: inline-flex;
     padding: var(--ui-space-2) var(--ui-space-3);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font-family: inherit;
@@ -411,7 +427,7 @@
     background: var(--ui-accent);
     opacity: 0;
     transform: translateX(var(--ui-nav-indicator-x, 0));
-    transition: transform 200ms ease, width 200ms ease, opacity 150ms;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='nav-menu'][data-open]) > :where([data-part='nav-indicator']) {
     opacity: 1;
@@ -570,7 +586,7 @@
   :where([data-part='toolbar']) > :where(button:not([data-part]), a[href]) {
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -612,10 +628,10 @@
     appearance: none;
     width: 36px;
     height: 20px;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: var(--ui-input);
     position: relative;
-    transition: background 150ms;
+    transition: background var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='switch']) input::after {
     content: '';
@@ -624,9 +640,9 @@
     inset-inline-start: 2px;
     width: 16px;
     height: 16px;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
-    transition: inset-inline-start 150ms;
+    transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='switch']) input:checked {
     background: var(--ui-accent);
@@ -792,7 +808,7 @@
   }
   :where([data-part='option']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
   }
   :where([data-part='select']) ::picker(select) {
     padding: var(--ui-space-1);
@@ -826,8 +842,8 @@
     font-variant-numeric: tabular-nums;
   }
   :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']) {
     display: inline-flex;
@@ -836,7 +852,7 @@
     min-width: calc(var(--ui-space) * 6);
     min-height: calc(var(--ui-space) * 6);
     padding: 0 calc(var(--ui-space) * 0.5);
-    border-radius: 4px;
+    border-radius: var(--ui-radius-sm);
   }
   :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']):focus-visible {
     outline: none;
@@ -872,7 +888,7 @@
     gap: calc(var(--ui-space) * 0.5);
     padding-block: 0;
     padding-inline: var(--ui-space-2) calc(var(--ui-space) * 0.5);
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: var(--ui-accent-soft);
     font-size: calc(var(--ui-font-size) - 1px);
   }
@@ -880,7 +896,7 @@
     min-width: 24px;
     min-height: 24px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: none;
     color: var(--ui-muted);
     cursor: pointer;
@@ -904,8 +920,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='listbox']) {
     margin-top: var(--ui-space-1);
@@ -964,7 +980,7 @@
   }
   :where([data-part='autocomplete']) :where([data-part='option']) {
     padding: var(--ui-space-1) var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
   }
   /* end part */
   /* part: chip-input */
@@ -984,8 +1000,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='chip-input']) > :where([data-part='control']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='hint']) {
     margin: 0;
@@ -1013,8 +1029,8 @@
     overflow: hidden;
   }
   :where([data-part='number-field']) > :where([data-part='group']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='number-field']) :where([data-part='input']) {
     flex: 1;
@@ -1067,8 +1083,8 @@
     touch-action: none;
   }
   :where([data-drag]):focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-drag][data-grabbed]) {
     position: relative;
@@ -1077,8 +1093,8 @@
     box-shadow: var(--ui-shadow);
   }
   :where([data-drop][data-over]) {
-    outline: 2px dashed var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) dashed var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-drop-before]) {
     box-shadow: inset 0 2px 0 var(--ui-accent);
@@ -1100,7 +1116,7 @@
   :where([data-part='sortable-item']) {
     padding: var(--ui-space-2) var(--ui-space-3);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-bg);
     color: var(--ui-fg);
     font: var(--ui-font-size) var(--ui-font);
@@ -1116,7 +1132,7 @@
     touch-action: pan-x;
   }
   :where([data-swipe]:not([data-swiping])) {
-    transition: transform 200ms ease;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
   }
   :where([data-swiping]) {
     cursor: grabbing;
@@ -1141,8 +1157,8 @@
     border-bottom: 1px solid var(--ui-border);
   }
   :where([data-part='virtual-list']) :where([data-index]:focus-visible) {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: -2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
   }
   /* end part */
   /* part: virtual-grid */
@@ -1183,8 +1199,8 @@
     font-weight: 600;
   }
   :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: -2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: calc(var(--ui-focus-width) * -1);
   }
   /* end part */
   /* part: form-errors */
@@ -1289,7 +1305,7 @@
     position: fixed;
     inset-block: auto calc(16px + var(--ui-keyboard-inset, 0px));
     inset-inline: auto 16px;
-    z-index: 50;
+    z-index: var(--ui-z-toast);
     width: min(22rem, calc(100vw - 32px));
   }
   :where([data-part='toast-list']) {
@@ -1334,7 +1350,7 @@
   :where([data-part='toast-close']) {
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -1409,8 +1425,8 @@
   }
   :where(textarea[data-part='editor']):focus-visible,
   :where(div[data-part='editor']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where(textarea[data-part='editor'], [data-part='editor'] > [role='textbox']) {
     position: relative;
@@ -1447,7 +1463,7 @@
   }
   :where([data-part='editor'] > [role='textbox']) :where(code) {
     padding: 0 0.25em;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-muted-bg);
     font-family: var(--ui-font-mono);
     font-size: calc(var(--ui-font-size) - 1px);
@@ -1455,7 +1471,7 @@
   :where([data-part='editor'] > [role='textbox']) :where(pre) {
     margin: var(--ui-space-1) 0;
     padding: var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-muted-bg);
     font-family: var(--ui-font-mono);
     font-size: calc(var(--ui-font-size) - 1px);
@@ -1472,7 +1488,7 @@
   }
   :where([data-mention]) {
     padding: 0 0.2em;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
     font-weight: 600;
@@ -1487,7 +1503,7 @@
     height: var(--ui-control-sm);
     padding: 0 var(--ui-space-1);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: var(--ui-muted);
     font-family: var(--ui-font);
@@ -1524,7 +1540,7 @@
     height: var(--ui-control-sm);
     padding: 0 var(--ui-space-3);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: var(--ui-accent);
     color: var(--ui-accent-fg);
     font-family: var(--ui-font);
@@ -1538,7 +1554,7 @@
   }
   /* No display here: the behaviour shows and hides the list with the hidden attribute. */
   :where([data-part='suggestions']) {
-    z-index: 50;
+    z-index: var(--ui-z-overlay);
     min-width: 200px;
     max-width: calc(100vw - var(--ui-space-8));
     max-height: 240px;
@@ -1556,7 +1572,7 @@
   }
   :where([data-part='suggestion']) {
     padding: var(--ui-space-1) var(--ui-space-2);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     cursor: pointer;
   }
   :where([data-part='suggestion'])[aria-selected='true'] {

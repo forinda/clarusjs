@@ -124,8 +124,8 @@
     [&_[data-part=calendar-day][data-between=true]]:rounded-none [&_[data-part=calendar-day][data-between=true]]:bg-accent
     [&_[data-part=calendar-day][aria-pressed=true]]:bg-primary [&_[data-part=calendar-day][aria-pressed=true]]:text-primary-foreground
     [&_[data-part=calendar-day][aria-disabled=true]]:opacity-40 [&_[data-part=calendar-day][aria-disabled=true]]:cursor-not-allowed
-    [&_[data-part=calendar-day]:focus-visible]:outline-2 [&_[data-part=calendar-day]:focus-visible]:outline-ring [&_[data-part=calendar-day]:focus-visible]:outline-offset-1
-    [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-2 [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-ring [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-offset-1
+    [&_[data-part=calendar-day]:focus-visible]:outline-(length:--ui-focus-width) [&_[data-part=calendar-day]:focus-visible]:outline-ring [&_[data-part=calendar-day]:focus-visible]:outline-offset-1
+    [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-(length:--ui-focus-width) [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-ring [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-offset-1
   "
 >
   <div data-part="calendar-head">

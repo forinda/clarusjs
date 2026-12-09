@@ -31,7 +31,7 @@
       color: var(--ui-muted);
     }
     :where(:scope:focus-visible) {
-      outline: 2px solid var(--ui-ring);
+      outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: 1px;
     }
     :where(:scope[aria-invalid='true']) {

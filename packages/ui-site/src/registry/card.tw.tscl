@@ -10,7 +10,7 @@
 <article
   data-part="card"
   class="
-    grid gap-4 p-5 border border-border rounded-[calc(var(--ui-radius)*1.5)] bg-card text-card-foreground font-sans
+    grid gap-4 p-5 border border-border rounded-(--ui-radius-lg) bg-card text-card-foreground font-sans
     [&>[data-part=card-header]:empty]:hidden [&>[data-part=card-header]_:is(h1,h2,h3,h4)]:m-0 [&>[data-part=card-header]_:is(h1,h2,h3,h4)]:text-[length:calc(var(--ui-font-size)+4px)]
     [&>[data-part=card-header]_p]:mt-1 [&>[data-part=card-header]_p]:mb-0 [&>[data-part=card-header]_p]:mx-0 [&>[data-part=card-header]_p]:text-muted-foreground [&>[data-part=card-header]_p]:text-(length:--ui-font-size)
     [&>[data-part=card-footer]]:flex [&>[data-part=card-footer]]:gap-2 [&>[data-part=card-footer]]:justify-end [&>[data-part=card-footer]:empty]:hidden

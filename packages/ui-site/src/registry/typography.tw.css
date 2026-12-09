@@ -72,7 +72,7 @@
   }
 
   :where([data-part='prose']) :where(code) {
-    @apply py-[0.15em] px-[0.35em] rounded-[calc(var(--ui-radius)_/_2)] bg-(color:--ui-accent-soft) font-normal text-[0.9em] leading-[normal] font-[family-name:var(--ui-font-mono,ui-monospace,monospace)];
+    @apply py-[0.15em] px-[0.35em] rounded-(--ui-radius-sm) bg-(color:--ui-accent-soft) font-normal text-[0.9em] leading-[normal] font-[family-name:var(--ui-font-mono,ui-monospace,monospace)];
   }
   :where([data-part='prose']) :where(pre) {
     @apply overflow-x-auto py-[1em] px-[1.25em] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-accent-soft) leading-[1.55];
@@ -81,7 +81,7 @@
     @apply p-0 bg-transparent;
   }
   :where([data-part='prose']) :where(kbd) {
-    @apply py-[0.1em] px-[0.4em] border border-solid border-(color:--ui-border) border-b-2 rounded-[calc(var(--ui-radius)_/_2)] font-normal text-[0.85em] leading-[normal] font-[family-name:var(--ui-font-mono,ui-monospace,monospace)];
+    @apply py-[0.1em] px-[0.4em] border border-solid border-(color:--ui-border) border-b-2 rounded-(--ui-radius-sm) font-normal text-[0.85em] leading-[normal] font-[family-name:var(--ui-font-mono,ui-monospace,monospace)];
   }
 
   :where([data-part='prose']) :where(table) {

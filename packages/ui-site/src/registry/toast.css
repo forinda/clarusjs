@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -22,7 +22,7 @@
     position: fixed;
     inset-block: auto calc(16px + var(--ui-keyboard-inset, 0px));
     inset-inline: auto 16px;
-    z-index: 50;
+    z-index: var(--ui-z-toast);
     width: min(22rem, calc(100vw - 32px));
   }
   :where([data-part='toast-list']) {
@@ -67,7 +67,7 @@
   :where([data-part='toast-close']) {
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 1px solid var(--ui-border);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -129,7 +129,7 @@
     touch-action: pan-x;
   }
   :where([data-swipe]:not([data-swiping])) {
-    transition: transform 200ms ease;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
   }
   :where([data-swiping]) {
     cursor: grabbing;

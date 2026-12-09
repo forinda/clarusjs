@@ -192,8 +192,8 @@
       opacity: 0;
     }
     :where(:scope:has([data-part='file-input']:focus-visible) [data-part='file-drop']) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     :where([data-part='file-label']) {
       font-weight: 600;
@@ -228,7 +228,7 @@
       place-items: center;
       width: 40px;
       height: 40px;
-      border-radius: calc(var(--ui-radius) - 2px);
+      border-radius: var(--ui-radius-sm);
       background: var(--ui-muted-bg);
       object-fit: cover;
     }
@@ -247,7 +247,7 @@
       place-items: center;
       padding: var(--ui-space-1);
       border: 0;
-      border-radius: calc(var(--ui-radius) - 2px);
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: var(--ui-muted);
       cursor: pointer;
@@ -257,8 +257,8 @@
       color: var(--ui-fg);
     }
     :where([data-part='file-remove']:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
   }
 </style>

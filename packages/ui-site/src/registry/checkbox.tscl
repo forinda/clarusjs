@@ -22,8 +22,8 @@
     /* Focus is always visible, on every part and what's inside it. */
     :where([data-part]):focus-visible,
     :where([data-part]) :focus-visible {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
     :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -49,10 +49,10 @@
       appearance: none;
       width: 36px;
       height: 20px;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
       background: var(--ui-input);
       position: relative;
-      transition: background 150ms;
+      transition: background var(--ui-duration-fast) var(--ui-ease-standard);
     }
     :where([data-part='switch']) input::after {
       content: '';
@@ -61,9 +61,9 @@
       inset-inline-start: 2px;
       width: 16px;
       height: 16px;
-      border-radius: 999px;
+      border-radius: var(--ui-radius-full);
       background: var(--ui-bg);
-      transition: inset-inline-start 150ms;
+      transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
     }
     :where([data-part='switch']) input:checked {
       background: var(--ui-accent);

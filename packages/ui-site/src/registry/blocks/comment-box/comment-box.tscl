@@ -147,7 +147,7 @@
       height: var(--ui-control-sm);
       padding: 0 var(--ui-space-3);
       border: 1px solid var(--ui-border);
-      border-radius: calc(var(--ui-radius) - 2px);
+      border-radius: var(--ui-radius-sm);
       background: var(--ui-bg);
       color: var(--ui-fg);
       font: inherit;

@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -86,7 +86,7 @@
   }
   :where([data-part='option']) {
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
   }
   :where([data-part='select']) ::picker(select) {
     padding: var(--ui-space-1);
@@ -115,7 +115,7 @@
     gap: calc(var(--ui-space) * 0.5);
     padding-block: 0;
     padding-inline: var(--ui-space-2) calc(var(--ui-space) * 0.5);
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: var(--ui-accent-soft);
     font-size: calc(var(--ui-font-size) - 1px);
   }
@@ -123,7 +123,7 @@
     min-width: 24px;
     min-height: 24px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--ui-radius-full);
     background: none;
     color: var(--ui-muted);
     cursor: pointer;
@@ -145,8 +145,8 @@
     padding: calc(var(--ui-space) * 0.5) calc(var(--ui-space) * 1.5);
   }
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   :where([data-part='listbox']) {
     margin-top: var(--ui-space-1);

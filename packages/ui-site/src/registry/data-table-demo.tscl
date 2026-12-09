@@ -193,7 +193,7 @@
     align-items: center;
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 0;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -235,7 +235,7 @@
     align-items: center;
     padding: var(--ui-space-1) var(--ui-space-2);
     border: 0;
-    border-radius: calc(var(--ui-radius) / 2);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;

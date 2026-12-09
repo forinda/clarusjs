@@ -8,8 +8,8 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -35,7 +35,7 @@
     display: inline-flex;
     padding: var(--ui-space-2) var(--ui-space-3);
     border: 0;
-    border-radius: calc(var(--ui-radius) - 2px);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
     color: inherit;
     font-family: inherit;
@@ -57,7 +57,7 @@
     background: var(--ui-accent);
     opacity: 0;
     transform: translateX(var(--ui-nav-indicator-x, 0));
-    transition: transform 200ms ease, width 200ms ease, opacity 150ms;
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
   }
   :where([data-part='nav-menu'][data-open]) > :where([data-part='nav-indicator']) {
     opacity: 1;

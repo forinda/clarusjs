@@ -117,7 +117,7 @@
     :where([data-part='chart-ranges'] button) {
       padding: var(--ui-space-1) var(--ui-space-3);
       border: 0;
-      border-radius: calc(var(--ui-radius) - 2px);
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: var(--ui-muted);
       font: var(--ui-font-size) var(--ui-font);
@@ -129,8 +129,8 @@
     }
     :where([data-part='chart-ranges'] button:focus-visible),
     :where([data-part='chart-surface']:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     :where([data-part='chart-surface']) {
       position: relative;

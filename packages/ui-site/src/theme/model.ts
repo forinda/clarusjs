@@ -13,10 +13,25 @@ export const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radi
 export const SPACE_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12]
 /** Control heights (buttons, inputs, selects) as multiples of --ui-space: 30, 36 and 44px at 4px. */
 export const CONTROL_SIZES: [size: 'sm' | 'md' | 'lg', steps: number][] = [['sm', 7.5], ['md', 9], ['lg', 11]]
-/** What --ui-space scales, as [token, value]: computed where it's declared, so wherever the unit changes, declare these too. */
+/**
+ * The scales, as [token, value]: spacing and control heights from --ui-space, radii from --ui-radius, then motion,
+ * layers and focus. Computed where they're declared, so wherever a unit changes, declare these too.
+ */
 export const SCALE: [name: string, value: string][] = [
   ...SPACE_STEPS.map((n): [string, string] => [`space-${n}`, `calc(var(--ui-space) * ${n})`]),
   ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `calc(var(--ui-space) * ${n})`]),
+  ['radius-sm', 'calc(var(--ui-radius) / 2)'],
+  ['radius-md', 'var(--ui-radius)'],
+  ['radius-lg', 'calc(var(--ui-radius) * 1.5)'],
+  ['radius-full', '999px'],
+  ['duration-fast', '150ms'],
+  ['duration-normal', '200ms'],
+  ['ease-standard', 'cubic-bezier(0.2, 0, 0, 1)'],
+  ['ease-enter', 'cubic-bezier(0.05, 0.7, 0.1, 1)'],
+  ['z-overlay', '50'],
+  ['z-toast', '60'],
+  ['focus-width', '2px'],
+  ['focus-offset', '2px'],
 ]
 
 /** Text/background pairs the builder checks for contrast (WCAG AA, 4.5:1). */
@@ -37,7 +52,7 @@ export function toCss(theme: Theme, scope = ':root'): string {
   const root = scope === ':root'
   const osDark = root ? ":root:not([data-theme='light'])" : under(":root:not([data-theme='light'])", scope)
   const toggleDark = root ? ":root[data-theme='dark']" : under(":root[data-theme='dark']", scope)
-  const scale = `\n  /* Spacing: steps of --ui-space (4px), set in the same rule so changing the unit rescales them. */\n${SCALE.map(([k, v]) => `  --ui-${k}: ${v};\n`).join('')}`
+  const scale = `\n  /* Scales: steps of --ui-space (4px) and --ui-radius, set in the same rule so changing a unit rescales them. */\n${SCALE.map(([k, v]) => `  --ui-${k}: ${v};\n`).join('')}`
   // color-scheme: native controls (select popups, date pickers, scrollbars) follow light and dark too.
   return `${scope} {\n  color-scheme: light;\n${decl(theme.light, '  ')}${scale}}\n@media (prefers-color-scheme: dark) {\n  ${osDark} {\n    color-scheme: dark;\n${decl(theme.dark, '    ')}  }\n}\n${toggleDark} {\n  color-scheme: dark;\n${decl(theme.dark, '  ')}}\n`
 }

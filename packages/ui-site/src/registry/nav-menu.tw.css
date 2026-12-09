@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -29,13 +29,13 @@
     @apply flex flex-wrap gap-(--ui-space-1) m-0 p-(--ui-space-1) list-none;
   }
   :where([data-part='nav-list']) :where([data-part='nav-trigger'], a) {
-    @apply inline-flex py-(--ui-space-2) px-(--ui-space-3) border-0 border-none rounded-[calc(var(--ui-radius)_-_2px)] bg-transparent text-inherit [font-family:inherit] [font-size:inherit] [line-height:inherit] font-medium no-underline cursor-pointer;
+    @apply inline-flex py-(--ui-space-2) px-(--ui-space-3) border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-inherit [font-family:inherit] [font-size:inherit] [line-height:inherit] font-medium no-underline cursor-pointer;
   }
   :where([data-part='nav-list']) :where([data-part='nav-trigger'], a):hover {
     @apply bg-(color:--ui-muted-bg);
   }
   :where([data-part='nav-indicator']) {
-    @apply absolute bottom-0 left-0 w-(--ui-nav-indicator-width,0) h-[2px] bg-(color:--ui-accent) opacity-0 translate-x-(--ui-nav-indicator-x,0) [transition:transform_200ms_ease,width_200ms_ease,opacity_150ms];
+    @apply absolute bottom-0 left-0 w-(--ui-nav-indicator-width,0) h-[2px] bg-(color:--ui-accent) opacity-0 translate-x-(--ui-nav-indicator-x,0) [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard),width_var(--ui-duration-normal)_var(--ui-ease-standard),opacity_var(--ui-duration-fast)_var(--ui-ease-standard)];
   }
   :where([data-part='nav-menu'][data-open]) > :where([data-part='nav-indicator']) {
     @apply opacity-100;
