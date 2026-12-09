@@ -22,6 +22,13 @@ export function bodyLimit(value = process.env.BODY_LIMIT): number {
 export const bodyTooLarge = (req: IncomingMessage, limit = bodyLimit()): boolean => Number(req.headers['content-length']) > limit
 
 /**
+ * The status to refuse a request with before it reaches the handler, if any: 501 for a method fetch can't make a
+ * Request for (TRACE, CONNECT, TRACK: `new Request()` throws), 413 for a body declared over the limit.
+ */
+export const refused = (req: IncomingMessage, limit = bodyLimit()): number | undefined =>
+  /^(?:TRACE|CONNECT|TRACK)$/i.test(req.method ?? '') ? 501 : bodyTooLarge(req, limit) ? 413 : undefined
+
+/**
  * The fetch Request for a Node request. `origin` (the site's public address) is trusted over the Host header, which
  * the client chooses: a URL built from the request (fetch(new URL(path, request.url))) then stays on the site.
  * With `res`, `request.signal` aborts when the client goes away before the answer is sent, so work it started (a model
