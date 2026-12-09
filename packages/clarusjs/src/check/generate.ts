@@ -133,7 +133,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit('declare function effect(fn: () => void | (() => void)): () => void\n')
   }
   emit('declare function __cl_use(value: unknown): void\n')
-  emit('declare function __cl_list<L extends Iterable<unknown> | null | undefined>(list: L): NonNullable<L>\n')
+  emit('declare function __cl_list<L extends Iterable<unknown> | null | undefined>(list: L): NonNullable<L> | []\n') // []: a null list (#842)
   emit('declare const __cl_bool: boolean\n') // a row's $first…: boolean, not narrowed to false
   // @transition (name, options): typed as clarusjs/motion takes them. Declared only where used, so a file without one
   // needs no clarusjs/motion types.

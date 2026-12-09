@@ -761,3 +761,17 @@ test('#884: shared() of a store without get() is an error, not a never value', (
     expect.stringMatching(/^src\/a\.tscl:2:18 .*is not assignable to parameter of type '"a state\(\) or from\(\) store, not a derived\(\)"'/),
   ])
 })
+
+// #842: a list that is only ever null or undefined renders @empty; it type-checks as an empty list. any stays any.
+test('#842: @for over null, undefined or any type-checks', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  const loose: any = [1]
+</script>
+<ul>@for (r of null; track r) {<li>{{ r }}</li>} @empty {<li>none</li>}</ul>
+<ul>@for (r of undefined; track r) {<li>{{ r }}</li>} @empty {<li>none</li>}</ul>
+<ul>@for (r of loose; track r) {<li>{{ r.anything }}</li>}</ul>
+`,
+  })
+  expect(errors).toEqual([])
+})
