@@ -38,7 +38,7 @@
     }
     :where(h2) {
       margin: 0;
-      font: 700 calc(var(--ui-font-size) * 1.75) / 1.2 var(--ui-font-heading);
+      font: var(--ui-weight-bold) calc(var(--ui-font-size) * 1.75) / 1.2 var(--ui-font-heading);
       letter-spacing: -0.02em;
     }
     :where(dl) {
@@ -58,7 +58,7 @@
     }
     :where(dd) {
       margin: 0;
-      font: 700 calc(var(--ui-font-size) * 2.5) / 1 var(--ui-font-heading);
+      font: var(--ui-weight-bold) calc(var(--ui-font-size) * 2.5) / 1 var(--ui-font-heading);
       letter-spacing: -0.03em;
     }
   }

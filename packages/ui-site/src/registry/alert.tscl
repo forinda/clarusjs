@@ -2,8 +2,8 @@
      parts takes attributes (class, style, data-*) for its title and description. --}}
 <script lang="ts">
   const props = defProps<{
-    /** Its look: default, destructive, success or warning. */
-    variant?: 'default' | 'destructive' | 'success' | 'warning'
+    /** Its look: default, destructive, success, warning or info: the border and icons take the colour; the text stays. */
+    variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'
     /** Makes it role="alert", for a message that appears after the page loads. */
     live?: boolean
     /** Attributes (class, style, data-*) for its title and description */
@@ -27,23 +27,35 @@
       border-radius: var(--ui-radius);
       background: var(--ui-bg);
       color: var(--ui-fg);
-      font: var(--ui-font-size)/1.5 var(--ui-font);
+      font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
     }
     :where(:scope[data-variant='destructive']) {
       border-color: var(--ui-danger);
+    }
+    :where(:scope[data-variant='destructive'] svg) {
       color: var(--ui-danger);
     }
     :where(:scope[data-variant='success']) {
       border-color: var(--ui-success);
+    }
+    :where(:scope[data-variant='success'] svg) {
       color: var(--ui-success);
     }
     :where(:scope[data-variant='warning']) {
       border-color: var(--ui-warning);
+    }
+    :where(:scope[data-variant='warning'] svg) {
       color: var(--ui-warning);
+    }
+    :where(:scope[data-variant='info']) {
+      border-color: var(--ui-info);
+    }
+    :where(:scope[data-variant='info'] svg) {
+      color: var(--ui-info);
     }
     :where([data-part='alert-title']) {
       margin: 0;
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where([data-part='alert-title']:empty) {
       display: none;

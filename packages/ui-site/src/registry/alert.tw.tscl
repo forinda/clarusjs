@@ -2,8 +2,8 @@
      styles its title, so a class in parts adds to it. Copy it into src/components/ui/ as alert.tscl. --}}
 <script lang="ts">
   const props = defProps<{
-    /** Its look: default, destructive, success or warning. */
-    variant?: 'default' | 'destructive' | 'success' | 'warning'
+    /** Its look: default, destructive, success, warning or info: the border and icons take the colour; the text stays. */
+    variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'
     /** Makes it role="alert", for a message that appears after the page loads. */
     live?: boolean
     /** Attributes (class, style, data-*) for its title and description */
@@ -17,9 +17,10 @@
   [data-variant]="props.variant"
   class="
     grid gap-1 py-3 px-4 border border-border rounded-lg bg-background text-foreground font-sans text-(length:--ui-font-size) leading-[1.5]
-    data-[variant=destructive]:border-destructive data-[variant=destructive]:text-destructive
-    data-[variant=success]:border-success data-[variant=success]:text-success
-    data-[variant=warning]:border-warning data-[variant=warning]:text-warning
+    data-[variant=destructive]:border-destructive data-[variant=destructive]:[&_svg]:text-destructive
+    data-[variant=success]:border-success data-[variant=success]:[&_svg]:text-success
+    data-[variant=warning]:border-warning data-[variant=warning]:[&_svg]:text-warning
+    data-[variant=info]:border-info data-[variant=info]:[&_svg]:text-info
     [&>[data-part=alert-title]]:m-0 [&>[data-part=alert-title]]:font-semibold [&>[data-part=alert-title]:empty]:hidden
   "
 >

@@ -71,7 +71,7 @@
     }
     :where(h2) {
       margin: 0;
-      font: 700 calc(var(--ui-font-size) * 2) / 1.15 var(--ui-font-heading);
+      font: var(--ui-weight-bold) calc(var(--ui-font-size) * 2) / 1.15 var(--ui-font-heading);
       letter-spacing: -0.02em;
     }
     :where(.scroll) {
@@ -97,7 +97,7 @@
     }
     :where(th[scope='row']) {
       text-align: start;
-      font-weight: 400;
+      font-weight: var(--ui-weight-regular);
     }
     :where(thead th) {
       vertical-align: top;
@@ -107,7 +107,7 @@
       margin-bottom: var(--ui-space-2);
     }
     :where(.name) {
-      font: 600 calc(var(--ui-font-size) * 1.05) var(--ui-font-heading);
+      font: var(--ui-weight-semibold) calc(var(--ui-font-size) * 1.05) var(--ui-font-heading);
     }
     :where(.price) {
       color: var(--ui-muted);

@@ -1,6 +1,6 @@
 // #304: template lint rules only clarusjs understands, located like compile errors.
 import { expect, test } from 'vitest'
-import { lint, lintRules, type LintRule, type LintRuleDef } from '../../src/compiler/index.ts'
+import { applyFixes, lint, lintRules, type LintRule, type LintRuleDef } from '../../src/compiler/index.ts'
 
 const file = 'src/pages/x.tscl' // a page: several top-level elements are fine (one-root: test/compiler/one-root.test.ts)
 // One-word names (card) in these sources: multi-word-name is off here but in its own test.
@@ -401,11 +401,56 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
 test('#1048: TypeScript in template expressions (x!, as, satisfies) counts as reads, and breaks no rule', () => {
   const src = "<script lang=\"ts\">\n  const { user, size } = defProps<{ user?: { name: string }; size: unknown }>()\n  let t = state('')\n</script>\n<p (click)=\"t = ($event.target as HTMLElement).id\" [title]=\"size as string\">{{ user!.name }}{{ t satisfies string }}</p>\n"
   expect(lint(src, 'src/components/user-name.tscl')).toEqual([])
+})
+
+test('#831 attribute-name: an unknown name on an HTML element, with the name it likely meant', () => {
+  const source = `<div tabindx="0" [hiden]="false" title="a {{ 1 }}" data-x="1" aria-label="x" [class.on]="true" [style.color]="'red'" [use]="f">
+  <my-el whatever="1"></my-el>
+  <svg viewBox="0 0 1 1"><path d="M0" stroke-width="2" /></svg>
+  <input enterkeyhint="go" popovertarget="p" onclick="x()" />
+  <meta property="og:title" content="x" />
+</div>
+`
+  expect(lint(source, file).filter((m) => m.rule === 'attribute-name').map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
+    '1:6 <div> has no attribute "tabindx": did you mean tabindex? For your own data, use data-tabindx',
+    '1:18 <div> has no attribute "hiden": did you mean hidden? For your own data, use data-hiden',
+  ])
+})
+
+test('#831 attribute-name: JSX and camelCase names, with a fix to the HTML name', () => {
+  const source = `<label className="a" htmlFor="b" [ariaLabel]="'c'" dataId="d" tabIndex="0" readOnly>x</label>\n`
+  const messages = lint(source, file).filter((m) => m.rule === 'attribute-name')
+  expect(messages.map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
+    '1:8 <label> has no attribute "className": write class',
+    '1:22 <label> has no attribute "htmlFor": write for',
+    '1:34 <label> has no attribute "ariaLabel": write aria-label',
+    '1:52 <label> has no attribute "dataId": write data-id',
+  ]) // tabIndex and readOnly are tabindex and readonly: HTML ignores the case
+  expect(applyFixes(source, messages)).toBe(`<label class="a" for="b" [aria-label]="'c'" data-id="d" tabIndex="0" readOnly>x</label>\n`)
+})
+
+test('#831 attribute-name: xlink:href becomes href (the browser reads only the namespaced one, which an island can\'t set)', () => {
+  const source = `<svg><use xlink:href="#a" /><use [xlink:href]="'#b'" /></svg>\n`
+  const messages = lint(source, file).filter((m) => m.rule === 'attribute-name')
+  expect(messages.map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
+    '1:11 xlink:href is deprecated: write href (SVG 2), which islands update too',
+    '1:34 xlink:href is deprecated: write href (SVG 2), which islands update too',
+  ])
+  expect(applyFixes(source, messages)).toBe(`<svg><use href="#a" /><use [href]="'#b'" /></svg>\n`)
+})
+
+test('#831 attribute-name: an aria-* name ARIA doesn\'t have, on any element', () => {
+  const source = `<div aria-lable="x" [aria-labeledby]="'a'" aria-label="ok" aria-braillelabel="ok"><my-el aria-hiden="true"></my-el></div>\n`
+  expect(lint(source, file).filter((m) => m.rule === 'attribute-name').map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
+    '1:6 "aria-lable" is not an ARIA attribute: did you mean aria-label?',
+    '1:21 "aria-labeledby" is not an ARIA attribute: did you mean aria-labelledby?',
+    '1:90 "aria-hiden" is not an ARIA attribute: did you mean aria-hidden?',
+  ])
 })

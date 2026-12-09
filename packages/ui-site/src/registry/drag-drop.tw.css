@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -26,13 +26,13 @@
     @apply cursor-grab touch-none;
   }
   :where([data-drag]):focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   :where([data-drag][data-grabbed]) {
     @apply relative z-1 cursor-grabbing shadow-(--ui-shadow);
   }
   :where([data-drop][data-over]) {
-    @apply outline-2 outline-dashed outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-dashed outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   :where([data-drop-before]) {
     @apply shadow-[inset_0_2px_0_var(--ui-accent)];

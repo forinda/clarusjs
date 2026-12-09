@@ -8,13 +8,14 @@ import { scriptDeclarations, scriptNames } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
-import { misspeltEvent, splitEvent, targetWarning } from './events.ts'
+import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
+import { ARIA, HTML_ATTRS } from './element-attrs.ts'
 
 /**
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -68,6 +69,8 @@ export type LintContext = {
  */
 export type LintRuleDef = { name: string; check(context: LintContext): void }
 
+// SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
+const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata)$/
 const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress'])
 const IGNORE_RE = /\{\{--\s*clarusjs-ignore\b([\w\s,-]*?)\s*--\}\}/g
 
@@ -288,6 +291,34 @@ export const lintRules: LintRuleDef[] = [
         if (target) { report(a.start, target); continue }
         const meant = misspeltEvent(type)
         if (meant) report(a.start, `<${el.tag}> gets no event named "${type}": did you mean (${meant})?`)
+      }
+    },
+  },
+  {
+    // #831: a name HTML (or ARIA) lacks is a junk attribute: a typo, a JSX name (fixed), xlink:href (an island sets it
+    // without its namespace: fixed to href). Not on custom elements, components, SVG or MathML.
+    name: 'attribute-name',
+    check({ elements: all, components, report }) {
+      const foreign = new Set(all.filter((e) => e.tag === 'svg' || e.tag === 'math').flatMap((e) => [...elements(e.children)]))
+      for (const el of all) for (const a of el.attrs) {
+        if (a.kind === 'event' || a.kind === 'model') continue
+        const at = a.start + (a.kind === 'prop' ? 1 : 0)
+        const fix = (text: string) => ({ start: at, end: at + a.name.length, text })
+        const name = a.name.toLowerCase()
+        if (name === 'xlink:href') { report(a.start, 'xlink:href is deprecated: write href (SVG 2), which islands update too', fix('href')); continue }
+        if (name.startsWith('aria-') && !Object.hasOwn(ARIA, name.slice(5))) {
+          const meant = closest(name.slice(5), Object.keys(ARIA))
+          report(a.start, `"${a.name}" is not an ARIA attribute${meant ? `: did you mean aria-${meant}?` : ''}`)
+          continue
+        }
+        if (foreign.has(el) || SVG.test(el.tag) || el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag) || el.tag === 'slot' || el.tag === 'fragment') continue
+        if (HTML_ATTRS.has(name) || /^(data-|aria-|on|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
+        const html = a.name === 'className' ? 'class' : a.name === 'htmlFor' ? 'for' : a.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+        if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, `<${el.tag}> has no attribute "${a.name}": write ${html}`, fix(html))
+        else {
+          const meant = closest(name, HTML_ATTRS)
+          report(a.start, `<${el.tag}> has no attribute "${a.name}": ${meant ? `did you mean ${meant}? ` : ''}For your own data, use data-${name}`)
+        }
       }
     },
   },

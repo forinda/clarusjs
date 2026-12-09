@@ -146,7 +146,7 @@
     [&_[data-part=signature-actions]]:flex [&_[data-part=signature-actions]]:flex-wrap [&_[data-part=signature-actions]]:gap-2 [&_[data-part=signature-mode]]:mr-auto
     [&_[data-part=signature-actions]_button]:min-h-(--ui-control-sm) [&_[data-part=signature-actions]_button]:px-3 [&_[data-part=signature-actions]_button]:border [&_[data-part=signature-actions]_button]:border-border [&_[data-part=signature-actions]_button]:rounded-lg [&_[data-part=signature-actions]_button]:bg-background [&_[data-part=signature-actions]_button]:text-foreground [&_[data-part=signature-actions]_button]:font-[inherit] [&_[data-part=signature-actions]_button]:cursor-pointer
     [&_[data-part=signature-actions]_button:hover:not(:disabled)]:bg-accent [&_[data-part=signature-actions]_button:disabled]:opacity-50 [&_[data-part=signature-actions]_button:disabled]:cursor-not-allowed
-    [&_:is([data-part=signature-actions]_button,[data-part=signature-typed]_input,[data-part=signature-canvas]):focus-visible]:outline-2 [&_:is([data-part=signature-actions]_button,[data-part=signature-typed]_input,[data-part=signature-canvas]):focus-visible]:outline-ring [&_:is([data-part=signature-actions]_button,[data-part=signature-typed]_input,[data-part=signature-canvas]):focus-visible]:outline-offset-2
+    [&_:is([data-part=signature-actions]_button,[data-part=signature-typed]_input,[data-part=signature-canvas]):focus-visible]:outline-(length:--ui-focus-width) [&_:is([data-part=signature-actions]_button,[data-part=signature-typed]_input,[data-part=signature-canvas]):focus-visible]:outline-ring [&_:is([data-part=signature-actions]_button,[data-part=signature-typed]_input,[data-part=signature-canvas]):focus-visible]:outline-offset-(--ui-focus-offset)
   "
 >
   <canvas

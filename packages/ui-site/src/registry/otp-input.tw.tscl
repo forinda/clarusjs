@@ -37,7 +37,7 @@
   class="
     inline-grid gap-2 text-foreground font-sans text-(length:--ui-font-size) leading-[normal]
     [&_[data-part=otp-label]]:font-medium [&_[data-part=otp-field]]:relative [&_[data-part=otp-cells]]:flex [&_[data-part=otp-cells]]:gap-2
-    [&_[data-part=otp-cell]]:grid [&_[data-part=otp-cell]]:place-items-center [&_[data-part=otp-cell]]:size-(--ui-control-lg) [&_[data-part=otp-cell]]:border [&_[data-part=otp-cell]]:border-input [&_[data-part=otp-cell]]:rounded-lg [&_[data-part=otp-cell]]:bg-background [&_[data-part=otp-cell]]:font-semibold [&_[data-part=otp-cell]]:tabular-nums [&_[data-part=otp-cell]]:text-[length:calc(var(--ui-font-size)+6px)]
+    [&_[data-part=otp-cell]]:grid [&_[data-part=otp-cell]]:place-items-center [&_[data-part=otp-cell]]:size-(--ui-control-lg) [&_[data-part=otp-cell]]:border [&_[data-part=otp-cell]]:border-input [&_[data-part=otp-cell]]:rounded-lg [&_[data-part=otp-cell]]:bg-background [&_[data-part=otp-cell]]:font-semibold [&_[data-part=otp-cell]]:tabular-nums [&_[data-part=otp-cell]]:text-(length:--ui-text-xl)
     [&_[data-part=otp-cell][data-active=true]]:border-ring [&_[data-part=otp-cell][data-active=true]]:[box-shadow:0_0_0_1px_var(--ui-ring)]
     [&_[data-part=otp-input]]:absolute [&_[data-part=otp-input]]:inset-0 [&_[data-part=otp-input]]:w-full [&_[data-part=otp-input]]:p-0 [&_[data-part=otp-input]]:border-0 [&_[data-part=otp-input]]:border-none [&_[data-part=otp-input]]:font-[inherit] [&_[data-part=otp-input]]:opacity-0
   "

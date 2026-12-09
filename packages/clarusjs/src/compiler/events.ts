@@ -81,9 +81,14 @@ export function misspeltEvent(type: string): string | null {
   const lower = type.toLowerCase()
   if (DOM_EVENTS.has(lower)) return lower
   if (lower.startsWith('on') && DOM_EVENTS.has(lower.slice(2))) return lower.slice(2)
-  let best: string | null = null, least = lower.length >= 6 ? 3 : 2
-  for (const name of DOM_EVENTS) {
-    const d = distance(lower, name)
+  return closest(lower, DOM_EVENTS)
+}
+
+/** The name in `names` closest to `word`: within 1 edit, or 2 for words of 6+ letters. */
+export function closest(word: string, names: Iterable<string>): string | null {
+  let best: string | null = null, least = word.length >= 6 ? 3 : 2
+  for (const name of names) {
+    const d = distance(word, name)
     if (d < least) { least = d; best = name }
   }
   return best

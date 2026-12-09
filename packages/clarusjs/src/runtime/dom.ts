@@ -560,6 +560,20 @@ function put(el: Element, name: string, v: string | true | null): void {
   else if (Element.prototype.getAttribute.call(el, name) !== (v === true ? '' : v)) el.setAttribute(name, v === true ? '' : v)
 }
 
+/** [style.x] (#831): each sets or removes only its own property, so others' ([use]'s) stay. @internal */
+export function styleProps(ctx: Ctx, index: number, props: Record<string, () => unknown>): void {
+  for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) {
+    const s: CSSStyleDeclaration = (el as HTMLElement).localName === 'form' ? Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')!.get!.call(el) : (el as HTMLElement).style
+    // As put(): a form's style may be a control; CSSOM applies the server's style under a strict style-src (#898)
+    s.cssText = Element.prototype.getAttribute.call(el, 'style') ?? ''
+    for (const k in props) effect(() => {
+      const v = props[k]!()
+      const t = String(v).replace(/\s*!important$/, '')
+      v == null || v === false || v === '' ? s.removeProperty(k) : s.setProperty(k, t, t === String(v) ? '' : 'important')
+    })
+  }
+}
+
 /**
  * A reactive spread (#405): sets the attributes the object has, removes the ones it no longer has (only those it set:
  * never one written on the element, which `skip` lists). Dropped keys are dropped silently here; the server warns.

@@ -25,7 +25,7 @@ export type IRNode =
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
   // still sets the property.
   // base: under Vite's base, a URL attribute's value gets it, or a spread's (or passed attributes') URL attributes.
-  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string; prop?: { name: string; custom?: true } }
+  | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string; prop?: { name: string; custom?: true }; own?: [string, string][] }
   // [engine]="f": an element connected to a form from clarusjs/forms (marked data-cl-form="index").
   | { kind: 'connect'; expr: string; index: number }
   // A value read once for the nodes inside (a <select [value]>'s, an <option>'s): `name` is a generated __cl_ name.
@@ -696,7 +696,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         // root-relative URL); the value keeps the shape it has without one.
         // A textarea's value is its text; a select's is the option marked `selected` (#831): neither has a value attribute.
         const content = (node.tag === 'textarea' || node.tag === 'select') && a.name === 'value'
-        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}), ...(prop ? { prop: { name: prop.name, ...(prop.custom ? { custom: true as const } : {}) } } : {}) }
+        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}), ...(prop ? { prop: { name: prop.name, ...(prop.custom ? { custom: true as const } : {}) } } : {}), ...(a.kind === 'prop' && a.own ? { own: a.own } : {}) }
         const joined = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
         if (content && node.tag === 'textarea') textareaValue = joined
         else if (content) selectValue = joined
