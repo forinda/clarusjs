@@ -2,7 +2,7 @@
 // reporting each error at file.tscl:line:col.
 import { componentNames, type LibraryOption } from '../vite/libraries.ts'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, relative, resolve, sep } from 'node:path'
 import { ClarusError } from '../compiler/errors.ts'
@@ -84,8 +84,48 @@ function tscOf(tsDir: string): string {
 /** A page source, as the Vite plugin's `sources` option takes it (Markdown from @clarusjs/content, …). */
 export type CheckSource = { extension: string; toTscl(code: string, file: string, context: { route: string; root: string; addDependency(file: string): void }): string }
 
+/** Is a process with this pid running (on this machine)? EPERM: it is, as another user's. */
+const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM' } }
+
+/**
+ * Hold .clarusjs/check.lock for one run (#1052): runs share .clarusjs/virtual and the build info, so a second run on
+ * the project waits for the first, and a lock whose process has ended (killed mid-run) is taken over. Returns release.
+ * ponytail: a pid check, so it holds on one machine (a project on a shared disk checked from two isn't locked), and
+ * two runs taking over one dead lock in the same instant can both run; an OS file lock would close both.
+ */
+function lock(root: string): () => void {
+  const file = resolve(root, '.clarusjs/check.lock')
+  mkdirSync(dirname(file), { recursive: true })
+  const sleep = new Int32Array(new SharedArrayBuffer(4))
+  const started = Date.now()
+  let said = false
+  for (;;) {
+    try {
+      writeFileSync(file, String(process.pid), { flag: 'wx' })
+      return () => rmSync(file, { force: true })
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    }
+    let pid = NaN
+    let age = 0
+    try { pid = Number(readFileSync(file, 'utf8') || NaN); age = Date.now() - statSync(file).mtimeMs } catch { continue } // released meanwhile
+    // A lock without a pid is one being written: live, unless its writer died there (it's seconds old).
+    if (Number.isInteger(pid) && pid > 0 ? !alive(pid) : age > 5000) { rmSync(file, { force: true }); continue }
+    if (!said && Date.now() - started > 1000) {
+      said = true
+      process.stderr.write(`clarusjs check: waiting for another clarusjs check of this project to finish (${Number.isInteger(pid) ? `pid ${pid}, ` : ''}${file})\n`)
+    }
+    Atomics.wait(sleep, 0, 0, 100)
+  }
+}
+
 /** `lint`: the plugin's rule levels; `lintRules`: the project's own rules; `strict`: warnings fail too; `fix`: lint fixes are written to the .tscl files first. */
-export function check(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable }): CheckResult {
+export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
+  const release = lock(resolve(options.root))
+  try { return checkLocked(options) } finally { release() }
+}
+
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable }): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -311,7 +351,16 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   const tsDir = typescriptDir(root, options.typescript)
   const tsc = tscOf(tsDir)
   const buildInfo = resolve(root, '.clarusjs/check.tsbuildinfo')
-  const run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', buildInfo], { cwd: root, encoding: 'utf8' })
+  // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
+  const temp = `${buildInfo}.${process.pid}.tmp`
+  if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
+  let run
+  try {
+    run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8' })
+    if (existsSync(temp)) renameSync(temp, buildInfo)
+  } finally {
+    rmSync(temp, { force: true })
+  }
 
   for (const line of `${run.stdout}\n${run.stderr}`.split('\n')) {
     const m = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line.trim())
