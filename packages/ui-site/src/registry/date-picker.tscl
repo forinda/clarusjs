@@ -118,7 +118,7 @@
       font: var(--ui-font-size) var(--ui-font);
     }
     :where([data-part='date-picker-label']) {
-      font-weight: 500;
+      font-weight: var(--ui-weight-medium);
     }
     :where([data-part='date-picker-trigger']) {
       display: inline-flex;
@@ -139,7 +139,7 @@
       color: var(--ui-muted);
     }
     :where([data-part='date-picker-trigger']:focus-visible) {
-      outline: 2px solid var(--ui-ring);
+      outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: 1px;
     }
     /* Under its button, flipping above when there's no room below. */
@@ -174,7 +174,7 @@
       cursor: not-allowed;
     }
     :where([data-part='date-picker-clear']:focus-visible) {
-      outline: 2px solid var(--ui-ring);
+      outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: 1px;
     }
   }
