@@ -64,6 +64,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   out += contextLines(ir, '__cl_opts?.cx')
   // How deep in components this render is: nested data (or a cycle) stops at a limit with this component's name.
   if (html.includes('d: __cl_d')) out += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)})\n`
+  // #833: no parent island on the server: emit() does nothing.
+  if (ir.sends) out += `  const emit = () => true\n`
   if (ir.script) out += indentScript(rewriteServer(ir.script, renderImports))
   if (ir.server) out += indentScript(ir.server.body)
   out += ir.stateful

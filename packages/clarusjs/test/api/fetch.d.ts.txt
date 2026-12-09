@@ -1,0 +1,127 @@
+// action
+export declare function action<I = void, R = unknown>(fn: (input: I, ctx: {
+    signal: AbortSignal;
+}) => R | Promise<R>, options?: ActionOptions<I, R>): Action<I, R>;
+
+// Action
+export type Action<I, R> = {
+    readonly pending: boolean;
+    readonly error: unknown;
+    readonly result: R | undefined;
+    run(input: I): Promise<R | undefined>;
+    runAsync(input: I): Promise<R>;
+    abort(): void;
+};
+
+// ActionOptions
+export type ActionOptions<I, R> = {
+    timeout?: number;
+    concurrency?: 'join' | 'latest';
+} & Callbacks<R, I>;
+
+// batch
+export declare function batch<T>(load: (keys: string[], ctx: {
+    signal: AbortSignal;
+}) => Record<string, T> | Promise<Record<string, T>>, options?: {
+    wait?: number;
+    max?: number;
+}): Batch<T>;
+
+// Batch
+export type Batch<T> = {
+    get(key: string): Promise<T>;
+};
+
+// Callbacks
+export type Callbacks<T, I = void> = {
+    onSuccess?(value: T, input: I): unknown;
+    onError?(error: unknown, input: I): unknown;
+    onSettled?(value: T | undefined, error: unknown, input: I): unknown;
+    meta?: Record<string, unknown>;
+};
+
+// configure
+export declare function configure(next: Handlers): void;
+
+// Handlers
+export type Handlers = {
+    onSuccess?(value: unknown, ctx: {
+        meta: Record<string, unknown> | undefined;
+    }): void;
+    onError?(error: unknown, ctx: {
+        meta: Record<string, unknown> | undefined;
+    }): void;
+};
+
+// invalidate
+export declare function invalidate(prefix?: unknown[]): void;
+
+// json
+export declare const json: <T = any>(url: string | URL, options?: RequestOptions) => Promise<T>;
+
+// prefetch
+export declare function prefetch<T>(key: unknown[], fetcher: (ctx: {
+    signal: AbortSignal;
+}) => T | Promise<T>): Promise<void>;
+
+// ReadAs
+export type ReadAs = 'json' | 'text' | 'blob' | 'arrayBuffer' | 'formData' | 'response' | 'stream';
+
+// request
+export declare function request<A extends keyof ReadResult>(url: string | URL, options: RequestOptions & {
+    as: A;
+    parse?: undefined;
+}): Promise<ReadResult[A]>;
+export declare function request<T = any>(url: string | URL, options?: RequestOptions): Promise<T>;
+
+// RequestOptions
+export type RequestOptions = Omit<RequestInit, 'body'> & {
+    body?: BodyInit | Record<string, unknown> | unknown[] | null;
+    as?: ReadAs;
+    parse?: Record<string, (res: Response) => unknown>;
+    timeout?: number;
+};
+
+// resource
+export declare function resource<T>(fetcher: Fetcher<T>, options?: ResourceOptions<T>): Resource<T>;
+
+// Resource
+export type Resource<T> = {
+    readonly value: T | undefined;
+    readonly loading: boolean;
+    readonly error: unknown;
+    refetch(): Promise<void>;
+    abort(): void;
+    mutate(value: T): void;
+    ready(): Promise<T | undefined>;
+};
+
+// ResourceOptions
+export type ResourceOptions<T> = {
+    initial?: T;
+    retry?: number | {
+        count: number;
+        delay?(attempt: number): number;
+    };
+    refetch?: {
+        interval?: number;
+        focus?: boolean;
+        onStart?: boolean;
+    };
+    key?: () => unknown[] | undefined | null | false;
+    stale?: number;
+    keep?: number;
+    timeout?: number;
+} & Callbacks<T>;
+
+// ResponseError
+export type ResponseError = Error & {
+    status: number;
+    data: unknown;
+};
+
+// setData
+export declare function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => T)): void;
+
+// text
+export declare const text: (url: string | URL, options?: RequestOptions) => Promise<string>;

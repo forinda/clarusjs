@@ -88,3 +88,16 @@ test('errors at their place: @event without a script, an undeclared emit is fine
   expect(compileError("@import s from './s.tscl'\n<s (change)=\"x = 1\" />\n").message).toMatch(/^x\.tscl:2:4 .*event bindings need a <script>/)
   expect(compileError('@event 1bad\n<script>\n</script>\n').message).toMatch(/^x\.tscl:1:1 .*@event/)
 })
+
+// #833: emit() is a no-op on the server, so a script that calls it at the top level still renders.
+test('#833: a top-level emit() renders on the server (@event, defEvents() and the old events())', async () => {
+  const sources = {
+    directive: `@event ready: string\n<script>\n  emit('ready', 'now')\n</script>\n<p>hi</p>\n`,
+    factory: `<script lang="ts">\n  const emit = defEvents<{ ready: string }>()\n  const sent = emit('ready', 'now')\n</script>\n<p>{{ sent }}</p>\n`,
+    old: `<script lang="ts">\n  const emit = events<{ ready: string }>()\n  emit('ready', 'now')\n</script>\n<p>hi</p>\n`,
+  }
+  for (const [name, source] of Object.entries(sources)) {
+    const { render } = await importCode(compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: '/x.js' }).code, `emit-ssr-${name}`)
+    expect(render({})).toMatch(name === 'factory' ? />true</ : /<p[^>]*>hi<\/p>/)
+  }
+})

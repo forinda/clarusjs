@@ -1,0 +1,7 @@
+{{-- components/badge.tscl: stateless, rendered inside the panel island with a prop that reads its state, so the
+     runtime budget measures region() (#1115) --}}
+<script lang="ts">
+  const { label } = defProps<{ label: string }>()
+</script>
+
+<span class="badge">{{ label }}: <slot /></span>

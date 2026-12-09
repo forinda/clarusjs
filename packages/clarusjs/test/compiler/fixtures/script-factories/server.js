@@ -6,6 +6,7 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   const props = { max }
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
   const __cl_attrs = { ...__cl_passed(__cl_props, ["max","data-cl-persist"]), ...__cl_opts?.marks }
+  const emit = () => true
   /** The star under the pointer; 0 for none. */
   let hovered = (0)
   /** What a screen reader says for the star. */
