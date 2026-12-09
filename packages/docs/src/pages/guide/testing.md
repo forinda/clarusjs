@@ -2,24 +2,26 @@
 title: "Testing"
 group: "Site quality"
 order: 3
-description: "Test what your components render and how their islands behave with Vitest, whole pages in a real browser with Playwright, and run both in CI with clarusjs check."
+description: "Test what your components render, how their islands behave, and what your pages and endpoints answer with Vitest, whole pages in a real browser with Playwright, and run both in CI with clarusjs check."
 ---
 
 # Testing
 
-<p class="lead">A component is HTML from the server plus, where it's interactive, a little JavaScript in the browser. Test the HTML and the islands with Vitest, whole pages in a browser with Playwright, and let <code>clarusjs check</code> catch type and template errors.</p>
+<p class="lead">A component is HTML from the server plus, where it's interactive, a little JavaScript in the browser. Test the HTML, the islands and what your routes answer with Vitest, whole pages in a browser with Playwright, and let <code>clarusjs check</code> catch type and template errors.</p>
 
-The examples on this page are the files this site runs in its own tests, so they work as shown.
+The examples on this page are a small app this site runs in its own tests, `clarusjs check` included, so they work as shown.
 
 ## Set up
 
-Install Vitest and add the clarusjs plugin to its config: the plugin compiles the `.tscl` files your tests import, the same way Vite does for your site.
+Install Vitest and give it its settings in `vite.config.ts`: Vitest reads that file too, so the clarusjs plugin compiles the `.tscl` files your tests import with the same options as your site.
 
 ```sh
 pnpm add -D vitest
 ```
 
-<<< ../../../test/guide/vitest.config.example.ts [vitest.config.ts]
+<<< ../../../test/guide/vite.config.ts [vite.config.ts]
+
+Tests sit next to what they test, in `src/`: `src/components/greeting.test.ts` tests `src/components/greeting.tscl`. A separate `vitest.config.ts` works too, as long as it passes the plugin the same options (`mergeConfig` with your Vite config does): a route that's `'server'` in one but not in the other behaves differently in tests.
 
 Keep Vitest's default `node` environment for tests of what a component renders: the plugin gives a test the server side of a component, the one with `render`, when it runs where a server would. [Island tests](#test-islands-in-vitest) pick a DOM environment in their own file.
 
@@ -27,9 +29,9 @@ Keep Vitest's default `node` environment for tests of what a component renders: 
 
 Import a component and call its `render(props, slots, options)`: it returns the HTML the server would send. Check what matters to you: the text, the attributes, what's escaped.
 
-<<< ../../../test/guide/greeting.tscl [greeting.tscl]
+<<< ../../../test/guide/src/components/greeting.tscl [greeting.tscl]
 
-<<< ../../../test/guide/greeting.test.ts [greeting.test.ts]
+<<< ../../../test/guide/src/components/greeting.test.ts [greeting.test.ts]
 
 - **`props`** are the component's inputs.
 - **`slots`** map slot names to HTML: `default` for `<slot />`, and a name for each named slot.
@@ -51,17 +53,29 @@ Two things change in a test file that runs in a DOM environment:
 
 A small `mount` helper does what a page does: it puts the server's HTML in the document and attaches the island to it. Copy it into your tests:
 
-<<< ../../../test/guide/mount.ts [mount.ts]
+<<< ../../../test/guide/src/components/mount.ts [mount.ts]
 
-<<< ../../../test/guide/counter.tscl [counter.tscl]
+<<< ../../../test/guide/src/components/counter.tscl [counter.tscl]
 
-<<< ../../../test/guide/counter.test.ts [counter.test.ts]
+<<< ../../../test/guide/src/components/counter.test.ts [counter.test.ts]
 
 - **Interact** with the DOM: `button.click()`, or Testing Library and `user-event` if you use them.
 - **`unmount()`** removes the island and stops its effects (the attach runs inside `scope()`), so tests don't leak into each other.
 - **Slots and render options** go after the props, as `render` takes them: `mount(server, client, { title: 'Billing' }, { default: '<p>Due</p>' }, { class: 'wide' })`.
 - **`update?.(props)`** gives the island new props, as a parent re-rendering it would. It's `undefined` when the island's attach returns none.
 - `mount` attaches right away: an island's attach mode (`visible`, `interaction`) and its `data-cl-ready` attribute belong to the page's loader, which it skips.
+
+## Test pages and endpoints
+
+Build the site once in a test file, then send its handler requests: the handler `vite build` writes, `dist/server/index.mjs`, answers a [`Request`](https://developer.mozilla.org/docs/Web/API/Request) with a `Response`, as it does when deployed. Guards, `handle()`, `load()`, cookies, redirects and endpoints all run, with no server and no port.
+
+<<< ../../../test/guide/src/routes.test.ts [src/routes.test.ts]
+
+- **It's what you ship:** a page that throws answers your 500 page, as in production, and static pages are prerendered into `dist/client` too, if you want to read them.
+- **Cookies and headers** go on the `Request`. A route that reads them must be `'server'` (`routes` in `vite.config.ts`), as when deployed.
+- **A `POST` (or other write) with a `Cookie` and no `Origin` is refused** with a 403: it looks like a cross-site form. Send `origin` as a browser would, as the last test does.
+- **`vi.mock()` doesn't reach the built server**, which is bundled: give it test data through its environment variables, or mock the service it calls over the network.
+- **Not in the handler:** the `redirects` option and `_headers` are files in `dist/client` your host applies; read them there, or test them in a browser.
 
 ## Test islands in a browser
 
@@ -82,20 +96,22 @@ Then test what a visitor does. Here `counter` is an island on this site's home p
 
 - **Wait for the island to attach** before you interact: `data-cl-ready` appears on its `<cl-island>` once its JavaScript has run.
 - **Test the built site**, not the dev server: it's what you ship, and it's what `vite preview` serves.
+- **axe wants `<html lang>`**: a page that isn't a whole document gets one without `lang`. Wrap your pages in a [layout](/guide/layouts) that renders `<html lang="en">`, as the example app's `src/pages/+layout.tscl` does.
 
 ## In CI
 
 Run all three on every change:
 
 ```sh
-pnpm exec clarusjs check   # type and template errors, at file.tscl:line:col
-pnpm exec vitest run       # what components render, and islands
+pnpm exec clarusjs check   # type and template errors, at file.tscl:line:col; your tests' too
+pnpm exec vitest run       # what components render, islands, pages and endpoints
 pnpm exec playwright test  # islands and accessibility, in a browser
 ```
+
+`clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. Props passed to an `x.tscl?render` import aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
 
 ## Not covered yet
 
 - **Nested islands** (an island inside another, `[(x)]` between two islands, a parent island handling a child's event) are wired by the page's island loader, which isn't public, so `mount` doesn't connect them. Test those with Playwright.
-- `tsc` has no type declarations for `.tscl?render` imports yet.
 
 If you'd use a testing helper in clarusjs itself, say so in an issue.
