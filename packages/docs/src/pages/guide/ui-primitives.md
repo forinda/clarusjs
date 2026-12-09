@@ -72,6 +72,51 @@ Each is its own module, so an island ships only the ones it imports (the index's
 
 `resizeColumn(handle, { min, max, step, target, onResize })` makes `handle`, inside a `<th>`, the column's resize handle: a focusable vertical `separator` with the width as its value. Drag it, or use the arrow keys (by `step`, 16 px), Home and End (to `min` and `max`); right to left, they follow the line. It sets the column's `style.width` as it goes (`target` sizes another element), and `onResize(width)` gets the width to keep at the end of a drag and on each key. Name the handle (`aria-label="Resize Name"`). It isn't in the package's index, to keep that small: import it as `@clarusjs/ui-primitives/resize-column.js`.
 
+### The others
+
+These aren't in the index either: import each from its own path. Their pages on ui.clarusjs.com show them working, with their options.
+
+| Behaviour | Path | What it does |
+|---|---|---|
+| [`dragDrop(root, { onDrop, items, zones, accept, announce })`](https://ui.clarusjs.com/components/drag-drop) | `drag-drop.js` | items (`[data-drag]`) dragged between zones (`[data-drop]`) by pointer, touch or keyboard, announced; `onDrop` says where one went and your state moves it |
+| [`swipe(el, { onSwipe, axis, directions, threshold })`](https://ui.clarusjs.com/components/swipe), `swipeToClose(dialog)` | `swipe.js` | an element dragged along one axis calls `onSwipe(direction)` past the threshold; `swipeToClose` closes a sheet dragged toward its side |
+| [`virtualList(viewport, { count, onRange, size, overscan })`](https://ui.clarusjs.com/components/virtual-list) | `virtual-list.js` | the rows of a long list in view, measured as they render; you render that slice with `@for` |
+| [`virtualGrid(viewport, { rows, cols, onRange, rowSize, colSize, overscan, stickyTop })`](https://ui.clarusjs.com/components/virtual-grid) | `virtual-grid.js` | the same for rows and columns, with the grid's keyboard |
+| [`keyboardInset()`](https://ui.clarusjs.com/components/virtual-keyboard) | `virtual-keyboard.js` | sets `--ui-keyboard-inset` and `data-keyboard` on `<html>` while a phone's on-screen keyboard is open |
+
+## Toasts
+
+`toast(message, options)` shows a short message and returns its id; `<ui-toast-region>` ([Toast on ui.clarusjs.com](https://ui.clarusjs.com/components/toast)), once in a layout, shows the queue. Any island can call it: the queue is shared, however the bundle is split.
+
+```ts
+import { toast } from '@clarusjs/ui-primitives'
+
+toast('Saved', { type: 'success' })
+toast('Message deleted', { action: { label: 'Undo', onClick: restore } })
+```
+
+| Option | |
+|---|---|
+| `duration` | milliseconds shown, paused while hovered or focused; default 5000, or `Infinity` (until dismissed) for a toast with an `action` |
+| `action` | `{ label, onClick }`: one button; pressing it runs `onClick`, then dismisses the toast |
+| `type` | `'success'`, `'error'`, `'info'` or `'warning'`: the region styles it by `data-type`, with an icon and the kind in words |
+| `icon` | `false`: no icon |
+
+To show the queue your own way: `toasts()` is every toast, oldest first (`{ id, message, action, duration, type, icon }`); `subscribeToasts(listener)` calls `listener` now and on every change, and returns how to stop; `dismissToast(id)` removes one; `clearToasts()` removes all of them (in tests, or a page that resets).
+
+## Sidebar
+
+The sidebar's collapsed state on a wide screen is `data-sidebar="open"` or `"collapsed"` on `<html>`, remembered in `localStorage` under `SIDEBAR_KEY` (`'ui-sidebar'`). `toggleSidebar(nav)` flips it, sets `nav`'s `data-state` to match, and returns the new state; `<ui-sidebar-trigger>` ([Sidebar on ui.clarusjs.com](https://ui.clarusjs.com/components/sidebar)) calls it. `SIDEBAR_SCRIPT` applies a remembered collapse before the first paint, so the page doesn't jump: put it in the `<head>` as an inline script from [`transformHead`](/reference/vite-plugin#head) in `src/head.ts`.
+
+```ts
+// src/head.ts
+import { SIDEBAR_SCRIPT } from '@clarusjs/ui-primitives/sidebar.js'
+
+export function transformHead(head: string): string {
+  return `${head}<script>${SIDEBAR_SCRIPT}</script>`
+}
+```
+
 ## Parts
 
 Headless components in the same package, as `.tscl` files: they render the platform's own elements with their ARIA and state attributes, and no styles. Import them under a name of your own (`<dialog>` and `<switch>` are already HTML and SVG tags):
