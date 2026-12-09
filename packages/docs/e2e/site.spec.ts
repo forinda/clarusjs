@@ -746,6 +746,17 @@ test('#916: an in-page jump puts its heading below the sticky header, not under 
   expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
 })
 
+test('#916: inline code wraps at 320px instead of widening the page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/guide/routing')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  // Only what would overflow breaks: at 375px the file names in the routes table stay whole (the table scrolls).
+  await page.setViewportSize({ width: 375, height: 800 })
+  const lines = await page.locator('.content table code').evaluateAll((codes) => codes.map((c) => c.getClientRects().length))
+  expect(lines.length).toBeGreaterThan(0)
+  expect(lines.every((n) => n === 1)).toBe(true)
+})
+
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
