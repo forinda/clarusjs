@@ -235,6 +235,9 @@ function patternNames(p: N | null | undefined, out: Set<string> = new Set()): Se
   return out
 }
 
+/** The names a parameter pattern binds, as written (a slot fill's `{ item, index }`). */
+export const boundNames = (pattern: string): Set<string> => patternNames(parseExpr(`(${pattern}) => 0`).params[0])
+
 /** Names a scope node declares for its own body (params, block-level declarations, loop heads, catch params). */
 function scopeNames(node: N): Set<string> {
   const names = new Set<string>()

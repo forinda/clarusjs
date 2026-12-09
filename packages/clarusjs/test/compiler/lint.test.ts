@@ -483,6 +483,16 @@ test('non-reactive-update: a let read in a callback the expression runs as it re
   expect(unnotified('<script>let n = 0; function inc() { n++ }</script><p>{{ [0].map(() => n).join() }}</p><button (click)="inc()">+</button>')).toHaveLength(1)
 })
 
+test('non-reactive-update: a name an @then, @catch, @for row or slot fill binds is its own, not the script\'s', () => {
+  const script = '<script>let n = 0; function inc() { n++ }</script><button (click)="inc()">+</button>'
+  expect(unnotified(`${script}@await (p) { } @then (n) { <p>{{ n }}</p> } @catch (n) { <p>{{ n }}</p> }`)).toEqual([])
+  expect(unnotified(`${script}<ul>@for (n of xs; track n) { <li>{{ n }}</li> }</ul><ul>@for (x of xs; track x; let n = $index) { <li>{{ n }}</li> }</ul>`)).toEqual([])
+  expect(unnotified(`${script}<List>@slot('row', { n }) { <b>{{ n }}</b> }</List>`)).toEqual([])
+  // outside them it is the script's
+  expect(unnotified(`${script}@await (p) { } @then (v) { <p>{{ n }}</p> }`)).toHaveLength(1)
+  expect(unnotified(`${script}<ul>@for (n of xs; track n) { <li>a</li> } @empty { {{ n }} }</ul>`)).toHaveLength(1)
+})
+
 const nesting = (source: string) => lint(source, file).filter((m) => m.rule === 'html-nesting').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
 
 test('html-nesting (#1127): a block element inside <p> closes it, through blocks and inline elements', () => {

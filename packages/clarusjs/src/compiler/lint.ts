@@ -3,8 +3,8 @@
 // LintRuleDef: the built-in ones below, and a project's own (the plugin's `lintRules`).
 
 import { ClarusError } from './errors.ts'
-import { awaitLists, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { referencesNames, scriptDeclarations, scriptNames, splitImports, unnotifiedLets } from './script.ts'
+import { awaitLists, FOR_IMPLICIT, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
+import { boundNames, referencesNames, scriptDeclarations, scriptNames, splitImports, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
@@ -123,8 +123,12 @@ function namesIn(code: string | undefined): Set<string> {
   try { return code ? scriptNames(code) : new Set() } catch { return new Set() }
 }
 
-/** Every expression a template reads, as text: holes, bindings, conditions, lists (and handlers, unless `shown`). */
-function* expressions(nodes: TemplateNode[], shown = false): Generator<string> {
+/**
+ * Every expression a template reads, as text: holes, bindings, conditions, lists (and handlers, unless `shown`). With
+ * `name`, not those where an @then, @catch, @for row or slot fill binds it: there it isn't the script's.
+ */
+function* expressions(nodes: TemplateNode[], shown = false, name?: string): Generator<string> {
+  const free = (bound: string[]) => !name || !bound.includes(name)
   for (const n of nodes) {
     if (n.type === 'expr') yield n.expr
     else if (n.type === 'element') {
@@ -132,16 +136,26 @@ function* expressions(nodes: TemplateNode[], shown = false): Generator<string> {
         if (a.kind === 'interp') for (const p of a.parts) { if (typeof p !== 'string') yield p.expr }
         else if (a.kind !== 'static' && !(shown && a.kind === 'event')) yield a.expr
       }
-      yield* expressions(n.children, shown)
+      yield* expressions(n.children, shown, name)
     } else if (n.type === 'if') {
       // @transition (name, options) around it reads names too.
       if (n.transition?.name) yield n.transition.name
       if (n.transition?.options) yield n.transition.options
-      for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children, shown) }
+      for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children, shown, name) }
     }
-    else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children, shown); if (n.empty) yield* expressions(n.empty, shown) }
-    else if (n.type === 'fill') yield* expressions(n.children, shown)
-    else if (n.type === 'await') { yield n.expr; for (const kids of awaitLists(n)) yield* expressions(kids, shown) }
+    else if (n.type === 'for') {
+      if (n.transition?.name) yield n.transition.name
+      if (n.transition?.options) yield n.transition.options
+      yield n.list
+      if (free([n.item.trim(), ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)])) { if (n.track) yield n.track; yield* expressions(n.children, shown, name) }
+      if (n.empty) yield* expressions(n.empty, shown, name)
+    }
+    else if (n.type === 'fill') { let bound: string[] = []; try { bound = n.params ? [...boundNames(n.params)] : [] } catch {} if (free(bound)) yield* expressions(n.children, shown, name) }
+    else if (n.type === 'await') {
+      yield n.expr
+      yield* expressions(n.pending, shown, name)
+      for (const b of [n.then, n.catch]) if (b && free([b.name])) yield* expressions(b.children, shown, name)
+    }
   }
 }
 
@@ -556,9 +570,8 @@ export const lintRules: LintRuleDef[] = [
       try { lets = unnotifiedLets(script.code, handlers) } catch { return } // the compiler reports it
       if (!lets.length) return
       // Read as the template renders: a callback in it ([use]="(el) => f(el, x)") reads the value when it runs.
-      const shown = [...expressions(parsed.nodes, true)]
       for (const l of lets) {
-        if (!shown.some((e) => { try { return referencesNames(e, new Set([l.name]), true) } catch { return false } })) continue
+        if (![...expressions(parsed.nodes, true, l.name)].some((e) => { try { return referencesNames(e, new Set([l.name]), true) } catch { return false } })) continue
         report(script.start + l.start, `${l.name} changes but isn't state(), so the page won't show the change: let ${l.name} = state(${l.init.length > 40 || l.init.includes('\n') ? '…' : l.init === 'undefined' ? '' : l.init})`)
       }
     },
