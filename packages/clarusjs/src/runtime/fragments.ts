@@ -50,9 +50,12 @@ export async function swap(
   }
   await Promise.all(loading)
   if (!(await isCurrent())) return
-  // Persisted elements move into the new page as they are, with their state and attached islands.
-  for (const old of document.querySelectorAll('[data-cl-persist]')) {
-    next.querySelector(`[data-cl-persist="${CSS.escape(old.getAttribute('data-cl-persist')!)}"]`)?.replaceWith(old)
+  // Persisted elements move into the new page as they are, with their state and attached islands: each of the new
+  // page's spots takes the first live element with its key, if any. By spot, so a key used twice never swaps out
+  // the element just moved in (#903).
+  for (const spot of next.querySelectorAll('[data-cl-persist]')) {
+    const live = document.querySelector(`[data-cl-persist="${CSS.escape(spot.getAttribute('data-cl-persist')!)}"]`)
+    if (live) spot.replaceWith(live)
   }
   document.title = doc.title
   old.replaceWith(next)
