@@ -3,7 +3,7 @@ import type { LintConfig, LintRuleDef } from '../compiler/lint.ts'
 import type { LibraryOption } from './libraries.ts'
 import type { EnvOption } from './env.ts'
 import type { HeadOptions, SiteOptions } from '../server/head.ts'
-import type { ModeTable } from '../server/modes.ts'
+import type { ModeTable, RoutePattern } from '../server/modes.ts'
 import type { HeaderRules } from './headers.ts'
 import type { CspOption } from './csp.ts'
 
@@ -24,9 +24,9 @@ export type ClarusOptions = {
     /** The layout component, from the app root: `'/src/layouts/site.tscl'`. */
     layout: string
     /** Route patterns it wraps (as in `routes`: `'/docs/*'`). Default: every route. */
-    include?: string[]
+    include?: RoutePattern[]
     /** Route patterns it leaves out, even when `include` matches them: `['/embed/*']`. */
-    exclude?: string[]
+    exclude?: RoutePattern[]
   }[]
   /**
    * Automatic component imports (#458): a kebab-case file under these folders is used by its name, without @import
