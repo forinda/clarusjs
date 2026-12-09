@@ -156,9 +156,12 @@ test('the clarusjs command is built, with a shebang', () => {
 // `satisfies` and the type stripping behind them, check reporting errors without a file and its lock, endpoint and load
 // import failures answering 500, the build's config memo) takes the unpacked size to 945,929 B. The tarball (269,143 B)
 // stays inside 265 KB. No browser asset changes.
-test('size budget: the published package stays small (tarball 265 KB, unpacked 960 KB)', () => {
+// 270 KB tarball (#1063 review): the batch 8 review fixes leave the tarball within a few hundred bytes of 265 KB, and
+// documenting state(), derived(), shared() and effect() for hovers in a script (four one-line JSDoc comments in the
+// generated declarations) takes it to 271,592 B, 232 B over. Unpacked stays inside 960 KB. No browser asset changes.
+test('size budget: the published package stays small (tarball 270 KB, unpacked 960 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(265 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(270 * 1024)
   expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(960 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
