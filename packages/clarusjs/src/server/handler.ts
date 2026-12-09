@@ -709,7 +709,8 @@ export function createHandler(
       }
       checkPage(found.route.path, html)
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
-      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body>${html}</body></html>`
+      // ponytail: lang is always "en"; a page in another language writes its own <html lang> (or a layout does).
+      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>clarusjs</title></head><body>${html}</body></html>`
       try {
         html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
       } catch (err) {

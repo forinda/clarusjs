@@ -17,7 +17,7 @@ test('static page ships no script', async () => {
   expect(res.status).toBe(200)
   expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8')
   const html = await res.text()
-  expect(html).toBe('<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body><h1>x</h1></body></html>')
+  expect(html).toBe('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>clarusjs</title></head><body><h1>x</h1></body></html>')
 })
 
 test('page with islands ships exactly the loader script', async () => {
@@ -81,7 +81,7 @@ describe('full-document pages', () => {
 
   test('<html> inside an inline script is not a document: the page still gets the shell', async () => {
     const out = await get('<script inline>document.write("<html><body></body></html>")</script><p>x</p>')
-    expect(out.startsWith('<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body>')).toBe(true)
+    expect(out.startsWith('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>clarusjs</title></head><body>')).toBe(true)
     expect(out).toContain('<body><script>document.write("<html><body></body></html>")</script><p>x</p></body></html>'.replace('<script>', '<script inline>'))
   })
 
@@ -110,7 +110,7 @@ describe('full-document pages', () => {
   })
 
   test('a page that is not a document still gets the default shell', async () => {
-    expect(await get('<p>x</p>')).toBe('<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body><p>x</p></body></html>')
+    expect(await get('<p>x</p>')).toBe('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>clarusjs</title></head><body><p>x</p></body></html>')
   })
 })
 
