@@ -355,8 +355,11 @@ page in the browser:
 | `#cl-routes` | the client routes in matching order: `p` is the route as its file names it (`[param]` segments), `r` the URL of the page's browser render module (`render(props)`). `<` is escaped, so the JSON can't close the script |
 | `<path>/__data.json` | the page's props (params plus `load()`), in the island serializer's format. Written next to the shell at build; served by the handler in dev and on a server |
 
-The router swaps `<head>` and `<body>` for the rendered page and calls the
-loader's attach hook, so islands on a client page work as anywhere else.
+The router swaps `<body>`, the title and `<html>`'s attributes for the rendered
+page (the head and its stylesheets stay), sets the page's own viewport (the
+shell has the site's, then the page's own; a page without one gets the site's
+back), and calls the loader's attach hook, so islands on a client page work as
+anywhere else.
 
 ### Fragments
 

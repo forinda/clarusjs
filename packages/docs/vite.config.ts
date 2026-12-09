@@ -66,7 +66,7 @@ export default defineConfig({
         // ::: tip blocks and > [!NOTE] alerts render through the site's callout component.
         container: { tag: 'callout', from: '@clarusjs/theme-docs/callout.tscl' },
         // Every highlighted code block gets the site's copy button (an island that loads on first use).
-        copy: { tag: 'copy', from: '@clarusjs/theme-docs/copy.tscl' },
+        copy: { tag: 'copy', from: '@clarusjs/theme-docs/copy.tscl', label: true },
         // ```mermaid blocks are diagrams, drawn by the theme's component when they scroll into view.
         mermaid: { tag: 'diagram', from: '@clarusjs/theme-docs/mermaid.tscl' },
         // ::: code-group sdk: groups of a name switch together, and remember the reader's pick.

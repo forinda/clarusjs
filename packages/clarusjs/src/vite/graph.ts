@@ -23,9 +23,10 @@ export type Files = {
   names(root: string): ComponentNames | undefined
   /** …again after files are added or removed (a dev server's watcher, a `vite build --watch` rebuild). */
   forget?(): void
-  read(file: string, root: string): string
-  /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. `onRead` hears of each file as it is read (a build's progress). */
-  components(root: string, onRead?: (file: string) => void): string[]
+  /** `onDependency`: each other file a page source's output depends on (addDependency). */
+  read(file: string, root: string, onDependency?: (file: string) => void): string
+  /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. `onRead` hears of each file as it is read (a build's progress), `onDependency` of each file a source included. */
+  components(root: string, onRead?: (file: string) => void, onDependency?: (file: string) => void): string[]
 }
 
 // What the plugin learns from each file, kept per source text for the life of the process. Vite's builder resolves the

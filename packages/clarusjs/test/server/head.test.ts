@@ -26,7 +26,7 @@ test('<cl-head> moves into <head>: its title is used as written, and page tags w
 
 test('a page without its own document gets the same treatment', async () => {
   const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<cl-head><meta name="description" content="d"></cl-head><h1>x</h1>' }) }, { head: { titleTemplate: '%s · Site' } })
-  expect(await get(h)).toBe('<!doctype html><html><head><meta charset="utf-8"><title>clarusjs · Site</title><meta name="description" content="d"></head><body><h1>x</h1></body></html>')
+  expect(await get(h)).toBe('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>clarusjs · Site</title><meta name="description" content="d"></head><body><h1>x</h1></body></html>')
 })
 
 test('transformHead gets the head and the page, and returns the new head', async () => {
@@ -84,7 +84,7 @@ test('$ in titles and page tags is kept as written', async () => {
 
 test('a <cl-head> title marked data-cl-template gets the site template, like the document\'s own title', async () => {
   const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<cl-head><title data-cl-template>Pricing</title></cl-head><h1>x</h1>' }) }, { head: { titleTemplate: '%s · Site' } })
-  expect(headOf(await get(h))).toBe('<meta charset="utf-8"><title>Pricing · Site</title>')
+  expect(headOf(await get(h))).toBe('<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pricing · Site</title>')
 })
 
 test('under a base, site head tags with root-relative URLs get it (an icon, a stylesheet), full URLs not', async () => {
@@ -108,4 +108,33 @@ test('#1025: Open Graph array properties repeat (article:tag); exact duplicates 
   expect(headOf(await get(h))).toBe('<meta charset="utf-8"><meta property="article:tag" content="cron"><meta property="og:title" content="page">'
     + '<meta property="article:tag" content="kickjs"><meta property="article:tag" content="nodejs">'
     + '<meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="de_DE"><meta property="article:author" content="Site">')
+})
+
+test('a page without its own document keeps one viewport: its own over the default (#1047)', async () => {
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>' }) })
+  const html = await get(h)
+  expect(html.match(/name="viewport"/g)).toHaveLength(1)
+  expect(html).toContain('<meta name="viewport" content="width=500">')
+})
+
+test("a site's viewport tag replaces the default one of a page without its own document, and the page's still wins", async () => {
+  const tags: HeadTag[] = [['meta', { name: 'viewport', content: 'width=device-width, viewport-fit=cover' }]]
+  const plain = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<h1>x</h1>' }) }, { head: { tags } })
+  const html = await get(plain)
+  expect(html.match(/name="viewport"/g)).toHaveLength(1)
+  expect(html).toContain('<meta charset="utf-8"><meta name="viewport" content="width=device-width, viewport-fit=cover">')
+  const own = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => '<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>' }) }, { head: { tags } })
+  expect((await get(own)).match(/<meta name="viewport"[^>]*>/g)).toEqual(['<meta name="viewport" content="width=500">'])
+})
+
+// #1063 review: a client route's shell has its page's own viewport, after the site's (or the default): the router falls
+// back to that first one when it swaps in a page without its own.
+test("a client route's shell has its page's own viewport after the site's", async () => {
+  const tags: HeadTag[] = [['meta', { name: 'viewport', content: 'width=device-width, viewport-fit=cover' }]]
+  const shell = async (render: string) => {
+    const h = createHandler({ '/src/pages/app.tscl': async () => ({ render: () => render }) }, { modes: { '/app': 'client' }, client: { '/app': '/r.js' }, head: { tags } })
+    return ((await (await h.fetch(new Request('http://x/app'))).text()).match(/<meta name="viewport"[^>]*>/g))
+  }
+  expect(await shell('<h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">'])
+  expect(await shell('<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">', '<meta name="viewport" content="width=500">'])
 })

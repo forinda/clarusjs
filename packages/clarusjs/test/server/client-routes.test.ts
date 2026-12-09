@@ -121,7 +121,8 @@ test("#852: a client route's shell carries its page's own title, description, so
   expect(html).toContain('<meta property="og:description" content="Step 2 of 2">')
   expect(html).toContain('<link rel="canonical" href="https://example.com/tour/2">')
   expect(html.match(/<meta charset/g)).toHaveLength(1)
-  expect(html.match(/name="viewport"/g)).toHaveLength(1)
+  // the default, then the page's own (last: it wins), which the router changes from page to page (#1063)
+  expect(html.match(/<meta name="viewport"[^>]*>/g)).toEqual(['<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width">'])
   expect(html.match(/name="generator"/g)).toHaveLength(1) // the transform's tag, on the page and the shell: once
   expect(html.match(/og:title/g)).toHaveLength(1)
   expect(html).not.toContain('<h1>') // still nothing rendered: the router renders the page

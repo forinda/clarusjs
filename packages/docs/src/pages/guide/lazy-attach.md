@@ -27,4 +27,4 @@ This counter is `attach="visible"`: its code loads as it scrolls into view (open
 
 <div class="demo" id="visible-demo"><counter attach="visible" /></div>
 
-Nothing the visitor does is lost while the code loads: clicks, key presses, input and form submissions inside the island are held and replayed once it attaches (a replayed key press carries its `key` only, not modifiers such as Ctrl), and a form doesn't post in the meantime. The copy buttons on this site use `attach="interaction"`.
+Nothing the visitor does is lost while the code loads: clicks, key presses, input and form submissions inside the island are held and replayed once it attaches (a replayed event is a copy of the original: a key press keeps its key and modifier keys such as Ctrl; a held submit is submitted again instead, with the button that submitted it, so its `name` and `value` are sent). Key presses are replayed as `keydown` only: a `(keyup)` or `(keypress)` handler misses those. A form doesn't post in the meantime. The copy buttons on this site use `attach="interaction"`.

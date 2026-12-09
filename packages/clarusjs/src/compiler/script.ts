@@ -2,6 +2,7 @@
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
+import { stripExpr, typedExprRange } from './strip-types.ts'
 import { jsdocImports, tags, typedefs } from './jsdoc.ts'
 
 // state(): local state; derived(): computed; shared(store): a local name for a store's signal (see runtime/signals.ts).
@@ -187,12 +188,17 @@ export function checkExpr(expr: string, file: string, source: string, offset: nu
  * one: where that function is in `code`, so the compiler and check call it with $event (#832). `chain`: an optional
  * member (`obj?.save`), called inside its chain (`obj?.save($event)`) so a missing `obj` is a no-op. Statements: undefined.
  */
-export function handlerFunction(code: string): { start: number; end: number; chain?: true } | undefined {
+export function handlerFunction(code: string): { start: number; end: number; chain?: true; typed: [number, number] } | undefined {
   try {
-    const body = (acornParse(code, OPTS) as unknown as N).body as N[]
+    const js = stripExpr(code, true).code // check reads it with its types
+    const body = (acornParse(js, OPTS) as unknown as N).body as N[]
     const e = body.length === 1 && body[0]!.type === 'ExpressionStatement' ? (body[0]!.expression as N) : undefined
-    if (e?.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true }
-    return e && /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end } : undefined
+    if (!e) return undefined
+    // `typed`: the function with its assertions (`cb as Handler`, `(cb satisfies H)`), as check gives it to TypeScript:
+    // the statement's expression as TypeScript reads it (parentheses and comments around it left out, so it's balanced).
+    const typed = js === code ? [e.start, e.end] as [number, number] : typedExprRange(code) ?? [e.start, e.end]
+    if (e.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true, typed }
+    return /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end, typed } : undefined
   } catch { return undefined }
 }
 
@@ -205,7 +211,7 @@ export const handlerStatements = (code: string): string => {
 
 /** A handler that awaits outside any function of its own: it runs as an async function (#832). */
 export function handlerAwaits(code: string): boolean {
-  try { return !!topLevelAwait(acornParse(code, OPTS) as unknown as N) } catch { return false }
+  try { return !!topLevelAwait(acornParse(stripExpr(code, true).code, OPTS) as unknown as N) } catch { return false }
 }
 
 /** Throw a located ClarusError unless `code` parses as statements (event handlers may hold several). */
@@ -889,7 +895,9 @@ export function writesTo(code: string, names: Set<string>): { name: string; star
 
 export function referencesNames(expr: string, names: Set<string>): boolean {
   let found = false
-  print(parseExpr(expr), expr, (node, parent, key) => {
+  let js = expr // check asks, types and all
+  try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
+  print(parseExpr(js), js, (node, parent, key) => {
     if (node.type === 'Identifier' && names.has(node.name) && !isBinding(parent, key)) found = true
     if (node.type === 'Property' && node.shorthand && names.has(node.value?.name)) found = true
     return undefined

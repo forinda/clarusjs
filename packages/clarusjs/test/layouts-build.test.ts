@@ -7,6 +7,7 @@ import { createBuilder } from 'vite'
 import { beforeAll, expect, test } from 'vitest'
 import clarusjs from '../src/vite/plugin.ts'
 import { unscoped } from './helpers.ts'
+import type { ClarusOptions } from '../src/vite/options.ts'
 
 let root: string
 const page = (route: string) => unscoped(readFileSync(resolve(root, 'dist/client', route.replace(/^\//, ''), 'index.html'), 'utf8'))
@@ -41,7 +42,7 @@ beforeAll(async () => {
   w('src/pages/admin/tricky.tscl', '<script>\n  const s = `\n@layout none\n`\n</script>\n<h1>Tricky</h1>\n')
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  const layouts = [
+  const layouts: ClarusOptions['layouts'] = [
     { layout: '/src/layouts/shell.tscl', exclude: ['/embed/*'] },
     { layout: '/src/layouts/banner.tscl', include: ['/admin/*'] },
   ]

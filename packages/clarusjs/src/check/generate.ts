@@ -80,7 +80,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // Given to an event-callback type, not called: a function that takes no event (() => n++) is a fine handler, an
     // inline one's parameter takes the event's type, and a non-function is an error at it. obj?.save may be missing.
     emit(`__cl_on${f.chain ? 'Maybe' : ''}<typeof $event>(`)
-    copy(text.slice(f.start, f.end), start + f.start)
+    copy(text.slice(...f.typed), start + f.typed[0])
     emit(')')
   }
   const components = new Map(parsed.imports.map((imp) => [imp.name, imp]))
@@ -90,11 +90,18 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // An empty array literal is never[] to TypeScript; scripts are JavaScript (no state<string[]>), so it widens.
   // #779: state<Row>(initial) starts from a readonly input: the state is writable by assignment, and writing it never
   // reaches the input's object (assignments and two-way bindings write a copy; changes in place are warned about).
+  // Each with its docs: a hover in the script shows them (these declarations, not the runtime's, are what it reads).
+  emit('/** A reactive value, read and written as a plain variable: `let count = state(0)`, then `count++`. @see https://clarusjs.com/reference/runtime#state */\n')
   emit('declare function state<T>(value: T | __cl_Readonly<T>): T extends never[] ? any[] : T\n')
+  emit('/** A read-only value computed from other state, kept up to date: `const total = derived(() => price * quantity)`. @see https://clarusjs.com/reference/runtime#derived */\n')
   emit('declare function derived<T>(fn: () => T): T\n')
+  emit('/** A store\'s `state()` in this island: read and written as a plain variable, in sync with every island using it. @see https://clarusjs.com/reference/runtime#shared */\n')
   emit('declare function shared<T>(store: { get(): T }): T\n')
   // effect() is used without importing it too (the compiler adds the import); not when the script imports it itself
-  if (parsed.script && usesRuntime(parsed.script.code, [], 'effect')) emit('declare function effect(fn: () => void | (() => void)): () => void\n')
+  if (parsed.script && usesRuntime(parsed.script.code, [], 'effect')) {
+    emit('/** Runs `fn` in the browser, and again when the state it read changes; it may return a cleanup. Returns a function that stops it. @see https://clarusjs.com/reference/runtime#effect */\n')
+    emit('declare function effect(fn: () => void | (() => void)): () => void\n')
+  }
   emit('declare function __cl_use(value: unknown): void\n')
   emit('declare const __cl_bool: boolean\n') // a row's $first…: boolean, not narrowed to false
   // @transition (name, options): typed as clarusjs/motion takes them. Declared only where used, so a file without one

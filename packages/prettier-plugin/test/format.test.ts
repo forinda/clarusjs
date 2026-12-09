@@ -309,3 +309,11 @@ test('a directive\'s /** doc */ moves with it into the head, so it stays that di
   expect(out).toContain('/** Where the count starts. */\n@input start: number = 0')
   expect(parse(out, 'a.tscl').inputs[0]!.doc).toBe('/** Where the count starts. */')
 })
+
+test('#1048: TypeScript in template expressions (x!, as, satisfies) is kept as written, and formats the same twice', async () => {
+  const src = `<script lang="ts">\nlet t=state('')\n</script>\n<div><p>{{ u!.name }} {{ (t as string).length }} {{ t satisfies string }}</p><input [value]="t as string" (input)="t = ($event.target as HTMLInputElement).value" /></div>\n`
+  const out = await fmt(src)
+  for (const e of ['{{ u!.name }}', '{{ (t as string).length }}', '{{ t satisfies string }}', '[value]="t as string"', '(input)="t = ($event.target as HTMLInputElement).value"']) expect(out).toContain(e)
+  expect(await fmt(out)).toBe(out)
+  expect(() => parse(out, 'x.tscl')).not.toThrow()
+})

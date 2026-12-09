@@ -30,7 +30,7 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 
 | Modifier | What it does |
 |---|---|
-| a key: `.enter`, `.esc`, `.space`, `.tab`, `.up`, `.down`, `.left`, `.right`, `.delete`, `.backspace`, `.home`, `.end`, `.pageup`, `.pagedown`, or a letter or digit (`.s`) | Runs only for that key (any of them, when there are several). For `(keydown)` and `(keyup)` |
+| a key: `.enter`, `.esc` (or `.escape`), `.space`, `.tab`, `.up`, `.down`, `.left`, `.right`, `.delete`, `.backspace`, `.home`, `.end`, `.pageup`, `.pagedown`, or a letter or digit (`.s`) | Runs only for that key (any of them, when there are several). For `(keydown)`, `(keyup)` and `(keypress)`; browsers fire `keypress` only for keys that type a character, so use `(keydown)` or `(keyup)` for `.esc`, the arrows and the other named keys |
 | `.ctrl`, `.shift`, `.alt`, `.meta` | Runs only while that key is held: `(keydown.ctrl.s)` |
 | `.self` | Runs only when the event started on this element, not in a child |
 | `.once` | Runs the first time only |
@@ -43,7 +43,7 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 <div class="backdrop" (click.self)="close()">…</div>
 ```
 
-An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's: before its code has loaded, or without JavaScript, a form posts the usual way. A misspelled modifier, or a key on `(click)`, is an error where you wrote it.
+An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Once the island loader is running (a module script: it starts when the page has been read), a submit or click on an island that hasn't attached yet is held and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)); one before that happens the usual way, as without JavaScript. If the island's code fails to load (a deploy removed its file, the visitor went offline), the held submit or click happens without it: the form posts and the link goes, as without JavaScript. A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so are `.capture`, `.passive` and `.exact`, which clarusjs doesn't have.
 
 ## $values {since=0.17.0}
 

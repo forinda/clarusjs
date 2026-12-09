@@ -19,7 +19,7 @@ clarusjs({ routes: { '/app/*': 'client' } })
 1. The router loads the page's render module and its data, `<path>/__data.json`, and renders the page.
 1. Clicks to other client routes are handled by the router through the Navigation API, without a reload. Browsers without it load each page normally.
 
-Islands on a client page attach as usual. Moving between client routes replaces the whole body: `data-cl-persist` keeps elements across [fragment](/guide/fragment-navigation) swaps only, so state that has to outlive a client page change belongs in a [store](/guide/state) or the URL. A client route's data comes from its `load()`, run at build time like a static route's, so client routes work on any static host.
+Islands on a client page attach as usual. The router sets each page's title, `<html>` attributes and viewport (its own, from its `<cl-head>` or layout, else the site's). Moving between client routes replaces the whole body: `data-cl-persist` keeps elements across [fragment](/guide/fragment-navigation) swaps only, so state that has to outlive a client page change belongs in a [store](/guide/state) or the URL. A client route's data comes from its `load()`, run at build time like a static route's, so client routes work on any static host.
 
 ## What ships
 

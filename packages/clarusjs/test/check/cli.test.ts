@@ -789,3 +789,43 @@ test('#894: test files next to components check clean: render (node), x.tscl?ren
   })
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/wrong.test.ts:2 TS2322', 'src/components/wrong.test.ts:3 TS2353'])
 }, 30_000) // a tsc process: slow on Windows runners
+
+test('#1048, #776: check reads a template\'s types as written: x! narrows, casts and annotations are checked where they are', () => {
+  const at = (template: string) => {
+    const root = project({ 'src/pages/index.tscl': `<script lang="ts">\n  let t = state('x')\n  let u = state<{ name: string } | null>(null)\n  const key = (e: KeyboardEvent) => e.key\n</script>\n${template}\n` })
+    return check({ root, typescript }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)
+  }
+  expect(at('<input [value]="u!.name" (input)="t = ($event.target as HTMLInputElement).value" />')).toEqual([])
+  expect(at('<p>{{ u.name }}</p>')).toEqual(['6:7 TS18047'])
+  expect(at('<p>{{ t as number }}</p>')).toEqual(['6:7 TS2352'])
+  expect(at('<input (focus)="(e: FocusEvent) => key(e)" />')).toEqual(['6:40 TS2740']) // FocusEvent isn't a KeyboardEvent
+  expect(at('<p [title]="<string>t"></p>')).toEqual(['6:13 clarus'])
+  // A handler given as a function keeps its assertion for the checker: cb is unknown, cb as any is a fine handler.
+  const cb = (handler: string) => check({ root: project({ 'src/pages/index.tscl': `<script lang="ts">\n  const cb: unknown = () => {}\n</script>\n<button (click)="${handler}">x</button>\n` }), typescript }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)
+  expect(cb('cb')).toEqual([expect.stringMatching(/^4:\d+ TS/)])
+  expect(cb('cb as any')).toEqual([])
+  expect(cb('(cb as () => void)')).toEqual([])
+  expect(cb('(/* keep */ cb as () => void)')).toEqual([]) // a comment in the parentheses: still balanced
+  expect(cb('(cb) as () => void')).toEqual([])
+  expect(cb('cb satisfies () => void')).toContainEqual(expect.stringMatching(/^4:\d+ TS1360/)) // the satisfies is checked too
+})
+
+test('an error TypeScript reports without a file (a missing types entry) is reported, and fails the check', () => {
+  const root = project({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, types: ['no-such-types'] } }),
+    'src/pages/index.tscl': '<p>hi</p>\n',
+  })
+  const result = check({ root, typescript })
+  expect(result.diagnostics).toEqual([expect.objectContaining({ file: '.clarusjs/tsconfig.check.json', line: 1, column: 1, code: 'TS2688', message: expect.stringContaining("'no-such-types'") })])
+  expect(result.exitCode).toBe(1)
+})
+
+test('TypeScript 7.1 with contentMappers in the tsconfig: check runs without the mapper (no TS18068), and still finds errors', () => {
+  const files = (template: string) => project({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true }, contentMappers: [{ package: 'clarusjs', extensions: ['.tscl'] }] }),
+    'src/pages/index.tscl': `@input n: number\n${template}\n`,
+  })
+  const beta = resolve(import.meta.dirname, '../../node_modules/typescript-beta')
+  expect(check({ root: files('<p>{{ n }}</p>'), typescript: beta })).toMatchObject({ diagnostics: [], exitCode: 0 })
+  expect(check({ root: files('<p>{{ n.nope }}</p>'), typescript: beta }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['2:9 TS2339'])
+})

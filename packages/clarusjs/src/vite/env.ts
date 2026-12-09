@@ -5,8 +5,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-/** @see https://clarusjs.com/guide/environment-variables */
-export type EnvOption = { server?: string[]; browser?: string[] }
+/**
+ * The environment variables the site needs, by where they are read.
+ * @see https://clarusjs.com/guide/environment-variables
+ */
+export type EnvOption = {
+  /** Read by server code from `process.env`: `['DATABASE_URL']`. */
+  server?: string[]
+  /** Built into browser code through `import.meta.env`; each starts with Vite's prefix: `['VITE_API_URL']`. */
+  browser?: string[]
+}
 
 /** The values this module put in process.env (not the host's), by name. */
 const loaded = new Map<string, string>()

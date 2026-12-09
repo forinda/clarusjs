@@ -292,3 +292,40 @@ test('const { label, size = \'sm\' } = props<T>(): the names hover with their ty
   expect(hover(files, '/app/tag.tscl', '="size"', { at: 2 }).type).toMatch(/size: "sm" \| "lg"/)
   expect((hover(files, '/app/tag.tscl', '') as { errors: string[] }).errors).toEqual([])
 })
+
+test('#1048: hovers inside x!, x as T and x satisfies T: the value, the type, and what is after the !', () => {
+  const files = { '/app/t.tscl': `<script lang="ts">
+  interface Item { name: string }
+  let picked = state<Item | null>(null)
+</script>
+<p (click)="picked = ($event as unknown as Item)">{{ picked!.name }} {{ (picked as Item).name }} {{ picked satisfies Item | null }}</p>
+` }
+  const h = (needle: string, o: { n?: number; at?: number } = {}) => hover(files, '/app/t.tscl', needle, o).type
+  expect(h('picked!', { n: 0 })).toMatch(/picked: Item \| null/)
+  expect(h('picked!.name', { at: 8 })).toBe('(property) Item.name: string')
+  expect(h('Item).name', { n: 0 })).toBe('interface Item')
+  expect(h('(picked as', { at: 1 })).toMatch(/picked: Item \| null/)
+  expect(h('Item | null }}')).toBe('interface Item')
+  expect(h('Item)">')).toBe('interface Item')
+  expect(hover(files, '/app/t.tscl', '').errors).toEqual([])
+})
+
+test('state, derived, shared and effect in a script show their docs on hover, not only their types', () => {
+  const files = {
+    '/app/todos.ts': "import { state } from 'clarusjs/runtime'\nexport const todos = state<string[]>([])\n",
+    '/app/c.tscl': `<script>
+  import { todos } from './todos.ts'
+  let count = state(0)
+  const double = derived(() => count * 2)
+  let items = shared(todos)
+  effect(() => { document.title = String(count) })
+</script>
+<p>{{ double }} {{ items.length }}</p>
+`,
+  }
+  for (const [name, words] of [['state(', 'reactive value'], ['derived(', 'computed from'], ['shared(', 'store'], ['effect(', 'again when']] as const) {
+    const h = hover(files, '/app/c.tscl', name)
+    expect(h.mapped, name).toBe(true)
+    expect(h.docs, name).toContain(words)
+  }
+})

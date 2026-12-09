@@ -1,0 +1,17 @@
+{{-- Types in template expressions, live: x!, as and satisfies, removed by the build and read by clarusjs check. --}}
+<script lang="ts">
+  type Row = { id: number; label: string }
+  const { user = { name: 'Ada' }, rows = [{ id: 1, label: 'one' }, { id: 2, label: 'two' }] } = defProps<{ user?: { name: string } | null; rows?: unknown }>()
+  let text = state('')
+</script>
+
+<div class="type-demo">
+  <input aria-label="Text" (input)="text = ($event.target as HTMLInputElement).value" />
+  <p class="type-demo-text">{{ (text satisfies string).toUpperCase() || 'Type something' }}</p>
+  <p class="type-demo-user">{{ user!.name }}</p>
+  <ul>
+    @for (row of rows as Row[]; track row.id) {
+      <li>{{ row.label }}</li>
+    }
+  </ul>
+</div>

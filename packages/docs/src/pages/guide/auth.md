@@ -76,6 +76,22 @@ The pieces, each a few lines:
 
 Cookies are secure by default: `HttpOnly` (scripts can't read them), `SameSite=Lax`, `Secure`, and `Path=/`. See [cookies](/reference/server#cookies) in the server reference.
 
+### Changing the answer {since=0.26.0}
+
+`handle()` can also change the answer: `resolve()` runs the page (or endpoint) and gives its `Response`. Set `locals.user` before calling it, since the page's `load()` runs inside it:
+
+```ts
+export const handle: Handle = async ({ cookies, locals, resolve }) => {
+  const session = cookies.get('session')
+  if (session) locals.user = await sessions.find(session)
+  const response = await resolve()
+  response.headers.append('Vary', 'Cookie')
+  return response
+}
+```
+
+The `Response` `resolve()` gave keeps the page's caching: a [server route](/guide/rendering-modes)'s page is already `private, no-store`. Any other `Response`, even a copy of it, is `private, no-store` unless it sets its own `Cache-Control`. So a page that shows the visitor's data should be a server route, or set a private `Cache-Control` itself. (An endpoint that returns a `fetch()` response gives read-only headers: copy it before changing them.) See [Changing the answer](/reference/server#changing-the-answer) in the server reference.
+
 ## Guarding a folder
 
 A `+guard.ts` in a folder of `src/pages` runs before every page and endpoint under it, and before their `load()`. Return a `Response`, such as `redirect()`, to answer instead; return nothing to go on.

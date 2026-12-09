@@ -5,7 +5,7 @@
 import { parse } from './serialize.ts'
 import { latest, newRoot, takeOver } from './navigate.ts'
 
-type Entry = { p: string; r: string }
+export type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
 
 /** The route a path belongs to, with its decoded params. Same grammar as the server: whole [param] segments. */
@@ -33,22 +33,22 @@ export async function show(
   table: Entry[],
   // Awaited right before the swap (where the in-between hooks run): false once a newer navigation has started,
   // then this one must not touch the document.
-  isCurrent: () => Promise<boolean> | boolean = () => true,
+  isCurrent: () => Promise<boolean> | boolean,
+  signal?: AbortSignal,
   load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
-  get: (url: string) => Promise<Response> = fetch,
 ): Promise<boolean> {
   const found = matchRoute(table, url.pathname)
   if (!found) return false
   const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
-    get(data).then(async (res) => {
+    fetch(data, { signal }).then((res) => {
       if (!res.ok) throw new Error(`${res.status} ${data}`)
-      return parse(await res.text()) as object
+      return res.text()
     }),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
-  const html = await page.render(props, undefined, { route: { path: url.pathname, params: found.params } })
+  const html = await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } })
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
   // titleTemplate, from the shell (always set: '%s' without one).
@@ -67,12 +67,18 @@ export async function swapIn(html: string, title: (title: string) => string = (t
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
-  newRoot()
+  newRoot(root)
   document.title = title(doc.title) // before islands attach: the loader announces it
+  // the shell: the site's viewport, then the page's own
+  const q = 'meta[name=viewport]'
+  const [site, own] = document.head.querySelectorAll<HTMLMetaElement>(q)
+  const next = [...doc.querySelectorAll<HTMLMetaElement>(q)].pop() ?? site
   document.body.replaceWith(doc.body)
+  if (own) own.content = next!.content
+  else if (next) document.head.append(next)
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
     // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
-    if (old.type && !/^(module|(text|application)\/javascript)$/i.test(old.type)) continue
+    if (!/^(module|(text|application)\/javascript)?$/i.test(old.type)) continue
     const script = document.createElement('script')
     script.type = old.type
     script.textContent = old.textContent
@@ -91,8 +97,8 @@ if (routes) {
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
     fetch(routes.dataset.base! + (/^404/.test(err.message) ? 404 : 500))
       .then((res) => (res.ok ? res.text() : Promise.reject()))
-      .then((html) => swapIn(html), () => { document.body.textContent = 'Could not load page.' })
+      .then(swapIn, () => { document.body.textContent = 'Could not load page.' })
   })
   // Later navigations to client routes.
-  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, undefined, (src) => fetch(src, { signal }))))
+  takeOver((url) => matchRoute(table, url.pathname) && ((url, isCurrent, signal) => show(url, table, isCurrent, signal)))
 }

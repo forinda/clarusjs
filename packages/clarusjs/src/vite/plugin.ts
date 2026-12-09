@@ -7,7 +7,7 @@
 //   dev-server.ts    pages through the server entry in dev  build-app.ts  vite build: client, server, prerender, …
 //   preview.ts       vite preview, as a static host serves  output.ts     sitemap markers, compression, --watch
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
 import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
@@ -53,6 +53,10 @@ type Converted = { code: string; route: string; out: string; deps: Map<string, n
 // ponytail: a build that fails before buildApp leaves it to the next build in the same process; entries still check
 // their text, route and included files, so only a source whose output depends on more than its code would be stale.
 let buildConversions: Map<string, Converted> | undefined
+// One vite build's component list and client entries, from the config hook's first run, for the runs Vite makes per
+// environment (#887: each spent 1–2 s on the docs reading, styling and checking every component again). Used only while
+// the options, src/'s listing and every file it read are unchanged; cleared when the build's buildApp ends.
+let buildInputs: { key: string; src: string; read: Map<string, number>; listed: string[]; input: Record<string, string> } | undefined
 
 /**
  * The clarusjs Vite plugin: compiles `.tscl` files, serves pages in development, and on `vite build` builds the
@@ -96,6 +100,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const converted = new Map<string, Converted>()
   // vite build: the conversions are the build's, shared with the other plugins Vite makes for it (set in config).
   let building = false
+  let preview = false
   const mtime = (file: string) => { try { return statSync(file).mtimeMs } catch { return -1 } }
   const convert = (src: Source, code: string, file: string, context: SourceContext): string => {
     // One key per file, however it's named: files found on disk keep the project's path as given (a symlink, a Windows
@@ -134,14 +139,14 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return names.get(key)
     },
     forget: () => (names.clear(), walks.clear(), forgetReal()),
-    components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),
-    read: (file, appRoot) => {
+    components: (appRoot, onRead, onDependency) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot, onDependency) }, extensions, aliases, files.names(appRoot)),
+    read: (file, appRoot, onDependency) => {
       const code = readFileSync(file, 'utf8')
       const src = sources.find((x) => file.endsWith(x.extension))
       if (!src) return code
       // Real paths on both sides: the app root may be a symlink or a Windows short name while the file is resolved
       const rel = relative(real(appRoot), real(file)).split(sep).join('/')
-      return convert(src, code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: () => {} })
+      return convert(src, code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: (dep) => onDependency?.(dep) })
     },
   }
   const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
@@ -187,6 +192,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes },
     config(userConfig, env) {
       building = env.command === 'build' && !env.isPreview
+      preview = !!env.isPreview
       extra = (appRoot) => pluginsOf(userConfig.plugins).flatMap((p) => (p.api as { clarusComponents?: (root: string) => string[] } | undefined)?.clarusComponents?.(appRoot) ?? [])
       // The plugin's own component and stylesheet discovery resolves the same aliases Vite does.
       const projectRoot = resolve(userConfig.root ?? process.cwd())
@@ -224,10 +230,18 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // resolved again for each environment; those runs read from the caches, in no time, and say nothing.
       const say: ProgressOptions = { logger: createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false }), ...(userConfig.logLevel && userConfig.logLevel !== 'info' ? { tty: false } : {}) }
       const started = performance.now()
-      if (!env.isPreview) {
+      const key = JSON.stringify([projectRoot, modes, options.layouts, options.components, options.fragments, sources.map((x) => [x.extension, x.toTscl]), extra(projectRoot), aliases], (_, v: unknown) => typeof v === 'function' ? String(v) : v)
+      const srcList = () => files.find(resolve(projectRoot, 'src')).join('\n')
+      const memo = building && buildInputs?.key === key && buildInputs.src === srcList() && [...buildInputs.read].every(([f, t]) => mtime(f) === t) ? buildInputs : undefined
+      const read = new Map<string, number>()
+      let listed = memo?.listed ?? []
+      if (!env.isPreview && !memo) {
         const reading = progress('reading components', 0, say)
-        const listed = files.components(projectRoot, (file) => reading.tick(relative(projectRoot, file).split(sep).join('/')))
+        // Files a page source included are read too: an edit to one can make its page an island (or not).
+        listed = files.components(projectRoot, (file) => { read.set(file, mtime(file)); reading.tick(relative(projectRoot, file).split(sep).join('/')) }, (dep) => read.set(dep, mtime(dep)))
         reading.done(`${listed.length} files`)
+      }
+      if (!env.isPreview) {
         for (const file of listed) {
           const name = packageOfFile(file)
           if (name) shipping.add(name)
@@ -244,7 +258,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // Client entries: the island loader plus every stateful component. Stateless components never reach the client.
       const appRoot = resolve(userConfig.root ?? process.cwd())
       // No prototype: a component named constructor or __proto__ is an entry like any other.
-      const input: Record<string, string> = Object.create(null)
+      const input: Record<string, string> = Object.assign(Object.create(null), memo?.input)
       // One file per name: two that would share one (a dot folder and its _ twin, two versions of a package) stop the
       // build, instead of one island quietly loading the other's code.
       const add = (name: string, file: string) => {
@@ -255,28 +269,31 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         }
         input[name] = file
       }
-      // clarusjs's own entries first, through add() too: a component named like one (cl-router.tscl) is an error.
-      add(LOADER_ENTRY, here('../runtime/loader'))
-      const client = clientPages(appRoot, modes, files)
-      if (client.size) add(ROUTER_ENTRY, here('../runtime/router'))
-      if (options.fragments) add(NAV_ENTRY, here('../runtime/fragments'))
-      if (writeStyles(appRoot, files)) add(STYLES_ENTRY, resolve(appRoot, STYLES_FILE))
-      const components = files.components(appRoot)
-      const finding = progress('finding islands', components.length, say)
-      let islands = 0
-      for (const file of components) {
-        if (isStateful(file, files.read(file, appRoot), files.layouts(file, appRoot), files.names(appRoot), scopeFor(appRoot, file))) { add(entryName(appRoot, file), file); islands++ }
-        finding.tick(relative(appRoot, file).split(sep).join('/'))
+      if (!memo) {
+        // clarusjs's own entries first, through add() too: a component named like one (cl-router.tscl) is an error.
+        add(LOADER_ENTRY, here('../runtime/loader'))
+        const client = clientPages(appRoot, modes, files)
+        if (client.size) add(ROUTER_ENTRY, '/cl-router.js')
+        if (options.fragments) add(NAV_ENTRY, here('../runtime/fragments'))
+        if (writeStyles(appRoot, files)) add(STYLES_ENTRY, resolve(appRoot, STYLES_FILE))
+        const components = files.components(appRoot)
+        const finding = progress('finding islands', components.length, say)
+        let islands = 0
+        for (const file of components) {
+          if (isStateful(file, files.read(file, appRoot), files.layouts(file, appRoot), files.names(appRoot), scopeFor(appRoot, file))) { add(entryName(appRoot, file), file); islands++ }
+          finding.tick(relative(appRoot, file).split(sep).join('/'))
+        }
+        finding.done(`${islands} of ${components.length} components`)
+        // Client routes: each page's render function for the browser (the router was added above).
+        // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry.
+        for (const sheet of new Set([...pageGraph(appRoot, files, aliases).values()].flatMap((p) => p.css))) {
+          if (!existsSync(sheet)) throw new Error(`clarusjs: imported stylesheet not found: ${relative(appRoot, sheet)}`)
+          add(`css/${sourceName(appRoot, sheet).replace(/\.css$/, '')}`, sheet)
+        }
+        for (const file of client.values()) add(renderEntry(entryName(appRoot, file)), `${file}?render`)
+        readMs ||= performance.now() - started // the first run: the one that read everything
+        buildInputs = { key, src: srcList(), read, listed, input: { ...input } }
       }
-      finding.done(`${islands} of ${components.length} components`)
-      // Client routes: each page's render function for the browser (the router was added above).
-      // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry.
-      for (const sheet of new Set([...pageGraph(appRoot, files, aliases).values()].flatMap((p) => p.css))) {
-        if (!existsSync(sheet)) throw new Error(`clarusjs: imported stylesheet not found: ${relative(appRoot, sheet)}`)
-        add(`css/${sourceName(appRoot, sheet).replace(/\.css$/, '')}`, sheet)
-      }
-      for (const file of client.values()) add(renderEntry(entryName(appRoot, file)), `${file}?render`)
-      readMs ||= performance.now() - started // the first run: the one that read everything
       config.builder = {}
       config.environments = {
         // Island chunks are loaded with import() and must keep their `attach` export.
@@ -313,6 +330,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       root = config.root
       command = config.command
       base = config.base
+      // The runtime pages load in dev (/cl-loader.js and its imports) is served from clarusjs's own folder, outside the
+      // app when clarusjs is linked (#889). Appended to the resolved list (read on every request), normalised as Vite
+      // normalises its own entries: Vite's default or the project's list stays exactly as Vite resolved it (from the
+      // real root, not a symlink or a Windows short name like RUNNER~1).
+      const runtimeDir = normalizePath(dirname(here('../runtime/loader')))
+      if (command === 'serve' && !preview && !config.server.fs.allow.includes(runtimeDir)) config.server.fs.allow.push(runtimeDir)
       // Component files the automatic imports can't name (#458), said once.
       if (options.components?.auto !== false) {
         const found = files.find(resolve(root, 'src')).filter((f) => f.endsWith('.tscl')).map((f) => relative(root, f).split(sep).join('/'))
@@ -329,7 +352,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       try {
         await buildApp(builder, options, files, readMs)
       } finally {
-        buildConversions = undefined
+        buildConversions = buildInputs = undefined
         // A builder can run buildApp() again: the next build lists folders, names and real paths afresh (a component
         // added, a symlink moved). Not before this one: the config hooks filled them for it.
         files.forget!()
@@ -346,7 +369,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         return `${here('../runtime/navigate')}?cl-copy=${/router\.[jt]s$/.test(importer) ? 'router' : 'nav'}`
       }
       if (id === '/cl-loader.js') return here('../runtime/loader')
-      if (id === '/cl-router.js') return here('../runtime/router')
+      if (id === '/cl-router.js') return '\0cl-router'
       if (id === '/cl-nav.js') return here('../runtime/fragments')
       if (id === '/cl-hot.js') return here('../runtime/hot')
       if (id === ENTRY) return '\0' + ENTRY
@@ -377,6 +400,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         this.addWatchFile(file)
         return componentCss(root, files, file)
       }
+      // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
+      if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null
         const file = id.replace(/\?.*$/, '')

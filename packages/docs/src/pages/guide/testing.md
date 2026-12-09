@@ -96,7 +96,7 @@ Then test what a visitor does. Here `counter` is an island on this site's home p
 
 - **Wait for the island to attach** before you interact: `data-cl-ready` appears on its `<cl-island>` once its JavaScript has run.
 - **Test the built site**, not the dev server: it's what you ship, and it's what `vite preview` serves.
-- **axe wants `<html lang>`**: a page that isn't a whole document gets one without `lang`. Wrap your pages in a [layout](/guide/layouts) that renders `<html lang="en">`, as the example app's `src/pages/+layout.tscl` does.
+- **`<html lang>` for axe**: a page that isn't a whole document is put in one with `<html lang="en">`. A page in another language renders its own document, or uses a [layout](/guide/layouts) that does.
 
 ## In CI
 
@@ -109,6 +109,8 @@ pnpm exec playwright test  # islands and accessibility, in a browser
 ```
 
 `clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. Props passed to an `x.tscl?render` import aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
+
+Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tscl` imports (TS2307) unless TypeScript 7.1's content mapper is set up. See [plain tsc](./type-checking.md#plain-tsc).
 
 ## Not covered yet
 

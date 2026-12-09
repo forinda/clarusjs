@@ -120,7 +120,7 @@ On TypeScript 7.0 the mapper entry is ignored. For a command-line check with the
 - **Template syntax errors** (an unclosed `@if` or `<div>`, while you type) are reported as `clarus` errors, and the rest of the file keeps its hover, completion and errors in the editor. `tsc` on the command line, as for any syntax error, reports type errors again once it's fixed.
 - **Scripts are JavaScript.** Parameters of a script's own functions are typed `any`, so a strict project doesn't flag them; callbacks keep the type their context gives them.
 
-`clarusjs check` also works on TypeScript 7.0 and covers Markdown pages, which the mapper doesn't. With TypeScript 7.1 beta and `contentMappers` configured, however, it starts `tsc` without `--runExternalCode`. TypeScript reports TS18068, but `clarusjs check` can omit that diagnostic and even exit successfully. **Don't rely on it as the sole CI type check in this setup.** Run `tsc --noEmit --runExternalCode` in a trusted project to check the mapper's `.tscl` files; it doesn't cover Markdown pages. See [Type checking](./type-checking.md).
+`clarusjs check` also works on TypeScript 7.0 and covers Markdown pages, which the mapper doesn't. It doesn't use the mapper, on TypeScript 7.1 either: it needs no `--runExternalCode`, so it suits CI in any project. See [Type checking](./type-checking.md).
 
 ## Formatting
 

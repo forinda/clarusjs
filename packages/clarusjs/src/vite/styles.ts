@@ -1,6 +1,6 @@
 // Component styles: each component's compiled CSS (cached by its source), served on its own in dev (note.tscl.css,
 // #728) and gathered into one stylesheet for a build.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { clientCompile, type Files } from './graph.ts'
 import { normalizePath } from 'vite'
@@ -61,7 +61,13 @@ export function writeStyles(root: string, files: Files): boolean {
     } catch {} // compile errors are reported when the component itself is compiled
   }
   css = [...head].map((x) => `${x}\n`).join('') + css
-  mkdirSync(outDir, { recursive: true })
-  writeFileSync(resolve(root, STYLES_FILE), css)
+  // Written only when it changed (#1051): the config hook runs per environment, and a rewrite wakes file watchers.
+  const out = resolve(root, STYLES_FILE)
+  let old: string | undefined
+  try { old = readFileSync(out, 'utf8') } catch {}
+  if (old !== css) {
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(out, css)
+  }
   return css !== ''
 }

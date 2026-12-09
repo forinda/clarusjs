@@ -1,19 +1,37 @@
 // Per-route rendering modes: when each route renders. 'static' at build (the default), 'server' per request,
 // 'client' in the browser (the server sends a shell; the router renders the page from its data).
+import type { Routes } from '../runtime/navigation.ts'
 
 export type Mode = 'static' | 'server' | 'client'
-export type ModeTable = Record<string, string>
+
+// The folders above a route: '/a/b/c' → '/a' | '/a/b'.
+type Parents<R extends string, Above extends string = ''> = R extends `/${infer Head}/${infer Rest}` ? `${Above}/${Head}` | Parents<`/${Rest}`, `${Above}/${Head}`> : never
+type Known = keyof Routes & string
+/**
+ * A route pattern: `'/about'` is that route, `'/docs/*'` is /docs and every route under it, `'/*'` every route; `*`
+ * only as the last segment. Editors offer the project's routes and their folders once `clarusjs check` has written
+ * .clarusjs/routes.d.ts; any pattern starting with `/` is accepted (a route added since is checked at build).
+ * @see https://clarusjs.com/guide/rendering-modes
+ */
+export type RoutePattern = '/*' | Known | `${Parents<Known> | Exclude<Known, '/'>}/*` | (`/${string}` & {})
+/**
+ * When each route renders, by route pattern: `{ '/account/*': 'server', '/app/*': 'client' }`. `'static'`: prerendered
+ * at build (the default). `'server'`: rendered for each request. `'client'`: rendered in the browser from its data.
+ * @see https://clarusjs.com/guide/rendering-modes
+ */
+export type ModeTable = { [pattern in RoutePattern]?: Mode }
 
 const MODES = ['static', 'server', 'client']
 
 /** Throws on an unknown mode or a malformed pattern, naming it. */
-export function checkModes(table: ModeTable): void {
+// Takes any strings: a config written in JavaScript isn't type-checked, so an unknown mode is caught here.
+export function checkModes(table: Record<string, string | undefined>): void {
   for (const [pattern, mode] of Object.entries(table)) {
     if (!pattern.startsWith('/')) throw new Error(`clarusjs: route pattern "${pattern}" must start with /`)
     if (pattern.slice(0, -1).includes('*') || (pattern.endsWith('*') && !pattern.endsWith('/*'))) {
       throw new Error(`clarusjs: route pattern "${pattern}" may only use * as its last segment`)
     }
-    if (!MODES.includes(mode)) throw new Error(`clarusjs: routes['${pattern}'] is "${mode}"; use 'static', 'server' or 'client'`)
+    if (!MODES.includes(mode as string)) throw new Error(`clarusjs: routes['${pattern}'] is "${mode}"; use 'static', 'server' or 'client'`)
   }
 }
 

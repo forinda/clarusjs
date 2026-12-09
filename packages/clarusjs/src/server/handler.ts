@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { toBrowser } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
 import './data-check.ts'
-import { completeHead, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
+import { completeHead, renderTag, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
 
 const DATA = '__data.json'
@@ -385,6 +385,11 @@ export function createHandler(
   }
 
   // A page's stylesheet links: what it imports, then the component styles (so components can build on the base).
+  // The viewport of a document the handler writes (a page without its own, a client route's shell): the site's
+  // head.tags one if it has one, so it isn't lost behind the default (a page's <cl-head> one still wins; a client
+  // route's shell has this one, then its page's own: the router sets that one from page to page, or this one's).
+  const siteViewport = options.head?.tags?.find(([tag, attrs]) => tag === 'meta' && attrs.name === 'viewport')
+  const viewport = siteViewport ? renderTag(siteViewport) : '<meta name="viewport" content="width=device-width, initial-scale=1">'
   const links = (urls: string[]) => [...new Set([...urls, ...(options.stylesUrl ? [options.stylesUrl] : [])])].map((u) => `<link rel="stylesheet" href="${u}">`).join('')
   const pageLinks = (route: Route) => links(options.css?.[route.path] ?? [])
 
@@ -395,10 +400,14 @@ export function createHandler(
   function entriesOf(route: Route): Promise<Params[] | null> {
     if (!entriesCache.has(route)) {
       const file = `/${route.file.replace(/\.[^./]+$/, '.load.ts')}`
-      entriesCache.set(route, (async () => {
+      const list = (async () => {
         const mod = data[file] ? await data[file]!() : undefined
         return mod?.entries ? await mod.entries() : null
-      })())
+      })()
+      // A failed entries() isn't kept: the next request asks again. (A module that threw while evaluating throws again
+      // when imported again: that one needs a restart.)
+      list.catch(() => entriesCache.delete(route))
+      entriesCache.set(route, list)
     }
     return entriesCache.get(route)!
   }
@@ -523,7 +532,15 @@ export function createHandler(
         }
         // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
         visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
-        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
+        let mod: EndpointModule
+        try {
+          mod = await found.route.load()
+        } catch (err) {
+          await report(err, request, locals)
+          if (options.dev) throw err
+          return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
+        }
+        const response = await callEndpoint(found.route.file, mod, { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
         if (response) return response
       }
     }
@@ -591,7 +608,11 @@ export function createHandler(
       // A server route's page, fragment, redirect or error is rendered for this visitor.
       if (mode === 'server') visitor.only = true
       // A prerendered dynamic route only has the pages its entries() lists, as on a static host.
-      if (mode !== 'server' && found.route.keys.length && !(await listed(found.route, found.params))) return notFound()
+      try {
+        if (mode !== 'server' && found.route.keys.length && !(await listed(found.route, found.params))) return notFound()
+      } catch (err) {
+        return fail(`${found.route.file}: entries() failed: ${(err as Error)?.message ?? err}`, err)
+      }
       // Component loaders (#97) run on the server around the page's render; a client route renders in the browser.
       const componentFiles = options.componentLoaders?.[found.route.path] ?? []
       if (mode === 'client' && componentFiles.length) {
@@ -617,7 +638,12 @@ export function createHandler(
       if (request.signal.aborted) return gone()
       let props: object = found.route.path === '/500' ? { status: 500, ...found.params } : found.params
       const dataFile = found.route.file.replace(/\.[^./]+$/, '.load.ts')
-      const mod = data[`/${dataFile}`] ? await data[`/${dataFile}`]!() : undefined
+      let mod: DataModule | undefined
+      try {
+        mod = data[`/${dataFile}`] ? await data[`/${dataFile}`]!() : undefined
+      } catch (err) {
+        return fail(`${dataFile}: import failed: ${(err as Error)?.message ?? err}`, err)
+      }
       if (request.signal.aborted) return gone()
       if (mod?.load) {
         let loaded: unknown
@@ -692,7 +718,8 @@ export function createHandler(
       }
       checkPage(found.route.path, html)
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
-      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html><head><meta charset="utf-8"><title>clarusjs</title></head><body>${html}</body></html>`
+      // ponytail: lang is always "en"; a page in another language writes its own <html lang> (or a layout does).
+      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="en"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
         html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
       } catch (err) {
@@ -709,7 +736,7 @@ export function createHandler(
         const client = options.client ?? {}
         const prefix = (options.base ?? '/').replace(/\/$/, '')
         const table = routes.filter((r) => client[r.path]).map((r) => ({ p: (prefix + r.path).replace(/(.)\/$/, '$1'), r: client[r.path]! }))
-        const shell = `<!doctype html><html${attrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
+        const shell = `<!doctype html><html${attrs}><head><meta charset="utf-8">${viewport}` +
           // Every client page's stylesheets: the router keeps the head, so this is all they get.
           // ...and the 404 and 500 pages', which the router shows when a first render fails (data-base: where they are).
           links(routes.filter((r) => client[r.path] || r.path === '/404' || r.path === '/500').flatMap((r) => options.css?.[r.path] ?? [])) +

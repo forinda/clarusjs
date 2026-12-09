@@ -24,7 +24,18 @@ export type HeadOptions = {
   transform?: (head: string, page: { route: string; path: string }) => string
 }
 
-export type SiteOptions = { url: string; name?: string; image?: string }
+/**
+ * The site's public address and card defaults.
+ * @see https://clarusjs.com/reference/vite-plugin#site
+ */
+export type SiteOptions = {
+  /** The site's address, with its scheme: `'https://example.com'`. Canonical URLs, social cards and the sitemap use it. */
+  url: string
+  /** The site's name, as `og:site_name` on every page. */
+  name?: string
+  /** The social card image of a page that sets no `og:image`: a full URL, or a path from the site's root. */
+  image?: string
+}
 
 const VOID = new Set(['meta', 'link', 'base'])
 
@@ -147,7 +158,7 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 
 /**
  * The completed `shell` with the completed `page`'s head tags that have a key (title, meta name/property, canonical;
- * not its charset or viewport) in place of its own, or after its viewport: a client route's shell, so a shared link
+ * not its charset) in place of its own, or after its viewport: a client route's shell, so a shared link
  * unfurls without JavaScript (#852). Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.
  */
 export function withPageTags(shell: string, page: string, mask: (html: string) => string): string {
@@ -158,9 +169,11 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
   let added = '' // tags the shell has no key for: early in its head (after the viewport), where unfurlers look first
   for (const t of spansOf(page.slice(...from), mask)) {
     const k = key(t.text)
-    if (k === undefined || k === 'meta:charset' || k === 'meta:name:viewport') continue
-    if (spansOf(head, mask).some((s) => key(s.text) === k)) head = setTag(head, t.text, mask)
-    else added += t.text
+    if (k === undefined || k === 'meta:charset') continue
+    const same = spansOf(head, mask).find((s) => key(s.text) === k)
+    // A viewport is added (unless the same): the router falls back to the shell's for a page without one (#1063).
+    if (same && k !== 'meta:name:viewport') head = setTag(head, t.text, mask)
+    else if (same?.text !== t.text) added += t.text
   }
   const viewport = spansOf(head, mask).find((s) => key(s.text) === 'meta:name:viewport')
   const at = viewport ? viewport.at + viewport.text.length : 0

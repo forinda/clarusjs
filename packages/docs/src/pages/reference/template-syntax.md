@@ -28,6 +28,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@import './x.css'` | link a stylesheet, through Vite's CSS pipeline, on every page that uses the component | [Styles](/guide/styles#stylesheets) |
 | `@type Name = …`, `@interface Name { … }` | a type for this file's inputs, as in TypeScript | [Inputs](/guide/inputs#types-in-the-file) |
 | `{{ expr }}` | print a value, escaped | [Holes](/guide/holes) |
+| `x!`, `x as T`, `x satisfies T` {since=0.26.0} | TypeScript's assertions in any template expression or handler (`{{ user!.name }}`, `($event.target as HTMLInputElement).value`): removed from the output, checked by `clarusjs check`. Write `x as T`, not `<T>x` | [Type checking](/guide/type-checking#types-in-template-expressions) |
 | `[name]="expr"`, `name="a {{ b }}"` | bind an attribute or a component input | [Attributes](/guide/attributes) |
 | `[class.name]="on"`, `[class]="expr"` | toggle one class; or bind a class to a string, an object (its truthy keys) or an array, merged with `class="…"` | [Attributes](/guide/attributes#class) |
 | `[style.prop]="v"`, `[style]="expr"` | set one property (`[style.--accent]`, `[style.font-size]`); or bind a style to a string or an object, merged with `style="…"` | [Attributes](/guide/attributes#style) |

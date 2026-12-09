@@ -2,7 +2,8 @@
 // reporting each error at file.tscl:line:col.
 import { componentNames, type LibraryOption } from '../vite/libraries.ts'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { basename, dirname, relative, resolve, sep } from 'node:path'
 import { ClarusError } from '../compiler/errors.ts'
@@ -84,8 +85,69 @@ function tscOf(tsDir: string): string {
 /** A page source, as the Vite plugin's `sources` option takes it (Markdown from @clarusjs/content, …). */
 export type CheckSource = { extension: string; toTscl(code: string, file: string, context: { route: string; root: string; addDependency(file: string): void }): string }
 
+/** Is a process with this pid running (on this machine)? EPERM: it is, as another user's. */
+const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM' } }
+
+/** A lock not refreshed for this long is taken over whatever its pid says: the pid may be reused, or another user's. */
+const LOCK_DEADLINE = 10 * 60_000
+
+/**
+ * Hold .clarusjs/check.lock for one run (#1052): runs share .clarusjs/virtual and the build info, so a second run on
+ * the project waits for the first. The lock holds the pid and a token; the run refreshes its time as it goes (touch:
+ * per file, and around tsc, which is stopped before LOCK_DEADLINE), so a live run is never taken over.
+ * A waiter takes it over when its process has ended, or when it hasn't been refreshed for LOCK_DEADLINE.
+ * ponytail: a pid check, so it holds on one machine (a project on a shared disk checked from two isn't locked), and
+ * two waiters taking over one dead lock in the same instant can both run; an OS file lock would close both.
+ */
+function lock(root: string, every = 30_000): { release(): void; touch(): void } {
+  const file = resolve(root, '.clarusjs/check.lock')
+  mkdirSync(dirname(file), { recursive: true })
+  const mine = `${process.pid} ${randomUUID()}`
+  const ours = () => { try { return readFileSync(file, 'utf8') === mine } catch { return false } }
+  const sleep = new Int32Array(new SharedArrayBuffer(4))
+  const started = Date.now()
+  let said = false
+  for (;;) {
+    try {
+      writeFileSync(file, mine, { flag: 'wx' })
+      let touched = Date.now()
+      return {
+        // Only our own lock: one taken over meanwhile is the next run's.
+        release: () => { if (ours()) rmSync(file, { force: true }) },
+        // Called per file: it writes at most once per `every`.
+        touch: () => {
+          if (Date.now() - touched < every || !ours()) return
+          touched = Date.now()
+          try { const now = new Date(); utimesSync(file, now, now) } catch {}
+        },
+      }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    }
+    let pid = NaN
+    let age = 0
+    try { pid = Number(readFileSync(file, 'utf8').split(' ')[0] || NaN); age = Date.now() - statSync(file).mtimeMs } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue // released meanwhile
+      throw new Error(`clarusjs check: can't read the lock ${file} (${(e as NodeJS.ErrnoException).code}): remove it if no check is running`)
+    }
+    // A lock without a pid is one being written: live, unless its writer died there (it's seconds old).
+    const stale = age > LOCK_DEADLINE || (Number.isInteger(pid) && pid > 0 ? !alive(pid) : age > 5000)
+    if (stale) { rmSync(file, { force: true }); continue }
+    if (!said && Date.now() - started > 1000) {
+      said = true
+      process.stderr.write(`clarusjs check: waiting for another clarusjs check of this project to finish (${Number.isInteger(pid) ? `pid ${pid}, ` : ''}${file}; taken over if it isn't refreshed for ${LOCK_DEADLINE / 60_000} minutes)\n`)
+    }
+    Atomics.wait(sleep, 0, 0, 100)
+  }
+}
+
 /** `lint`: the plugin's rule levels; `lintRules`: the project's own rules; `strict`: warnings fail too; `fix`: lint fixes are written to the .tscl files first. */
-export function check(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable }): CheckResult {
+export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
+  const held = lock(resolve(options.root), options.touchEvery)
+  try { return checkLocked(options, held.touch) } finally { held.release() }
+}
+
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -118,18 +180,21 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   })
   const inIslands = new Set<string>()
   for (const island of islands) {
+    touch()
     const self = realpathSync(island)
     try { for (const f of reachableComponents(root, [island], readRaw, ['.tscl'], aliases, names)) if (f !== self) inIslands.add(f) } catch {}
   }
   // Client routes (the plugin's routes table) render in the browser too: the page and everything it uses.
   const pagesDir = resolve(root, 'src/pages') + sep
   for (const page of pageFiles) {
+    touch()
     if (!page.endsWith('.tscl') || !page.startsWith(pagesDir)) continue
     if (modeFor(routeFromFile(`/${posix(relative(root, page))}`), options.routes ?? {}) !== 'client') continue
     try { for (const f of reachableComponents(root, [page], readRaw, ['.tscl'], aliases, names)) inIslands.add(f) } catch {}
   }
 
   for (const path of pageFiles) {
+    touch()
     const file = posix(relative(root, path))
     const original = readFileSync(path, 'utf8')
     const src = sources.find((x) => path.endsWith(x.extension))
@@ -209,6 +274,7 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   const textOf = (p: string) => converted.get(realpathSync(p)) ?? readFileSync(p, 'utf8')
   const components = reachableComponents(root, pageFiles, textOf, ['.tscl'], aliases, names)
   for (const path of components.filter((p) => !p.startsWith(resolve(appRoot, 'src') + sep))) {
+    touch()
     const pkg = packageInfo(path)
     const vpath = resolve(virtualRoot, '_pkg', pkg.name, `${relative(pkg.dir, path)}.ts`)
     virtualOf.set(path, vpath)
@@ -233,6 +299,7 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
     } catch {} // an unresolvable import is reported by the template compiler
   }
   for (const path of components) {
+    touch()
     for (const m of textOf(path).matchAll(/^@import\s+[A-Za-z_$][\w-]*\s+from\s+(['"])([^'"./][^'"]*\.tscl)\1/gm)) mapSpecifier(m[2]!)
   }
   // Library components used by name (no @import line): their package paths too.
@@ -292,6 +359,9 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
       paths,
     },
     // env.d.ts: the env option's types (#602), when the app sets it. A missing file here is simply not matched.
+    // TypeScript 7.1's content mappers (an app's tsconfig may name clarusjs's): this check reads its own generated
+    // files, and without --runExternalCode a mapper is TS18068.
+    contentMappers: [],
     include: ['../src', './virtual', './views.d.ts', './routes.d.ts', './render.d.ts', './env.d.ts'],
   }
   const configPath = resolve(root, '.clarusjs/tsconfig.check.json')
@@ -311,11 +381,35 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   const tsDir = typescriptDir(root, options.typescript)
   const tsc = tscOf(tsDir)
   const buildInfo = resolve(root, '.clarusjs/check.tsbuildinfo')
-  const run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', buildInfo], { cwd: root, encoding: 'utf8' })
+  // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
+  const temp = `${buildInfo}.${process.pid}.tmp`
+  if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
+  touch() // tsc is the long part, stopped before the deadline (below): the lock is at most `every` old as it starts
+  // This thread is blocked while tsc runs, so it can't refresh the lock: tsc stops a minute before a waiter could take
+  // the lock over, and never outlives the run that started it for longer.
+  const tscTimeout = options.tscTimeout ?? LOCK_DEADLINE - 60_000
+  let run
+  let timedOut = false
+  try {
+    run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8', timeout: tscTimeout })
+    timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
+    if (timedOut) {
+      diagnostics.push({ file: posix(relative(root, configPath)), line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript didn't finish in ${tscTimeout / 1000} s and was stopped (a longer run would outlive the check's lock)` })
+    } else if (existsSync(temp)) renameSync(temp, buildInfo)
+  } finally {
+    rmSync(temp, { force: true })
+  }
+  touch()
 
+  const configFile = posix(relative(root, configPath))
+  let seen = 0 // tsc's error lines, reported or not (a package's own are left out)
   for (const line of `${run.stdout}\n${run.stderr}`.split('\n')) {
+    // An error without a file (a missing types entry, an option TypeScript refuses): the check's config, at 1:1
+    const global = /^error (TS\d+): (.*)$/.exec(line.trim())
+    if (global) { seen++; diagnostics.push({ file: configFile, line: 1, column: 1, severity: 'error', code: global[1]!, message: global[2]! }); continue }
     const m = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line.trim())
     if (!m) continue
+    seen++
     const path = resolve(root, m[1]!)
     const g = generated.get(path)
     // Errors inside a package (its components or its .ts files) are the package's, not the app's.
@@ -335,6 +429,8 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
     diagnostics.push({ file: g.file, ...at, severity: 'error', code: m[4]!, message })
   }
 
+  // tsc failed and said nothing this reads (it crashed, or its output changed): never "No errors."
+  if (run.status !== 0 && !seen && !timedOut) diagnostics.push({ file: configFile, line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript exited with ${run.status ?? run.signal ?? run.error?.message}: ${`${run.stderr}\n${run.stdout}`.trim().split('\n')[0] || 'no output'}` })
   const errorLines = new Set(diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line}`))
   diagnostics.push(...compilerOnly.filter((d) => !errorLines.has(`${d.file}:${d.line}`)))
   diagnostics.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column)

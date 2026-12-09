@@ -36,7 +36,7 @@ It runs at build time only: nothing of it reaches the browser.
   - **`layout`**: the layout every page renders in, root-relative (`'/src/layouts/docs.tscl'`). A page's frontmatter `layout` overrides it; `false` means none.
   - **`container`** (`{ tag, from }`): render `::: tip` blocks and alerts through your own component, as `<tag [type]="'tip'">`, with a custom title in its `title` slot. Without it they're plain HTML.
   - **`titles`**: block titles, to translate them (`{ tip: 'Astuce', note: 'Remarque' }`).
-  - **`copy`** (`{ tag, from }`): put your copy component in every code block.
+  - **`copy`** (`{ tag, from, label? }`): put your copy component in every code block. With `label: true` it also gets a `label` prop: the block's title, else its language, to use in the button's accessible name ("Copy code: a.ts"). The component must declare `label` then; theme-docs' `@clarusjs/theme-docs/copy.tscl` does.
   - **`codeGroups`** (`{ tag, from }`): your sync component in each named code group (`::: code-group sdk`); theme-docs ships one, `@clarusjs/theme-docs/code-tabs.tscl`. See [Synced tabs](/docs-sites/code-blocks#synced-tabs).
   - **`mermaid`** (`{ tag, from }`): ` ```mermaid ` blocks become `<pre class="mermaid">` with your diagram component before each (`attach="visible"`: it draws as the diagram's top comes into view); theme-docs ships one, `@clarusjs/theme-docs/mermaid.tscl`. See [Diagrams](/docs-sites/diagrams).
   - **`lineNumbers`** (`boolean`): number the lines of every code block except shell commands (`sh`, `bash`, `shell`, `zsh`, `console`, `powershell`, `ps1`). A shell script, with a file title (`[deploy.sh]`) or a `#!` first line, is numbered. `:no-line-numbers` after the language turns one block off.

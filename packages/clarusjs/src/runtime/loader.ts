@@ -60,9 +60,9 @@ function replay(recorded: ReturnType<typeof record>): void {
   for (const { target, e } of recorded.events) {
     if (!target.isConnected) continue
     if (e.type === 'submit') {
-      const form = target as HTMLFormElement
-      if (typeof form.requestSubmit === 'function') form.requestSubmit()
-      else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      // with its submitter, if still the form's
+      const by = (e as SubmitEvent).submitter as HTMLButtonElement | null
+      ;(target as HTMLFormElement).requestSubmit(by?.form == target ? by : null)
     }
     // A copy of the event (its key, its pointer position and modifier keys) on its own target: an icon's <path> too
     // (#1024), so a (click.self) on its button doesn't run. A click's activation still follows: the link navigates,
