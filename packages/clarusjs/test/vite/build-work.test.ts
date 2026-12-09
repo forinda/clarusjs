@@ -47,6 +47,39 @@ test('build: each page is parsed and checked for state once per source, though t
   expect(parses.get('pages/a.note')).toBeLessThanOrEqual(3)
 }, 60_000)
 
+test('build: an island with a <style> is client-compiled once for its CSS and stateful check together (#887)', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-build-work-css-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/components/counter.tscl', '<script lang="ts">\nlet n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n<style>\nbutton { color: red }\n</style>\n')
+  w('src/pages/index.tscl', '@import Counter from "../components/counter.tscl"\n<Counter />\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  vi.mocked(compile).mockClear()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  const calls = vi.mocked(compile).mock.calls.filter(([, o]) => o.target === 'client' && o.file.replace(/\\/g, '/').endsWith('/components/counter.tscl'))
+  // One for the stylesheet and the stateful check, one for the island's own module.
+  expect(calls).toHaveLength(2)
+}, 60_000)
+
+test('the shared client compile is redone when the source, scope, layouts or names change (dev edits)', async () => {
+  const { clientCompile } = await import('../../src/vite/graph.ts')
+  const file = resolve(tmpdir(), 'clarus-client-compile/a.tscl')
+  const v1 = '<script>\nlet n = state(0)\n</script>\n<b (click)="n++">{{ n }}</b>\n<style>\nb { color: red }\n</style>\n'
+  const names = {}
+  vi.mocked(compile).mockClear()
+  expect(clientCompile(file, v1, 'x', undefined, names).css).toContain('red')
+  expect(clientCompile(file, v1, 'x', undefined, names).stateful).toBe(true)
+  expect(compile).toHaveBeenCalledTimes(1)
+  // An edit: the style and the script change.
+  const v2 = '<b>static</b>\n<style>\nb { color: blue }\n</style>\n'
+  expect(clientCompile(file, v2, 'x', undefined, names)).toEqual({ stateful: false, css: expect.stringContaining('blue') })
+  // Another scope, other layouts, new names (a component added): each compiles again.
+  clientCompile(file, v2, 'y', undefined, names)
+  clientCompile(file, v2, 'y', ['/l.tscl'], names)
+  clientCompile(file, v2, 'y', ['/l.tscl'], {})
+  expect(compile).toHaveBeenCalledTimes(5)
+})
+
 test('build: a project reached through another name for its folder (a symlink; on Windows backslashes or a short name) still parses each page once per use', async () => {
   const real = mkdtempSync(resolve(tmpdir(), 'clarus-build-work-real-'))
   const w = (path: string, text: string) => { mkdirSync(resolve(real, path, '..'), { recursive: true }); writeFileSync(resolve(real, path), text) }

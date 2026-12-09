@@ -17,7 +17,8 @@ clarusjs({ fragments: true })
 
 1. The build writes each page's fragment next to it: `guide/lists/index.frag.html` holds the page's title and its swap region. Server routes serve theirs from the handler.
 1. A small script (about 1.5 KB gzip) handles clicks to other pages on the site: it fetches the fragment, swaps the region, updates the title and attaches the page's islands.
-1. Back and forward work as usual. If anything fails, the page loads normally.
+1. Only the region and the title change: `<html>`'s attributes, such as `lang`, stay the first page's. A `<script inline>` in the region runs when a page is loaded, not when it arrives by a swap (scripts parsed from a fragment never run): put per-page behaviour in an island, which attaches on every arrival.
+1. Back and forward work as usual. If anything fails, the page loads normally. Offline, the visitor stays on the page they were on (with what they typed in it) and the link works again once they are back online.
 1. A tab opened before a deploy loads the next page normally rather than swapping it in: built pages and fragments carry the build's id (`<meta name="cl-build">`), and a fragment from another build would mix that build's code with the old one's.
 
 ## Choosing what's swapped
@@ -33,7 +34,7 @@ Mark the region with `data-cl-swap`; without one, the whole `<body>` is swapped.
 
 ## Keeping elements
 
-An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are. A kept element crosses sign-in and sign-out too: put who it's for in the key (`data-cl-persist="account-{{ user?.id ?? 'anon' }}"`), or sign out with a full page load.
+An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are. A kept element crosses sign-in and sign-out too: put who it's for in the key (`data-cl-persist="account-{{ user?.id ?? 'anon' }}"`), or sign out with a full page load. Give each kept element its own key: when a page has a key twice, the element already on the page goes to the first, and the second is the new page's own.
 
 ```tscl
 <span data-cl-persist="theme"><themeToggle /></span>

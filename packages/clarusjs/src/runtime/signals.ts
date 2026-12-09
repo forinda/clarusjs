@@ -42,7 +42,12 @@ export function scope(fn: () => void): () => void {
   // The outermost scope is a wiring pass: what waits for it runs at its end.
   const outer = !after
   if (outer) after = []
-  const dispose = () => { for (const c of cleanups.splice(0).reverse()) c() }
+  // Every cleanup runs even if one throws (an island leaving keeps none of its listeners); the first error comes after,
+  // the rest are reported. Undoing a failed fn passes its error, to be the one thrown.
+  const dispose = (error?: [unknown]) => {
+    for (const c of cleanups.splice(0).reverse()) try { c() } catch (x) { error ? report(x) : (error = [x]) }
+    if (error) throw error[0]
+  }
   try {
     fn()
     currentScope = prev
@@ -52,15 +57,15 @@ export function scope(fn: () => void): () => void {
       for (const run of waiting) run()
     }
   } catch (err) {
-    // Half wired, or what waited for the wiring threw: undone (a failed island attach leaves no handler behind)
-    dispose()
-    throw err
+    // Half wired, or what waited for the wiring threw: undone (a failed island attach leaves no handler behind). err is
+    // what's thrown; a cleanup's error is reported.
+    dispose([err])
   } finally {
     currentScope = prev
     if (outer) after = null
   }
   onDispose(dispose)
-  return dispose
+  return () => dispose() // never with an argument (a listener's event) taken for an error
 }
 
 // What waits for the wiring pass that's running (null when none is).
@@ -115,6 +120,10 @@ export function untrack<T>(fn: () => T): T {
 // never inside its own run: a write to what it read queues it again, to run after.
 let queue: Node[] | null = null
 
+// An error after the first (which is thrown): logged, not lost. ponytail: console.error, not reportError (which
+// window.onerror sees, and the server lacks): that costs 10 B more than the runtime's budget has room for.
+const report = (x: unknown) => console.error(x)
+
 // Mark n (and, the first time, what reads it) as needing a look; an effect joins the queue.
 const mark = (n: Node, f: number) => {
   if (n.f < f) {
@@ -168,18 +177,20 @@ const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown
 export function batch(fn: () => void): void {
   if (queue) return fn()
   queue = []
+  const owner = currentScope
   let error: [unknown] | undefined
-  try {
-    fn()
-  } finally {
-    const waiting = queue
-    queue = null
-    // Each effect runs in a batch of its own: what it writes runs right after it, before the rest (an @if's branch
-    // updates before the effects inside it, which it may remove), and never inside it. Every effect runs even if one
-    // throws (a store's other islands keep updating); the first error is rethrown after. up() skips one stopped or
-    // already brought up to date in the meantime.
-    for (const e of waiting) try { batch(() => up(e)) } catch (x) { error ??= [x] }
-  }
+  try { fn() } catch (x) { error = [x] }
+  const waiting = queue
+  queue = null
+  // Each effect runs in a batch of its own: what it writes runs right after it, before the rest (an @if's branch
+  // updates before the effects inside it, which it may remove), and never inside it. Every effect runs even if one
+  // throws (a store's other islands keep updating); the first error (fn's, if it threw) is rethrown after, the rest
+  // reported. up() skips one stopped or already brought up to date in the meantime. A run again belongs to no scope
+  // (#885 B2): what it creates (an @if's branch, a @for's rows) is its own block's to dispose, not that of an island
+  // whose wiring wrote what it read.
+  currentScope = null
+  for (const e of waiting) try { batch(() => up(e)) } catch (x) { error ? report(x) : (error = [x]) }
+  currentScope = owner
   if (error) throw error[0]
 }
 
@@ -247,7 +258,8 @@ export function effect(fn: () => void | (() => void)): () => void {
     f: 0,
     // It forgets what it read before the cleanup runs: a cleanup's write doesn't queue it (#885 review). A throwing
     // cleanup still lets it run; the error comes after.
-    r: () => track(e, () => { try { clean() } finally { cleanup = fn() } }),
+    // One that stopped itself while it ran (f 3) has the cleanup it returned run now (#885 C20): nothing would after.
+    r: () => track(e, () => { try { clean() } finally { cleanup = fn(); if (e.f > 2) clean() } }),
   }
   // Its first run is a batch of its own: what it writes runs after it, not inside it.
   batch(e.r!)
@@ -280,7 +292,8 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
       if (!Object.is(v, value)) { value = v; n.s!.forEach((x) => x.f == 1 && (x.f = 2)) }
     },
   }
-  n.r!()
+  // One that throws when made throws where it's read (#885 C26), not where it's declared: dirty, it computes then.
+  try { n.r!() } catch { n.f = 2 }
   onDispose(() => drop(n))
   // read before up: if computing throws, the reader still depends on n, so fixing n's input runs it again.
   return { get: () => (read(n), up(n), value) }

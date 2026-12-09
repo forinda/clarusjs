@@ -9,7 +9,7 @@ type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
 
 /** The route a path belongs to, with its decoded params. Same grammar as the server: whole [param] segments. */
-export function matchRoute(table: Entry[], pathname: string): { r: string; params: Record<string, string> } | null {
+export function matchRoute(table: Entry[], pathname: string): { r: string; params: Record<string, string> } | undefined {
   const got = pathname.replace(/(.)\/+$/, '$1').split('/')
   try {
     for (const { p, r } of table) {
@@ -25,7 +25,6 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
       if (hit) return { r, params }
     }
   } catch {} // a malformed %-escape names no page
-  return null
 }
 
 /** Render the client route at `url` into the document. False when `url` is not a client route. */

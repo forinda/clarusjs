@@ -160,19 +160,42 @@ export function guardFiles(file: string): string[][] {
 
 /**
  * `handle()` in src/server.ts: runs once per request before any page loads, to resolve the session into `locals`.
- * Returning a Response (such as `redirect('/login')`) answers the request instead.
+ * Returning a Response (such as `redirect('/login')`) answers the request instead. `resolve()` gives the answer the
+ * request would get (the page, endpoint or error page), once: return it, with headers added, to change the answer.
+ * Only that Response itself keeps the answer's caching; any other (a copy too) is `private, no-store` unless it sets
+ * Cache-Control.
  * @example
  * ```ts
  * // src/server.ts
  * import type { Handle } from 'clarusjs/server'
- * export const handle: Handle = async ({ cookies, locals }) => {
+ * export const handle: Handle = async ({ cookies, locals, resolve }) => {
  *   const id = cookies.get('session')
  *   if (id) locals.user = await sessions.get(id)
+ *   const response = await resolve()
+ *   response.headers.set('x-frame-options', 'DENY')
+ *   return response
  * }
  * ```
  * @see https://clarusjs.com/reference/server#handle
  */
-export type Handle = (context: { request: Request; cookies: Cookies; locals: Locals }) => void | Response | Promise<void | Response>
+export type Handle = (context: { request: Request; cookies: Cookies; locals: Locals; resolve(): Promise<Response> }) => void | Response | Promise<void | Response>
+
+/**
+ * `handleError()` in src/server.ts: hears every unexpected server error (a `load()`, render, guard, endpoint or
+ * `handle()` that throws), with the request and its locals, to report it (Sentry, a log service). It can't change
+ * the answer: the visitor gets the 500 page, with nothing of the error in it. It is awaited; if it throws, that is
+ * logged and the answer is the same. Runs in development too, before the dev server shows the error.
+ * @example
+ * ```ts
+ * // src/server.ts
+ * import type { HandleError } from 'clarusjs/server'
+ * export const handleError: HandleError = ({ error, request, locals }) => {
+ *   Sentry.captureException(error, { extra: { url: request.url, user: locals.user?.id } })
+ * }
+ * ```
+ * @see https://clarusjs.com/reference/server#handleerror
+ */
+export type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
 
 /**
  * An endpoint's handler (`export function GET(…)` in src/pages/api/items.ts): the request, its route params, cookies
@@ -269,7 +292,7 @@ export function createHandler(
     /** Development: a failing page throws its error (the dev server shows it with its stack) instead of answering 500. */
     dev?: boolean
     /** src/server.ts: its `handle()` runs once per request, before any page loads. */
-    hooks?: { handle?: Handle }
+    hooks?: { handle?: Handle; handleError?: HandleError }
     /** Component loaders (#97): each route's (as its file names it) loader files, by Vite path ('/src/x.load.ts'). */
     componentLoaders?: Record<string, string[]>
     /** The component loader modules, by Vite path. */
@@ -301,6 +324,22 @@ export function createHandler(
   }
   const data = options.data ?? {}
   const guards = options.guards ?? {}
+  const heard = new WeakSet<object>()
+  /** An unexpected error, to handleError() (src/server.ts) when there is one. Never throws: the answer is decided already. */
+  async function report(error: unknown, request: Request, locals: Locals): Promise<void> {
+    const hook = options.hooks?.handleError
+    if (!hook) return
+    // Once per error: in development one thrown under handle()'s resolve() comes up through handle() too.
+    if (error !== null && typeof error === 'object') {
+      if (heard.has(error)) return
+      heard.add(error)
+    }
+    try {
+      await hook({ error, request, locals })
+    } catch (err) {
+      console.error('[clarusjs] src/server.ts: handleError() failed', err)
+    }
+  }
   /**
    * The +guard.ts of each folder above a route's file (#457), outer first: the first Response is the answer. A route
    * built once (not 'server') can't read cookies or headers in its guards, as in load(). Throws naming the guard.
@@ -438,18 +477,27 @@ export function createHandler(
       const locals = {} as Locals
       // Whether the answer depends on the visitor: then it is private, no-store unless it sets its own Cache-Control.
       const visitor = { only: false }
+      // resolve(): this request's answer, made once however often handle() asks (and used when it returns nothing).
+      let resolved: Promise<Response> | undefined
+      let answered: Response | undefined // what resolve() gave: only that object keeps the answer's caching
+      const resolve = () => (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
       if (options.hooks?.handle) {
         let early: void | Response
         try {
-          early = await options.hooks.handle({ request, cookies: jar.cookies, locals })
+          early = await options.hooks.handle({ request, cookies: jar.cookies, locals, resolve })
         } catch (err) {
+          await report(err, request, locals)
           if (options.dev) throw err
-          console.error(`clarusjs: src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`)
-          return jar.apply(failure('src/server.ts: handle() failed'))
+          return jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
-        if (early instanceof Response) return privately(jar.apply(early), true)
+        // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
+        // resolved Response itself is as private as the answer was.
+        if (early instanceof Response) {
+          const response = jar.apply(early)
+          return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
+        }
       }
-      const response = jar.apply(await answer(request, jar.cookies, locals, visitor))
+      const response = jar.apply(await resolve())
       return privately(response, visitor.only || response.headers.has('set-cookie'))
     },
   }
@@ -469,17 +517,20 @@ export function createHandler(
             return stop
           }
         } catch (err) {
+          await report(err, request, locals)
           if (options.dev) throw err
-          return failure((err as Error).message)
+          return failure((err as Error).message, err)
         }
         // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
         visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
-        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, options)
+        const response = await callEndpoint(found.route.file, await found.route.load(), { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
         if (response) return response
       }
     }
     {
-      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 })
+      // Pages answer GET and HEAD; RFC 9110 has a 405 say so in Allow, and OPTIONS asks for just that.
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow: 'GET, HEAD' } })
+      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
       const pathname = new URL(request.url).pathname
       // '/guide/x/' is the same page as '/guide/x', in dev as on a static host.
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
@@ -509,10 +560,13 @@ export function createHandler(
       const url = new URL(pageRequest.url)
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+      // The 404 or 500 page, answered within this request: handle() has run, and its locals and cookies are this visitor's.
+      // So it is this visitor's answer: private (it may show what handle() put in locals).
+      const errorPage = (path: string) => (visitor.only = true, answer(new Request(new URL(path, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor))
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
       const notFound = async () => {
         if (pathname.endsWith(`/${DATA}`) || pathname.endsWith(`/${FRAG}`) || trim(pathname) === '/404' || !routes.some((r) => r.path === '/404')) return plain()
-        const page = await handler.fetch(new Request(new URL('/404', request.url), { method: request.method }))
+        const page = await errorPage('/404')
         if (page.status !== 200) return plain()
         return new Response(head ? null : rootLinks(await page.text(), options.base ?? '/'), { status: 404, headers: page.headers })
       }
@@ -520,11 +574,12 @@ export function createHandler(
       // log and the visitor gets the site's 500 page (src/pages/500.tscl, given { status: 500 }), or plain text.
       const fail = async (message: string, err?: unknown): Promise<Response> => {
         if (request.signal.aborted) return gone() // a loader given the signal fails with it: no 500 page to render
+        await report(err ?? new Error(message), request, locals)
         if (options.dev) throw err ?? new Error(message)
-        const plain500 = failure(message)
+        const plain500 = failure(message, err)
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
         try {
-          const page = await handler.fetch(new Request(new URL('/500', request.url), { method: request.method }))
+          const page = await errorPage('/500')
           if (page.status !== 200) return plain500
           return new Response(head ? null : rootLinks(await page.text(), options.base ?? '/'), { status: 500, headers: page.headers })
         } catch {
@@ -714,8 +769,10 @@ function pageUrl(url: string, file: string): URL {
 /** The answer to a request whose client has gone (#868): nobody reads it. nginx's "client closed request". */
 const gone = () => new Response(null, { status: 499 })
 
-function failure(message: string): Response {
-  console.error(`[clarusjs] ${message}`)
+function failure(message: string, err?: unknown): Response {
+  // The error itself after the line: its stack and cause are what a production error is debugged from.
+  if (err === undefined) console.error(`[clarusjs] ${message}`)
+  else console.error(`[clarusjs] ${message}`, err)
   return new Response('Internal Server Error', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } })
 }
 
@@ -819,6 +876,12 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
   const write = (name: string, value: string, o: CookieOptions) => {
     if (!TOKEN.test(name)) throw new Error(`cookies.set: ${JSON.stringify(name)} isn't a valid cookie name`)
     const path = o.path ?? '/'
+    // Browsers drop a __Secure- cookie without Secure, and a __Host- one that also has a Path other than / or a
+    // Domain (prefixes compared ignoring case): refused here, where the mistake is, not lost in the browser.
+    const host = /^__host-/i.test(name)
+    const prefixed = host || /^__secure-/i.test(name)
+    if (prefixed && o.secure === false) throw new Error(`cookies.set: ${name} must be secure (its prefix says so)`)
+    if (host && (path !== '/' || o.domain !== undefined)) throw new Error(`cookies.set: ${name} must have path '/' and no domain (its __Host- prefix says so)`)
     // An attribute value ends at ';': one with ;, a comma, whitespace or a control character would add attributes.
     for (const [key, v] of [['path', path], ['domain', o.domain]] as const) if (v !== undefined && /[;,\s\x00-\x1f\x7f]/.test(v)) throw new Error(`cookies.set: ${key} ${JSON.stringify(v)} has a character a cookie attribute can't hold`)
     let header = `${name}=${encodeURIComponent(value)}; Path=${path}`
@@ -829,7 +892,7 @@ function cookieJar(request: Request, dev: boolean): { cookies: Cookies; apply(re
     header += `; SameSite=${({ lax: 'Lax', strict: 'Strict', none: 'None' } as const)[o.sameSite ?? 'lax']}`
     // Secure unless the Vite dev server answers: never guessed from the request's URL, which behind a proxy can be
     // http://localhost in production. (Browsers accept Secure cookies on http://localhost, so vite preview works.)
-    if (o.secure ?? !dev) header += '; Secure'
+    if (o.secure ?? (prefixed || !dev)) header += '; Secure'
     out.set(`${name};${path};${o.domain ?? ''}`, header)
   }
   return {
@@ -894,7 +957,7 @@ const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  * An endpoint's answer: the method's handler (HEAD falls back to GET), 405 with Allow for others, 403 for a write from
  * another site. Undefined when the module exports no handler at all (a helper file, not an endpoint).
  */
-async function callEndpoint(file: string, mod: EndpointModule, context: LoadContext, options: { site?: SiteOptions; dev?: boolean }): Promise<Response | undefined> {
+async function callEndpoint(file: string, mod: EndpointModule, context: LoadContext, options: { site?: SiteOptions; dev?: boolean; report(error: unknown, request: Request, locals: Locals): Promise<void> }): Promise<Response | undefined> {
   const exported = METHODS.filter((m) => typeof mod[m] === 'function')
   if (!exported.length) return undefined
   const { request } = context
@@ -911,14 +974,14 @@ async function callEndpoint(file: string, mod: EndpointModule, context: LoadCont
   try {
     response = await fn(context)
   } catch (err) {
+    await options.report(err, request, context.locals)
     if (options.dev) throw err
-    console.error(`clarusjs: ${file}: ${method} failed: ${(err as Error)?.message ?? err}`)
-    return failure(`${file}: ${method} failed`)
+    return failure(`${file}: ${method} failed: ${(err as Error)?.message ?? err}`, err)
   }
   if (!(response instanceof Response)) {
     const message = `${file}: ${method} must return a Response (got ${response === null ? 'null' : typeof response})`
+    await options.report(new Error(message), request, context.locals)
     if (options.dev) throw new Error(message)
-    console.error(`clarusjs: ${message}`)
     return failure(message)
   }
   return method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response

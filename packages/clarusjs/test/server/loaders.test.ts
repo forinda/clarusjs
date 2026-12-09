@@ -32,7 +32,7 @@ test('a load() that throws is a 500 that tells the visitor nothing; the log name
   const res = await h.fetch(new Request('http://x/'))
   expect(res.status).toBe(500)
   expect(await res.text()).toBe('Internal Server Error')
-  expect(log).toHaveBeenCalledWith('[clarusjs] src/pages/index.load.ts: load() failed: db down')
+  expect(log).toHaveBeenCalledWith('[clarusjs] src/pages/index.load.ts: load() failed: db down', expect.any(Error))
   log.mockRestore()
 })
 
