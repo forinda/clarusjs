@@ -41,14 +41,14 @@
     }
     :where([data-part='switch'], [data-part='checkbox']) input {
       accent-color: var(--ui-accent);
-      width: 18px;
-      height: 18px;
+      width: max(18px, calc(var(--ui-space) * 4.5));
+      height: max(18px, calc(var(--ui-space) * 4.5));
       margin: 0;
     }
     :where([data-part='switch']) input {
       appearance: none;
-      width: 36px;
-      height: 20px;
+      width: max(36px, calc(var(--ui-space) * 9));
+      height: max(20px, var(--ui-space-5));
       border-radius: var(--ui-radius-full);
       background: var(--ui-input);
       position: relative;
@@ -57,10 +57,10 @@
     :where([data-part='switch']) input::after {
       content: '';
       position: absolute;
-      top: 2px;
-      inset-inline-start: 2px;
-      width: 16px;
-      height: 16px;
+      top: max(2px, calc(var(--ui-space) * 0.5));
+      inset-inline-start: max(2px, calc(var(--ui-space) * 0.5));
+      width: max(16px, var(--ui-space-4));
+      height: max(16px, var(--ui-space-4));
       border-radius: var(--ui-radius-full);
       background: var(--ui-bg);
       transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
@@ -69,11 +69,28 @@
       background: var(--ui-accent);
     }
     :where([data-part='switch']) input:checked::after {
-      inset-inline-start: calc(100% - 18px);
+      inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
     }
     :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
       opacity: 0.55;
       cursor: not-allowed;
+    }
+    /* Forced colours drop fills: a border draws the track, system colours the thumb and the on state. */
+    @media (forced-colors: active) {
+      :where([data-part='switch']) input {
+        box-sizing: content-box;
+        border: 1px solid CanvasText;
+      }
+      :where([data-part='switch']) input::after {
+        background: CanvasText;
+      }
+      :where([data-part='switch']) input:checked {
+        border-color: Highlight;
+        background: Highlight;
+      }
+      :where([data-part='switch']) input:checked::after {
+        background: HighlightText;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {

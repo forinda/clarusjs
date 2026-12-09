@@ -18,7 +18,8 @@ pnpm add @clarusjs/ui @clarusjs/ui-primitives
   `--ui-accent-fg`, `--ui-danger`, `--ui-shadow`, `--ui-radius`, `--ui-font`, on `:root` or any element around the
   parts. Dark values follow `prefers-color-scheme`, or `data-theme="dark"` / `"light"` on the root element or on any
   region.
-- **One accent, the rest derived:** the card, popover and sidebar surfaces alias the background, `--ui-subtle` (the
+- **One accent, the rest derived:** cards and sidebars sit on `--ui-raised`, popovers on
+  `--ui-overlay` (the background in light; in dark one and two steps lighter, so floating surfaces stand apart), `--ui-subtle` (the
   secondary and muted fill, and hovers) mixes 6% of the text into it, and the accent brings
   its focus ring (`--ui-ring`), hover (`--ui-accent-hover`) and soft tint (`--ui-accent-soft`, by `color-mix()`). They
   recompute wherever a theme can change: the root, a `[data-theme]` region, or any element you mark `data-ui-theme`

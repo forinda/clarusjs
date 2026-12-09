@@ -97,10 +97,10 @@
     color: var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='info'] {
-    border-inline-start: 4px solid var(--ui-accent);
+    border-inline-start: 4px solid var(--ui-info);
   }
   :where([data-part='toast'])[data-type='info'] :where([data-part='toast-icon']) {
-    color: var(--ui-accent);
+    color: var(--ui-info);
   }
   :where([data-part='toast-icon']) {
     display: inline-flex;
