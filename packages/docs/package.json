@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.e2e.json",
     "check": "node --experimental-strip-types ../clarusjs/src/cli/index.ts check --strict",
     "explain": "node --experimental-strip-types --no-warnings ../clarusjs/src/cli/index.ts explain",
     "test": "vitest run",

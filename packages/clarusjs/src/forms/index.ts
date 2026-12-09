@@ -6,7 +6,7 @@
 import { effect, onDispose, state, untrack, type Ctx, type Signal } from '../runtime/index.ts'
 import { keepSlots, marked, openSlots, owner } from '../runtime/dom.ts'
 import { browser } from '../runtime/env.ts'
-import type { Form, FormError, FormOptions, StandardSchema } from './types.ts'
+import type { Form, FormError, FormOptions } from './types.ts'
 
 export type { Form, FormError, FormOptions, Path, StandardSchema } from './types.ts'
 
@@ -103,7 +103,6 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   let touchedPaths = new Set<string>()
   const roots = new Map<Element, number>() // covered element → how many connections
   let checkSeq = 0
-  let latest: Promise<void> = Promise.resolve()
   let revision = 0 // advances with every change of the values
   let failed = false // the schema threw: nothing is submitted until a check passes
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -182,12 +181,15 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     else el.removeAttribute('aria-invalid')
   }
 
-  /** Run the schema (latest check wins); resolves once its result is applied. */
-  function check(): Promise<void> {
+  /** Run the schema (latest check wins); resolves once its result is applied. A schema that throws or rejects fails. */
+  async function check(): Promise<void> {
     const schema = options.schema
-    if (!schema) return (latest = Promise.resolve())
+    if (!schema) return
     const seq = ++checkSeq
-    const apply = (result: Awaited<ReturnType<StandardSchema<T>['~standard']['validate']>>) => {
+    try {
+      let result = schema['~standard'].validate(untrack(() => signal.get()))
+      // A sync schema's result applies now; an async one's when it answers.
+      if (result instanceof Promise) { pending.set(true); result = await result }
       if (seq !== checkSeq) return // a newer check started
       schemaIssues = {}
       failed = false
@@ -197,24 +199,20 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
       }
       pending.set(false)
       refresh()
-    }
-    const result = schema['~standard'].validate(untrack(() => signal.get()))
-    if (!(result instanceof Promise)) return (latest = Promise.resolve(apply(result)))
-    pending.set(true)
-    // A schema that fails keeps its last issues: it's a bug to fix, not a reason to let anything through.
-    return (latest = result.then(apply, (err) => {
+    } catch (err) {
+      // A schema that fails keeps its last issues: it's a bug to fix, not a reason to let anything through.
       if (seq === checkSeq) { pending.set(false); failed = true; refresh() }
       console.error('[clarusjs] the form schema failed', err)
-    }))
+    }
   }
   /** A check of the current values, done: a pending pause is cut short, and values changed meanwhile checked again. */
   async function settle(): Promise<void> {
     for (;;) {
       clearTimeout(timer)
       const start = revision
-      const p = check()
+      const p = check(), seq = checkSeq // this check's number: a newer one means check again
       await p
-      if (p === latest && revision === start) return
+      if (seq === checkSeq && revision === start) return
     }
   }
 

@@ -27,7 +27,7 @@ The engine for a form. Connect it to a `<form>` with `[engine]="f"`. It validate
 - **`options`** (optional):
   - **`schema`**: a [Standard Schema](#standardschema) for the whole object. Its issues land on their fields by path. It can be sync or async.
   - **`show`** (default `'blur'`): when a field's error appears: after the field is left once (`'blur'`), as you type (`'input'`), or on submit (`'submit'`).
-  - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …); `step` for a [step check](#form) that failed.
+  - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …); `schema` for a [schema that failed](#the-form-couldnt-be-checked), `step` for a [step check](#step-checks) that failed. See [Rules](#rules).
   - **`steps`**: remote checks by step id, `(values, { signal }) => errors`, sync or async: run when `next()` leaves that step (once its fields are valid) and once per step on submit, never per keystroke. Errors by path land like the server's; a move to another step aborts the check through `signal`; one that throws keeps the step, with a form-level error. See [Checking a step on the server](/guide/multistep-forms#checking-a-step-on-the-server).
   - **`submit(values)`**: called with the values once everything is valid. It may return `{ errors }` from the server, by path; they show on their fields. Without it, a valid form is submitted as usual: to its `action`, with its `method` and the button that sent it.
 
@@ -116,6 +116,74 @@ What the engine reads in the form's markup, and what it sets:
 | `novalidate` | the form (set by the engine) | the engine checks the native constraints itself |
 
 The current step is also in the URL hash (`#plan`): Back and Forward move between steps, and a reload stays on the step.
+
+## Rules
+
+Where a field's error comes from. Each field has one error at a time: the [server's](#server-errors) (or a [step check's](#step-checks)) wins, then the [schema's](#schema), then the [native constraint's](#native-constraints).
+
+| Rule | Message key | Runs | Without JavaScript | Error goes |
+|---|---|---|---|---|
+| Native constraints | the path, or the `ValidityState` key | on every input, leaving a field, `next()`, submit | yes, by the browser | when the value is valid |
+| Schema | none (its own messages) | 300 ms after input, on leaving a field, `next()`, submit | no | on the next check that passes |
+| Server errors | none (the server's messages) | when set (`submit` or `setErrors`) | no | when that path's value changes, or `reset()` |
+| Step checks | `step` (when one fails) | `next()` leaving its step, submit | no | like server errors |
+| Schema failure | `schema` | when the schema throws or rejects | no | on the next check that passes |
+
+Native and schema errors show by [`show`](#parameters) (or after `next()` checks their step, or a submit). Server errors and step checks' errors show at once.
+
+### Native constraints
+
+The field's own attributes, checked through its `ValidityState`. The message is the browser's own (in the visitor's language) unless `messages` has one: by the field's path first, whatever the constraint, then by the constraint's key.
+
+| `ValidityState` key | Set by |
+|---|---|
+| `valueMissing` | `required` |
+| `typeMismatch` | `type="email"`, `type="url"` |
+| `patternMismatch` | `pattern` |
+| `tooLong` | `maxlength` |
+| `tooShort` | `minlength` |
+| `rangeUnderflow` | `min` |
+| `rangeOverflow` | `max` |
+| `stepMismatch` | `step` |
+| `badInput` | a value the browser can't read, such as letters in `type="number"` |
+
+When several are set, the first in this order names the message. `tooShort` and `tooLong` are set only after the visitor edits the field: a value written by code doesn't trigger them.
+
+```ts
+form(signup, { messages: { valueMissing: 'Required.', 'customer.email': 'Enter your email.' } })
+```
+
+### Schema
+
+The [`schema`](#parameters) option: a [Standard Schema](#standardschema) run on the whole object. Each issue lands on the field of its path (`['customer', 'email']` is `customer.email`); the first issue for a path wins. An issue on a path no field shows, or with no path, still makes the form invalid and is listed in [`errors`](#formerror) after a submit. An async schema sets `pending` while it runs, and the latest check wins. Its messages are its own: `messages` doesn't change them.
+
+```ts
+form(signup, { schema: z.object({ name: z.string().min(2, 'At least 2 letters.') }) })
+```
+
+### Server errors
+
+Errors by path, from `options.submit`'s `{ errors }` or `setErrors(errors)`. `setErrors` replaces the server errors set before. Each shows at once and stays until the value at its path changes (or `reset()`). An error `submit` returns for a value changed while the server answered is dropped. The engine also sets it as the field's custom validity, so `:invalid` matches.
+
+```ts
+f.setErrors({ email: 'Already registered.' })
+```
+
+### Step checks
+
+The [`steps`](#parameters) option: `(values, { signal }) => errors` by step id, sync or async. It runs when `next()` leaves its step, once that step's fields have no errors, and for every step at once on submit, once the form has no other errors. Its errors land like the server's. A move to another step aborts it through `signal`; if a value changes while it runs, it runs again. One that throws or rejects keeps the visitor where they are, with a path-less error: `messages.step`, or "This step couldn't be checked. Try again.". The next `next()` or submit clears it and tries again.
+
+```ts
+form(signup, { steps: { account: async (v, { signal }) => (await taken(v.username, signal)) ? { username: 'Taken.' } : undefined } })
+```
+
+### The form couldn't be checked
+
+When the schema throws or an async schema rejects, the engine keeps the schema's last issues and adds a path-less error: `messages.schema`, or "The form couldn't be checked. Try again.". The form is invalid, so nothing is submitted, until a later check passes. It shows after a submit, in `errors` and `error('')`.
+
+```ts
+form(signup, { schema, messages: { schema: 'We could not check the form. Try again.' } })
+```
 
 ## Types
 
