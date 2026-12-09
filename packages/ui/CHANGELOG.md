@@ -1,5 +1,19 @@
 # @clarusjs/ui
 
+## 0.6.0
+
+### Minor Changes
+
+- [#808](https://github.com/forinda/clarusjs/pull/808) [`c44160a`](https://github.com/forinda/clarusjs/commit/c44160ad19e06317df1e42588f241df6a5f7dff2) Thanks [@forinda](https://github.com/forinda)! - `data-reserve-error` on a field, or on the form around it, keeps a line for each field's error ([#780](https://github.com/forinda/clarusjs/issues/780)): showing or clearing it moves nothing below, so a press on the button under a field (a stepped form's "Next") isn't lost when the field's error appears as it is left. One line: a longer message ends in an ellipsis on screen and is still read out whole.
+
+### Patch Changes
+
+- [#882](https://github.com/forinda/clarusjs/pull/882) [`8b59d2a`](https://github.com/forinda/clarusjs/commit/8b59d2aaa516c2390701f459491fc4c38d3ca5aa) Thanks [@AyushPaul26](https://github.com/AyushPaul26)! - Prevent the page from scrolling behind a modal dialog or sheet while keeping the modal's content scrollable.
+
+- [#979](https://github.com/forinda/clarusjs/pull/979) [`44d4d7a`](https://github.com/forinda/clarusjs/commit/44d4d7ae95838b418e10ad581e8962f0452fe4ff) Thanks [@forinda](https://github.com/forinda)! - Toasts raised while a modal dialog is open show above it and can be used: a modal makes the rest of the page inert and covers it, so a toast's Undo couldn't be reached. While one is open, `<toast-region>` moves its list into the topmost modal as a popover and brings it back when the dialog closes. Escape on a toast in a dialog dismisses the toast, not the dialog. `ui.css` places the list when it's a popover.
+- Updated dependencies [[`77c1456`](https://github.com/forinda/clarusjs/commit/77c14565c2032ba01d27a85ed0f1f750985f3f9a), [`15518bb`](https://github.com/forinda/clarusjs/commit/15518bb0a78578e6294bd692f4ec20527d15fd36), [`44d4d7a`](https://github.com/forinda/clarusjs/commit/44d4d7ae95838b418e10ad581e8962f0452fe4ff), [`3f7c0ea`](https://github.com/forinda/clarusjs/commit/3f7c0ead4d3f88d7753ba7f71b254bc301064fac), [`3a8e195`](https://github.com/forinda/clarusjs/commit/3a8e195ae6ac3bc5da0558b2311c215b45f9b287)]:
+  - @clarusjs/ui-primitives@0.4.4
+
 ## 0.5.0
 
 ### Minor Changes

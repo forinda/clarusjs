@@ -1,5 +1,0 @@
----
-"clarusjs": minor
----
-
-Some bindings now set a property in the browser, where an attribute doesn't do what's meant (#831). In an island, `[indeterminate]` on a checkbox, `[muted]` and `[srcObject]` on `<video>` and `<audio>`, and `[selected]` on an `<option>` set the property (the server still writes `muted` and `selected`, so the page starts right): `[indeterminate]` did nothing before, and an option's `selected` stopped moving the choice once someone had picked one. On a custom element (a tag with a `-` that isn't a component), an object or a function is set as a property (`<my-chart [items]="rows">`) and left out of the server HTML, instead of `items="[object Object]"`; strings, numbers and booleans stay attributes, and URL attributes, `class`, `style`, `data-*`, `aria-*`, `value` and `checked` always do. `clarusjs check` types these bindings by the property (a custom element's declared ones, else anything). `[innerHTML]`, `[outerHTML]`, `[textContent]` and `[innerText]` are now build errors (they wrote a junk attribute), and `[indeterminate]` or `[srcObject]` outside an island is a warning.
