@@ -897,6 +897,28 @@ test('transitions: <html data-cl-navigating> shows the phase while a fragment lo
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
 })
 
+// The loading bar (theme-docs) shows only once a page change has taken 150 ms: a fast one never flashes it, with
+// reduced motion too (no growing bar there, but the same delay).
+test('transitions: the loading bar stays hidden for the first 150 ms of a page change, with or without reduced motion', async ({ page }) => {
+  await page.route('**/guide/lists/index.frag.html', async (route) => { await new Promise((done) => setTimeout(done, 600)); await route.continue() })
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion })
+    await page.goto('/guide/holes')
+    await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
+    // The bar as it is when the page change starts (same task), and 300 ms later.
+    const bar = page.evaluate(() => new Promise<string[]>((done) => {
+      const look = () => { const s = getComputedStyle(document.documentElement, '::before'); return `${s.opacity} ${s.transform}` }
+      new MutationObserver((_, o) => { o.disconnect(); const first = look(); setTimeout(() => done([first, look()]), 300) })
+        .observe(document.documentElement, { attributeFilter: ['data-cl-navigating'] })
+    }))
+    await page.locator('.sidebar a[href="/guide/lists"]').click()
+    const [start, later] = await bar
+    if (reducedMotion == 'reduce') expect([start, later]).toEqual(['0 matrix(1, 0, 0, 1, 0, 0)', '0.6 matrix(1, 0, 0, 1, 0, 0)'])
+    else expect(start).toBe('1 matrix(0, 0, 0, 1, 0, 0)'), expect(later).not.toBe(start) // grows from nothing
+    await expect(page.locator('h1')).toHaveText('Lists')
+  }
+})
+
 // The next page's islands start loading as soon as its fragment arrives, while the page change waits (stylesheets,
 // beforeSwap, the view transition): not once it's in. Held here by the swap demo's 0.8 s beforeSwap.
 test('navigation: the next page\'s island chunks are requested before it swaps in', async ({ page }) => {

@@ -155,6 +155,14 @@ Every page change goes through `loading` (the next page is fetched), then `swapp
 html[data-cl-navigating] .progress { opacity: 1 }
 ```
 
+  Most page changes take a few milliseconds: show the indicator only once one has taken longer, so a fast one never flashes it. An animation delay does it, with no script:
+
+```css
+.progress { opacity: 0 }
+html[data-cl-navigating] .progress { animation: show 0s 200ms both } /* hidden for the first 200 ms */
+@keyframes show { from { opacity: 0 } to { opacity: 1 } }
+```
+
 - **In an island**: `navigating` is the transition in progress, or `null`. It knows where it's going, so a link can show its own spinner:
 
 ```tscl
