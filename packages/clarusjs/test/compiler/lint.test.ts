@@ -1,6 +1,6 @@
 // #304: template lint rules only clarusjs understands, located like compile errors.
 import { expect, test } from 'vitest'
-import { lint, type LintRuleDef } from '../../src/compiler/index.ts'
+import { lint, lintRules, type LintRule, type LintRuleDef } from '../../src/compiler/index.ts'
 
 const file = 'src/pages/x.tscl' // a page: several top-level elements are fine (one-root: test/compiler/one-root.test.ts)
 // One-word names (card) in these sources: multi-word-name is off here but in its own test.
@@ -397,4 +397,10 @@ test('for-outer-row: the innermost loop of three is checked against its own item
   expect(outerRow(source)).toEqual([
     "1:95 $last here is the inner @for's (over b.cs), not the outer row's: this row reads neither c nor $index. For the outer row's, name it in that loop's header, @for (b of a.bs; …; let last = $last), and use last",
   ])
+})
+
+test('LintRule names every built-in rule, and only those', () => {
+  // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
+  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1 } satisfies Record<LintRule, 1>
+  expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
