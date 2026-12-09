@@ -52,7 +52,8 @@
     "./views": "./src/server/views.ts",
     "./node": "./src/node/serve.ts",
     "./seo": "./src/seo.ts",
-    "./motion": "./src/runtime/motion.ts"
+    "./motion": "./src/runtime/motion.ts",
+    "./interop": "./src/runtime/interop.ts"
   },
   "bin": {
     "clarusjs": "./dist/cli/index.js"
@@ -150,6 +151,10 @@
       "./motion": {
         "types": "./dist/runtime/motion.d.ts",
         "default": "./dist/runtime/motion.js"
+      },
+      "./interop": {
+        "types": "./dist/runtime/interop.d.ts",
+        "default": "./dist/runtime/interop.js"
       }
     }
   },

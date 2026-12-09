@@ -2,6 +2,7 @@
 // #36: fragment navigation swaps the page's region, keeps persisted elements, and lets islands attach.
 import { afterEach, expect, test, vi } from 'vitest'
 import { swap } from '../../src/runtime/fragments.ts'
+import { onNavigate } from '../../src/runtime/navigate.ts'
 
 afterEach(() => { document.head.innerHTML = ''; document.body.innerHTML = ''; delete (globalThis as { __clAttach?: unknown }).__clAttach })
 
@@ -118,4 +119,56 @@ test('#903: two persisted elements with one key: the first is kept, not swapped 
   // Arriving on a page with the key twice: the live one fills the first, the second stays the page's own.
   await swap(new URL('http://x/dup'), async () => new Response('<title>Dup</title><main data-cl-swap><input data-cl-persist="search"><input id="fresh" data-cl-persist="search"></main>'))
   expect([...document.querySelectorAll('[data-cl-persist="search"]')].map((e) => e.id)).toEqual(['search', 'fresh'])
+})
+
+// A navigation taken over the way the browser does it: handler() runs it; scroll() is the navigation's own scroll (to
+// the top, a #hash or the restored position), noted with the heading on screen when it runs.
+const navigateEvent = (url: string, seen: string[], info?: unknown) => {
+  const e = {
+    canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push', info,
+    destination: { url, sameDocument: false }, signal: new AbortController().signal,
+    scroll: () => { seen.push(`scroll ${document.querySelector('h1')?.textContent}`) },
+    intercept: (options: { handler(): Promise<void> }) => { handler = options.handler },
+  }
+  let handler!: () => Promise<void>
+  return { e, run: () => handler() }
+}
+
+test('the new page scrolls into place as it is swapped in, before its islands load; scroll: false keeps the position', async () => {
+  for (const keep of [false, true]) {
+    document.body.innerHTML = '<h1>Old</h1>'
+    const seen: string[] = []
+    let loaded!: () => void
+    ;(globalThis as { __clAttach?: unknown }).__clAttach = () => { seen.push('attach'); return new Promise<void>((r) => (loaded = r)) }
+    const { e, run } = navigateEvent('http://x/next', seen, keep ? { scroll: false } : undefined)
+    onNavigate(e as never, () => (url, gate) => swap(url, async () => new Response('<title>N</title><body><h1>New</h1></body>'), gate))
+    const done = run()
+    await vi.waitFor(() => expect(seen).toContain('attach'))
+    expect(seen).toEqual(keep ? ['attach'] : ['scroll New', 'attach']) // the island's chunk is still loading
+    loaded()
+    await done
+    expect(seen).toEqual(keep ? ['attach'] : ['scroll New', 'attach']) // once
+  }
+})
+
+// The new page's islands that attach right away start downloading as soon as its HTML is parsed, alongside the
+// stylesheet wait and the in-between hooks, never awaited: a slow chunk must not hold the old page (#903). Only from
+// the page's own origin (happy-dom's: http://localhost:3000), within what the loader allows.
+const loads: string[] = []
+// The in-between hooks take a while (a beforeSwap animation): the chunks load meanwhile, the old page still on screen.
+const gate = () => new Promise<boolean>((r) => setTimeout(r, 50, true))
+const heading = () => document.querySelector('h1')!.textContent
+vi.mock('http://localhost:3000/assets/a.js', () => { loads.push(`a ${heading()}`); return {} })
+vi.mock('http://localhost:3000/guide/next/assets/c.js', () => { loads.push(`c ${heading()}`); return {} })
+vi.mock('http://localhost:3000/assets/b.js', () => { loads.push(`b (deferred) ${heading()}`); return {} })
+vi.mock('http://localhost:3000/assets/slow.js', () => new Promise(() => {})) // never arrives
+vi.mock('http://localhost:3000/assets/broken.js', () => { throw new Error('offline') })
+const page = '<title>N</title><main data-cl-swap><h1>New</h1><cl-island c="a" src="/assets/a.js"></cl-island><cl-island c="b" src="/assets/b.js" a="visible"></cl-island><cl-island c="c" src="assets/c.js"></cl-island><cl-island c="d" src="https://evil.example/d.js"></cl-island><cl-island c="e" src="data:text/javascript,1"></cl-island><cl-island c="slow" src="/assets/slow.js"></cl-island><cl-island c="broken" src="/assets/broken.js"></cl-island></main>'
+
+test('swap() imports the new page\'s eager islands before the swap, as the loader resolves them; never deferred or foreign ones, never waiting for them', async () => {
+  document.body.innerHTML = '<main data-cl-swap><h1>Old</h1></main>'
+  await swap(new URL('/guide/next/', location.href), async () => new Response(page), gate)
+  expect(heading()).toBe('New') // not held by slow.js, nor stopped by broken.js
+  await new Promise((r) => setTimeout(r, 50))
+  expect(loads.sort()).toEqual(['a Old', 'c Old'])
 })

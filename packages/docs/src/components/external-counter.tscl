@@ -1,0 +1,9 @@
+{{-- The External stores guide's demo: two of these share a Zustand-shaped store through from() and shared(). --}}
+
+<script lang="ts">
+  import { from } from 'clarusjs/interop'
+  import { counter } from '~/stores/external.ts'
+  let n = shared(from(counter, { get: () => counter.getState().n, set: (n) => counter.setState({ n }) }))
+</script>
+
+<button type="button" class="external-counter" (click)="n++">Clicked {{ n }} times</button>
