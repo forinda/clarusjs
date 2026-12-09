@@ -28,9 +28,14 @@
   :where([data-part='sidebar']) a {
     @apply block py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-(--ui-radius) text-inherit no-underline;
   }
-  :where([data-part='sidebar']) a:hover,
+  :where([data-part='sidebar']) a:hover {
+    @apply bg-(color:--ui-muted-bg);
+  }
   :where([data-part='sidebar']) a[aria-current='page'] {
-    @apply bg-(color:--ui-sidebar-accent) text-(color:--ui-sidebar-accent-fg);
+    @apply bg-(color:--ui-sidebar-accent) text-(color:--ui-sidebar-accent-fg) [box-shadow:inset_3px_0_0_var(--ui-accent)] forced-colors:underline;
+  }
+  :where([data-part='sidebar']) a[aria-current='page']:dir(rtl) {
+    @apply [box-shadow:inset_-3px_0_0_var(--ui-accent)];
   }
   :where([data-part='sidebar-trigger']) {
     @apply py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) [font:inherit] cursor-pointer;
