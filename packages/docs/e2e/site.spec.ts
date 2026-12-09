@@ -897,6 +897,48 @@ test('transitions: <html data-cl-navigating> shows the phase while a fragment lo
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
 })
 
+// The loading bar (theme-docs) shows only once a page change has taken 150 ms: a fast one never flashes it, with
+// reduced motion too (no growing bar there, but the same delay).
+test('transitions: the loading bar stays hidden for the first 150 ms of a page change, with or without reduced motion', async ({ page }) => {
+  await page.route('**/guide/lists/index.frag.html', async (route) => { await new Promise((done) => setTimeout(done, 600)); await route.continue() })
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion })
+    await page.goto('/guide/holes')
+    await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
+    // The bar as it is when the page change starts (same task), and 300 ms later.
+    const bar = page.evaluate(() => new Promise<string[]>((done) => {
+      const look = () => { const s = getComputedStyle(document.documentElement, '::before'); return `${s.opacity} ${s.transform}` }
+      new MutationObserver((_, o) => { o.disconnect(); const first = look(); setTimeout(() => done([first, look()]), 300) })
+        .observe(document.documentElement, { attributeFilter: ['data-cl-navigating'] })
+    }))
+    await page.locator('.sidebar a[href="/guide/lists"]').click()
+    const [start, later] = await bar
+    if (reducedMotion == 'reduce') expect([start, later]).toEqual(['0 matrix(1, 0, 0, 1, 0, 0)', '0.6 matrix(1, 0, 0, 1, 0, 0)'])
+    else expect(start).toBe('1 matrix(0, 0, 0, 1, 0, 0)'), expect(later).not.toBe(start) // grows from nothing
+    await expect(page.locator('h1')).toHaveText('Lists')
+  }
+})
+
+// The next page's islands start loading as soon as its fragment arrives, while the page change waits (stylesheets,
+// beforeSwap, the view transition): not once it's in. Held here by the swap demo's 0.8 s beforeSwap.
+test('navigation: the next page\'s island chunks are requested before it swaps in', async ({ page }) => {
+  const lists = await (await page.request.get('/guide/lists/')).text()
+  const chunk = /<cl-island c="nested-rows" src="([^"]+)"/.exec(lists)![1]!
+  await page.goto('/guide/navigation')
+  const demo = page.locator('cl-island[c="swap-demo"]')
+  await expect(demo).toHaveAttribute('data-cl-ready', '')
+  await demo.getByRole('checkbox').check()
+  let fetched = 0
+  page.on('request', (req) => { if (new URL(req.url()).pathname === chunk) fetched++ })
+  const requested = page.waitForRequest((req) => new URL(req.url()).pathname === chunk)
+  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await requested
+  await expect(page.locator('h1')).toHaveText('Navigation') // still held by beforeSwap
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('cl-island[c="nested-rows"]')).toHaveAttribute('data-cl-ready', '')
+  expect(fetched).toBe(1) // the loader's own import found it in the module map
+})
+
 test('transitions: beforeSwap holds the page change, the navigating store shows the phase, the client router too', async ({ page }) => {
   await page.goto('/guide/navigation')
   const demo = page.locator('cl-island[c="swap-demo"]')
@@ -4065,6 +4107,44 @@ test('#905: Back after a fragment navigation lands where the visitor was, not ne
   await page.goBack()
   await expect(page).toHaveURL(/\/guide\/styles$/)
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1900)
+})
+
+// The first navigation to a page whose islands haven't loaded yet: the browser's scroll used to wait for them, so the new
+// page showed at the old page's position (often its footer) before jumping to the top.
+test('a page swapped in is in place from its first frame (top, or its #hash), while its islands still load; Back restores the position', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  let served = false
+  await page.route('**/pronounce-*.js', async (route) => { await held; served = true; await route.continue() })
+  for (const [href, hash] of [['/guide/what-is-clarusjs', false], ['/guide/what-is-clarusjs#the-name', true]] as const) {
+    await page.goto('/guide/getting-started')
+    await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }))
+    await page.waitForFunction(() => Math.abs(scrollY - 1200) < 2)
+    // The position in the first frame drawn with the new page in.
+    await page.evaluate(() => {
+      const w = window as { __first?: number }
+      new MutationObserver(() => {
+        if (w.__first == null && document.querySelector('h1')?.textContent?.includes('What is')) requestAnimationFrame(() => (w.__first ??= Math.round(scrollY)))
+      }).observe(document.documentElement, { childList: true, subtree: true })
+    })
+    await page.evaluate((href) => { const a = Object.assign(document.createElement('a'), { href }); document.body.append(a); a.click() }, href)
+    await page.waitForFunction(() => (window as { __first?: number }).__first != null)
+    expect(served).toBe(false) // its island's chunk is still on its way
+    const first = await page.evaluate(() => (window as { __first?: number }).__first!)
+    if (!hash) expect(first).toBe(0)
+    else {
+      expect(first).toBeGreaterThan(0)
+      // where the heading is once everything has loaded: the same spot, no jump
+      release()
+      await expect(page.locator('cl-island[c="pronounce"]')).toHaveAttribute('data-cl-ready', '')
+      expect(Math.abs(await page.evaluate(() => Math.round(scrollY)) - first)).toBeLessThan(2)
+      await expect(page.locator('#the-name')).toBeInViewport() // its target
+    }
+  }
+  await page.goBack()
+  await expect(page).toHaveURL(/\/guide\/getting-started$/)
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(1190)
 })
 
 test('#905: with scroll-behavior: smooth on <html>, navigations (Back included) scroll at once and the page keeps it otherwise', async ({ page }) => {

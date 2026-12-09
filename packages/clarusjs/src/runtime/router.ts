@@ -3,7 +3,7 @@
 // the island loader attach. Later navigations between client routes are intercepted with the Navigation API;
 // browsers without it simply load pages normally.
 import { parse } from './serialize.ts'
-import { latest, newRoot, takeOver } from './navigate.ts'
+import { latest, newRoot, preload, swapped, takeOver } from './navigate.ts'
 
 export type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
@@ -46,11 +46,12 @@ export async function show(
     }),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
-  const html = await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } })
+  const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
+  preload(doc, url)
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
   // titleTemplate, from the shell (always set: '%s' without one).
-  await swapIn(html, document.getElementById('cl-routes')!.dataset.title)
+  await swapIn(doc, document.getElementById('cl-routes')!.dataset.title)
   return true
 }
 
@@ -64,8 +65,7 @@ let added: Element[] = []
 // A head tag's key (server/head.ts): two tags with the same one are the same tag. False: never replaced.
 const key = (e: Element) => (e as HTMLMetaElement).name || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
 
-export async function swapIn(html: string, template = '%s'): Promise<void> {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
+export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
@@ -84,6 +84,7 @@ export async function swapIn(html: string, template = '%s'): Promise<void> {
   document.head.append(...added)
   for (const e of doc.querySelectorAll('cl-head')) e.remove()
   document.body.replaceWith(doc.body)
+  swapped()
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
     // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
     if (!/^(module|(text|application)\/javascript)?$/i.test(old.type)) continue
@@ -105,7 +106,7 @@ if (routes) {
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
     fetch(routes.dataset.base! + (/^404/.test(err.message) ? 404 : 500))
       .then((res) => (res.ok ? res.text() : Promise.reject()))
-      .then(swapIn, () => { document.body.textContent = 'Could not load page.' })
+      .then((html) => swapIn(new DOMParser().parseFromString(html, 'text/html')), () => { document.body.textContent = 'Could not load page.' })
   })
   // Later navigations to client routes.
   takeOver((url) => {
