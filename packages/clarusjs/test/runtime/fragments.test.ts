@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 // #36: fragment navigation swaps the page's region, keeps persisted elements, and lets islands attach.
 import { afterEach, expect, test, vi } from 'vitest'
-import { fragmentUrl, swap } from '../../src/runtime/fragments.ts'
+import { swap } from '../../src/runtime/fragments.ts'
 
 afterEach(() => { document.head.innerHTML = ''; document.body.innerHTML = ''; delete (globalThis as { __clAttach?: unknown }).__clAttach })
 
-test('fragmentUrl: <path>/index.frag.html, keeping the query', () => {
-  expect(fragmentUrl(new URL('http://x/'))).toBe('/index.frag.html')
-  expect(fragmentUrl(new URL('http://x/guide/lists/'))).toBe('/guide/lists/index.frag.html')
-  expect(fragmentUrl(new URL('http://x/playground?name=a'))).toBe('/playground/index.frag.html?name=a')
+test('a fragment is <path>/index.frag.html, keeping the query', async () => {
+  const get = vi.fn(async () => new Response('<title>F</title><body></body>'))
+  for (const url of ['http://x/', 'http://x/guide/lists/', 'http://x/playground?name=a']) await swap(new URL(url), get)
+  expect(get.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['/index.frag.html', '/guide/lists/index.frag.html', '/playground/index.frag.html?name=a'])
 })
 
 test('swap() replaces the region, updates the title, keeps persisted elements, and attaches islands', async () => {
@@ -106,4 +106,16 @@ test('a fragment from another build is refused (the page then loads normally); t
   expect(document.body.innerHTML).toBe('<h1>Old</h1>')
   await swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v1"><body><h1>B</h1></body>'))
   expect(document.body.innerHTML).toBe('<h1>B</h1>')
+})
+
+test('#903: two persisted elements with one key: the first is kept, not swapped out by the second', async () => {
+  // This page has the key twice (a layout's search box and a page's); the next page has it once.
+  document.body.innerHTML = '<main data-cl-swap><input id="search" data-cl-persist="search" value="kept"><input id="search2" data-cl-persist="search"></main>'
+  const kept = document.getElementById('search')
+  await swap(new URL('http://x/two'), async () => new Response('<title>Two</title><main data-cl-swap><h1>Two</h1><input data-cl-persist="search"></main>'))
+  expect(document.querySelectorAll('[data-cl-persist="search"]')).toHaveLength(1)
+  expect(document.querySelector('[data-cl-persist="search"]')).toBe(kept)
+  // Arriving on a page with the key twice: the live one fills the first, the second stays the page's own.
+  await swap(new URL('http://x/dup'), async () => new Response('<title>Dup</title><main data-cl-swap><input data-cl-persist="search"><input id="fresh" data-cl-persist="search"></main>'))
+  expect([...document.querySelectorAll('[data-cl-persist="search"]')].map((e) => e.id)).toEqual(['search', 'fresh'])
 })

@@ -66,7 +66,8 @@ A value computed from other signals, kept up to date as they change. Read-only.
 
 ### Caveats
 
-- **It computes eagerly,** when a signal it reads changes, not when it's read.
+- **It computes when made, then when read** after a signal it reads changed. One nothing reads isn't computed again.
+- **An error `fn` throws is thrown where it's read,** as when it's made: `derived(() => JSON.parse(text))` with an empty `text` throws from the template or handler reading it, not from its declaration. It computes again once what it read changes.
 - **Keep `fn` free of side effects.** For side effects, use `effect()`.
 
 ### Usage
@@ -118,6 +119,7 @@ A function that stops it. In an island it stops by itself when the island leaves
 
 - **Only signals read in its last run count.** A signal read only in a branch that didn't run isn't followed.
 - **It runs on the server too,** once, when the script runs. Put browser-only work under `if (browser)`.
+- **What a later run creates belongs to no scope.** An effect, `scope()` or `onDispose` made inside its first run stops with the island, as the effect does; one made inside a run after that doesn't, whatever was running when the signal changed. Create effects in the script, or stop them in the cleanup.
 
 ### Usage
 
@@ -176,6 +178,10 @@ scope(fn: () => void): () => void
 ```
 
 Runs `fn`. Everything it creates (effects, `onDispose` cleanups, nested scopes) is undone by the function it returns. An island's script already runs in one, as do each `@if` branch and `@for` row.
+
+### Caveats
+
+- **A cleanup that throws doesn't stop the others.** Disposing runs every cleanup, then rethrows the first error; later ones are logged (`console.error`). If `fn` itself throws, what it created is undone and its error is the one thrown.
 
 ### Usage
 

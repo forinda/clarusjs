@@ -265,7 +265,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const finding = progress('finding islands', components.length, say)
       let islands = 0
       for (const file of components) {
-        if (isStateful(file, files.read(file, appRoot), files.layouts(file, appRoot), files.names(appRoot))) { add(entryName(appRoot, file), file); islands++ }
+        if (isStateful(file, files.read(file, appRoot), files.layouts(file, appRoot), files.names(appRoot), scopeFor(appRoot, file))) { add(entryName(appRoot, file), file); islands++ }
         finding.tick(relative(appRoot, file).split(sep).join('/'))
       }
       finding.done(`${islands} of ${components.length} components`)
@@ -414,7 +414,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const clientUrl = urls
           ? urls.get(entryName(root, file)) ?? urls.get(relative(root, file).split(sep).join('/')) ?? urls.get(real(file))
           : command === 'build' ? `${CHUNK_TOKEN}[${entryName(root, file)}]__` : clientUrlFor(root, file)
-        if (urls && !clientUrl && isStateful(file, code, files.layouts(file, root), files.names(root))) {
+        if (urls && !clientUrl && isStateful(file, code, files.layouts(file, root), files.names(root), scopeFor(root, file))) {
           this.error(`${file}: stateful component is not under src/, so it has no client chunk`)
         }
         // Imports that aren't relative or root paths must resolve (an alias, a package): otherwise a located error at
