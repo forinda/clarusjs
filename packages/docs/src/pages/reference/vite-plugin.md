@@ -34,6 +34,26 @@ When each route renders. Keys are paths (`/about`) or folders (`/account/*`, whi
 clarusjs({ routes: { '/account/*': 'server' } })
 ```
 
+## layouts
+
+**Type:** `{ layout: string; include?: string[]; exclude?: string[] }[]` · **Default:** `[]`
+
+Layouts chosen by route. `layout` is the file, from the app root (`'/src/layouts/site.tscl'`). `include` and `exclude` are route patterns written as in [`routes`](#routes); `include` defaults to every route, and `exclude` wins over it. Config layouts go outermost, in the order written, around the [folder layouts](/guide/layouts#folder-layouts) (`+layout.tscl`). A page with `@layout none` gets neither. See [Layouts in the config](/guide/layouts#layouts-in-the-config).
+
+```ts
+clarusjs({ layouts: [{ layout: '/src/layouts/site.tscl', exclude: ['/embed/*'] }] })
+```
+
+## components
+
+**Type:** `{ dirs?: string[]; auto?: boolean; libraries?: (string | { from: string; prefix?: string })[] }` · **Default:** `{ dirs: ['src/components', 'src/layouts'], auto: true }`
+
+[Automatic imports](/guide/components#automatic-imports): a kebab-case `.tscl` file under `dirs` is used by its name, without `@import` (`src/components/forms/text-field.tscl` is `<forms-text-field>`, and `<text-field>` when no other component has that name). `auto: false` turns it off, libraries included. `libraries` lists installed [component libraries](/guide/components#components-from-libraries), by package name, or with the tag prefix you want instead of the library's own; your own components win over theirs.
+
+```ts
+clarusjs({ components: { dirs: ['src/components', 'src/ui'], libraries: ['@clarusjs/ui-primitives'] } })
+```
+
 ## adapter
 
 **Type:** `'netlify' | 'vercel' | 'cloudflare'` · **Default:** none
@@ -57,6 +77,36 @@ Fragment navigation. Every static and server page also answers at `<path>/index.
 Link checking after `vite build` has written every page. `pages`: links to a page or file that doesn't exist. `anchors`: links to a `#id` the target page doesn't have (pages rendered in the browser are skipped). `outside`: same-site links outside the base. Each problem names the source file and line, with the closest match suggested. `strict: true` makes warnings fail the build too.
 
 `ignore` {since=0.21.0} lists path prefixes that another build serves on the same site, left unchecked: archived docs versions added after this build (`ignore: ['/v1/']`), written without the base. This site uses it for its own archived versions.
+
+## lint
+
+**Type:** `Record<string, 'warn' | 'error' | 'off'>` · **Default:** `'warn'`, except `'error'` for `factory-shadow` and `server-env-in-browser`
+
+Each template lint rule's level in `clarusjs check`, by rule name. Your own rules from `lintRules` are set here too. See [Lint](/guide/lint#warnings-and-errors).
+
+```ts
+clarusjs({ lint: { 'img-alt': 'error', 'unused-input': 'off' } })
+```
+
+## lintRules
+
+**Type:** `{ name: string; check(context): void }[]` (`LintRuleDef[]` from `clarusjs/compiler`)
+
+The project's own lint rules, run by `clarusjs check` beside the built-in ones. See [Writing a rule](/guide/lint#writing-a-rule).
+
+```ts
+clarusjs({ lintRules: [noInlineStyle] })
+```
+
+## redirects
+
+**Type:** `Record<string, string>`
+
+Paths that moved: `{ '/old': '/new' }`. Each old path starts with `/` and can't be a page; the target is a site path (the base is added) or a full URL. `vite build` writes a page at each old path that sends visitors on, and a `_redirects` line for each (after any in `public/_redirects`), which Netlify and Cloudflare Pages answer with a real `301`. The dev server answers `301` too. See [Redirects](/guide/routing#redirects).
+
+```ts
+clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
+```
 
 ## head
 
@@ -93,7 +143,7 @@ Images are made absolute: `/og.png` is a public file under the base, `img/a.png`
 
 ## sitemap
 
-**Type:** `boolean | { exclude?: string[] }` · **Default:** `true` (with `site`)
+**Type:** `boolean | { exclude?: string[]; images?: boolean; include?: string[] | (() => string[] | Promise<string[]>) }` · **Default:** `true` (with `site`)
 
 With `site` set, `vite build` writes `sitemap.xml`: every prerendered static page, under the site URL and base. Client routes (rendered in the browser), server routes, data files and fragments aren't listed, nor is a page with `<meta name="robots" content="noindex">`, which is how a page opts out. Each page's `lastmod` is the last commit of its source file (`.tscl` or Markdown), read with one `git log` for the whole site. A file git doesn't know uses `SOURCE_DATE_EPOCH` when it is set, and otherwise has no date: builds stay reproducible. CI usually clones shallowly, so every page gets the latest commit's date; fetch the full history (`fetch-depth: 0` on GitHub Actions) for exact dates. `sitemap: false` turns it off.
 
