@@ -74,6 +74,50 @@ test('a click on an SVG icon inside a button before attach is replayed on the bu
   expect(document.querySelector('button span')!.textContent).toBe('1')
 })
 
+// PR #1027 review: one rule for every held click or submit: delivered once, after attach, with its real target.
+async function iconIsland(src: string, name: string) {
+  const { render } = await importCode(compile(`@import icon from './icon.tscl'\n<div class="outer"><icon attach="interaction" /></div>`, { file: 'page.tscl', target: 'server' }).code, `${name}-page`, {
+    './icon.tscl': compile(src, { file: 'icon.tscl', target: 'server', clientUrl: '/icon.js' }).code,
+  })
+  document.body.innerHTML = render()
+  const mod = await importCode(compile(src, { file: 'icon.tscl', target: 'client' }).code, name)
+  await attachAll(document, async () => mod)
+}
+
+test('a held icon click is replayed on the icon: a (click.self) on its button does not run, its (click) runs once', async () => {
+  await iconIsland(`<script>let n = state(0); let s = state(0); let t = state('')</script>
+<button (click.self)="s++" (click)="n++; t = $event.target.tagName"><svg viewBox="0 0 1 1"><path d="M0 0h1"/></svg><i>{{ n }}</i><b>{{ s }}</b><u>{{ t }}</u></button>`, 'lazy-self')
+  document.querySelector('path')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await flush(); await flush()
+  expect(document.querySelector('button i')!.textContent).toBe('1')
+  expect(document.querySelector('button b')!.textContent).toBe('0')
+  expect(document.querySelector('button u')!.textContent!.toLowerCase()).toBe('path')
+})
+
+test('a listener outside the island sees a held click once (the replay), for an HTML or an SVG target', async () => {
+  for (const sel of ['i', 'path']) {
+    await iconIsland(`<script>let n = state(0)</script>
+<button (click)="n++"><svg viewBox="0 0 1 1"><path d="M0 0h1"/></svg><i>{{ n }}</i></button>`, `lazy-outer-${sel}`)
+    const seen: EventTarget[] = []
+    document.querySelector('.outer')!.addEventListener('click', (e) => seen.push(e.target!))
+    document.querySelector(sel)!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await flush(); await flush()
+    expect(seen).toEqual([document.querySelector(sel)])
+    expect(document.querySelector('button i')!.textContent).toBe('1')
+  }
+})
+
+test('a listener outside the island sees a held submit once (the replay)', async () => {
+  const mods = await page(`@import form from './form.tscl'\n<div class="outer"><form attach="interaction" /></div>`)
+  await attachAll(document, async () => mods.form)
+  const seen = vi.fn()
+  document.querySelector('.outer')!.addEventListener('submit', seen)
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  await flush(); await flush()
+  expect(seen).toHaveBeenCalledTimes(1)
+  expect(document.querySelector('.sent')!.textContent).toBe('1')
+})
+
 test('a click while the chunk is still loading is replayed after attach (load mode)', async () => {
   const mods = await page(`@import counter from './counter.tscl'\n<counter />`)
   let release!: () => void

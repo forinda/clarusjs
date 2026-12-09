@@ -31,13 +31,15 @@ const rootAttrs = (island: Element) => new Map([...(island.firstElementChild?.at
 let lastLoad: Load = (src) => (src = new URL(src, location.href).href, import(/* @vite-ignore */ src))
 
 // Events recorded until an island attaches, then replayed. Clicks and submits are held back (no navigation, no
-// form post) so the island can handle them once it is ready.
+// form post) so the island can handle them once it is ready. The rule for a held one: it happens once, after attach,
+// on its real target. Listeners outside the island don't see the original (stopped at the island, which records in
+// the capture phase: only capture listeners above it see both); they see the replay.
 const REPLAY = ['click', 'submit', 'input', 'change', 'keydown'] as const
 const HOLD = new Set(['click', 'submit'])
 // What counts as using an island, for attach="interaction".
 const INTERACTION = ['pointerdown', 'keydown', 'focusin', 'input', 'click', 'submit']
 
-type Recorded = { type: string; target: Element; key?: string }
+type Recorded = { target: Element; e: Event }
 
 /** Record events aimed at this island (not at an island nested in it) until stop() is called. */
 function record(el: Element): { events: Recorded[]; stop(): void } {
@@ -45,8 +47,8 @@ function record(el: Element): { events: Recorded[]; stop(): void } {
   const listener = (e: Event) => {
     const target = e.target as Element | null
     if (!target || owner(target) !== el) return
-    if (HOLD.has(e.type)) e.preventDefault()
-    events.push({ type: e.type, target, key: (e as KeyboardEvent).key })
+    if (HOLD.has(e.type)) e.preventDefault(), e.stopPropagation()
+    events.push({ target, e })
   }
   for (const type of REPLAY) el.addEventListener(type, listener, true)
   return { events, stop: () => { for (const type of REPLAY) el.removeEventListener(type, listener, true) } }
@@ -55,20 +57,17 @@ function record(el: Element): { events: Recorded[]; stop(): void } {
 /** Stop recording, then do again what the visitor did before the island attached (or failed to load). */
 function replay(recorded: ReturnType<typeof record>): void {
   recorded.stop()
-  for (const { type, target, key } of recorded.events) {
+  for (const { target, e } of recorded.events) {
     if (!target.isConnected) continue
-    if (type === 'click') {
-      // An icon's <svg> or <path> has no click() (#1024): the nearest element out from it that does (its button or
-      // link), so a link still navigates and a submit button submits.
-      let at = target as HTMLElement
-      while (!at.click) at = at.parentElement!
-      at.click()
-    } else if (type === 'submit') {
+    if (e.type === 'submit') {
       const form = target as HTMLFormElement
       if (typeof form.requestSubmit === 'function') form.requestSubmit()
       else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    } else if (type === 'keydown') target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
-    else target.dispatchEvent(new Event(type, { bubbles: true }))
+    }
+    // A copy of the event (its key, its pointer position and modifier keys) on its own target: an icon's <path> too
+    // (#1024), so a (click.self) on its button doesn't run. A click's activation still follows: the link navigates,
+    // the submit button submits.
+    else target.dispatchEvent(new (e.constructor as typeof Event)(e.type, e))
   }
 }
 
@@ -141,7 +140,7 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
   // server's) send one now, before a replayed submit reads state; a field typed in gets its recorded input, once.
   if (el.hasAttribute('data-cl-ready')) for (const f of el.querySelectorAll<HTMLInputElement>('input,textarea'))
     // the value check first: owner() walks siblings, too slow to run for every row's field
-    if (f.value !== f.defaultValue && owner(f) === el && !recorded.events.some((e) => e.target === f && e.type === 'input')) f.dispatchEvent(new Event('input', { bubbles: true }))
+    if (f.value !== f.defaultValue && owner(f) === el && !recorded.events.some((r) => r.target === f && r.e.type === 'input')) f.dispatchEvent(new Event('input', { bubbles: true }))
   replay(recorded) // attached, or failed to: either way, what was held back happens now (#923)
 }
 
