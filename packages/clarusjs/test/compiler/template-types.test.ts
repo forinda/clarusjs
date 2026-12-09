@@ -64,3 +64,35 @@ test('a handler with types in it is still checked for state changed in place, at
   const { warnings } = compile(src, { file: 'w.tscl', target: 'client' })
   expect(warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^w\.tscl:4:18 /)])
 })
+
+// Blanked types must not join two statements (as ts-blank-space does): `m as number\n(f)(n)` is two statements in
+// TypeScript, and `m          \n(f)(n)` one call in JavaScript.
+// TypeScript itself says how many statements each is (m!\n(f) is one call; `as T\n+1` one sum).
+const joins = ['n = m as number\n(globalThis.f)(n)', 'n = m as any\n[0].length', 'n = m satisfies unknown\n`t`', 'n = m!\n(globalThis.f)(n)', 'n = m as number\n+1', 'n = m as number\n-1', 'n = m as number\n/x/g.test(n)', 'class A { x = 1 as number\n[k] = 2 }']
+
+test('stripped types keep statement boundaries as TypeScript reads them: in <script lang="ts"> and in a handler', async () => {
+  const { stripTypes, stripExpr } = await import('../../src/compiler/strip-types.ts')
+  const { parse } = await import('acorn')
+  const ts = (await import('typescript6')).default
+  const count = (code: string) => (parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) as unknown as { body: { body?: { body: unknown[] } }[] }).body.map((s) => s.body?.body.length ?? 1).join()
+  const tsCount = (code: string) => ts.createSourceFile('a.ts', code, ts.ScriptTarget.Latest).statements.map((s) => (ts.isClassDeclaration(s) ? s.members.length : 1)).join()
+  expect(joins.map(tsCount)).toEqual(['1,1', '1,1', '1,1', '1', '1', '1', '1', '2'])
+  for (const code of joins) {
+    for (const out of [stripTypes(code).code, stripExpr(code, true).code]) {
+      expect(out.length, code).toBe(code.length)
+      expect(count(out), JSON.stringify(out)).toBe(tsCount(code))
+    }
+  }
+  // A statement that goes on past the type is left as it is: (a as T)\n(b) is one call in TypeScript too.
+  expect(count(stripTypes('n = (m as any)\n(1)').code)).toBe('1')
+})
+
+test('the emitted handler runs as TypeScript reads it', async () => {
+  const src = '<script lang="ts">\n  let n = state(0)\n  let m = state<unknown>(5)\n</script>\n<button (click)="n = m as number\n(globalThis as any).seen = n">{{ n }}</button>\n'
+  const server = compile(src, { file: 'j.tscl', target: 'server', clientUrl: '/j.js' }).code
+  const client = compile(src, { file: 'j.tscl', target: 'client' }).code
+  document.body.innerHTML = (await importCode(server, 'join-s')).render({})
+  await attachAll(document.body, async () => importCode(client, 'join-c'))
+  document.querySelector('button')!.click()
+  expect((globalThis as { seen?: unknown }).seen).toBe(5)
+})
