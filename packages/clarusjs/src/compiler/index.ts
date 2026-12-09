@@ -46,7 +46,12 @@ export type CompileOptions = {
   renderImports?: boolean
   scope?: string
   collapseWhitespace?: boolean
+  /**
+   * The id of the component's data loader (#97): its loaded data fills the props. Used by the Vite plugin; may change
+   * without notice. @internal
+   */
   loader?: string
+  /** In dev, the module that swaps a changed island in place (#53). Used by the Vite plugin; may change without notice. @internal */
   hot?: string
   /**
    * Vite's base path (`/docs/`): root-relative URL attributes (href, src, srcset, action…) get it, static ones written
