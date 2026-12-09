@@ -52,9 +52,9 @@ These names are taken: an item can't be called `$index`, `$count`, `$first`, `$l
 In an interactive component, the browser finds a list's rows by comment markers around them, so two places are refused at compile time:
 
 - **Rows straight inside `<table>`.** The HTML parser moves `<tr>` rows into a `<tbody>` of its own, away from the markers. Write the `<tbody>`: `<table><tbody>@for (row of rows; track row.id) { <tr>…</tr> }</tbody></table>`. The same goes for an `@if` or `@await` that renders rows.
-- **Inside `<textarea>`, `<title>` or `<style>`.** Their content is raw text, where a marker is only text. Bind a textarea's value instead (`[value]`), and build a title's text in a component without a `<script>`.
+- **Inside `<textarea>`, `<title>` or `<style>`.** Their content is raw text, where a marker is only text. Bind a textarea's value instead (`[value]`), and build a title's text in a component with neither a `<script>` nor an `@model`.
 
-A component without a `<script>` renders on the server only and has no markers, so both work there.
+A component with neither a `<script>` nor an `@model` renders on the server only and has no markers, so both work there (an `@model` makes a component interactive, script or not).
 
 Other nestings the HTML parser rewrites, in any component (a `<div>` row straight in `<tbody>`, which the browser moves before the table; a `<div>` inside `<p>`), are lint warnings: [`html-nesting`](/guide/lint#rules).
 
