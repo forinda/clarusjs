@@ -319,6 +319,44 @@ export function importedAs(text: string, from: string): { name: string; start: n
     .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
 }
 
+const RUNTIME_USE = { state: 'state', derived: 'derived values', shared: 'shared state' } as const
+
+/** The script's own top-level bindings of state, derived or shared, other than the runtime's (imported unaliased). */
+export function runtimeBindings(code: string, imports: readonly { text: string; start: number }[]): ReturnType<typeof scriptDeclarations> {
+  const own = new Set(imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime').map((x) => imp.start + x.start)))
+  return scriptDeclarations(code).filter((d) => Object.hasOwn(RUNTIME_USE, d.name) && !(d.kind === 'import' && own.has(d.start)))
+}
+
+/**
+ * #1131: the script's own top-level `state`, `derived` or `shared` (an import from elsewhere or under an alias, a
+ * function, a class, a variable), where the compiler needs the runtime's: the script calls the name (its calls are
+ * compiled as signals, whoever's function it is) or, for `state`, the island has inputs (the client module imports
+ * it). Two bindings of one name: a SyntaxError in the browser. `code` is the whole script, `imports` its import
+ * statements (splitImports); the runtime's own name, imported unaliased from clarusjs/runtime, is allowed (#1129).
+ */
+export function runtimeShadow(code: string, imports: readonly { text: string; start: number }[], inputs: boolean): { start: number; message: string } | undefined {
+  const bound = runtimeBindings(code, imports)
+  if (!bound.length) return undefined
+  const called = new Set<string>()
+  print(parseScript(code), code, (node) => {
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier') called.add(node.callee.name)
+    return undefined
+  })
+  const d = bound.find((x) => called.has(x.name) || (x.name === 'state' && inputs))
+  if (!d) return undefined
+  const name = d.name as keyof typeof RUNTIME_USE
+  const other = `other${name[0]!.toUpperCase()}${name.slice(1)}`
+  // An import's own specifier, renamed: `{ state as otherState }`, `{ batch as otherState }`, `* as otherState`.
+  const imp = d.kind === 'import' ? imports.find((x) => d.start >= x.start && d.start < x.start + x.text.length) : undefined
+  const spec = imp && ((parseScript(imp.text).body as N[])[0]?.specifiers as N[]).find((x) => x.local.start === d.start - imp.start)
+  const renamed = !spec ? '' : spec.type === 'ImportSpecifier' ? `{ ${spec.imported.name ?? spec.imported.value} as ${other} }` : spec.type === 'ImportNamespaceSpecifier' ? `* as ${other}` : other
+  return {
+    start: d.start,
+    message: `\`${name}\` is the runtime's name in a component script, which the compiler uses for ${RUNTIME_USE[name]}: ` +
+      (spec ? `import it under another name, as ${renamed}` : `rename this ${d.kind} (${other})`),
+  }
+}
+
 export function scriptNames(code: string): Set<string> {
   const names = new Set<string>()
   for (const stmt of parseScript(code).body as N[]) {
@@ -760,21 +798,35 @@ export function rewriteServer(code: string, browser = false): string {
   }
   const again = new Set(reads.size ? (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter(isDerived) : [])
   const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
-  const hook: Hook = (node, parent, key) => {
-    if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
-    if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
-    const provided = provideCall(node, (n) => print(n, code, hook))
-    if (provided) return provided
-    const arg = node.arguments[0] as N | undefined
-    const inner = arg ? print(arg, code, hook) : 'undefined'
-    if (node.callee.name === 'state') return `(${inner})`
-    if (node.callee.name === 'derived') return `(${inner})()`
-    // A store's current value lives across requests on the server; render from its initial value instead, and from
-    // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
-    // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
-    if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
-    return undefined
+  // A state, derived or shared a function or block declares for itself (a parameter, a local) is its own: its calls
+  // there stay as written, as in the browser.
+  const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
+    const hook: Hook = (node, parent, key) => {
+      if (!entered.has(node)) {
+        const shadows = [...scopeNames(node)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        if (shadows.length) {
+          entered.add(node)
+          return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
+        }
+      }
+      if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
+      if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
+      const provided = provideCall(node, (n) => print(n, code, hook))
+      if (provided) return provided
+      if (hidden.has(node.callee.name)) return undefined
+      const arg = node.arguments[0] as N | undefined
+      const inner = arg ? print(arg, code, hook) : 'undefined'
+      if (node.callee.name === 'state') return `(${inner})`
+      if (node.callee.name === 'derived') return `(${inner})()`
+      // A store's current value lives across requests on the server; render from its initial value instead, and from
+      // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
+      // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
+      if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
+      return undefined
+    }
+    return hook
   }
+  const hook = scoped(new Set(), new WeakSet())
   const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook)}`)
   return code.slice(0, ast.start) + addLines(print(ast, code, hook), code, ast, lines) + code.slice(ast.end)
 }

@@ -713,6 +713,22 @@ test('#1129: a script importing state, derived, shared and effect from clarusjs/
   expect(errors).toEqual([])
 })
 
+// #1131: a script's own state, derived or shared is the compiler's error at the binding; check's virtual code doesn't
+// declare the runtime's beside it, so TypeScript adds no second error about two declarations.
+test('#1131: a script binding state, derived or shared itself gets no TypeScript error about two declarations', () => {
+  const errors = check({
+    'src/stores.ts': `export const state = (x: number) => x\nexport const derived = (x: number) => x\nexport const shared = (x: number) => x\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { state, derived } from './stores.ts'
+  import { shared as shared } from './stores.ts'
+  const n: number = state(1) + derived(2) + shared(3)
+</script>
+<p>{{ n }}</p>
+`,
+  })
+  expect(errors).toEqual([])
+})
+
 // #842: @for renders @empty for a missing list, as for an empty one: check takes an optional or nullable list.
 test('#842: @for takes a list that may be null or undefined; a non-iterable is still an error', () => {
   const errors = check({
