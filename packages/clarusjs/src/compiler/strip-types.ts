@@ -74,6 +74,7 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
       if (before !== -1 && out[before] === ',') blank(before, before + 1)
     }
   }
+  const ends = new Set<number>() // where statements end
   const visit = (node: N, parent?: N): void => {
     if (NEEDS_CODE[node.type] && !node.declare) throw new StripError(`TypeScript that needs generated code isn't supported in a <script lang="ts">: ${NEEDS_CODE[node.type]}`, node.start)
     if (node.abstract || node.accessibility || node.override || (node.readonly && parent?.type === 'ClassBody') || node.decorators?.length) {
@@ -96,8 +97,12 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
     // export { type A, a }: the type specifiers go, with their commas
     if (node.type === 'ExportNamedDeclaration' && node.specifiers?.length) blankSpecifiers((node.specifiers as N[]).filter((s) => s.exportKind === 'type'), node.specifiers)
     // A node's range leaves out its parentheses: (a ?? []) as T is blanked from `as`, <T>(a) up to its `>`.
-    if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') blank(past(node.expression.end, ')'), node.end)
-    else if (node.type === 'TSNonNullExpression') blank(node.end - 1, node.end)
+    if (/(Statement|Declaration)$/.test(node.type) || node.type === 'PropertyDefinition') ends.add(node.end)
+    // A type that ends a statement leaves spaces the next line could continue (`m as T\n(f)(n)` would call m): a `;`
+    // in its first place, as TypeScript reads it (ts-blank-space does the same).
+    const cut = (from: number) => { if (ends.has(node.end) && /[([`+\-/<]/.test(code[past(node.end, '')] ?? '')) out[from] = ';' }
+    if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') { const from = past(node.expression.end, ')'); blank(from, node.end); cut(from) }
+    else if (node.type === 'TSNonNullExpression') { blank(node.end - 1, node.end); cut(node.end - 1) }
     else if (node.type === 'TSTypeAssertion') { const gt = past(node.typeAnnotation.end, ''); blank(node.start, code[gt] === '>' ? gt + 1 : node.typeAnnotation.end) }
     // `a?: T` and `let x!: T`: the ? and ! go too (the annotation goes below).
     if ((node.type === 'Identifier' && node.optional) || (node.type === 'VariableDeclarator' && node.definite)) {
