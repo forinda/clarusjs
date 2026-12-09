@@ -662,6 +662,9 @@
   .sample {
     position: relative;
   }
+  .copy-root {
+    display: contents;
+  }
   .sample pre {
     padding-right: 72px;
   }

@@ -775,6 +775,19 @@ test("#916: the inline contents' links are 24px targets, the first one too (it s
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(24)
 })
 
+test('#916: copy buttons are named by their block, and "Copied" is announced politely', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/guide/getting-started')
+  const block = page.locator('.code-block').filter({ has: page.locator('.code-title', { hasText: 'vite.config.ts' }) })
+  const button = block.getByRole('button', { name: 'Copy code: vite.config.ts' })
+  await expect(button).toBeVisible()
+  // An untitled block is named by its language.
+  await expect(page.locator('.code-block.language-sh').first().locator('button.copy')).toHaveAccessibleName('Copy code: sh')
+  await button.click()
+  await expect(block.getByRole('status')).toHaveText('Copied')
+  await expect(button).toHaveAccessibleName('Copy code: vite.config.ts') // the name stays; the region speaks
+})
+
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
