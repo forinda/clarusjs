@@ -130,6 +130,26 @@ test('review #233 (2): a schema that throws blocks submit (fields otherwise vali
   error.mockRestore()
 })
 
+
+test('a schema whose validate throws synchronously fails like a rejection: on connect, on focusout, on next() and on submit()', async () => {
+  const broken = { '~standard': { version: 1 as const, vendor: 't', validate: () => { throw new Error('boom') } } } as any
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const uncaught = vi.fn()
+  window.addEventListener('error', uncaught)
+  const submit = vi.fn()
+  const { f, input } = mount({ schema: broken, submit }, { name: 'Ada', plan: 'free', email: 'a@b.c' }) // connect checks
+  for (const [path, value] of [['name', 'Ada'], ['email', 'a@b.c']]) input(path!).value = value!
+  input('name').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+  expect(await f.next()).toBe(true) // as with a rejection: the form-level error isn't a step's field
+  expect(await f.submit()).toBe(false)
+  expect(submit).not.toHaveBeenCalled()
+  expect(f.errors).toEqual([expect.objectContaining({ path: '', message: "The form couldn't be checked. Try again." })])
+  expect(f.pending).toBe(false)
+  expect(uncaught).not.toHaveBeenCalled()
+  expect(error).toHaveBeenCalledWith('[clarusjs] the form schema failed', expect.any(Error))
+  window.removeEventListener('error', uncaught)
+  error.mockRestore()
+})
 test('review #233 (2): values changed while a check runs are checked again before submit', async () => {
   vi.useFakeTimers()
   let calls = 0

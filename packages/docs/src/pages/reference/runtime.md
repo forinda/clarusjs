@@ -66,7 +66,8 @@ A value computed from other signals, kept up to date as they change. Read-only.
 
 ### Caveats
 
-- **It computes eagerly,** when a signal it reads changes, not when it's read.
+- **It computes when made, then when read** after a signal it reads changed. One nothing reads isn't computed again.
+- **An error `fn` throws is thrown where it's read,** as when it's made: `derived(() => JSON.parse(text))` with an empty `text` throws from the template or handler reading it, not from its declaration. It computes again once what it read changes.
 - **Keep `fn` free of side effects.** For side effects, use `effect()`.
 
 ### Usage
@@ -118,6 +119,7 @@ A function that stops it. In an island it stops by itself when the island leaves
 
 - **Only signals read in its last run count.** A signal read only in a branch that didn't run isn't followed.
 - **It runs on the server too,** once, when the script runs. Put browser-only work under `if (browser)`.
+- **What a later run creates belongs to no scope.** An effect, `scope()` or `onDispose` made inside its first run stops with the island, as the effect does; one made inside a run after that doesn't, whatever was running when the signal changed. Create effects in the script, or stop them in the cleanup.
 
 ### Usage
 
@@ -176,6 +178,10 @@ scope(fn: () => void): () => void
 ```
 
 Runs `fn`. Everything it creates (effects, `onDispose` cleanups, nested scopes) is undone by the function it returns. An island's script already runs in one, as do each `@if` branch and `@for` row.
+
+### Caveats
+
+- **A cleanup that throws doesn't stop the others.** Disposing runs every cleanup, then rethrows the first error; later ones are logged (`console.error`). If `fn` itself throws, what it created is undone and its error is the one thrown.
 
 ### Usage
 
@@ -398,3 +404,33 @@ What a value becomes as the attribute `name`: `null` removes it, `true` makes it
 import { attrValue, UNSAFE_URL } from 'clarusjs/runtime'
 attrValue('href', 'javascript:alert(1)') === UNSAFE_URL // true
 ```
+
+## classValue() {since=0.13.0}
+
+```ts
+classValue(value: unknown): string
+```
+
+A `class` value from a string (as written), an object (its keys whose values are truthy) or an array (flattened, falsy entries left out), as [clsx](https://github.com/lukeed/clsx) does. Each class appears once, with single spaces between. It's what templates use for `[class]` and `[class.name]` ([Attributes](/guide/attributes#class)), for code that builds a class itself.
+
+```ts
+import { classValue } from 'clarusjs/runtime'
+classValue(['card', wide && 'card-wide', { active: true, muted: false }]) // 'card card-wide active' when wide
+```
+
+## styleValue() {since=0.13.0}
+
+```ts
+styleValue(value: unknown): string
+```
+
+A `style` value from a string (as written), an object or an array of those. An object's camelCase keys become kebab-case (`fontSize` → `font-size`), custom properties (`--accent`) stay as written, `null`, `undefined`, `false` and `''` leave a property out, and no units are added. Each declaration ends with `;`. It's what templates use for `[style]` and `[style.prop]` ([Attributes](/guide/attributes#style)).
+
+```ts
+import { styleValue } from 'clarusjs/runtime'
+styleValue({ fontSize: '2em', '--accent': 'teal', color: null }) // 'font-size: 2em; --accent: teal;'
+```
+
+### Caveats
+
+- **On the server, a value that could reach past its place is left out**: an object's value with a `;`, and a string or value with `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the URL check refuses (see [`attrValue()`](#attrvalue)). In the browser, values are written as they are.

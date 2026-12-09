@@ -7,19 +7,21 @@ const read = (path: string) => readFileSync(resolve(import.meta.dirname, '..', p
 
 test('the guide shows the tested files with <<<', () => {
   const page = read('src/pages/guide/testing.md')
-  for (const f of ['test/guide/vitest.config.example.ts', 'e2e/playwright.config.example.ts', 'test/guide/greeting.tscl', 'test/guide/greeting.test.ts', 'test/guide/counter.tscl', 'test/guide/mount.ts', 'test/guide/counter.test.ts', 'e2e/guide-testing.spec.ts']) {
+  const c = 'test/guide/src/components'
+  for (const f of ['test/guide/vite.config.ts', 'e2e/playwright.config.example.ts', `${c}/greeting.tscl`, `${c}/greeting.test.ts`, `${c}/counter.tscl`, `${c}/mount.ts`, `${c}/counter.test.ts`, 'test/guide/src/routes.test.ts', 'e2e/guide-testing.spec.ts']) {
     expect(page, f).toMatch(new RegExp(`^<<< \\.\\./\\.\\./\\.\\./${f.replace(/\./g, '\\.')}`, 'm'))
   }
 })
 
 test('it has the sections', () => {
   const page = read('src/pages/guide/testing.md')
-  for (const h of ['## Set up', '## Test what a component renders', '## Test islands in Vitest', '## Test islands in a browser', '## In CI', '## Not covered yet']) expect(page).toContain(h)
+  for (const h of ['## Set up', '## Test what a component renders', '## Test islands in Vitest', '## Test pages and endpoints', '## Test islands in a browser', '## In CI', '## Not covered yet']) expect(page).toContain(h)
 })
 
-test('the example config is the minimal one', () => {
-  const config = read('test/guide/vitest.config.example.ts')
-  expect(config).toContain('clarusjs()')
+test('#892: the example config is the site\'s own vite.config.ts, with Vitest\'s settings in it', () => {
+  const config = read('test/guide/vite.config.ts')
+  expect(config).toMatch(/clarusjs\(\{ routes:/)
+  expect(config).toContain("test: { include: ['src/**/*.test.ts'] }")
   expect(config).not.toContain('projects')
 })
 
@@ -37,5 +39,11 @@ test('#893: islands are tested in Vitest too; what needs a browser is said', () 
   expect(page).toContain('@vitest-environment happy-dom')
   expect(page).toContain('?render')
   expect(page).toMatch(/Nested islands/)
-  expect(read('test/guide/counter.test.ts')).toMatch(/^\/\/ @vitest-environment happy-dom/)
+  expect(read('test/guide/src/components/counter.test.ts')).toMatch(/^\/\/ @vitest-environment happy-dom/)
+})
+
+test('#892: routes are tested through the built handler; the page says what that covers', () => {
+  const page = read('src/pages/guide/testing.md')
+  expect(read('test/guide/src/routes.test.ts')).toContain("new URL('../dist/server/index.mjs'")
+  for (const t of ['dist/server/index.mjs', 'no `Origin` is refused', "`vi.mock()` doesn't reach", '`redirects` option']) expect(page).toContain(t)
 })

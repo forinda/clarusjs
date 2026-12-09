@@ -7,7 +7,7 @@ import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
-import { acceptsEncoding, bodyTooLarge, sendResponse, toRequest } from '../vite/node.ts'
+import { acceptsEncoding, bodyLimit, refused, sendResponse, toRequest } from '../vite/node.ts'
 
 const TEXT = 'charset=utf-8'
 const TYPES: Record<string, string> = {
@@ -61,6 +61,7 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
  * @see https://clarusjs.com/guide/deploy#node
  */
 export async function createListener(root = '.', options: Pick<ServeOptions, 'origin' | 'allowedHosts'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
+  const limit = bodyLimit()
   const client = resolve(root, 'dist/client')
   const entry = resolve(root, 'dist/server/index.mjs')
   if (!existsSync(client)) throw new Error(`clarusjs serve: no ${client}; run vite build first`)
@@ -167,8 +168,9 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
       try {
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
-        if (bodyTooLarge(req)) return void res.writeHead(413).end()
-        const response = await app.fetch(toRequest(req, origin, undefined, res))
+        const no = refused(req, limit)
+        if (no) return void res.writeHead(no).end()
+        const response = await app.fetch(toRequest(req, origin, limit, res))
         withRules(res, pathname)
         return await sendResponse(res, response)
       } catch (err) {

@@ -747,3 +747,45 @@ test('#767: a component whose script only declares props is not an island: its <
   writeFileSync(resolve(root, 'src/pages/index.tscl'), '<site-shell />\n')
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/site-footer.tscl:1 clarus'])
 }, 30_000) // tsc processes: slow on Windows runners
+
+// #887: check keeps its generated files and TypeScript's build info between runs, so a second run only rechecks what
+// changed (about 1 s of a docs check). What changed, was added or was removed must still be seen.
+test('a second check is incremental and sees edited, added and deleted components', () => {
+  const root = project({
+    'src/components/badge.tscl': '@input label: string\n<b>{{ label }}</b>\n',
+    'src/pages/index.tscl': `@import badge from '../components/badge.tscl'\n<badge [label]="'hi'" />\n`,
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([])
+  expect(existsSync(resolve(root, '.clarusjs/check.tsbuildinfo'))).toBe(true)
+  // Edited: the page now passes a number.
+  writeFileSync(resolve(root, 'src/pages/index.tscl'), `@import badge from '../components/badge.tscl'\n<badge [label]="1" />\n`)
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line}`)).toEqual(['src/pages/index.tscl:2'])
+  // Added: a broken component.
+  writeFileSync(resolve(root, 'src/pages/index.tscl'), `@import badge from '../components/badge.tscl'\n<badge [label]="'hi'" />\n`)
+  writeFileSync(resolve(root, 'src/components/bad.tscl'), '<b>{{ nope.x }}</b>\n')
+  expect(check({ root, typescript }).diagnostics.map((d) => d.file)).toEqual(['src/components/bad.tscl'])
+  // Deleted: its generated file goes too, and so does its error.
+  rmSync(resolve(root, 'src/components/bad.tscl'))
+  expect(check({ root, typescript }).diagnostics).toEqual([])
+  expect(existsSync(resolve(root, '.clarusjs/virtual/src/components/bad.tscl.ts'))).toBe(false)
+})
+
+test('#894: test files next to components check clean: render (node), x.tscl?render and attach (DOM), with typed props', () => {
+  const root = project({
+    'src/components/greeting.tscl': "<script lang=\"ts\">\n  import { render } from './helpers.ts'\n  const { name } = defProps<{ name: string }>()\n</script>\n\n<p>Hello, {{ render(name) }}<slot /></p>\n",
+    'src/components/helpers.ts': 'export const render = (s: string) => s\n',
+    'src/components/counter.tscl': '<script lang="ts">\n  const props = defProps<{ start?: number }>(() => ({ start: 0 }))\n  let count = state(props.start)\n</script>\n\n<button (click)="count++">{{ count }}</button>\n',
+    'src/components/greeting.test.ts': [
+      "import { render } from './greeting.tscl'",
+      "export const a = render({ name: 'Ada', id: 'x', 'data-test': 'y' }, { default: '!' }, { class: 'hero' })",
+    ].join('\n') + '\n',
+    'src/components/counter.test.ts': [
+      "import * as server from './counter.tscl?render'",
+      "import * as client from './counter.tscl'",
+      "export const html: string | Promise<string> = server.render({ start: 2 }, undefined, { class: 'x' })",
+      'export const update = client.attach(document.body, { start: 2 }, undefined)',
+    ].join('\n') + '\n',
+    'src/components/wrong.test.ts': "import { render } from './greeting.tscl'\nexport const b = render({ name: 42 })\nexport const c = render({ name: 'Ada', nope: true })\n",
+  })
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/wrong.test.ts:2 TS2322', 'src/components/wrong.test.ts:3 TS2353'])
+}, 30_000) // a tsc process: slow on Windows runners

@@ -192,6 +192,8 @@ clarusjs serve          # $PORT (default 3000), $HOST (default 0.0.0.0)
 ORIGIN=https://example.com clarusjs serve
 ```
 
+Set it behind a proxy that ends HTTPS (nginx, Caddy) too: otherwise the request's origin is `http://…`, a browser's `POST` from `https://…` doesn't match it, and [endpoints](/reference/server#endpoints) refuse every write with a `403`.
+
 **Without an address, only known hosts are served.** With none of those set, the `Host` header is the site's address, so `clarusjs serve` answers only `localhost` (and `*.localhost`), IP addresses (a health check on `127.0.0.1` or a container's IP works), and the names in `allowedHosts`; any other host gets a `403`. Otherwise a page on another site, whose DNS name points at your server, could read it as if it were the site. The rules are Vite's [`server.allowedHosts`](https://vite.dev/config/server-options#server-allowedhosts): a leading `.` allows subdomains too, and `*` allows any host. Setting an address is simpler, and then any `Host` is served, as a proxy may send its own.
 
 ```sh
@@ -199,7 +201,7 @@ clarusjs serve --allowed-hosts example.com,.example.org
 ALLOWED_HOSTS=example.com clarusjs serve # the same, from the environment
 ```
 
-**Request bodies are capped at 1 MB.** A larger declared body is answered `413` before any route reads it, and one streamed past the limit fails to read. Raise it with `BODY_LIMIT` (in bytes) for uploads: `BODY_LIMIT=10485760 clarusjs serve`. The dev server and `vite preview` use the same limit. Serverless hosts apply their own.
+**Request bodies are capped at 1 MB.** A larger declared body is answered `413` before any route reads it, and one streamed past the limit fails to read. Raise it with `BODY_LIMIT` (a whole number of bytes) for uploads: `BODY_LIMIT=10485760 clarusjs serve`; any other value (`10MB`, `0`) stops the server at startup with an error. The dev server and `vite preview` use the same limit. Serverless hosts apply their own.
 
 `clarusjs serve` serves `dist/client`'s files, sends [server routes](/guide/rendering-modes) and endpoints to the built handler, and applies your [headers](#headers). Hashed assets are cached for a year, and pages are revalidated by their ETag. It needs only `dist/` and the app's dependencies at runtime. To mount the site in a server of your own, use `createListener()`:
 
@@ -213,6 +215,8 @@ createServer((req, res) => {
   site(req, res)
 }).listen(3000)
 ```
+
+**Timeouts are Node's:** a request has 300 seconds to arrive whole (`requestTimeout`) and 60 for its headers (`headersTimeout`), and an idle connection closes after 5 (`keepAliveTimeout`). A handler that runs long isn't stopped. `serve()` from `clarusjs/node` returns the `http.Server`, so set them there (`server.requestTimeout = 30_000`), or on your own server with `createListener()`.
 
 ## Docker {since=0.17.0}
 

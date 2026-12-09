@@ -265,6 +265,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('export type __cl_Use<E> = ((el: E) => unknown) | readonly ((el: E) => unknown)[]\n')
   // What a parent may pass a component as attributes for its root (#463): the names passed() in runtime/attrs.ts keeps.
   emit('export type __cl_Passed = { class?: unknown; id?: string; role?: string; tabindex?: string | number; hidden?: boolean; lang?: string; dir?: string; style?: string; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }\n')
+  // What a test imports from this component (#894): its server side's render (x.tscl in node, x.tscl?render), its
+  // browser side's attach (x.tscl in a DOM environment). Declared under generated names: a script may import its own.
+  emit('declare function __cl_render(props: Inputs & Attrs, slots?: { [name: string]: string | ((data: any, cx?: any) => string) }, options?: { class?: string }): string | Promise<string>\n')
+  emit('declare function __cl_attach(root: Element, props: object, state?: object): ((props: object) => void) | void\n')
+  emit('export { __cl_render as render, __cl_attach as attach }\n')
   // A <script server> may await at the top level: the check function is async then, as render is.
   const awaits = !!parsed.serverScript && /\bawait\b/.test(parsed.serverScript.code)
   emit(`\nexport default ${awaits ? 'async ' : ''}function __cl_check(__cl_props: __cl_Readonly<Inputs>) {\n`)

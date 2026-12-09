@@ -128,10 +128,11 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     return isCurrent()
   }, e.signal).then((): unknown => isCurrent() && (keep && scrollTo(...keep), step('swapped'))).catch((err: unknown) => {
     if (!isCurrent()) return
-    fallback = url.href
     // Loaded normally: a reload once the URL changed (assign() would only move within the page with a #hash), else
     // the new URL. After the failure is reported, so starting that load doesn't turn it into a cancellation.
-    setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
+    // Offline, that load would only show the browser's error page: stay (a held URL never changed), and try again
+    // on the next click (#904).
+    if (navigator.onLine) (fallback = url.href), setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
     throw err // reported as navigateerror (onNavigateError)
   }).finally(end) as Promise<void>)
   e.intercept({

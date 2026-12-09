@@ -68,18 +68,18 @@ export type MarkdownOptions = {
   /** `::: quiz` is for lessons (frontmatter `steps: true`); 'everywhere' allows it on any page. */
   quizzes?: 'lessons' | 'everywhere'
   /**
+   * Folders of components a page can use by tag without importing them: `'/src/components'` (root-relative), or
+   * several, searched in order. `<counter />` imports counter.tscl, `<todoSummary />` todo-summary.tscl. An explicit
+   * `@import` wins; an unknown camelCase tag is an error; tags in code stay text.
+   */
+  components?: string | string[]
+  /**
    * Validate each page's frontmatter: one [Standard Schema](https://standardschema.dev) (Zod, Valibot, ArkType…), or
    * one per folder under src/pages (`{ 'guide/**': Guide, 'blog/*.md': Post }`, the first matching glob wins). A
    * page that doesn't match fails the build; the schema's output (defaults, coercions) is what the page gets.
    * Synchronous schemas only.
    * @see https://clarusjs.com/docs-sites/frontmatter
    */
-  /**
-   * Folders of components a page can use by tag without importing them: `'/src/components'` (root-relative), or
-   * several, searched in order. `<counter />` imports counter.tscl, `<todoSummary />` todo-summary.tscl. An explicit
-   * `@import` wins; an unknown camelCase tag is an error; tags in code stay text.
-   */
-  components?: string | string[]
   schema?: StandardSchema | Record<string, StandardSchema>
 }
 

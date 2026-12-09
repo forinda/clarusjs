@@ -10,12 +10,8 @@ import { fromText } from './core/from-text.ts'
 import { ATTR_NAME, TAG_NAME, attrInSpec, buildSchema, localName } from './core/schema.ts'
 import { base } from './extensions/base.ts'
 
-/**
- * How a value is stored: ProseMirror JSON (an object, or its string) or HTML; or plain text, as a textarea posts it
- * before the editor loads (a field's <name>-format says which).
- * @see https://clarusjs.com/guide/editor-composer#format
- */
-export type Format = 'json' | 'html' | 'text'
+import type { Format } from './core/plain-text.ts'
+export type { Format }
 
 const BASE = [base]
 const schemas = new WeakMap<Extension[], Schema>()

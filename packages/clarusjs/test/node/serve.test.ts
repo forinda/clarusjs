@@ -1,13 +1,13 @@
 // #600: `clarusjs serve` / serve() from clarusjs/node runs a built site on any Node host: files with cache headers,
 // server routes through the built handler, the headers the build wrote to _headers, and the 404 page.
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
-import { get } from 'node:http'
+import { get, request } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, preview } from 'vite'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { serve } from '../../src/node/serve.ts'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import { createListener, serve } from '../../src/node/serve.ts'
 import { headersCode, headersFor, parseHeaders } from '../../src/vite/headers.ts'
 import clarusjs, { type ClarusOptions } from '../../src/vite/plugin.ts'
 import { unscoped } from '../helpers.ts'
@@ -305,11 +305,25 @@ test('serve(): a request body over the limit ($BODY_LIMIT, else 1 MB) is refused
     const big = await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(101) })
     expect(big.status).toBe(413)
     expect(await (await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(100) })).text()).toBe('100')
+    // #896: methods fetch can't build a Request for (TRACE, CONNECT) are 501, not a logged 500.
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const trace = await new Promise<number>((done, fail) => request({ host: '127.0.0.1', port, method: 'TRACE', path: '/api/echo' }, (res) => { res.resume(); done(res.statusCode!) }).on('error', fail).end())
+    expect([trace, log.mock.calls.length]).toEqual([501, 0])
+    log.mockRestore()
   } finally {
     delete process.env.BODY_LIMIT
     await new Promise((done) => server.close(done))
   }
 }, 120_000)
+
+test('createListener(): a BODY_LIMIT that is not a positive whole number fails at creation, naming it', async () => {
+  process.env.BODY_LIMIT = '1.5MB'
+  try {
+    await expect(createListener(site({ 'src/pages/index.tscl': '<h1>Home</h1>' }))).rejects.toThrow('BODY_LIMIT must be a positive whole number of bytes, got "1.5MB"')
+  } finally {
+    delete process.env.BODY_LIMIT
+  }
+})
 
 test("adapters' withHeaders(): a response's own Cache-Control wins over a _headers rule", async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarus-headers-'))

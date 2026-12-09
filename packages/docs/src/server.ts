@@ -9,7 +9,11 @@ declare module 'clarusjs/server' {
   }
 }
 
-export const handle: Handle = ({ cookies, locals }) => {
+export const handle: Handle = async ({ cookies, locals, resolve }) => {
   const name = cookies.get('demo-user')
   if (name) locals.user = { name }
+  // What a server route answers depends on that cookie: say so, for caches in between.
+  const response = await resolve()
+  response.headers.append('vary', 'Cookie')
+  return response
 }

@@ -7,11 +7,26 @@ import { pipeline } from 'node:stream/promises'
 // would change the URL the handler sees, so it isn't used.
 const HOST = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i
 
-/** The most a request body may hold: $BODY_LIMIT bytes, else 1 MB. */
-const bodyLimit = () => Number(process.env.BODY_LIMIT) || 1024 * 1024
+/**
+ * The most a request body may hold: $BODY_LIMIT bytes, else 1 MB. Read once, when a server starts: a value that isn't a
+ * positive whole number (0 would refuse every body; 1.5MB, -5) throws, naming it, rather than quietly becoming 1 MB.
+ */
+export function bodyLimit(value = process.env.BODY_LIMIT): number {
+  const text = value?.trim()
+  if (!text) return 1024 * 1024
+  if (!/^\d+$/.test(text) || !Number(text)) throw new Error(`BODY_LIMIT must be a positive whole number of bytes, got "${value}"`)
+  return Number(text)
+}
 
 /** Whether a request declares a body over the limit (answer it 413 without reading it). */
 export const bodyTooLarge = (req: IncomingMessage, limit = bodyLimit()): boolean => Number(req.headers['content-length']) > limit
+
+/**
+ * The status to refuse a request with before it reaches the handler, if any: 501 for a method fetch can't make a
+ * Request for (TRACE, CONNECT, TRACK: `new Request()` throws), 413 for a body declared over the limit.
+ */
+export const refused = (req: IncomingMessage, limit = bodyLimit()): number | undefined =>
+  /^(?:TRACE|CONNECT|TRACK)$/i.test(req.method ?? '') ? 501 : bodyTooLarge(req, limit) ? 413 : undefined
 
 /**
  * The fetch Request for a Node request. `origin` (the site's public address) is trusted over the Host header, which

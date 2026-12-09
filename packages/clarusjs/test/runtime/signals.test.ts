@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { derived, effect, state, untrack } from '../../src/runtime/signals.ts'
+import { expect, test, vi } from 'vitest'
+import { batch, derived, effect, onDispose, scope, state, untrack } from '../../src/runtime/signals.ts'
 
 test('effect re-runs once per set', () => {
   const s = state(1)
@@ -202,4 +202,96 @@ test('#885 review: a cleanup writing to a signal the effect no longer reads does
   })
   which.set(false)
   expect(runs).toBe(2)
+})
+
+test('#885 B2: what an effect creates when it runs again is not disposed with the scope whose write ran it', () => {
+  const store = state(0)
+  const t = state('a')
+  const seen: string[] = []
+  // Island B: an effect that wires a row (a scope with an effect) each time the store changes, as @for does.
+  effect(() => {
+    if (store.get()) scope(() => effect(() => { seen.push(t.get()) }))
+  })
+  // Island A writes the store while it wires, then leaves the page.
+  const disposeA = scope(() => store.set(1))
+  disposeA()
+  t.set('B')
+  expect(seen).toEqual(['a', 'B'])
+})
+
+test('#885 C24: an onDispose that throws: the scope still disposes the rest, then rethrows', () => {
+  const s = state(0)
+  const seen: number[] = []
+  const dispose = scope(() => {
+    effect(() => { seen.push(s.get()) })
+    onDispose(() => { throw new Error('dispose') })
+  })
+  expect(dispose).toThrow('dispose')
+  s.set(1)
+  expect(seen).toEqual([0])
+})
+
+test('#885 C20: an effect that stops itself while it runs has its cleanup run, not kept', () => {
+  let cleaned = 0
+  const s = state(0)
+  let self: (() => void) | undefined
+  self = effect(() => {
+    if (s.get()) self!()
+    return () => { cleaned++ }
+  })
+  s.set(1) // cleanup of run 1 runs before run 2; run 2 stops itself: its cleanup runs too
+  expect(cleaned).toBe(2)
+})
+
+test('#885 C26: a derived that throws when made throws where it is read, not where it is declared', () => {
+  const text = state('')
+  let d!: { get(): unknown }
+  expect(() => { d = derived(() => JSON.parse(text.get())) }).not.toThrow()
+  expect(() => d.get()).toThrow()
+  text.set('1')
+  expect(d.get()).toBe(1)
+})
+
+// The first error is the one thrown; one after it is reported (reportError in a browser, console.error elsewhere).
+const reported = (run: () => void) => {
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let thrown: unknown
+  try { run() } catch (x) { thrown = x }
+  const calls = spy.mock.calls.map((c) => (c[0] as Error).message)
+  spy.mockRestore()
+  return { thrown: (thrown as Error | undefined)?.message, reported: calls }
+}
+
+test('batch: when fn and an effect it runs both throw, fn\'s error is thrown and the effect\'s reported', () => {
+  const s = state(0)
+  effect(() => { if (s.get()) throw new Error('effect') })
+  expect(reported(() => batch(() => { s.set(1); throw new Error('fn') }))).toEqual({ thrown: 'fn', reported: ['effect'] })
+})
+
+test('batch: when two effects throw, the first is thrown and the second reported', () => {
+  const s = state(0)
+  effect(() => { if (s.get()) throw new Error('one') })
+  effect(() => { if (s.get()) throw new Error('two') })
+  expect(reported(() => s.set(1))).toEqual({ thrown: 'one', reported: ['two'] })
+})
+
+test('scope: when fn throws and undoing it throws too, fn\'s error is thrown and the cleanup\'s reported', () => {
+  expect(reported(() => scope(() => { onDispose(() => { throw new Error('dispose') }); throw new Error('fn') }))).toEqual({ thrown: 'fn', reported: ['dispose'] })
+})
+
+test('scope: when two cleanups throw, the first to run is thrown and the other reported', () => {
+  const dispose = scope(() => {
+    onDispose(() => { throw new Error('runs second') })
+    onDispose(() => { throw new Error('runs first') })
+  })
+  expect(reported(dispose)).toEqual({ thrown: 'runs first', reported: ['runs second'] })
+})
+
+test('scope: its dispose, called with an argument (as a listener, with the event), disposes and throws nothing', () => {
+  const s = state(0)
+  const seen: number[] = []
+  const dispose = scope(() => { effect(() => { seen.push(s.get()) }) }) as (x?: unknown) => void
+  expect(() => dispose(new Event('click'))).not.toThrow()
+  s.set(1)
+  expect(seen).toEqual([0])
 })

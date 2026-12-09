@@ -6,11 +6,12 @@ import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { PreviewServer } from 'vite'
 import { canonical, headersFor, readHeaders } from './headers.ts'
-import { acceptsEncoding, bodyTooLarge, sendResponse, toRequest } from './node.ts'
+import { acceptsEncoding, bodyLimit, refused, sendResponse, toRequest } from './node.ts'
 import { SERVER_OUT } from './shared.ts'
 
 /** The plugin's configurePreviewServer. appType 'custom' turns off Vite's own lookup. */
 export function configurePreview(server: PreviewServer): () => void {
+  const limit = bodyLimit()
   const outDir = resolve(server.config.root, server.config.build.outDir)
   const base = server.config.base // e.g. '/' or '/docs/'; Vite strips it after this middleware
   const rules = readHeaders(outDir)
@@ -43,8 +44,9 @@ export function configurePreview(server: PreviewServer): () => void {
         if (!existsSync(entry)) return next()
         const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request): Promise<Response>; isServerPath(p: string): boolean } }
         if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!)) return next()
-        if (bodyTooLarge(req)) return void res.writeHead(413).end()
-        const response = await app.default.fetch(toRequest(req, undefined, undefined, res))
+        const no = refused(req, limit)
+        if (no) return void res.writeHead(no).end()
+        const response = await app.default.fetch(toRequest(req, undefined, limit, res))
         if (response.status === 404) return next()
         await sendResponse(res, response)
       } catch (err) {

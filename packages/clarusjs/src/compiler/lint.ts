@@ -14,7 +14,7 @@ import { misspeltEvent, splitEvent, targetWarning } from './events.ts'
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -90,6 +90,30 @@ function* fors(nodes: TemplateNode[]): Generator<Extract<TemplateNode, { type: '
     else if (n.type === 'await') for (const kids of awaitLists(n)) yield* fors(kids)
   }
 }
+
+/**
+ * A @for row's own expressions and where each starts: not those in a nested @for's rows (that loop's names), but that
+ * loop's list and @empty content, which are this row's.
+ */
+function* rowExpressions(nodes: TemplateNode[]): Generator<{ expr: string; start: number }> {
+  for (const n of nodes) {
+    if (n.type === 'expr') yield { expr: n.expr, start: n.start }
+    else if (n.type === 'element') {
+      for (const a of n.attrs) {
+        if (a.kind === 'interp') for (const p of a.parts) { if (typeof p !== 'string') yield { expr: p.expr, start: p.start } }
+        else if (a.kind !== 'static') yield { expr: a.expr, start: a.start }
+      }
+      yield* rowExpressions(n.children)
+    } else if (n.type === 'if') for (const b of n.branches) { if (b.cond !== null) yield { expr: b.cond, start: b.condStart }; yield* rowExpressions(b.children) }
+    else if (n.type === 'for') { yield { expr: n.list, start: n.listStart }; if (n.empty) yield* rowExpressions(n.empty) }
+    else if (n.type === 'fill') yield* rowExpressions(n.children)
+    else if (n.type === 'await') { yield { expr: n.expr, start: n.exprStart }; for (const kids of awaitLists(n)) yield* rowExpressions(kids) }
+  }
+}
+
+/** Whether code reads `name` (not as a property, not in a string). */
+const readsName = (code: string, name: string) =>
+  new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(code.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, '""'))
 
 /** A script's top-level names, or none when it doesn't parse (the compiler reports that). */
 function namesIn(code: string | undefined): Set<string> {
@@ -306,6 +330,41 @@ export const lintRules: LintRuleDef[] = [
         const what = declared.get(f.item)
         if (what) report(f.itemStart, `the row's ${f.item} hides ${what} inside this @for: rename one of them`)
       }
+    },
+  },
+  {
+    // #1036: in a nested @for, $first, $last, $even, $odd and $count are the inner loop's. Reported only when the inner
+    // row reads neither its item nor $index (deeper loops included): a row about something else, as the outer row's
+    // would be. An inner row styling its own first or last row (a separator, a divider, a class) reads its item, and
+    // one naming its own (let f = $first) knows whose they are. ponytail: a row that reads its item and still meant
+    // the outer row's isn't seen; a rule for that would flag every separator.
+    name: 'for-outer-row',
+    check({ parsed, report }) {
+      type For = Extract<TemplateNode, { type: 'for' }>
+      const check = (n: For, outer: For) => {
+        if (n.aliases.length) return
+        const own = [...rowExpressions(n.children)]
+        if (readsName([...expressions(n.children)].join('\n'), n.item) || own.some((e) => readsName(e.expr, '$index'))) return
+        for (const e of own) {
+          const name = ['$first', '$last', '$even', '$odd', '$count'].find((x) => readsName(e.expr, x))
+          if (!name) continue
+          const alias = name.slice(1)
+          return report(e.start, `${name} here is the inner @for's (over ${n.list}), not the outer row's: this row reads neither ${n.item} nor $index. For the outer row's, name it in that loop's header, @for (${outer.item} of ${outer.list}; …; let ${alias} = ${name}), and use ${alias}`)
+        }
+      }
+      const walk = (nodes: TemplateNode[], outer: For | null): void => {
+        for (const n of nodes) {
+          if (n.type === 'element' || n.type === 'fill') walk(n.children, outer)
+          else if (n.type === 'if') for (const b of n.branches) walk(b.children, outer)
+          else if (n.type === 'await') for (const kids of awaitLists(n)) walk(kids, outer)
+          else if (n.type === 'for') {
+            if (outer) check(n, outer)
+            walk(n.children, n)
+            if (n.empty) walk(n.empty, outer)
+          }
+        }
+      }
+      walk(parsed.nodes, null)
     },
   },
   {

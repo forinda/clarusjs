@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New lint rule `for-outer-row`: in a nested `@for`, an inner row that reads neither its item nor `$index` but uses `$first`, `$last`, `$even`, `$odd` or `$count` is flagged: those are the inner loop's, and the message shows how to name the outer row's (`let first = $first`).
+- In a `.ts` test next to a component, `import { render } from './x.tscl'` is typed with the component's props (a wrong or unknown prop is an error), and `attach` is known; before, the import was an error ("has no exported member 'render'").
+
 ## 0.7.0
 
 - New lint rule `event-name`: `(window:resize)` and `(document:keydown)`, which listen on the element and never fire, are flagged with what to write instead (the listener in the script; not on a component or custom element, whose own event can have that name), and a misspelled DOM event on an HTML element (`(clik)`, `(onclick)`, `(keyDown)`) asks "did you mean (click)?".

@@ -203,6 +203,22 @@ test('a failure before the URL changed loads the new page normally (not a reload
   expect(reload).not.toHaveBeenCalled()
 })
 
+test('#904: offline, a failed page change stays on the page (and its URL), reported; back online, the link works', async () => {
+  precommit()
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const e = event('http://x/away')
+  onNavigate(e, () => async () => { throw new TypeError('Failed to fetch') })
+  await expect(e.precommit!()).rejects.toThrow('Failed to fetch') // reported as navigateerror
+  await new Promise((r) => setTimeout(r))
+  expect(assign).not.toHaveBeenCalled() // not the browser's error page: what the visitor typed is still there
+  expect(reload).not.toHaveBeenCalled()
+  online.mockReturnValue(true)
+  const again = event('http://x/away')
+  onNavigate(again, () => render)
+  expect(again.precommit).toBeDefined() // still taken over: offline didn't mark it as a page to load normally
+  online.mockRestore()
+})
+
 test('back/forward change the URL at once; a browser without precommit handlers only runs handler', async () => {
   const e = event('http://x/traverse', { navigationType: 'traverse' })
   onNavigate(e, () => render)
