@@ -6,6 +6,7 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   const props = { max }
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
   const __cl_attrs = { ...__cl_passed(__cl_props, ["max","value","data-cl-persist"]), ...__cl_opts?.marks }
+  const emit = () => true
   /**
    * @typedef {object} Props
    * @property {number} [max] - How many stars.
