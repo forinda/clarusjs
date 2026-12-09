@@ -41,7 +41,7 @@
       position: absolute;
       translate: -50% -50%;
       color: var(--ui-muted);
-      font: 300 calc(var(--ui-font-size) * 1.25) / 1 var(--ui-font);
+      font: var(--ui-weight-regular) calc(var(--ui-font-size) * 1.25) / 1 var(--ui-font);
     }
     :where([data-part='grid-backdrop'] [data-corner='start']) {
       left: var(--ui-grid-cell, 48px);

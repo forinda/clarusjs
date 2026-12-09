@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -23,7 +23,7 @@
   /* Toast: messages stacked in the bottom corner on the end side (right; left, right to left), above the page; each a
      card with its action and a close. */
   :where([data-part='toast-region']) {
-    @apply fixed top-auto bottom-[calc(16px_+_var(--ui-keyboard-inset,0px))] start-auto end-[16px] z-[50] w-[min(22rem,_calc(100vw_-_32px))];
+    @apply fixed top-auto bottom-[calc(16px_+_var(--ui-keyboard-inset,0px))] start-auto end-[16px] z-(--ui-z-toast) w-[min(22rem,_calc(100vw_-_32px))];
   }
   :where([data-part='toast-list']) {
     @apply grid gap-(--ui-space-2) m-0 p-0 list-none;
@@ -42,7 +42,7 @@
   :where([data-part='toast-action']),
   :where([data-part='toast-close']) {
     /* As tall as a line of the message, give or take their padding: centred on its first line. */
-    @apply py-(--ui-space-1) px-(--ui-space-2) border border-solid border-(color:--ui-border) rounded-[calc(var(--ui-radius)_-_2px)] bg-transparent text-inherit [font:inherit] cursor-pointer [margin-block:calc(var(--ui-space-1)_*_-1)];
+    @apply py-(--ui-space-1) px-(--ui-space-2) border border-solid border-(color:--ui-border) rounded-(--ui-radius-sm) bg-transparent text-inherit [font:inherit] cursor-pointer [margin-block:calc(var(--ui-space-1)_*_-1)];
   }
   :where([data-part='toast-close']) {
     @apply border-[transparent];
@@ -66,10 +66,10 @@
     @apply text-(color:--ui-warning);
   }
   :where([data-part='toast'])[data-type='info'] {
-    @apply border-s-4 [border-inline-start-style:solid] border-s-(color:--ui-accent);
+    @apply border-s-4 [border-inline-start-style:solid] border-s-(color:--ui-info);
   }
   :where([data-part='toast'])[data-type='info'] :where([data-part='toast-icon']) {
-    @apply text-(color:--ui-accent);
+    @apply text-(color:--ui-info);
   }
   :where([data-part='toast-icon']) {
     @apply inline-flex shrink-0 items-center h-[1.4em];
@@ -90,7 +90,7 @@
     @apply touch-pan-x;
   }
   :where([data-swipe]:not([data-swiping])) {
-    @apply [transition:transform_200ms_ease];
+    @apply [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
   }
   :where([data-swiping]) {
     @apply cursor-grabbing select-none;

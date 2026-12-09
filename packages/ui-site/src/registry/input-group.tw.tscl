@@ -12,7 +12,7 @@
   [data-variant]="props.variant === 'outline' ? false : props.variant"
   class="
     flex items-stretch border border-input rounded-lg bg-background text-foreground font-sans text-(length:--ui-font-size) leading-[normal]
-    focus-within:outline-2 focus-within:outline-ring focus-within:outline-offset-1
+    focus-within:outline-(length:--ui-focus-width) focus-within:outline-ring focus-within:outline-offset-1
     data-[variant=filled]:not-has-[[aria-invalid=true]]:border-transparent data-[variant=filled]:bg-muted
     data-[variant=borderless]:border-0 data-[variant=borderless]:bg-transparent
     data-[variant=underlined]:border-0 data-[variant=underlined]:border-b data-[variant=underlined]:rounded-none data-[variant=underlined]:bg-transparent

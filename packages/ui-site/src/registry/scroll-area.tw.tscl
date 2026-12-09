@@ -22,7 +22,7 @@
     data-[orientation=horizontal]:[background:linear-gradient(to_right,var(--ui-scroll-cover)_30%,transparent)_left/calc(var(--ui-space)*10)_100%,linear-gradient(to_left,var(--ui-scroll-cover)_30%,transparent)_right/calc(var(--ui-space)*10)_100%,radial-gradient(farthest-side_at_0_50%,var(--ui-scroll-shade),transparent)_left/calc(var(--ui-space)*3)_100%,radial-gradient(farthest-side_at_100%_50%,var(--ui-scroll-shade),transparent)_right/calc(var(--ui-space)*3)_100%,var(--ui-scroll-cover)]
     bg-no-repeat [background-attachment:local,local,scroll,scroll]
     data-[orientation=horizontal]:overflow-x-auto data-[orientation=horizontal]:overflow-y-hidden data-[orientation=both]:overflow-auto
-    hover:[scrollbar-color:var(--ui-muted)_transparent] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2
+    hover:[scrollbar-color:var(--ui-muted)_transparent] focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-(--ui-focus-offset)
   "
 >
   <slot />

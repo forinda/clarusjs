@@ -21,7 +21,7 @@ export type ClarusOptions = {
    * `@layout none` gets none.
    */
   layouts?: {
-    /** The layout component, from the app root: `'/src/layouts/site.tscl'`. */
+    /** The layout component, from the app root: `'/src/layouts/site.tscl'` (`'./src/…'` is the same; another relative path is an error). */
     layout: string
     /** Route patterns it wraps (as in `routes`: `'/docs/*'`). Default: every route. */
     include?: RoutePattern[]

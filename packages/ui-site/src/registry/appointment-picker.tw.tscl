@@ -104,7 +104,7 @@
     [&_:is([data-part=appointment-shortcuts],[data-part=appointment-times])_button[aria-pressed=true]]:border-primary [&_:is([data-part=appointment-shortcuts],[data-part=appointment-times])_button[aria-pressed=true]]:bg-primary [&_:is([data-part=appointment-shortcuts],[data-part=appointment-times])_button[aria-pressed=true]]:text-primary-foreground
     [&_[data-part=appointment-popover]_button:disabled]:opacity-50 [&_[data-part=appointment-popover]_button:disabled]:cursor-not-allowed
     [&_[data-part=appointment-footer]]:flex [&_[data-part=appointment-footer]]:col-span-full [&_[data-part=appointment-footer]]:justify-end [&_[data-part=appointment-footer]]:py-2 [&_[data-part=appointment-footer]]:px-3 [&_[data-part=appointment-footer]]:border-t [&_[data-part=appointment-footer]]:border-t-border
-    [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-2 [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-ring [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-offset-1
+    [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-(length:--ui-focus-width) [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-ring [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-offset-1
   "
 >
   <span [id]="props.id + '-label'" data-part="appointment-label">{{ props.label }}</span>

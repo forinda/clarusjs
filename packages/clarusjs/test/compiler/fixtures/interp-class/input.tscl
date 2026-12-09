@@ -1,0 +1,10 @@
+{{-- Interpolated class (#831): a false, null or undefined part adds nothing; other parts concatenate; 0 stays "0". --}}
+<script>
+  let wide = state(false)
+  let size = state(0)
+</script>
+
+<div>
+  <button type="button" class="card {{ wide && 'wide' }} btn-{{ size }}" (click)="wide = !wide">Toggle</button>
+  <p class="note {{ wide && 'note-wide' }}" [class.big]="wide" title="size {{ size }}">Folded with a toggle</p>
+</div>

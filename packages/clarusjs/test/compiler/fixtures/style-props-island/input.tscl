@@ -1,0 +1,9 @@
+{{-- [style.x] in an island (#831): with a written style, each property is set on its own (styleProps); with a bound [style], the whole style is written (attr). --}}
+<script lang="ts">
+  let hue = state(180)
+</script>
+
+<div>
+  <p style="margin: 0" [style.--hue]="hue" [style.fontSize]="hue > 200 ? '2em' : null" (click)="hue++">Own properties</p>
+  <p [style]="{ color: 'red' }" [style.--hue]="hue">Whole style</p>
+</div>

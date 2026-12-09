@@ -38,7 +38,7 @@ clarusjs({ routes: { '/account/*': 'server' } })
 
 **Type:** `{ layout: string; include?: string[]; exclude?: string[] }[]` · **Default:** `[]`
 
-Layouts chosen by route. `layout` is the file, from the app root (`'/src/layouts/site.tscl'`). `include` and `exclude` are route patterns written as in [`routes`](#routes); `include` defaults to every route, and `exclude` wins over it. Config layouts go outermost, in the order written, around the [folder layouts](/guide/layouts#folder-layouts) (`+layout.tscl`). A page with `@layout none` gets neither. See [Layouts in the config](/guide/layouts#layouts-in-the-config).
+Layouts chosen by route. `layout` is the file, from the app root (`'/src/layouts/site.tscl'`; `'./src/…'` is the same, and any other relative path is a config error). `include` and `exclude` are route patterns written as in [`routes`](#routes); `include` defaults to every route, and `exclude` wins over it. Config layouts go outermost, in the order written, around the [folder layouts](/guide/layouts#folder-layouts) (`+layout.tscl`). A page with `@layout none` gets neither. See [Layouts in the config](/guide/layouts#layouts-in-the-config).
 
 ```ts
 clarusjs({ layouts: [{ layout: '/src/layouts/site.tscl', exclude: ['/embed/*'] }] })

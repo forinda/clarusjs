@@ -4,6 +4,7 @@
 // the scope class (markRoots, which runs after) and updates it in islands. An element with only class="…", or only a
 // bound [class] (attrValue normalizes an object or an array there), is untouched.
 import { awaitLists, type Attr, type TemplateNode } from './parse.ts'
+import { styleValue } from '../runtime/attrs.ts'
 
 /** A [...]="attrs" spread's expression (#405), if the element has one. */
 const spreadOf = (node: Extract<TemplateNode, { type: 'element' }>): string | undefined => (node.attrs.find((a) => a.kind === 'prop' && a.name === '...') as { expr: string } | undefined)?.expr
@@ -11,17 +12,21 @@ const spreadOf = (node: Extract<TemplateNode, { type: 'element' }>): string | un
 /** A class or style source: written or bound, never an event that happens to be named (class) or (style). */
 const isSource = (a: Attr, name: string): boolean => a.name === name && a.kind !== 'event'
 
+/** Drops false parts from a class's joined parts (#831): null and undefined already join as ''. */
+export const DROP_FALSE = '.filter((__cl_v) => __cl_v !== false)'
+
 /** The expression a class source contributes: a string, the bound value, or a toggle as { name: cond }. */
 function part(a: Attr): string {
   if (a.kind === 'static') return JSON.stringify(a.value === true ? '' : a.value)
-  // Joined as attribute interpolation is: null and undefined are empty, numbers are text.
-  if (a.kind === 'interp') return `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
+  // Joined as attribute interpolation is: null, undefined and (a class's) false are empty, numbers are text.
+  if (a.kind === 'interp') return `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}]${a.name === 'class' ? DROP_FALSE : ''}.join('')`
   return `(${(a as { expr: string }).expr})`
 }
 
 /**
  * The same for style (#404): [style.prop]="v" ({ prop: v }) and a bound [style] (an object) with style="…" fold into
  * __cl_styleValue([...]). A lone bound [style] stays as it is (attrValue normalizes an object there).
+ * With only [style.x] and a written style (#831), `own` lists each CSS name and value: an island sets those alone.
  */
 function foldStyle(node: Extract<TemplateNode, { type: 'element' }>): void {
   const props = node.attrs.filter((a) => a.kind === 'prop' && a.name.startsWith('style.'))
@@ -31,7 +36,8 @@ function foldStyle(node: Extract<TemplateNode, { type: 'element' }>): void {
   if (!spread && !props.length && !(sources.length > 1 && sources.some((a) => a.kind === 'prop'))) return
   const exprs = [...(spread ? [`((${spread}) || {}).style`] : []), ...sources.map(part), ...props.map((p) => `{ ${JSON.stringify(p.name.slice(6))}: (${(p as { expr: string }).expr}) }`)]
   const start = (sources[0] ?? props[0] ?? node.attrs.find((a) => a.name === '...'))!.start
-  node.attrs = [...node.attrs.filter((a) => !isSource(a, 'style') && !props.includes(a)), { kind: 'prop', name: 'style', expr: `__cl_styleValue([${exprs.join(', ')}])`, start }]
+  const own = !spread && props.length && sources.every((a) => a.kind === 'static') ? props.map((p): [string, string] => [styleValue({ [p.name.slice(6)]: 1 }).split(':')[0]!, (p as { expr: string }).expr]) : undefined
+  node.attrs = [...node.attrs.filter((a) => !isSource(a, 'style') && !props.includes(a)), { kind: 'prop', name: 'style', expr: `__cl_styleValue([${exprs.join(', ')}])`, start, ...(own ? { own } : {}) }]
 }
 
 export function foldClass(nodes: TemplateNode[], components: Set<string>): void {

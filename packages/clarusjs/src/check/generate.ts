@@ -2,7 +2,7 @@
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
 import { fragmentRoot } from '../compiler/parse.ts'
-import { extendedAttrs, knownElement, propertyOf } from '../compiler/element-attrs.ts'
+import { ARIA, extendedAttrs, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
 import { routeFromFile } from '../server/handler.ts'
@@ -128,6 +128,18 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // A binding the browser sets as a property (#831): the DOM's type for it; on a custom element, its declared one
   // (an HTMLElementTagNameMap augmentation), else anything.
   emit('declare function __cl_prop<T extends string, P extends string>(value: T extends keyof HTMLElementTagNameMap ? P extends keyof HTMLElementTagNameMap[T] ? HTMLElementTagNameMap[T][P] | null | undefined : unknown : unknown): void\n')
+  // #831: ARIA values and roles (a role's first token), bound or written. A value typed wider than a literal passes.
+  if (/aria-|role/.test(source)) {
+    emit(`export type __cl_Role = ${ROLES.map((r) => JSON.stringify(r)).join(' | ')} | \`doc-\${string}\` | \`graphics-\${string}\`\n`)
+    emit(`export type __cl_Aria = { ${Object.entries(ARIA).map(([k, t]) => `"aria-${k}": ${t}`).join('; ')}; role: __cl_Role }\n`)
+    emit('export type __cl_Tok<T, A, R> = T extends unknown ? ((R extends 1 ? T extends `${infer F} ${string}` ? F : T : T) extends A ? T : string extends T ? T : number extends T ? T : A) : never\n')
+    emit(`declare function __cl_aria<P extends keyof __cl_Aria>(): <T extends ${text}>(value: __cl_Tok<T, __cl_Aria[P] | false | null | undefined, P extends 'role' ? 1 : 0>) => void\n`)
+  }
+  // [style.x] (#831): a CSS property (font-size, fontSize, -webkit-line-clamp) or a --custom-property.
+  emit('export type __cl_Camel<S extends string> = S extends `${infer A}-${infer B}` ? `${A}${Capitalize<__cl_Camel<B>>}` : S\n')
+  emit('declare function __cl_css<N extends string>(name: N extends `--${string}` ? N : Uncapitalize<__cl_Camel<N>> extends keyof CSSStyleDeclaration ? N : "a CSS property, or a --custom-property"): void\n')
+  // {{ }} in an attribute value (#831): text; a boolean only in class and aria-*.
+  emit('declare function __cl_text(value: string | number | null | undefined): void\n')
   // A name the DOM doesn't know is a custom event (a child island's CustomEvent, with its detail).
   // currentTarget is the element the handler is on (an unknown tag: HTMLElement). Helper types are exported only so a
   // file that doesn't use one isn't an unused declaration under noUnusedLocals.
@@ -370,6 +382,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     copy(expr, at(expr, start))
     emit('));\n')
   }
+  const aria = (name: string) => { const n = name.toLowerCase(); return n === 'role' || (n.startsWith('aria-') && Object.hasOwn(ARIA, n.slice(5))) }
   const attrValueStart = (a: Attr) => a.start + a.name.length + (a.kind === 'static' || a.kind === 'interp' ? 2 : a.kind === 'model' ? 6 : 4)
   // [(x)]="path": the path must be assignable (a state variable or a property path; not a read-only input).
   // The conditions of the @if branches around the current node. A handler or write-back is a function, and TypeScript
@@ -633,13 +646,34 @@ export function generateTs(source: string, file: string, options: { loader?: str
             emit(`  __cl_prop<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(propertyOf(node.tag, a.name)!.name)}>((`)
             copy(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
+          } else if ((a.kind === 'prop' || a.kind === 'static') && aria(a.name)) {
+            emit(`  __cl_aria<${JSON.stringify(a.name.toLowerCase())}>()((`)
+            if (a.kind === 'prop') copy(a.expr, at(a.expr, attrValueStart(a)))
+            else if (a.value === true) point('""', a.start, a.name.length)
+            else {
+              const v = at(a.value, a.start + a.name.length)
+              point(JSON.stringify(a.value), v < 0 ? a.start : v, v < 0 ? a.name.length : a.value.length)
+            }
+            emit('));\n')
           } else if (a.kind === 'prop') {
+            if (a.name.startsWith('style.')) {
+              emit('  __cl_css(')
+              point(JSON.stringify(a.name.slice(6)), a.start + 7, a.name.length - 6)
+              emit(');\n')
+            }
             emit(`  __cl_attr<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(ENUMERATED.has(a.name.toLowerCase()) ? '' : PROPERTY[a.name.toLowerCase()] ?? a.name.toLowerCase())}>((`)
             copy(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           }
           else if (a.kind === 'interp') {
-            for (const p of a.parts) if (typeof p !== 'string') use(p.expr, p.start + 2)
+            const any = a.name === 'class' || aria(a.name)
+            for (const p of a.parts) {
+              if (typeof p === 'string') continue
+              if (any) { use(p.expr, p.start + 2); continue }
+              emit('  __cl_text((')
+              copy(p.expr, at(p.expr, p.start + 2))
+              emit('));\n')
+            }
           } else if (a.kind === 'event') {
             // (type.mods) (#444): $event is the type's; $values, the form's fields.
             const { type, mods } = splitEvent(a.name)

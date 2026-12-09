@@ -117,20 +117,32 @@
     :where([data-part='chart-ranges'] button) {
       padding: var(--ui-space-1) var(--ui-space-3);
       border: 0;
-      border-radius: calc(var(--ui-radius) - 2px);
+      border-radius: var(--ui-radius-sm);
       background: transparent;
       color: var(--ui-muted);
       font: var(--ui-font-size) var(--ui-font);
       cursor: pointer;
     }
     :where([data-part='chart-ranges'] button[aria-pressed='true']) {
-      background: var(--ui-muted-bg);
-      color: var(--ui-fg);
+      background: var(--ui-accent-soft);
+      color: var(--ui-accent-soft-fg);
+      box-shadow: inset 0 -2px 0 var(--ui-accent); /* not by colour alone */
+    }
+    @media (forced-colors: active) {
+      :where([data-part='chart-ranges'] button[aria-pressed='true']) {
+        forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+        background: Highlight;
+        color: HighlightText;
+        outline-color: CanvasText;
+      }
+      :where([data-part='chart-ranges'] button[aria-pressed='true'] *) {
+        color: inherit;
+      }
     }
     :where([data-part='chart-ranges'] button:focus-visible),
     :where([data-part='chart-surface']:focus-visible) {
-      outline: 2px solid var(--ui-ring);
-      outline-offset: 2px;
+      outline: var(--ui-focus-width) solid var(--ui-ring);
+      outline-offset: var(--ui-focus-offset);
     }
     :where([data-part='chart-surface']) {
       position: relative;
@@ -157,7 +169,7 @@
       background: var(--ui-popover);
       color: var(--ui-popover-fg);
       box-shadow: var(--ui-shadow);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
       pointer-events: none;
     }
     :where([data-part='chart-tooltip'] span)::before {

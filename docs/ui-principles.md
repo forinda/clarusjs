@@ -10,8 +10,10 @@ Sources: Figma's [UI design principles](https://www.figma.com/resource-library/u
 - **Proximity and common region.** Related things sit together; unrelated things are spaced apart or bounded separately. Space between groups is clearly larger than space within them. Keep a destructive control away from routine ones (quit is not next to play).
 - **Similarity and uniform connectedness.** Things that look alike are read as alike. Don't style a non-link like a link, or two different actions identically.
 - **Alignment.** Elements share edges on a grid. Padding and gaps come from one scale, so no corner is cramped while another is empty.
-- **Spacing scale.** Multiples of `--ui-space` (4 px). Don't use one-off values like 13 px.
-- **Type scale.** A few sizes on a steady ratio. Body text is at least 16 px on the docs site; dense UI text (`--ui-font-size`) is at least 14 px. Body line-height is 1.4 to 1.6, and lines are 45 to 75 characters (`max-width` in `ch`).
+- **Spacing scale.** Steps of `--ui-space` (4 px) on a non-linear scale: 4, 8, 12, 16, 24, 32, 48, 64. Adjacent values must look different, so don't mix 12 and 14 or 20 and 24 in one group, and don't use one-off values like 13 px. Space between groups is at least twice the space within them (8 px from label to field, 24 px between field groups).
+- **Type scale.** Sizes sit on one ratio: about 1.2 for UI (12, 14, 16, 20, 24) and about 1.25 for docs headings (16, 20, 25, 31, 39). Use at most three sizes in a component and four in a view, and only the weights 400, 500, 600 and 700. Line-height falls as size grows: 1.5 to 1.65 for body text, 1.2 to 1.3 for headings, 1 to 1.25 inside controls. Body text is at least 16 px on the docs site; dense UI text (`--ui-font-size`) is at least 14 px. Prose lines are 45 to 75 characters (`max-width` in `ch`).
+- **Sizes and variants.** Controls share three heights (`--ui-control-sm`, `-md` and `-lg`: 30, 36 and 44 px). A component has at most three sizes and five variants. Before adding a variant, find two or three real uses.
+- **Surfaces and elevation.** Borders show structure; shadows show that something floats (popover, menu, dialog, toast). Use whitespace before a box, and a box only when whitespace fails. There are three levels: page, raised (card, sidebar) and overlay. In dark mode each level is a step lighter, not a stronger shadow.
 - **Radius.** Corners come from `--ui-radius`. A nested rounded box's outer radius is its inner radius plus the padding between them, so the curves stay concentric.
 - **Optical balance.** Icons align to the text's x-height or cap height, not its box. An icon-only button is square.
 - **Responsive.** Design for the smallest screen first: content reflows at 320 CSS px with no horizontal scrolling (WCAG 1.4.10), except code and data tables, which scroll inside their own box. Check 375 px and 1280 px at least.
@@ -29,6 +31,10 @@ Sources: Figma's [UI design principles](https://www.figma.com/resource-library/u
 
   Check hover, focus, selected and error states too, in light and dark.
 - **Never color alone** (1.4.1). Errors also have an icon or text, links in prose are underlined, and chart series differ by shape or label as well.
+- **Accent budget.** Spend the accent once per view: on the primary action, the current selection and focus. Secondary buttons, tags, chrome and inactive navigation stay neutral. Status color marks a state that needs attention and is never decoration: a list where every row has a colored badge has no signal left.
+- **Status roles.** Each status (danger, warning, success, info) has a solid fill with its text color, and a soft container with its text color. Badges and inline alerts use the soft pair; the solid pair is for the single strongest signal. An alert's body text stays in the foreground color, with the status color on its icon and border. Status hues stay at least 30° apart in OKLCH (red ~25, amber ~75, green ~150, blue ~250), so warning never reads as danger, and each keeps its hue in light and dark.
+- **Neutrals and dark mode.** Neutrals carry a slight tint of the accent hue (OKLCH chroma ≤ 0.03), the same hue in light and dark. In dark mode, raise the accent's lightness by about 0.1 to 0.15 and lower its chroma by 15 to 25% (saturated colors vibrate on dark), and make each raised surface about 0.04 lighter (OKLCH L) than the one below it.
+- **Derive, don't copy.** A theme sets a few inputs (accent, neutrals, radius, unit, type base), and hover, soft, ring and surface tokens are derived from them (`color-mix()` in OKLCH), so changing the accent can't leave a stale ring or tint.
 - **Proportion.** Roughly 60% dominant (surfaces), 30% secondary (cards, navigation) and 10% accent (actions and what must be noticed). If everything is accented, nothing is.
 - **Contrast for emphasis.** The strongest contrast goes to the most important or most dangerous element. A destructive action is visibly different from the safe one.
 - **Perceptual color.** Build scales in a perceptual space (OKLCH), so steps look even and hue shifts don't change lightness.
@@ -41,7 +47,7 @@ Sources: Figma's [UI design principles](https://www.figma.com/resource-library/u
 - **Easing.** Ease-out for entering, ease-in for leaving, ease-in-out for moving. Avoid linear except for progress and spinners.
 - **Cheap properties.** Animate `transform` and `opacity`. Animating layout (width, height, top) janks large lists, and FLIP is the pattern for reorders.
 - **Reduced motion.** Under `prefers-reduced-motion: reduce`, replace movement with a fade or an instant change. An indeterminate indicator stays visible but still. Nothing flashes more than three times a second (2.3.1).
-- **Feedback speed.** Respond within 100 ms, and show progress for anything over about 400 ms (the Doherty threshold), with a skeleton or spinner. Don't make people wait on an animation to continue.
+- **Feedback speed.** Acknowledge every action within 100 ms (a pressed, pending or optimistic state). Show no spinner or skeleton for work under about a second, because it only flashes: delay the indicator about 400 ms. Then show a skeleton for a page load, a spinner for one region at 1 to 10 s, and a percent bar with a cancel above 10 s. Don't make people wait on an animation to continue.
 - **Interruptible.** A new action cancels or reverses a running transition, and the user never waits for one to finish. `exit()` must always resolve.
 
 ## 4. Accessibility and inclusivity (WCAG 2.2 AA)
@@ -103,8 +109,15 @@ Sources: Figma's [UI design principles](https://www.figma.com/resource-library/u
 - **Serial position, peak-end and Von Restorff.** People remember the first, the last and the different. Put key actions first or last, make the end of a flow (success, confirmation) clear and good, and make only what matters stand out.
 - **Goal gradient and Zeigarnik.** Show progress in multi-step tasks. Unfinished work is remembered, so let people resume it.
 - **Aesthetic-usability effect.** A polished interface is forgiven more, and that can hide real problems. Test behaviour, not looks.
-- **Doherty threshold.** Feedback within 400 ms keeps people in flow.
+- **Doherty threshold.** A response within about 400 ms keeps people in flow. Acknowledge at once, and show a loading indicator only once work passes about a second (see Feedback speed).
 - **Paradox of the active user.** People don't read docs first, so the interface teaches itself through labels, hints and empty states that say what to do.
+
+## 9. Tokens and theming
+
+- **Three tiers.** Inputs (accent, neutral tint, radius, unit, type base and ratio, density) feed semantic tokens (`--ui-bg`, `--ui-fg`, `--ui-border`, `--ui-accent`…), which feed rare component tokens. Components read semantic tokens only.
+- **Themes swap values, never names.** Renaming or removing a token is breaking: alias the old name for a minor, mark it in the changeset, and give a `clarusjs migrate` step or a find-and-replace recipe.
+- **Promote late.** A component-level value becomes a global token once three components need it.
+- **One vocabulary.** The docs theme and the UI library read the same tokens, so a site rebrands once.
 
 ## Audit checklist
 
@@ -122,8 +135,10 @@ Each finding names the principle, the element (page and selector, or file:line) 
 6. **Keyboard:** reachable, operable and escapable, with a visible focus ring that isn't covered. Focus returns after dialogs close, and roving focus works in composites.
 7. **Names and roles:** every control is named, native elements are used where they fit, and the ARIA pattern matches APG.
 8. **Targets:** 24 × 24 CSS px minimum, with no drag-only interaction.
-9. **Status:** loading, saving, errors and success are visible and announced, and feedback comes within 400 ms.
+9. **Status:** loading, saving, errors and success are visible and announced. Every action is acknowledged within 100 ms, and no loading indicator appears for work under about a second.
 10. **Control:** a visible exit and Escape on every overlay or step, undo for reversible destructive actions, confirmation for irreversible ones, and no surprise navigation.
 11. **Errors:** constrained inputs, validation on blur or submit, messages that say how to fix, input kept, focus moved to errors.
 12. **Familiarity:** conventions followed, the same names and looks for the same things, and verb-first labels.
 13. **Consistency across the set:** a component matches its siblings in `@clarusjs/ui` (sizes, radii, focus style, states), and the docs theme matches the UI site where they share a part.
+14. **Restraint:** one saturated hue in chrome, one filled primary, no more than three type sizes in a component, and status color only on states. Check with a blur (about 8 px) and in grayscale: the intended focus still wins.
+15. **Tokens:** no raw color, size, radius, duration or z-index literal in component CSS (cite file:line), and light and dark derive from the same inputs.
