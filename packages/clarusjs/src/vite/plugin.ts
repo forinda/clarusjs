@@ -23,7 +23,7 @@ import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { checkModes } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
-import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, ROUTER_MODULE, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
+import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 import { clientPages, componentLoaderOf, isStateful, layoutsFor, pageGraph, type Files } from './graph.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
@@ -273,7 +273,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // clarusjs's own entries first, through add() too: a component named like one (cl-router.tscl) is an error.
         add(LOADER_ENTRY, here('../runtime/loader'))
         const client = clientPages(appRoot, modes, files)
-        if (client.size) add(ROUTER_ENTRY, ROUTER_MODULE)
+        if (client.size) add(ROUTER_ENTRY, '/cl-router.js')
         if (options.fragments) add(NAV_ENTRY, here('../runtime/fragments'))
         if (writeStyles(appRoot, files)) add(STYLES_ENTRY, resolve(appRoot, STYLES_FILE))
         const components = files.components(appRoot)
@@ -369,8 +369,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         return `${here('../runtime/navigate')}?cl-copy=${/router\.[jt]s$/.test(importer) ? 'router' : 'nav'}`
       }
       if (id === '/cl-loader.js') return here('../runtime/loader')
-      if (id === '/cl-router.js') return here('../runtime/router')
-      if (id === ROUTER_MODULE) return '\0' + ROUTER_MODULE
+      if (id === '/cl-router.js') return '\0cl-router'
       if (id === '/cl-nav.js') return here('../runtime/fragments')
       if (id === '/cl-hot.js') return here('../runtime/hot')
       if (id === ENTRY) return '\0' + ENTRY
@@ -401,8 +400,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         this.addWatchFile(file)
         return componentCss(root, files, file)
       }
-      // The built router's entry imports it, so its chunk keeps none of its exports (bytes; they're for tests).
-      if (id === '\0' + ROUTER_MODULE) return `import ${JSON.stringify(here('../runtime/router'))}`
+      // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
+      if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null
         const file = id.replace(/\?.*$/, '')

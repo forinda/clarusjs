@@ -158,8 +158,8 @@ function headOf(html: string, mask: (html: string) => string): [number, number] 
 
 /**
  * The completed `shell` with the completed `page`'s head tags that have a key (title, meta name/property, canonical;
- * not its charset) in place of its own, or after its viewport: a client route's shell, so a shared link unfurls without
- * JavaScript (#852). The page's own viewport is added after the shell's, which the router falls back to. Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.
+ * not its charset) in place of its own, or after its viewport: a client route's shell, so a shared link
+ * unfurls without JavaScript (#852). Set after the shell's own completion, so a tag both add (a transform's) isn't doubled.
  */
 export function withPageTags(shell: string, page: string, mask: (html: string) => string): string {
   const from = headOf(page, mask)
@@ -171,11 +171,9 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
     const k = key(t.text)
     if (k === undefined || k === 'meta:charset') continue
     const same = spansOf(head, mask).find((s) => key(s.text) === k)
-    // Its own viewport goes after the site's (or the default), which stays: the router falls back to that one for a
-    // client route without its own (#1063). Only one when they're the same.
-    if (k === 'meta:name:viewport') { if (same?.text !== t.text) added += t.text }
-    else if (same) head = setTag(head, t.text, mask)
-    else added += t.text
+    // A viewport is added (unless the same): the router falls back to the shell's for a page without one (#1063).
+    if (same && k !== 'meta:name:viewport') head = setTag(head, t.text, mask)
+    else if (same?.text !== t.text) added += t.text
   }
   const viewport = spansOf(head, mask).find((s) => key(s.text) === 'meta:name:viewport')
   const at = viewport ? viewport.at + viewport.text.length : 0

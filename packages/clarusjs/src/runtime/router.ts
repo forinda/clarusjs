@@ -34,7 +34,6 @@ export async function show(
   // Awaited right before the swap (where the in-between hooks run): false once a newer navigation has started,
   // then this one must not touch the document.
   isCurrent: () => Promise<boolean> | boolean,
-  // Aborts the page's requests (with its navigation).
   signal?: AbortSignal,
   load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
 ): Promise<boolean> {
@@ -70,8 +69,7 @@ export async function swapIn(html: string, title: (title: string) => string = (t
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
   document.title = title(doc.title) // before islands attach: the loader announces it
-  // The shell has the site's viewport, then the page's own (#1063): set to the next page's last (<cl-head> or head),
-  // else the site's. After the body, so it wins.
+  // the shell: the site's viewport, then the page's own
   const q = 'meta[name=viewport]'
   const [site, own] = document.head.querySelectorAll<HTMLMetaElement>(q)
   const next = [...doc.querySelectorAll<HTMLMetaElement>(q)].pop() ?? site

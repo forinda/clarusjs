@@ -60,7 +60,7 @@ function replay(recorded: ReturnType<typeof record>): void {
   for (const { target, e } of recorded.events) {
     if (!target.isConnected) continue
     if (e.type === 'submit') {
-      // With its submitter (its name and value), unless it left the form (requestSubmit() would throw).
+      // with its submitter, if still the form's
       const by = (e as SubmitEvent).submitter as HTMLButtonElement | null
       ;(target as HTMLFormElement).requestSubmit(by?.form == target ? by : null)
     }
