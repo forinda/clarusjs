@@ -746,3 +746,18 @@ test('#842: @for takes a list that may be null or undefined; a non-iterable is s
     expect.stringMatching(/^src\/a\.tscl:8:16 Argument of type 'number' is not assignable to parameter of type 'Iterable<unknown>'/),
   ])
 })
+
+// A shared() store must have get(): the compiled reads call it. A store without one is the error that says what to pass.
+test('#884: shared() of a store without get() is an error, not a never value', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  let x = shared({ initial: 0, set(_v: number) {} })
+  let y = shared({ initial: 0, get: () => 1, set(_v: number) {} })
+</script>
+<p>{{ x }} {{ y.toFixed() }}</p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:2:18 .*is not assignable to parameter of type '"a state\(\) or from\(\) store, not a derived\(\)"'/),
+  ])
+})
