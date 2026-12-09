@@ -65,7 +65,8 @@ const EXISTING = ['font', 'radius', 'bg', 'fg', 'muted', 'border', 'accent', 'ac
 const NEW = ['card', 'card-fg', 'popover', 'popover-fg', 'secondary', 'secondary-fg', 'muted-bg', 'accent-soft-fg', 'danger-fg', 'input', 'ring', 'sidebar', 'sidebar-fg', 'sidebar-accent', 'sidebar-accent-fg', 'sidebar-border', 'font-heading', 'font-mono', 'font-size', 'success', 'success-fg', 'warning', 'warning-fg']
 const CHART = [1, 2, 3, 4, 5].map((n) => `chart-${n}`)
 const SPACE = ['space', ...[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => `space-${n}`), 'control-sm', 'control-md', 'control-lg']
-const SCALES = ['radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
+const TYPE = ['type-ratio', 'text-xs', 'text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl', 'leading-tight', 'leading-normal', 'weight-regular', 'weight-medium', 'weight-semibold', 'weight-bold']
+const SCALES = [...TYPE, 'radius-sm', 'radius-md', 'radius-lg', 'radius-full', 'duration-fast', 'duration-normal', 'ease-standard', 'ease-enter', 'z-overlay', 'z-toast', 'focus-width', 'focus-offset']
 const MODELESS = ['font', 'font-heading', 'font-mono', 'font-size', 'radius', ...SPACE, ...SCALES]
 
 test('theme builder: the :root rule defines 40 tokens (5 of them chart colours) and the spacing scale, and both dark rules define every colour token', () => {
@@ -95,7 +96,7 @@ test('theme builder: new tokens default to today\'s values', () => {
     expect(set['sidebar-border']).toBe(set.border)
   }
   expect(light['danger-fg']).toBe('#ffffff')
-  expect(light['font-size']).toBe('14px')
+  expect(light['font-size']).toBe('0.875rem')
   expect(light['font-heading']).toBe('var(--ui-font)')
   expect(light['font-mono']).toBe('ui-monospace, monospace')
 })
@@ -130,8 +131,8 @@ test('theme builder: text sizes scale from --ui-font-size', () => {
   const sizes = [...rulesPart.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1]!)
   const fonts = [...rulesPart.matchAll(/(?<![-\w])font:\s*([^;]+);/g)].map((m) => m[1]!)
   expect(sizes.length + fonts.length).toBeGreaterThan(0)
-  for (const v of sizes) expect(v).toMatch(/var\(--ui-font-size\)|^inherit$/)
-  for (const v of fonts) expect(v).toMatch(/var\(--ui-font-size\)|^inherit$/)
+  for (const v of sizes) expect(v).toMatch(/var\(--ui-(font-size|text-[\w]+)\)|^inherit$/)
+  for (const v of fonts) expect(v).toMatch(/var\(--ui-(font-size|text-[\w]+)\)|^inherit$/)
 })
 
 test('theme builder: no literal colours outside the token rules', () => {
@@ -235,4 +236,22 @@ test('R5a: radius, motion, layer and focus scales: tokens on :root, and every ru
   for (const [, v] of rules.matchAll(/z-index:\s*([^;]+);/g)) expect(v, `z ${v}`).toMatch(/^(1|var\(--ui-z-[a-z]+\))$/)
   for (const [, v] of rules.matchAll(/outline:\s*([^;]+);/g)) if (v !== 'none') expect(v, `outline ${v}`).toMatch(/^var\(--ui-focus-width\) (solid|dashed) var\(--ui-ring\)$/)
   for (const [, v] of rules.matchAll(/outline-offset:\s*([^;]+);/g)) expect(v, `offset ${v}`).toMatch(/^(var\(--ui-focus-offset\)|calc\(var\(--ui-focus-width\) \* -1\))$/)
+})
+
+test('R5b: type scale from a rem base: 1.2 ratio upward, two small steps, leading and weights as tokens; rules use them', () => {
+  expect(light['font-size']).toBe('0.875rem') // follows the reader's browser setting (D4)
+  expect(light['type-ratio']).toBe('1.2')
+  expect(light['text-xs']).toBe('calc(var(--ui-font-size) - 0.125rem)')
+  expect(light['text-sm']).toBe('calc(var(--ui-font-size) - 0.0625rem)')
+  expect(light['text-md']).toBe('var(--ui-font-size)')
+  expect(light['text-lg']).toBe('calc(var(--ui-font-size) * var(--ui-type-ratio))')
+  expect(light['text-xl']).toBe('calc(var(--ui-text-lg) * var(--ui-type-ratio))')
+  expect(light['text-2xl']).toBe('calc(var(--ui-text-xl) * var(--ui-type-ratio))')
+  expect([light['leading-tight'], light['leading-normal']]).toEqual(['1.25', '1.5'])
+  expect(['regular', 'medium', 'semibold', 'bold'].map((w) => light[`weight-${w}`])).toEqual(['400', '500', '600', '700'])
+  const rules = rulesPart.replace(/\/\*[\s\S]*?\*\//g, '')
+  expect(rules).not.toMatch(/calc\(var\(--ui-font-size\) [-+]/)
+  for (const [, v] of rules.matchAll(/font-weight:\s*([^;]+);/g)) expect(v, `weight ${v}`).toMatch(/^(var\(--ui-weight-(regular|medium|semibold|bold)\)|inherit)$/)
+  for (const [, v] of rules.matchAll(/(?<![-\w])font:\s*([^;]+);/g)) expect(v, `font ${v}`).not.toMatch(/^\d/)
+  for (const [, v] of rules.matchAll(/line-height:\s*([^;]+);/g)) expect(v, `leading ${v}`).not.toMatch(/^1\.5$/)
 })

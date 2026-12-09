@@ -159,7 +159,7 @@
       font: var(--ui-font-size) var(--ui-font);
     }
     :where([data-part='appointment-label']) {
-      font-weight: 500;
+      font-weight: var(--ui-weight-medium);
     }
     :where([data-part='appointment-trigger']) {
       display: inline-flex;

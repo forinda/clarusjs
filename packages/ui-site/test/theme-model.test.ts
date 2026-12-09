@@ -145,3 +145,12 @@ test('R5a: toCss writes the radius, motion, layer and focus scales in the light 
   expect(first).toContain('--ui-radius: 12px;')
   expect(first).toContain('--ui-radius-sm: calc(var(--ui-radius) / 2);')
 })
+
+test('R5b: the builder offers text sizes in rem (they follow the reader\'s setting); links with the old px sizes still open', async () => {
+  const { SIZES } = await import('../src/theme/options.ts')
+  expect(SIZES).toEqual(['0.8125rem', '0.875rem', '0.9375rem', '1rem', '1.125rem'])
+  expect(presets.teal.light['font-size']).toBe('0.875rem')
+  expect(decode('teal~l!font-size!1rem')!.theme.light['font-size']).toBe('1rem')
+  expect(decode('teal~l!font-size!16px')).not.toBeNull()
+  expect(decode('teal~l!font-size!2rem')).toBeNull()
+})

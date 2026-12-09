@@ -49,7 +49,7 @@
     :where([data-part='radio-group']) > :where([data-part='legend']) {
       padding: 0;
       margin-bottom: var(--ui-space-1);
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where([data-part='radio']) {
       display: inline-flex;

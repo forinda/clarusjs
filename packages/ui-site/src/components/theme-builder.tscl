@@ -91,7 +91,7 @@
       ],
     },
   ]
-  const SIZE_OPTIONS = SIZES.map((z) => ({ value: z, label: z }))
+  const SIZE_OPTIONS = SIZES.map((z) => ({ value: z, label: parseFloat(z) * 16 + 'px' })) // rem values, labelled at the default 16px
   const SHADOW_OPTIONS = [
     { value: 'none', label: 'None' },
     { value: 'soft', label: 'Soft' },

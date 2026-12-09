@@ -307,8 +307,8 @@ test('#tokens: components use the token for their role', () => {
 test('#tokens: text sizes scale from --ui-font-size', () => {
   for (const e of registry) for (const f of e.files.filter((x) => x.endsWith('.tscl'))) {
     const css = scoped(f)
-    for (const [, v] of css.matchAll(/font-size:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-font-size\)|^inherit$/)
-    for (const [, v] of css.matchAll(/(?<![-\w])font:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-font-size\)|^inherit$/)
+    for (const [, v] of css.matchAll(/font-size:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-(font-size|text-\w+)\)|^inherit$/)
+    for (const [, v] of css.matchAll(/(?<![-\w])font:\s*([^;]+);/g)) expect(v, f).toMatch(/var\(--ui-(font-size|text-\w+)\)|^inherit$/)
   }
 })
 
@@ -620,5 +620,12 @@ test('R2: outline and dashed buttons and the switch track draw their boundary wi
   expect(scoped('button.tscl')).toMatch(/\[data-variant='dashed'\]\) \{[^}]*border-color: var\(--ui-input\)/)
   for (const f of registry.flatMap((e) => [...e.files, ...(e.tailwind ?? [])]).filter((x) => /\.(tscl|css)$/.test(x))) {
     expect(source(f), f).not.toMatch(/bg-\(color:--ui-border\) relative|border-radius: 999px;\s*background: var\(--ui-border\)/)
+  }
+})
+
+test('R5b: no size a px step off the base and no weight outside 400-700: the type tokens instead', () => {
+  for (const f of registry.flatMap((e) => [...e.files, ...(e.tailwind ?? [])]).filter((x) => /\.(tscl|css)$/.test(x))) {
+    expect(source(f), f).not.toMatch(/calc\(var\(--ui-font-size\)(\s|_)?[-+](\s|_)?\d+px\)/)
+    expect(source(f), f).not.toMatch(/font-weight: (100|200|300|650|800|900)\b|font: (100|200|300|650|800|900) /)
   }
 })

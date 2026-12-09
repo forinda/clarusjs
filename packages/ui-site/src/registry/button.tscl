@@ -68,7 +68,7 @@
       border-end-end-radius: var(--ui-group-radius-end, var(--ui-radius));
       background: var(--ui-accent);
       color: var(--ui-accent-fg);
-      font: 600 var(--ui-font-size)/1 var(--ui-font);
+      font: var(--ui-weight-semibold) var(--ui-font-size)/1 var(--ui-font);
       cursor: pointer;
     }
     :where(:scope:hover) {
@@ -126,12 +126,12 @@
     :where(:scope[data-size='sm']) {
       min-height: var(--ui-control-sm);
       padding: 0 calc(var(--ui-space) * 2.5);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where(:scope[data-size='lg']) {
       min-height: var(--ui-control-lg);
       padding: 0 var(--ui-space-5);
-      font-size: calc(var(--ui-font-size) + 2px);
+      font-size: var(--ui-text-lg);
     }
     :where(:scope[data-block='true']) {
       display: flex;

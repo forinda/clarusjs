@@ -76,7 +76,7 @@
       gap: var(--ui-space-2);
       align-items: center;
       margin: 0 0 var(--ui-space-3);
-      font-weight: 700;
+      font-weight: var(--ui-weight-bold);
     }
     :where(.dash [data-part='sidebar'] a) {
       display: flex;
@@ -139,7 +139,7 @@
     :where(.dash-stats) .dash-stat-value {
       margin: var(--ui-space-1) 0 0;
       font-size: calc(var(--ui-font-size) * 1.9);
-      font-weight: 700;
+      font-weight: var(--ui-weight-bold);
       font-variant-numeric: tabular-nums;
     }
     :where(.dash-chart-title) {
@@ -185,7 +185,7 @@
       background: transparent;
       color: inherit;
       font: inherit;
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
       cursor: pointer;
     }
     :where(.dash-table-status button[aria-pressed='true']) {
@@ -193,7 +193,7 @@
     }
     :where(.dash-table-count) {
       color: var(--ui-muted);
-      font-weight: 400;
+      font-weight: var(--ui-weight-regular);
       font-variant-numeric: tabular-nums;
     }
     :where(.dash-table-status button:focus-visible),

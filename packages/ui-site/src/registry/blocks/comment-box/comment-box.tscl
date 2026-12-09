@@ -169,7 +169,7 @@
     :where(.hint) {
       margin: 0;
       color: var(--ui-muted);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
     }
     :where(.actions) {
       display: flex;

@@ -18,7 +18,7 @@
 
   /* Buttons: triggers and closes. */
   :where([data-part='trigger'], [data-part='close']) {
-    font: 600 var(--ui-font-size) var(--ui-font);
+    font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
     padding: var(--ui-space-2) calc(var(--ui-space) * 3.5);
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius);
@@ -42,7 +42,7 @@
     background: var(--ui-card);
     color: var(--ui-card-fg);
     box-shadow: var(--ui-shadow);
-    font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
   /* A modal one centres above the on-screen keyboard (--ui-keyboard-inset, from virtual-keyboard.js; 0 without it). */
   :where([data-part='dialog']:modal) {
@@ -68,7 +68,7 @@
   }
   :where([data-part='title']) {
     margin: 0 0 var(--ui-space-2);
-    font-size: calc(var(--ui-font-size) + 4px);
+    font-size: var(--ui-text-lg);
   }
 
   @media (prefers-reduced-motion: reduce) {

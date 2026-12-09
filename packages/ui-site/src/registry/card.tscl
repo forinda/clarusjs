@@ -31,7 +31,7 @@
     :where([data-part='card-header'] h3),
     :where([data-part='card-header'] h4) {
       margin: 0;
-      font-size: calc(var(--ui-font-size) + 4px);
+      font-size: var(--ui-text-lg);
     }
     :where([data-part='card-header'] p) {
       margin: var(--ui-space-1) 0 0;

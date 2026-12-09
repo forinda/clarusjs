@@ -7,7 +7,7 @@ const teal: Theme = {
     'font': 'system-ui, sans-serif',
     'font-heading': 'var(--ui-font)',
     'font-mono': 'ui-monospace, monospace',
-    'font-size': '14px',
+    'font-size': '0.875rem',
     'radius': '8px',
     'space': '4px',
     'bg': '#ffffff',

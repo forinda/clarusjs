@@ -22,7 +22,7 @@
 
   /* Tabs: a row of tabs over the panels; the selected one is underlined (not colour alone). */
   :where([data-part='tabs']) {
-    @apply font-normal text-[calc(var(--ui-font-size)_+_1px)] leading-[1.5] font-(family-name:--ui-font) text-(color:--ui-fg);
+    @apply font-normal text-(length:--ui-font-size) leading-[1.5] font-(family-name:--ui-font) text-(color:--ui-fg);
   }
   :where([data-part='tabs']) > :where([data-part='list']) {
     @apply flex gap-(--ui-space-1) border-b [border-bottom-style:solid] border-b-(color:--ui-border);

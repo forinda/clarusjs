@@ -243,7 +243,7 @@
       background: var(--ui-bg);
       color: var(--ui-fg);
       font: inherit;
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
       cursor: pointer;
     }
     /* The month takes the room that's left (width 0: its names don't widen the calendar); the year keeps its size. */
@@ -298,8 +298,8 @@
     :where([data-part='calendar-grid'] th) {
       padding: 0 0 var(--ui-space-1);
       color: var(--ui-muted);
-      font-weight: 400;
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-weight: var(--ui-weight-regular);
+      font-size: var(--ui-text-sm);
     }
     :where([data-part='calendar-grid'] td) {
       padding: calc(var(--ui-space) / 4);
@@ -323,7 +323,7 @@
       color: var(--ui-muted);
     }
     :where([data-part='calendar-day'][aria-current='date']) {
-      font-weight: 700;
+      font-weight: var(--ui-weight-bold);
       text-decoration: underline;
       text-underline-offset: 3px;
     }

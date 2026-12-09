@@ -2,7 +2,7 @@
 // only). Turned into theme.css text, a dark set from a light one, a WCAG contrast check, and a compact link.
 import { TOKEN_NAMES } from './names.ts'
 import { presets, type PresetName } from './presets.ts'
-import { DENSITIES, FONTS, HEADINGS, MONOS, SHADOWS } from './options.ts'
+import { DENSITIES, FONTS, HEADINGS, MONOS, SHADOWS, SIZES } from './options.ts'
 
 export type Mode = 'light' | 'dark'
 export type Theme = { light: Record<string, string>; dark: Record<string, string> }
@@ -15,11 +15,24 @@ export const SPACE_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12]
 export const CONTROL_SIZES: [size: 'sm' | 'md' | 'lg', steps: number][] = [['sm', 7.5], ['md', 9], ['lg', 11]]
 /**
  * The scales, as [token, value]: spacing and control heights from --ui-space, radii from --ui-radius, then motion,
- * layers and focus. Computed where they're declared, so wherever a unit changes, declare these too.
+ * type, layers and focus. Computed where they're declared, so wherever a unit changes, declare these too.
  */
 export const SCALE: [name: string, value: string][] = [
   ...SPACE_STEPS.map((n): [string, string] => [`space-${n}`, `calc(var(--ui-space) * ${n})`]),
   ...CONTROL_SIZES.map(([size, n]): [string, string] => [`control-${size}`, `calc(var(--ui-space) * ${n})`]),
+  ['type-ratio', '1.2'],
+  ['text-xs', 'calc(var(--ui-font-size) - 0.125rem)'],
+  ['text-sm', 'calc(var(--ui-font-size) - 0.0625rem)'],
+  ['text-md', 'var(--ui-font-size)'],
+  ['text-lg', 'calc(var(--ui-font-size) * var(--ui-type-ratio))'],
+  ['text-xl', 'calc(var(--ui-text-lg) * var(--ui-type-ratio))'],
+  ['text-2xl', 'calc(var(--ui-text-xl) * var(--ui-type-ratio))'],
+  ['leading-tight', '1.25'],
+  ['leading-normal', '1.5'],
+  ['weight-regular', '400'],
+  ['weight-medium', '500'],
+  ['weight-semibold', '600'],
+  ['weight-bold', '700'],
   ['radius-sm', 'calc(var(--ui-radius) / 2)'],
   ['radius-md', 'var(--ui-radius)'],
   ['radius-lg', 'calc(var(--ui-radius) * 1.5)'],
@@ -139,13 +152,14 @@ export function encode(theme: Theme, name: string): string {
   return parts.join('~')
 }
 
-const PX = /^\d{1,2}px$/
+const PX = /^\d{1,2}px$/ // radii, and text sizes in links made before they were rem
 /** A value the builder could have produced: a #rrggbb colour, or one of its font, size, radius or shadow options. */
 function allowed(name: string, value: string, m: 'l' | 'd'): boolean {
   if (name === 'font') return FONTS.some((f) => f.value === value)
   if (name === 'font-heading') return HEADINGS.some((f) => f.value === value)
   if (name === 'font-mono') return MONOS.some((f) => f.value === value)
-  if (name === 'font-size' || name === 'radius') return PX.test(value)
+  if (name === 'font-size') return SIZES.includes(value) || PX.test(value)
+  if (name === 'radius') return PX.test(value)
   if (name === 'space') return DENSITIES.some((d) => d.value === value)
   if (name === 'shadow') return Object.values(SHADOWS).some((pair) => pair[m === 'l' ? 0 : 1] === value)
   return HEX.test(value)

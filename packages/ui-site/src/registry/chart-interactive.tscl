@@ -157,7 +157,7 @@
       background: var(--ui-popover);
       color: var(--ui-popover-fg);
       box-shadow: var(--ui-shadow);
-      font-size: calc(var(--ui-font-size) - 1px);
+      font-size: var(--ui-text-sm);
       pointer-events: none;
     }
     :where([data-part='chart-tooltip'] span)::before {

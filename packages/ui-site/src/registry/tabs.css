@@ -18,7 +18,7 @@
 
   /* Tabs: a row of tabs over the panels; the selected one is underlined (not colour alone). */
   :where([data-part='tabs']) {
-    font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
+    font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
     color: var(--ui-fg);
   }
   :where([data-part='tabs']) > :where([data-part='list']) {
@@ -27,7 +27,7 @@
     border-bottom: 1px solid var(--ui-border);
   }
   :where([data-part='tab']) {
-    font: 600 var(--ui-font-size) var(--ui-font);
+    font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
     padding: var(--ui-space-2) var(--ui-space-3);
     margin-bottom: calc(var(--ui-space) * -0.25);
     border: 0;

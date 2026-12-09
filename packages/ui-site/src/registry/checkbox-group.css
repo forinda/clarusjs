@@ -76,7 +76,7 @@
   :where([data-part='checkbox-group']) > :where([data-part='legend']) {
     padding: 0;
     margin-bottom: var(--ui-space-1);
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
   }
   :where([data-part='checkbox-group']) > :where([data-all]) {
     padding-bottom: var(--ui-space-2);

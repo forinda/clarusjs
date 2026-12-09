@@ -42,7 +42,7 @@
     :where(h2) {
       max-width: 20ch;
       margin: 0;
-      font: 700 clamp(calc(var(--ui-font-size) * 1.75), 4vw, calc(var(--ui-font-size) * 2.75)) / 1.1 var(--ui-font-heading);
+      font: var(--ui-weight-bold) clamp(calc(var(--ui-font-size) * 1.75), 4vw, calc(var(--ui-font-size) * 2.75)) / 1.1 var(--ui-font-heading);
       letter-spacing: -0.02em;
       text-wrap: balance;
     }

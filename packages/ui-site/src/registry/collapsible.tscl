@@ -16,7 +16,7 @@
   @layer components {
     :where([data-part='collapsible-trigger']) {
       cursor: pointer;
-      font: 600 var(--ui-font-size) var(--ui-font);
+      font: var(--ui-weight-semibold) var(--ui-font-size) var(--ui-font);
       color: var(--ui-fg);
     }
     :where([data-part='collapsible-trigger']:focus-visible) {

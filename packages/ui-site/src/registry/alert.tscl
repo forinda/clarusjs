@@ -27,7 +27,7 @@
       border-radius: var(--ui-radius);
       background: var(--ui-bg);
       color: var(--ui-fg);
-      font: var(--ui-font-size)/1.5 var(--ui-font);
+      font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
     }
     :where(:scope[data-variant='destructive']) {
       border-color: var(--ui-danger);
@@ -43,7 +43,7 @@
     }
     :where([data-part='alert-title']) {
       margin: 0;
-      font-weight: 600;
+      font-weight: var(--ui-weight-semibold);
     }
     :where([data-part='alert-title']:empty) {
       display: none;

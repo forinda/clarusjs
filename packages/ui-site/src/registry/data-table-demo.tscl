@@ -197,7 +197,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
     cursor: pointer;
   }
   .people-teams button[aria-pressed='true'] {
@@ -205,7 +205,7 @@
   }
   .people-count {
     color: var(--ui-muted);
-    font-weight: 400;
+    font-weight: var(--ui-weight-regular);
     font-variant-numeric: tabular-nums;
   }
   .people-pages {
@@ -239,7 +239,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--ui-weight-semibold);
     cursor: pointer;
   }
   /* The resize handle: the header's end edge, a line while hovered, held or focused. */

@@ -11,7 +11,7 @@
   data-part="badge"
   [data-variant]="props.variant"
   class="
-    inline-flex items-center gap-1 py-[calc(var(--ui-space)*0.5)] px-2 border border-transparent rounded-(--ui-radius-full) bg-primary text-primary-foreground font-sans font-semibold text-[length:calc(var(--ui-font-size)-2px)] leading-[1.4]
+    inline-flex items-center gap-1 py-[calc(var(--ui-space)*0.5)] px-2 border border-transparent rounded-(--ui-radius-full) bg-primary text-primary-foreground font-sans font-semibold text-(length:--ui-text-xs) leading-[1.4]
     data-[variant=secondary]:bg-secondary data-[variant=secondary]:text-secondary-foreground
     data-[variant=outline]:bg-transparent data-[variant=outline]:text-foreground data-[variant=outline]:border-border
     data-[variant=destructive]:bg-destructive data-[variant=destructive]:text-destructive-foreground

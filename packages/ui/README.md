@@ -21,6 +21,10 @@ pnpm add @clarusjs/ui @clarusjs/ui-primitives
   `--ui-space-12`, declared beside it. Set `--ui-space: 3px` for a compact look or `5px` for a roomy one; where you set
   it below `:root`, declare the steps there too (`--ui-space-4: calc(var(--ui-space) * 4)`…), as they're computed
   where they're declared.
+- **Type from a rem base:** `--ui-font-size` is `0.875rem` (14px at the browser's default, and it follows the
+  reader's setting). `--ui-text-lg`, `-xl` and `-2xl` step up by `--ui-type-ratio` (1.2); `--ui-text-sm` and `-xs` are
+  a sixteenth and an eighth of a rem smaller. Line heights `--ui-leading-tight` / `-normal` and weights
+  `--ui-weight-regular` / `-medium` / `-semibold` / `-bold` (400 to 700) sit beside them.
 - **Scales beside it:** radii `--ui-radius-sm` / `-md` / `-lg` / `-full` (from `--ui-radius`), motion
   `--ui-duration-fast` / `-normal` and `--ui-ease-standard` / `-enter`, layers `--ui-z-overlay` / `--ui-z-toast`, and
   the focus ring's `--ui-focus-width` / `--ui-focus-offset`. Like the spacing steps, the radii are computed where

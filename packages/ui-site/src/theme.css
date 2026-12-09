@@ -9,7 +9,7 @@
   --ui-font: system-ui, sans-serif;
   --ui-font-heading: var(--ui-font);
   --ui-font-mono: ui-monospace, monospace;
-  --ui-font-size: 14px;
+  --ui-font-size: 0.875rem;
   --ui-radius: 8px;
   --ui-space: 4px;
   --ui-bg: #ffffff;
@@ -61,6 +61,21 @@
   --ui-control-sm: calc(var(--ui-space) * 7.5);
   --ui-control-md: calc(var(--ui-space) * 9);
   --ui-control-lg: calc(var(--ui-space) * 11);
+  /* Type: --ui-font-size (md) in rem; larger steps by the 1.2 ratio, two small steps a sixteenth of a rem apart (text
+     under 12px reads as too dense); line heights and the four weights. */
+  --ui-type-ratio: 1.2;
+  --ui-text-xs: calc(var(--ui-font-size) - 0.125rem);
+  --ui-text-sm: calc(var(--ui-font-size) - 0.0625rem);
+  --ui-text-md: var(--ui-font-size);
+  --ui-text-lg: calc(var(--ui-font-size) * var(--ui-type-ratio));
+  --ui-text-xl: calc(var(--ui-text-lg) * var(--ui-type-ratio));
+  --ui-text-2xl: calc(var(--ui-text-xl) * var(--ui-type-ratio));
+  --ui-leading-tight: 1.25;
+  --ui-leading-normal: 1.5;
+  --ui-weight-regular: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-semibold: 600;
+  --ui-weight-bold: 700;
   /* Radii from --ui-radius (md): sm for what sits inside a padded surface, lg for dialogs and cards, full for pills. */
   --ui-radius-sm: calc(var(--ui-radius) / 2);
   --ui-radius-md: var(--ui-radius);
