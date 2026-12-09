@@ -19,7 +19,7 @@ test('a throwing load() or render answers 500 with the 500 page; the details go 
     const body = await res.text()
     expect(body, path).toContain('<h1>Something broke (500)</h1>')
     expect(body, path).not.toContain(detail)
-    expect(log, path).toHaveBeenCalledWith(expect.stringContaining(detail))
+    expect(log, path).toHaveBeenCalledWith(expect.stringContaining(detail), expect.any(Error))
   }
 })
 
@@ -49,4 +49,25 @@ test('in development the error is thrown as it is, for the dev server to show wi
 test('review (#186): a 500 page with its own load() still gets status 500 (load() inputs are added to it)', async () => {
   const h = createHandler({ '/src/pages/500.tscl': errorPage }, { data: { '/src/pages/500.load.ts': async () => ({ load: () => ({}) }) } })
   expect(await (await h.fetch(new Request('http://x/500'))).text()).toContain('Something broke (500)')
+})
+
+test('#896: the log gets the error itself, so its stack and cause aren\'t lost (load(), endpoint, handle())', async () => {
+  const cause = new Error('connection refused')
+  const thrown = () => { throw new Error('query failed', { cause }) }
+  const h = createHandler({ '/src/pages/data.tscl': ok }, {
+    data: { '/src/pages/data.load.ts': async () => ({ load: thrown }) },
+    modes: { '/data': 'server' },
+    endpoints: { '/src/pages/api/x.ts': async () => ({ GET: thrown }) },
+  })
+  for (const path of ['/data', '/api/x']) {
+    log.mockClear()
+    expect((await h.fetch(new Request(`http://x${path}`))).status, path).toBe(500)
+    expect(log, path).toHaveBeenCalledTimes(1)
+    expect(log.mock.calls[0]![1], path).toMatchObject({ message: 'query failed', cause })
+  }
+  log.mockClear()
+  const hooked = createHandler({ '/src/pages/data.tscl': ok }, { hooks: { handle: thrown } })
+  expect((await hooked.fetch(new Request('http://x/data'))).status).toBe(500)
+  expect(log).toHaveBeenCalledTimes(1)
+  expect(log.mock.calls[0]![1]).toMatchObject({ message: 'query failed', cause })
 })

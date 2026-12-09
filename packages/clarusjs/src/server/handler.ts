@@ -444,8 +444,7 @@ export function createHandler(
           early = await options.hooks.handle({ request, cookies: jar.cookies, locals })
         } catch (err) {
           if (options.dev) throw err
-          console.error(`clarusjs: src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`)
-          return jar.apply(failure('src/server.ts: handle() failed'))
+          return jar.apply(failure(`src/server.ts: handle() failed: ${(err as Error)?.message ?? err}`, err))
         }
         if (early instanceof Response) return privately(jar.apply(early), true)
       }
@@ -470,7 +469,7 @@ export function createHandler(
           }
         } catch (err) {
           if (options.dev) throw err
-          return failure((err as Error).message)
+          return failure((err as Error).message, err)
         }
         // An endpoint's answer is the visitor's when the request carries credentials; without, it may be public data.
         visitor.only = request.headers.has('cookie') || request.headers.has('authorization')
@@ -523,7 +522,7 @@ export function createHandler(
       const fail = async (message: string, err?: unknown): Promise<Response> => {
         if (request.signal.aborted) return gone() // a loader given the signal fails with it: no 500 page to render
         if (options.dev) throw err ?? new Error(message)
-        const plain500 = failure(message)
+        const plain500 = failure(message, err)
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
         try {
           const page = await handler.fetch(new Request(new URL('/500', request.url), { method: request.method }))
@@ -716,8 +715,10 @@ function pageUrl(url: string, file: string): URL {
 /** The answer to a request whose client has gone (#868): nobody reads it. nginx's "client closed request". */
 const gone = () => new Response(null, { status: 499 })
 
-function failure(message: string): Response {
-  console.error(`[clarusjs] ${message}`)
+function failure(message: string, err?: unknown): Response {
+  // The error itself after the line: its stack and cause are what a production error is debugged from.
+  if (err === undefined) console.error(`[clarusjs] ${message}`)
+  else console.error(`[clarusjs] ${message}`, err)
   return new Response('Internal Server Error', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } })
 }
 
@@ -914,13 +915,11 @@ async function callEndpoint(file: string, mod: EndpointModule, context: LoadCont
     response = await fn(context)
   } catch (err) {
     if (options.dev) throw err
-    console.error(`clarusjs: ${file}: ${method} failed: ${(err as Error)?.message ?? err}`)
-    return failure(`${file}: ${method} failed`)
+    return failure(`${file}: ${method} failed: ${(err as Error)?.message ?? err}`, err)
   }
   if (!(response instanceof Response)) {
     const message = `${file}: ${method} must return a Response (got ${response === null ? 'null' : typeof response})`
     if (options.dev) throw new Error(message)
-    console.error(`clarusjs: ${message}`)
     return failure(message)
   }
   return method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response
