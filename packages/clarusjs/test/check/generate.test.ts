@@ -775,3 +775,22 @@ test('#842: @for over null, undefined or any type-checks', () => {
   })
   expect(errors).toEqual([])
 })
+
+// #1129: a comment between an imported state() and its comma: the specifier is blanked with its comma all the same.
+test('#1129: a runtime import with a comment before a comma type-checks', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { state /* c */, derived // d
+    , effect } from 'clarusjs/runtime'
+  let n = state(0)
+  const twice = derived(() => n * 2)
+  effect(() => { n = twice })
+</script>
+<button (click)="n++">{{ n.toFixed() }}</button>
+`,
+  })
+  expect(errors).toEqual([])
+})
