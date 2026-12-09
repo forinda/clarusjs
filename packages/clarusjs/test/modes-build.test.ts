@@ -114,6 +114,8 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
   expect(manifest.routes['/app/one'].js.files.some((f: string) => f.includes('render/'))).toBe(true)
 })
 
+// 1,840 B (was 1,760): the new page's islands that attach right away start loading as soon as its HTML is rendered,
+// before the swap, instead of once it is in: 1,755 B before, 1,840 B after (approved by the maintainer).
 // 1,760 B (was 1,740): the navigation's scroll (top, #hash, Back's position) right after the swap instead of once the
 // new page's islands have loaded, which on a first visit showed the page at the old position: 1,730 B before, 1,755 B
 // after (approved by the maintainer).
@@ -128,12 +130,12 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // islands attached before afterSwap). 1.4 KB until then: a client route that fails its first render shows the site's
 // 404 or 500 page (#196). 1.35 KB before, for
 // aborting a navigation (#193); 1.2 KB for the transitions of #182; 1.1 KB before; 1 KB before #167.
-test('size budget: the client router stays within 1,760 B gzip', async () => {
+test('size budget: the client router stays within 1,840 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(1760)
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(1840)
 })
 
 test('review: Netlify parameter names never collide', async () => {
@@ -197,17 +199,19 @@ test('#180: clarusjs/navigation ships only with islands that import it', async (
   expect(js.some((code) => code.includes('currententrychange'))).toBe(false) // this site never imports it
 })
 
+// 1,464 B (was 1,376): the new page's islands that attach right away start loading as soon as its fragment is parsed,
+// before the swap, instead of once it is in: 1,373 B before, 1,459 B after (approved by the maintainer).
 // 1,376 B (was 1,344): instant scroll under scroll-behavior: smooth (#905 item 3) takes it to 1,344 B with no room
 // left; a loader with a different hashed name moved it by a byte.
 // 1,344 B: refusing a fragment from another deploy (#923: a build id in pages and fragments, compared before the swap)
 // takes it from 1,277 B to 1,321 B. 1.25 KB: keeping the scroll position when asked (see the router's budget). 1.2 KB: review fixes on #186 (see the router's budget). 1.15 KB before: aborting a navigation (#193) stops its fragment request and can hold the URL until the page is ready (1 KB
 // until then).
-test('#36: with fragments on, static pages load the navigation script, which stays within 1,376 B gzip', async () => {
+test('#36: with fragments on, static pages load the navigation script, which stays within 1,464 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
   const nav = /<script type="module" src="(\/assets\/cl-nav-[^"]+)"><\/script>/.exec(html)?.[1]
   expect(nav).toBeDefined()
-  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1376)
+  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1464)
 })
 
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {
