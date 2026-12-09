@@ -383,7 +383,7 @@ Navigation API, swaps the fragment in and calls the loader's attach hook.
 
 ## 6. The runtime
 
-Target under 5 KB total; the POC aims at about 1–2 KB.
+Under 6 KB gzip in total (5,758 B, with child components inside islands measured); its budget is a test, `test/build.test.ts`.
 
 | Module | Job | Runs |
 |---|---|---|
