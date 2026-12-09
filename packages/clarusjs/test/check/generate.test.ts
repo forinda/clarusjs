@@ -794,3 +794,23 @@ test('#1129: a runtime import with a comment before a comma type-checks', () => 
   })
   expect(errors).toEqual([])
 })
+
+// The comma is found by a scan, not a regex: a long run of slashes or comments with no comma after is quick.
+test('#1129: a runtime import with a long comment run and no comma type-checks quickly', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const started = Date.now()
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { effect, state ${'/'.repeat(50_000)}
+    ${'/**/'.repeat(12_500)} } from 'clarusjs/runtime'
+  let n = state(0)
+  effect(() => { n = 1 })
+</script>
+<button (click)="n++">{{ n.toFixed() }}</button>
+`,
+  })
+  expect(errors).toEqual([])
+  expect(Date.now() - started).toBeLessThan(10_000)
+})

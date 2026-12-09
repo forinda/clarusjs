@@ -205,8 +205,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
       // blanked (with a comma after), so the declarations stay the only ones.
       const text = importedAs(imp.text, 'clarusjs/runtime').filter((x) => SIGNAL_CALLS.has(x.name))
         .reduce((t, x) => {
-          // the comma after it, past spaces and comments; newlines kept, so the lines after it keep their place
-          const end = x.end + (/^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*,/.exec(t.slice(x.end))?.[0].length ?? 0)
+          let i = x.end, r = /\s+|\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/y // past spaces and comments to its comma
+          while ((r.lastIndex = i, r.test(t))) i = r.lastIndex
+          const end = t[i] === ',' ? i + 1 : x.end
           return t.slice(0, x.start) + t.slice(x.start, end).replace(/[^\n]/g, ' ') + t.slice(end)
         }, imp.text)
       copy(text, parsed.script.start + imp.start)
