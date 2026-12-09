@@ -490,6 +490,9 @@ test('client tour: rendered in the browser, navigated without reloads, islands a
   await page.click('nav.tour a.next')
   await expect(page).toHaveURL(/\/tour\/2$/)
   await expect(page.locator('h1')).toHaveText('The router renders')
+  // #1074: the page's head tags are in <head> once each, replacing the shell's, and none are left in the body
+  expect(await page.locator('head meta[name="description"]').evaluateAll((m) => m.map((e) => e.getAttribute('content')))).toEqual(['A page rendered in the browser by the clarusjs router.'])
+  await expect(page.locator('body cl-head, body meta')).toHaveCount(0)
   await page.click('nav.tour a.next')
   await expect(page.locator('h1')).toHaveText('No reload')
   await page.goBack()
