@@ -72,7 +72,7 @@ export async function swapIn(html: string, title: (title: string) => string = (t
   document.body.replaceWith(doc.body)
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
     // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
-    if (old.type && !/^(module|(text|application)\/javascript)$/i.test(old.type)) continue
+    if (!/^(module|(text|application)\/javascript)?$/i.test(old.type)) continue
     const script = document.createElement('script')
     script.type = old.type
     script.textContent = old.textContent
