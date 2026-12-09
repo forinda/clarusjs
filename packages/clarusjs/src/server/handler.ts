@@ -510,10 +510,12 @@ export function createHandler(
       const url = new URL(pageRequest.url)
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+      // The 404 or 500 page, answered within this request: handle() has run, and its locals and cookies are this visitor's.
+      const errorPage = (path: string) => answer(new Request(new URL(path, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor)
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
       const notFound = async () => {
         if (pathname.endsWith(`/${DATA}`) || pathname.endsWith(`/${FRAG}`) || trim(pathname) === '/404' || !routes.some((r) => r.path === '/404')) return plain()
-        const page = await handler.fetch(new Request(new URL('/404', request.url), { method: request.method }))
+        const page = await errorPage('/404')
         if (page.status !== 200) return plain()
         return new Response(head ? null : rootLinks(await page.text(), options.base ?? '/'), { status: 404, headers: page.headers })
       }
@@ -525,7 +527,7 @@ export function createHandler(
         const plain500 = failure(message, err)
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
         try {
-          const page = await handler.fetch(new Request(new URL('/500', request.url), { method: request.method }))
+          const page = await errorPage('/500')
           if (page.status !== 200) return plain500
           return new Response(head ? null : rootLinks(await page.text(), options.base ?? '/'), { status: 500, headers: page.headers })
         } catch {

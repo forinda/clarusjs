@@ -71,3 +71,22 @@ test('#896: the log gets the error itself, so its stack and cause aren\'t lost (
   expect(log).toHaveBeenCalledTimes(1)
   expect(log.mock.calls[0]![1]).toMatchObject({ message: 'query failed', cause })
 })
+
+test('#896: the 404 and 500 pages render within the request: handle() runs once, and their load() sees its locals and cookies', async () => {
+  let handled = 0
+  const named = async () => ({ render: (p: { user?: string; status?: number }) => `<html><head><title>E</title></head><body><p>${p.status ?? 404} for ${p.user ?? 'nobody'}</p></body></html>` })
+  const h = createHandler({ '/src/pages/broken.tscl': broken, '/src/pages/404.tscl': named, '/src/pages/500.tscl': named }, {
+    modes: { '/broken': 'server', '/404': 'server', '/500': 'server' },
+    data: {
+      '/src/pages/404.load.ts': async () => ({ load: ({ locals }: any) => ({ user: locals.user }) }),
+      '/src/pages/500.load.ts': async () => ({ load: ({ cookies }: any) => ({ user: cookies.get('name') }) }),
+    },
+    // Signed-in visitors only: an anonymous request (as the error pages were fetched before) is sent to sign in.
+    hooks: { handle: ({ cookies, locals }: any) => { handled++; if (!cookies.get('name')) return new Response(null, { status: 303, headers: { location: '/sign-in' } }); locals.user = cookies.get('name') } },
+  })
+  const headers = { cookie: 'name=Ann' }
+  const missing = await h.fetch(new Request('http://x/missing', { headers }))
+  expect([missing.status, await missing.text(), handled]).toEqual([404, expect.stringContaining('<p>404 for Ann</p>'), 1])
+  const failed = await h.fetch(new Request('http://x/broken', { headers }))
+  expect([failed.status, await failed.text(), handled]).toEqual([500, expect.stringContaining('<p>500 for Ann</p>'), 2])
+})
