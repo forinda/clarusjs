@@ -119,7 +119,10 @@ function lock(root: string): { release(): void; touch(): void } {
     }
     let pid = NaN
     let age = 0
-    try { pid = Number(readFileSync(file, 'utf8').split(' ')[0] || NaN); age = Date.now() - statSync(file).mtimeMs } catch { continue } // released meanwhile
+    try { pid = Number(readFileSync(file, 'utf8').split(' ')[0] || NaN); age = Date.now() - statSync(file).mtimeMs } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue // released meanwhile
+      throw new Error(`clarusjs check: can't read the lock ${file} (${(e as NodeJS.ErrnoException).code}): remove it if no check is running`)
+    }
     // A lock without a pid is one being written: live, unless its writer died there (it's seconds old).
     const stale = age > LOCK_DEADLINE || (Number.isInteger(pid) && pid > 0 ? !alive(pid) : age > 5000)
     if (stale) { rmSync(file, { force: true }); continue }
@@ -137,7 +140,7 @@ export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** @internal tests: how long tsc may run */ tscTimeout?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -370,10 +373,17 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   const temp = `${buildInfo}.${process.pid}.tmp`
   if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
   touch() // tsc is the long part: the lock is fresh as it starts
+  // This thread is blocked while tsc runs, so it can't refresh the lock: tsc stops a minute before a waiter could take
+  // the lock over, and never outlives the run that started it for longer.
+  const tscTimeout = options.tscTimeout ?? LOCK_DEADLINE - 60_000
   let run
+  let timedOut = false
   try {
-    run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8' })
-    if (existsSync(temp)) renameSync(temp, buildInfo)
+    run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8', timeout: tscTimeout })
+    timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
+    if (timedOut) {
+      diagnostics.push({ file: posix(relative(root, configPath)), line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript didn't finish in ${tscTimeout / 1000} s and was stopped (a longer run would outlive the check's lock)` })
+    } else if (existsSync(temp)) renameSync(temp, buildInfo)
   } finally {
     rmSync(temp, { force: true })
   }
@@ -407,7 +417,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   }
 
   // tsc failed and said nothing this reads (it crashed, or its output changed): never "No errors."
-  if (run.status !== 0 && !seen) diagnostics.push({ file: configFile, line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript exited with ${run.status ?? run.signal ?? run.error?.message}: ${`${run.stderr}\n${run.stdout}`.trim().split('\n')[0] || 'no output'}` })
+  if (run.status !== 0 && !seen && !timedOut) diagnostics.push({ file: configFile, line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript exited with ${run.status ?? run.signal ?? run.error?.message}: ${`${run.stderr}\n${run.stdout}`.trim().split('\n')[0] || 'no output'}` })
   const errorLines = new Set(diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.file}:${d.line}`))
   diagnostics.push(...compilerOnly.filter((d) => !errorLines.has(`${d.file}:${d.line}`)))
   diagnostics.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column)

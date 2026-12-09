@@ -85,3 +85,27 @@ test('a lock naming a live process is taken over once it has not been refreshed 
     expect(existsSync(lock)).toBe(false)
   }
 }, 60_000)
+
+test('a lock path that cannot be read as a lock (a folder) is an error, not an endless wait', async () => {
+  const root = project()
+  mkdirSync(resolve(root, '.clarusjs/check.lock'), { recursive: true })
+  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', root, '--json'], { encoding: 'utf8', timeout: 15_000 })
+  expect(r.error).toBeUndefined() // not stopped by the timeout
+  expect(r.status).not.toBe(0)
+  expect(r.stderr).toMatch(/can't read the lock .*check\.lock/)
+}, 30_000)
+
+test('TypeScript is stopped before the lock could be taken over, with an error that says so', async () => {
+  const root = project()
+  // A TypeScript whose tsc never finishes.
+  const ts = resolve(root, 'slow-typescript')
+  mkdirSync(resolve(ts, 'bin'), { recursive: true })
+  writeFileSync(resolve(ts, 'package.json'), '{ "name": "typescript", "bin": { "tsc": "bin/tsc" } }')
+  writeFileSync(resolve(ts, 'bin/tsc'), 'setTimeout(() => {}, 60_000)\n')
+  const { check } = await import('../../src/cli/check.ts')
+  const started = Date.now()
+  const result = check({ root, typescript: ts, tscTimeout: 500 })
+  expect(Date.now() - started).toBeLessThan(20_000)
+  expect(result.diagnostics.map((d) => `${d.code}: ${d.message}`)).toContainEqual(expect.stringMatching(/^tsc: TypeScript didn't finish in 0\.5 s/))
+  expect(existsSync(resolve(root, '.clarusjs/check.lock'))).toBe(false)
+}, 30_000)
