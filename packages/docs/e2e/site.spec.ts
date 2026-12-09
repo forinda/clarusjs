@@ -3275,10 +3275,13 @@ test('#373: the version menu (a slot of the theme): the current version, release
   await menu.locator('summary').click()
   await expect(menu.getByRole('link', { name: `v${version} (latest)` })).toHaveAttribute('aria-current', 'true')
   // #129: each archived version, at the same page
-  // The served ones only: a retired version leaves the menu
-  for (const { version: v } of JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8')).versions.filter((x: { retired?: boolean }) => !x.retired)) {
+  // The served ones only: a retired version leaves the menu. The menu holds the newest five (menu: 5 in
+  // vite.config.ts); older ones are on All versions (the next test).
+  const served = JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8')).versions.filter((x: { retired?: boolean }) => !x.retired)
+  for (const { version: v } of served.slice(0, 5)) {
     await expect(menu.getByRole('link', { name: `v${v}`, exact: true })).toHaveAttribute('href', `/v${v}/guide/lists`)
   }
+  for (const { version: v } of served.slice(5)) await expect(menu.getByRole('link', { name: `v${v}`, exact: true })).toHaveCount(0)
   await menu.getByRole('link', { name: 'Release notes' }).click()
   await expect(page).toHaveURL(/\/releases$/)
   await context.close()

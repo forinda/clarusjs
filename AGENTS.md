@@ -10,7 +10,7 @@ clarusjs compiles `.tscl` components (templates with `{{ }}`, `@if`/`@for`, `(ev
 - a **client module**, only for stateful components: `attach(root, props)`, which wires signals to the server's HTML without re-rendering it.
 
 A Vite plugin picks the output per Vite environment and serves pages through a `fetch(Request) → Response` handler.
-Design: [docs/architecture.md](docs/architecture.md). Status: `0.x`. The template syntax and the script form are stable (see Rules); other APIs can still change between minor versions.
+Design: [docs/architecture.md](docs/architecture.md). Status: `0.x`, heading for 1.0 (#1043). The template syntax and the script form are stable (see Rules); the Vite plugin's options, the documented exports, the CLI and the HTML contract can still change between minor versions until 1.0 freezes them, so a change to one gets a changeset that says so. Runtime internals and `@internal` APIs stay free to change.
 
 ## Commands
 
@@ -49,8 +49,9 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 | `packages/docs/` | the docs site, built with clarusjs; private. Its Playwright tests (`e2e/`) run against the built site and are the end-to-end proof of each framework feature |
 | `examples/counter/` | the POC app (private workspace package, depends on `clarusjs: workspace:*`) |
 | `.changeset/` | pending changesets and config |
+| `.claude/agents/` | specialised agents for Claude Code, one per area (compiler, runtime, build, server, forms and fetch, UI and themes, UI audits, tooling, docs, review fixes, CI failures, batch planning): each carries its area's rules from this file |
 | `test/` | mirrors `src/`; `test/fixtures/` (components and small apps built by the build tests); `test/helpers.ts` (`importCode`) |
-| `docs/` | architecture (committed); `docs/superpowers/` holds local specs and plans (gitignored, never commit) |
+| `docs/` | architecture, decisions and `ui-principles.md` (what every UI must get right, with the audit checklist) (committed); `docs/superpowers/` holds local specs and plans (gitignored, never commit) |
 | `.scratch/` | local notes and research (gitignored, never commit) |
 
 ## Rules
