@@ -272,7 +272,7 @@ const oklch = (hex: string) => {
 }
 
 test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
-  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))')
+  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))')
   for (const k of ['secondary', 'muted-bg']) expect(derived[k], k).toBe('var(--ui-subtle)')
   expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
   expect(blockOf(":where([data-part='sidebar']) a:hover")).toContain('background: var(--ui-muted-bg);')
