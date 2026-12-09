@@ -1,0 +1,9 @@
+<script>
+  let names = state(['a', 'b'])
+</script>
+
+<ul>
+  @for (name of names; track $index) {
+    <li><button type="button" (click)="name = name.toUpperCase()">{{ name }}</button></li>
+  }
+</ul>

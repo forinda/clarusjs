@@ -1,0 +1,8 @@
+<script>
+  let count = state(0)
+</script>
+
+<div>
+  <p>Seen {{ count++ }} times</p>
+  <button type="button" (click)="count = 0">Reset</button>
+</div>

@@ -401,7 +401,7 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
@@ -453,4 +453,28 @@ test('#831 attribute-name: an aria-* name ARIA doesn\'t have, on any element', (
     '1:21 "aria-labeledby" is not an ARIA attribute: did you mean aria-labelledby?',
     '1:90 "aria-hiden" is not an ARIA attribute: did you mean aria-hidden?',
   ])
+})
+
+const unnotified = (source: string) => lint(source, file).filter((m) => m.rule === 'non-reactive-update').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
+
+test('non-reactive-update (#883 S3): a plain let a function or handler changes, shown by the template, is a warning', () => {
+  expect(unnotified('<script>\n  let n = 0\n  function inc() { n++ }\n</script>\n<p>{{ n }}</p><button (click)="inc()">+</button>')).toEqual([
+    "2:7 warning n changes but isn't state(), so the page won't show the change: let n = state(0)",
+  ])
+  // Written by a handler, or bound two ways
+  expect(unnotified('<script>let n = 0; let s</script><p [title]="s">{{ n }}</p><button (click)="n = n + 1">+</button><input [(value)]="s">')).toEqual([
+    "1:13 warning n changes but isn't state(), so the page won't show the change: let n = state(0)",
+    "1:24 warning s changes but isn't state(), so the page won't show the change: let s = state()",
+  ])
+})
+
+test('non-reactive-update: state, a let set only at setup, a let the template never shows and a shadowed name are fine', () => {
+  expect(unnotified('<script>let n = state(0); function inc() { n++ }</script><p>{{ n }}</p><button (click)="inc()">+</button>')).toEqual([])
+  expect(unnotified('<script>let n = 0; n = 5; const items = []</script><p>{{ n }}</p>')).toEqual([])
+  expect(unnotified('<script>let timer; function start() { timer = setTimeout(() => {}, 1) }</script><button (click)="start()">go</button>')).toEqual([])
+  expect(unnotified('<script>let n = 0; function f(n) { n++ }</script><p>{{ n }}</p><button (click)="f(1)">+</button>')).toEqual([])
+})
+
+test('non-reactive-update: a let read only in a callback the template holds is read when it runs, not shown', () => {
+  expect(unnotified('<script>let el; const keep = (x) => { el = x }</script><p [use]="keep">a</p><p [use]="(x) => f(x, el)">b</p>')).toEqual([])
 })

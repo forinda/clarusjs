@@ -863,14 +863,15 @@ function readsNames(node: N, code: string, names: Set<string>): boolean {
   return found
 }
 
-/** Does `expr` read any of `names`? */
 /**
  * Assignments and ++/-- to any of `names` in a script or event handler, skipping places where a local declaration
- * shadows the name: where each written name starts in `code`.
+ * shadows the name: where each written name starts in `code`. With `expression`, in a template expression, outside the
+ * functions it holds (a callback, `[use]="(el) => (ref = el)"`, runs later, not as the expression is read).
  */
-export function writesTo(code: string, names: Set<string>): { name: string; start: number }[] {
+export function writesTo(code: string, names: Set<string>, expression = false): { name: string; start: number }[] {
   const found: { name: string; start: number }[] = []
   const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
+    if (expression && /Function/.test(node.type)) return ''
     if (!entered.has(node)) {
       const shadowed = [...scopeNames(node)].filter((n) => active.has(n))
       if (shadowed.length) {
@@ -889,20 +890,49 @@ export function writesTo(code: string, names: Set<string>): { name: string; star
     }
     return undefined
   }
-  print(parseScript(code), code, visit(names, new WeakSet()))
+  print(expression ? parseExpr(code) : parseScript(code), code, visit(names, new WeakSet()))
   return found
 }
 
-export function referencesNames(expr: string, names: Set<string>): boolean {
+/** Does `expr` read any of `names`? `direct`: as it is evaluated, not in the functions it holds (they run later). */
+export function referencesNames(expr: string, names: Set<string>, direct = false): boolean {
   let found = false
   let js = expr // check asks, types and all
   try { js = stripExpr(expr).code } catch { return false } // <T>x: the compiler reports it, located
   print(parseExpr(js), js, (node, parent, key) => {
+    if (direct && /Function/.test(node.type)) return ''
     if (node.type === 'Identifier' && names.has(node.name) && !isBinding(parent, key)) found = true
     if (node.type === 'Property' && node.shorthand && names.has(node.value?.name)) found = true
     return undefined
   })
   return found
+}
+
+/**
+ * #883 S3: the script's top-level plain `let`s (not state(), derived() or shared()) that a function in it, or one of
+ * `handlers` (statements, types and all), writes: each with where its name starts in `code` and its initial value.
+ * Nothing notifies when they change. A write outside any function (setup) is fine.
+ */
+export function unnotifiedLets(code: string, handlers: string[]): { name: string; start: number; init: string }[] {
+  const ast = parseScript(code)
+  const lets = new Map<string, { start: number; init: string }>()
+  for (const stmt of ast.body as N[]) {
+    if (stmt.type !== 'VariableDeclaration' || stmt.kind !== 'let') continue
+    for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && !signalCall(d.init)) lets.set(d.id.name, { start: d.id.start, init: d.init ? code.slice(d.init.start, d.init.end) : 'undefined' })
+  }
+  if (!lets.size) return []
+  const names = new Set(lets.keys())
+  const functions: [number, number][] = []
+  const walk = (node: N): void => {
+    if (/Function/.test(node.type)) functions.push([node.start, node.end])
+    for (const value of Object.values(node)) for (const child of Array.isArray(value) ? value : [value]) if (isNode(child)) walk(child)
+  }
+  walk(ast)
+  const written = new Set(writesTo(code, names).filter((w) => functions.some(([a, b]) => w.start > a && w.start < b)).map((w) => w.name))
+  for (const h of handlers) {
+    try { for (const w of writesTo(stripExpr(h, true).code, names)) written.add(w.name) } catch {} // the compiler reports it
+  }
+  return [...lets].filter(([name]) => written.has(name)).map(([name, l]) => ({ name, ...l }))
 }
 
 /** The type of `expr`'s outermost node (`ArrowFunctionExpression`, `Identifier`…), or undefined if it doesn't parse. */

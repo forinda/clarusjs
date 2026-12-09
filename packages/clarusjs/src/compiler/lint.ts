@@ -4,7 +4,7 @@
 
 import { ClarusError } from './errors.ts'
 import { awaitLists, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { scriptDeclarations, scriptNames } from './script.ts'
+import { referencesNames, scriptDeclarations, scriptNames, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
@@ -15,7 +15,7 @@ import { ARIA, HTML_ATTRS } from './element-attrs.ts'
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -123,25 +123,25 @@ function namesIn(code: string | undefined): Set<string> {
   try { return code ? scriptNames(code) : new Set() } catch { return new Set() }
 }
 
-/** Every expression a template reads, as text: holes, bindings, conditions, lists. */
-function* expressions(nodes: TemplateNode[]): Generator<string> {
+/** Every expression a template reads, as text: holes, bindings, conditions, lists (and handlers, unless `shown`). */
+function* expressions(nodes: TemplateNode[], shown = false): Generator<string> {
   for (const n of nodes) {
     if (n.type === 'expr') yield n.expr
     else if (n.type === 'element') {
       for (const a of n.attrs) {
         if (a.kind === 'interp') for (const p of a.parts) { if (typeof p !== 'string') yield p.expr }
-        else if (a.kind !== 'static') yield a.expr
+        else if (a.kind !== 'static' && !(shown && a.kind === 'event')) yield a.expr
       }
-      yield* expressions(n.children)
+      yield* expressions(n.children, shown)
     } else if (n.type === 'if') {
       // @transition (name, options) around it reads names too.
       if (n.transition?.name) yield n.transition.name
       if (n.transition?.options) yield n.transition.options
-      for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children) }
+      for (const b of n.branches) { if (b.cond) yield b.cond; yield* expressions(b.children, shown) }
     }
-    else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children); if (n.empty) yield* expressions(n.empty) }
-    else if (n.type === 'fill') yield* expressions(n.children)
-    else if (n.type === 'await') { yield n.expr; for (const kids of awaitLists(n)) yield* expressions(kids) }
+    else if (n.type === 'for') { if (n.transition?.name) yield n.transition.name; if (n.transition?.options) yield n.transition.options; yield n.list; if (n.track) yield n.track; yield* expressions(n.children, shown); if (n.empty) yield* expressions(n.empty, shown) }
+    else if (n.type === 'fill') yield* expressions(n.children, shown)
+    else if (n.type === 'await') { yield n.expr; for (const kids of awaitLists(n)) yield* expressions(kids, shown) }
   }
 }
 
@@ -426,6 +426,24 @@ export const lintRules: LintRuleDef[] = [
       let declared: Set<string>
       try { declared = new Set(scriptDeclarations(parsed.script!.code).map((d) => d.name)) } catch { declared = new Set(Object.values(OLD)) }
       for (const o of old) report(o.start, deprecatedFactory(o.name), declared.has(OLD[o.name]!) ? undefined : { start: o.start, end: o.start + o.name.length, text: OLD[o.name]! })
+    },
+  },
+  {
+    // #883 S3: a plain `let` a function or handler changes, shown by the template: nothing tells the page it changed.
+    name: 'non-reactive-update',
+    check({ parsed, elements, report }) {
+      const script = parsed.script
+      if (!script) return
+      const handlers = elements.flatMap((el) => el.attrs.flatMap((a) => (a.kind === 'event' ? [a.expr] : a.kind === 'model' ? [`${a.expr} = undefined`] : [])))
+      let lets: ReturnType<typeof unnotifiedLets>
+      try { lets = unnotifiedLets(script.code, handlers) } catch { return } // the compiler reports it
+      if (!lets.length) return
+      // Read as the template renders: a callback in it ([use]="(el) => f(el, x)") reads the value when it runs.
+      const shown = [...expressions(parsed.nodes, true)]
+      for (const l of lets) {
+        if (!shown.some((e) => { try { return referencesNames(e, new Set([l.name]), true) } catch { return false } })) continue
+        report(script.start + l.start, `${l.name} changes but isn't state(), so the page won't show the change: let ${l.name} = state(${l.init.length > 40 || l.init.includes('\n') ? '…' : l.init === 'undefined' ? '' : l.init})`)
+      }
     },
   },
   {
