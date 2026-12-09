@@ -337,9 +337,9 @@ export function runtimeBindings(code: string, imports: readonly { text: string; 
 export function runtimeShadow(code: string, imports: readonly { text: string; start: number }[], inputs: boolean): { start: number; message: string } | undefined {
   const bound = runtimeBindings(code, imports)
   if (!bound.length) return undefined
-  const called = new Set<string>()
-  print(parseScript(code), code, (node) => {
-    if (node.type === 'CallExpression' && node.callee.type === 'Identifier') called.add(node.callee.name)
+  const called = new Set<string>() // calls to the top-level name, not to a function's own of that name
+  walkNames(parseScript(code), code, new Set(bound.map((d) => d.name)), (node, active) => {
+    if (node.type === 'CallExpression' && active.has(node.callee.name)) called.add(node.callee.name)
     return undefined
   })
   const d = bound.find((x) => called.has(x.name) || (x.name === 'state' && inputs))
