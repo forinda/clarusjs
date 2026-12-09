@@ -10,7 +10,7 @@ clarusjs compiles `.tscl` components (templates with `{{ }}`, `@if`/`@for`, `(ev
 - a **client module**, only for stateful components: `attach(root, props)`, which wires signals to the server's HTML without re-rendering it.
 
 A Vite plugin picks the output per Vite environment and serves pages through a `fetch(Request) → Response` handler.
-Design: [docs/architecture.md](docs/architecture.md). Status: `0.x`. The template syntax and the script form are stable (see Rules); other APIs can still change between minor versions.
+Design: [docs/architecture.md](docs/architecture.md). Status: `0.x`, heading for 1.0 (#1043). The template syntax and the script form are stable (see Rules); the Vite plugin's options, the documented exports, the CLI and the HTML contract can still change between minor versions until 1.0 freezes them, so a change to one gets a changeset that says so. Runtime internals and `@internal` APIs stay free to change.
 
 ## Commands
 

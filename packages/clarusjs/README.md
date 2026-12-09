@@ -14,7 +14,7 @@ Write components in a familiar template language. clarusjs compiles them to plai
 only for the parts that are interactive. Static sites, server rendering and client apps share one component model,
 and you can always see where each line runs.
 
-> Status: **0.x, with stable syntax.** The template syntax and the script form (`defProps()`, `defModel()`, `defEvents()`, `defContext()`) are stable: changes to them are additive, or come with `clarusjs migrate` and a deprecation that lasts at least one minor version, marked **Breaking** in the changelog. Other APIs (the Vite plugin's options, runtime internals, the HTML contract) can still change between minor versions.
+> Status: **0.x, with stable syntax, heading for 1.0.** The template syntax and the script form (`defProps()`, `defModel()`, `defEvents()`, `defContext()`) are stable: changes to them are additive, or come with `clarusjs migrate` and a deprecation that lasts at least one minor version, marked **Breaking** in the changelog. Next is **1.0**, which extends that promise to the rest of the public API: the Vite plugin's options, the documented exports, the CLI and the HTML contract. Until then those can still change between minor versions, each change marked in the changelog. Runtime internals and anything marked `@internal` stay free to change. What 1.0 needs: [#1043](https://github.com/forinda/clarusjs/issues/1043).
 
 ## Install
 
