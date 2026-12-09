@@ -1,0 +1,14 @@
+// createListener
+export declare function createListener(root?: string, options?: Pick<ServeOptions, 'origin' | 'allowedHosts'>): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>>;
+
+// serve
+export declare function serve(options?: ServeOptions): Promise<Server>;
+
+// ServeOptions
+export type ServeOptions = {
+    root?: string;
+    port?: number;
+    host?: string;
+    origin?: string;
+    allowedHosts?: string[] | true;
+};

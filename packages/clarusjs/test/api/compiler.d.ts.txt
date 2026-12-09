@@ -1,0 +1,299 @@
+// applyFixes
+export declare function applyFixes(source: string, messages: readonly LintMessage[]): string;
+
+// Attr
+export type Attr = {
+    kind: 'static';
+    name: string;
+    value: string | true;
+    start: number;
+} | {
+    kind: 'event';
+    name: string;
+    expr: string;
+    start: number;
+    ts?: string;
+} | {
+    kind: 'prop';
+    name: string;
+    expr: string;
+    start: number;
+    own?: [
+        string,
+        string
+    ][];
+} | {
+    kind: 'model';
+    name: string;
+    expr: string;
+    start: number;
+} | {
+    kind: 'interp';
+    name: string;
+    parts: (string | {
+        expr: string;
+        start: number;
+    })[];
+    start: number;
+};
+
+// checkIcons
+export declare function checkIcons(parsed: ParsedFile, file: string, source: string, icon: IconResolver | undefined): ClarusError[];
+
+// ClarusError
+export declare class ClarusError extends Error {
+    file: string;
+    line: number;
+    column: number;
+    constructor(text: string, file: string, source: string, offset: number);
+}
+
+// compile
+export declare function compile(source: string, options: CompileOptions): CompileResult;
+
+// CompileOptions
+export type CompileOptions = {
+    layouts?: string[];
+    components?: ComponentNames;
+    file: string;
+    target: 'server' | 'client';
+    clientUrl?: string;
+    renderImports?: boolean;
+    scope?: string;
+    collapseWhitespace?: boolean;
+    loader?: string;
+    hot?: string;
+    base?: string;
+    icon?: IconResolver;
+};
+
+// CompileResult
+export type CompileResult = {
+    code: string;
+    stateful: boolean;
+    css: string;
+    warnings: ClarusError[];
+};
+
+// COMPONENT_DIRS
+export declare const COMPONENT_DIRS: string[];
+
+// componentIndex
+export declare function componentIndex(files: string[], dirs: string[]): {
+    names: ComponentNames;
+    skipped: string[];
+};
+
+// ComponentNames
+export type ComponentNames = Record<string, string | string[]>;
+
+// EventDecl
+export type EventDecl = {
+    name: string;
+    type: string;
+    start: number;
+    nameStart: number;
+    typeStart: number;
+    doc?: string;
+};
+
+// IconResolver
+export type IconResolver = (name: string) => IconLookup;
+
+// ImportDecl
+export type ImportDecl = {
+    name: string;
+    from: string;
+    start: number;
+};
+
+// InputDecl
+export type InputDecl = {
+    name: string;
+    type: string;
+    default?: string;
+    start: number;
+    nameStart: number;
+    typeStart: number;
+    defaultStart?: number;
+    model?: true;
+    doc?: string;
+    key?: string;
+    optional?: true;
+    bindingStart?: number;
+    defaultTs?: string;
+};
+
+// Library
+export type Library = {
+    name: string;
+    prefix: string;
+    files: string[];
+};
+
+// libraryNames
+export declare function libraryNames(libraries: Library[]): ComponentNames;
+
+// lint
+export declare function lint(source: string, file: string, config?: LintConfig, extra?: LintRuleDef[], options?: {
+    envPrefix?: string | string[];
+}): LintMessage[];
+
+// LintConfig
+export type LintConfig = Partial<Record<LintRule, LintLevel>> & Record<string, LintLevel>;
+
+// LintContext
+export type LintContext = {
+    file: string;
+    source: string;
+    parsed: ParsedFile;
+    elements: LintElement[];
+    components: Set<string>;
+    reads(name: string): boolean;
+    report(start: number, message: string, fix?: LintFix): void;
+    envPrefix: string[];
+};
+
+// LintElement
+export type LintElement = Extract<TemplateNode, {
+    type: 'element';
+}>;
+
+// LintFix
+export type LintFix = {
+    start: number;
+    end: number;
+    text: string;
+};
+
+// LintLevel
+export type LintLevel = 'off' | 'warn' | 'error';
+
+// LintMessage
+export type LintMessage = {
+    rule: string;
+    severity: 'warning' | 'error';
+    message: string;
+    file: string;
+    line: number;
+    column: number;
+    start: number;
+    fix?: LintFix;
+};
+
+// LintRule
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update';
+
+// LintRuleDef
+export type LintRuleDef = {
+    name: string;
+    check(context: LintContext): void;
+};
+
+// lintRules
+export declare const lintRules: LintRuleDef[];
+
+// parse
+export declare function parse(source: string, file: string): ParsedFile;
+
+// ParsedFile
+export type ParsedFile = {
+    inputs: InputDecl[];
+    events: EventDecl[];
+    contexts: InputDecl[];
+    imports: ImportDecl[];
+    typeImports: TypeImport[];
+    types: TypeDecl[];
+    dataImports: DataImport[];
+    script?: Script;
+    serverScript?: Script & {
+        tag: number;
+    };
+    props?: {
+        name: string;
+        keys: string[];
+        nameStart: number;
+    };
+    emitStart?: number;
+    styles: {
+        css: string;
+        mode: 'scoped' | 'global' | 'plain';
+        start: number;
+        tag: number;
+    }[];
+    cssImports: {
+        from: string;
+        start: number;
+    }[];
+    layout?: 'none';
+    layoutStart?: number;
+    extends?: {
+        tag: string;
+        start: number;
+    };
+    nodes: TemplateNode[];
+};
+
+// TemplateNode
+export type TemplateNode = {
+    type: 'element';
+    tag: string;
+    attrs: Attr[];
+    children: TemplateNode[];
+    start: number;
+    end?: number;
+} | {
+    type: 'text';
+    value: string;
+    start: number;
+} | {
+    type: 'expr';
+    expr: string;
+    start: number;
+    json?: true;
+} | {
+    type: 'raw';
+    value: string;
+    start: number;
+} | {
+    type: 'if';
+    branches: {
+        cond: string | null;
+        condStart: number;
+        children: TemplateNode[];
+    }[];
+    start: number;
+    transition?: Transition;
+} | {
+    type: 'await';
+    expr: string;
+    exprStart: number;
+    pending: TemplateNode[];
+    then: AwaitBranch | null;
+    catch: AwaitBranch | null;
+    start: number;
+} | {
+    type: 'fill';
+    name: string;
+    params?: string;
+    paramsStart?: number;
+    children: TemplateNode[];
+    start: number;
+} | {
+    type: 'for';
+    item: string;
+    list: string;
+    track: string | null;
+    headStart: number;
+    itemStart: number;
+    listStart: number;
+    trackStart: number;
+    aliases: ForAlias[];
+    children: TemplateNode[];
+    empty: TemplateNode[] | null;
+    start: number;
+    transition?: Transition;
+};
+
+// withLibraries
+export declare function withLibraries(own: ComponentNames, libraries: ComponentNames): ComponentNames;

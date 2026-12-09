@@ -1,0 +1,66 @@
+// ClarusOptions
+export type ClarusOptions = {
+    routes?: ModeTable;
+    layouts?: {
+        layout: string;
+        include?: RoutePattern[];
+        exclude?: RoutePattern[];
+    }[];
+    components?: {
+        dirs?: string[];
+        auto?: boolean;
+        libraries?: LibraryOption[];
+    };
+    adapter?: 'netlify' | 'vercel' | 'cloudflare';
+    fragments?: boolean;
+    sources?: Source[];
+    links?: {
+        pages?: LinkLevel;
+        anchors?: LinkLevel;
+        outside?: LinkLevel;
+        strict?: boolean;
+        ignore?: string[];
+    };
+    lint?: LintConfig;
+    lintRules?: LintRuleDef[];
+    redirects?: Record<string, string>;
+    headers?: HeaderRules | false;
+    csp?: CspOption;
+    env?: EnvOption;
+    head?: Pick<HeadOptions, 'titleTemplate' | 'tags' | 'jsonLd'>;
+    site?: SiteOptions;
+    sitemap?: boolean | {
+        exclude?: string[];
+        images?: boolean;
+        include?: string[] | (() => string[] | Promise<string[]>);
+    };
+    robots?: boolean;
+    collapseWhitespace?: boolean;
+    compress?: boolean;
+};
+
+// default
+export default function clarusjs(options?: ClarusOptions): Plugin;
+
+// HeadTag
+export type HeadTag = [
+    tag: string,
+    attrs: Record<string, string | true>,
+    content?: string
+];
+
+// LinkLevel
+export type LinkLevel = 'error' | 'warn' | 'off';
+
+// Source
+export type Source = {
+    extension: string;
+    toTscl(code: string, file: string, context: SourceContext): string;
+};
+
+// SourceContext
+export type SourceContext = {
+    route: string;
+    root: string;
+    addDependency(file: string): void;
+};
