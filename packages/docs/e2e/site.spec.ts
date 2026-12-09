@@ -766,6 +766,15 @@ test('#916: a <summary> gets the focus ring, like links and buttons', async ({ p
   expect(ring).toEqual({ visible: true, style: 'solid', width: '2px' })
 })
 
+test("#916: the inline contents' links are 24px targets, the first one too (it sits right under the summary)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/guide/routing')
+  await page.locator('.toc-inline > summary').click()
+  const heights = await page.locator('.toc-inline a').evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height))
+  expect(heights.length).toBeGreaterThan(1)
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(24)
+})
+
 test('search: the focused input draws one indicator, its accent bottom line, not a square ring inside the rounded dialog', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')

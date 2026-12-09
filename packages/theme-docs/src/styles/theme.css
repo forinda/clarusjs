@@ -265,6 +265,8 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 .toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: 10px; }
 .toc-inline > summary { @apply flex items-center cursor-pointer; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 650; }
 .toc-inline ul { padding: 0 14px 12px; font-size: 14px; }
+/* 24px targets (WCAG 2.5.8): the first link sits right under the summary, too close to pass by spacing. */
+.toc-inline a { display: inline-block; min-height: 24px; }
 
 /* Below 1280px: no room for the column; "On this page" is a box above the content, social links fold into ⋯. */
 @media (max-width: 1279px) {
