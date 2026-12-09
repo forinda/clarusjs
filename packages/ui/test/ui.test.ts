@@ -272,7 +272,7 @@ const oklch = (hex: string) => {
 }
 
 test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
-  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-bg))')
+  expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))')
   for (const k of ['secondary', 'muted-bg']) expect(derived[k], k).toBe('var(--ui-subtle)')
   expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
   expect(blockOf(":where([data-part='sidebar']) a:hover")).toContain('background: var(--ui-muted-bg);')
@@ -365,4 +365,13 @@ test('forced colours: a switch draws its track with a CanvasText border and its 
   expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked \{[^}]*background: Highlight;/)
   expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked::after \{[^}]*background: HighlightText;/)
   expect(forced).toMatch(/:where\(\[data-part='sidebar'\]\) a\[aria-current='page'\] \{[^}]*text-decoration: underline;/)
+})
+
+test('forced colours: a pressed toggle and a pressed editor tool are a Highlight fill (the tint, accent border and bar are dropped there)', () => {
+  const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
+  for (const sel of ["[data-part='toggle-item'])[aria-pressed='true']", "[data-part='tool'])[aria-pressed='true']"]) {
+    const rule = forced.slice(forced.indexOf(`:where(${sel} {`))
+    expect(rule, sel).toMatch(/^[^}]*forced-color-adjust: none;[^}]*background: Highlight;\s*color: HighlightText;/)
+    expect(forced, sel).toContain(`:where(${sel} * {\n      color: inherit;`)
+  }
 })

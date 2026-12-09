@@ -2,7 +2,7 @@
 // Highlight track and thumb when on, and the sidebar's current page an underline.
 import { expect, test } from '@playwright/test'
 
-test.use({ contextOptions: { forcedColors: 'active' } })
+test.use({ contextOptions: { forcedColors: 'active', reducedMotion: 'reduce' } }) // no transition: read the end state
 
 test('forced colours: a switch shows its track, and on, a Highlight track with a contrasting thumb', async ({ page }) => {
   await page.goto('/components/switch')

@@ -76,7 +76,7 @@
   }
   :where([data-part='tool'])[aria-pressed='true'] {
     /* not by colour alone */
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)];
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)] forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText] forced-colors:**:text-inherit;
   }
   :where([data-part='tool']):disabled {
     @apply opacity-40 cursor-not-allowed;
