@@ -285,4 +285,6 @@ import handler from './dist/server/index.mjs'
 export default { fetch: (request: Request) => handler.fetch(request) }
 ```
 
+Pages answer `GET` and `HEAD`. Any other method gets 405 with `Allow: GET, HEAD`, and `OPTIONS` gets 204 with the same header.
+
 With `adapter: 'netlify'`, the build writes that function for you (see [Vite plugin](/reference/vite-plugin#adapter)).

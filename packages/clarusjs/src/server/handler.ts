@@ -479,7 +479,9 @@ export function createHandler(
       }
     }
     {
-      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 })
+      // Pages answer GET and HEAD; RFC 9110 has a 405 say so in Allow, and OPTIONS asks for just that.
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { allow: 'GET, HEAD' } })
+      if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
       const pathname = new URL(request.url).pathname
       // '/guide/x/' is the same page as '/guide/x', in dev as on a static host.
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
