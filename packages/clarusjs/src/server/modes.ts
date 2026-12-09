@@ -7,12 +7,13 @@ export type Mode = 'static' | 'server' | 'client'
  * at build (the default). `'server'`: rendered for each request. `'client'`: rendered in the browser from its data.
  * @see https://clarusjs.com/guide/rendering-modes
  */
-export type ModeTable = Record<string, string>
+export type ModeTable = Record<string, Mode>
 
 const MODES = ['static', 'server', 'client']
 
 /** Throws on an unknown mode or a malformed pattern, naming it. */
-export function checkModes(table: ModeTable): void {
+// Takes any strings: a config written in JavaScript isn't type-checked, so an unknown mode is caught here.
+export function checkModes(table: Record<string, string>): void {
   for (const [pattern, mode] of Object.entries(table)) {
     if (!pattern.startsWith('/')) throw new Error(`clarusjs: route pattern "${pattern}" must start with /`)
     if (pattern.slice(0, -1).includes('*') || (pattern.endsWith('*') && !pattern.endsWith('/*'))) {
