@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, preview } from 'vite'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { serve } from '../../src/node/serve.ts'
+import { createListener, serve } from '../../src/node/serve.ts'
 import { headersCode, headersFor, parseHeaders } from '../../src/vite/headers.ts'
 import clarusjs, { type ClarusOptions } from '../../src/vite/plugin.ts'
 import { unscoped } from '../helpers.ts'
@@ -310,6 +310,15 @@ test('serve(): a request body over the limit ($BODY_LIMIT, else 1 MB) is refused
     await new Promise((done) => server.close(done))
   }
 }, 120_000)
+
+test('createListener(): a BODY_LIMIT that is not a positive whole number fails at creation, naming it', async () => {
+  process.env.BODY_LIMIT = '1.5MB'
+  try {
+    await expect(createListener(site({ 'src/pages/index.tscl': '<h1>Home</h1>' }))).rejects.toThrow('BODY_LIMIT must be a positive whole number of bytes, got "1.5MB"')
+  } finally {
+    delete process.env.BODY_LIMIT
+  }
+})
 
 test("adapters' withHeaders(): a response's own Cache-Control wins over a _headers rule", async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarus-headers-'))
