@@ -49,6 +49,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 | `packages/docs/` | the docs site, built with clarusjs; private. Its Playwright tests (`e2e/`) run against the built site and are the end-to-end proof of each framework feature |
 | `examples/counter/` | the POC app (private workspace package, depends on `clarusjs: workspace:*`) |
 | `.changeset/` | pending changesets and config |
+| `.claude/agents/` | specialised agents for Claude Code, one per area (compiler, runtime, build, server, forms and fetch, UI and themes, tooling, docs, review fixes, CI failures): each carries its area's rules from this file |
 | `test/` | mirrors `src/`; `test/fixtures/` (components and small apps built by the build tests); `test/helpers.ts` (`importCode`) |
 | `docs/` | architecture (committed); `docs/superpowers/` holds local specs and plans (gitignored, never commit) |
 | `.scratch/` | local notes and research (gitignored, never commit) |
