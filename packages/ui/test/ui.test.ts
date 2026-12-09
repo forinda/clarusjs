@@ -94,7 +94,7 @@ test('R6: surfaces alias the background; the accent brings its ring, hover and s
   for (const k of ['card-fg', 'popover-fg', 'sidebar-fg', 'secondary-fg', 'accent-soft-fg']) expect(derived[k], k).toBe('var(--ui-fg)')
   expect(derived['sidebar-border']).toBe('var(--ui-border)')
   expect(derived.ring).toBe('var(--ui-accent)')
-  expect(derived['accent-hover']).toBe('color-mix(in oklch, var(--ui-accent), black 10%)')
+  expect(derived['accent-hover']).toBe('light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%))')
   expect(derived['accent-soft']).toBe('color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))')
   expect(derived['sidebar-accent-fg']).toBe('var(--ui-accent-soft-fg)')
   // No input rule copies a derived value: override --ui-accent on [data-theme] or [data-ui-theme] and all of it follows.

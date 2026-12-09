@@ -72,7 +72,7 @@ export const DERIVED: [name: string, value: string][] = [
   ['sidebar-fg', 'var(--ui-fg)'],
   ['sidebar-border', 'var(--ui-border)'],
   ['ring', 'var(--ui-accent)'],
-  ['accent-hover', 'color-mix(in oklch, var(--ui-accent), black 10%)'],
+  ['accent-hover', 'light-dark(color-mix(in oklch, var(--ui-accent), black 10%), color-mix(in oklch, var(--ui-accent), white 20%))'],
   ['accent-soft', 'color-mix(in oklab, var(--ui-accent) 12%, var(--ui-bg))'],
   ['accent-soft-fg', 'var(--ui-fg)'],
   ['secondary', 'var(--ui-subtle)'],
