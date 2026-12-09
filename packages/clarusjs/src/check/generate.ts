@@ -58,6 +58,15 @@ function defaultedKeys(params: string): string[] {
   } catch { return [] }
 }
 
+// The script form's factories: what each hover says (they are compiled away, so these docs live here).
+const FACTORY_DOCS: [string, string][] = [
+  ['defProps', 'The component\'s inputs, typed by `T`: `const { size = \'md\' } = defProps<{ size?: \'sm\' | \'md\' }>()`. Compiled away; since 0.25.0 (`props()` before).'],
+  ['defModel', 'A two-way value the parent binds with `[(value)]`; written back when assigned: `let value = defModel<string>()`. Since 0.25.0 (`model()` before).'],
+  ['defEvents', 'The events this component sends, typed by `T`: `const emit = defEvents<{ pick: string }>()`, then `emit(\'pick\', id)`. Since 0.25.0 (`events()` before).'],
+  ['defContext', 'A value a component around this one provides, read through its key: `const tabs = defContext(tabsKey)`. Since 0.25.0 (`context()` before).'],
+]
+const FACTORY_NAME = /\b(defProps|defModel|defEvents|defContext)\s*[<(]/
+
 export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number] } {
   const parsed = parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
@@ -69,6 +78,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const mappings: Mapping[] = []
   let code = ''
   const emit = (text: string) => { code += text }
+  const factoryNames = new Set<string>() // the factories declared for hovers (below)
   const copy = (text: string, sourceStart: number) => { mappings.push([code.length, text.length, sourceStart, true]); code += text }
   const point = (text: string, sourceStart: number, sourceLength = 1) => { mappings.push([code.length, text.length, sourceStart, false, sourceLength]); code += text }
   // Where a trimmed expression starts in the source, searching from `from`.
@@ -97,6 +107,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('declare function derived<T>(fn: () => T): T\n')
   emit('/** A store\'s `state()` in this island: read and written as a plain variable, in sync with every island using it. @see https://clarusjs.com/reference/runtime#shared */\n')
   emit('declare function shared<T>(store: { get(): T }): T\n')
+  // defProps() and the other factories are compiled away: declared here only for their hover (see copyScript), and
+  // only those a script calls and doesn't declare itself (factory-shadow: then the name is the script's own).
+  const scriptsText = [parsed.serverScript, parsed.script].map((x) => x ? x.ts ?? x.code : '').join('\n')
+  for (const [name, doc] of FACTORY_DOCS) {
+    if (!new RegExp(`\\b${name}\\s*[<(]`).test(scriptsText) || new RegExp(`\\b(import|function|const|let|var|class)\\b[^;\\n]*\\b${name}\\b(?!\\s*[<(])`).test(scriptsText)) continue
+    factoryNames.add(name)
+    emit(`/** ${doc} @see https://clarusjs.com/reference/runtime#${name.toLowerCase()} */\ndeclare function ${name}(...args: unknown[]): unknown\n`)
+  }
   // effect() is used without importing it too (the compiler adds the import); not when the script imports it itself
   if (parsed.script && usesRuntime(parsed.script.code, [], 'effect')) {
     emit('/** Runs `fn` in the browser, and again when the state it read changes; it may return a cleanup. Returns a function that stops it. @see https://clarusjs.com/reference/runtime#effect */\n')
@@ -345,9 +363,15 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // defProps()/defModel()/defEvents() statements: declared above, from what they stand for
     // (in JavaScript, #734, the code already has them as spaces: the cut is the same length)
     for (const [s, e] of from.factories ?? []) moved.push({ text: (from.ts ?? from.code).slice(s, e), start: s })
+    // ...but the factory's name stays, as `void defProps;` at its place, so it hovers with its docs (declared above).
+    const named = new Map<number, { name: string; at: number }>() // statement start → its factory's name, where it is
+    for (const [s, e] of from.factories ?? []) {
+      const m = FACTORY_NAME.exec((from.ts ?? from.code).slice(s, e))
+      if (m && factoryNames.has(m[1]!)) named.set(s, { name: m[1]!, at: s + m.index })
+    }
     if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
-    const cuts = [
-      ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),
+    const cuts: { at: number; end: number; text: string; factory?: { name: string; at: number } }[] = [
+      ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' '), factory: named.get(t.start) })),
       // `export` on a type that stays here (export type Row = typeof item): the keyword can't be inside the check function
       ...(from.ts ? (from.stayingExports ?? []).map((at) => ({ at, end: at + 'export'.length, text: '      ' })) : []),
       ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: imp.text.replace(/[^\n]/g, ' ') })), // at the top already
@@ -356,6 +380,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
     let pos = 0
     for (const cut of cuts) {
       if (cut.at > pos) copy(body.slice(pos, cut.at), from.start + pos)
+      if (cut.factory) {
+        emit(';void ')
+        copy(cut.factory.name, from.start + cut.factory.at) // verbatim: it hovers (and renames) as written
+        emit(';')
+      }
       emit(cut.text)
       pos = Math.max(pos, cut.end)
     }

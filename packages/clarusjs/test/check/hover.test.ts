@@ -329,3 +329,24 @@ test('state, derived, shared and effect in a script show their docs on hover, no
     expect(h.docs, name).toContain(words)
   }
 })
+
+test('defProps, defModel, defEvents and defContext in a script show their docs on hover', () => {
+  const files = {
+    '/app/keys.ts': "import { contextKey } from 'clarusjs/runtime'\nexport const themeKey = contextKey<string>('theme')\n",
+    '/app/c.tscl': `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  const { size = 'md' } = defProps<{ size?: 'sm' | 'md' }>()
+  let value = defModel<string>()
+  const emit = defEvents<{ pick: string }>()
+  const theme = defContext(themeKey)
+</script>
+<p (click)="emit('pick', size)">{{ value }} {{ theme }}</p>
+`,
+  }
+  for (const [name, words] of [['defProps', 'inputs'], ['defModel', 'two-way'], ['defEvents', 'events'], ['defContext', 'context']] as const) {
+    const h = hover(files, '/app/c.tscl', name)
+    expect(h.mapped, name).toBe(true)
+    expect(h.docs, name).toContain(words)
+  }
+  expect(hover(files, '/app/c.tscl', '').errors).toEqual([])
+})

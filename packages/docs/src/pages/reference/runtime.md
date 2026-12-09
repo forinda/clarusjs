@@ -223,10 +223,10 @@ Everything an island starts in the browser (a timer, a listener, a subscription)
 
 An island's script already runs in a scope, as does each `@if` branch and `@for` row, so in a component you rarely call `scope()` yourself: `onDispose`, effects and `[use]` are undone with the part of the page they belong to.
 
-## defProps() {since=0.20.0}
+## defProps() {since=0.25.0}
 
 ::: tip Renamed in 0.25
-`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` until 0.25. The old names still work for one minor, with a warning (the [`deprecated-factory`](/guide/lint#rules) rule); `clarusjs migrate` renames the calls.
+`defProps()`, `defModel()`, `defEvents()` and `defContext()` were `props()`, `model()`, `events()` and `context()` from 0.20 until 0.25: on clarusjs 0.24 or older, a `defProps()` call isn't compiled away, and fails with "Cannot find name 'defProps'" in `clarusjs check` and "defProps is not defined" when the page renders. Upgrade clarusjs, or use the old names there. The old names still work for one minor, with a warning (the [`deprecated-factory`](/guide/lint#rules) rule); `clarusjs migrate` renames the calls.
 :::
 
 ```ts
@@ -267,7 +267,7 @@ Or destructure them by name: `const { name, size = 'sm' } = defProps<Props>()`. 
 <p>{{ props.name }} ({{ props.age }})</p>
 ```
 
-## defModel() {since=0.20.0}
+## defModel() {since=0.25.0}
 
 ```ts
 defModel<T>(fallback?: () => T): T
@@ -288,7 +288,7 @@ A two-way input, named like the variable: `let open = defModel<boolean>(() => fa
 <button (click)="open = !open">{{ open ? 'Hide' : 'Show' }}</button>
 ```
 
-## defEvents() {since=0.20.0}
+## defEvents() {since=0.25.0}
 
 ```ts
 defEvents<T>(): (name: keyof T, value: T[keyof T]) => boolean
@@ -310,7 +310,7 @@ The events the component sends its parent, one per member of `T` (`name: Type`).
 <button (click)="emit('pick', 'a')">A</button>
 ```
 
-## defContext() {since=0.20.0}
+## defContext() {since=0.25.0}
 
 ```ts
 defContext<T>(key: ContextKey<T> & { public: true }, fallback?: () => T): T

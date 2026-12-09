@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hovering `defProps`, `defModel`, `defEvents` or `defContext` in a script shows its docs and a link.
 - Hovering `state`, `derived`, `shared` or `effect` in a script shows its docs and a link, not only its type.
 - The error for a key modifier on an event without keys (`(click.enter)`) names (keypress) too, which takes keys like (keydown) and (keyup).
 - Template expressions and handlers take `!`, `as` and `satisfies` (and typed handler parameters): no more "invalid expression" or "invalid event handler" for `{{ user!.name }}` or `($event.target as HTMLInputElement).value`, and no false "declared but never read" for what such a handler uses. A wrong cast is reported where it is; `<T>x` is an error saying to write `x as T`.
