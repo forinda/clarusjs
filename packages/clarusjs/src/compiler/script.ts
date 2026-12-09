@@ -2,6 +2,7 @@
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
+import { stripExpr } from './strip-types.ts'
 import { jsdocImports, tags, typedefs } from './jsdoc.ts'
 
 // state(): local state; derived(): computed; shared(store): a local name for a store's signal (see runtime/signals.ts).
@@ -189,7 +190,7 @@ export function checkExpr(expr: string, file: string, source: string, offset: nu
  */
 export function handlerFunction(code: string): { start: number; end: number; chain?: true } | undefined {
   try {
-    const body = (acornParse(code, OPTS) as unknown as N).body as N[]
+    const body = (acornParse(stripExpr(code, true).code, OPTS) as unknown as N).body as N[] // check reads it with its types
     const e = body.length === 1 && body[0]!.type === 'ExpressionStatement' ? (body[0]!.expression as N) : undefined
     if (e?.type === 'ChainExpression' && (e.expression as N).type === 'MemberExpression') return { start: e.start, end: e.end, chain: true }
     return e && /^(Identifier|MemberExpression|ArrowFunctionExpression|FunctionExpression)$/.test(e.type) ? { start: e.start, end: e.end } : undefined
@@ -205,7 +206,7 @@ export const handlerStatements = (code: string): string => {
 
 /** A handler that awaits outside any function of its own: it runs as an async function (#832). */
 export function handlerAwaits(code: string): boolean {
-  try { return !!topLevelAwait(acornParse(code, OPTS) as unknown as N) } catch { return false }
+  try { return !!topLevelAwait(acornParse(stripExpr(code, true).code, OPTS) as unknown as N) } catch { return false }
 }
 
 /** Throw a located ClarusError unless `code` parses as statements (event handlers may hold several). */
@@ -889,7 +890,9 @@ export function writesTo(code: string, names: Set<string>): { name: string; star
 
 export function referencesNames(expr: string, names: Set<string>): boolean {
   let found = false
-  print(parseExpr(expr), expr, (node, parent, key) => {
+  let js = expr // check asks, types and all
+  try { js = stripExpr(expr).code } catch { /* <T>x: the compiler reports it */ }
+  print(parseExpr(js), js, (node, parent, key) => {
     if (node.type === 'Identifier' && names.has(node.name) && !isBinding(parent, key)) found = true
     if (node.type === 'Property' && node.shorthand && names.has(node.value?.name)) found = true
     return undefined

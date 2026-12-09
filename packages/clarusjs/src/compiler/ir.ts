@@ -643,7 +643,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const target = node.tag.includes('-') ? null : targetWarning(type)
         if (target) warnings.push(new ClarusError(target, file, source, a.start))
         checkHandler(a.expr, file, source, a.start)
-        const found = source.indexOf(a.expr, a.start)
+        const found = source.indexOf(a.ts ?? a.expr, a.start)
         const exprStart = found === -1 ? a.start : found // a generated handler ([(value)]): at the binding
         if (inputNames.size) for (const w of writesTo(a.expr, inputNames)) readOnly(w.name, exprStart + w.start)
         // A generated handler ([(value)]) writes a copy already: only handlers as written are checked.
