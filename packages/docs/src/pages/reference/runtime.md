@@ -13,7 +13,7 @@ description: "state, derived, shared, effect, batch, untrack, scope, onDispose a
 import { state, derived, shared, effect, batch, untrack, scope, onDispose, browser } from 'clarusjs/runtime'
 ```
 
-In an island's `<script>`, `state`, `derived`, `shared` and `effect` need no import (importing them works too), and the variables of the first three read and write as plain values (`count++`). In a `.ts` module, such as a store, you use `get()` and `set()`.
+In an island's `<script>`, `state`, `derived`, `shared` and `effect` need no import (importing them works too), and the variables of the first three read and write as plain values (`count++`). In a `.ts` module, such as a store, you use `get()` and `set()`. The names `state`, `derived` and `shared` are the runtime's in a component's script: a script that binds one itself (a function, a variable, or an import from another module or under another name) and calls it, or binds `state` in a component with inputs, is a compile error at that name. Rename it, or import it under another name (`import { state as cartState } from './cart.ts'`).
 
 ## state()
 
