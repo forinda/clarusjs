@@ -94,6 +94,7 @@ test('#1131: the issue\'s case, an input alone and an imported state never calle
 
 test.each([
   ['a value never called, in an island that needs none of them', `<script>\nconst derived = 3\nconst shared = 'x'\nlet n = state(0)\n</script>\n<button (click)="n++">{{ n }} {{ derived }} {{ shared }}</button>\n`, '0 3 x', '1 3 x'],
+  ['a name shadowed inside a function', `<script>\nlet n = state(0)\nfunction twice(v) { const state = (x) => x * 2; return state(v) }\n</script>\n<button (click)="n = twice(n + 1)">{{ n }} {{ twice(1) }}</button>\n`, '0 2', '2 2'],
   ['effect, which the compiler adds only when the script doesn\'t declare it', `<script>\nlet n = state(0)\nlet runs = 0\nfunction effect(fn) { runs++; fn() }\neffect(() => {})\n</script>\n<button (click)="n++">{{ n }} {{ runs }}</button>\n`, '0 1', '1 1'],
 ])('#1131: %s is allowed, and works', async (_, source, before, after) => {
   const server = await importCode(compile(source, { file: 'allowed.tscl', target: 'server', clientUrl: '/x.tscl' }).code, 'allowed-s')

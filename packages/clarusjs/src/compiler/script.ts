@@ -798,21 +798,35 @@ export function rewriteServer(code: string, browser = false): string {
   }
   const again = new Set(reads.size ? (ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' ? (n.declarations as N[]) : [])).filter(isDerived) : [])
   const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
-  const hook: Hook = (node, parent, key) => {
-    if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
-    if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
-    const provided = provideCall(node, (n) => print(n, code, hook))
-    if (provided) return provided
-    const arg = node.arguments[0] as N | undefined
-    const inner = arg ? print(arg, code, hook) : 'undefined'
-    if (node.callee.name === 'state') return `(${inner})`
-    if (node.callee.name === 'derived') return `(${inner})()`
-    // A store's current value lives across requests on the server; render from its initial value instead, and from
-    // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
-    // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
-    if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
-    return undefined
+  // A state, derived or shared a function or block declares for itself (a parameter, a local) is its own: its calls
+  // there stay as written, as in the browser.
+  const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
+    const hook: Hook = (node, parent, key) => {
+      if (!entered.has(node)) {
+        const shadows = [...scopeNames(node)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        if (shadows.length) {
+          entered.add(node)
+          return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
+        }
+      }
+      if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
+      if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
+      const provided = provideCall(node, (n) => print(n, code, hook))
+      if (provided) return provided
+      if (hidden.has(node.callee.name)) return undefined
+      const arg = node.arguments[0] as N | undefined
+      const inner = arg ? print(arg, code, hook) : 'undefined'
+      if (node.callee.name === 'state') return `(${inner})`
+      if (node.callee.name === 'derived') return `(${inner})()`
+      // A store's current value lives across requests on the server; render from its initial value instead, and from
+      // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
+      // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
+      if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
+      return undefined
+    }
+    return hook
   }
+  const hook = scoped(new Set(), new WeakSet())
   const lines = [...again].map((d) => `${d.id.name} = ${print(d.init, code, hook)}`)
   return code.slice(0, ast.start) + addLines(print(ast, code, hook), code, ast, lines) + code.slice(ast.end)
 }
