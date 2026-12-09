@@ -114,6 +114,9 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
   expect(manifest.routes['/app/one'].js.files.some((f: string) => f.includes('render/'))).toBe(true)
 })
 
+// 1,760 B (was 1,740): the navigation's scroll (top, #hash, Back's position) right after the swap instead of once the
+// new page's islands have loaded, which on a first visit showed the page at the old position: 1,730 B before, 1,755 B
+// after (approved by the maintainer).
 // 1,740 B (was 1,670): a client navigation moves the page's <cl-head> tags into <head> in place of the same keyed tags,
 // with the page's viewport folded into that (#1074): 1,666 B before, 1,730 B after (approved by the maintainer).
 // 1,670 B (was 1,638): keeping scroll instant past a client route's <html> swap and putting back the next page's own
@@ -125,12 +128,12 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // islands attached before afterSwap). 1.4 KB until then: a client route that fails its first render shows the site's
 // 404 or 500 page (#196). 1.35 KB before, for
 // aborting a navigation (#193); 1.2 KB for the transitions of #182; 1.1 KB before; 1 KB before #167.
-test('size budget: the client router stays within 1,740 B gzip', async () => {
+test('size budget: the client router stays within 1,760 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(1740)
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(1760)
 })
 
 test('review: Netlify parameter names never collide', async () => {
