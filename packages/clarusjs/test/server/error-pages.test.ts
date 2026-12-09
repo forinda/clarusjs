@@ -90,3 +90,22 @@ test('#896: the 404 and 500 pages render within the request: handle() runs once,
   const failed = await h.fetch(new Request('http://x/broken', { headers }))
   expect([failed.status, await failed.text(), handled]).toEqual([500, expect.stringContaining('<p>500 for Ann</p>'), 2])
 })
+
+test('#896: an error page rendered within the request is the visitor\'s: private, even when the 404 route is static', async () => {
+  const named = async () => ({ render: (p: { user?: string }) => `<html><head><title>E</title></head><body><p>${p.user}</p></body></html>` })
+  const h = createHandler({ '/src/pages/404.tscl': named }, {
+    data: { '/src/pages/404.load.ts': async () => ({ load: ({ locals }: any) => ({ user: locals.user }) }) },
+    hooks: { handle: ({ locals }: any) => { locals.user = 'ann' } },
+  })
+  const res = await h.fetch(new Request('http://x/missing'))
+  expect([res.status, res.headers.get('cache-control')]).toEqual([404, 'private, no-store'])
+})
+
+test('#896 (current behaviour, reported): a static route the handler renders, whose load() reads locals, is not marked private', async () => {
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: (p: { user?: string }) => `<p>${p.user}</p>` }) }, {
+    data: { '/src/pages/index.load.ts': async () => ({ load: ({ locals }: any) => ({ user: locals.user }) }) },
+    hooks: { handle: ({ locals }: any) => { locals.user = 'ann' } },
+  })
+  const res = await h.fetch(new Request('http://x/'))
+  expect([await res.text(), res.headers.get('cache-control')]).toEqual([expect.stringContaining('<p>ann</p>'), null])
+})

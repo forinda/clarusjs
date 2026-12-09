@@ -561,7 +561,8 @@ export function createHandler(
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // The 404 or 500 page, answered within this request: handle() has run, and its locals and cookies are this visitor's.
-      const errorPage = (path: string) => answer(new Request(new URL(path, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor)
+      // So it is this visitor's answer: private (it may show what handle() put in locals).
+      const errorPage = (path: string) => (visitor.only = true, answer(new Request(new URL(path, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor))
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
       const notFound = async () => {
         if (pathname.endsWith(`/${DATA}`) || pathname.endsWith(`/${FRAG}`) || trim(pathname) === '/404' || !routes.some((r) => r.path === '/404')) return plain()
