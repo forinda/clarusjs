@@ -198,3 +198,32 @@ test('#review: transform names the app\'s components from the folders the config
   expect(out.text).toContain('from "@acme/ui/dialog.tscl"')
   expect(out.text).toContain('from "../widgets/user-card.tscl"')
 })
+
+test('#847 transform: a page\'s top-level @slot fills are its folder layout\'s, imported relative to the page', () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-map-layout-'))
+  writeFileSync(resolve(root, 'package.json'), '{}')
+  mkdirSync(resolve(root, 'src/pages/docs'), { recursive: true })
+  writeFileSync(resolve(root, 'src/pages/+layout.tscl'), '<main><slot /></main>\n')
+  writeFileSync(resolve(root, 'src/pages/docs/+layout.tscl'), '<div><slot /><slot name="aside" /></div>\n')
+  const content = "<p>hi</p>\n@slot('aside') {\n  <p>more</p>\n}\n"
+  const out = transform({ fileName: resolve(root, 'src/pages/docs/page.tscl'), content })
+  expect(out.diagnostics).toEqual([])
+  expect(out.text).toMatch(/import type \{ Slots as \w+ \} from "\.\/\+layout\.tscl"/) // the innermost layout
+  expect(out.text).toContain('__cl_fill<')
+  // @layout none: no layout, so nothing types the fill.
+  expect(transform({ fileName: resolve(root, 'src/pages/docs/page.tscl'), content: `@layout none\n${content}` }).text).not.toContain('+layout.tscl')
+})
+
+test('#847 tsc 7.1 with the mapper: a page\'s fill for its folder layout\'s slot is clean, one for a slot it lacks is an error', () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'cl-mapper-layout-'))
+  writeFileSync(resolve(dir, 'tsconfig.json'), readFileSync(resolve(pkg, 'test/fixtures/mapper-app/tsconfig.json')))
+  writeFileSync(resolve(dir, 'package.json'), '{}')
+  mkdirSync(resolve(dir, 'node_modules/clarusjs'), { recursive: true })
+  writeFileSync(resolve(dir, 'node_modules/clarusjs/package.json'), JSON.stringify({ name: 'clarusjs', typescript: { contentMapper: { exec: [process.execPath, '--experimental-strip-types', cli, 'mapper'] } } }))
+  mkdirSync(resolve(dir, 'src/pages/docs'), { recursive: true })
+  writeFileSync(resolve(dir, 'src/pages/docs/+layout.tscl'), '<div>\n  <slot />\n  <slot name="aside" />\n</div>\n')
+  writeFileSync(resolve(dir, 'src/pages/docs/good.tscl'), "<p>hi</p>\n@slot('aside') {\n  <p>more</p>\n}\n")
+  writeFileSync(resolve(dir, 'src/pages/docs/bad.tscl'), "<p>hi</p>\n@slot('nope') {\n  <p>more</p>\n}\n")
+  const out = spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript-beta/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'false'], { cwd: dir, encoding: 'utf8' }).stdout.trim()
+  expect(out.split('\n').map((l) => l.replace(/: error (\w+):.*/, ' $1'))).toEqual([expect.stringMatching(/^src\/pages\/docs\/bad\.tscl\(2,7\) TS\d+$/)])
+}, 30_000)
