@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `script-css-import` warns for a CSS module imported in a script (`import s from './card.module.css'`) too: its class names work, but no page links its stylesheet.
 - A top-level `@import` after a rule in a `<style scoped>` block is an error at the `@import` (it ended up inside the component's `@scope`, where browsers ignore it).
 - An unclosed `{`, a stray `}`, an unterminated string or an unclosed comment in a component `<style>` is an error where it is, instead of compiling to broken CSS.
 - A component `<style lang="scss">` (any `lang` but `css` or `postcss`) is an error at the attribute: clarusjs compiles plain CSS. An attribute a `<style>` ignores (`module`, a misspelt `scope`) and `scoped` or `global` with a value (`<style scoped="false">` is still scoped) show a warning at the attribute.
