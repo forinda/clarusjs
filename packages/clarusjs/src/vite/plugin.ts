@@ -495,12 +495,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     hotUpdate(options) {
       return hotUpdate(this.environment.name, options, (file) => fileRe.test(file), edits)
     },
-    // Pages through the server entry, redirects, layouts added or removed (dev-server.ts).
+    // Pages through the server entry, redirects, components and layouts added or removed (dev-server.ts).
     configureServer(server) {
       // A component added or removed can change the automatic names.
       server.watcher.on('add', files.forget!)
       server.watcher.on('unlink', files.forget!)
-      return configureDev(server, files, options)
+      return configureDev(server, files, options, (file) => fileRe.test(file))
     },
   }
 }
