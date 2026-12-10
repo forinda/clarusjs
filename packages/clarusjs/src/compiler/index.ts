@@ -12,7 +12,7 @@ import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNod
 export { ClarusError } from './errors.ts'
 export { parse } from './parse.ts'
 export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type ComponentNames, type Library } from './components.ts'
-import { foldClass } from './class-style.ts'
+import { foldClass, PASSED_STYLE } from './class-style.ts'
 import { scopeCss } from './scoped-css.ts'
 import { ONE_ROOT, oneRoot, roots } from './one-root.ts'
 export { checkIcons, type IconResolver } from './icon.ts'
@@ -287,8 +287,12 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
   // style, on an element (a component root gets it in the spread, as a prop): after a static one of the root's own; the
   // root's own [style] wins; else the passed one, since an element's spread skips style.
   if (parsed.imports.some((i) => i.name === root.tag)) return
-  // Not with bound styles ([style], [style.x]): those are wired in an island's browser code, without the passed ones.
-  if (root.attrs.some((a) => (a.name === 'style' || a.name.startsWith('style.')) && a.kind !== 'event' && a.kind !== 'static')) return
+  // [style.x] beside a written style at most (#825): the fold renders the passed style after the written one, and an
+  // island sets only its own properties in the browser, so the passed ones stay (see PASSED_STYLE in class-style.ts).
+  const bound = root.attrs.filter((a) => (a.name === 'style' || a.name.startsWith('style.')) && a.kind !== 'event' && a.kind !== 'static')
+  if (bound.length && bound.every((a) => a.name.startsWith('style.'))) return void root.attrs.push({ kind: 'prop', name: 'style', expr: PASSED_STYLE, start: root.start })
+  // Not with a bound [style]: an island's browser code writes the whole attribute, without the passed one.
+  if (bound.length) return
   const style = root.attrs.findIndex((a) => a.name === 'style' && a.kind !== 'event')
   const ownStyle = root.attrs[style]
   if (ownStyle?.kind === 'static' && typeof ownStyle.value === 'string') {

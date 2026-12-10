@@ -71,3 +71,13 @@ test('#825-12/#825-14: the root\'s class has no duplicate of a passed class and 
   expect(await withChild('<div class="box"><slot /></div>\n', page, 'sm4')).toContain('<div class="box cl-c-c wide">')
   expect(await withChild('@input x: string = \'\'\n<div class="{{ x }}"><slot /></div>\n', "@import child from './child.tscl'\n<child>x</child>\n", 'sm5')).toContain('<div class="cl-c-c">')
 })
+
+test('#825-4: a passed style reaches a root that binds [style.x], in an island too (which sets only its own properties)', async () => {
+  const page = "@import child from './child.tscl'\n<child style=\"padding: 0\">x</child>\n"
+  const island = '<script>\n  let c = state(\'red\')\n</script>\n<div style="margin: 0" [style.color]="c" (click)="c = \'blue\'"><slot /></div>\n'
+  expect(await withChild(island, page, 'sm6')).toMatch(/<div style="margin: 0; padding: 0; color: red;"/)
+  const client = compile(island, { file: 'child.tscl', target: 'client', scope: 'c' }).code
+  expect(client).not.toContain('__cl_attrs')
+  const stateless = '@input c: string = \'red\'\n<div [style.color]="c"><slot /></div>\n'
+  expect(await withChild(stateless, page, 'sm7')).toMatch(/<div style="padding: 0; color: red;"/)
+})

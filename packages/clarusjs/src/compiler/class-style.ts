@@ -24,6 +24,12 @@ function part(a: Attr): string {
 }
 
 /**
+ * The style a parent passes, on a root with [style.x] (#825, fallThrough in index.ts): folded like a written style.
+ * It renders on the server only; an island sets just its own properties, so the passed ones stay in its HTML.
+ */
+export const PASSED_STYLE = '__cl_attrs.style'
+
+/**
  * The same for style (#404): [style.prop]="v" ({ prop: v }) and a bound [style] (an object) with style="…" fold into
  * __cl_styleValue([...]). A lone bound [style] stays as it is (attrValue normalizes an object there).
  * With only [style.x] and a written style (#831), `own` lists each CSS name and value: an island sets those alone.
@@ -36,7 +42,7 @@ function foldStyle(node: Extract<TemplateNode, { type: 'element' }>): void {
   if (!spread && !props.length && !(sources.length > 1 && sources.some((a) => a.kind === 'prop'))) return
   const exprs = [...(spread ? [`((${spread}) || {}).style`] : []), ...sources.map(part), ...props.map((p) => `{ ${JSON.stringify(p.name.slice(6))}: (${(p as { expr: string }).expr}) }`)]
   const start = (sources[0] ?? props[0] ?? node.attrs.find((a) => a.name === '...'))!.start
-  const own = !spread && props.length && sources.every((a) => a.kind === 'static') ? props.map((p): [string, string] => [styleValue({ [p.name.slice(6)]: 1 }).split(':')[0]!, (p as { expr: string }).expr]) : undefined
+  const own = !spread && props.length && sources.every((a) => a.kind === 'static' || (a.kind === 'prop' && a.expr === PASSED_STYLE)) ? props.map((p): [string, string] => [styleValue({ [p.name.slice(6)]: 1 }).split(':')[0]!, (p as { expr: string }).expr]) : undefined
   node.attrs = [...node.attrs.filter((a) => !isSource(a, 'style') && !props.includes(a)), { kind: 'prop', name: 'style', expr: `__cl_styleValue([${exprs.join(', ')}])`, start, ...(own ? { own } : {}) }]
 }
 
