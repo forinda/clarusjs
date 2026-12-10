@@ -28,8 +28,11 @@ test('#805: an error forwarded from the browser with a frame in a styled island 
     // The page and the island's stylesheet load; the island's module doesn't (it attaches later).
     expect(await (await fetch(`${url}/`)).text()).toContain('/src/components/boom-button.tscl.css')
     await fetch(`${url}/src/components/boom-button.tscl.css`, { headers: { accept: 'text/css' } })
-    const file = resolve(root, 'src/components/boom-button.tscl').replaceAll('\\', '/')
-    expect([...s.environments.client.moduleGraph.getModulesByFile(file) ?? []].map((m) => m.id)).toEqual([null]) // file-only
+    // By its path's end: on Windows the temp folder's short name (RUNNER~1) isn't the path Vite keys the graph by
+    const graph = s.environments.client.moduleGraph.fileToModulesMap
+    const files = [...graph.keys()].filter((f) => f.endsWith('/src/components/boom-button.tscl'))
+    expect(files, [...graph.keys()].join('\n')).toHaveLength(1)
+    expect([...graph.get(files[0]!)!].map((m) => m.id)).toEqual([null]) // file-only
     const ws = new WebSocket(`ws://localhost:${port}/?token=${s.config.webSocketToken}`, 'vite-hmr')
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail })
     ws.send(JSON.stringify({ type: 'custom', event: 'vite:forward-console', data: { type: 'error', data: { name: 'Error', message: 'boom', stack: 'Error: boom\n    at go (/src/components/boom-button.tscl:3:24)' } } }))
