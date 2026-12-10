@@ -630,6 +630,33 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
         ? `(${name}.set(${name}.get() ${op} 1), ${name}.get())`
         : `((__cl_v) => (${name}.set(__cl_v ${op} 1), __cl_v))(${name}.get())`
     }
+    // #883 C2: a destructuring assignment to signals assigns temporaries, then sets each signal from its own, and keeps
+    // the assignment's value: [a, b] = [b, a].
+    if (node.type === 'AssignmentExpression' && node.operator === '=' && /Pattern$/.test(node.left.type)) {
+      const targets = new Map<N, string>()
+      const find = (p: N | null): void => {
+        if (!p) return
+        if (isSignal(p)) targets.set(p, `__cl_d${targets.size}`)
+        else if (p.type === 'ArrayPattern') (p.elements as (N | null)[]).forEach(find)
+        else if (p.type === 'ObjectPattern') for (const q of p.properties as N[]) find(q.type === 'RestElement' ? q : q.value)
+        else if (p.type === 'AssignmentPattern') find(p.left)
+        else if (p.type === 'RestElement') find(p.argument)
+      }
+      find(node.left)
+      if (targets.size) {
+        // A shorthand property is written out ({ a } → { a: __cl_d0 }, { c = x } → { c: __cl_d1 = x }).
+        // ponytail: a default reads the signals as they were before the assignment ({ a, c = a } = p gives c the old a,
+        // JavaScript the new one); reading the temporaries assigned so far would match it.
+        const inPattern: Hook = (n, parent, key) =>
+          targets.get(n) ?? (n.type === 'Property' && n.shorthand && (targets.has(n.value) || targets.has(n.value.left))
+            ? `${n.key.name}: ${print(n.value, code, inPattern, n, 'value')}`
+            : hook(n, parent, key))
+        const pattern = print(node.left, code, inPattern, node, 'left')
+        const temps = [...targets.values()]
+        const sets = [...targets].map(([t, temp]) => `${t.name}.set(${temp})`).join(', ')
+        return `((__cl_v, ${temps.join(', ')}) => (${pattern} = __cl_v, ${sets}, __cl_v))(${rec(node.right)})`
+      }
+    }
     if (node.type === 'AssignmentExpression' && isSignal(node.left)) {
       const name = node.left.name
       const right = rec(node.right)

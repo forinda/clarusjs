@@ -1,0 +1,12 @@
+<script lang="ts">
+  let a = state(1)
+  let b = state(2)
+  let more = state<number[]>([])
+  function swap() { [a, b] = [b, a] }
+  function load(p: { a: number; b?: number }) { ({ a, b = a } = p) }
+</script>
+<div>
+  <button type="button" (click)="swap()">{{ a }} {{ b }}</button>
+  <button type="button" (click)="[a, ...more] = [b, a, b]">rest {{ more.length }}</button>
+  <button type="button" (click)="load({ a: 5 })">load</button>
+</div>

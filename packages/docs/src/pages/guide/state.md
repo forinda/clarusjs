@@ -20,6 +20,14 @@ description: "Reactive state and derived values in islands, starting from the se
 
 A plain `let` isn't state: change it in a function or a handler and the page keeps showing its first value. The [`non-reactive-update`](/guide/lint#rules) lint rule points this out with the line to write (`let count = state(0)`).
 
+Destructuring writes each state it names: `[a, b] = [b, a]` swaps two states, and `({ name, age } = profile)` sets both. A default in the pattern reads the states as they were before the assignment.
+
+```tscl
+<button type="button" (click)="[left, right] = [right, left]">Swap</button>
+```
+
+<swapStates />
+
 Change state in an event handler, a function or an `effect()`, never in the template: an expression in `{{ }}`, a binding, an `@if` condition or a `@for` list only reads. A write there (`{{ count++ }}`) would run at every render, and in an interactive component, again at every update, so it is a compile error. So is a handler that writes a `@for` row's item or `$index` (`(click)="row = 'x'"`): that changes the row's own copy, not the list, so change the list instead: `rows = rows.map((r, i) => (i === $index ? 'x' : r))`. A callback in the template, such as `[use]="(el) => (box = el)"`, runs later and may write.
 
 ## Arrays and objects: assign a new value

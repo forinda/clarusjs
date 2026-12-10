@@ -1,0 +1,10 @@
+{{-- The State guide's example of a destructuring assignment to states. --}}
+<script lang="ts">
+  let left = state('tea')
+  let right = state('coffee')
+</script>
+
+<div class="swap-states">
+  <p><span class="left">{{ left }}</span> and <span class="right">{{ right }}</span></p>
+  <button type="button" (click)="[left, right] = [right, left]">Swap</button>
+</div>

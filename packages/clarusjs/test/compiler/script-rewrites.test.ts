@@ -189,3 +189,34 @@ test('#883 C5: a real Map or Set in state keeps get(key) and the copy hint for s
   // A shadowing local of the same name is its own Map.
   expect(() => compile(`<script>\n  let count = state(0)\n  function f() { const count = new Map(); count.set(1); return count.get() }\n</script>\n<p>{{ count }}</p>\n`, { file: 'x.tscl', target: 'client' })).not.toThrow()
 })
+
+test('#883 C2: a destructuring assignment sets each state it names, in a function and in a handler, and keeps its value', async () => {
+  const { server, log } = await mount(`<script>
+  let a = state(1)
+  let b = state(2)
+  let c = state('')
+  let plain = 0
+  let last = state('')
+  function swap() { [a, b] = [b, a] }
+  function load(p) { const r = ({ a, b: plain, c = 'd' + a } = p); last = JSON.stringify(r) }
+  function rest(xs) { [a, ...c] = xs }
+</script>
+<button type="button" class="swap" (click)="swap()">swap</button>
+<button type="button" class="load" (click)="load({ a: 9, b: 4 })">load</button>
+<button type="button" class="rest" (click)="rest([5, 'x', 'y'])">rest</button>
+<button type="button" class="inline" (click)="[b, a] = [a * 10, b * 10]">inline</button>
+<output>{{ a }}|{{ b }}|{{ String(c) }}|{{ plain }}|{{ last }}</output>
+`)
+  expect(server).toBe('1|2||0|')
+  expect(log()).toBe('1|2||0|')
+  click('.swap')
+  expect(log()).toBe('2|1||0|')
+  // b: plain writes the plain let, not the state b. ponytail: c's default reads a as it was before (2); JavaScript
+  // would have assigned a (9) first.
+  click('.load')
+  expect(log()).toBe('9|1|d2|0|{"a":9,"b":4}')
+  click('.rest')
+  expect(log()).toBe('5|1|x,y|0|{"a":9,"b":4}')
+  click('.inline')
+  expect(log()).toBe('10|50|x,y|0|{"a":9,"b":4}')
+})

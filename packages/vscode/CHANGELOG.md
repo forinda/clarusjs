@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A destructuring assignment to states (`[a, b] = [b, a]`, `({ name, age } = profile)`) no longer shows the compiler's "script: Assigning to rvalue" error: it sets each state.
 - A store's signal shown in a `{{ }}` hole (`{{ todos }}`, imported from a `.ts` module) is an error saying to read it with `.get()` or bind it with `shared()`: it showed the signal's fields, not its value.
 - New lint rule `state-snapshot`: a top-level value worked out once from a signal and shown by the template (`const doubled = count * 2`) is flagged, with a quick fix to `derived(() => count * 2)`; it never followed `count`.
 - A `[style]` passed to a component (`<card [style]="{ color: 'red' }">`) may be an object or an array, as on an element: no longer "not assignable to type 'string'".
