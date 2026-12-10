@@ -3,6 +3,7 @@
 // a passed style folded with the root's own, and a root's class without duplicates or stray spaces.
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
+import { attrValue, classValue } from '../../src/runtime/attrs.ts'
 import { importCode } from '../helpers.ts'
 
 const server = (src: string, file: string, scope: string) => compile(src, { file, target: 'server', scope, clientUrl: `/${file}.js` }).code
@@ -80,6 +81,14 @@ test('#825-4: a passed style reaches a root that binds [style.x], in an island t
   expect(client).not.toContain('__cl_attrs')
   const stateless = '@input c: string = \'red\'\n<div [style.color]="c"><slot /></div>\n'
   expect(await withChild(stateless, page, 'sm7')).toMatch(/<div style="padding: 0; color: red;"/)
+})
+
+test('#825 review: classes split on HTML\'s whitespace only; a written style keeps a trailing non-breaking space', async () => {
+  // U+00A0 is part of a class name in HTML (classList splits on space, tab, LF, FF, CR only)
+  expect(attrValue('class', ' a b \t c\n a b ')).toBe('a b c')
+  expect(classValue(['x y', { 'z ': true }])).toBe('x y z ')
+  const html = await withChild('<div style="--gap: a "><slot /></div>\n', "@import child from './child.tscl'\n<child style=\"margin: 0\">x</child>\n", 'sm11')
+  expect(html).toContain('style="--gap: a ; margin: 0;"')
 })
 
 // The content marked inside a child (#826-1) is a scope root too, so that the child's insides don't stop the scope: the

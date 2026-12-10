@@ -48,7 +48,7 @@ export const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck',
  * @see https://clarusjs.com/guide/attributes
  */
 export function classValue(value: unknown): string {
-  const names = (v: unknown): unknown[] => (!v ? [] : typeof v === 'string' ? v.split(/\s+/) : Array.isArray(v) ? v.flatMap(names) : typeof v === 'object' ? Object.keys(v).filter((k) => (v as Record<string, unknown>)[k]) : [String(v)])
+  const names = (v: unknown): unknown[] => (!v ? [] : typeof v === 'string' ? v.split(/[ \t\n\f\r]+/) : Array.isArray(v) ? v.flatMap(names) : typeof v === 'object' ? Object.keys(v).filter((k) => (v as Record<string, unknown>)[k]) : [String(v)])
   // Each class once, single spaces: a written class="star" and a bound 'star on' make "star on".
   return [...new Set(names(value).filter(Boolean))].join(' ')
 }

@@ -298,7 +298,8 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
   const ownStyle = root.attrs[style]
   if (ownStyle?.kind === 'static' && typeof ownStyle.value === 'string') {
     // The passed style may be a string, an object or an array, as on an element (#825): styleValue makes it text.
-    const own = ownStyle.value.trim().replace(/;$/, '')
+    // CSS whitespace only: a U+00A0 is part of a value
+    const own = ownStyle.value.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]*(?:;[ \t\n\f\r]*)?$/g, '')
     root.attrs[style] = { kind: 'interp', name: 'style', parts: [own, { expr: '__cl_attrs.style == null ? "" : "; " + __cl_styleValue(__cl_attrs.style)', start: ownStyle.start }], start: ownStyle.start }
   } else if (!ownStyle) root.attrs.push({ kind: 'prop', name: 'style', expr: '__cl_attrs.style', start: root.start })
 }
