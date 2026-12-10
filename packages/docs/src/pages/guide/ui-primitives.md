@@ -37,7 +37,7 @@ Each behaviour is handed its element with [`[use]`](/guide/events#on-an-element-
 
 ## The behaviours
 
-Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 2.9 KB gzip).
+Each is its own module, so an island ships only the ones it imports (the index's, all eight: about 3.0 KB gzip).
 
 ### rovingFocus
 

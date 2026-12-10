@@ -129,6 +129,16 @@ test('#1240 dismiss focusOutside: Tab out closes a non-modal layer; into a later
   $('a').focus(); $('keep').focus()
   expect(calls).toEqual(['focus-outside'])
   stop3()
+  // A press on something outside that takes focus: one onDismiss (the press), not a second for the focus it moves
+  calls.length = 0
+  const stop4 = dismiss($('pop'), { onDismiss: (r) => calls.push(r), focusOutside: true })
+  $('a').focus()
+  $('out').firstChild!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+  $('out').focus()
+  expect(calls).toEqual(['outside-press'])
+  $('a').focus(); $('keep').focus() // a later Tab still counts
+  expect(calls).toEqual(['outside-press', 'focus-outside'])
+  stop4()
 })
 
 test('enter / exit: data-starting-style for a frame, data-open; then data-ending-style until animations finish', async () => {

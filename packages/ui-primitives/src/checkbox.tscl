@@ -21,6 +21,7 @@
   let indeterminate = defModel<boolean>(() => false)
 
   // The property, set here rather than with [indeterminate]: that would also write an attribute HTML doesn't have.
+  // ponytail: a workaround for #1247 (the server writes [indeterminate] as an attribute); bind it once that's fixed.
   function mixed(box: HTMLInputElement): () => void {
     return effect(() => { box.indeterminate = indeterminate })
   }

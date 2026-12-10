@@ -36,7 +36,7 @@ pnpm add @clarusjs/ui-primitives
 | `virtualGrid(viewport, { rowSize, overscan })` (`virtual-grid.js`) | the rows and columns of a big grid in view, with WAI-ARIA's grid keys |
 | `keyboardInset()` (`virtual-keyboard.js`) | `--ui-keyboard-inset` and `data-keyboard` on `<html>` while the on-screen keyboard is open |
 
-Each is its own module, with no dependencies. The first eight come from the index too (the index's, all eight: about 2.9 KB gzip); import the rest by their path, as in `@clarusjs/ui-primitives/drag-drop.js`. Guide: https://clarusjs.com/guide/ui-primitives
+Each is its own module, with no dependencies. The first eight come from the index too (the index's, all eight: about 3.0 KB gzip); import the rest by their path, as in `@clarusjs/ui-primitives/drag-drop.js`. Guide: https://clarusjs.com/guide/ui-primitives
 
 ## Parts
 

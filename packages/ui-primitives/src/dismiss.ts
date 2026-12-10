@@ -38,12 +38,16 @@ export function dismiss(el: HTMLElement, options: DismissOptions): () => void {
     close('escape-key', event)
   }
   const outside = (target: Node) => ![...layers.slice(layers.indexOf(el)), ...(options.exclude?.() ?? [])].some((x) => x?.contains(target))
+  // What a press outside hit: the focus that press moves isn't a second dismissal.
+  let pressed: Node | null = null
   const pointerdown = (event: PointerEvent) => {
-    if (outside(event.target as Node)) close('outside-press', event)
+    pressed = event.target as Node
+    if (outside(pressed)) close('outside-press', event)
   }
   const focusin = (event: FocusEvent) => {
     const next = event.target as Element, on = options.focusOutside
-    if (on && outside(next) && (on === true || on(next))) close('focus-outside', event)
+    if (next.contains(pressed)) pressed = null
+    else if (on && outside(next) && (on === true || on(next))) close('focus-outside', event)
   }
   document.addEventListener('keydown', keydown)
   document.addEventListener('pointerdown', pointerdown, true)
