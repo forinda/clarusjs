@@ -1,6 +1,6 @@
 // Small helpers shared by both emitters.
 import type { ComponentIR } from './ir.ts'
-import { templateRanges } from './script.ts'
+import { scriptNames, templateRanges, type Signals } from './script.ts'
 import { walk } from './html-expr.ts'
 
 /**
@@ -9,8 +9,35 @@ import { walk } from './html-expr.ts'
  */
 export function inputsLine(ir: ComponentIR): string {
   if (!ir.inputs.length) return ''
-  const parts = ir.inputs.map((i) => (i.default !== undefined ? `${i.name} = ${i.default}` : i.name))
-  return `  ${ir.inputs.some((i) => i.model) ? 'let' : 'const'} { ${parts.join(', ')} } = __cl_props\n`
+  const parts = ir.inputs.map((i) => {
+    const local = propLocal(ir, i.name)
+    const bound = local === i.name ? local : `${propKey(i.name)}: ${local}`
+    return i.default !== undefined ? `${bound} = ${i.default}` : bound
+  })
+  return `  ${ir.inputs.some((i) => i.model) ? 'let' : 'const'} { ${parts.join(', ')} } = __cl_props;\n`
+}
+
+/**
+ * #830: with const props = defProps<T>() the script reads props.name, so it may declare a prop's name itself
+ * (const { tone, ...rest } = props). The compiler then binds that prop to a __cl_ local; the others keep their names.
+ */
+export function propLocal(ir: Pick<ComponentIR, 'props' | 'script' | 'server'>, name: string): string {
+  return ir.props?.keys.includes(name) && declared(ir).has(name) ? `__cl_p_${name}` : name
+}
+
+/** The names the script (and a <script server>) declares at the top level of render() / attach(). */
+function declared(ir: Pick<ComponentIR, 'script' | 'server'>): Set<string> {
+  const names = (code: string | undefined) => { try { return code ? [...scriptNames(code)] : [] } catch { return [] } } // a script that doesn't parse fails with its own located error
+  return new Set([...names(ir.script), ...names(ir.server?.body)])
+}
+
+/** A prop's name as an object key: quoted unless it is an identifier. */
+export const propKey = (name: string) => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name))
+
+/** The component's signals, its defProps<T>() inputs under their locals' names (propLocal). */
+export function localSignals(ir: ComponentIR): Signals {
+  if (!ir.props) return ir.signals
+  return new Map([...ir.signals].map(([name, kind]) => [(kind === 'input' || kind === 'model') ? propLocal(ir, name) : name, kind] as const))
 }
 
 /** Dedent a script block and indent it by two spaces, one statement line per line. */
@@ -47,12 +74,12 @@ export function contextLines(ir: ComponentIR, incoming: string): string {
   let out = ir.provides
     // Which names were provided with a public key: a Set under a symbol, so no context name can reach or forge it; a
     // copy per provider, so a child's provide() doesn't change what its parent recorded.
-    ? `  const __cl_cx = { ...${incoming}, [Symbol.for("clarusjs.publicContext")]: new Set(${incoming}?.[Symbol.for("clarusjs.publicContext")]) }\n  const provide = (k, get) => { const n = typeof k === 'string' ? k : k.name; if (typeof n !== 'string') throw new Error("[clarusjs] provide: a context's name is a string"); Object.defineProperty(__cl_cx, n, { get, enumerable: true, configurable: true }); __cl_cx[Symbol.for("clarusjs.publicContext")][typeof k !== 'string' && k.public === true ? 'add' : 'delete'](n) }\n`
-    : `  const __cl_cx = ${incoming}\n`
+    ? `  const __cl_cx = { ...${incoming}, [Symbol.for("clarusjs.publicContext")]: new Set(${incoming}?.[Symbol.for("clarusjs.publicContext")]) };\n  const provide = (k, get) => { const n = typeof k === 'string' ? k : k.name; if (typeof n !== 'string') throw new Error("[clarusjs] provide: a context's name is a string"); Object.defineProperty(__cl_cx, n, { get, enumerable: true, configurable: true }); __cl_cx[Symbol.for("clarusjs.publicContext")][typeof k !== 'string' && k.public === true ? 'add' : 'delete'](n) };\n`
+    : `  const __cl_cx = ${incoming};\n`
   for (const c of ir.contexts) {
     const k = contextName(c) // a typed key (defContext(tabsKey)) is looked up by its name
     const missing = `throw new Error(${c.key ? `"[clarusjs] <${ir.name}> reads context \\"" + ${k} + "\\", which no component around it provides"` : JSON.stringify(`[clarusjs] <${ir.name}> reads context "${c.name}", which no component around it provides`)})`
-    out += `  const ${c.name} = __cl_cx && {}.hasOwnProperty.call(__cl_cx, ${k}) ? ${c.key ? `__cl_cx[${k}]` : `__cl_cx.${c.name}`} : ${c.default !== undefined ? `(${c.default})` : `(() => { ${missing} })()`}\n`
+    out += `  const ${c.name} = __cl_cx && {}.hasOwnProperty.call(__cl_cx, ${k}) ? ${c.key ? `__cl_cx[${k}]` : `__cl_cx.${c.name}`} : ${c.default !== undefined ? `(${c.default})` : `(() => { ${missing} })()`};\n`
   }
   return out
 }

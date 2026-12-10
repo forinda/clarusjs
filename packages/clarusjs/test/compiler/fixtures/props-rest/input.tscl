@@ -1,0 +1,7 @@
+<!-- #830: the script destructures its props object, a prop's name and a rest: the prop it names gets a __cl_ local -->
+<script lang="ts">
+  const props = defProps<{ tone?: string; label?: string }>(() => ({ tone: 'plain', label: '' }))
+  const { tone, ...rest } = props
+  let open = state(false)
+</script>
+<button [data-tone]="tone" [aria-label]="rest.label" (click)="open = !open">{{ open ? 'Close' : 'Open' }}</button>

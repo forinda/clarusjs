@@ -1,0 +1,7 @@
+<!-- #844: the script's first line starts with [: the generated line before it ends with ; -->
+<script lang="ts">
+  ['a', 'b'].forEach((x) => console.debug(x))
+  const { step = 1 } = defProps<{ step?: number }>()
+  let count = state(0)
+</script>
+<button (click)="count += step">{{ count }}</button>

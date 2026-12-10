@@ -1,0 +1,7 @@
+<!-- #844: the script's first line starts with (: the generated line before it ends with ; -->
+<script lang="ts">
+  (() => console.debug('setup'))()
+  const props = defProps<{ label?: string }>(() => ({ label: 'Count' }))
+  let count = state(0)
+</script>
+<button (click)="count++">{{ props.label }}: {{ count }}</button>
