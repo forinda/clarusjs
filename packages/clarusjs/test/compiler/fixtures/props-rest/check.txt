@@ -1,2 +1,0 @@
-3:28 TS2451 Cannot redeclare block-scoped variable 'tone'.
-4:11 TS2451 Cannot redeclare block-scoped variable 'tone'.
