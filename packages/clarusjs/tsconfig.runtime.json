@@ -1,6 +1,8 @@
 {
-  // The browser runtime, built again with its comments (see scripts/build-package.mjs).
+  // The browser runtime, built again with its comments (see scripts/build-package.mjs). Not the dev-only scripts
+  // (hot.ts, dev.ts): no app bundles them, so they ship without comments, as the rest of the package does.
   "extends": "./tsconfig.build.json",
   "compilerOptions": { "declaration": false },
-  "include": ["src/runtime"]
+  "include": ["src/runtime"],
+  "exclude": ["src/runtime/hot.ts", "src/runtime/dev.ts"]
 }
