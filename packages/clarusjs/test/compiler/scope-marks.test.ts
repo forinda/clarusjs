@@ -65,3 +65,9 @@ test('#825-3: a passed [style] object, array or string merges with the root\'s w
   expect(await use('style="margin: 0"')).toMatch(/<div style="color: blue; margin: 0;"/)
   expect(await use('')).toMatch(/<div style="color: blue"/)
 })
+
+test('#825-12/#825-14: the root\'s class has no duplicate of a passed class and no leading space', async () => {
+  const page = "@import child from './child.tscl'\n<child class=\"box wide\">x</child>\n"
+  expect(await withChild('<div class="box"><slot /></div>\n', page, 'sm4')).toContain('<div class="box cl-c-c wide">')
+  expect(await withChild('@input x: string = \'\'\n<div class="{{ x }}"><slot /></div>\n', "@import child from './child.tscl'\n<child>x</child>\n", 'sm5')).toContain('<div class="cl-c-c">')
+})

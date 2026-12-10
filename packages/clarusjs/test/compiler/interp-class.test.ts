@@ -24,9 +24,9 @@ const html = async (src: string, props: object) => {
 
 test('class="… {{ x }}": false, null and undefined render nothing; 0 stays "0"; btn-{{ size }} concatenates', async () => {
   const src = '@input wide: unknown\n@input size: unknown\n<div><p class="card {{ wide && \'wide\' }} btn-{{ size }}">x</p></div>'
-  expect(await html(src, { wide: false, size: 'sm' })).toContain('<p class="card  btn-sm">')
+  expect(await html(src, { wide: false, size: 'sm' })).toContain('<p class="card btn-sm">')
   expect(await html(src, { wide: true, size: 0 })).toContain('<p class="card wide btn-0">')
-  expect(await html(src, { wide: null, size: undefined })).toContain('<p class="card  btn-">')
+  expect(await html(src, { wide: null, size: undefined })).toContain('<p class="card btn-">')
   // Other attributes keep false as text (only class reads it as "no class").
   expect(await html('@input f: unknown\n<div><p title="a {{ f }}">x</p></div>', { f: false })).toContain('title="a false"')
 })

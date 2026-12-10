@@ -111,8 +111,9 @@ export function attrValue(name: string, value: unknown, tag?: string): string | 
   if (value == null) return null
   const n = name.toLowerCase()
   // A class from an object or an array (a spread's class, or one bound directly): its classes, never [object Object].
-  // An empty class or style adds nothing (a spread without one, a class whose toggles are all off).
-  if ((n === 'class' || n === 'style') && (typeof value === 'object' || value === '')) return (n === 'class' ? classValue : styleValue)(value) || null
+  // An empty class or style adds nothing (a spread without one, a class whose toggles are all off). A class as text is
+  // joined the same way (#825): each class once, no stray spaces (a root's class with one its parent passes again).
+  if (n === 'class' && typeof value != 'boolean' || n === 'style' && (typeof value === 'object' || value === '')) return (n === 'class' ? classValue : styleValue)(value) || null
   // translate: yes/no. Otherwise false removes it, and true makes it bare, except on aria-*: ARIA reads an empty value
   // as its default ("not set"), so aria-hidden="" doesn't hide (#831).
   if (typeof value === 'boolean') return ENUMERATED.has(n) ? (n === 'translate' ? (value ? 'yes' : 'no') : String(value)) : value && (n.startsWith('aria-') ? 'true' : value) || null
