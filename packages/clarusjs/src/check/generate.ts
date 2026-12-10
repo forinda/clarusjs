@@ -353,7 +353,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const awaits = !!parsed.serverScript && /\bawait\b/.test(parsed.serverScript.code)
   emit(`\nexport default ${awaits ? 'async ' : ''}function __cl_check(__cl_props: __cl_Readonly<Inputs>) {\n`)
   // Inputs are constants; @model inputs may be written (the write goes to the parent), so they are `let`.
-  for (const [keyword, list] of [['const', parsed.inputs.filter((x) => !x.model)], ['let', parsed.inputs.filter((x) => x.model)]] as const) {
+  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own.
+  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && declared.has(x.name)))
+  for (const [keyword, list] of [['const', inputs.filter((x) => !x.model)], ['let', inputs.filter((x) => x.model)]] as const) {
     if (!list.length) continue
     emit(`  ${keyword} { `)
     list.forEach((input, i) => {

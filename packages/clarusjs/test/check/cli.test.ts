@@ -944,3 +944,12 @@ test('#844: a script whose first line starts with ( or [ checks clean', () => {
   })
   expect(check({ root, typescript }).diagnostics).toEqual([])
 })
+
+// #830: with the object form, a script may destructure its own names from props (const { tone, ...rest } = props).
+test('#830: destructuring the object form of defProps() in the script checks clean', () => {
+  const root = project({
+    'src/components/tone-badge.tscl': "<script lang=\"ts\">\n  const props = defProps<{ tone: string; label: string; size?: number }>()\n  const { tone, ...rest } = props\n</script>\n<b [title]=\"tone\">{{ rest.label }}{{ label }}</b>\n",
+  })
+  // (The template compiler's own error on this script is the compiler's, fixed there: TypeScript's only here.)
+  expect(check({ root, typescript }).diagnostics.filter((d) => d.code !== 'clarus')).toEqual([])
+})
