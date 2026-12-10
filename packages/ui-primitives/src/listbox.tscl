@@ -1,0 +1,159 @@
+{{--
+  Listbox (#1213): a list of options to pick one from, or several with [multiple]="true", on its own in the page (a
+  filterable list in a panel, a command palette, a transfer list). Options can sit in groups, under their group's
+  label, and can have a description and be disabled. Bind the pick with [(value)], or the picks with [(values)].
+
+  Focus stays on one element and aria-activedescendant names the option the keys are on (data-highlighted): the list
+  itself (it's one Tab stop), or, with [input], an input of yours, so typing filters while the keys move. [query]
+  filters the options by label and description; bind it to that input's text:
+
+  <input id="cmd-q" aria-label="Search commands" [(value)]="q" />
+  <listbox id="cmd" label="Commands" input="cmd-q" [query]="q" [options]="commands" (select)="run($event.value)" />
+
+  Keyboard: ↑ ↓ move, Home / End jump, Enter (and Space on the list) picks, typing on the list jumps to the next
+  option starting with what's typed. Disabled options are skipped and can't be picked. (select) comes first with the
+  option's value and whether it's now selected; $info.cancel() keeps it from happening.
+--}}
+<script lang="ts">
+  import { effect } from 'clarusjs/runtime'
+  type Option = { value: string; label: string; description?: string; disabled?: boolean; group?: string }
+  const { id, label, options = [], multiple = false, query = '', input = '', empty = 'No match' } = defProps<{
+    /** Its id, unique on the page: its options' ids are made from it. */
+    id: string
+    /** What the list is, for screen readers. */
+    label: string
+    /** What can be picked: a value and a label; optionally a description, disabled, and the group it's in. */
+    options?: Option[]
+    /** Allows several picks (bind [(values)] instead of [(value)]). */
+    multiple?: boolean
+    /** Shows only the options whose label or description has this in it (ignoring case). */
+    query?: string
+    /** The id of an input that keeps focus and moves through the list with its keys. */
+    input?: string
+    /** Said when nothing matches the query. */
+    empty?: string
+  }>()
+  /** The picked option's value (single). */
+  let value = defModel<string>(() => '')
+  /** The picked options' values (with multiple). */
+  let values = defModel<string[]>(() => [])
+  const emit = defEvents<{ select: { value: string; selected: boolean } }>()
+
+  let activeValue = state('')
+  let typed = ''
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const chosen = derived(() => (multiple ? values : value ? [value] : []))
+  const shown = derived(() => {
+    const q = query.trim().toLowerCase()
+    return q ? options.filter((o) => (o.label + ' ' + (o.description ?? '')).toLowerCase().includes(q)) : options
+  })
+  const groups = derived(() => {
+    const out: { name: string; options: Option[] }[] = []
+    for (const o of shown) {
+      const name = o.group ?? ''
+      const last = out.at(-1)
+      if (last && last.name === name) last.options.push(o)
+      else out.push({ name, options: [o] })
+    }
+    return out
+  })
+  const pickable = derived(() => shown.filter((o) => !o.disabled))
+  // The option the keys are on: the last one moved to while it's shown, else the picked one, else the first.
+  const active = derived(() => {
+    const list = pickable
+    return list.find((o) => o.value === activeValue) ?? list.find((o) => chosen.includes(o.value)) ?? list[0]
+  })
+  const optionId = (o: Option) => id + '-' + o.value
+
+  function pick(o: Option, event: Event): void {
+    if (o.disabled) return
+    const selected = !chosen.includes(o.value) || !multiple
+    if (!emit('select', { value: o.value, selected }, { event })) return
+    activeValue = o.value
+    if (multiple) values = selected ? [...values, o.value] : values.filter((v) => v !== o.value)
+    else value = o.value
+  }
+  function key(event: KeyboardEvent): void {
+    const list = pickable
+    const at = active ? list.indexOf(active) : -1
+    let next: Option | undefined
+    if (event.key === 'ArrowDown') next = list[Math.min(at + 1, list.length - 1)]
+    else if (event.key === 'ArrowUp') next = list[Math.max(at - 1, 0)]
+    else if (event.key === 'Home') next = list[0]
+    else if (event.key === 'End') next = list.at(-1)
+    else if ((event.key === 'Enter' || (event.key === ' ' && !input)) && active) {
+      event.preventDefault()
+      return pick(active, event)
+    } else if (!input && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // Typeahead: the next option starting with what's typed in the last half second (a repeated key cycles)
+      clearTimeout(timer)
+      timer = setTimeout(() => (typed = ''), 500)
+      const k = event.key.toLowerCase()
+      typed = typed === k ? typed : typed + k
+      const from = typed.length === 1 ? at + 1 : at
+      next = [...list.slice(from), ...list.slice(0, from)].find((o) => o.label.toLowerCase().startsWith(typed))
+    } else return
+    event.preventDefault()
+    if (next) {
+      activeValue = next.value
+      document.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }
+  // With [input]: that input takes the keys and names the active option.
+  function wire(list: HTMLElement): () => void {
+    const field = input ? document.getElementById(input) : null
+    if (!field) return () => {}
+    field.setAttribute('aria-controls', list.id)
+    field.addEventListener('keydown', key)
+    const stop = effect(() => {
+      if (active) field.setAttribute('aria-activedescendant', optionId(active))
+      else field.removeAttribute('aria-activedescendant')
+    })
+    return () => {
+      field.removeEventListener('keydown', key)
+      stop()
+    }
+  }
+</script>
+
+<div data-part="listbox-root">
+  <div
+    [id]="id"
+    role="listbox"
+    [aria-label]="label"
+    [aria-multiselectable]="multiple ? 'true' : false"
+    [tabindex]="input ? false : '0'"
+    [aria-activedescendant]="!input && active ? optionId(active) : false"
+    data-part="listbox"
+    (keydown)="input ? null : key($event)"
+    (mousedown)="input ? $event.preventDefault() : null"
+    [use]="wire"
+  >
+    @for (g of groups; track $index) {
+      <div [role]="g.name ? 'group' : 'presentation'" [aria-labelledby]="g.name ? id + '-group-' + $index : false" data-part="listbox-group">
+        @if (g.name) {
+          <div role="presentation" [id]="id + '-group-' + $index" data-part="listbox-group-label">{{ g.name }}</div>
+        }
+        @for (o of g.options; track o.value) {
+          <div
+            [id]="optionId(o)"
+            role="option"
+            [aria-selected]="chosen.includes(o.value) ? 'true' : 'false'"
+            [aria-disabled]="o.disabled ? 'true' : false"
+            [aria-describedby]="o.description ? optionId(o) + '-description' : false"
+            [data-highlighted]="active === o ? '' : false"
+            [data-disabled]="o.disabled ? '' : false"
+            data-part="option"
+            (click)="pick(o, $event)"
+          >
+            {{ o.label }}
+            @if (o.description) {
+              <span [id]="optionId(o) + '-description'" data-part="option-description">{{ o.description }}</span>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+  <p role="status" data-part="status">{{ shown.length ? '' : empty }}</p>
+</div>

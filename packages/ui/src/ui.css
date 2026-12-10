@@ -1041,6 +1041,7 @@
   /* An option already picked: bold, and a check at its end (aria-selected says so to screen readers). */
   :where([data-part='option'])[aria-selected='true'] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     font-weight: var(--ui-weight-semibold);
   }
@@ -1055,6 +1056,19 @@
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
   }
+  /* An option's second line, under its label (after a picked one's check); an option that can't be picked. */
+  :where([data-part='option-description']) {
+    display: block;
+    flex-basis: 100%;
+    order: 1;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-regular);
+  }
+  :where([data-part='option'])[aria-disabled='true'] {
+    color: var(--ui-muted);
+    cursor: not-allowed;
+  }
   :where([data-part='status']) {
     margin: 0;
     color: var(--ui-muted);
@@ -1065,6 +1079,35 @@
   }
   /* end part */
 
+  /* part: listbox */
+  /* Listbox: the combobox's list on its own in the page; groups under their labels. */
+  :where([data-part='listbox-root']) {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 360px;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='listbox-root']) > :where([data-part='listbox']) {
+    margin: 0;
+    box-shadow: none;
+  }
+  /* A list that's its own Tab stop scrolls past its height (one driven from an input grows: the keys scroll to the
+     option they're on either way, and a scrolling region needs a Tab stop). */
+  :where([data-part='listbox-root']) > :where([data-part='listbox'][tabindex]) {
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  :where([data-part='listbox-group']) > :where([data-part='option']) {
+    cursor: pointer;
+  }
+  :where([data-part='listbox-group-label']) {
+    padding: var(--ui-space-1) var(--ui-space-2);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-semibold);
+  }
+  /* end part */
   /* part: autocomplete */
   /* Autocomplete: a text field (the field's control) with its suggestions below (the combobox's list and options). */
   :where([data-part='autocomplete']) {

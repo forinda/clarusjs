@@ -104,6 +104,25 @@ test('#1216 slider: native range inputs (one, or two for a range) in a labelled 
   expect(statefulOf('slider')).toBe(true)
 })
 
+test('#1213 listbox: role="listbox" with options in labelled groups; one Tab stop naming its active option; an island', async () => {
+  const options = [
+    { value: 'new', label: 'New file', group: 'File' },
+    { value: 'open', label: 'Open…', group: 'File', description: 'From disk', disabled: true },
+    { value: 'help', label: 'Help' },
+  ]
+  const html = await render('listbox', { id: 'cmd', label: 'Commands', options, value: 'help' })
+  expect(html).toBe('<div data-part="listbox-root"><div id="cmd" role="listbox" aria-label="Commands" tabindex="0" aria-activedescendant="cmd-help" data-part="listbox">'
+    + '<div role="group" aria-labelledby="cmd-group-0" data-part="listbox-group"><div role="presentation" id="cmd-group-0" data-part="listbox-group-label">File</div>'
+    + '<div id="cmd-new" role="option" aria-selected="false" data-part="option">New file</div>'
+    + '<div id="cmd-open" role="option" aria-selected="false" aria-disabled="true" aria-describedby="cmd-open-description" data-disabled="" data-part="option">Open…<span id="cmd-open-description" data-part="option-description">From disk</span></div></div>'
+    + '<div role="presentation" data-part="listbox-group"><div id="cmd-help" role="option" aria-selected="true" data-highlighted="" data-part="option">Help</div></div>'
+    + '</div><p role="status" data-part="status"></p></div>')
+  // Driven from an input: the list isn't a Tab stop; multiple; a query no option matches says so
+  const driven = await render('listbox', { id: 'l', label: 'L', options, input: 'q', multiple: true, query: 'zzz', empty: 'Nothing found' })
+  expect(driven).toContain('<div id="l" role="listbox" aria-label="L" aria-multiselectable="true" data-part="listbox"></div><p role="status" data-part="status">Nothing found</p>')
+  expect(statefulOf('listbox')).toBe(true)
+})
+
 test('every part type-checks and lints clean (clarusjs check --strict, as a project of them)', async () => {
   const { check } = await import(pathToFileURL(resolve(import.meta.dirname, '../node_modules/clarusjs/src/cli/check.ts')).href)
   const { cpSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } = await import('node:fs')
@@ -134,6 +153,11 @@ test('select: a native <select> (customizable with appearance: base-select where
   expect(html).toContain('<option disabled data-part="option" value="m">Medium</option>')
   expect(statefulOf('select')).toBe(true)
   expect(compile(part('select'), { file: 'select.tscl', target: 'client' }).css).toContain('base-select')
+})
+
+test('#1245 combobox: an option without a description or disabled renders as before', async () => {
+  const html = await render('combobox', { id: 'c', label: 'Fruit', options: [{ value: 'a', label: 'Apple' }] })
+  expect(html).toContain('<li id="c-a" role="option" aria-selected="false" data-highlighted="" data-part="option">Apple</li>')
 })
 
 test('combobox: headless, data-part on each element and data-highlighted on the active option', async () => {

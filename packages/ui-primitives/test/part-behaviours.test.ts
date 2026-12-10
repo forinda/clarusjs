@@ -14,7 +14,7 @@ const clarus = (path: string) => href(resolve(import.meta.dirname, '../node_modu
 async function client(name: string) {
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const code = compile(source, { file: `${name}.tscl`, target: 'client' }).code
-    .replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+    .replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`)
     .replaceAll("'@clarusjs/ui-primitives'", `'${href(resolve(import.meta.dirname, '../src/index.ts'))}'`)
     .replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.ts`))}'`) // a part's own modules
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
@@ -325,18 +325,18 @@ test('toast templates: one root element, which becomes the toast; a template wit
 })
 
 /** A part as the page has it: its server HTML (inside its <cl-island>), attached by its client module. */
-async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>) {
+async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>, into: Element = document.body) {
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const server = compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js` }).code
-    .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+    .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`)
     .replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.ts`))}'`)
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-server-`))
   writeFileSync(resolve(dir, 'server.mjs'), server)
   const { render } = (await import(href(resolve(dir, 'server.mjs')))) as { render(p: object, s?: object): Promise<string> }
-  document.body.innerHTML = await render(props, slots)
+  into.innerHTML = await render(props, slots)
   const { attach } = await client(name)
-  const update = attach(document.querySelector('cl-island')!, props) as unknown as (p: object) => void
+  const update = attach(into.querySelector('cl-island')!, props) as unknown as (p: object) => void
   return { update }
 }
 
@@ -466,6 +466,85 @@ test('#1216 slider: one thumb follows its input; the fill\'s end moves with it',
   const input = document.querySelector('input')!
   input.value = '55'; input.dispatchEvent(new Event('input', { bubbles: true }))
   expect(document.querySelector<HTMLElement>('[data-part="slider-root"]')!.style.getPropertyValue('--ui-slider-hi')).toBe('55.00%')
+})
+
+test('#1245 combobox: a description is matched by the filter; disabled options are skipped by the keys and can\'t be picked', async () => {
+  const options = [
+    { value: 'ada', label: 'Ada', description: 'Compilers' },
+    { value: 'bob', label: 'Bob', description: 'On leave', disabled: true },
+    { value: 'cy', label: 'Cy', description: 'Design' },
+  ]
+  await mounted('combobox', { id: 'who', label: 'Assignee', options })
+  const input = document.querySelector('input')!
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  const active = () => document.querySelector('[data-highlighted]')?.id
+  input.click()
+  expect(active()).toBe('who-ada')
+  press('ArrowDown') // past Bob
+  expect(active()).toBe('who-cy')
+  press('ArrowUp')
+  expect(active()).toBe('who-ada')
+  press('End')
+  expect(active()).toBe('who-cy')
+  const bob = document.getElementById('who-bob')!
+  expect([bob.getAttribute('aria-disabled'), bob.hasAttribute('data-disabled'), bob.getAttribute('aria-describedby')]).toEqual(['true', true, 'who-bob-description'])
+  expect(document.getElementById('who-bob-description')!.textContent).toBe('On leave')
+  bob.click()
+  expect(input.getAttribute('aria-expanded')).toBe('true') // still open: nothing picked
+  input.value = 'design'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await new Promise((r) => setTimeout(r, 5))
+  expect([...document.querySelectorAll('[role="option"]')].map((o) => o.id)).toEqual(['who-cy'])
+  press('Enter')
+  expect(input.getAttribute('aria-expanded')).toBe('false')
+  expect(input.value).toBe('Cy')
+})
+
+test('#1213 listbox: keys move past disabled options, typeahead jumps, Enter and Space pick; (select) can cancel', async () => {
+  const options = [
+    { value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana', disabled: true }, { value: 'c', label: 'Cherry' }, { value: 'd', label: 'Cranberry' },
+  ]
+  const picks: unknown[] = []
+  await mounted('listbox', { id: 'f', label: 'Fruit', options, multiple: true })
+  const island = document.querySelector('cl-island')!
+  island.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; picks.push(d.value); if (d.value.value === 'd') e.preventDefault() })
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+  const press = (k: string) => list.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  const active = () => list.getAttribute('aria-activedescendant')
+  expect(active()).toBe('f-a')
+  press('ArrowDown')
+  expect(active()).toBe('f-c') // past Banana
+  press(' ')
+  expect(document.getElementById('f-c')!.getAttribute('aria-selected')).toBe('true')
+  press('c') // the next option starting with c
+  expect(active()).toBe('f-d')
+  press('Enter') // cancelled by (select)
+  expect(document.getElementById('f-d')!.getAttribute('aria-selected')).toBe('false')
+  press('Home')
+  expect(active()).toBe('f-a')
+  document.getElementById('f-b')!.click() // disabled: nothing
+  expect(picks).toEqual([{ value: 'c', selected: true }, { value: 'd', selected: true }])
+  press('End'); press('ArrowDown')
+  expect(active()).toBe('f-d')
+})
+
+test('#1213 listbox from an input: the input keeps focus, takes the keys and names the active option; the query filters', async () => {
+  const options = [{ value: 'copy', label: 'Copy', description: 'To the clipboard' }, { value: 'cut', label: 'Cut' }, { value: 'paste', label: 'Paste' }]
+  document.body.innerHTML = '<input id="q">'
+  const holder = document.createElement('div')
+  document.body.append(holder)
+  const { update } = await mounted('listbox', { id: 'cmd', label: 'Commands', options, input: 'q' }, undefined, holder)
+  const input = document.getElementById('q')!
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  expect(input.getAttribute('aria-controls')).toBe('cmd')
+  expect(input.getAttribute('aria-activedescendant')).toBe('cmd-copy')
+  press('ArrowDown')
+  expect(input.getAttribute('aria-activedescendant')).toBe('cmd-cut')
+  update({ id: 'cmd', label: 'Commands', options, input: 'q', query: 'clip' }) // matched in a description
+  expect([...document.querySelectorAll('[role="option"]')].map((o) => o.id)).toEqual(['cmd-copy'])
+  expect(input.getAttribute('aria-activedescendant')).toBe('cmd-copy')
+  press('Enter')
+  expect(document.getElementById('cmd-copy')!.getAttribute('aria-selected')).toBe('true')
 })
 
 test('#678 date field: typing fills segments and moves on; arrows step and wrap; the day stays in its month; Backspace empties', async () => {

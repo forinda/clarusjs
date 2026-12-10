@@ -18,6 +18,9 @@
 
   Keyboard: ↑ ↓ move, Home / End jump, Enter picks, Esc closes, Backspace in an empty search removes the last pick.
 
+  An option can have a description (a second line, also matched by the search) and be disabled (shown, skipped by
+  the keys, never picked): { value: 'bob', label: 'Bob', description: 'On leave', disabled: true }.
+
   Each pick or removal sends (change) first, with the option and whether it's now selected; $info.reason is 'select',
   'deselect' or 'remove', and $info.cancel() keeps it from happening:
   <combobox … (change)="if (tooMany && $event.selected) $info.cancel()" />
@@ -26,13 +29,13 @@
 
 <script lang="ts">
   import { json, resource } from 'clarusjs/fetch'
-  type Option = { value: string; label: string }
+  type Option = { value: string; label: string; description?: string; disabled?: boolean }
   const props = defProps<{
     /** Its id, unique on the page: its parts' ids are made from it. */
     id?: string
     /** The field's label. */
     label?: string
-    /** What can be picked: each has a value and a label shown to the user. */
+    /** What can be picked: each has a value and a label shown to the user; optionally a description and disabled. */
     options?: Option[]
     /** Allows several picks, kept as chips (bind [(values)] instead of [(value)]). */
     multiple?: boolean
@@ -81,12 +84,12 @@
     },
     { key: () => (open ? ['combobox', props.src || '#' + props.id, term] : false) },
   )
-  // The options matching what's typed (by label, ignoring case), or the server's.
+  // The options matching what's typed (by label or description, ignoring case), or the server's.
   const shown = derived(() => {
     const answer: Option[] | undefined = remote.value // read first, always: the first (search) answer arrives after this runs
     if (remotely()) return answer ?? []
     const q = query.trim().toLowerCase()
-    return q ? props.options.filter((o) => o.label.toLowerCase().includes(q)) : props.options
+    return q ? props.options.filter((o) => (o.label + ' ' + (o.description ?? '')).toLowerCase().includes(q)) : props.options
   })
   const labelOf = (v: string) => known[v] ?? props.options.find((o) => o.value === v)?.label ?? v
   const status = derived(() => {
@@ -97,14 +100,18 @@
     return shown.length ? '' : 'No match for "' + query + '"'
   })
 
+  // The next option from index `from` in direction `by` that can be picked; `from` itself when there's none.
+  function step(from: number, by: number): number {
+    for (let i = from + by; i >= 0 && i < shown.length; i += by) if (!shown[i].disabled) return i
+    return from
+  }
   function show() {
     open = true
-    active = Math.max(
-      0,
-      shown.findIndex((o) => chosen.includes(o.value)),
-    )
+    const at = shown.findIndex((o) => chosen.includes(o.value))
+    active = at < 0 ? Math.max(0, step(-1, 1)) : at
   }
   function pick(option: Option, event: Event) {
+    if (option.disabled) return
     const selected = !(props.multiple && chosen.includes(option.value))
     if (
       !emit(
@@ -131,19 +138,18 @@
   function type(text: string) {
     query = text
     open = true
-    active = 0
+    active = Math.max(0, step(-1, 1))
     clearTimeout(timer)
     timer = setTimeout(() => (term = text), remotely() ? 200 : 0)
   }
   function key(event: KeyboardEvent) {
-    const last = shown.length - 1
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (!open) return show()
-      active = event.key === 'ArrowDown' ? Math.min(active + 1, last) : Math.max(active - 1, 0)
+      active = step(active, event.key === 'ArrowDown' ? 1 : -1)
     } else if (open && (event.key === 'Home' || event.key === 'End')) {
       event.preventDefault()
-      active = event.key === 'Home' ? 0 : last
+      active = event.key === 'Home' ? step(-1, 1) : step(shown.length, -1)
     } else if (event.key === 'Enter' && open && shown[active]) {
       event.preventDefault()
       pick(shown[active], event)
@@ -205,11 +211,17 @@
         [id]="props.id + '-' + option.value"
         role="option"
         [aria-selected]="chosen.includes(option.value) ? 'true' : 'false'"
+        [aria-disabled]="option.disabled ? 'true' : false"
+        [aria-describedby]="option.description ? props.id + '-' + option.value + '-description' : false"
         [data-highlighted]="$index === active ? '' : false"
+        [data-disabled]="option.disabled ? '' : false"
         data-part="option"
         (click)="pick(option, $event)"
       >
         {{ option.label }}
+        @if (option.description) {
+          <span [id]="props.id + '-' + option.value + '-description'" data-part="option-description">{{ option.description }}</span>
+        }
       </li>
     }
   </ul>
