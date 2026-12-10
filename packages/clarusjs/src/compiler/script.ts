@@ -1049,6 +1049,33 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
 }
 
 /**
+ * #841 P3: `expr` with each read of a @for row's list at that row's index (`rows[$index]`, `rows[i]` for an alias of
+ * it) replaced by the row's item, where none of the names is shadowed: the item is the same value, and reading it
+ * follows that row alone instead of the whole list. `rows` lists each loop the expression is in. An expression with
+ * types, or that doesn't parse, is returned as written.
+ */
+export function rowReads(expr: string, rows: { list: string; item: string; index: string[] }[]): string {
+  if (!rows.length) return expr
+  const names = new Set(rows.flatMap((r) => [r.list, r.item, ...r.index]))
+  const found: { start: number; end: number; item: string }[] = []
+  try {
+    if (stripExpr(expr).code !== expr) return expr
+    walkNames(parseExpr(expr), expr, names, (node, active, parent, key) => {
+      if (node.type !== 'MemberExpression' || !node.computed || node.optional || node.object.type !== 'Identifier' || node.property.type !== 'Identifier') return undefined
+      // a write (reported elsewhere), not a read
+      if ((parent?.type === 'AssignmentExpression' && key === 'left') || parent?.type === 'UpdateExpression' || (parent?.type === 'UnaryExpression' && parent.operator === 'delete')) return undefined
+      const row = rows.find((r) => r.list === node.object.name && r.index.includes(node.property.name))
+      if (!row || ![row.list, row.item, node.property.name].every((x) => active.has(x))) return undefined
+      found.push({ start: node.start, end: node.end, item: row.item })
+      return ''
+    })
+  } catch { return expr }
+  let out = expr
+  for (const f of found.sort((a, b) => b.start - a.start)) out = out.slice(0, f.start) + f.item + out.slice(f.end)
+  return out
+}
+
+/**
  * #883 S3: the script's top-level plain `let`s (not state(), derived() or shared()) that a function in it, or one of
  * `handlers` (statements, types and all), writes: each with where its name starts in `code` and its initial value.
  * Nothing notifies when they change. A write outside any function (setup) is fine.
