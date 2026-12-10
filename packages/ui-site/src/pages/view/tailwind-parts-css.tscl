@@ -157,6 +157,7 @@
     <ul data-part="suggestions" role="listbox" aria-label="People"><li data-part="suggestion" role="option" aria-selected="true">Mara</li><li data-part="suggestion" role="option" aria-selected="false">Marcus</li></ul>
   </div>
   <div data-sample="toggle">
+    <uiToggleGroup label="View" data-variant="segmented" value="week"><uiToggleItem value="day">Day</uiToggleItem><uiToggleItem value="week">Week</uiToggleItem></uiToggleGroup>
     <uiToggle aria-label="Bold"><b>B</b></uiToggle>
     <uiToggleGroup label="Alignment" value="left">
       <uiToggleItem value="left">Left</uiToggleItem>

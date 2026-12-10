@@ -237,9 +237,9 @@ test('skeleton: aria-hidden="true", its width and height as --ui-skeleton-* cust
   expect(await render('skeleton.tscl', { width: '120px', height: '16px' })).toBe('<div aria-hidden="true" data-part="skeleton" style="--ui-skeleton-w: 120px; --ui-skeleton-h: 16px"></div>')
 })
 
-test('avatar: an <img> with alt when src is given, else the initials from [fallback] in a role="img" <span> named by alt', async () => {
-  expect(await render('avatar.tscl', { src: '/ada.png', alt: 'Ada Lovelace' })).toBe('<span data-part="avatar"><img src="/ada.png" alt="Ada Lovelace" data-part="avatar-image"></span>')
-  expect(await render('avatar.tscl', { alt: 'Ada Lovelace', fallback: 'AL' })).toBe('<span data-part="avatar"><span role="img" aria-label="Ada Lovelace" data-part="avatar-fallback">AL</span></span>')
+test('avatar: an <img> with alt when src is given (the fallback hidden), else the initials from [fallback] in a role="img" <span> named by alt; data-state', async () => {
+  expect(await render('avatar.tscl', { src: '/ada.png', alt: 'Ada Lovelace', fallback: 'AL' })).toBe('<span data-part="avatar" data-state="loading"><img src="/ada.png" alt="Ada Lovelace" data-part="avatar-image"><span role="img" aria-label="Ada Lovelace" hidden data-part="avatar-fallback">AL</span></span>')
+  expect(await render('avatar.tscl', { alt: 'Ada Lovelace', fallback: 'AL' })).toBe('<span data-part="avatar" data-state="error"><span role="img" aria-label="Ada Lovelace" data-part="avatar-fallback">AL</span></span>')
 })
 
 test('kbd: a <kbd>', async () => {
