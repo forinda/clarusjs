@@ -139,6 +139,9 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions): { done:
   }
 }
 
+// A leaving node (an app sets [inert] too: #1224).
+type Gone = { __cl_gone?: 1 }
+
 /**
  * Make leaving nodes no longer the island's: their markers and data-cl-* attributes go (so the island's scans and a
  * re-wire can't find them), they can't be focused or clicked, and child islands that never attached stay unattached.
@@ -152,7 +155,7 @@ function neutralise(nodes: Node[], island: Element): void {
     // The slot markers themselves ([s, ]s) are the child's structure: kept.
     const comments: Node[] = []
     const elements: Element[] = [el]
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT)
+    const walker = document.createTreeWalker(el, 129) // elements and comments
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (n.nodeType === 8) { if ((n as Comment).data !== '[s' && (n as Comment).data !== ']s' && owner(n) === island) comments.push(n) }
       else elements.push(n as Element)
@@ -165,6 +168,8 @@ function neutralise(nodes: Node[], island: Element): void {
     }
     el.setAttribute('inert', '')
     el.setAttribute('aria-hidden', 'true')
+    // For hot.ts (the loader goes by data-cl-ready, set above)
+    ;(el as Element & Gone).__cl_gone = 1
   }
   // No reshaped(): the comments taken out are never slot markers ([s, ]s), so the slot counts kept so far still hold.
   // A list update keeps them across all its leaving rows; dropping them per row walked the list once per row (#911).
@@ -314,16 +319,16 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
     frame(start, end, update) {
       // Nothing slides under reduced motion: the rows take their places at once.
       if (reduced() || o.css === false) return update()
-      // Each row's place before the update; `top` is the row's top-level node, inert once the row leaves.
-      const before = new Map<HTMLElement, [DOMRect, number, number, number, Element]>()
-      for (const top of between(start, end) as Element[]) if (top.nodeType === 1 && !top.hasAttribute('inert')) for (const el of targets([top]) as HTMLElement[]) before.set(el, [el.getBoundingClientRect(), el.offsetLeft, el.offsetTop, el.offsetWidth, top])
+      // Each row's place before the update; `top` is the row's top-level node, marked gone once the row leaves.
+      const before = new Map<HTMLElement, [DOMRect, number, number, number, Element & Gone]>()
+      for (const top of between(start, end) as (Element & Gone)[]) if (top.nodeType === 1 && !top.__cl_gone) for (const el of targets([top]) as HTMLElement[]) before.set(el, [el.getBoundingClientRect(), el.offsetLeft, el.offsetTop, el.offsetWidth, top])
       update()
       // Rows that left in this update are pinned where they were, out of the flow, so each leaves from its own place
       // and the rows after them slide up now, measured below (#912 P3; Svelte does this too). The width keeps its
       // text wrapped as it was (offsetWidth: its own, where the rect's is scaled by any transform above it); margin: 0,
       // as offsetTop is the border box's.
       // ponytail: table rows (<tr>) don't take position: absolute well; an opt-out option if someone needs one.
-      for (const [el, [, x, y, w, top]] of before) if (top.hasAttribute('inert')) {
+      for (const [el, [, x, y, w, top]] of before) if (top.__cl_gone) {
         el.style.cssText += `;position:absolute;margin:0;box-sizing:border-box;left:${x}px;top:${y}px;width:${w}px`
         before.delete(el)
       }
