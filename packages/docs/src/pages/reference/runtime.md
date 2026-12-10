@@ -171,7 +171,7 @@ effect(() => {
 batch<T>(fn: () => T): T
 ```
 
-Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others. Returns what `fn` returns {since=0.26.0}. Inside one already (a nested `batch()`, or an island's event handler, which runs in one), `fn` runs as part of it.
+Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others. Returns what `fn` returns {since=0.26.0}. Inside one already (a nested `batch()`, or an island's event handler, which runs in one), `fn` runs as part of it. A state written and written back before the batch ends (`a = 1; a = 0`) is no change: what reads it doesn't run {since=0.26.0}.
 
 ### Usage
 
