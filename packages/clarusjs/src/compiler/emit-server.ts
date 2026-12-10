@@ -12,7 +12,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     'escape as __cl_escape',
     all.some((n) => n.kind === 'hole' && n.json) && 'json as __cl_json',
     ir.stateful && 'island as __cl_island',
-    all.some((n) => n.kind === 'attr' && n.name !== '...') && 'attr as __cl_attrHtml',
+    all.some((n) => n.kind === 'attr' && n.name !== '...' && !n.prop?.only) && 'attr as __cl_attrHtml',
     html.includes('__cl_spreadHtml(') && 'spreadHtml as __cl_spreadHtml',
     html.includes('__cl_passedHtml(') && 'passedHtml as __cl_passedHtml',
     all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_classValue(')) && 'classValue as __cl_classValue',

@@ -1,0 +1,14 @@
+{{-- #1247: indeterminate and srcObject are properties with no attribute: the server writes nothing for them, the island sets them. --}}
+<script>
+  let mixed = state(true)
+  let stream = state(null)
+  let live = state(false)
+</script>
+
+<div>
+  <label><input type="checkbox" name="all" [indeterminate]="mixed" [title]="mixed ? 'Some' : 'All'"> All</label>
+  @if (live) {
+    <video [srcObject]="stream" muted></video>
+  }
+  <button (click)="mixed = !mixed; live = !live">Toggle</button>
+</div>

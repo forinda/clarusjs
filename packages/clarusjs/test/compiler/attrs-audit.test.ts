@@ -367,6 +367,37 @@ test('#831: a property only the browser has, outside an island, is a warning', (
   expect(warnings.map((w) => w.message).join('\n')).toMatch(/indeterminate.*island/)
 })
 
+test('#1247: [indeterminate] writes no attribute on the server; the island sets the property and follows state', async () => {
+  const { $, html } = await mount(`<script>
+  let mixed = state(true)
+</script>
+<div><input type="checkbox" class="a" title="t" [indeterminate]="mixed" [data-x]="mixed ? 'y' : 'n'"><button (click)="mixed = !mixed">go</button></div>`)
+  expect(html).not.toMatch(/indeterminate/i)
+  expect(html).toContain('title="t"')
+  expect(html).toContain('data-x="y"')
+  expect(html).toMatch(/<input[^>]*data-cl-a="0"/)
+  expect($('input.a').indeterminate).toBe(true)
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('input.a').indeterminate).toBe(false)
+  expect($('input.a').getAttribute('data-x')).toBe('n')
+  $('button').dispatchEvent(new Event('click', { bubbles: true }))
+  expect($('input.a').indeterminate).toBe(true)
+})
+
+test('#1247: [srcObject] on audio and video writes no attribute on the server, in an island or not', async () => {
+  const island = compile(`<script>
+  let stream = state(null)
+</script>
+<div><video [srcObject]="stream" muted></video><audio [srcObject]="stream"></audio></div>`, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code
+  const out: string = (await importCode(island, 'srcobject-s')).render({})
+  expect(out).not.toMatch(/srcobject/i)
+  expect(out).toMatch(/<video[^>]*muted/)
+  const plain = compile('<div><input type="checkbox" [indeterminate]="true" name="n"><video [srcObject]="null"></video></div>', { file: 'x.tscl', target: 'server' }).code
+  const flat: string = (await importCode(plain, 'srcobject-plain')).render({})
+  expect(flat).not.toMatch(/indeterminate|srcobject|data-cl-a/i)
+  expect(flat).toContain('name="n"')
+})
+
 test('#831: a tag named like an Object.prototype key (constructor, toString) binds an attribute, not a property', async () => {
   const { generateTs } = await import('../../src/check/generate.ts')
   for (const tag of ['constructor', 'toString']) {

@@ -455,6 +455,15 @@ test('#831 attribute-name: an aria-* name ARIA doesn\'t have, on any element', (
   ])
 })
 
+test('#1247 attribute-name: a binding to a DOM property with no attribute ([indeterminate], [srcObject]) is not flagged; the same name as an attribute is', () => {
+  const source = `<div><input type="checkbox" [indeterminate]="true" /><video [srcObject]="null"></video><audio [srcobject]="null"></audio>
+<input type="checkbox" indeterminate /></div>
+`
+  expect(lint(source, file).filter((m) => m.rule === 'attribute-name').map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
+    '2:24 <input> has no attribute "indeterminate": For your own data, use data-indeterminate',
+  ])
+})
+
 const unnotified = (source: string) => lint(source, file).filter((m) => m.rule === 'non-reactive-update').map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
 
 test('non-reactive-update (#883 S3): a plain let a function or handler changes, shown by the template, is a warning', () => {
