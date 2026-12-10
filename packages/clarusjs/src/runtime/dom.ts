@@ -115,27 +115,24 @@ function scan(ctx: Ctx): { holes: Hole[]; blocks: Block[]; fors: For[]; regions:
   const blocks: Block[] = []
   const fors: For[] = []
   const regions: Range[] = []
-  type Open = { kind: 'hole' | 'block' | 'for' | 'row' | 'empty' | 'region'; index: number; k: number; start: Comment; rows: Range[]; empty: Range | null }
+  // kind: '' a hole, else the marker's letter
+  type Open = { kind: string; index: number; k: number; start: Comment; rows: Range[]; empty: Range | null }
   const open: Open[] = []
   const take = (c: Comment) => {
     const data = c.data
-    let m: RegExpExecArray | null
-    const push = (kind: Open['kind'], index = 0, k = 0) => open.push({ kind, index, k, start: c, rows: [], empty: null })
-    if ((m = /^\[(\d+)$/.exec(data))) push('hole', Number(m[1]))
-    else if ((m = /^\[b(\d+):(-?\d+)$/.exec(data))) push('block', Number(m[1]), Number(m[2]))
-    else if ((m = /^\[f(\d+)$/.exec(data))) push('for', Number(m[1]))
-    else if ((m = /^\[c(\d+)$/.exec(data))) push('region', Number(m[1]))
-    else if (data === '[r') push('row')
-    else if (data === '[e') push('empty')
+    const push = (kind: string, index = 0, k = 0) => open.push({ kind, index, k, start: c, rows: [], empty: null })
+    const m = /^\[(?:b(\d+):(-?\d+)|([fc]?)(\d+))$/.exec(data)
+    if (m) push(m[1] ? 'b' : m[3]!, +(m[1] ?? m[4]!), +m[2]!)
+    else if (data === '[r' || data === '[e') push(data[1]!)
     else if (data === ']' && open.length) {
       const o = open.pop()!
       const parent = open[open.length - 1]
-      if (o.kind === 'hole') holes[o.index] = { start: o.start, end: c }
-      else if (o.kind === 'block') blocks[o.index] = { start: o.start, end: c, k: o.k }
-      else if (o.kind === 'for') fors[o.index] = { start: o.start, end: c, rows: o.rows, empty: o.empty }
-      else if (o.kind === 'region') regions[o.index] = { start: o.start, end: c }
-      else if (parent?.kind === 'for') {
-        if (o.kind === 'row') parent.rows.push({ start: o.start, end: c })
+      if (o.kind === '') holes[o.index] = { start: o.start, end: c }
+      else if (o.kind === 'b') blocks[o.index] = { start: o.start, end: c, k: o.k }
+      else if (o.kind === 'f') fors[o.index] = { start: o.start, end: c, rows: o.rows, empty: o.empty }
+      else if (o.kind === 'c') regions[o.index] = { start: o.start, end: c }
+      else if (parent?.kind === 'f') {
+        if (o.kind === 'r') parent.rows.push({ start: o.start, end: c })
         else parent.empty = { start: o.start, end: c }
       }
     }
@@ -308,12 +305,13 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
       for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
       const fresh = [...parse(next, p).childNodes] // in <svg>, as SVG
       const old = onlyIsland(between)
+      const island = onlyIsland(fresh)
+      const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate
       // At attach the server's HTML stays, matched in place to what the browser renders (#1079: a store seeded in the
-      // browser, which the server couldn't see). A nested island attaches itself.
+      // browser, which the server couldn't see). A nested island attaches itself, with the browser's props (#1134).
       if (!first) {
         // A nested island with new props is updated in place (DOM and state kept), not replaced.
-        const island = onlyIsland(fresh)
-        if (old && island && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(old, island)) return void (first = false)
+        if (old && island && update?.(old, island)) return void (first = false)
         dispose?.()
         while (r.start.nextSibling && r.start.nextSibling !== r.end) r.start.nextSibling.remove()
         reshaped()
@@ -322,7 +320,7 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
         const added = morph(p, r.start.nextSibling, r.end, fresh)
         reshaped()
         if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
-      }
+      } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
       first = false
       dispose = scope(wire)
     })
@@ -754,8 +752,8 @@ function fromChild(ctx: Ctx, index: number, type: string, name: string, take: (e
     const from = event.target as Node
     // Only from inside this region: 4 = the target follows the start marker, 2 = it precedes the end marker.
     if (detail.name !== name || !(r.start.compareDocumentPosition(from) & 4) || !(r.end.compareDocumentPosition(from) & 2)) return
-    // Only the child island this region binds: an island nested in it, which nobody bound, keeps its own.
-    if (owner(from) !== rootOf(ctx) || !accept(from)) return
+    // Only the island this region binds (#864): one in its slot content (tabs in tabs) keeps its own.
+    if (from.parentNode !== host || !accept(from)) return
     event.stopPropagation()
     take(event, detail)
   }

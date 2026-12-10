@@ -114,6 +114,8 @@ clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
 
 Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<title>`. `tags` (`['meta', { name: 'theme-color', content: '#fff' }]`) go on every page, unless the page has its own tag with the same key: `title`, `meta` by `name`, `property`, `charset` or `http-equiv`, the canonical `link`, `base`.
 
+A `meta` name's `media` is part of its key, so a light and a dark `theme-color` are two tags: `['meta', { name: 'theme-color', content: '#fff', media: '(prefers-color-scheme: light)' }]` and the same with `media: '(prefers-color-scheme: dark)'`. A page's tag replaces only the one with the same `media` (one without `media` replaces only the one without).
+
 A page adds its own tags anywhere in its template with `<cl-head>…</cl-head>`: they move into the `<head>` and win over the site's. A `<title>` there is used as written, without the template. For anything else, export `transformHead(head, page)` from `src/head.ts`: it gets the head's HTML and `{ route, path }`, and returns the new HTML.
 
 `jsonLd` (an object or a list) adds schema.org structured data to every page, one `<script type="application/ld+json">` each. In a template, a JSON-LD script takes one `{{ }}` hole with the whole value, written as JSON (safe inside the script, never HTML-escaped): `<script type="application/ld+json">{{ { '@type': 'Article', headline: title } }}</script>`. Islands (a component with a `<script>` or an `@model`) can't have one: JSON-LD is rendered on the server.

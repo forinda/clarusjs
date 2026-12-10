@@ -138,3 +138,18 @@ test("a client route's shell has its page's own viewport after the site's", asyn
   expect(await shell('<h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">'])
   expect(await shell('<cl-head><meta name="viewport" content="width=500"></cl-head><h1>x</h1>')).toEqual(['<meta name="viewport" content="width=device-width, viewport-fit=cover">', '<meta name="viewport" content="width=500">'])
 })
+
+test('#1188: meta tags with the same name and a different media are kept apart (light and dark theme-color)', async () => {
+  const light: HeadTag = ['meta', { name: 'theme-color', content: '#fff', media: '(prefers-color-scheme: light)' }]
+  const dark: HeadTag = ['meta', { name: 'theme-color', content: '#000', media: '(prefers-color-scheme: dark)' }]
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => doc('') }) }, { head: { tags: [light, dark] } })
+  expect(headOf(await get(h))).toBe('<meta charset="utf-8"><meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000" media="(prefers-color-scheme: dark)">')
+})
+
+test('#1188: a page tag replaces the one with the same name and media; one without media replaces only the one without', async () => {
+  const page = doc('<meta name="theme-color" content="#eee"><meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000" media="(prefers-color-scheme: dark)">',
+    '<cl-head><meta name="theme-color" content="#111" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="red"></cl-head>')
+  const site: HeadTag[] = [['meta', { name: 'theme-color', content: 'blue', media: '(prefers-color-scheme: light)' }], ['meta', { name: 'theme-color', content: 'green', media: 'print' }]]
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => page }) }, { head: { tags: site } })
+  expect(headOf(await get(h))).toBe('<meta charset="utf-8"><meta name="theme-color" content="red"><meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="green" media="print">')
+})
