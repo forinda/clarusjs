@@ -754,8 +754,9 @@ function fromChild(ctx: Ctx, index: number, type: string, name: string, take: (e
     const from = event.target as Node
     // Only from inside this region: 4 = the target follows the start marker, 2 = it precedes the end marker.
     if (detail.name !== name || !(r.start.compareDocumentPosition(from) & 4) || !(r.end.compareDocumentPosition(from) & 2)) return
-    // Only the child island this region binds: an island nested in it, which nobody bound, keeps its own.
-    if (owner(from) !== rootOf(ctx) || !accept(from)) return
+    // Only the island this region binds, its top-level node (#864): one in that island's slot content, which nobody
+    // bound (tabs in tabs, of the same name), keeps its own.
+    if (from.parentNode !== host || !accept(from)) return
     event.stopPropagation()
     take(event, detail)
   }
