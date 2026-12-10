@@ -1,10 +1,9 @@
 // Template errors: the compiler's, for the open file, at their place. A syntax error is left to the TypeScript 7.1
 // content mapper when the project runs it (it reports them too, also for `tsc`), so one mistake isn't two errors.
 import type { CodeAction, Diagnostic, Range } from '@volar/language-service'
-import { sep } from 'node:path'
 import { URI } from 'vscode-uri'
 import { resolveIcon } from 'clarusjs/icons'
-import { folderLayouts } from '../../../clarusjs/src/vite/folder-layouts.ts' // the build's own rule, bundled
+import { appRootOf, folderLayouts } from '../../../clarusjs/src/vite/folder-layouts.ts' // the build's own rule, bundled
 import { fromLineColumn, positionAt } from '../positions.ts'
 import type { Project } from '../project.ts'
 
@@ -18,8 +17,10 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // theirs, as the build and `clarusjs check` see it. The app is the folder above src/pages: a monorepo's package too.
     // ponytail: not the Vite config's `layouts` (the editor doesn't read the config; `clarusjs check` does). Upgrade
     // path: the trusted project's config layouts, loaded as check loads them.
-    const pages = path.lastIndexOf(`${sep}src${sep}pages${sep}`)
-    const layouts = pages === -1 ? undefined : folderLayouts(path.slice(0, pages) || sep, path)
+    // ponytail: a +layout.tscl created or deleted while a page is open shows on the page's next edit: Volar keeps a
+    // page's pull diagnostics until its text changes (interFileDependencies would switch the extension to push mode).
+    const app = appRootOf(path)
+    const layouts = app === undefined ? undefined : folderLayouts(app, path)
     const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), components: project.componentNames(), ...(layouts ? { layouts } : {}) }).warnings ?? []).map((w) => diagnostic(w, 2))
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.

@@ -4,6 +4,15 @@ import { existsSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 /**
+ * The app a file is a page of, for the editor, which has no Vite root: the folder above its innermost src/pages, a
+ * monorepo's package too. Either separator: TypeScript hands the content mapper Windows paths written with `/`.
+ */
+export function appRootOf(file: string): string | undefined {
+  const m = /^(.*)([\\/])src[\\/]pages[\\/]/.exec(file)
+  return m ? m[1] || m[2] : undefined
+}
+
+/**
  * A page's folder layouts, outermost first, as root paths (`/src/pages/docs/+layout.tscl`); undefined for a file that
  * isn't a page: outside src/pages, or a + file (a layout, a guard), as `isPageFile` (server/handler.ts) has it.
  */

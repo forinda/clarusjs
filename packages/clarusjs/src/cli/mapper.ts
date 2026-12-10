@@ -9,7 +9,7 @@ import { generateTolerant } from '../check/generate.ts'
 import { COMPONENT_DIRS, componentIndex, type ComponentNames } from '../compiler/components.ts'
 import { readComponents } from '../vite/libraries.ts'
 import { findClarusFiles } from '../vite/build.ts'
-import { layoutsFor } from '../vite/graph.ts'
+import { appRootOf, folderLayouts } from '../vite/folder-layouts.ts'
 import { loaderOf } from './check.ts'
 
 /**
@@ -36,23 +36,22 @@ function namesFor(fileName: string): ComponentNames | undefined {
 }
 
 /**
+ * A page's folder layouts (#847), outermost first, each relative to it (TypeScript resolves those; the build's root
+ * paths it doesn't): its top-level @slot fills are the innermost one's.
+ * ponytail: not the Vite config's `layouts` (the mapper doesn't load the config; `clarusjs check` does).
+ */
+function layoutsOf(fileName: string): string[] | undefined {
+  const root = appRootOf(fileName) // TypeScript's file names use / on Windows too
+  if (!root) return undefined
+  return folderLayouts(root, fileName)?.map((l) => { const r = relative(dirname(fileName), resolve(root, l.slice(1))).split(sep).join('/'); return r.startsWith('.') ? r : `./${r}` })
+}
+
+/**
  * [virtual start, virtual length, original start, original length, kind, features?]: kind 0 = verbatim, 1 = atom (a
  * whole span). Features (a bitmask of language-service operations; all when absent) are none for atoms: they are
  * generated stand-ins (`__cl_p` for a component's props), so only their errors belong in the template, not hover,
  * completion or rename. Diagnostics can't be switched off per span.
  */
-/**
- * A page's folder layouts (#847), outermost first, each relative to it (TypeScript resolves those; the build's root
- * paths it doesn't): its top-level @slot fills are the innermost one's. The app is the folder above src/pages.
- * ponytail: not the Vite config's `layouts` (the mapper doesn't load the config; `clarusjs check` does).
- */
-function layoutsOf(fileName: string): string[] | undefined {
-  const pages = fileName.lastIndexOf(`${sep}src${sep}pages${sep}`)
-  if (pages === -1) return undefined
-  const root = fileName.slice(0, pages) || sep
-  return layoutsFor(root, fileName, [])?.map((l) => { const r = relative(dirname(fileName), resolve(root, l.slice(1))).split(sep).join('/'); return r.startsWith('.') ? r : `./${r}` })
-}
-
 type Span = [number, number, number, number, 0 | 1] | [number, number, number, number, 1, number]
 type Diagnostic = { messageText: string; start: number; length: number; code: number }
 
