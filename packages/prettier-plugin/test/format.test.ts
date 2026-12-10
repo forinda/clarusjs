@@ -317,3 +317,17 @@ test('#1048: TypeScript in template expressions (x!, as, satisfies) is kept as w
   expect(await fmt(out)).toBe(out)
   expect(() => parse(out, 'x.tscl')).not.toThrow()
 })
+
+test('directives ending with a semicolon are formatted, and keep it', async () => {
+  const src = "@import card from './card.tscl';\n@input title: string = '';\n<div><card [title]=\"title\" /></div>\n"
+  const out = await fmt(src)
+  expect(out).toContain("@import card from './card.tscl';\n@input title: string = '';")
+  expect(await fmt(out)).toBe(out)
+})
+
+test('a blank line between groups of directives is kept (one, however many were written)', async () => {
+  const src = "@import card from './card.tscl'\n@import type { T } from './t.ts'\n\n\n{{-- inputs --}}\n@input title: string = ''\n@input n: number = 1\n\n<div><card [title]=\"title\" /></div>\n"
+  const out = await fmt(src)
+  expect(out.startsWith("@import card from './card.tscl'\n@import type { T } from './t.ts'\n\n{{-- inputs --}}\n@input title: string = ''\n@input n: number = 1\n\n<div>")).toBe(true)
+  expect(await fmt(out)).toBe(out)
+})

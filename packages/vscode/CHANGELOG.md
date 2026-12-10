@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A directive ending with a semicolon (`@import card from './card.tscl';`, `@input title: string;`, `@extends button;`) is no longer an "unknown or malformed directive" error.
 - A `[style]` passed to a component (`<card [style]="{ color: 'red' }">`) may be an object or an array, as on an element: no longer "not assignable to type 'string'".
 - `@layout` in a folder layout (`+layout.tscl`) is now an error where it is written: a folder layout can't choose its own layouts yet, and it used to be ignored silently.
 - A page's top-level `@slot('x') { … }` fill for a slot of its folder layout (`+layout.tscl` in its folder or above) no longer shows "@slot only works directly inside a component tag", as `clarusjs check` no longer does. Layouts set in the Vite config (`layouts`) aren't read by the editor yet.

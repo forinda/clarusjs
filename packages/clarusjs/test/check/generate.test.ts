@@ -816,3 +816,20 @@ test('#1129: a runtime import with a long comment run and no comma type-checks q
   expect(errors).toEqual([])
   expect(Date.now() - started).toBeLessThan(10_000)
 })
+
+test('directives ending with a semicolon type-check as without it', () => {
+  const errors = check({
+    'src/user.ts': 'export interface User { name: string }\n',
+    'src/card.tscl': "@input title: string = '';\n<p>{{ title }}</p>\n",
+    'src/a.tscl': `@import card from './card.tscl';
+@import type { User } from './user.ts';
+@input user: User = { name: 'a' };
+@input count: number;
+@model value: string = '';
+@type Size = 'sm' | 'lg';
+@input size: Size = 'sm';
+<div><card [title]="user.name + count + value + size" /></div>
+`,
+  })
+  expect(errors).toEqual([])
+})
