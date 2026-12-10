@@ -2,7 +2,7 @@
 import { ClarusError } from './errors.ts'
 import { stripTypes, StripError } from './strip-types.ts'
 import { factories } from './factories.ts'
-import { styleAttrs } from './style-check.ts'
+import { styleAttrs, styleCss } from './style-check.ts'
 
 /**
  * An attribute in the syntax tree: static, an event `(x)`, a prop `[x]`, a two-way binding `[(x)]`, or a value with
@@ -828,6 +828,8 @@ export function parse(source: string, file: string): ParsedFile {
           const checked = styleAttrs(list)
           if (checked.error) fail(checked.error.text, checked.error.at)
           const css = source.slice(i, end)
+          const bad = styleCss(css)
+          if (bad) fail(bad.text, i + bad.at)
           if (checked.warnings.length) (out.warnings ??= []).push(...checked.warnings.map((w) => ({ text: w.text, start: w.at })))
           out.styles.push({ css, mode, start: i, tag: start })
           i = end + '</style>'.length

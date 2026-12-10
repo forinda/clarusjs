@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An unclosed `{`, a stray `}`, an unterminated string or an unclosed comment in a component `<style>` is an error where it is, instead of compiling to broken CSS.
 - A component `<style lang="scss">` (any `lang` but `css` or `postcss`) is an error at the attribute: clarusjs compiles plain CSS. An attribute a `<style>` ignores (`module`, a misspelt `scope`) and `scoped` or `global` with a value (`<style scoped="false">` is still scoped) show a warning at the attribute.
 - A script that destructures its props object with a prop's name (`const { tone, ...rest } = props`, after `const props = defProps<T>()`) no longer shows the compiler's "script: Unexpected token" error on the first line of the file.
 - A misspelt `@for` clause (`trak row.id`) or a `track` with no key is reported at the clause, not the loop's head, saying what a clause can be. A block left open inside an element (`<ul> @for (…) { … </ul>`) is reported at the closing tag naming the block and where it opened, not only as "unexpected closing tag".

@@ -1,6 +1,8 @@
-// A component <style> block's attributes (#826, #824, #827): a preprocessor language is an error; an attribute
-// clarusjs doesn't read is a warning.
+// A component <style> block's attributes and CSS, checked before it's scoped or concatenated (#826, #824, #827): a
+// preprocessor language or unbalanced CSS is an error (the @scope wrapper's } would close an unclosed {, and another
+// component's CSS would follow it in the bundle); an attribute clarusjs doesn't read is a warning.
 import type { Attr } from './parse.ts'
+import { blankCss } from './scoped-css.ts'
 
 export type StyleProblem = { text: string; at: number }
 
@@ -31,6 +33,27 @@ export function styleAttrs(attrs: Attr[]): { error?: StyleProblem; warnings: Sty
   const scoped = attrs.find((a) => a.name === 'scoped'), global = attrs.find((a) => a.name === 'global')
   if (scoped && global) warnings.push({ text: '<style> takes scoped or global, not both: this block is scoped', at: Math.max(scoped.start, global.start) })
   return { warnings }
+}
+
+/**
+ * The block's CSS: an unclosed {, a } with nothing to close, an unterminated string or comment. Offsets are into
+ * `css`.
+ */
+export function styleCss(css: string): StyleProblem | undefined {
+  // Closed comments and strings, unquoted url()s and escapes are blanked: a comment or quote mark left is unclosed.
+  const b = blankCss(css)
+  const open: number[] = []
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i]!
+    if (c === '/' && b[i + 1] === '*') return { text: 'unclosed comment: end it with */', at: i }
+    if (c === '"' || c === "'") return { text: `unterminated string: close it with ${c} on the same line`, at: i }
+    if (c === '{') open.push(i)
+    else if (c === '}') {
+      if (open.pop() === undefined) return { text: 'unexpected }: no { before it opens a rule. Remove it, or add the { it closes', at: i }
+    }
+  }
+  if (open.length) return { text: 'unclosed {: close the rule with }', at: open[open.length - 1]! }
+  return undefined
 }
 
 function distance(a: string, b: string): number {

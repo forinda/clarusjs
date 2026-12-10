@@ -1,5 +1,5 @@
 // #826, #824, #827: a component <style> block's attributes and CSS are checked, not silently misread. A preprocessor
-// language is a located error; unknown attributes and
+// language, unbalanced CSS are located errors; unknown attributes and
 // valued scoped/global are warnings (they compiled before).
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
@@ -52,5 +52,34 @@ test('<style type="text/css"> and the plain forms compile without a warning', ()
   for (const tag of ['<style>', '<style scoped>', '<style global>', '<style type="text/css">', '<style scoped lang="css">']) {
     expect(server(`<p>Hi</p>\n${tag}p{}</style>\n`).warnings).toEqual([])
   }
+})
+
+test('an unclosed { in a <style> is a located error at the brace', () => {
+  for (const mode of ['scoped', 'global', '']) {
+    const err = thrown(`<p>Hi</p>\n<style${mode ? ` ${mode}` : ''}>\np { color: red;\nb { color: blue }\n</style>\n`)
+    expect(at(err)).toBe('3:3')
+    expect(err.message).toMatch(/unclosed \{.*\}/)
+  }
+})
+
+test('a } with no { is a located error', () => {
+  const err = thrown('<p>Hi</p>\n<style scoped>\np { color: red } }\n</style>\n')
+  expect(at(err)).toBe('3:18')
+})
+
+test('an unterminated string or comment in a <style> is a located error at its start', () => {
+  const str = thrown('<p>Hi</p>\n<style scoped>\np::before { content: "hi; }\n</style>\n')
+  expect(at(str)).toBe('3:22')
+  expect(str.message).toContain('string')
+  const comment = thrown('<p>Hi</p>\n<style scoped>\np { color: red }\n/* note\n</style>\n')
+  expect(at(comment)).toBe('4:1')
+  expect(comment.message).toContain('*/')
+})
+
+test('braces, quotes and comment marks inside strings, comments and escapes are not counted', () => {
+  const css = '\np::before { content: "{ \\" /*"; }\n/* } { " */\na { background: url(\'x}.png\') }\nb { content: \'\\\'\' }\n'
+  expect(server(`<p>Hi</p>\n<style scoped>${css}</style>\n`).warnings).toEqual([])
+  // an unquoted url() is one token: no comment or string starts in it
+  expect(server('<p>Hi</p>\n<style scoped>\na { background: URL(//cdn.example/*/x\'.png) }\n</style>\n').warnings).toEqual([])
 })
 
