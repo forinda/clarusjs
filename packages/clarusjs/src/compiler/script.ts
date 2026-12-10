@@ -555,6 +555,14 @@ export function analyzeScript(code: string, file: string, source: string, offset
       if (kind && d.id.type === 'Identifier') signals.set(d.id.name, kind)
     }
   }
+  // #883 C1: `let { a, b } = state({…})` gives plain values, not signals, and the browser's `const` makes a later
+  // `a = 2` throw: the island is dead while the server renders. Anywhere in the script, as the rewrite is.
+  print(ast, code, (node) => {
+    if (node.type !== 'VariableDeclarator' || node.id.type === 'Identifier') return undefined
+    const kind = signalCall(node.init)
+    if (kind) throw new ClarusError(`${kind}() can't be destructured: its names would be plain values that nothing updates: declare one state per name, or one state holding the object and read its fields (let point = ${kind}(…), then point.x)`, file, source, offset + node.id.start)
+    return undefined
+  })
   return signals
 }
 

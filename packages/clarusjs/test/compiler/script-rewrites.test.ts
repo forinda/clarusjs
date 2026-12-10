@@ -128,3 +128,12 @@ test('#883 C3: a let in a class static block shadows a signal of the same name',
   click('button')
   expect(log()).toBe('1|5')
 })
+
+test('#883 C1: a destructured state(), derived() or shared() is a located error', () => {
+  for (const [decl, col] of [['let { a, b } = state({ a: 1, b: 2 })', 7], ['let [a, b] = state([1, 2])', 7], ['const { a } = derived(() => ({ a: 1 }))', 9]] as const) {
+    const e = fails(`<script>\n  ${decl}\n</script>\n<p>{{ a }}</p>\n`)
+    expect(e).toBeInstanceOf(ClarusError)
+    expect(e.message).toMatch(new RegExp(`^x\\.tscl:2:${col} `))
+    expect(e.message).toContain('declare one state per name, or one state holding the object')
+  }
+})
