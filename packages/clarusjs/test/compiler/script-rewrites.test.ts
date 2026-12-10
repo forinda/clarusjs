@@ -189,3 +189,106 @@ test('#883 C5: a real Map or Set in state keeps get(key) and the copy hint for s
   // A shadowing local of the same name is its own Map.
   expect(() => compile(`<script>\n  let count = state(0)\n  function f() { const count = new Map(); count.set(1); return count.get() }\n</script>\n<p>{{ count }}</p>\n`, { file: 'x.tscl', target: 'client' })).not.toThrow()
 })
+
+test('#883 C2: a destructuring assignment sets each state it names, in a function and in a handler, and keeps its value', async () => {
+  const { server, log } = await mount(`<script>
+  let a = state(1)
+  let b = state(2)
+  let c = state('')
+  let plain = 0
+  let last = state('')
+  function swap() { [a, b] = [b, a] }
+  function load(p) { const r = ({ a, b: plain, c = 'd' + a } = p); last = JSON.stringify(r) }
+  function rest(xs) { [a, ...c] = xs }
+</script>
+<button type="button" class="swap" (click)="swap()">swap</button>
+<button type="button" class="load" (click)="load({ a: 9, b: 4 })">load</button>
+<button type="button" class="rest" (click)="rest([5, 'x', 'y'])">rest</button>
+<button type="button" class="inline" (click)="[b, a] = [a * 10, b * 10]">inline</button>
+<output>{{ a }}|{{ b }}|{{ String(c) }}|{{ plain }}|{{ last }}</output>
+`)
+  expect(server).toBe('1|2||0|')
+  expect(log()).toBe('1|2||0|')
+  click('.swap')
+  expect(log()).toBe('2|1||0|')
+  // b: plain writes the plain let, not the state b. c's default reads a as just assigned (9), as JavaScript (and the
+  // server's render) does.
+  click('.load')
+  expect(log()).toBe('9|1|d9|0|{"a":9,"b":4}')
+  click('.rest')
+  expect(log()).toBe('5|1|x,y|0|{"a":9,"b":4}')
+  click('.inline')
+  expect(log()).toBe('10|50|x,y|0|{"a":9,"b":4}')
+})
+
+test('#883 C2 review: a right side written as a sequence stays one value', async () => {
+  const { log } = await mount(`<script>
+  let a = state(1)
+  let b = state(2)
+</script>
+<button type="button" class="seq" (click)="[a, b] = (0, [3, 4])">seq</button>
+<output>{{ a }}|{{ b }}</output>
+`)
+  click('.seq')
+  expect(log()).toBe('3|4')
+})
+
+test('#883 C2 review: an effect that destructures into signals follows only what it reads', async () => {
+  const { log } = await mount(`<script>
+  let src = state([1, 2])
+  let a = state({ x: 0 })
+  let b = state({ x: 0 })
+  effect(() => { [a, b] = src.map((x) => ({ x })) }) // new objects each run: following a and b would loop
+</script>
+<button type="button" class="next" (click)="src = [3, 4]">next</button>
+<output>{{ a.x }}|{{ b.x }}</output>
+`)
+  expect(log()).toBe('1|2')
+  click('.next')
+  expect(log()).toBe('3|4')
+})
+
+test('#883 C2 review 2: a target that throws keeps the writes made before it, as JavaScript does', async () => {
+  const { log } = await mount(`<script>
+  let a = state(0)
+  let b = state(0)
+  const box = { set c(v) { throw Error('no') } }
+  function go() { try { [a, box.c, b] = [1, 2, 3] } catch {} }
+</script>
+<button type="button" class="go" (click)="go()">go</button>
+<output>{{ a }}|{{ b }}</output>
+`)
+  click('.go')
+  expect(log()).toBe('1|0')
+})
+
+test('#883 C2 review 2: await or yield in such a pattern is a located error', () => {
+  const src = `<script>
+  let a = state(0)
+  async function load(p) { ({ a = await p.fallback } = p) }
+</script>
+<p>{{ a }}</p><button (click)="load({})">x</button>`
+  expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:3:\d+ .*await/)
+})
+
+test('#883 C2 review 3: a target a later default reads, but never reached, is not written', async () => {
+  const { log } = await mount(`<script>
+  let a = state(0)
+  let b = state(0)
+  const box = { set c(v) { a = 9; throw Error('stop') } }
+  function go() { try { [box.c, a, b = a] = [1, 2] } catch {} }
+</script>
+<button type="button" class="go" (click)="go()">go</button>
+<output>{{ a }}|{{ b }}</output>
+`)
+  click('.go')
+  expect(log()).toBe('9|0') // as JavaScript: box.c's setter wrote a, then threw before a and b were assigned
+})
+
+test('#883 C2 review 3: await in such a pattern in an event handler is a located error too', () => {
+  const src = `<script>
+  let a = state(0)
+</script>
+<p>{{ a }}</p><button (click)="[a = await Promise.resolve(7)] = []">x</button>`
+  expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:4:\d+ .*await/)
+})

@@ -215,11 +215,16 @@ export function handlerAwaits(code: string): boolean {
 }
 
 /** Throw a located ClarusError unless `code` parses as statements (event handlers may hold several). */
-export function checkHandler(code: string, file: string, source: string, offset: number): void {
+export function checkHandler(code: string, file: string, source: string, offset: number, signals?: Signals): void {
   const ast = located(() => acornParse(code, OPTS) as unknown as N, 'invalid event handler', file, source, offset)
   if ((ast.body as N[]).some((n) => n.type === 'ImportDeclaration' || n.type.startsWith('Export'))) {
     throw new ClarusError('imports and exports in event handlers are not supported', file, source, offset)
   }
+  if (signals?.size) walkNames(ast, code, new Set(signals.keys()), (node, active) => {
+    const wrong = awaitInPattern(node, active)
+    if (wrong) throw new ClarusError(wrong, file, source, offset)
+    return undefined
+  })
 }
 
 /** Every name bound by a declaration pattern: `a`, `{ a, b: [c] }`, `...rest`, `x = 1`. */
@@ -570,11 +575,25 @@ export function analyzeScript(code: string, file: string, source: string, offset
   // signal's name compiles to count.get().set(). A Map's get(key) and set(key, value) take more arguments.
   walkNames(ast, code, new Set(signals.keys()), (node, active) => {
     const kind = node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' && signalCall(node.init)
-    const wrong = kind ? `${kind}() can't be destructured: declare one state per name, or one state holding the object` : signalMethod(node, active)
+    const wrong = kind ? `${kind}() can't be destructured: declare one state per name, or one state holding the object` : signalMethod(node, active) ?? awaitInPattern(node, active)
     if (wrong) throw new ClarusError(wrong, file, source, offset + node.start) // a declarator starts at its pattern
     return undefined
   })
   return signals
+}
+
+/** A destructuring assignment to a state whose pattern awaits or yields (#1303 review): the rewrite runs it in a function of its own. */
+function awaitInPattern(node: N, active: Set<string>): string | undefined {
+  if (node.type !== 'AssignmentExpression' || node.operator !== '=' || !/Pattern$/.test(node.left.type)) return undefined
+  let target = false, waits: string | undefined
+  const walk = (n: N) => {
+    if (!n || typeof n !== 'object' || /Function/.test(n.type)) return
+    if (n.type === 'Identifier' && active.has(n.name)) target = true
+    if (n.type === 'AwaitExpression' || n.type === 'YieldExpression') waits = n.type === 'AwaitExpression' ? 'await' : 'yield'
+    for (const v of Object.values(n)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === 'object' && typeof (c as N).type === 'string') walk(c as N)
+  }
+  walk(node.left)
+  return target && waits ? `a destructuring assignment to a state can't ${waits} inside its pattern: ${waits} the value first, into a const, and use that` : undefined
 }
 
 /** `count.get()` or `count.set(v)` on a signal's name: what to write instead. */
@@ -629,6 +648,36 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
       return node.prefix
         ? `(${name}.set(${name}.get() ${op} 1), ${name}.get())`
         : `((__cl_v) => (${name}.set(__cl_v ${op} 1), __cl_v))(${name}.get())`
+    }
+    // #883 C2: a destructuring assignment to signals assigns temporaries, then sets each signal from its own, and keeps
+    // the assignment's value: [a, b] = [b, a].
+    if (node.type === 'AssignmentExpression' && node.operator === '=' && /Pattern$/.test(node.left.type)) {
+      const targets = new Map<N, string>()
+      const find = (p: N | null): void => {
+        if (!p) return
+        if (isSignal(p)) targets.set(p, `__cl_s[${targets.size}]`)
+        else if (p.type === 'ArrayPattern') (p.elements as (N | null)[]).forEach(find)
+        else if (p.type === 'ObjectPattern') for (const q of p.properties as N[]) find(q.type === 'RestElement' ? q : q.value)
+        else if (p.type === 'AssignmentPattern') find(p.left)
+        else if (p.type === 'RestElement') find(p.argument)
+      }
+      find(node.left)
+      if (targets.size) {
+        // Each target assigns a slot (__cl_s[i]); a default reading a target reads its slot once filled, else the state,
+        // and the states whose slots were filled are set after, even if a later target throws. So it does what
+        // JavaScript does ({ a, c = a } = p gives c the new a; a target never reached isn't written), with no read of a
+        // state up front (an effect destructuring into states doesn't follow them). A shorthand property is written
+        // out ({ a } → { a: __cl_s[0] }).
+        const slot = new Map([...targets].map(([t, v]) => [t.name as string, v] as const).reverse())
+        const inPattern: Hook = (n, parent, key) =>
+          targets.get(n) ?? (n.type === 'Property' && n.shorthand && (targets.has(n.value) || targets.has(n.value.left))
+            ? `${n.key.name}: ${print(n.value, code, inPattern, n, 'value')}`
+            : isSignal(n) && !isBinding(parent, key) && slot.has(n.name) ? `(${slot.get(n.name)!.slice(7, -1)} in __cl_s ? ${slot.get(n.name)} : ${n.name}.get())` : hook(n, parent, key))
+        const pattern = print(node.left, code, inPattern, node, 'left')
+        const sets = [...targets].map(([t, v]) => `${v.slice(7, -1)} in __cl_s && ${t.name}.set(${v})`).join('; ')
+        // The right side in parentheses: a sequence ((0, [3, 4])) stays one argument.
+        return `((__cl_v, __cl_s = []) => { try { (${pattern} = __cl_v) } finally { ${sets} } return __cl_v })((${rec(node.right)}))`
+      }
     }
     if (node.type === 'AssignmentExpression' && isSignal(node.left)) {
       const name = node.left.name
@@ -1100,6 +1149,48 @@ export function unnotifiedLets(code: string, handlers: string[]): { name: string
     try { for (const w of writesTo(stripExpr(h, true).code, names)) written.add(w.name) } catch {} // the compiler reports it
   }
   return [...lets].filter(([name]) => written.has(name)).map(([name, l]) => ({ name, ...l }))
+}
+
+/**
+ * #883 S2: the script's top-level `const`s and `let`s (not state(), derived() or shared()) whose initial value reads a
+ * signal outside any function it holds: worked out once, they don't follow it. Each with where its name starts in
+ * `code`, its kind, initial value and the first signal it reads. A `let` that `handlers` or a function writes is
+ * unnotifiedLets' (non-reactive-update). `forms`: the name clarusjs/forms' form() has here (formName), whose first
+ * argument is the signal itself, followed (as clientHook passes it).
+ */
+export function snapshots(code: string, handlers: string[], forms?: string): { name: string; start: number; kind: string; init: string; initStart: number; initEnd: number; signal: string }[] {
+  const ast = parseScript(code)
+  const signals = new Set<string>()
+  for (const stmt of ast.body as N[]) {
+    if (stmt.type === 'VariableDeclaration') for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && signalCall(d.init)) signals.add(d.id.name)
+  }
+  if (!signals.size) return []
+  const written = new Set(unnotifiedLets(code, handlers).map((l) => l.name))
+  const found: { name: string; start: number; kind: string; init: string; initStart: number; initEnd: number; signal: string }[] = []
+  for (const stmt of ast.body as N[]) {
+    if (stmt.type !== 'VariableDeclaration') continue
+    for (const d of stmt.declarations as N[]) {
+      if (d.id.type !== 'Identifier' || !d.init || signalCall(d.init) || written.has(d.id.name)) continue
+      const init = code.slice(d.init.start, d.init.end)
+      // A signal passed straight to the forms engine's form(), wherever the call is, is the signal itself: it follows it
+      let read = init
+      if (forms) {
+        const blank = (n: N) => {
+          if (!n || typeof n !== 'object') return
+          if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === forms) {
+            // replaced by a 0 of the same length: the call still parses (form(0     , { show: 'blur' }))
+            const a = n.arguments[0] as N | undefined // the signal it keeps; its options are read once, as any value
+            if (a?.type === 'Identifier') read = read.slice(0, a.start - d.init.start) + '0'.padEnd(a.end - a.start) + read.slice(a.end - d.init.start)
+          }
+          for (const v of Object.values(n)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === 'object' && typeof (c as N).type === 'string') blank(c as N)
+        }
+        blank(d.init)
+      }
+      const signal = [...signals].find((n) => referencesNames(read, new Set([n]), true))
+      if (signal) found.push({ name: d.id.name, start: d.id.start, kind: stmt.kind, init, initStart: d.init.start, initEnd: d.init.end, signal })
+    }
+  }
+  return found
 }
 
 /** The type of `expr`'s outermost node (`ArrowFunctionExpression`, `Identifier`…), or undefined if it doesn't parse. */

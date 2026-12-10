@@ -4,7 +4,7 @@
 
 import { ClarusError } from './errors.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { boundNames, referencesNames, scriptDeclarations, scriptNames, splitImports, unnotifiedLets } from './script.ts'
+import { boundNames, formName, referencesNames, scriptDeclarations, scriptNames, snapshots, splitImports, unnotifiedLets } from './script.ts'
 import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
@@ -15,7 +15,7 @@ import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -579,6 +579,29 @@ export const lintRules: LintRuleDef[] = [
         if (!unnotifiedLets(script.code, [...expressions(parsed.nodes, 'writes', l.name)]).some((w) => w.name === l.name)) continue
         if (![...expressions(parsed.nodes, true, l.name)].some((e) => { try { return referencesNames(e, new Set([l.name]), true) } catch { return false } })) continue
         report(script.start + l.start, `${l.name} changes but isn't state(), so the page won't show the change: let ${l.name} = state(${l.init.length > 40 || l.init.includes('\n') ? '…' : l.init === 'undefined' ? '' : l.init})`)
+      }
+    },
+  },
+  {
+    // #883 S2: `const doubled = count * 2` reads count once, at setup: shown by the template, it never follows it.
+    name: 'state-snapshot',
+    check({ file, source, parsed, elements, report }) {
+      const script = parsed.script
+      if (!script) return
+      const handlers = elements.flatMap((el) => el.attrs.flatMap((a) => (a.kind === 'event' ? [a.expr] : a.kind === 'model' ? [`${a.expr} = undefined`] : [])))
+      let found: ReturnType<typeof snapshots>
+      try { found = snapshots(script.code, handlers, formName(splitImports(script.code, file, source, script.start).imports.map((i) => i.text))) } catch { return } // the compiler reports it
+      for (const f of found) {
+        if (![...expressions(parsed.nodes, true, f.name)].some((e) => { try { return referencesNames(e, new Set([f.name]), true) } catch { return false } })) continue
+        // The initialiser as written (script.code has its TypeScript blanked), found by its position, with the TypeScript
+        // that follows it, up to the next code (n as { … } over lines: blanked, so outside the parsed initialiser). An object literal is
+        // parenthesised, or it would read as the function's body.
+        const at = script.start + f.initStart
+        let end = script.start + f.initEnd
+        for (let j = end; j < script.start + script.code.length && /\s/.test(script.code[j - script.start]!); j++) if (!/\s/.test(source[j]!)) end = j + 1
+        const raw = source.slice(at, end)
+        const init = raw[0] === '{' ? `(${raw})` : raw
+        report(script.start + f.start, `${f.name} is worked out once from ${f.signal}, so the page won't follow ${f.signal}'s changes: ${f.kind} ${f.name} = derived(() => ${init.length > 40 || init.includes('\n') ? '…' : init})`, { start: at, end, text: `derived(() => ${init})` })
       }
     },
   },

@@ -180,6 +180,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('declare function __cl_css<N extends string>(name: N extends `--${string}` ? N : Uncapitalize<__cl_Camel<N>> extends keyof CSSStyleDeclaration ? N : "a CSS property, or a --custom-property"): void\n')
   // {{ }} in an attribute value (#831): text; a boolean only in class and aria-*.
   emit('declare function __cl_text(value: string | number | null | undefined): void\n')
+  // {{ }} as text (#883 S5): anything ({{ }} shows an object as JSON), except a signal, whose fields that would show:
+  // a store used without shared(). A zero-argument get() is a signal's (a Map's get takes a key).
+  // A writable store can also be bound with shared(); a derived value (get() only) can't (#1303 review)
+  emit('declare function __cl_show<T>(value: T extends { get(): unknown; set(v: never): void } ? "a signal: show its value with .get(), or bind it in the script with shared()" : T extends { get(): unknown } ? "a read-only signal: show its value with .get()" : T): void\n')
   // A name the DOM doesn't know is a custom event (a child island's CustomEvent, with its detail).
   // currentTarget is the element the handler is on (an unknown tag: HTMLElement). Helper types are exported only so a
   // file that doesn't use one isn't an unused declaration under noUnusedLocals.
@@ -518,7 +522,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
       case 'raw':
         return
       case 'expr':
-        return use(node.expr, node.start + 2)
+        emit('  __cl_show((')
+        copy(node.expr, at(node.expr, node.start + 2))
+        emit('));\n')
+        return
       case 'fill': {
         // A fill that receives the slot's data (#455) names it as a parameter, typed by what the child's <slot> with
         // that name passes (#472): any when the child has no such slot.
