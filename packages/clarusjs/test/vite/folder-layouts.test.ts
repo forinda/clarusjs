@@ -11,6 +11,8 @@ test('appRootOf: the folder above src/pages, with either separator (TypeScript h
   expect(appRootOf('D:\\a\\repo\\site\\src\\pages\\docs\\a.tscl')).toBe('D:\\a\\repo\\site')
   expect(appRootOf('/repo/src/pages/x/src/pages/a.tscl')).toBe('/repo/src/pages/x') // the innermost
   expect(appRootOf('/src/pages/a.tscl')).toBe('/')
+  expect(appRootOf('C:/src/pages/a.tscl')).toBe('C:/') // a drive's root, not C: (that drive's current folder)
+  expect(appRootOf('C:\\src\\pages\\a.tscl')).toBe('C:\\')
   expect(appRootOf('/app/src/components/a.tscl')).toBeUndefined()
 })
 

@@ -9,7 +9,8 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
  */
 export function appRootOf(file: string): string | undefined {
   const m = /^(.*)([\\/])src[\\/]pages[\\/]/.exec(file)
-  return m ? m[1] || m[2] : undefined
+  // A drive's root keeps its separator: C: alone is that drive's current folder.
+  return m ? (m[1] && !/^[A-Za-z]:$/.test(m[1]) ? m[1] : m[1] + m[2]) : undefined
 }
 
 /**
