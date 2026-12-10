@@ -239,7 +239,7 @@ function patternNames(p: N | null | undefined, out: Set<string> = new Set()): Se
 export const boundNames = (pattern: string): Set<string> => patternNames(parseExpr(`(${pattern}) => 0`).params[0])
 
 /** Names a scope node declares for its own body (params, block-level declarations, loop heads, catch params). */
-function scopeNames(node: N): Set<string> {
+function scopeNames(node: N, parent?: N | null): Set<string> {
   const names = new Set<string>()
   const declare = (stmt: N) => {
     if (stmt.type === 'VariableDeclaration') for (const d of stmt.declarations as N[]) patternNames(d.id, names)
@@ -251,7 +251,10 @@ function scopeNames(node: N): Set<string> {
       if (node.type === 'FunctionExpression' && node.id) names.add(node.id.name)
       if (node.body.type === 'BlockStatement') (node.body.body as N[]).forEach(declare)
       break
-    case 'BlockStatement': (node.body as N[]).forEach(declare); break
+    case 'BlockStatement': case 'StaticBlock': (node.body as N[]).forEach(declare); break
+    // A switch's cases share one scope (#883 C3): a `let` in any case is declared in every case, tests included, but
+    // not in the discriminant, `switch (k)`, which reads the outer name. So each case is the scope, given its switch.
+    case 'SwitchCase': if (parent?.type === 'SwitchStatement') for (const c of parent.cases as N[]) (c.consequent as N[]).forEach(declare); break
     case 'ForStatement': if (node.init) declare(node.init); break
     case 'ForInStatement': case 'ForOfStatement': declare(node.left); break
     case 'CatchClause': patternNames(node.param, names); break
@@ -571,7 +574,7 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
     const rec = (n: N) => print(n, code, hook, node, '')
     const isSignal = (n: N) => n.type === 'Identifier' && signals.has(n.name)
     if (!entered.has(node)) {
-      const names = scopeNames(node)
+      const names = scopeNames(node, parent)
       const shadowed = [...names].filter((n) => signals.has(n))
       // A local of the same name as the imported form() is the script's own function: not special.
       const formHidden = !!forms && names.has(forms)
@@ -807,7 +810,7 @@ export function rewriteServer(code: string, browser = false): string {
   const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
     const hook: Hook = (node, parent, key) => {
       if (!entered.has(node)) {
-        const shadows = [...scopeNames(node)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        const shadows = [...scopeNames(node, parent)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
         if (shadows.length) {
           entered.add(node)
           return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
@@ -861,7 +864,7 @@ const MUTATORS: Record<string, (name: string) => string> = {
 function walkNames(node: N, code: string, names: Set<string>, fn: (n: N, active: Set<string>, parent: N | null, key: string) => string | undefined): void {
   const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
     if (!entered.has(n)) {
-      const shadowed = [...scopeNames(n)].filter((x) => active.has(x))
+      const shadowed = [...scopeNames(n, parent)].filter((x) => active.has(x))
       if (shadowed.length) {
         entered.add(n)
         print(n, code, visit(new Set([...active].filter((x) => !shadowed.includes(x))), entered), parent, key)

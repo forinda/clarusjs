@@ -75,3 +75,56 @@ test('#1226: a form reset a = b = c = "" clears every field', async () => {
   click('button')
   expect(log()).toBe('|||')
 })
+
+test('#883 C3: a let in a switch case shadows a signal of the same name', async () => {
+  const { server, log } = await mount(`<script>
+  let k = state(0)
+  function pick(v) {
+    switch (v) {
+      case 1:
+        let k = 'one'
+        return k
+      default:
+        return 'other'
+    }
+  }
+  const label = pick(1)
+  // The discriminant is outside the cases' scope: it reads the state.
+  function outer() {
+    switch (k) {
+      case 0:
+        let k = 'zero'
+        return k
+      default:
+        return 'n'
+    }
+  }
+  const w = outer()
+</script>
+<button type="button" (click)="k++">+</button>
+<output>{{ k }}|{{ label }}|{{ w }}</output>
+`)
+  expect(server).toBe('0|one|zero')
+  click('button') // attached: the script ran in the browser without reading 'one'.get()
+  expect(log()).toBe('1|one|zero')
+})
+
+test('#883 C3: a let in a class static block shadows a signal of the same name', async () => {
+  const { server, log } = await mount(`<script>
+  let k = state(0)
+  class C {
+    static v
+    static {
+      let k = 4
+      C.v = k + 1
+    }
+  }
+  const v = C.v
+</script>
+<button type="button" (click)="k++">+</button>
+<output>{{ k }}|{{ v }}</output>
+`)
+  expect(server).toBe('0|5')
+  click('button')
+  expect(log()).toBe('1|5')
+})
