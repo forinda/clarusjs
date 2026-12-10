@@ -441,7 +441,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Built URLs by entry name, or by source key when the name was sanitized ([tag] → _tag_).
         const clientUrl = urls
           ? urls.get(entryName(root, file)) ?? urls.get(relative(root, file).split(sep).join('/')) ?? urls.get(real(file))
-          : command === 'build' ? `${CHUNK_TOKEN}[${entryName(root, file)}]__` : clientUrlFor(root, file)
+          : command === 'build' ? `${CHUNK_TOKEN}[${entryName(root, file)}]__` : base.replace(/\/$/, '') + clientUrlFor(root, file)
         if (urls && !clientUrl && isStateful(file, code, files.layouts(file, root), files.names(root), scopeFor(root, file))) {
           this.error(`${file}: stateful component is not under src/, so it has no client chunk`)
         }
