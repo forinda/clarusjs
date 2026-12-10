@@ -1,0 +1,22 @@
+// A page's folder layouts (#456): the +layout.tscl files in its folder and the folders above it, up to src/pages.
+// Only node:fs and node:path, so the language server bundles it without the plugin's graph (#847).
+import { existsSync } from 'node:fs'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+
+/**
+ * A page's folder layouts, outermost first, as root paths (`/src/pages/docs/+layout.tscl`); undefined for a file that
+ * isn't a page: outside src/pages, or a + file (a layout, a guard), as `isPageFile` (server/handler.ts) has it.
+ */
+export function folderLayouts(root: string, file: string): string[] | undefined {
+  const pages = resolve(root, 'src/pages')
+  const rel = relative(pages, file)
+  if (rel.startsWith('..') || isAbsolute(rel) || /(^|[\\/])\+[^\\/]*$/.test(rel)) return undefined
+  // In dev, adding or removing a +layout.tscl compiles the pages under it again (configureServer: relayout).
+  const out: string[] = []
+  const folders = dirname(rel) === '.' ? [] : dirname(rel).split(sep)
+  for (let i = 0; i <= folders.length; i++) {
+    const layout = resolve(pages, ...folders.slice(0, i), '+layout.tscl')
+    if (existsSync(layout)) out.push(`/${relative(root, layout).split(sep).join('/')}`)
+  }
+  return out
+}

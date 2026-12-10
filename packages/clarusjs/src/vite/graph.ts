@@ -11,6 +11,7 @@ import { resolveAlias, type Alias } from './aliases.ts'
 import { modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
 import { guardFiles, isPageFile, routeFromFile } from '../server/handler.ts'
 import { iconsFor, real } from './shared.ts'
+import { folderLayouts } from './folder-layouts.ts'
 
 /** How the plugin finds and reads component files: .tscl, plus the extensions of its page sources. */
 export type Files = {
@@ -150,16 +151,12 @@ export function layoutsFor(root: string, file: string, config: { layout: string;
   const rel = relative(pages, file)
   if (rel.startsWith('..') || isAbsolute(rel) || !isPageFile(file.split(sep).join('/'))) return undefined
   const route = routeFromFile(`/src/pages/${rel.split(sep).join('/')}`)
-  const out = config
-    .filter((l) => (l.include ?? ['/*']).some((p) => routeMatches(route, p)) && !(l.exclude ?? []).some((p) => routeMatches(route, p)))
-    .map((l) => l.layout.replace(/^\.\//, '/')) // './src/x' is the root path '/src/x' (#1077)
-  // In dev, adding or removing a +layout.tscl compiles the pages under it again (configureServer: relayout).
-  const folders = dirname(rel) === '.' ? [] : dirname(rel).split(sep)
-  for (let i = 0; i <= folders.length; i++) {
-    const layout = resolve(pages, ...folders.slice(0, i), '+layout.tscl')
-    if (existsSync(layout)) out.push(`/${relative(root, layout).split(sep).join('/')}`)
-  }
-  return out
+  return [
+    ...config
+      .filter((l) => (l.include ?? ['/*']).some((p) => routeMatches(route, p)) && !(l.exclude ?? []).some((p) => routeMatches(route, p)))
+      .map((l) => l.layout.replace(/^\.\//, '/')), // './src/x' is the root path '/src/x' (#1077)
+    ...folderLayouts(root, file) ?? [],
+  ]
 }
 
 /**

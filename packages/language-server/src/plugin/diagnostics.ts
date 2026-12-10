@@ -1,8 +1,10 @@
 // Template errors: the compiler's, for the open file, at their place. A syntax error is left to the TypeScript 7.1
 // content mapper when the project runs it (it reports them too, also for `tsc`), so one mistake isn't two errors.
 import type { CodeAction, Diagnostic, Range } from '@volar/language-service'
+import { sep } from 'node:path'
 import { URI } from 'vscode-uri'
 import { resolveIcon } from 'clarusjs/icons'
+import { folderLayouts } from '../../../clarusjs/src/vite/folder-layouts.ts' // the build's own rule, bundled
 import { fromLineColumn, positionAt } from '../positions.ts'
 import type { Project } from '../project.ts'
 
@@ -12,7 +14,13 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
     // Warnings: things that compile but likely aren't meant. (A project's older clarusjs has none.)
     // Components used by name (#458, and libraries'): without their names, <ui-field [(value)]> is checked as an HTML
     // element, an error the build and `clarusjs check` don't give.
-    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), components: project.componentNames() }).warnings ?? []).map((w) => diagnostic(w, 2))
+    // A page's folder layouts (+layout.tscl in its folder and above, #847) wrap it, so its top-level @slot fills are
+    // theirs, as the build and `clarusjs check` see it. The app is the folder above src/pages: a monorepo's package too.
+    // ponytail: not the Vite config's `layouts` (the editor doesn't read the config; `clarusjs check` does). Upgrade
+    // path: the trusted project's config layouts, loaded as check loads them.
+    const pages = path.lastIndexOf(`${sep}src${sep}pages${sep}`)
+    const layouts = pages === -1 ? undefined : folderLayouts(path.slice(0, pages) || sep, path)
+    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), components: project.componentNames(), ...(layouts ? { layouts } : {}) }).warnings ?? []).map((w) => diagnostic(w, 2))
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
