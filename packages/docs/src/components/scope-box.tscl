@@ -1,5 +1,0 @@
-{{-- A box that places its content inside an element of its own: the parent's scoped rules don't reach that
-     element, but they reach the content the parent passed. --}}
-<div class="scope-box">
-  <div class="scope-box-body"><slot /></div>
-</div>

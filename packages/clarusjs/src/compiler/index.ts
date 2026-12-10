@@ -116,7 +116,7 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   markRoots(parsed.nodes, `cl-c-${id}`, components)
   // Slot content is marked only when this component has scoped styles to reach it (#418): no class on every
   // paragraph of every Markdown page otherwise.
-  const nested = parsed.styles.some((st) => st.mode === 'scoped') && markPassed(parsed.nodes, `cl-c-${id}`, components)
+  if (parsed.styles.some((st) => st.mode === 'scoped')) markPassed(parsed.nodes, `cl-c-${id}`, components)
   let css = ''
   // The keyframes every scoped block defines, and the custom properties an animation reads, first: one block may use
   // another's
@@ -133,7 +133,7 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
     const head = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/.exec(s.css)?.[0] ?? ''
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
     // The limit matches a cl-c- class token (first or after a space), not a class that only contains "cl-c-" (#826).
-    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars, nested).replace(/\s*$/, '')}\n}\n`
+    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)
@@ -170,7 +170,8 @@ function markSlotContent(nodes: TemplateNode[], cls: string, components: Set<str
       markSlotContent(node.children, cls, components)
       if (node.empty) markSlotContent(node.empty, cls, components)
     } else if (node.type === 'await') for (const kids of awaitLists(node)) markSlotContent(kids, cls, components)
-    else if (node.type === 'element' && !components.has(node.tag) && !UNMARKED.has(node.tag)) {
+    else if (node.type === 'element' && components.has(node.tag)) markSlotContent(node.children, cls, components)
+    else if (node.type === 'element' && !UNMARKED.has(node.tag)) {
       const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind !== 'event')
       const own = node.attrs[at]
       if (!own) node.attrs.push({ kind: 'static', name: 'class', value: cls, start: node.start })
@@ -310,24 +311,22 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
 
 /**
  * Content passed to a component (#418: a page's content inside its layout) is this component's own: the top-level
- * elements of every component tag's content get the scope class, at any depth of the template (#826: a <card> inside
- * a <div> or an @if too), default slot and @slot('name') fills alike. Not the class passed to this component, which is
- * for its own top-level output; the elements around the component tags stay as they are.
- * True when a component tag inside one of this component's elements has content: that content is marked inside an
- * element of its own, so the rules for the component's own root must skip it (scopeCss's `nested`).
+ * elements of a component tag's content get the scope class, default slot and @slot('name') fills alike, for the
+ * component tags at the top of the template (through @if, @for and @await, not inside elements). Not the class passed
+ * to this component, which is for its own top-level output.
+ * ponytail: a component tag inside an element isn't marked (#826-1): marking it there makes its content a scope limit
+ * for the child, whose own rules then stop short of what it styles inside that content (a table's th and td).
+ * Marking it needs passed content told apart from a nested component's root, which the HTML contract doesn't do yet.
  */
-function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>, inside = false): boolean {
-  let nested = false
+function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>): void {
   for (const node of nodes) {
-    const tag = node.type === 'element' && components.has(node.tag)
-    if (tag) markSlotContent(node.children, cls, components)
-    if (tag && inside && node.children.length) nested = true
-    if ('children' in node && markPassed(node.children, cls, components, inside || (node.type === 'element' && !tag))) nested = true
-    if (node.type === 'if') { for (const b of node.branches) if (markPassed(b.children, cls, components, inside)) nested = true }
-    else if (node.type === 'for' && node.empty && markPassed(node.empty, cls, components, inside)) nested = true
-    else if (node.type === 'await') { for (const kids of awaitLists(node)) if (markPassed(kids, cls, components, inside)) nested = true }
+    if (node.type === 'element' && components.has(node.tag)) markSlotContent(node.children, cls, components)
+    else if (node.type === 'if') for (const b of node.branches) markPassed(b.children, cls, components)
+    else if (node.type === 'for') {
+      markPassed(node.children, cls, components)
+      if (node.empty) markPassed(node.empty, cls, components)
+    } else if (node.type === 'await') for (const kids of awaitLists(node)) markPassed(kids, cls, components)
   }
-  return nested
 }
 
 function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>): void {
