@@ -890,6 +890,16 @@ test("#847: a page filling a config layout's slot checks clean; a slot no layout
   ])
 })
 
+test('#847: @layout in a +layout.tscl is reported where it is, as the build fails on it', () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><slot /></div>\n@layout none\n',
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    expect.objectContaining({ file: 'src/pages/+layout.tscl', line: 2, column: 1, severity: 'error', code: 'clarus', message: expect.stringMatching(/^@layout in a folder layout/) }),
+  ])
+})
+
 // #862 / #850: a fill for a slot the component doesn't have fails the render, unlocated: check reports it where it is.
 test('#862: a fill for a slot the component has no slot for is a located error with the closest name', () => {
   const root = project({

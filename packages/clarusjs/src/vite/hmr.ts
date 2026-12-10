@@ -3,6 +3,7 @@
 // which the dev script (runtime/dev.ts) morphs in place: a soft reload. A tab without it gets a full reload.
 import { readFileSync } from 'node:fs'
 import { isRunnableDevEnvironment, type EnvironmentModuleNode, type HotUpdateOptions, type ViteDevServer } from 'vite'
+import { parse } from '../compiler/parse.ts'
 import { ENTRY } from './shared.ts'
 
 export type StyleEdits = {
@@ -18,19 +19,29 @@ export type StyleEdits = {
 export function styleEdits(): StyleEdits {
   const compiledSource = new Map<string, string>()
   const verdicts = new Map<string, { text: string; styleOnly: boolean; linksChanged: boolean }>()
-  // The source outside its <script> blocks (a script's '<style>' string is script), and each of those parts' styles
-  const parts = (text: string) => text.split(/(<script\b[\s\S]*?<\/script>)/i)
-  const withoutStyles = (text: string) => parts(text).map((p, i) => (i % 2 ? p : p.replace(/<style[\s>][\s\S]*?<\/style>/gi, ''))).join('')
-  const hasStyle = (text: string) => parts(text).some((p, i) => !(i % 2) && /<style[\s>]/i.test(p))
+  // The source without the component's own (top-level) <style> blocks, by the parser's spans (#824): a <style> inside
+  // markup (a page's <head>) is HTML, and a '<style>' string in a <script> is script. undefined: it doesn't parse.
+  const split = (text: string): { rest: string; styled: boolean } | undefined => {
+    let styles: ReturnType<typeof parse>['styles']
+    try { ({ styles } = parse(text, 'x.tscl')) } catch { return undefined }
+    let rest = ''
+    let from = 0
+    for (const s of styles) {
+      rest += text.slice(from, s.tag)
+      from = s.start + s.css.length + '</style>'.length
+    }
+    return { rest: rest + text.slice(from), styled: styles.length > 0 }
+  }
   const verdict = (file: string) => {
     let text: string
     try { text = readFileSync(file, 'utf8') } catch { return { styleOnly: false, linksChanged: false } }
     const known = verdicts.get(file)
     if (known?.text === text) return known
     const before = compiledSource.get(file)
-    const linksChanged = before !== undefined && hasStyle(before) !== hasStyle(text)
+    const [was, now] = before === undefined ? [] : [split(before), split(text)]
+    const linksChanged = !!was && !!now && was.styled !== now.styled
     // A first <style>, or the last one gone, isn't style-only either: the page needs a link added or removed.
-    const styleOnly = before !== undefined && !linksChanged && hasStyle(text) && withoutStyles(before) === withoutStyles(text)
+    const styleOnly = !!was && !!now && !linksChanged && now.styled && was.rest === now.rest
     const result = { text, styleOnly, linksChanged }
     verdicts.set(file, result)
     return result

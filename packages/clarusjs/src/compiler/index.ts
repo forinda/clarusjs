@@ -87,6 +87,10 @@ export type CompileResult = { code: string; stateful: boolean; css: string; warn
 export function compile(source: string, options: CompileOptions): CompileResult {
   const parsed = parse(source, options.file)
   stripTemplate(parsed.nodes, options.file, source) // TypeScript in expressions (#1048): check reads it as written
+  // #847: the plugin gives a folder layout no layouts, so its @layout would do nothing.
+  if (parsed.layoutStart !== undefined && /(^|[\\/])\+layout\.tscl$/.test(options.file)) {
+    throw new ClarusError("@layout in a folder layout: a +layout.tscl can't choose its own layouts yet (it is always inside the folder and config layouts above it)", options.file, source, parsed.layoutStart)
+  }
   // An island page (#472): its layouts go around the island, not inside it.
   if (options.layouts?.length && parsed.layout !== 'none' && isIsland(parsed, options.file, source)) return compileIslandPage(parsed, source, options)
   return compileParsed(parsed, source, options)

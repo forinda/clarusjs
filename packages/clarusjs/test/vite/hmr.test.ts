@@ -293,6 +293,21 @@ test('review: <style> text inside a <script> is script: changing it is not a sty
   }
 }, 30_000)
 
+test("#824: an edit to a <style> inside markup (a page's <head>) is not style-only: the page reloads", async () => {
+  const head = (c: string) => `<html><head><style>h1 { color: ${c}; }</style></head><body><h1>Home</h1></body></html>\n<style>\n  p { color: red; }\n</style>\n`
+  const { st, s, url, got } = await devServer((w) => w('src/pages/index.tscl', head('blue')))
+  try {
+    await fetch(`${url}/`)
+    got.length = 0
+    st.w('src/pages/index.tscl', head('green'))
+    await until(() => got.some((p) => p.type === 'full-reload'))
+    expect(got.some((p) => p.type === 'full-reload')).toBe(true)
+    expect(await (await fetch(`${url}/`)).text()).toContain('color: green')
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
 test('#889: a style-only edit stays CSS-only when another plugin transforms .tscl before clarusjs (highlightTemplates)', async () => {
   const st = app()
   st.w('src/components/note.tscl', '<p>note</p>\n<style scoped>\n  p { color: rgb(1, 1, 1); }\n</style>\n')
