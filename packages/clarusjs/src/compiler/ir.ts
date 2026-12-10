@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -244,6 +244,25 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let forCount = 0
   let regionCount = 0
   let loopNames = new Set<string>() // @for item and $index names in scope: they make holes inside rows reactive
+  // The @for loops being lowered, outermost first: each row's item, its list as written and its alias of $index.
+  const loops: { item: string; list: string; index?: string }[] = []
+  /** Each loop's row by its item name, with the list to change instead and the index naming the row (#839 P1a). */
+  const rowLists = (): Map<string, RowList> => {
+    const lists = new Map<string, RowList>()
+    loops.forEach((l, d) => {
+      const inner = d === loops.length - 1
+      const kind = signals.get(l.list)
+      lists.set(l.item, { list: kind === 'state' || kind === 'model' ? l.list : undefined, index: l.index ?? (inner ? '$index' : 'i'), alias: !l.index && !inner })
+    })
+    return lists
+  }
+  /** In-place changes to a @for row's item in a handler (t.done = true, t.tags.push(x)): warnings. */
+  const rowMutations = (handler: string, at: number) => {
+    const own = ownRowNames(handler)
+    const lists = rowLists()
+    const names = new Set([...lists.keys()].filter((n) => own.has(n)))
+    if (names.size) for (const m of mutationsOf(handler, names, lists)) warnings.push(new ClarusError(m.message, file, source, at + m.start))
+  }
   let scopeKey: string | undefined // the @if branch being lowered, for events
 
   const emitStatic = (html: string) => {
@@ -382,7 +401,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
       }
       if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
+      loops.push({ item: node.item.trim(), list: node.list, index: node.aliases.find((a) => a.of === '$index')?.name })
       const nodes = lowerInto(node.children, `f${block}`, new Set([...parentLoop, node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))
+      loops.pop()
       const empty = node.empty ? lowerInto(node.empty, `f${block}e`, parentLoop) : null
       out = parent
       scopeKey = parentScope
@@ -469,6 +490,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           checkHandler(a.expr, file, source, a.start)
           const found = source.indexOf(a.expr, a.start)
           for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, (found === -1 ? a.start : found) + w.start)
+          if (found !== -1) rowMutations(a.expr, found)
           listens.push({ name: a.name, handler: handlerStatements(a.expr) })
         }
         else if (a.kind === 'interp') {
@@ -705,6 +727,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (found !== -1) for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, exprStart + w.start)
         // A generated handler ([(value)]) writes a copy already: only handlers as written are checked.
         if (found !== -1) for (const m of mutationsOf(a.expr, stateNames)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start))
+        if (found !== -1) rowMutations(a.expr, exprStart)
       } else if (a.kind === 'prop' && a.name === '...') {
         readExpr(a.expr, a.start)
         const reactive = stateful && (referencesNames(a.expr, scriptScope) || referencesNames(a.expr, loopNames))

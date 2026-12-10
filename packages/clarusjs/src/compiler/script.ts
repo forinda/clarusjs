@@ -947,33 +947,50 @@ function copyOf(root: string, target: N, code: string): string {
  * written, incremented or deleted (`form.a = 1`). Nothing notifies, so the page doesn't update. Skips places where a
  * local declaration shadows the name. Each with where it starts in `code` and what to write instead.
  */
-export function mutationsOf(code: string, names: Set<string>): { name: string; start: number; message: string }[] {
+export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>): { name: string; start: number; message: string }[] {
   const found: { name: string; start: number; message: string }[] = []
-  const say = (name: string, start: number, what: string, instead: string) =>
+  // on: the chain the change is made to (`form.tags` in form.tags.push(x)), the name itself for items.push(x).
+  const say = (name: string, start: number, what: string, on: N, method?: string) => {
+    const row = rows?.get(name)
+    if (row) return found.push({ name, start, message: `${what} changes the row ${name} in place, so the page won't update: ${rowCopy(name, row, on)}` })
+    const instead = on.type === 'Identifier' ? MUTATORS[method!]!(name) : copyOf(name, on, code)
     found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})` })
+  }
   walkNames(parseScript(code), code, names, (node, active) => {
-    const own = signalMethod(node, active) // #883: not a Map's set()
+    const own = !rows && signalMethod(node, active) // #883: not a Map's set()
     if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
       const on = node.callee.object as N
       const root = rootOf(on)
-      if (root && active.has(root.name) && Object.hasOwn(MUTATORS, method)) {
-        // items.push(x) copies items; form.tags.push(x) or items[i].tags.push(x) copies the part holding tags.
-        say(root.name, node.start, `${chain(on)}.${method}()`, on.type === 'Identifier' ? MUTATORS[method]!(root.name) : copyOf(root.name, on, code))
-      }
+      // items.push(x) copies items; form.tags.push(x) or items[i].tags.push(x) copies the part holding tags.
+      if (root && active.has(root.name) && Object.hasOwn(MUTATORS, method)) say(root.name, node.start, `${chain(on)}.${method}()`, on, method)
     }
     const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null
     if (target?.type === 'MemberExpression') {
       const root = rootOf(target)
       if (root && active.has(root.name)) {
         const what = node.type === 'AssignmentExpression' ? `${chain(target)} ${node.operator} …` : node.type === 'UpdateExpression' ? `${chain(target)}${node.operator}` : `delete ${chain(target)}`
-        say(root.name, node.start, what, copyOf(root.name, target, code))
+        say(root.name, node.start, what, target)
       }
     }
     return undefined
   })
   return found
+}
+
+/**
+ * A @for row's list, for the copy a change to the row should be (#839 P1a): `list` when it is a name the handler can
+ * assign, `index` the name of the row's index there, `alias` when the loop needs `let index = $index` to have one.
+ */
+export type RowList = { list?: string; index: string; alias?: boolean }
+
+/** What to write instead of changing row `name` in place: the list with this row replaced. */
+function rowCopy(name: string, row: RowList, on: N): string {
+  if (!row.list) return `change the list it comes from instead, by key or by ${row.alias ? 'its index' : row.index}`
+  const first = on.type === 'MemberExpression' ? firstMember(on) : undefined
+  const field = !first ? '…' : first.computed ? `{ ...${name}, … }` : `{ ...${name}, ${first.property.name}: … }`
+  return `change the list instead (${row.list} = ${row.list}.with(${row.index}, ${field})${row.alias ? `, with let ${row.index} = $index on its @for` : ''})`
 }
 
 /** Does `node` (in `code`) read any of `names` as they are where it stands, past names its own scopes declare? */

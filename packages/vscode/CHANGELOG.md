@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A handler that changes a `@for` row in place (`(click)="t.done = true"`, `t.tags.push(x)`) shows a warning where it's written: that changes the row's copy, so the page doesn't update. It says what to write instead, `todos = todos.with($index, { ...t, done: … })`.
 - The warning for an array element changed in place (`todos[i].done = true`, `todos[i].tags.push(x)`) suggests a copy of the array, `todos = todos.with(i, { ...todos[i], done: … })` or `todos.map(…)`, no longer `todos = { ...todos, … }`, which turned the list into an object. A property changed deeper in an object names the part to copy (`form = { ...form, b: … }`).
 - `attribute-name` no longer flags `[indeterminate]` on an `<input>` or `[srcObject]` on `<audio>`/`<video>`: they bind DOM properties with no attribute, which the browser sets. Written as plain attributes (`indeterminate`), they are still flagged.
 - New errors in an island's script: a destructured `state()`, `derived()` or `shared()` (`let { a, b } = state({…})`), and `count.set(…)` or `count.get()` on a state's name, each saying what to write instead (one state per name; `count = …`, `count`). In an event handler `count.set(…)` is a warning saying to assign, no longer advice to copy a Map.
