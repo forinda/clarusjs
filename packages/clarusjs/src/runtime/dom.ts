@@ -447,15 +447,25 @@ export function forBlock(
           else for (const n of rangeNodes(r.start, r.end)) n.parentNode?.removeChild(n)
         }
         reshaped()
-        // Put rows in order, moving only those that are not already right after the previous one.
+        // Put rows in order, moving only those that are not already right after the previous one. A moved row keeps
+        // focus (#844): moveBefore moves without blurring where the browser has it; elsewhere focus is put back after
+        // (a field's selection with it: focus() restores the one it had).
         let anchor: Node = f.start
+        const p = anchor.parentNode as Node & { moveBefore?: Node['insertBefore'] }
+        const move = p.moveBefore ?? p.insertBefore
+        const a = document.activeElement as HTMLElement | null
         for (const r of next) {
           // With @transition, leaving rows (no markers left) sit between live ones: stepped over, they keep their place.
           let at = anchor.nextSibling
           if (t) while (at && at.nodeType !== 8) at = at.nextSibling
-          if (at !== r.start) { (anchor as ChildNode).after(...rangeNodes(r.start, r.end)); reshaped() }
+          if (at !== r.start) {
+            const ref = anchor.nextSibling
+            for (const n of rangeNodes(r.start, r.end)) move.call(p, n, ref)
+            reshaped()
+          }
           anchor = r.end
         }
+        if (a != document.activeElement) a?.focus()
         rows = next
         if (t) for (const r of added) t.in(rangeNodes(r.start, r.end), false, r.key)
       })
