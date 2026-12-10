@@ -55,6 +55,32 @@ test('currentUrl follows the current entry', async () => {
   expect(currentUrl.get()?.href).toBe(`${location.origin}/next?x=1`)
 })
 
+// #1227: without the Navigation API, popstate and hashchange don't fire for the page's own pushState/replaceState, so
+// currentUrl (and searchParams) went stale. The two history methods are wrapped then, and only then.
+test('without the Navigation API, currentUrl follows the page\'s own pushState and replaceState', async () => {
+  const { pushState, replaceState } = history
+  try {
+    history.replaceState(null, '', '/start')
+    const { currentUrl, searchParams } = await import('../../src/runtime/navigation.ts')
+    history.pushState({ a: 1 }, '', '/pushed?q=x')
+    expect(currentUrl.get()?.pathname).toBe('/pushed')
+    expect(searchParams.get()?.get('q')).toBe('x')
+    expect(history.state).toEqual({ a: 1 })
+    history.replaceState(null, '', '#kind')
+    expect(currentUrl.get()?.href).toBe(`${location.origin}/pushed?q=x#kind`)
+  } finally {
+    Object.assign(history, { pushState, replaceState })
+  }
+})
+
+test('with the Navigation API, the history methods are left alone', async () => {
+  const { pushState, replaceState } = history
+  vi.stubGlobal('navigation', new FakeNavigation())
+  await import('../../src/runtime/navigation.ts')
+  expect(history.pushState).toBe(pushState)
+  expect(history.replaceState).toBe(replaceState)
+})
+
 test('back() goes back one entry', async () => {
   const back = vi.spyOn(history, 'back').mockImplementation(() => {})
   const { back: goBack } = await import('../../src/runtime/navigation.ts')

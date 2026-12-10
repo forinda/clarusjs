@@ -170,6 +170,11 @@ test('size budget: the browser runtime every island shares stays within 5 KB + 8
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
 })
 
+test('#885: the browser runtime reports an effect error after the first through reportError (the server only logs it)', () => {
+  const code = runtimeFiles().map((f) => read(`assets/${f}`)).join('\n')
+  expect(code).toMatch(/reportError/)
+})
+
 // 8,752 B (8 KB + 560, was + 368): the batch 12 runtime fixes, as for the runtime above; main is at 8,544 B.
 // 8,560 B (8 KB + 368, was 7.5 KB + 256): region() measured, as for the runtime above (#1115), 7,927 B to 8,543 B.
 // 7,936 B (7.5 KB + 256, was + 192): $event.currentTarget, as for the runtime above, 7,863 B to 7,912 B.

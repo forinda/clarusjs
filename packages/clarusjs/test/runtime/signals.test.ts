@@ -295,3 +295,55 @@ test('scope: its dispose, called with an argument (as a listener, with the event
   s.set(1)
   expect(seen).toEqual([0])
 })
+
+// In a browser build (import.meta.env.SSR false, which vitest can't set: it is always true here) an error after the
+// first goes to reportError, so window.onerror and error trackers see it: build.test.ts checks the built runtime.
+test('#885: on the server an error after the first is logged, never sent to a runtime\'s reportError (Deno ends the process on one nothing handles); a throwing effect stops no other', () => {
+  const sent: unknown[] = []
+  vi.stubGlobal('reportError', (x: unknown) => { sent.push(x) })
+  const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const s = state(0)
+    const seen: number[] = []
+    effect(() => { if (s.get()) throw new Error('one') })
+    effect(() => { if (s.get()) throw new Error('two') })
+    effect(() => { seen.push(s.get()) })
+    expect(() => s.set(1)).toThrow('one')
+    expect(sent).toEqual([])
+    expect(console_.mock.calls.map((c) => (c[0] as Error).message)).toEqual(['two'])
+    expect(seen).toEqual([0, 1])
+  } finally {
+    vi.unstubAllGlobals()
+    console_.mockRestore()
+  }
+})
+
+test('#885 B7: an effect that writes what it reads, forever, ends in an error that says so, not a stack overflow', () => {
+  const n = state(0)
+  let thrown: unknown
+  try { effect(() => { n.set(n.get() + 1) }) } catch (x) { thrown = x }
+  expect(thrown).not.toBeInstanceOf(RangeError)
+  expect(String(thrown)).toMatch(/an effect keeps re-triggering itself/)
+  // and the signals still work afterwards
+  const s = state(0)
+  const seen: number[] = []
+  effect(() => { seen.push(s.get()) })
+  s.set(1)
+  expect(seen).toEqual([0, 1])
+})
+
+test('#885 B7: two effects writing each other\'s signal, forever, end in the same error', () => {
+  const a = state(0)
+  const b = state(0)
+  effect(() => { b.set(a.get() + 1) })
+  let thrown: unknown
+  try { effect(() => { a.set(b.get() + 1) }) } catch (x) { thrown = x } // its first run starts the loop
+  expect(String(thrown)).toMatch(/an effect keeps re-triggering itself/)
+})
+
+test('#885 B7: a long chain of effects, each writing the next, is not taken for a loop', () => {
+  const s = Array.from({ length: 501 }, () => state(0))
+  for (let i = 0; i < 500; i++) effect(() => { s[i + 1]!.set(s[i]!.get()) })
+  s[0]!.set(7)
+  expect(s[500]!.get()).toBe(7)
+})
