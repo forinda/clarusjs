@@ -1102,6 +1102,35 @@ export function unnotifiedLets(code: string, handlers: string[]): { name: string
   return [...lets].filter(([name]) => written.has(name)).map(([name, l]) => ({ name, ...l }))
 }
 
+/**
+ * #883 S2: the script's top-level `const`s and `let`s (not state(), derived() or shared()) whose initial value reads a
+ * signal outside any function it holds: worked out once, they don't follow it. Each with where its name starts in
+ * `code`, its kind, initial value and the first signal it reads. A `let` that `handlers` or a function writes is
+ * unnotifiedLets' (non-reactive-update). `forms`: the name clarusjs/forms' form() has here (formName), whose first
+ * argument is the signal itself, followed (as clientHook passes it).
+ */
+export function snapshots(code: string, handlers: string[], forms?: string): { name: string; start: number; kind: string; init: string; signal: string }[] {
+  const ast = parseScript(code)
+  const signals = new Set<string>()
+  for (const stmt of ast.body as N[]) {
+    if (stmt.type === 'VariableDeclaration') for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && signalCall(d.init)) signals.add(d.id.name)
+  }
+  if (!signals.size) return []
+  const written = new Set(unnotifiedLets(code, handlers).map((l) => l.name))
+  const found: { name: string; start: number; kind: string; init: string; signal: string }[] = []
+  for (const stmt of ast.body as N[]) {
+    if (stmt.type !== 'VariableDeclaration') continue
+    for (const d of stmt.declarations as N[]) {
+      if (d.id.type !== 'Identifier' || !d.init || signalCall(d.init) || written.has(d.id.name)) continue
+      if (forms && d.init.type === 'CallExpression' && d.init.callee.type === 'Identifier' && d.init.callee.name === forms) continue
+      const init = code.slice(d.init.start, d.init.end)
+      const signal = [...signals].find((n) => referencesNames(init, new Set([n]), true))
+      if (signal) found.push({ name: d.id.name, start: d.id.start, kind: stmt.kind, init, signal })
+    }
+  }
+  return found
+}
+
 /** The type of `expr`'s outermost node (`ArrowFunctionExpression`, `Identifier`…), or undefined if it doesn't parse. */
 export function exprKind(expr: string): string | undefined {
   try { return parseExpr(expr).type as string } catch { return undefined }

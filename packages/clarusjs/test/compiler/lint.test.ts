@@ -401,7 +401,7 @@ test('for-outer-row: the innermost loop of three is checked against its own item
 
 test('LintRule names every built-in rule, and only those', () => {
   // satisfies: each LintRule is listed, and nothing else; the test: each is a built-in rule, and each built-in is listed.
-  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1 } satisfies Record<LintRule, 1>
+  const named = { 'unused-input': 1, 'unused-import': 1, 'img-alt': 1, 'label-field': 1, 'accessible-name': 1, 'one-root': 1, 'multi-word-name': 1, 'for-shadow': 1, 'for-outer-row': 1, 'factory-shadow': 1, 'deprecated-factory': 1, 'server-env-in-browser': 1, 'event-name': 1, 'attribute-name': 1, 'non-reactive-update': 1, 'html-nesting': 1, 'script-css-import': 1, 'state-snapshot': 1 } satisfies Record<LintRule, 1>
   expect(Object.keys(named).sort()).toEqual(lintRules.map((r) => r.name).sort())
 })
 
@@ -613,4 +613,37 @@ test('script-css-import (#827): a CSS module or another import with a binding st
     "3:3 warning './theme.module.scss' is a CSS module imported in the script: its class names work, but no page links its stylesheet, so they style nothing. Use a <style scoped> block, or @import a .css file in the template",
     "4:3 warning './plain.css' is imported in the script, where no page links it: import it in the template instead, @import './plain.css' (each page that uses the component links it)",
   ])
+})
+
+const snapshot = (source: string) => lint(source, file).filter((m) => m.rule === 'state-snapshot')
+const said = (source: string) => snapshot(source).map((m) => `${m.line}:${m.column} ${m.severity} ${m.message}`)
+
+test('state-snapshot (#883 S2): a top-level value worked out once from a signal and shown by the template is a warning, fixed with derived()', () => {
+  const src = '<script>\n  let count = state(1)\n  const doubled = count * 2\n</script>\n<p>{{ doubled }}</p><button (click)="count++">+</button>'
+  expect(said(src)).toEqual([
+    "3:9 warning doubled is worked out once from count, so the page won't follow count's changes: const doubled = derived(() => count * 2)",
+  ])
+  expect(applyFixes(src, snapshot(src))).toContain('const doubled = derived(() => count * 2)')
+  // from a derived or shared value too, in a let never written, and a reading through a member or a call
+  // a function of its own named form is a function like any other
+  expect(said('<script>const form = (x) => x; let n = state(1); const f = form(n)</script><p>{{ f }}</p>')).toHaveLength(1)
+  expect(said('<script>let n = state([1]); const total = derived(() => n.length); let label = `${total} items`; const first = n[0]; const big = Math.max(...n)</script><p>{{ label }} {{ first }} {{ big }}</p>')).toEqual([
+    "1:72 warning label is worked out once from total, so the page won't follow total's changes: let label = derived(() => `${total} items`)",
+    "1:104 warning first is worked out once from n, so the page won't follow n's changes: const first = derived(() => n[0])",
+    "1:124 warning big is worked out once from n, so the page won't follow n's changes: const big = derived(() => Math.max(...n))",
+  ])
+})
+
+test('state-snapshot: reads inside functions, signals\' own initialisers, values the template never shows and written lets are fine', () => {
+  const ok = [
+    '<script>let n = state(1); const show = () => n * 2</script><p>{{ show() }}</p>', // read when called
+    '<script>let n = state(1); let m = state(n * 2); const d = derived(() => n + 1)</script><p>{{ m }} {{ d }}</p>', // copying is the pattern
+    '<script>let n = state(1); const start = n</script><p>{{ n }}</p><button (click)="console.log(start)">x</button>', // not shown
+    '<script>let n = state(1); let shown = n; function reset() { shown = 0 }</script><p>{{ shown }}</p><button (click)="reset()">r</button>', // non-reactive-update's
+    '<script>const fmt = (x) => x; const n = 2; const label = fmt(n)</script><p>{{ label }}</p>', // no signal
+    // form(x) from clarusjs/forms takes the signal itself and follows it (under another name too)
+    "<script>import { form } from 'clarusjs/forms'\nlet order = state({ a: '' }); const f = form(order)</script><p>{{ f.valid }}</p>",
+    "<script>import { form as engine } from 'clarusjs/forms'\nlet order = state({ a: '' }); const f = engine(order)</script><p>{{ f.valid }}</p>",
+  ]
+  for (const src of ok) expect(said(src), src).toEqual([])
 })
