@@ -93,7 +93,20 @@ export function styleValue(value: unknown): string {
  * @internal Compiled components call this; apps don't.
  */
 export function styleWithout(value: unknown, names: string[]): string {
-  return styleValue(value).split(/;(?: |$)/).filter((d) => d && !names.includes(d.slice(0, d.indexOf(':')).trim().toLowerCase())).map((d) => d + ';').join(' ')
+  // Split at each ';' outside quotes and parentheses (a url(data:…;base64,…) holds one), however it is spaced
+  const decls: string[] = []
+  let quote = '', depth = 0, from = 0
+  const css = styleValue(value)
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i]!
+    if (quote) { if (c === quote) quote = '' }
+    else if (c === '"' || c === "'") quote = c
+    else if (c === '(') depth++
+    else if (c === ')') depth--
+    else if (c === ';' && !depth) { decls.push(css.slice(from, i)); from = i + 1 }
+  }
+  decls.push(css.slice(from))
+  return decls.map((d) => d.trim()).filter((d) => d && !names.includes(d.slice(0, d.indexOf(':')).trim().toLowerCase())).map((d) => d + ';').join(' ')
 }
 
 // What styleValue() takes on the server: strings and objects' values that cssOk() refuses left out.

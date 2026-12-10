@@ -2,7 +2,7 @@
 // Batch 13 (#825, #826): the scope limit's class match, a passed style folded with the root's own, and a root's class without duplicates or stray spaces.
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
-import { attrValue, classValue } from '../../src/runtime/attrs.ts'
+import { attrValue, classValue, styleWithout } from '../../src/runtime/attrs.ts'
 import { importCode } from '../helpers.ts'
 
 const server = (src: string, file: string, scope: string) => compile(src, { file, target: 'server', scope, clientUrl: `/${file}.js` }).code
@@ -65,6 +65,14 @@ test('#825-4 review: a property the root binds is the root\'s even when null: th
   const set = '<script>\n  let c = state(\'green\')\n</script>\n<div [style.color]="c" (click)="c = null"><slot /></div>\n'
   expect(await withChild(set, page, 'sm9')).toMatch(/<div style="padding-top: 0; color: green;"/)
   expect(await withChild(island, "@import child from './child.tscl'\n<child style=\"COLOR: red; margin: 0\">x</child>\n", 'sm10')).toMatch(/<div style="margin: 0;"/)
+})
+
+test('#825-4 review: styleWithout drops a bound property from a written style however its declarations are spaced', () => {
+  expect(styleWithout('padding:0;color:red', ['color'])).toBe('padding:0;')
+  expect(styleWithout('color:red;padding:0', ['color'])).toBe('padding:0;')
+  expect(styleWithout('color : red ;\n padding: 0 ;', ['color'])).toBe('padding: 0;')
+  expect(styleWithout("background: url('data:image/png;base64,AA');color:red", ['color'])).toBe("background: url('data:image/png;base64,AA');")
+  expect(styleWithout(['margin:0;color:red', { padding: 0 }], ['color'])).toBe('margin:0; padding: 0;')
 })
 
 // The content marked inside a child (#826-1) is a scope root too, so that the child's insides don't stop the scope: the
