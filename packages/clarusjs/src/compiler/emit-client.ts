@@ -4,7 +4,7 @@ import type { ComponentIR, IRNode } from './ir.ts'
 import { FOR_IMPLICIT, valueClause } from './parse.ts'
 import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived, AT } from './html-expr.ts'
 import { formName, handlerAwaits, importedAs, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
-import { contextLines, indentScript, inputsLine, renderName } from './shared.ts'
+import { contextLines, indentScript, inputsLine, localSignals, propKey, propLocal, renderName } from './shared.ts'
 
 // #864: a @for row or @if branch rendered in the browser sits where islands around it (a menu holding the list) may
 // provide context: the runtime passes its place, and it renders with the context there.
@@ -16,13 +16,14 @@ const placed = (all: IRNode[]) => all.some((x) => (x.kind === 'for' || x.kind ==
 export function emitClient(ir: ComponentIR, hot?: string): string {
   if (!ir.stateful) return 'export {}\n'
   const kinds = new Set(ir.signals.values())
+  const signals = localSignals(ir) // #830: defProps<T>() inputs under their __cl_ locals
   const all = walk(ir.nodes)
   const hasHoles = all.some((n) => n.kind === 'hole' && n.reactive)
   const hasBlocks = all.some((n) => (n.kind === 'if' || n.kind === 'await') && n.block >= 0)
   const hasFors = all.some((n) => n.kind === 'for' && n.block >= 0)
   const hasRegions = all.some((n) => n.kind === 'component' && n.region >= 0)
   const rendersHtml = hasBlocks || hasFors || hasRegions
-  const script = ir.script ? rewriteClient(ir.script, ir.signals, { stateFromServer: true, forms: formName(ir.scriptImports) }) : ''
+  const script = ir.script ? rewriteClient(ir.script, signals, { stateFromServer: true, forms: formName(ir.scriptImports) }) : ''
   const own = new Set(ir.scriptImports.flatMap((line) => importedAs(line, 'clarusjs/runtime').map((x) => x.name)))
   const used = [
     (kinds.has('state') || kinds.has('input')) && 'state',
@@ -99,24 +100,24 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // Inputs: read-only signals (writes are compile errors), set from props now and by the returned update.
   const inputs = ir.inputs.filter((i) => ir.signals.get(i.name) === 'input' || ir.signals.get(i.name) === 'model')
   const value = (i: (typeof inputs)[number], from: string) =>
-    i.default === undefined ? `${from}.${i.name}` : `${from}.${i.name} === undefined ? (${rewriteClientExpr(i.default, ir.signals)}) : ${from}.${i.name}`
+    i.default === undefined ? `${from}.${i.name}` : `${from}.${i.name} === undefined ? (${rewriteClientExpr(i.default, signals)}) : ${from}.${i.name}`
   // A @model input writes to the parent island (a cl:model event); new props set it with own().
   for (const i of inputs) {
     out += i.model
-      ? `  const ${i.name} = __cl_modelInput(__cl_root, ${JSON.stringify(i.name)}, ${value(i, '__cl_props')});\n`
-      : `  const ${i.name} = state(${value(i, '__cl_props')});\n`
+      ? `  const ${propLocal(ir, i.name)} = __cl_modelInput(__cl_root, ${JSON.stringify(i.name)}, ${value(i, '__cl_props')});\n`
+      : `  const ${propLocal(ir, i.name)} = state(${value(i, '__cl_props')});\n`
   }
   out += inputsLine({ ...ir, inputs: ir.inputs.filter((i) => !inputs.includes(i)) })
   // defProps<T>(): an object of getters, so props.name reads the input's current value (and tracks it in effects)
-  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => `get ${k}() { return ${rewriteClientExpr(k, ir.signals)} }`).join(', ')} };\n`
+  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => `get ${propKey(k)}() { return ${rewriteClientExpr(propLocal(ir, k), signals)} }`).join(', ')} };\n`
   if (ir.script) out += indentScript(script)
-  const lines = wiring(ir, ir.nodes, undefined, '__cl_root', ir.signals, 0)
+  const lines = wiring(ir, ir.nodes, undefined, '__cl_root', signals, 0)
   if (lines.length) out += '\n' + lines.map((l) => `  ${l};\n`).join('')
   // New props from a parent island: each input follows (the loader keeps this, and the parent calls it in place).
   // All at once (a batch): an effect reading two inputs never sees one updated and the other not.
   // Dev (#53): the island's state, read by the next version of this module when the file changes (runtime/hot.ts).
   if (hot) out += `  __cl_root.__cl_hot = () => ({ ${[...ir.signals].filter(([, kind]) => kind === 'state').map(([name]) => `${name}: ${name}.get()`).join(', ')} });\n`
-  if (inputs.length) out += `  return (__cl_p) => __cl_batch(() => {\n${inputs.map((i) => `    ${i.name}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')});\n`).join('')}  });\n`
+  if (inputs.length) out += `  return (__cl_p) => __cl_batch(() => {\n${inputs.map((i) => `    ${propLocal(ir, i.name)}.${i.model ? 'own' : 'set'}(${value(i, '__cl_p')});\n`).join('')}  });\n`
   out += '}\n'
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`

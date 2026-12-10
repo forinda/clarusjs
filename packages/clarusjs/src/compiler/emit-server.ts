@@ -3,7 +3,7 @@ import type { ComponentIR } from './ir.ts'
 import { asWritten, htmlExpr, walk } from './html-expr.ts'
 import { valueClause } from './parse.ts'
 import { rewriteServer } from './script.ts'
-import { contextLines, contextName, indentScript, inputsLine, renderName } from './shared.ts'
+import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
 export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
   const all = walk(ir.nodes)
@@ -45,7 +45,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   const notPublic = (c: { name: string; key?: string }) => `(() => { throw new Error("[clarusjs] <${ir.name}> is an island and reads context \\"" + ${contextName(c)} + "\\", which isn't public: its value would be written into the page. The key it's read with and the key it's provided with must both be contextKey(name, { public: true })") })()`
   const sendable = (c: { name: string; key?: string }) => `${c.key}.public === true && (!__cl_cx || !{}.hasOwnProperty.call(__cl_cx, ${contextName(c)}) || __cl_cx[Symbol.for("clarusjs.publicContext")]?.has(${contextName(c)}) === true)`
   const cx = ir.contexts.length ? [`__cl_cx: { ${ir.contexts.map((c) => (c.key ? `[${contextName(c)}]: ${sendable(c)} ? ${c.name} : ${notPublic(c)}` : `[${contextName(c)}]: ${c.name}`)).join(', ')} }`] : []
-  const props = `{ ${[...ir.inputs.map((i) => i.name), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
+  const props = `{ ${[...ir.inputs.map((i) => (propLocal(ir, i.name) === i.name ? i.name : `${propKey(i.name)}: ${propLocal(ir, i.name)}`)), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
 
   // A <script server> that awaits makes render async (#430): its parents join what it returns.
   out += `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
@@ -54,7 +54,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
   if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
   out += inputsLine(ir)
-  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.join(', ')} };\n` // defProps<T>(): read as props.name
+  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => (propLocal(ir, k) === k ? k : `${propKey(k)}: ${propLocal(ir, k)}`)).join(', ')} };\n` // defProps<T>(): read as props.name
   out += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";\n`
   // What the parent passed as attributes (#463), for the root element.
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
