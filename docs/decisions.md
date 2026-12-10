@@ -50,6 +50,11 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   on GitHub keeps them). Main went from 296,230 / 1,039,126 B to 267,906 / 966,758 B (tarball / unpacked); the
   budgets came down to 276 / 992 KB.
 
+- **Size budgets measured with Vitest's NODE_ENV** (#1299, batch 14). Vitest sets `NODE_ENV=test`, and Vite then
+  compiles `import.meta.env.DEV` as `true`, so `test/build.test.ts` measured development-only code as if it shipped:
+  the dev freeze of state showed as +105 B gzip. The fixture builds now run with `NODE_ENV=production`, as `vite build`
+  does for users; no existing figure changed (5,908 B either way), since no dev-only code reached the fixture before.
+
 ## Dev server
 
 - **A body swap for the dev soft reload** (`router.swapIn` style: replace `<body>`, move unchanged islands across).

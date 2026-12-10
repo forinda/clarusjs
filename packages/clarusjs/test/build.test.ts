@@ -12,10 +12,17 @@ import { unscoped } from './helpers.ts'
 const root = resolve(import.meta.dirname, 'fixtures/site')
 const client = resolve(root, 'dist/client')
 
+// Built as `vite build` builds for users, with NODE_ENV=production: Vitest sets it to 'test', and Vite then compiles
+// import.meta.env.DEV as true, so development-only code (the dev freeze, warnings) would be bundled and measured.
+async function production<T>(fn: () => Promise<T>): Promise<T> {
+  const was = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production'
+  try { return await fn() } finally { process.env.NODE_ENV = was }
+}
+
 async function build(dir: string) {
   rmSync(resolve(dir, 'dist'), { recursive: true, force: true })
-  const builder = await createBuilder({ root: dir, configFile: resolve(dir, 'vite.config.ts'), logLevel: 'silent' })
-  await builder.buildApp()
+  await production(async () => (await createBuilder({ root: dir, configFile: resolve(dir, 'vite.config.ts'), logLevel: 'silent' })).buildApp())
 }
 
 beforeAll(() => build(root), 120_000)
@@ -225,7 +232,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 9,064 B g
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
   mkdirSync(resolve(dir, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(dir, 'node_modules/clarusjs'), 'junction')
-  await (await createBuilder({ root: dir, configFile: false, base: '/docs/', logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  await production(async () => (await createBuilder({ root: dir, configFile: false, base: '/docs/', logLevel: 'silent', plugins: [clarusjs()] })).buildApp())
   const assets = resolve(dir, 'dist/client/assets')
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
