@@ -538,16 +538,19 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
     for (const c of [0, 1]) root.addEventListener(type, (e) => {
       if (e.bubbles == !!c) return
       // The path as dispatched (#832): a handler that removes its own element (a row's delete button) doesn't cut off
-      // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone.
+      // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone. All of its
+      // handlers' writes update the page once, after them (#1299): one batch.
       try {
-        for (const at of e.bubbles ? e.composedPath() : [e.target!]) {
-          // currentTarget is the element whose handlers run (#832 item 2), not the island, as it would be with a
-          // listener of their own (and as check types it).
-          Object.defineProperty(e, 'currentTarget', { value: at, configurable: true })
-          // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
-          for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
-          if (at === root || e.cancelBubble) break
-        }
+        batch(() => {
+          for (const at of e.bubbles ? e.composedPath() : [e.target!]) {
+            // currentTarget is the element whose handlers run (#832 item 2), not the island, as it would be with a
+            // listener of their own (and as check types it).
+            Object.defineProperty(e, 'currentTarget', { value: at, configurable: true })
+            // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
+            for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
+            if (at === root || e.cancelBubble) break
+          }
+        })
       } finally {
         delete (e as { currentTarget?: EventTarget }).currentTarget // the island's again, for its other listeners
       }
@@ -719,8 +722,8 @@ export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, c
 
 /**
  * A @model input: writing it asks the parent island to update its state (a bubbling, cancelable cl:model event from
- * the island); when no parent takes it (a top-level island), the input keeps the value itself. New props from the
- * parent set it with own().
+ * the island) and keeps the value itself meanwhile (a top-level island's is its own). New props from the parent set
+ * it with own().
  * @internal Compiled components call this; apps don't.
  */
 export function modelInput<T>(root: Element, name: string, initial: T): Signal<T> & { own(value: T): void } {
@@ -732,8 +735,11 @@ export function modelInput<T>(root: Element, name: string, initial: T): Signal<T
     initial,
     get: value.get,
     own(next) { if (was !== (was = sent())) value.set(next) },
+    // It keeps what it wrote whether or not a parent takes it: the parent's new props come after the event's handlers
+    // (one batch, #1299), and a second write in the same handler reads this one. The parent's props then win.
     set(next) {
-      if (root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))) value.set(next)
+      root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))
+      value.set(next)
     },
   }
 }
