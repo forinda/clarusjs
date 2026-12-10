@@ -840,3 +840,31 @@ test('TypeScript 7.1 with contentMappers in the tsconfig: check runs without the
   expect(check({ root: files('<p>{{ n }}</p>'), typescript: beta })).toMatchObject({ diagnostics: [], exitCode: 0 })
   expect(check({ root: files('<p>{{ n.nope }}</p>'), typescript: beta }).diagnostics.map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['2:9 TS2339'])
 })
+
+// #874 (3): the compiler's warnings (what compiles but likely isn't meant) are check's too, so --strict, --json, the
+// editor and the MCP check see them, not only the build.
+test("#874: the compiler's warnings are reported: @for without track in an island, a state changed in place, a __cl_ name", () => {
+  const island = `<script>\n  let items = state([{ id: 1, name: 'a' }])\n  function add() { items.push({ id: 2, name: 'b' }) }\n</script>\n<ul>\n  <button type="button" (click)="add()">add</button>\n  @for (__cl_x of items; track __cl_x.id) {\n    <li>{{ __cl_x.name }}</li>\n  }\n  @for (item of items) {\n    <li>{{ item.name }}</li>\n  }\n</ul>\n`
+  const root = project({ 'src/components/todo-list.tscl': island })
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.line} ${d.severity} ${d.code}: ${d.message}`)).toEqual([
+    expect.stringMatching(/^3 warning clarus: .*changes items in place/),
+    expect.stringMatching(/^7 warning clarus: "__cl_x": names starting with __cl_/),
+    expect.stringMatching(/^10 warning clarus: @for without track/),
+  ])
+  expect(result.exitCode).toBe(0)
+  expect(result.json).toContain('@for without track')
+  expect(check({ root, typescript, strict: true }).exitCode).toBe(1)
+})
+
+test("#874: a compiler warning lint already reports (one-root) isn't repeated, nor one on a line TypeScript reports", () => {
+  const root = project({
+    'src/components/two-roots.tscl': '<p>a</p>\n<p>b</p>\n',
+    'src/components/typo-list.tscl': `<script>\n  let items = state([{ id: 1 }])\n</script>\n<ul>\n  <button type="button" (click)="items = []">clear</button>\n  @for (item of itemz) {\n    <li>{{ item.id }}</li>\n  }\n</ul>\n`,
+  })
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual([
+    'src/components/two-roots.tscl:2 one-root',
+    expect.stringMatching(/^src\/components\/typo-list\.tscl:6 TS/),
+  ])
+})
