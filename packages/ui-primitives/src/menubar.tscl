@@ -34,8 +34,8 @@
         if (event.key === 'ArrowDown') { event.preventDefault(); show(target) }
         return
       }
-      // Inside an open menu: ← → move to the next menu, open
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      // Inside an open menu: ← → move to the next menu, open (unless a submenu's trigger or list took the key)
+      if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.defaultPrevented) return
       const current = openOne()
       if (!current || !listOf(current)?.contains(target)) return
       event.preventDefault()

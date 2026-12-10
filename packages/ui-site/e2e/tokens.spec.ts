@@ -44,6 +44,6 @@ test('#tokens: the OTP input\'s active box (its focus, the real input being unse
   await page.goto('/components/otp-input')
   await page.locator('cl-island[data-cl-ready]').first().waitFor({ state: 'attached' })
   await page.locator('.demo [data-part="otp-input"]').first().focus()
-  const cell = page.locator('.demo [data-part="otp-cell"][data-active="true"]').first()
+  const cell = page.locator('.demo [data-part="otp-cell"][data-active]').first()
   await expect(cell).toHaveCSS('border-top-color', BRAND)
 })

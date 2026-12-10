@@ -84,6 +84,11 @@
   :where([data-part='dialog'][data-side='bottom']) {
     @apply top-auto right-0 bottom-[var(--ui-keyboard-inset,0px)] left-0 animate-[ui-sheet-bottom_var(--ui-duration-normal)_var(--ui-ease-enter)];
   }
+  /* A drawer's handle (data-part="sheet-handle", your own markup, so any element or icon): a bar atop the sheet that
+     shows it can be dragged. */
+  :where([data-part='sheet-handle']) {
+    @apply w-[40px] h-[4px] mt-0 mx-auto mb-(--ui-space-2) rounded-[50%] bg-(color:--ui-input);
+  }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }
   @keyframes ui-sheet-top { from { transform: translateY(-100%); } }

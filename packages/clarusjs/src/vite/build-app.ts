@@ -19,6 +19,7 @@ import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
 import { routeParts, type Files } from './graph.ts'
+import { checkRouteClash } from './server-entry.ts'
 import type { ClarusOptions } from './options.ts'
 import { duration, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
 import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
@@ -42,6 +43,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const lap = () => { const t = performance.now(); const ms = t - mark; mark = t; return ms }
     // Before anything is built: an old path must not be a page.
     if (options.headers) checkHeaders(options.headers)
+    checkRouteClash(builder.config.root, files)
     checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`)))
     await builder.build(client)
     const clientMs = lap()

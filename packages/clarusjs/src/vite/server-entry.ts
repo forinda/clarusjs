@@ -24,8 +24,31 @@ export type EntryContext = {
   urls: Map<string, string> | undefined
 }
 
+/**
+ * Two page files that are one route (admin.tscl and admin/index.tscl, a page and a Markdown page, [id] and [slug] in one
+ * folder): the error naming both, or undefined. Files relative to the root, with forward slashes.
+ */
+export function routeClash(pages: string[]): string | undefined {
+  const seen = new Map<string, string>()
+  for (const file of pages) {
+    // Parameters by position: /blog/[id] and /blog/[slug] match the same addresses.
+    const shape = routeFromFile(`/${file}`).replace(/\/\[[^/\]]+\](?=\/|$)/g, '/[]')
+    const other = seen.get(shape)
+    if (other !== undefined) return `clarusjs: ${other} and ${file} are both the page ${routeFromFile(`/${other}`)}: rename or remove one`
+    seen.set(shape, file)
+  }
+  return undefined
+}
+
+/** Throws when two page files are one route (routeClash). */
+export function checkRouteClash(root: string, files: Files): void {
+  const clash = routeClash(files.pages(root).map((f) => relative(root, f).split(sep).join('/')))
+  if (clash) throw new Error(clash)
+}
+
 /** The server entry's code. */
 export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls }: EntryContext): string {
+  checkRouteClash(root, files)
   const glob = (dir: string) => JSON.stringify(extensions.map((e) => `${dir}/**/*${e}`))
   // Dev (#1170): a source URL under Vite's base (the build's URLs carry it already). In dev the base is a path.
   const dev = (url: string) => base.replace(/\/$/, '') + url

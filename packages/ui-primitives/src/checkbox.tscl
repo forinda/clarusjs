@@ -1,8 +1,16 @@
 {{--
   Checkbox (#465): a native checkbox inside its label. Bind it two ways: <checkbox label="I agree" [(checked)]="agreed" />.
-  data-checked and data-disabled on the label are for styling.
+  data-checked and data-disabled on the label are for styling, and data-state: checked, unchecked or indeterminate.
+
+  Mixed (#1242): [indeterminate]="some && !all" sets the input's indeterminate property, which screen readers hear as
+  "mixed". A click on a mixed box checks it and clears the mixed state, until the parent sends a new value.
+
+  The indicator slot takes your own check (an icon): it's drawn over the box while checked or mixed, the native mark
+  hidden (empty, the browser's box shows as usual).
+  <checkbox label="Starred" [(checked)]="starred">@slot('indicator') { <icon name="lucide:star" /> }</checkbox>
 --}}
 <script lang="ts">
+  import { effect } from 'clarusjs/runtime'
   const props = defProps<{
     /** The checkbox's label. */
     label: string
@@ -13,9 +21,22 @@
   }>(() => ({ name: '', disabled: false }))
   /** Whether it's checked, bound two ways with [(checked)]. */
   let checked = defModel<boolean>(() => false)
+  /** Mixed: neither checked nor unchecked (a "select all" box when some are). Cleared by a click. */
+  let indeterminate = defModel<boolean>(() => false)
+
+  // The property, set here rather than with [indeterminate]: that would also write an attribute HTML doesn't have.
+  // ponytail: a workaround for #1247 (the server writes [indeterminate] as an attribute); bind it once that's fixed.
+  function mixed(box: HTMLInputElement): () => void {
+    return effect(() => { box.indeterminate = indeterminate })
+  }
 </script>
 
-<label data-part="checkbox" [data-checked]="checked ? '' : false" [data-disabled]="props.disabled ? '' : false">
-  <input type="checkbox" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" />
+<label
+  data-part="checkbox"
+  [data-checked]="checked ? '' : false"
+  [data-state]="indeterminate ? 'indeterminate' : checked ? 'checked' : 'unchecked'"
+  [data-disabled]="props.disabled ? '' : false">
+  <input type="checkbox" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" [use]="mixed" (change)="indeterminate = false" />
+  <span data-part="checkbox-indicator" aria-hidden="true"><slot name="indicator" /></span>
   <span data-part="label">{{ props.label }}</span>
 </label>

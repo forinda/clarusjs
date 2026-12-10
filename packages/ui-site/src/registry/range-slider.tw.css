@@ -1,0 +1,147 @@
+/*
+  The Tailwind version of range-slider's styles: the same selectors and look as its CSS, written with Tailwind (v4) utilities.
+  Import it where Tailwind runs, e.g. after tailwind.css. The --ui- tokens still set every colour, size and font.
+*/
+@reference "tailwindcss";
+/*
+  Range slider: the same rules as @clarusjs/ui's ui.css for slider.tscl from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it. */
+  :where([data-part]):focus-visible,
+  :where([data-part]) :focus-visible {
+    @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
+  }
+  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+    @apply outline-none;
+  }
+
+  /* Field and select: label, control, description, error. */
+  :where([data-part='field'], [data-part='select']) {
+    @apply grid gap-(--ui-space-1) max-w-[360px] font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-(color:--ui-fg);
+  }
+  :where([data-part='label']) {
+    @apply font-[var(--ui-weight-semibold)] text-(length:--ui-text-sm) text-(color:--ui-fg);
+  }
+  :where([data-part='control']) {
+    @apply min-h-[var(--ui-control-h,_var(--ui-control-md))] py-(--ui-space-1) px-[calc(var(--ui-space)_*_2.5)] border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-[length:var(--ui-control-font,_var(--ui-font-size))] leading-[normal] font-(family-name:--ui-font);
+  }
+  /* Sizes: the nearest data-size (on the control, or on anything around it) sets these, and they inherit, so a
+     control's own size wins over its row's. */
+  :where([data-size='sm']) {
+    @apply [--ui-control-h:var(--ui-control-sm)] [--ui-control-font:var(--ui-text-sm)];
+  }
+  :where([data-size='md']) {
+    @apply [--ui-control-h:var(--ui-control-md)] [--ui-control-font:var(--ui-font-size)];
+  }
+  :where([data-size='lg']) {
+    @apply [--ui-control-h:var(--ui-control-lg)] [--ui-control-font:var(--ui-text-lg)];
+  }
+  :where([data-part='control'][aria-invalid='true']) {
+    @apply border border-solid border-(color:--ui-danger);
+  }
+  :where([data-part='control']):disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+  :where([data-part='description']) {
+    @apply m-0 text-(color:--ui-muted) text-(length:--ui-text-sm);
+  }
+  :where([data-part='error']) {
+    @apply m-0 text-(color:--ui-danger) text-(length:--ui-text-sm);
+  }
+  /* data-reserve-error, on a field or around it (#780): the field keeps a line for its error, so showing or clearing
+     it moves nothing below, and a press on a button there still clicks it. One line: a longer message ends in an
+     ellipsis on screen (role="alert" reads it whole). */
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) {
+    @apply relative pb-[calc(var(--ui-font-size)_*_1.5_+_var(--ui-space-1))];
+  }
+  :where([data-reserve-error] [data-part='field'], [data-part='field'][data-reserve-error]) > :where([data-part='error']) {
+    @apply absolute [inset:auto_0_0] overflow-hidden leading-(--ui-leading-normal) whitespace-nowrap [text-overflow:ellipsis];
+  }
+  :where([data-part='option']) {
+    @apply py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-(--ui-radius-sm);
+  }
+  :where([data-part='select']) ::picker(select) {
+    @apply p-(--ui-space-1) border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);
+  }
+
+  /* Slider: a rail with the fill between --ui-slider-lo and --ui-slider-hi, and round thumbs. The native inputs lie over the
+     rail, half a thumb wider on each side, so a thumb's centre runs exactly along it; in a range, they take presses
+     on their thumbs only (a press elsewhere on the track moves the nearer thumb). Focus shows on the thumb. */
+  :where([data-part='slider-root']) {
+    @apply [--ui-slider-thumb:max(18px,_calc(var(--ui-space)_*_4.5))] grid [grid-template-columns:1fr_auto] items-center gap-(--ui-space-2) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-(color:--ui-fg);
+  }
+  :where([data-part='slider-value']) {
+    @apply [font-variant-numeric:tabular-nums];
+  }
+  :where([data-part='slider-track']) {
+    /* a thumb's target: at least 24px high (WCAG 2.5.8) */
+    @apply [grid-column:1_/_-1] relative h-[max(24px,_var(--ui-slider-thumb))] [margin-inline:calc(var(--ui-slider-thumb)_/_2)];
+  }
+  :where([data-part='slider-track'])::before,
+  :where([data-part='slider-range']) {
+    @apply absolute [inset-block:0] h-[max(4px,_var(--ui-space))] [margin-block:auto] rounded-(--ui-radius-full);
+  }
+  :where([data-part='slider-track'])::before {
+    @apply content-[''] [inset-inline:0] bg-(color:--ui-input);
+  }
+  :where([data-part='slider-range']) {
+    @apply [inset-inline:var(--ui-slider-lo)_calc(100%_-_var(--ui-slider-hi))] bg-(color:--ui-accent);
+  }
+  :where([data-part='slider-thumb']) {
+    @apply absolute [inset-block:0] [inset-inline:calc(var(--ui-slider-thumb)_/_-2)] w-[calc(100%_+_var(--ui-slider-thumb))] h-full m-0 appearance-none bg-transparent cursor-pointer;
+  }
+  :where([data-part='slider-thumb']):focus-visible {
+    @apply outline-none;
+  }
+  :where([data-part='slider-thumb'])::-webkit-slider-thumb {
+    @apply appearance-none w-(--ui-slider-thumb) h-(--ui-slider-thumb) border-2 border-solid border-(color:--ui-accent) rounded-(--ui-radius-full) bg-(color:--ui-bg) [pointer-events:auto];
+  }
+  :where([data-part='slider-thumb'])::-moz-range-thumb {
+    @apply box-border w-(--ui-slider-thumb) h-(--ui-slider-thumb) border-2 border-solid border-(color:--ui-accent) rounded-(--ui-radius-full) bg-(color:--ui-bg) [pointer-events:auto];
+  }
+  :where([data-part='slider-thumb']):focus-visible::-webkit-slider-thumb {
+    @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset);
+  }
+  :where([data-part='slider-thumb']):focus-visible::-moz-range-thumb {
+    @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset);
+  }
+  :where([data-part='slider-root'][data-range]) :where([data-part='slider-thumb']) {
+    @apply [pointer-events:none];
+  }
+  :where([data-part='slider-marks']) {
+    @apply [grid-column:1_/_-1] relative h-[1lh] [margin-inline:calc(var(--ui-slider-thumb)_/_2)] text-(color:--ui-muted) text-(length:--ui-text-sm);
+  }
+  :where([data-part='slider-mark']) {
+    @apply absolute [inset-inline-start:var(--ui-slider-mark)] flex justify-center w-0 whitespace-nowrap;
+  }
+  :where([data-part='slider-mark'][data-active]) {
+    @apply text-(color:--ui-fg);
+  }
+  :where([data-part='slider-root'][data-disabled]) {
+    @apply opacity-50;
+  }
+  :where([data-part='slider-root'][data-disabled]) :where([data-part='slider-thumb']) {
+    @apply cursor-not-allowed;
+  }
+  /* Forced colours drop fills: a border draws the rail, and the fill is the system's highlight. */
+  @media (forced-colors: active) {
+    :where([data-part='slider-track'])::before {
+      @apply border border-solid border-[CanvasText];
+    }
+    :where([data-part='slider-range']) {
+      @apply [forced-color-adjust:none] [background:Highlight];
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) * {
+      @apply transition-none!;
+    }
+  }
+}

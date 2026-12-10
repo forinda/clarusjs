@@ -1,0 +1,46 @@
+@import uiAccordion from './accordion.tscl'
+@import uiAccordionRoot from '@clarusjs/ui-primitives/accordion.tscl'
+{{-- Wrapped in ui-primitives' accordion: ↑ ↓ Home End move between the headers (the disabled one skipped). Each
+     header's chevron fills the icon slot. --}}
+
+<div class="demo example">
+  <uiAccordionRoot>
+    <uiAccordion group="plans">
+      @slot('trigger') {
+        Can I change plans later?
+      }
+      @slot('icon') {
+        <icon name="lucide:chevron-down" />
+      }
+      Yes, from Settings, at any time.
+    </uiAccordion>
+    <uiAccordion group="plans" disabled>
+      @slot('trigger') {
+        Team billing (coming soon)
+      }
+      @slot('icon') {
+        <icon name="lucide:chevron-down" />
+      }
+      Not yet.
+    </uiAccordion>
+    <uiAccordion group="plans">
+      @slot('trigger') {
+        Is there a free trial?
+      }
+      @slot('icon') {
+        <icon name="lucide:chevron-down" />
+      }
+      Fourteen days, no card needed.
+    </uiAccordion>
+  </uiAccordionRoot>
+</div>
+
+<style scoped>
+  :scope {
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

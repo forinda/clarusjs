@@ -94,3 +94,42 @@ for (const [name, route, label] of [['combobox', '/components/combobox', 'Fruit'
     expect(on.inner, 'everything inside in HighlightText').toBe(true)
     expect(off.bg, 'the others: no Highlight').not.toBe(on.highlight)
   })
+
+// The states main added since: a listbox's highlighted option, a segmented control's pressed item and the calendar's
+// picked day are a Highlight fill too (the state set on one item, cleared on the next).
+for (const [name, route, sel, attr, on, off] of [
+  ['listbox option', '/components/listbox', ".demo [data-part='listbox'] [data-part='option']", 'data-highlighted', '', null],
+  ['segmented control item', '/components/toggle', ".demo [data-variant='segmented'] [data-part='toggle-item']", 'aria-pressed', 'true', 'false'],
+  ['calendar day', '/components/calendar', ".demo [data-part='calendar-day']:not([aria-disabled='true'])", 'aria-pressed', 'true', 'false'],
+] as const)
+  test(`forced colours: a ${name} in its selected state is a Highlight fill, the others are not`, async ({ page }) => {
+    await page.goto(route)
+    const items = page.locator(sel)
+    await items.nth(1).waitFor()
+    await items.first().evaluate((_, [sel, attr, on, off]) => {
+      const [a, b] = document.querySelectorAll(sel!)
+      a!.setAttribute(attr!, on!)
+      if (off === null) b!.removeAttribute(attr!); else b!.setAttribute(attr!, off!)
+    }, [sel, attr, on, off] as const)
+    const a = await items.nth(0).evaluate(look), b = await items.nth(1).evaluate(look)
+    expect(a.bg, 'selected: Highlight').toBe(a.highlight)
+    expect(a.adjust, 'no backplate behind the text').toBe('none')
+    expect(a.inner, 'everything inside in HighlightText').toBe(true)
+    expect(b.bg, 'the others: no Highlight').not.toBe(a.highlight)
+  })
+
+test('forced colours: the calendar\'s days between a range\'s ends have a Highlight border', async ({ page }) => {
+  await page.goto('/components/calendar')
+  const day = page.locator(".demo [data-part='calendar-day']").nth(10)
+  await day.waitFor()
+  await day.evaluate((el) => el.setAttribute('data-between', 'true'))
+  const [width, color, highlight] = await day.evaluate((el) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = 'Highlight'
+    const h = getComputedStyle(probe).color
+    probe.remove()
+    return [parseFloat(getComputedStyle(el).borderTopWidth), getComputedStyle(el).borderTopColor, h]
+  })
+  expect(width).toBeGreaterThan(0)
+  expect(color).toBe(highlight)
+})

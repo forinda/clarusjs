@@ -40,7 +40,7 @@ Copy it into `src/components/ui/` as `context-menu.css`. It's the same as `@clar
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `context-menu`, and the menu rules it shares: `menu`, `menu-list`, `menu-item`.
+- **Selectors:** `data-part` names `context-menu`, and the menu rules it shares: `menu`, `menu-list`, `menu-item`, `menu-checkbox-item`, `menu-radio-group`, `menu-radio-item`, `menu-item-indicator` (a check or a dot while checked, unless the `indicator` slot has an icon), `menu-shortcut`, `menu-group`, `menu-label`, `menu-separator`, `menu-sub`, `menu-sub-trigger` and `menu-sub-icon` (› unless the `chevron` slot has one); state attributes `aria-checked` and `data-state` (`checked`, `unchecked`) on checkbox and radio items, `data-state` (`open`, `closed`) on a submenu trigger, `aria-disabled` on an item.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

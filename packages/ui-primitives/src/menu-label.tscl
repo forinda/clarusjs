@@ -1,0 +1,2 @@
+{{-- Menu label (#1241): a heading among a menu's items, not an item (arrows and typeahead pass it by). --}}
+<div data-part="menu-label"><slot /></div>

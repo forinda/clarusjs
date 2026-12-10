@@ -27,6 +27,14 @@ Icons alone, each named with `aria-label`: several on (Text style) or one (Align
 
 <<< ../../registry/toggle-icons-demo.tscl
 
+### Segmented control
+
+`data-variant="segmented"` on a single-choice group: the items sit in one track and the chosen one is raised on it, for a few views or modes (Day, Week, Month).
+
+<toggleSegmentedDemo />
+
+<<< ../../registry/toggle-segmented-demo.tscl
+
 ### Sizes
 
 `data-size` around them, as for every control.
@@ -54,7 +62,7 @@ Copy it into `src/components/ui/` as `toggle.css`. It's the same as `@clarusjs/u
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `toggle`, `toggle-item`, `toggle-group`.
+- **Selectors:** `data-part` names `toggle`, `toggle-item`, `toggle-group`; `data-variant="segmented"` on the group makes it a segmented control.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

@@ -1,0 +1,37 @@
+{{--
+  Menu radio item (#1241): one choice in a menu-radio-group (role="menuitemradio", aria-checked). The indicator slot
+  is its mark (empty, ui.css draws a dot while checked); the icon slot goes before its text. data-state is checked or
+  unchecked; closeOnSelect closes the menu when it's chosen.
+--}}
+@context menuRadio: { value: string }
+<script lang="ts">
+  const props = defProps<{
+    /** The group's value when it's checked. */
+    value: string
+    /** Can't be chosen. */
+    disabled?: boolean
+    /** Closes the menu when chosen. */
+    closeOnSelect?: boolean
+    /** A key that does the same, shown at its end. */
+    shortcut?: string
+  }>(() => ({ disabled: false, closeOnSelect: false, shortcut: '' }))
+</script>
+
+<button
+  type="button"
+  role="menuitemradio"
+  tabindex="-1"
+  [aria-checked]="String(menuRadio.value === props.value)"
+  [data-state]="menuRadio.value === props.value ? 'checked' : 'unchecked'"
+  [data-value]="props.value"
+  [aria-disabled]="props.disabled ? 'true' : false"
+  [data-close-on-select]="props.closeOnSelect ? '' : false"
+  data-part="menu-radio-item"
+>
+  <span data-part="menu-item-indicator" aria-hidden="true"><slot name="indicator" /></span>
+  <slot name="icon" />
+  <slot />
+  @if (props.shortcut) {
+    <kbd data-part="menu-shortcut">{{ props.shortcut }}</kbd>
+  }
+</button>

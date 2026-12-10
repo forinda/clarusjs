@@ -59,6 +59,17 @@
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):focus-visible {
     @apply relative z-[1];
   }
+  /* Segmented control: a group with data-variant="segmented" sits in one muted track; its items lose their own
+       borders and the pressed one is raised on it. */
+  :where([data-part='toggle-group'][data-variant='segmented']) {
+    @apply gap-[calc(var(--ui-space)_*_0.5)] p-[calc(var(--ui-space)_*_0.5)] rounded-(--ui-radius) bg-(color:--ui-muted-bg);
+  }
+  :where([data-part='toggle-group'][data-variant='segmented']) > :where([data-part='toggle-item']) {
+    @apply m-0 border-transparent rounded-(--ui-radius-sm) bg-transparent text-(color:--ui-muted);
+  }
+  :where([data-part='toggle-group'][data-variant='segmented']) > :where([data-part='toggle-item'][aria-pressed='true']) {
+    @apply border-(color:--ui-border) bg-(color:--ui-bg) text-(color:--ui-fg) shadow-[0_1px_2px_color-mix(in_oklab,var(--ui-fg)_8%,transparent)];
+  }
 
   /* Toolbar: its controls in a row (a column when vertical), separators between groups; its own buttons and links are
      quiet until hovered. */
