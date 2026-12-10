@@ -41,3 +41,13 @@ test('no warning for new values, copies, locals, shadowing names, or non-mutatin
     '  function g() { const local = { a: 1 }; local.a = 2 }',
   ].join('\n'))).toEqual([])
 })
+
+test('#839 P1: an indexed write suggests a copy of the array, not an object spread', () => {
+  expect(warnings('  function f(i) { items[i].done = true }')[0]).toContain('(items = items.with(i, { ...items[i], done: … }), or items.map(…))')
+  expect(warnings('  function f() { items[0] = 2 }')[0]).toContain('(items = items.with(0, …), or items.map(…))')
+  expect(warnings('  function f(i) { items[i].tags.push(1) }')[0]).toContain("items[…].tags.push() changes items in place, so the page won't update: assign a new value instead (items = items.with(i, { ...items[i], tags: … }), or items.map(…))")
+  // An object's own property, named in brackets or nested: still an object spread.
+  expect(warnings("  function f() { form['a'] = 1 }")[0]).toContain('(form = { ...form, … })')
+  expect(warnings('  function f() { form.b.c = 1 }')[0]).toContain('(form = { ...form, b: … })')
+  expect(warnings('  function f() { form.b.push(1) }')[0]).toContain('(form = { ...form, b: … })')
+})

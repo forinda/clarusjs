@@ -1,0 +1,9 @@
+<script lang="ts">
+  let todos = state([{ id: 1, done: false, tags: [] as string[] }])
+  function finish(i: number) {
+    todos[i].done = true
+    todos[i].tags.push('done')
+  }
+</script>
+
+<button type="button" (click)="finish(0)">{{ todos.filter((t) => t.done).length }}</button>

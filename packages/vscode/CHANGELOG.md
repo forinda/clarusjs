@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The warning for an array element changed in place (`todos[i].done = true`, `todos[i].tags.push(x)`) suggests a copy of the array, `todos = todos.with(i, { ...todos[i], done: … })` or `todos.map(…)`, no longer `todos = { ...todos, … }`, which turned the list into an object. A property changed deeper in an object names the part to copy (`form = { ...form, b: … }`).
 - `attribute-name` no longer flags `[indeterminate]` on an `<input>` or `[srcObject]` on `<audio>`/`<video>`: they bind DOM properties with no attribute, which the browser sets. Written as plain attributes (`indeterminate`), they are still flagged.
 - New errors in an island's script: a destructured `state()`, `derived()` or `shared()` (`let { a, b } = state({…})`), and `count.set(…)` or `count.get()` on a state's name, each saying what to write instead (one state per name; `count = …`, `count`). In an event handler `count.set(…)` is a warning saying to assign, no longer advice to copy a Map.
 - The errors for a reactive `<title>` and for JSON-LD in an island point to a component with neither a `<script>` nor an `@model` (an `@model` makes a component an island too).

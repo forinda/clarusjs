@@ -917,6 +917,31 @@ function chain(node: N): string {
   return node.computed ? `${chain(node.object)}[…]` : `${chain(node.object)}.${node.property.name}`
 }
 
+/** The member right off a chain's root: `items[i]` in `items[i].tags.x`. */
+function firstMember(node: N): N {
+  let n = node
+  while (n.object.type === 'MemberExpression') n = n.object
+  return n
+}
+/** A part's key as written, for a hint: short source, else `i`. */
+const keyText = (node: N, code: string) => { const t = code.slice(node.start, node.end); return t.length <= 16 ? t : 'i' }
+
+/**
+ * The copy to assign when `target` (a member chain from `root`) changes in place (#839 P1): an array element replaced
+ * with `with()` (`items = items.with(i, { ...items[i], done: … })`), an object's property with a spread
+ * (`form = { ...form, a: … }`). One level past the root is spelt out, deeper is `…`.
+ */
+function copyOf(root: string, target: N, code: string): string {
+  const first = firstMember(target)
+  const next = first === target ? undefined : (() => { let n = target; while (n.object !== first) n = n.object; return n })()
+  const field = next && !next.computed ? `{ ...${root}[${keyText(first.property, code)}], ${next.property.name}: … }` : next ? `{ ...${root}[${keyText(first.property, code)}], … }` : '…'
+  // A bracket with anything but a string names an element: an array's, most likely.
+  if (first.computed && !(first.property.type === 'Literal' && typeof first.property.value === 'string')) {
+    return `${root} = ${root}.with(${keyText(first.property, code)}, ${field}), or ${root}.map(…)`
+  }
+  return first.computed ? `${root} = { ...${root}, … }` : `${root} = { ...${root}, ${first.property.name}: … }`
+}
+
 /**
  * State changed in place (#350): a mutating method called on one of `names` (`items.push(x)`), or one of its properties
  * written, incremented or deleted (`form.a = 1`). Nothing notifies, so the page doesn't update. Skips places where a
@@ -931,9 +956,11 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
     if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
-      const root = rootOf(node.callee.object)
+      const on = node.callee.object as N
+      const root = rootOf(on)
       if (root && active.has(root.name) && Object.hasOwn(MUTATORS, method)) {
-        say(root.name, node.start, `${chain(node.callee.object)}.${method}()`, MUTATORS[method]!(root.name))
+        // items.push(x) copies items; form.tags.push(x) or items[i].tags.push(x) copies the part holding tags.
+        say(root.name, node.start, `${chain(on)}.${method}()`, on.type === 'Identifier' ? MUTATORS[method]!(root.name) : copyOf(root.name, on, code))
       }
     }
     const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null
@@ -941,9 +968,7 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
       const root = rootOf(target)
       if (root && active.has(root.name)) {
         const what = node.type === 'AssignmentExpression' ? `${chain(target)} ${node.operator} …` : node.type === 'UpdateExpression' ? `${chain(target)}${node.operator}` : `delete ${chain(target)}`
-        // One level deep with a plain name: the exact spread; deeper or computed: the shape of it.
-        const direct = target.object.type === 'Identifier' && !target.computed
-        say(root.name, node.start, what, direct ? `${root.name} = { ...${root.name}, ${target.property.name}: … }` : `${root.name} = { ...${root.name}, … }`)
+        say(root.name, node.start, what, copyOf(root.name, target, code))
       }
     }
     return undefined
