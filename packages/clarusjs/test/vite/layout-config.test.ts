@@ -39,6 +39,8 @@ async function dev(root: string, layouts: Layouts) {
   return { s, warnings, url: `http://localhost:${typeof address === 'object' && address ? address.port : 0}` }
 }
 
+const SHELL = '<!doctype html>\n<html><head><title>T</title></head><body><slot /></body></html>\n'
+
 test('#847: a layout pattern that matches no page is said, once each', async () => {
   const root = app({ 'src/layouts/site.tscl': '<div class="site"><slot /></div>\n', 'src/pages/index.tscl': '<h1>Home</h1>\n', 'src/pages/docs/intro.tscl': '<h1>Intro</h1>\n' })
   const { s, warnings } = await dev(root, [{ layout: '/src/layouts/site.tscl', include: ['/docs/*', '/blog/*'], exclude: ['/docs/old', '/docs/intro'] }])
@@ -52,10 +54,52 @@ test('#847: a layout pattern that matches no page is said, once each', async () 
   }
 }, 30_000)
 
+test('#847: a layout twice in a page\'s chain wraps it once, and is said', async () => {
+  const root = app({
+    'src/layouts/site.tscl': '<div class="site"><slot /></div>\n',
+    'src/pages/+layout.tscl': '<div class="folder"><slot /></div>\n',
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+  })
+  const { s, warnings, url } = await dev(root, [
+    { layout: '/src/layouts/site.tscl' },
+    { layout: './src/layouts/site.tscl' },
+    { layout: '/src/pages/+layout.tscl' },
+  ])
+  try {
+    const html = await (await fetch(`${url}/`)).text()
+    expect(html.match(/class="[^"]*\bsite\b/g)).toHaveLength(1)
+    expect(html.match(/class="[^"]*\bfolder\b/g)).toHaveLength(1)
+    expect(warnings.filter((w) => w.includes('twice'))).toEqual([
+      "clarusjs: /src/layouts/site.tscl is in the layouts of / twice (in the plugin's layouts twice, or there and as a folder layout): it wraps the page once",
+      "clarusjs: /src/pages/+layout.tscl is in the layouts of / twice (in the plugin's layouts twice, or there and as a folder layout): it wraps the page once",
+    ])
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('#847: two layouts of a page that both render <html> are said, naming both', async () => {
+  const root = app({
+    'src/layouts/shell.tscl': SHELL,
+    'src/pages/+layout.tscl': '<html><body><slot /></body></html>\n',
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+    'src/pages/about.tscl': '<h1>About</h1>\n',
+  })
+  const { s, warnings } = await dev(root, [{ layout: '/src/layouts/shell.tscl' }])
+  try {
+    expect(warnings.filter((w) => w.includes('<html>'))).toEqual([
+      'clarusjs: /src/layouts/shell.tscl and /src/pages/+layout.tscl both render <html>, so / (and 1 more page) nests one document in another: keep <html> in the outermost layout only',
+    ])
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
 test('#847: a build says each layout warning once', async () => {
   const root = app({ 'src/layouts/site.tscl': '<div class="site"><slot /></div>\n', 'src/pages/index.tscl': '<h1>Home</h1>\n' })
   const warnings: string[] = []
   const logger = { info() {}, warn: (m: string) => { warnings.push(m) }, warnOnce: (m: string) => { warnings.push(m) }, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
   await (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [clarusjs({ layouts: [{ layout: '/src/layouts/site.tscl', include: ['/blog/*', '/'] }, { layout: '/src/layouts/site.tscl' }] })] })).buildApp()
   expect(warnings.filter((w) => w.includes('matches no page'))).toHaveLength(1)
+  expect(warnings.filter((w) => w.includes('twice'))).toHaveLength(1)
 }, 60_000)

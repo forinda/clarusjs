@@ -141,13 +141,20 @@ export function routeParts(root: string, files: Files): RouteParts[] {
   })
 }
 
-type LayoutConfig = { layout: string; include?: string[]; exclude?: string[] }
-
 /**
  * A page's layouts (#456), outermost first, as root paths: the config layouts whose patterns take its route, then each
  * +layout.tscl from src/pages down to its folder. None for a file that isn't a page.
  */
 export function layoutsFor(root: string, file: string, config: LayoutConfig[]): string[] | undefined {
+  // Each once (#847): one listed twice, or both in the config and a folder layout, would wrap the page twice.
+  const chain = layoutChain(root, file, config)
+  return chain && [...new Set(chain)]
+}
+
+type LayoutConfig = { layout: string; include?: string[]; exclude?: string[] }
+
+/** layoutsFor's chain as configured, duplicates and all. */
+function layoutChain(root: string, file: string, config: LayoutConfig[]): string[] | undefined {
   const pages = resolve(root, 'src/pages')
   const rel = relative(pages, file)
   if (rel.startsWith('..') || isAbsolute(rel) || !isPageFile(file.split(sep).join('/'))) return undefined
@@ -165,7 +172,8 @@ export function layoutsFor(root: string, file: string, config: LayoutConfig[]): 
 }
 
 /**
- * What's likely wrong with the `layouts` option (#847), each said once: a pattern that matches no page.
+ * What's likely wrong with the `layouts` option (#847), each said once: a pattern that matches no page, a layout twice
+ * in a page's chain (layoutsFor keeps one), and two layouts of a page that both render <html> (nested documents).
  */
 export function layoutWarnings(root: string, files: Files, config: LayoutConfig[]): string[] {
   const out: string[] = []
@@ -176,6 +184,34 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
       if (!pages.some(({ route }) => routeMatches(route, p))) out.push(`clarusjs: layouts[${i}].${key} pattern "${p}" matches no page`)
     }
   })
+  // Said once per layout (or pair), naming the first page and how many more.
+  const twice = new Map<string, string[]>()
+  const nested = new Map<string, string[]>()
+  const html = new Map<string, boolean>()
+  const rendersHtml = (layout: string) => {
+    if (!html.has(layout)) {
+      const file = resolve(root, `.${layout}`)
+      let found = false
+      try {
+        const walk = (x: unknown): boolean => Array.isArray(x) ? x.some(walk) : !!x && typeof x === 'object' &&
+          (((x as { type?: string; tag?: string }).type === 'element' && (x as { tag?: string }).tag === 'html') || Object.values(x).some(walk))
+        found = walk(parseFile(file, files.read(file, root), undefined).nodes)
+      } catch {} // a missing or broken layout is reported when it compiles
+      html.set(layout, found)
+    }
+    return html.get(layout)!
+  }
+  const add = (map: Map<string, string[]>, key: string, route: string) => { if (!map.has(key)) map.set(key, []); map.get(key)!.push(route) }
+  for (const { file, route } of pages) {
+    if (!pageLayouts(root, file, files).length) continue // none, or @layout none
+    const chain = layoutChain(root, file, config) ?? []
+    for (const layout of new Set(chain.filter((l, i) => chain.indexOf(l) !== i))) add(twice, layout, route)
+    const documents = [...new Set(chain)].filter(rendersHtml)
+    if (documents.length > 1) add(nested, documents.join(' and '), route)
+  }
+  const which = (routes: string[]) => routes.sort()[0] + (routes.length > 1 ? ` (and ${routes.length - 1} more page${routes.length > 2 ? 's' : ''})` : '')
+  for (const [layout, routes] of twice) out.push(`clarusjs: ${layout} is in the layouts of ${which(routes)} twice (in the plugin's layouts twice, or there and as a folder layout): it wraps the page once`)
+  for (const [both, routes] of nested) out.push(`clarusjs: ${both} ${both.split(' and ').length > 2 ? 'all' : 'both'} render <html>, so ${which(routes)} nests one document in another: keep <html> in the outermost layout only`)
   return out
 }
 
