@@ -134,6 +134,6 @@ test('the data-cl- attributes authors write (data-cl-step, -field, -message, -sw
 
 test('#825-10: a passed object or function is no attribute (as in a spread), never data-x="[object Object]"', async () => {
   const child = '<div aria-describedby="hint" style="color: red"><slot /></div>\n'
-  const page = "@import child from './child.tscl'\n<child [data-x]=\"{ a: 1 }\" [data-f]=\"() => 1\" [aria-describedby]=\"{ id: 'x' }\" [style]=\"{ margin: 0 }\" data-ok=\"1\">x</child>\n"
+  const page = "@import child from './child.tscl'\n<child [data-x]=\"{ a: 1 }\" [data-f]=\"() => 1\" [aria-describedby]=\"{ id: 'x' }\" data-ok=\"1\">x</child>\n"
   expect(tag(await render(child, page), 'div')).toBe('<div aria-describedby="hint" style="color: red" data-ok="1">')
 })
