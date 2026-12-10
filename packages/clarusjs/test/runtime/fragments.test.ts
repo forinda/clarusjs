@@ -63,6 +63,41 @@ test('#40: stylesheets the new page needs are added once to <head> before the sw
   expect(document.querySelector('main link')).toBeNull()
 })
 
+const hrefs = () => [...document.head.querySelectorAll('link')].map((l) => l.getAttribute('href'))
+const loadAdded = async (swapping: Promise<void>) => {
+  await new Promise((r) => setTimeout(r, 0))
+  for (const l of document.head.querySelectorAll('link')) l.dispatchEvent(new Event('load'))
+  await swapping
+}
+
+test('#824-P3: a new stylesheet goes in the cascade where the new page lists it, before the next sheet it lists, not last', async () => {
+  document.head.innerHTML = '<link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/comp.css">'
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  await loadAdded(swap(new URL('http://x/n'), async () => new Response('<title>N</title><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/b.css" media="print"><link rel="stylesheet" href="/comp.css"><main data-cl-swap>new</main>')))
+  expect(hrefs()).toEqual(['/base.css', '/a.css', '/b.css', '/comp.css'])
+  expect(document.head.querySelector('link[href="/b.css"]')!.getAttribute('media')).toBe('print') // the page's own link, as written
+})
+
+// Skipped: turning sheets off takes the navigator from 1,458 B to 1,510 B gzip, over its 1,464 B budget
+// (test/modes-build.test.ts). Unskip with the code (the version measured is in #824's notes) if the budget is raised.
+test.skip('#824-P3: page sheets the new page doesn\'t list are disabled as it swaps in (not removed), and enabled again, with no new link, coming back; the layout\'s own never', async () => {
+  // /site.css: the layout's own <head> link, which no fragment lists (it is outside the region): never disabled.
+  document.head.innerHTML = '<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/old.css">'
+  // happy-dom loads no stylesheets: give the links their sheets.
+  const [site, base, old] = [...document.head.querySelectorAll('link')].map((l) => Object.defineProperty(l, 'sheet', { value: { disabled: false } }).sheet as { disabled: boolean })
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  const page = (title: string, ...css: string[]) => async () => new Response(`<title>${title}</title>${css.map((c) => `<link rel="stylesheet" href="${c}">`).join('')}<main data-cl-swap>${title}</main>`)
+  await swap(new URL('http://x/o'), page('O', '/base.css', '/old.css'))
+  let before: boolean | undefined
+  await swap(new URL('http://x/n'), page('N', '/base.css'), () => { before = old!.disabled; return true })
+  expect(before).toBe(false) // the old page keeps its styles until it leaves
+  expect([site!.disabled, base!.disabled, old!.disabled]).toEqual([false, false, true])
+  expect(hrefs()).toEqual(['/site.css', '/base.css', '/old.css'])
+  await swap(new URL('http://x/o'), page('O', '/base.css', '/old.css'))
+  expect([site!.disabled, base!.disabled, old!.disabled]).toEqual([false, false, false])
+  expect(hrefs()).toEqual(['/site.css', '/base.css', '/old.css'])
+})
+
 test('#1017 review: a stylesheet linked only inside the outgoing region is added to <head>: it leaves with the region', async () => {
   document.body.innerHTML = '<main data-cl-swap><link rel="stylesheet" href="/page.css">old</main>'
   const swapping = swap(new URL('http://x/n'), async () => new Response('<title>N</title><link rel="stylesheet" href="/page.css"><main data-cl-swap>new</main>'))

@@ -21,6 +21,7 @@ const parts: Record<string, string> = {
   protoShell: "@context __proto__: { v: string }\n@input n: number = 0\n<p class=\"shell\">{{ __proto__.v }}:{{ n }}</p>\n",
   cnt: "<script>\n  let c = state(0)\n</script>\n<button class=\"cnt\" (click)=\"c++\">{{ c }}</button>\n",
   clickable: "<button class=\"clk\" type=\"button\"><slot /></button>\n",
+  field: "<label class=\"fld\">name <input class=\"in\"></label>\n",
   wrapper: "<div class=\"wrap\"><slot /></div>\n",
   onlyEmitter: "@import emitter from './emitter.tscl'\n<emitter />\n",
   xbtn: "@extends button\n<script>\n  let c = state(0)\n</script>\n<button class=\"xb\" type=\"button\" [data-c]=\"c\" (click)=\"c++\">{{ c }}</button>\n",
@@ -182,6 +183,33 @@ test('#fallthrough: (click) on a component without @event click listens on what 
   await mount("<script>\n  let got = state('')\n</script>\n<clickable (click)=\"got = $event.type\"><b>x</b></clickable><p class=\"got\">{{ got }}</p>\n")
   click('.clk')
   expect($('.got').textContent).toBe('click')
+})
+
+// As a browser sends them: focus and blur don't bubble, focusin and focusout do; mouseenter goes to each element entered.
+const focus = (el: Element, on: boolean) => {
+  el.dispatchEvent(new FocusEvent(on ? 'focus' : 'blur'))
+  el.dispatchEvent(new FocusEvent(on ? 'focusin' : 'focusout', { bubbles: true }))
+}
+const enter = (...els: Element[]) => { for (const el of els) el.dispatchEvent(new MouseEvent('mouseenter')) }
+
+test('#825-5: (focus) and (blur) on a component fire when what it renders gains or loses focus (they never bubble)', async () => {
+  await mount("<script>\n  let log = state([])\n</script>\n<field (focus)=\"log = [...log, 'f']\" (blur)=\"log = [...log, 'b']\" /><p class=\"log\">{{ log.join(',') }}</p>\n")
+  focus($('.in'), true)
+  expect($('.log').textContent).toBe('f')
+  focus($('.in'), false)
+  expect($('.log').textContent).toBe('f,b')
+})
+
+test('#825-5: (mouseenter) and (mouseleave) on a component fire once for its root, not for what is inside it', async () => {
+  await mount("<script>\n  let log = state([])\n</script>\n<field (mouseenter)=\"log = [...log, 'in']\" (mouseleave)=\"log = [...log, 'out']\" /><cnt (mouseenter)=\"log = [...log, 'cnt']\" /><p class=\"log\">{{ log.join(',') }}</p>\n")
+  enter($('.fld'), $('.in'))
+  expect($('.log').textContent).toBe('in')
+  $('.in').dispatchEvent(new MouseEvent('mouseleave'))
+  $('.fld').dispatchEvent(new MouseEvent('mouseleave'))
+  expect($('.log').textContent).toBe('in,out')
+  // A child island: the browser enters its <cl-island> (display: contents) and its root.
+  enter($('cl-island[c="cnt"]'), $('.cnt'))
+  expect($('.log').textContent).toBe('in,out,cnt')
 })
 
 test('#fallthrough: a child island that declares @event click: the handler gets the emitted value, once', async () => {
