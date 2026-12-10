@@ -230,11 +230,11 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       } catch {}
     }
     // A compile error where its author wrote it: a page source's is placed in the source file when its text is found.
-    const located = (err: ClarusError): void => {
+    const located = (err: ClarusError, severity: Diagnostic['severity'] = 'error'): void => {
       const message = err.message.slice(`${err.file}:${err.line}:${err.column} `.length)
       const lines = source.split('\n')
       const at = src ? inSource(original, source, lines.slice(0, err.line - 1).reduce((n, l) => n + l.length + 1, 0) + err.column - 1) : null
-      diagnostics.push({ file, ...(src ? (at === null ? { line: 1, column: 1 } : position(original, at)) : { line: err.line, column: err.column }), severity: 'error', code: 'clarus', message })
+      diagnostics.push({ file, ...(src ? (at === null ? { line: 1, column: 1 } : position(original, at)) : { line: err.line, column: err.column }), severity, code: 'clarus', message })
     }
     let generatedOk = true
     try {
@@ -250,8 +250,13 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     }
     // The compiler's own rules too (what an island may hold, and the like), so check fails where the build would.
     // Kept below only where nothing else is reported on that line (TypeScript often says the same thing first).
+    // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
+    // reports at the same place (one-root) is lint's, as in the editor.
     if (generatedOk) try {
-      compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)) })
+      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)) })
+      const before = diagnostics.length
+      for (const w of warnings) located(w, 'warning')
+      compilerOnly.push(...diagnostics.splice(before).filter((w) => !diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)))
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
       const before = diagnostics.length
