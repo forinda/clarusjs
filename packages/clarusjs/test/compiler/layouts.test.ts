@@ -57,3 +57,17 @@ test('an island page is wrapped in its layouts, outside the island; its props re
   expect(client).not.toContain('admin')
   expect(client).toContain('export function attach')
 })
+
+test('#847: a folder layout without the slot a page fills is named by its file, not <+layout>', async () => {
+  const layout = '<main><slot /></main>\n'
+  const render = async (file: string) => (await importCode(compile(layout, { file, target: 'server' }).code, 'layout-slot')).render
+  for (const file of ['/home/me/site/src/pages/admin/+layout.tscl', 'src/pages/admin/+layout.tscl', 'C:\\site\\src\\pages\\admin\\+layout.tscl']) {
+    const r = await render(file)
+    expect(() => r({}, { top: () => 'x' })).toThrow('[clarusjs] src/pages/admin/+layout.tscl has no slot "top"')
+  }
+  const root = await render('/home/me/site/src/pages/+layout.tscl')
+  expect(() => root({}, { top: () => 'x' })).toThrow('[clarusjs] src/pages/+layout.tscl has no slot "top"')
+  // a component keeps its tag's name
+  const card = await render('src/components/card.tscl')
+  expect(() => card({}, { top: () => 'x' })).toThrow('[clarusjs] <card> has no slot "top"')
+})

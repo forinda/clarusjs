@@ -77,9 +77,20 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
 /** Content for a slot this component doesn't have is an error (at render, so a build fails naming it). */
 function unknownSlotCheck(ir: ComponentIR): string {
   const known = [...new Set(walk(ir.nodes).flatMap((n) => (n.kind === 'slot' ? [n.name] : [])))]
-  const noDefault = JSON.stringify(`[clarusjs] <${ir.name}> has no <slot /> for the content passed to it`)
-  const noNamed = JSON.stringify(`[clarusjs] <${ir.name}> has no slot "`)
+  const who = shownName(ir)
+  const noDefault = JSON.stringify(`[clarusjs] ${who} has no <slot /> for the content passed to it`)
+  const noNamed = JSON.stringify(`[clarusjs] ${who} has no slot "`)
   return `  for (const __cl_k in __cl_slots) if (!${JSON.stringify(known)}.includes(__cl_k)) throw new Error(__cl_k === "default" ? ${noDefault} : ${noNamed} + __cl_k + '"');\n`
+}
+
+/**
+ * A component by its tag (<card>); a folder layout (+layout, #847) by its file from src/pages, since every folder's
+ * is named +layout. Never the whole path: the message is in the server module.
+ */
+function shownName(ir: ComponentIR): string {
+  const file = ir.file.replace(/\\/g, '/')
+  if (!ir.name.startsWith('+') && !file.split('/').pop()!.startsWith('+')) return `<${ir.name}>`
+  return /(?:^|\/)(src\/pages\/.*)$/.exec(file)?.[1] ?? file.split('/').slice(-2).join('/')
 }
 
 /** The component's state() values after its script ran: the island's starting point in the browser. */
