@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { createBuilder, createServer, normalizePath, type HotPayload, type Plugin, type ViteDevServer } from 'vite'
+import { createBuilder, createServer, normalizePath, preview as vitePreview, type HotPayload, type Plugin, type ViteDevServer } from 'vite'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
@@ -80,6 +80,35 @@ test('vite build: no hot code in the island chunks', async () => {
   expect(js).toContain('attach')
   expect(js).not.toContain('__cl_hot')
   expect(js).not.toContain('could not be swapped')
+}, 60_000)
+
+test('vite build: no dev reload code in the build (client assets, prerendered pages, the preview server), and the server never writes it', async () => {
+  const { root } = app()
+  const env = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production'
+  try {
+    await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ fragments: true })] })).buildApp()
+  } finally {
+    process.env.NODE_ENV = env
+  }
+  const dir = resolve(root, 'dist/client')
+  const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.(js|html)$/.test(f))
+  expect(files.some((f) => f.endsWith('.html'))).toBe(true)
+  for (const f of files) {
+    const text = readFileSync(resolve(dir, f), 'utf8')
+    for (const word of ['cl-dev', 'clarusjs:reload', 'clarusjs:soft', '__cl_hot']) expect(text, `${f}: ${word}`).not.toContain(word)
+  }
+  const preview = await vitePreview({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ fragments: true })], preview: { port: 0 } })
+  try {
+    expect(await (await fetch(preview.resolvedUrls!.local[0]!)).text()).not.toContain('cl-dev')
+  } finally {
+    await new Promise((r) => preview.httpServer.close(r))
+  }
+  // Only the dev server's middleware writes the script tag: not the request handler, not the build.
+  const src = resolve(import.meta.dirname, '../../src')
+  for (const f of [...(readdirSync(resolve(src, 'server'), { recursive: true }) as string[]).map((f) => `server/${f}`), 'vite/build-app.ts', 'vite/server-entry.ts', 'vite/preview.ts']) {
+    if (f.endsWith('.ts')) expect(readFileSync(resolve(src, f), 'utf8'), f).not.toContain('cl-dev')
+  }
 }, 60_000)
 
 test('a stateless component a stylesheet depends on (Tailwind scans it for classes) still reloads the browser', async () => {
@@ -207,10 +236,10 @@ test('#728 dev: a component stylesheet outside server.fs.allow is never served (
 }, 30_000)
 
 // Review on #726: edits the style-only path must not take
-async function devServer(setup: (w: ReturnType<typeof app>['w']) => void) {
+async function devServer(setup: (w: ReturnType<typeof app>['w']) => void, more: Plugin[] = [], base = '/') {
   const st = app()
   setup(st.w)
-  const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [clarusjs()], server: { port: 0 } })
+  const s = await createServer({ root: st.root, base, configFile: false, customLogger: quiet, plugins: [clarusjs(), ...more], server: { port: 0 } })
   await s.listen()
   const address = s.httpServer!.address()
   const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
@@ -288,6 +317,230 @@ test('#889: a style-only edit stays CSS-only when another plugin transforms .tsc
     expect(got.some((p) => p.type === 'full-reload')).toBe(false)
     expect(got.flatMap((p) => (p.type === 'update' ? p.updates : []))).toContainEqual(expect.objectContaining({ type: 'css-update' }))
   } finally {
+    await s.close()
+  }
+}, 30_000)
+
+// Dev soft reload: a tab whose dev script registered (clarusjs:soft) gets clarusjs:reload, and morphs the page in place;
+// any other tab (Vite's error page, a tab still loading) still gets a full reload.
+type Msg = { type: string; event?: string; data?: { t: number; islands: string[] }; updates?: { type: string; path: string; timestamp: number }[] }
+async function tab(s: ViteDevServer, url: string, register = true) {
+  const ws = new WebSocket(`${url.replace(/^http/, 'ws')}${s.config.base}?token=${s.config.webSocketToken}`, 'vite-hmr')
+  const got: Msg[] = []
+  ws.onmessage = (e) => { got.push(JSON.parse(String(e.data))) }
+  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail })
+  if (register) ws.send(JSON.stringify({ type: 'custom', event: 'clarusjs:soft' }))
+  await new Promise((r) => setTimeout(r, 100)) // the server has read it
+  const soft = () => got.filter((m) => m.type === 'custom' && m.event === 'clarusjs:reload')
+  const full = () => got.filter((m) => m.type === 'full-reload')
+  return { got, soft, full, close: () => ws.close() }
+}
+
+test('soft reload: the event never renders stale server code (a page or a component it uses, fetched the moment it arrives, 20 times)', async () => {
+  // A plugin after clarusjs whose hotUpdate takes a while (real work, I/O): the server's runner hears of the edit only
+  // after it, so the page fetched on clarusjs:reload would render the old code unless the hook invalidated it already.
+  const slow: Plugin = { name: 'slow', hotUpdate() { if (this.environment.name === 'ssr') return new Promise<void>((r) => setTimeout(r, 300)) } }
+  const { st, s, url } = await devServer(() => {}, [slow])
+  const t = await tab(s, url)
+  try {
+    expect(await (await fetch(`${url}/`)).text()).toContain('>Home</h1>')
+    for (let i = 1; i <= 20; i++) {
+      const before = t.soft().length
+      // Odd: the page itself; even: a stateless component it uses (cached in the server's runner).
+      if (i % 2) st.w('src/pages/index.tscl', `@import counter from '../components/counter.tscl'\n@import note from '../components/note.tscl'\n<h1>Home ${i}</h1>\n<note />\n<counter />\n`)
+      else st.w('src/components/note.tscl', `<p>note ${i}</p>\n`)
+      const html = await new Promise<string>((ok, fail) => {
+        const timer = setTimeout(() => fail(new Error(`no clarusjs:reload for edit ${i}`)), 10_000)
+        const poll = setInterval(() => {
+          if (t.soft().length <= before) return
+          clearInterval(poll)
+          clearTimeout(timer)
+          fetch(`${url}/`).then((r) => r.text()).then(ok, fail)
+        }, 1)
+      })
+      expect(html, `edit ${i}`).toContain(i % 2 ? `>Home ${i}</h1>` : `>note ${i}</p>`)
+      await new Promise((r) => setTimeout(r, 30))
+    }
+    expect(t.full()).toEqual([])
+  } finally {
+    t.close()
+    await s.close()
+  }
+}, 60_000)
+
+const waitFor = async (ok: () => boolean) => { for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)) }
+
+test('soft reload: a page edit sends registered tabs clarusjs:reload and the others a full reload', async () => {
+  const { st, s, url } = await devServer(() => {})
+  const reg = await tab(s, url)
+  const other = await tab(s, url, false)
+  try {
+    await fetch(`${url}/`)
+    st.w('src/pages/index.tscl', "@import note from '../components/note.tscl'\n<h1>Changed</h1>\n<note />\n")
+    await waitFor(() => reg.soft().length > 0 && other.full().length > 0)
+    expect(reg.soft()[0]!.data).toEqual({ t: expect.any(Number), islands: [] })
+    expect(reg.full()).toEqual([])
+    expect(other.soft()).toEqual([])
+    expect(other.full()).toHaveLength(1)
+  } finally {
+    reg.close()
+    other.close()
+    await s.close()
+  }
+}, 30_000)
+
+test("soft reload: an island edit lists the island (its swap replaces it) with the update's timestamp; no full reload", async () => {
+  const { st, s, url } = await devServer(() => {})
+  const reg = await tab(s, url)
+  try {
+    await fetch(`${url}/`)
+    await fetch(`${url}/src/components/counter.tscl?import`) // the browser loaded the island
+    st.w('src/components/counter.tscl', '<script>\n  let count = state(0)\n</script>\n<button (click)="count++">n = {{ count }}</button>\n')
+    await waitFor(() => reg.soft().length > 0 && reg.got.some((m) => m.type === 'update'))
+    const update = reg.got.find((m) => m.type === 'update')!.updates!
+    expect(update.map((u) => u.path)).toContain('/src/components/counter.tscl')
+    expect(reg.soft()[0]!.data).toEqual({ t: update[0]!.timestamp, islands: ['/src/components/counter.tscl'] })
+    expect(reg.full()).toEqual([])
+  } finally {
+    reg.close()
+    await s.close()
+  }
+}, 30_000)
+
+test('soft reload: an island gaining its first <style> is a soft reload (the head gets its link) and a swap, not a full reload', async () => {
+  const { st, s, url } = await devServer(() => {})
+  const reg = await tab(s, url)
+  try {
+    await fetch(`${url}/`)
+    await fetch(`${url}/src/components/counter.tscl?import`)
+    st.w('src/components/counter.tscl', '<script>\n  let count = state(0)\n</script>\n<button (click)="count++">{{ count }}</button>\n<style scoped>\n  button { color: rgb(5, 5, 5); }\n</style>\n')
+    await waitFor(() => reg.soft().length > 0 && reg.got.some((m) => m.type === 'update'))
+    expect(reg.soft()[0]!.data!.islands).toEqual(['/src/components/counter.tscl'])
+    expect(reg.full()).toEqual([])
+    expect(await (await fetch(`${url}/`)).text()).toContain('/src/components/counter.tscl.css')
+  } finally {
+    reg.close()
+    await s.close()
+  }
+}, 30_000)
+
+test('soft reload: a .ts an island and a page loader both import re-renders the page too, the island listed', async () => {
+  const { st, s, url } = await devServer((w) => {
+    w('src/shared.ts', "export const word = 'one'\n")
+    w('src/components/counter.tscl', "<script>\n  import { word } from '../shared.ts'\n  let count = state(0)\n</script>\n<button (click)=\"count++\">{{ word }} {{ count }}</button>\n")
+    w('src/pages/index.load.ts', "import { word } from '../shared.ts'\nexport const load = () => ({ word })\n")
+    w('src/pages/index.tscl', "@import counter from '../components/counter.tscl'\n@input word: string\n<h1>{{ word }}</h1>\n<counter />\n")
+  })
+  const reg = await tab(s, url)
+  try {
+    expect(await (await fetch(`${url}/`)).text()).toMatch(/>one<\/h1>/)
+    await fetch(`${url}/src/components/counter.tscl?import`)
+    await fetch(`${url}/src/shared.ts`)
+    st.w('src/shared.ts', "export const word = 'two'\n")
+    await waitFor(() => reg.soft().length > 0)
+    expect(reg.soft()[0]!.data!.islands).toEqual(['/src/components/counter.tscl'])
+    expect(await (await fetch(`${url}/`)).text()).toMatch(/>two<\/h1>/)
+  } finally {
+    reg.close()
+    await s.close()
+  }
+}, 30_000)
+
+test('soft reload: a stateless component a stylesheet watches (Tailwind) is a soft reload for registered tabs, full for others', async () => {
+  const scanner: Plugin = { name: 'scanner', transform(code, id) { if (id.split('?')[0]!.endsWith('/src/app.css')) { this.addWatchFile(resolve(id.split('?')[0]!, '../components/note.tscl')); return code } } }
+  const { st, s, url } = await devServer((w) => {
+    w('src/app.css', 'p { color: red; }\n')
+    w('src/pages/index.tscl', "@import './../app.css'\n@import note from '../components/note.tscl'\n<h1>Home</h1>\n<note />\n")
+  }, [scanner])
+  const reg = await tab(s, url)
+  const other = await tab(s, url, false)
+  try {
+    await fetch(`${url}/`)
+    await fetch(`${url}/src/app.css`, { headers: { accept: 'text/css' } })
+    st.w('src/components/note.tscl', '<p class="mt-4">changed</p>\n')
+    await waitFor(() => reg.soft().length > 0 && other.full().length > 0)
+    expect(reg.soft()).toHaveLength(1)
+    expect(reg.full()).toEqual([])
+    expect(other.full()).toHaveLength(1)
+  } finally {
+    reg.close()
+    other.close()
+    await s.close()
+  }
+}, 30_000)
+
+test('soft reload: a +layout.tscl or a component added sends registered tabs clarusjs:reload', async () => {
+  const { st, s, url } = await devServer((w) => w('src/pages/docs/a.tscl', '<h1>A</h1>\n<site-card />\n'))
+  const reg = await tab(s, url)
+  try {
+    await fetch(`${url}/docs/a`)
+    st.w('src/pages/docs/+layout.tscl', '<div class="frame"><slot /></div>\n')
+    await waitFor(() => reg.soft().length > 0)
+    expect(reg.soft()).toHaveLength(1)
+    st.w('src/components/site-card.tscl', '<p>card</p>\n')
+    await waitFor(() => reg.soft().length > 1)
+    expect(reg.soft()).toHaveLength(2)
+    expect(reg.full()).toEqual([])
+  } finally {
+    reg.close()
+    await s.close()
+  }
+}, 30_000)
+
+test('soft reload: every HTML page loads the dev script first in <head>, once, even with @vite/client already there', async () => {
+  const { s, url } = await devServer((w) => {
+    w('src/pages/doc.tscl', '<!doctype html><html><head><meta charset="utf-8"><script inline type="module" src="/@vite/client"></script><title>D</title></head><body><p>d</p></body></html>\n')
+  })
+  try {
+    for (const path of ['/', '/doc']) {
+      const html = await (await fetch(url + path)).text()
+      expect(html.match(/cl-dev\.js/g)?.length, html.slice(0, 600)).toBe(1)
+      expect(html, path).toMatch(/<head>(<meta charset="utf-8">)?<script type="module" src="\/cl-dev\.js"><\/script>/)
+      expect(html.match(/@vite\/client/g), path).toHaveLength(1)
+    }
+    const js = await fetch(`${url}/cl-dev.js`)
+    expect(js.status).toBe(200)
+    const code = await js.text()
+    expect(code).toContain('clarusjs:soft')
+    // The dev script and the islands' swaps share one hot runtime (one queue, one render per edit).
+    const island = await (await fetch(`${url}/src/components/counter.tscl?import`)).text()
+    const hot = /import \{ swap as __cl_swap \} from "([^"]+)"/.exec(island)?.[1]
+    expect(hot).toBeTruthy()
+    expect(code).toContain(`from "${hot}"`)
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('soft reload: fragment responses carry no dev script', async () => {
+  const st = app()
+  const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [clarusjs({ fragments: true })], server: { port: 0 } })
+  await s.listen()
+  try {
+    const url = s.resolvedUrls!.local[0]!.replace(/\/$/, '')
+    expect(await (await fetch(`${url}/`)).text()).toContain('cl-dev.js')
+    const frag = await fetch(`${url}/index.frag.html`)
+    expect(frag.status).toBe(200)
+    expect(await frag.text()).not.toContain('cl-dev')
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('soft reload: under base /sub/ the dev script is /sub/cl-dev.js, served, and tabs register on /sub/', async () => {
+  const { st, s, url } = await devServer(() => {}, [], '/sub/')
+  const reg = await tab(s, url)
+  try {
+    const html = await (await fetch(`${url}/sub/`)).text()
+    expect(html).toContain('<script type="module" src="/sub/cl-dev.js">')
+    const js = await fetch(`${url}/sub/cl-dev.js`)
+    expect(js.status).toBe(200)
+    expect(js.headers.get('content-type')).toMatch(/javascript/)
+    st.w('src/pages/index.tscl', '<h1>Changed</h1>\n')
+    await waitFor(() => reg.soft().length > 0)
+    expect(reg.soft()).toHaveLength(1)
+  } finally {
+    reg.close()
     await s.close()
   }
 }, 30_000)

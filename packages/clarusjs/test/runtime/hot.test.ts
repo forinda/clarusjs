@@ -2,7 +2,7 @@
 // #53: a changed island is swapped in place in dev, with the page's fresh HTML, keeping its state.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { attachAll } from '../../src/runtime/loader.ts'
-import { swap } from '../../src/runtime/hot.ts'
+import { queue, swap } from '../../src/runtime/hot.ts'
 import { parse, stringify } from '../../src/runtime/serialize.ts'
 
 type Call = { src: string; state: unknown; html: string; p: string | null }
@@ -139,4 +139,25 @@ test('#889 review: a render is shared only for the same page: the URL changing m
   const second = swap('http://localhost/src/other.tscl?import&t=5')
   await Promise.all([first, second])
   expect(vi.mocked(fetch).mock.calls.map((c) => new URL(String(c[0])).pathname)).toEqual(['/', '/elsewhere'])
+})
+
+test('soft reload: a render is kept once it arrived, so a swap for the same edit starting later fetches nothing', async () => {
+  serve(page('<cl-island c="counter" src="/src/counter.tscl?import" p="{&quot;start&quot;:1}" s="{}"><button>new</button></cl-island><cl-island c="other" src="/src/other.tscl?import"><i>new other</i></cl-island>'))
+  await swap('http://localhost/src/counter.tscl?import&t=11')
+  await swap('http://localhost/src/other.tscl?import&t=11')
+  expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+  expect(document.querySelector('cl-island[c="other"]')!.innerHTML).toBe('<i>new other</i>')
+})
+
+test('soft reload: a swap waits for the task queued before it (a morph), then reads the page', async () => {
+  let release!: () => void
+  void queue(() => new Promise<void>((r) => { release = r }))
+  serve(page('<cl-island c="counter" src="/src/counter.tscl?import" p="{&quot;start&quot;:1}" s="{}"><button>new</button></cl-island>'))
+  const swapped = swap('http://localhost/src/counter.tscl?import&t=12')
+  await new Promise((r) => setTimeout(r, 0))
+  expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+  release()
+  await swapped
+  expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
+  expect(calls.map((c) => c.state)).toEqual([{ count: 2 }])
 })

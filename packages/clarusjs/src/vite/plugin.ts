@@ -6,6 +6,7 @@
 //   server-entry.ts  the server entry module                hmr.ts        what an edit sends the browser
 //   dev-server.ts    pages through the server entry in dev  build-app.ts  vite build: client, server, prerender, …
 //   preview.ts       vite preview, as a static host serves  output.ts     sitemap markers, compression, --watch
+//   (browser, dev only: runtime/hot.ts swaps an edited island, runtime/dev.ts morphs a re-rendered page in place)
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
@@ -375,6 +376,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id === '/cl-router.js') return '\0cl-router'
       if (id === '/cl-nav.js') return here('../runtime/fragments')
       if (id === '/cl-hot.js') return here('../runtime/hot')
+      if (id === '/cl-dev.js') return here('../runtime/dev') // dev only: the dev server's middleware writes its script tag
       if (id === ENTRY) return '\0' + ENTRY
       // A component's stylesheet (#728): the component's own path plus .css, as an absolute id (no such file exists)
       // Its query stays: a <link>'s request is ?direct, which makes Vite serve CSS rather than a JS module.

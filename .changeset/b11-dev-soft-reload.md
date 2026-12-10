@@ -1,0 +1,5 @@
+---
+'clarusjs': minor
+---
+
+In `vite dev`, an edit the server sees (a page, a layout, a component without a `<script>`, a `.load.ts` file, a Markdown page, a `+layout.tscl` or component added or removed) now updates the open page in place instead of reloading it: the page is rendered again and only what changed is touched, so the scroll position, focus, text typed into fields, open `<details>` and every island's state stay. An island whose markup or props changed is replaced with its state carried. It still reloads on a client route, when the page now redirects or answers with another status, when a running `<script>` was added or changed, and when an island fails to attach; the console says why. An island gaining its first `<style>` no longer reloads the page either, and a `.ts` file an island and a page (or its loader) both import now updates the page's markup too (before, only the island swapped). `localStorage.setItem('clarusjs:full-reload', '1')` in the browser turns it off. No API change; nothing of it is in a build.

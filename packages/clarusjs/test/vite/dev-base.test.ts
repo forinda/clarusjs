@@ -71,6 +71,7 @@ test('dev under /docs/: a page\'s stylesheets, the loader and its islands are un
     expect(urls.some((u) => u.endsWith('/src/components/site-note.tscl.css'))).toBe(true)
     expect(urls.some((u) => /cl-loader\.js$/.test(u))).toBe(true)
     expect(urls.some((u) => /\/src\/components\/click-counter\.tscl\?/.test(u))).toBe(true)
+    expect(urls.some((u) => /cl-dev\.js$/.test(u))).toBe(true) // the dev soft-reload script
   })
 }, 30_000)
 

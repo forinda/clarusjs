@@ -63,7 +63,7 @@ my-site/
 
 <pm [commands]="['run dev      # dev server at http://localhost:5173, pages rendered on each request', 'run build    # the static site, in dist/client/', 'run preview  # serve the build to check it']" />
 
-While the dev server runs, saving a file updates the open page: an island is swapped in place and keeps its state, anything else reloads the page (see [Islands](/guide/islands#editing-an-island)).
+While the dev server runs, saving a file updates the open page in place: an island is swapped and keeps its state, and a page, layout or component the server renders is updated without losing the scroll position, focus or what you typed (see [Islands](/guide/islands#editing-an-island)).
 
 **In VS Code**, install the [clarusjs extension](https://marketplace.visualstudio.com/items?itemName=forinda.clarusjs-vscode): highlighting, errors as you type, completion and hover in `.tscl` files, and snippets. Other editors: [Editor support](/guide/editor).
 

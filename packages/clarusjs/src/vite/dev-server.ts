@@ -6,6 +6,7 @@ import { basePath } from '../server/head.ts'
 import { routeFromFile } from '../server/handler.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
+import { reloadPages, trackSoft } from './hmr.ts'
 import { bodyLimit, refused, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
 import { redirectFor } from './redirects.ts'
@@ -14,6 +15,7 @@ import { ENTRY } from './shared.ts'
 /** The plugin's configureServer. */
 export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects'>, isComponent: (file: string) => boolean): () => void {
   const limit = bodyLimit()
+  trackSoft(server)
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
   const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`))
@@ -22,11 +24,16 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
   }
   // Compiles the components `which` picks again, in every environment, and the server entry (its stylesheet links and
-  // component loaders follow the components pages use); then reloads the page.
+  // component loaders follow the components pages use); then re-renders the pages. An island the browser loaded may
+  // compile differently now, and nothing swaps it: then a full reload.
   const recompile = (which: (file: string) => boolean) => {
     const entry = '\0' + ENTRY
+    let islands = false
     for (const env of Object.values(server.environments)) {
-      for (const [file, mods] of env.moduleGraph.fileToModulesMap) if (isComponent(file) && which(file)) for (const mod of mods) env.moduleGraph.invalidateModule(mod)
+      for (const [file, mods] of env.moduleGraph.fileToModulesMap) if (isComponent(file) && which(file)) for (const mod of mods) {
+        islands ||= env.name === 'client' && !!mod.id && mod.type === 'js'
+        env.moduleGraph.invalidateModule(mod)
+      }
       const own = env.moduleGraph.getModuleById(entry)
       if (own) env.moduleGraph.invalidateModule(own)
       if (!isRunnableDevEnvironment(env)) continue
@@ -35,7 +42,8 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
       const ran = evaluated.getModuleById(entry)
       if (ran) evaluated.invalidateModule(ran)
     }
-    server.environments.client.hot.send({ type: 'full-reload' })
+    if (islands) server.environments.client.hot.send({ type: 'full-reload' })
+    else reloadPages(server, { t: Date.now(), islands: [] })
   }
   const pagesDir = normalizePath(resolve(server.config.root, 'src/pages')) + '/'
   // A component file added or removed. A change to one is an ordinary module update.
@@ -71,16 +79,20 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
         if (response.status === 404 && !html) return next()
         // Every page loads Vite's client in dev, islands or not: a page that ships no JavaScript would otherwise
         // never hear a change (a <style> edit, a layout edit) and keep showing the old one until a manual reload.
+        // And the dev script (runtime/dev.ts), first: it records the page as served before islands attach, and morphs
+        // the page in place after an edit. Never in a build: only this middleware writes it.
         if (html && req.method !== 'HEAD') {
           // Read a copy: a response that isn't changed (a fragment, a bodyless 304) is sent as it came.
           const text = await response.clone().text()
-          // An existing client is a <script> loading it, not the URL written anywhere (a code sample).
-          const has = /<script\b[^>]*\ssrc=["'][^"']*\/@vite\/client["']/i.test(text)
-          if (!has && /<\/head>/i.test(text)) {
-            const client = `<script type="module" src="${server.config.base}@vite/client"></script>`
+          // An existing script is a <script> loading it, not the URL written anywhere (a code sample).
+          const has = (src: string) => new RegExp(`<script\\b[^>]*\\ssrc=["'][^"']*/${src}["']`, 'i').test(text)
+          if (/<\/head>/i.test(text)) {
+            let page = text
+            if (!has('@vite/client')) page = page.replace(/<\/head>/i, `<script type="module" src="${server.config.base}@vite/client"></script></head>`)
+            if (!has('cl-dev\\.js')) page = page.replace(/<head\b[^>]*>(\s*<meta charset[^>]*>)?/i, `$&<script type="module" src="${server.config.base}cl-dev.js"></script>`)
             const headers = new Headers(response.headers)
             headers.delete('content-length')
-            response = new Response(text.replace(/<\/head>/i, `${client}</head>`), { status: response.status, statusText: response.statusText, headers })
+            response = new Response(page, { status: response.status, statusText: response.statusText, headers })
           }
         }
         await sendResponse(res, response)
