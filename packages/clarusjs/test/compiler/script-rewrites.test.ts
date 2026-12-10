@@ -182,10 +182,10 @@ test('#883 C5: in a handler, the warning says to assign, not to copy a Map', () 
   expect(warnings[0]!.message).not.toContain('Map')
 })
 
-test('#883 C5: a real Map or Set in state keeps get(key) and the copy hint for set(key, value)', () => {
+test('#883 C5: a real Map or Set in state keeps get(key) and set(key, value), compiled to a copy (#1299)', () => {
   const src = `<script>\n  let m = state(new Map())\n  let tags = state(new Set())\n  function put(k, v) { m.set(k, v) }\n  const one = derived(() => m.get('a'))\n  const has = derived(() => tags.has(1))\n</script>\n<button type="button" (click)="put('a', 1)">{{ one }} {{ has }}</button>\n`
   const { warnings } = compile(src, { file: 'x.tscl', target: 'client' })
-  expect(warnings.map((w) => w.message)).toEqual([expect.stringContaining('(m = new Map(m).set(…))')])
+  expect(warnings.map((w) => w.message)).toEqual([])
   // A shadowing local of the same name is its own Map.
   expect(() => compile(`<script>\n  let count = state(0)\n  function f() { const count = new Map(); count.set(1); return count.get() }\n</script>\n<p>{{ count }}</p>\n`, { file: 'x.tscl', target: 'client' })).not.toThrow()
 })

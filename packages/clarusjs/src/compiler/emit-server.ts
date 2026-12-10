@@ -8,7 +8,9 @@ import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal
 export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
   const all = walk(ir.nodes)
   const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true })
+  const script = ir.script ? rewriteServer(ir.script, renderImports) : ''
   const runtime = [
+    script.includes('__cl_at(') && 'at as __cl_at',
     'escape as __cl_escape',
     all.some((n) => n.kind === 'hole' && n.json) && 'json as __cl_json',
     ir.stateful && 'island as __cl_island',
@@ -67,7 +69,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   if (html.includes('d: __cl_d')) out += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)});\n`
   // #833: no parent island on the server: emit() does nothing.
   if (ir.sends) out += `  const emit = () => true;\n`
-  if (ir.script) out += indentScript(rewriteServer(ir.script, renderImports))
+  if (ir.script) out += indentScript(script)
   if (ir.server) out += indentScript(ir.server.body)
   out += ir.stateful
     ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);\n`

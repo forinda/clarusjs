@@ -844,7 +844,7 @@ test('TypeScript 7.1 with contentMappers in the tsconfig: check runs without the
 // #874 (3): the compiler's warnings (what compiles but likely isn't meant) are check's too, so --strict, --json, the
 // editor and the MCP check see them, not only the build.
 test("#874: the compiler's warnings are reported: @for without track in an island, a state changed in place, a __cl_ name", () => {
-  const island = `<script>\n  let items = state([{ id: 1, name: 'a' }])\n  function add() { items.push({ id: 2, name: 'b' }) }\n</script>\n<ul>\n  <button type="button" (click)="add()">add</button>\n  @for (__cl_x of items; track __cl_x.id) {\n    <li>{{ __cl_x.name }}</li>\n  }\n  @for (item of items) {\n    <li>{{ item.name }}</li>\n  }\n</ul>\n`
+  const island = `<script>\n  let items = state([{ id: 1, name: 'a' }])\n  function add() { items?.push({ id: 2, name: 'b' }) }\n</script>\n<ul>\n  <button type="button" (click)="add()">add</button>\n  @for (__cl_x of items; track __cl_x.id) {\n    <li>{{ __cl_x.name }}</li>\n  }\n  @for (item of items) {\n    <li>{{ item.name }}</li>\n  }\n</ul>\n`
   const root = project({ 'src/components/todo-list.tscl': island })
   const result = check({ root, typescript })
   expect(result.diagnostics.map((d) => `${d.line} ${d.severity} ${d.code}: ${d.message}`)).toEqual([

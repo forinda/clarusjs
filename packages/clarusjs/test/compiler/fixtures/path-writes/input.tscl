@@ -1,0 +1,24 @@
+<script>
+  let todos = state([{ id: 1, text: 'a', done: false, tags: ['new'] }])
+  let seen = state(new Map())
+  todos.push({ id: 2, text: 'b', done: false, tags: ['new'] })
+
+  function toggle(i) {
+    todos[i].done = !todos[i].done
+    todos[i].tags.push('edited')
+  }
+  async function rename(i) {
+    todos[i].text = await Promise.resolve('renamed')
+  }
+  function forget(i) {
+    const removed = todos.splice(i, 1)
+    seen.set(removed[0].id, true)
+    return removed
+  }
+</script>
+<ul>
+  @for (t of todos; track t.id) {
+    <li><button type="button" (click)="toggle($index)">{{ t.text }} {{ t.done }}</button></li>
+  }
+  <button type="button" (click)="seen.clear(); todos[0].tags.length = 0">reset</button>
+</ul>

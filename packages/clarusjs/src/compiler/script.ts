@@ -616,6 +616,77 @@ export function formName(imports: string[]): string | undefined {
   }
 }
 
+/** Does `node` await or yield outside the functions it holds? */
+const waits = (node: unknown): boolean => {
+  if (!node || typeof node !== 'object') return false
+  if (Array.isArray(node)) return node.some(waits)
+  const n = node as N
+  if (/Function/.test(n.type)) return false
+  return n.type === 'AwaitExpression' || n.type === 'YieldExpression' || Object.keys(n).some((k) => k !== 'type' && waits(n[k]))
+}
+
+/**
+ * #1299 (#839 C1): a change in place to a state, found as `mutationsOf` finds it (a property written, incremented or
+ * deleted, or a mutating method called, on a chain of members from the state's name), as the parts of a copy along its
+ * path: the root's name, the keys to the changed part, and the change made to that part's copy (`(__cl_o) => …`). Not
+ * for an optional chain (`form?.a.push(x)`: nothing to copy when it's missing) or a private field.
+ */
+type InPlace = { root: string; keys: string; f: string; lift?: string[] }
+function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InPlace | undefined {
+  // The members from the root out, to the changed part's parent (an assignment's) or the part itself (a method's).
+  const path = (n: N): N[] | undefined => {
+    const out: N[] = []
+    for (; n.type === 'MemberExpression'; n = n.object) {
+      if (n.optional || n.property.type === 'PrivateIdentifier') return undefined
+      out.unshift(n)
+    }
+    return isRoot(n) ? out : undefined
+  }
+  const key = (m: N) => (m.computed ? rec(m.property) : JSON.stringify(m.property.name))
+  let on: N, pieces: N[], change: (o: string, piece: (i: number) => string) => string
+  if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && !node.callee.optional && !node.optional && Object.hasOwn(MUTATORS, node.callee.property.name)) {
+    on = node.callee.object
+    const method = node.callee.property.name as string
+    // count.set(1) on a state is C5's error, not a Map's set()
+    if (on.type === 'Identifier' && method === 'set' && node.arguments.length === 1) return undefined
+    pieces = node.arguments
+    change = (o, piece) => `${o}.${method}(${pieces.map((_, i) => piece(i)).join(', ')})`
+  } else {
+    const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null
+    if (target?.type !== 'MemberExpression' || target.optional || target.property.type === 'PrivateIdentifier') return undefined
+    on = target.object
+    const last = target.computed ? [target.property] : []
+    pieces = node.type === 'AssignmentExpression' ? [...last, node.right] : last
+    change = (o, piece) => {
+      const part = `${o}${target.computed ? `[${piece(0)}]` : `.${target.property.name}`}`
+      if (node.type === 'AssignmentExpression') return `${part} ${node.operator} ${piece(pieces.length - 1)}`
+      if (node.type === 'UpdateExpression') return node.prefix ? `${node.operator}${part}` : `${part}${node.operator}`
+      return `delete ${part}`
+    }
+  }
+  const members = path(on)
+  if (!members) return undefined
+  const root = (on.type === 'Identifier' ? on : members[0]!.object).name as string
+  const keys = members.map(key).join(', ')
+  const spread = (i: number) => pieces[i]!.type === 'SpreadElement'
+  // The change runs in a function of its own: when a piece awaits or yields, the pieces are worked out before it, in
+  // order. ponytail: the keys to the part are then worked out after them, not before; a key with a side effect that
+  // the value depends on would see it the other way round.
+  if (pieces.some(waits)) {
+    const lift = pieces.map((p, i) => (spread(i) ? `[${rec(p)}]` : rec(p)))
+    return { root, keys, f: `(__cl_o) => ${change('__cl_o', (i) => `${spread(i) ? '...' : ''}__cl_a${i}`)}`, lift }
+  }
+  return { root, keys, f: `(__cl_o) => ${change('__cl_o', (i) => rec(pieces[i]!))}` }
+}
+/**
+ * A change `inPlace` found, written with `call` (the browser's write or the server's at), its waiting pieces first. As a
+ * statement, one starting with `(` gets `void` before it, so it never continues the line above (no semicolons).
+ */
+function inPlaceCall(found: InPlace, call: string, parent: N | null): string {
+  const out = found.lift ? `((${found.lift.map((_, i) => `__cl_a${i}`).join(', ')}) => ${call})(${found.lift.join(', ')})` : call
+  return parent?.type === 'ExpressionStatement' && out[0] === '(' ? `void ${out}` : out
+}
+
 function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new WeakSet(), forms?: string): Hook {
   const hook: Hook = (node, parent, key) => {
     const rec = (n: N) => print(n, code, hook, node, '')
@@ -641,6 +712,9 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
     }
     const provided = provideCall(node, rec)
     if (provided) return provided
+    // #1299: a change in place to a state, a shared store or a model: a copy along its path, set on it.
+    const found = inPlace(node, (n) => n.type === 'Identifier' && WRITABLE.has(signals.get(n.name)!), rec)
+    if (found) return inPlaceCall(found, `__cl_write(${found.root}, [${found.keys}], ${found.f})`, parent)
     if (node.type === 'UpdateExpression' && isSignal(node.argument)) {
       const name = node.argument.name
       const op = node.operator[0]
@@ -743,12 +817,14 @@ function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } 
     const test = /^(If|While|DoWhile|For)Statement$|ConditionalExpression/.test(n.type) ? n.test : n.type === 'SwitchStatement' ? n.discriminant : n.type === 'LogicalExpression' ? n.left : n.type === 'AssignmentExpression' ? n.right : null
     const to = test && browserTest(test) ? guarded : into
     const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : null
-    // An in-place write (`items.push(2)`, already warned about) mutates the seeded value itself: a re-seed can't undo it.
     if (target && target.type !== 'MemberExpression') {
       const names = new Set<string>()
       patternNames(target, names)
       for (const x of names) if (!hidden.has(x)) to.add(x)
     }
+    // A change in place (`items.push(2)`, `form.a = 1`) writes its root: compiled to a copy along its path (#1299).
+    const changed = inPlace(n, (x) => x.type === 'Identifier' && !hidden.has(x.name), () => '')
+    if (changed) to.add(changed.root)
     for (const k in n) visit(n[k], head[n.type]?.includes(k) ? into : to, hidden)
   }
   visit(ast.body, written, new Set())
@@ -884,16 +960,23 @@ export function rewriteServer(code: string, browser = false): string {
   const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
   // A state, derived or shared a function or block declares for itself (a parameter, a local) is its own: its calls
   // there stay as written, as in the browser.
+  // #1299: a change in place to a top-level state (a plain variable here) is a copy along its path, assigned to it, as
+  // in the browser: an initial value from a prop or a module is never changed under its owner.
+  const lets = new Set((ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' && n.kind === 'let' ? (n.declarations as N[]) : [])).filter((d) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'state').map((d) => d.id.name as string))
   const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
     const hook: Hook = (node, parent, key) => {
       if (!entered.has(node)) {
-        const shadows = [...scopeNames(node, parent)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        const shadows = [...scopeNames(node, parent)].filter((n) => (Object.hasOwn(RUNTIME_USE, n) || lets.has(n)) && !hidden.has(n))
         if (shadows.length) {
           entered.add(node)
           return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
         }
       }
       if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
+      const found = inPlace(node, (n) => n.type === 'Identifier' && lets.has(n.name) && !hidden.has(n.name), (n) => print(n, code, hook))
+      // As a statement, its value unused: the new root, assigned.
+      const at = found && `__cl_at(${found.root}, [${found.keys}], ${found.f})`
+      if (found) return inPlaceCall(found, parent?.type === 'ExpressionStatement' && !found.lift ? `${found.root} = ${at}[0]` : `((__cl_p) => (${found.root} = __cl_p[0], __cl_p[1]))(${at})`, parent)
       if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
       const provided = provideCall(node, (n) => print(n, code, hook))
       if (provided) return provided
@@ -919,6 +1002,9 @@ export function rewriteServer(code: string, browser = false): string {
 export function referencesSignal(expr: string, signals: Signals): boolean {
   return referencesNames(expr, new Set(signals.keys()))
 }
+
+/** The signals a change in place writes back to (#1299): not an input or a derived value, which aren't the island's to write. */
+const WRITABLE = new Set(['state', 'shared', 'model'])
 
 /** Methods that change an array, a Map or a Set in place, and the copy that does the same as a new value. */
 const MUTATORS: Record<string, (name: string) => string> = {
@@ -996,8 +1082,10 @@ function copyOf(root: string, target: N, code: string): string {
  * written, incremented or deleted (`form.a = 1`). Nothing notifies, so the page doesn't update. Skips places where a
  * local declaration shadows the name. Each with where it starts in `code` and what to write instead.
  */
-export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>): { name: string; start: number; message: string }[] {
+export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>, written?: Set<string>): { name: string; start: number; message: string }[] {
   const found: { name: string; start: number; message: string }[] = []
+  // `written`: names a change in place is compiled for (#1299), as a copy along its path: nothing to warn about.
+  const compiled = (node: N, active: Set<string>) => !!written && !!inPlace(node, (n) => n.type === 'Identifier' && written.has(n.name) && active.has(n.name), () => '')
   // on: the chain the change is made to (`form.tags` in form.tags.push(x)), the name itself for items.push(x).
   const say = (name: string, start: number, what: string, on: N, method?: string) => {
     const row = rows?.get(name)
@@ -1008,6 +1096,7 @@ export function mutationsOf(code: string, names: Set<string>, rows?: Map<string,
   walkNames(parseScript(code), code, names, (node, active) => {
     const own = !rows && signalMethod(node, active) // #883: not a Map's set()
     if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
+    if (compiled(node, active)) return undefined
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
       const on = node.callee.object as N

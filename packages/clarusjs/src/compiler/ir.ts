@@ -211,7 +211,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // State changed in place (items.push(x), form.a = 1) notifies nothing, so the page doesn't update (#350): a warning
   // with the copy to write, in the script here and in event handlers below.
   const stateNames = new Set(signals.keys())
-  if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start))
+  // #1299: a change in place to these is compiled to a copy along its path, not warned about.
+  const writable = new Set([...signals].filter(([, kind]) => kind === 'state' || kind === 'shared' || kind === 'model').map(([name]) => name))
+  if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start))
   for (const d of parsed.dataImports) {
     // In an island the import is bundled for the browser, like a script import.
     if (stateful && d.from.startsWith('node:')) fail(`\`${d.from}\` can't be imported in an island: its imports are bundled for the browser`, d.start)
@@ -768,7 +770,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (inputNames.size) for (const w of writesTo(a.expr, inputNames)) readOnly(w.name, exprStart + w.start)
         if (found !== -1) for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, exprStart + w.start)
         // A generated handler ([(value)]) writes a copy already: only handlers as written are checked.
-        if (found !== -1) for (const m of mutationsOf(a.expr, stateNames)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start))
+        if (found !== -1) for (const m of mutationsOf(a.expr, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start))
         if (found !== -1) rowMutations(a.expr, exprStart)
       } else if (a.kind === 'prop' && a.name === '...') {
         readExpr(a.expr, a.start)

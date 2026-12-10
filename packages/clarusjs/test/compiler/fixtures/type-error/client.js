@@ -1,3 +1,4 @@
+import { write as __cl_write } from 'clarusjs/runtime'
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, batch as __cl_batch } from 'clarusjs/runtime'
 
 export function attach(__cl_root, __cl_props = {}, __cl_state) {
@@ -8,7 +9,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_h = __cl_holes(__cl_root);
   __cl_text(__cl_h[0], () => count.get().toUpperCase());
   __cl_text(__cl_h[1], () => n.get());
-  __cl_on(__cl_root, 0, "click", ($event) => { n.get().push(1) });
+  __cl_on(__cl_root, 0, "click", ($event) => { __cl_write(n, [], (__cl_o) => __cl_o.push(1)) });
   return (__cl_p) => __cl_batch(() => {
     count.set(__cl_p.count);
   });
