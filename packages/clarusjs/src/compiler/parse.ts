@@ -2,6 +2,7 @@
 import { ClarusError } from './errors.ts'
 import { stripTypes, StripError } from './strip-types.ts'
 import { factories } from './factories.ts'
+import { styleAttrs } from './style-check.ts'
 
 /**
  * An attribute in the syntax tree: static, an event `(x)`, a prop `[x]`, a two-way binding `[(x)]`, or a value with
@@ -103,6 +104,8 @@ export type ParsedFile = {
   // `tag`: where the <style> tag starts.
   styles: { css: string; mode: 'scoped' | 'global' | 'plain'; start: number; tag: number }[]
   cssImports: { from: string; start: number }[] // @import './x.css': stylesheets the component needs
+  /** Things that parse but likely aren't meant (an attribute a <style> ignores): compile() gives them as warnings. */
+  warnings?: { text: string; start: number }[]
   /** `@layout none` (#456): the page renders without its folder and config layouts. `layoutStart`: where it is. */
   layout?: 'none'
   layoutStart?: number
@@ -822,7 +825,11 @@ export function parse(source: string, file: string): ParsedFile {
           const hole = source.slice(i, end).indexOf('{{')
           if (hole !== -1) fail('{{ }} holes are not supported in a component <style>: set a CSS custom property from the template instead (style="--x: {{ x }}")', i + hole)
           const mode = list.some((a) => a.name === 'scoped') ? 'scoped' : list.some((a) => a.name === 'global') ? 'global' : 'plain'
-          out.styles.push({ css: source.slice(i, end), mode, start: i, tag: start })
+          const checked = styleAttrs(list)
+          if (checked.error) fail(checked.error.text, checked.error.at)
+          const css = source.slice(i, end)
+          if (checked.warnings.length) (out.warnings ??= []).push(...checked.warnings.map((w) => ({ text: w.text, start: w.at })))
+          out.styles.push({ css, mode, start: i, tag: start })
           i = end + '</style>'.length
         } else if (list.some((a) => a.name === 'verbatim')) {
           // Everything up to </tag> is text: no holes, tags or directives.
