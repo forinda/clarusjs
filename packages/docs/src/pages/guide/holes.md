@@ -20,8 +20,10 @@ description: "Print values in templates with {{ }} holes; they are always escape
 <script lang="ts">
   let user = state({ name: 'Ada', tags: ['admin'] })
 </script>
-<pre>{{ user }}</pre>
-<button type="button" (click)="user = { ...user, tags: [...user.tags, 'editor'] }">Add a tag</button>
+<div>
+  <pre>{{ user }}</pre>
+  <button type="button" (click)="user = { ...user, tags: [...user.tags, 'editor'] }">Add a tag</button>
+</div>
 ```
 
 <displayDemo />

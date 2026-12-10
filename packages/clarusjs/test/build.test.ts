@@ -176,9 +176,10 @@ const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 // more after a run in which what it read changed (the second review: a derived left stale) to 5,158 B.
 const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js') && !f.startsWith('src'))
 // 5 KB + 1040 B (was + 896): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 6,146 B.
-const RUNTIME_BUDGET = 5 * KB + 1040
+// 5 KB + 1072 B (was + 1040): batch 14 review (#1311): an effect's and a @for's setup undone when it throws, a model write batched, display() fallbacks: 6,181 B.
+const RUNTIME_BUDGET = 5 * KB + 1072
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 1040 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 1072 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
@@ -215,10 +216,11 @@ test('#885: the browser runtime reports an effect error after the first through 
 // context read in the browser, an island waiting for the nested islands holding its content) left it at 6654 B of
 // 6656. Before that, 6.5 KB (was 6): #301's @for $count/$first/$last and #241's field fixes.
 // 8,992 B (8 KB + 800, was + 656): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 8,988 B.
-test('size budget: all the JavaScript the fixture site ships stays within 8,992 B gzip', () => {
+// 9,024 B (8 KB + 832, was + 800): batch 14 review (#1311): an effect's and a @for's setup undone when it throws, a model write batched, display() fallbacks: 9,020 B.
+test('size budget: all the JavaScript the fixture site ships stays within 9,024 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 800)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 832)
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -248,7 +250,8 @@ test('size budget: all the JavaScript the fixture site ships stays within 8,992 
 // 8,112 B (7.75 KB + 176): the boolean attribute names (#831) take it from 7,946 B to 8,094 B. Before that, 7,952 B
 // (7.5 KB + 272): push-pull signals take it to 7,943 B. Before that, 7,840 B (7.5 KB + 160): the effect fixes (#885 review) take it from 7,792 B (at the limit) to 7,829 B.
 // 9,312 B (8.5 KB + 608, was + 456): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 9,303 B.
-test('size budget: the fixture site under a base (/docs/) stays within 9,312 B gzip', async () => {
+// 9,344 B (8.5 KB + 640, was + 608): batch 14 review (#1311): an effect's and a @for's setup undone when it throws, a model write batched, display() fallbacks: 9,335 B.
+test('size budget: the fixture site under a base (/docs/) stays within 9,344 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -259,7 +262,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 9,312 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 608)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 640)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {

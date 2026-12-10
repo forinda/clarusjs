@@ -9,7 +9,13 @@
  */
 export function display(value: unknown): string {
   const t = (value as { toString?: unknown } | null)?.toString
-  return value == null ? '' : typeof value == 'object' && (Array.isArray(value) || !t || t == {}.toString)
-    ? JSON.stringify(value, (_, v) => v instanceof Map ? { [`Map(${v.size})`]: Object.fromEntries([...v].map(([k, x]) => [k + ' =>', x])) } : v instanceof Set ? { [`Set(${v.size})`]: [...v] } : v, 2)
-    : String(value)
+  if (value == null) return ''
+  if (typeof value == 'object' && (Array.isArray(value) || !t || t == {}.toString)) {
+    // A Map's keys that print alike (1 and '1') keep both entries, the later one numbered. What JSON can't show (a
+    // cycle, a BigInt, a toJSON() giving undefined) is shown as String() gives it, as before (#1311 review).
+    try {
+      return JSON.stringify(value, (_, v) => v instanceof Map ? { [`Map(${v.size})`]: [...v].reduce((o, [k, x], i) => (o[`${k}${`${k} =>` in o ? ` #${i}` : ''} =>`] = x, o), {} as Record<string, unknown>) } : v instanceof Set ? { [`Set(${v.size})`]: [...v] } : v, 2) ?? String(value)
+    } catch {}
+  }
+  return String(value)
 }

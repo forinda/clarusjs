@@ -60,3 +60,14 @@ test('an island shows the same JSON as the server, before and after an update (t
   expect(text('.user')).toBe('{\n  "name": "Bo"\n}')
   expect(text('.tags')).toBe('[\n  "a",\n  "b"\n]')
 })
+
+test('review: Map keys that print alike keep both entries; values JSON can\'t take fall back to String()', () => {
+  const both = display(new Map<unknown, string>([[1, 'a'], ['1', 'b']]))
+  expect(both).toContain('"a"')
+  expect(both).toContain('"b"')
+  const cyclic: Record<string, unknown> = { a: 1 }
+  cyclic.self = cyclic
+  expect(display(cyclic)).toBe('[object Object]')
+  expect(display({ n: 1n })).toBe('[object Object]')
+  expect(display({ toJSON: () => undefined })).toBe('[object Object]')
+})
