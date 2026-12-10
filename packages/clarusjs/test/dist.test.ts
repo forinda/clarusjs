@@ -183,10 +183,13 @@ test('the clarusjs command is built, with a shebang', () => {
 // and 4.7 KB of room); batch 12's compiler and check fixes (generated semicolons, destructured props, var hoisting,
 // row writes, folder layouts in check, located fill and island-input errors, per-row bindings) are estimated at
 // 2-4 KB tarball and 8-15 KB unpacked, shipped as source, built JS and types. No browser asset changes from this raise.
-test('size budget: the published package stays small (tarball 288 KB, unpacked 1016 KB)', () => {
+// 292 KB tarball, 1032 KB unpacked (approved by the maintainer, 2026-12-10): batch 12's branches, merged and built
+// together, measure 296,205 / 1,038,964 B: 1,293 B past 288 KB, 1.4 KB inside 1016 KB. Shipping the compiler's built
+// files without comments would stop these raises; not measured yet.
+test('size budget: the published package stays small (tarball 292 KB, unpacked 1032 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(288 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1016 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(292 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1032 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
