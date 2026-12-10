@@ -71,3 +71,17 @@ test('#847: a folder layout without the slot a page fills is named by its file, 
   const card = await render('src/components/card.tscl')
   expect(() => card({}, { top: () => 'x' })).toThrow('[clarusjs] <card> has no slot "top"')
 })
+
+test('#847: @layout in a folder layout (+layout.tscl) is a located error, not ignored', () => {
+  const source = '<div><slot /></div>\n@layout none\n'
+  for (const file of ['src/pages/docs/+layout.tscl', 'C:\\app\\src\\pages\\+layout.tscl']) {
+    for (const target of ['server', 'client'] as const) {
+      let err: unknown
+      try { compile(source, { file, target, scope: 's' }) } catch (e) { err = e }
+      expect(err).toBeInstanceOf(ClarusError)
+      expect((err as ClarusError).message).toMatch(/\+layout\.tscl:2:1 @layout in a folder layout: a \+layout\.tscl can't choose its own layouts yet/)
+    }
+  }
+  // A page's @layout none still works.
+  expect(() => compile(source, { file: 'src/pages/docs/a.tscl', target: 'server', scope: 's' })).not.toThrow()
+})
