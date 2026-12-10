@@ -9,7 +9,7 @@ import { deprecatedFactory, OLD } from './factories.ts'
 import { tokenizer } from 'acorn'
 import { ONE_ROOT, oneRoot } from './one-root.ts'
 import { closest, misspeltEvent, splitEvent, targetWarning } from './events.ts'
-import { ARIA, HTML_ATTRS } from './element-attrs.ts'
+import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
 
 /**
  * The built-in rules' names.
@@ -446,6 +446,8 @@ export const lintRules: LintRuleDef[] = [
         }
         if (foreign.has(el) || SVG.test(el.tag) || el.tag.includes('-') || /[A-Z]/.test(el.tag) || components.has(el.tag) || el.tag === 'slot' || el.tag === 'fragment') continue
         if (HTML_ATTRS.has(name) || /^(data-|aria-|on|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
+        // A DOM property with no attribute, bound ([indeterminate], [srcObject]): the browser sets it (#1247).
+        if (a.kind === 'prop' && propertyOf(el.tag, a.name)) continue
         const html = a.name === 'className' ? 'class' : a.name === 'htmlFor' ? 'for' : a.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
         if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, `<${el.tag}> has no attribute "${a.name}": write ${html}`, fix(html))
         else {
