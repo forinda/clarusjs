@@ -296,7 +296,9 @@ test('scope: its dispose, called with an argument (as a listener, with the event
   expect(seen).toEqual([0])
 })
 
-test('#885: where reportError exists (a browser), an error after the first goes to it (window.onerror sees it); a throwing effect stops no other', () => {
+// In a browser build (import.meta.env.SSR false, which vitest can't set: it is always true here) an error after the
+// first goes to reportError, so window.onerror and error trackers see it: build.test.ts checks the built runtime.
+test('#885: on the server an error after the first is logged, never sent to a runtime\'s reportError (Deno ends the process on one nothing handles); a throwing effect stops no other', () => {
   const sent: unknown[] = []
   vi.stubGlobal('reportError', (x: unknown) => { sent.push(x) })
   const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -307,8 +309,8 @@ test('#885: where reportError exists (a browser), an error after the first goes 
     effect(() => { if (s.get()) throw new Error('two') })
     effect(() => { seen.push(s.get()) })
     expect(() => s.set(1)).toThrow('one')
-    expect(sent.map((x) => (x as Error).message)).toEqual(['two'])
-    expect(console_).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
+    expect(console_.mock.calls.map((c) => (c[0] as Error).message)).toEqual(['two'])
     expect(seen).toEqual([0, 1])
   } finally {
     vi.unstubAllGlobals()

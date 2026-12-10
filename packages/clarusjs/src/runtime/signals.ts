@@ -123,8 +123,9 @@ let queue: Node[] | null = null
 let depth = 0
 
 // An error after the first (which is thrown): reported, not lost. In a browser through reportError (#885), so
-// window.onerror and error trackers see it; where there's none (the server), logged.
-const report = (x: unknown) => (globalThis.reportError || console.error)(x)
+// window.onerror and error trackers see it; on the server, logged: Deno, Bun and Workers have a reportError too, and
+// Deno ends the process on one nothing handles.
+const report = (x: unknown) => ((!server && globalThis.reportError) || console.error)(x)
 
 // Mark n (and, the first time, what reads it) as needing a look; an effect joins the queue.
 const mark = (n: Node, f: number) => {
