@@ -1,0 +1,9 @@
+<script lang="ts">
+  let count = state(0)
+  function label(big: boolean) {
+    if (big) { var count = 5 } else { var count = 1 }
+    return count
+  }
+</script>
+
+<button type="button" (click)="count++">{{ count }} / {{ label(count > 2) }}</button>

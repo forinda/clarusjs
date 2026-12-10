@@ -250,6 +250,7 @@ function scopeNames(node: N, parent?: N | null): Set<string> {
       for (const p of node.params as N[]) patternNames(p, names)
       if (node.type === 'FunctionExpression' && node.id) names.add(node.id.name)
       if (node.body.type === 'BlockStatement') (node.body.body as N[]).forEach(declare)
+      hoistedVars(node.body, names) // #883 C3: a var in a nested block belongs to the whole function
       break
     case 'BlockStatement': case 'StaticBlock': (node.body as N[]).forEach(declare); break
     // #883: a switch's cases share a scope, which the discriminant is outside of.
@@ -259,6 +260,17 @@ function scopeNames(node: N, parent?: N | null): Set<string> {
     case 'CatchClause': patternNames(node.param, names); break
   }
   return names
+}
+
+/** Names a `var` declares anywhere in a function body (nested blocks, loops, try), not inside nested functions. */
+function hoistedVars(node: unknown, names: Set<string>): void {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) { for (const n of node) hoistedVars(n, names); return }
+  const n = node as N
+  if (typeof n.type !== 'string') return
+  if (/Function/.test(n.type) || n.type === 'ClassExpression' || n.type === 'ClassDeclaration') return
+  if (n.type === 'VariableDeclaration' && n.kind === 'var') for (const d of n.declarations as N[]) patternNames(d.id, names)
+  for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end' && k !== 'loc') hoistedVars(n[k], names)
 }
 
 /** [start, end] ranges of template literals in `code`, so formatting never touches their contents. */
@@ -575,7 +587,7 @@ function signalMethod(node: N, active: Set<string>): string | undefined {
 }
 
 // Scope-aware: a parameter or local that shadows a signal name turns the rewrite off inside that scope.
-// ponytail: `var` declared in nested blocks is not hoisted to the function scope here; add if it ever matters
+// A `var` anywhere in a function body shadows for the whole function (hoistedVars).
 /** Do these import statements bring in form from clarusjs/forms (so `form(x)` is the engine's, not a function of its own)? */
 export function formName(imports: string[]): string | undefined {
   for (const line of imports) {
