@@ -529,7 +529,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           // (change)="…": the child's @event change (#442), handled in this island with $event (the value) and $info.
           if (!stateful) fail('event bindings need a <script> with state; this component is static', a.start)
           if (a.name.includes('.')) fail(`(${a.name}): modifiers are for elements' DOM events; handle it in the handler`, a.start)
-          checkHandler(a.expr, file, source, a.start)
+          checkHandler(a.expr, file, source, a.start, signals)
           const found = source.indexOf(a.expr, a.start)
           for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, (found === -1 ? a.start : found) + w.start)
           if (found !== -1) rowMutations(a.expr, found)
@@ -762,7 +762,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         // A custom element dispatches its own events, (document:keydown) among them; components don't come here.
         const target = node.tag.includes('-') ? null : targetWarning(type)
         if (target) warnings.push(new ClarusError(target, file, source, a.start))
-        checkHandler(a.expr, file, source, a.start)
+        checkHandler(a.expr, file, source, a.start, signals)
         const found = source.indexOf(a.ts ?? a.expr, a.start)
         const exprStart = found === -1 ? a.start : found // a generated handler ([(value)]): at the binding
         if (inputNames.size) for (const w of writesTo(a.expr, inputNames)) readOnly(w.name, exprStart + w.start)

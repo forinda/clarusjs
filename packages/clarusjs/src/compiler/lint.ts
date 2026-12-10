@@ -594,11 +594,11 @@ export const lintRules: LintRuleDef[] = [
       for (const f of found) {
         if (![...expressions(parsed.nodes, true, f.name)].some((e) => { try { return referencesNames(e, new Set([f.name]), true) } catch { return false } })) continue
         // The initialiser as written (script.code has its TypeScript blanked), found by its position, with the TypeScript
-        // that follows it on its line (n as number: blanked, so outside the parsed initialiser). An object literal is
+        // that follows it, up to the next code (n as { … } over lines: blanked, so outside the parsed initialiser). An object literal is
         // parenthesised, or it would read as the function's body.
         const at = script.start + f.initStart
         let end = script.start + f.initEnd
-        for (let j = end; j < script.start + script.code.length && /[ \t]/.test(script.code[j - script.start]!); j++) if (!/\s/.test(source[j]!)) end = j + 1
+        for (let j = end; j < script.start + script.code.length && /\s/.test(script.code[j - script.start]!); j++) if (!/\s/.test(source[j]!)) end = j + 1
         const raw = source.slice(at, end)
         const init = raw[0] === '{' ? `(${raw})` : raw
         report(script.start + f.start, `${f.name} is worked out once from ${f.signal}, so the page won't follow ${f.signal}'s changes: ${f.kind} ${f.name} = derived(() => ${init.length > 40 || init.includes('\n') ? '…' : init})`, { start: at, end, text: `derived(() => ${init})` })

@@ -270,3 +270,25 @@ test('#883 C2 review 2: await or yield in such a pattern is a located error', ()
 <p>{{ a }}</p><button (click)="load({})">x</button>`
   expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:3:\d+ .*await/)
 })
+
+test('#883 C2 review 3: a target a later default reads, but never reached, is not written', async () => {
+  const { log } = await mount(`<script>
+  let a = state(0)
+  let b = state(0)
+  const box = { set c(v) { a = 9; throw Error('stop') } }
+  function go() { try { [box.c, a, b = a] = [1, 2] } catch {} }
+</script>
+<button type="button" class="go" (click)="go()">go</button>
+<output>{{ a }}|{{ b }}</output>
+`)
+  click('.go')
+  expect(log()).toBe('9|0') // as JavaScript: box.c's setter wrote a, then threw before a and b were assigned
+})
+
+test('#883 C2 review 3: await in such a pattern in an event handler is a located error too', () => {
+  const src = `<script>
+  let a = state(0)
+</script>
+<p>{{ a }}</p><button (click)="[a = await Promise.resolve(7)] = []">x</button>`
+  expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:4:\d+ .*await/)
+})

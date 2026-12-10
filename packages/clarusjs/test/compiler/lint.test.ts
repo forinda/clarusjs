@@ -673,3 +673,9 @@ test('state-snapshot review 2: an assertion after the initialiser and an object 
 test('state-snapshot review 2: form() with options still lets other reads in the initialiser count', () => {
   expect(said("<script>import { form } from 'clarusjs/forms'\nlet values = state({ a: '' }); let n = state(1); const holder = { form: form(values, { show: 'blur' }), n: n + 1 }</script><p>{{ holder.n }}</p>")).toHaveLength(1)
 })
+
+test('state-snapshot review 3: an assertion over several lines stays whole; only form()\'s first argument is the signal', () => {
+  const ml = '<script lang="ts">\n  let n = state(1)\n  const box = n as {\n    value: number\n  }\n  const other = 1\n</script>\n<p>{{ box }}</p><button (click)="n++">+</button>'
+  expect(applyFixes(ml, snapshot(ml))).toContain('const box = derived(() => n as {\n    value: number\n  })\n  const other = 1')
+  expect(said("<script>import { form } from 'clarusjs/forms'\nlet values = state({ a: '' }); let opts = state({}); const holder = { form: form(values, opts) }</script><p>{{ holder.form }}</p>")).toHaveLength(1)
+})

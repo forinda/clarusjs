@@ -215,11 +215,16 @@ export function handlerAwaits(code: string): boolean {
 }
 
 /** Throw a located ClarusError unless `code` parses as statements (event handlers may hold several). */
-export function checkHandler(code: string, file: string, source: string, offset: number): void {
+export function checkHandler(code: string, file: string, source: string, offset: number, signals?: Signals): void {
   const ast = located(() => acornParse(code, OPTS) as unknown as N, 'invalid event handler', file, source, offset)
   if ((ast.body as N[]).some((n) => n.type === 'ImportDeclaration' || n.type.startsWith('Export'))) {
     throw new ClarusError('imports and exports in event handlers are not supported', file, source, offset)
   }
+  if (signals?.size) walkNames(ast, code, new Set(signals.keys()), (node, active) => {
+    const wrong = awaitInPattern(node, active)
+    if (wrong) throw new ClarusError(wrong, file, source, offset)
+    return undefined
+  })
 }
 
 /** Every name bound by a declaration pattern: `a`, `{ a, b: [c] }`, `...rest`, `x = 1`. */
@@ -650,7 +655,7 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
       const targets = new Map<N, string>()
       const find = (p: N | null): void => {
         if (!p) return
-        if (isSignal(p)) targets.set(p, `__cl_d${targets.size}`)
+        if (isSignal(p)) targets.set(p, `__cl_s[${targets.size}]`)
         else if (p.type === 'ArrayPattern') (p.elements as (N | null)[]).forEach(find)
         else if (p.type === 'ObjectPattern') for (const q of p.properties as N[]) find(q.type === 'RestElement' ? q : q.value)
         else if (p.type === 'AssignmentPattern') find(p.left)
@@ -658,23 +663,20 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
       }
       find(node.left)
       if (targets.size) {
-        // A shorthand property is written out ({ a } → { a: __cl_d0 }, { c = x } → { c: __cl_d1 = x }). A default reads
-        // a target through its temporary, which starts as the signal's value: { a, c = a } = p gives c the a just
-        // assigned, as JavaScript (and the server's render) does. Only one a default reads starts with a get(): an
-        // effect destructuring into signals doesn't follow them all.
-        const temp = new Map([...targets].map(([t, v]) => [t.name as string, v] as const).reverse())
-        const read = new Set<string>()
+        // Each target assigns a slot (__cl_s[i]); a default reading a target reads its slot once filled, else the state,
+        // and the states whose slots were filled are set after, even if a later target throws. So it does what
+        // JavaScript does ({ a, c = a } = p gives c the new a; a target never reached isn't written), with no read of a
+        // state up front (an effect destructuring into states doesn't follow them). A shorthand property is written
+        // out ({ a } → { a: __cl_s[0] }).
+        const slot = new Map([...targets].map(([t, v]) => [t.name as string, v] as const).reverse())
         const inPattern: Hook = (n, parent, key) =>
           targets.get(n) ?? (n.type === 'Property' && n.shorthand && (targets.has(n.value) || targets.has(n.value.left))
             ? `${n.key.name}: ${print(n.value, code, inPattern, n, 'value')}`
-            : isSignal(n) && !isBinding(parent, key) && temp.has(n.name) ? (read.add(temp.get(n.name)!), temp.get(n.name)) : hook(n, parent, key))
+            : isSignal(n) && !isBinding(parent, key) && slot.has(n.name) ? `(${slot.get(n.name)!.slice(7, -1)} in __cl_s ? ${slot.get(n.name)} : ${n.name}.get())` : hook(n, parent, key))
         const pattern = print(node.left, code, inPattern, node, 'left')
-        // A temporary nothing assigned yet holds __cl_n: a target that throws keeps the writes before it, as in
-        // JavaScript (#1303 review); one a default reads starts as its value, and setting it back changes nothing.
-        const temps = [...targets].map(([t, v]) => `${v} = ${read.has(v) ? `${t.name}.get()` : '__cl_n'}`)
-        const sets = [...targets].map(([t, v]) => `${v} !== __cl_n && ${t.name}.set(${v})`).join('; ')
+        const sets = [...targets].map(([t, v]) => `${v.slice(7, -1)} in __cl_s && ${t.name}.set(${v})`).join('; ')
         // The right side in parentheses: a sequence ((0, [3, 4])) stays one argument.
-        return `((__cl_v, __cl_n = {}, ${temps.join(', ')}) => { try { (${pattern} = __cl_v) } finally { ${sets} } return __cl_v })((${rec(node.right)}))`
+        return `((__cl_v, __cl_s = []) => { try { (${pattern} = __cl_v) } finally { ${sets} } return __cl_v })((${rec(node.right)}))`
       }
     }
     if (node.type === 'AssignmentExpression' && isSignal(node.left)) {
@@ -1177,7 +1179,8 @@ export function snapshots(code: string, handlers: string[], forms?: string): { n
           if (!n || typeof n !== 'object') return
           if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === forms) {
             // replaced by a 0 of the same length: the call still parses (form(0     , { show: 'blur' }))
-            for (const a of n.arguments as N[]) if (a.type === 'Identifier') read = read.slice(0, a.start - d.init.start) + '0'.padEnd(a.end - a.start) + read.slice(a.end - d.init.start)
+            const a = n.arguments[0] as N | undefined // the signal it keeps; its options are read once, as any value
+            if (a?.type === 'Identifier') read = read.slice(0, a.start - d.init.start) + '0'.padEnd(a.end - a.start) + read.slice(a.end - d.init.start)
           }
           for (const v of Object.values(n)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === 'object' && typeof (c as N).type === 'string') blank(c as N)
         }
