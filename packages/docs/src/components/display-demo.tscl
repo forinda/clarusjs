@@ -1,0 +1,9 @@
+{{-- The Holes guide's example: an object in a hole shows as JSON, on the server and after each change. --}}
+<script lang="ts">
+  let user = state({ name: 'Ada', tags: ['admin'] })
+</script>
+
+<div class="display-demo">
+  <pre>{{ user }}</pre>
+  <button type="button" (click)="user = { ...user, tags: [...user.tags, 'editor'] }">Add a tag</button>
+</div>
