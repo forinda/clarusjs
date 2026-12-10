@@ -480,3 +480,12 @@ test('#691 form errors: hidden without errors; with them an alert listing each m
   const html = await render('form-errors', { errors: [{ path: 'email', message: 'Enter an email' }, { path: 'name', message: 'Enter your name' }], ids: { email: 'acct-email' } })
   expect(html).toContain('<p data-part="form-errors-title">There is a problem</p><ul><li><a href="#acct-email">Enter an email</a></li><li><a href="#name">Enter your name</a></li></ul>')
 })
+
+test('#1244 file drop: a real file input behind its labelled drop zone, so without JavaScript it still picks and sends files', async () => {
+  const html = await render('file-drop', { id: 'up', name: 'docs', accept: 'image/*', label: 'Photos', hint: ['Drop images here', 'Up to 5 MB'] }, { icon: '<svg></svg>', prompt: '<b>or paste</b>' })
+  expect(html).toBe('<div data-part="file-drop-root"><label for="up" data-part="file-drop"><svg></svg><span data-part="file-label">Photos</span>'
+    + '<span data-part="file-hint">Drop images here</span><span data-part="file-hint">Up to 5 MB</span><b>or paste</b></label>'
+    + '<template data-slot="remove"></template><template data-slot="file"></template>'
+    + '<input type="file" id="up" name="docs" accept="image/*" multiple data-part="file-input"></div>')
+  expect(await render('file-drop', { id: 'one', multiple: false, disabled: true })).toContain('<input type="file" id="one" name="files" disabled data-part="file-input">')
+})

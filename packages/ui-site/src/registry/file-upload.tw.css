@@ -1,0 +1,85 @@
+/*
+  The Tailwind version of file-upload's styles: the same selectors and look as its CSS, written with Tailwind (v4) utilities.
+  Import it where Tailwind runs, e.g. after tailwind.css. The --ui- tokens still set every colour, size and font.
+*/
+@reference "tailwindcss";
+@layer theme, base, components, utilities;
+@layer components {
+    /* Focus is always visible, on every part and what's inside it. */
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset);
+    }
+    /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+    :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+      @apply outline-none;
+    }
+    /* File drop: a dashed zone (the file input's label: an icon, the label, hints) that lights up while files are over
+       it and shows the input's keyboard focus; the input is hidden from the eye, not from focus. Each listed file: a
+       preview (an image's own, else an icon, else its extension), its name, its size and a remove button. */
+    :where([data-part='file-drop-root']) {
+      @apply grid gap-(--ui-space-3) text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font);
+    }
+    :where([data-part='file-drop']) {
+      @apply grid [justify-items:center] gap-(--ui-space-1) py-(--ui-space-8) px-(--ui-space-4) border border-dashed border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) text-center cursor-pointer;
+    }
+    :where([data-part='file-drop']):hover,
+    :where([data-part='file-drop-root'][data-dragging]) > :where([data-part='file-drop']) {
+      @apply border-(color:--ui-accent) bg-(color:--ui-accent-soft);
+    }
+    :where([data-part='file-drop-root'][data-invalid]) > :where([data-part='file-drop']) {
+      @apply border-(color:--ui-danger);
+    }
+    :where([data-part='file-drop-root'][data-disabled]) > :where([data-part='file-drop']) {
+      @apply opacity-50 cursor-not-allowed;
+    }
+    :where([data-part='file-label']) {
+      @apply font-[var(--ui-weight-semibold)];
+    }
+    :where([data-part='file-hint']) {
+      @apply text-(color:--ui-muted) text-(length:--ui-text-sm);
+    }
+    :where([data-part='file-input']) {
+      @apply absolute w-[1px] h-[1px] opacity-0;
+    }
+    :where([data-part='file-drop-root']:has([data-part='file-input']:focus-visible)) > :where([data-part='file-drop']) {
+      @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset);
+    }
+    :where([data-part='file-list']) {
+      @apply grid gap-(--ui-space-2) m-0 p-0 list-none;
+    }
+    :where([data-part='file-item']) {
+      @apply grid [grid-template-columns:auto_minmax(0,_1fr)_auto_auto] gap-(--ui-space-3) items-center p-(--ui-space-2) border border-solid border-(color:--ui-border) rounded-(--ui-radius);
+    }
+    :where([data-part='file-preview']) {
+      @apply grid [place-items:center] w-[40px] h-[40px] rounded-(--ui-radius-sm) bg-(color:--ui-muted-bg) text-(color:--ui-muted) text-(length:--ui-text-xs) [text-transform:uppercase] [object-fit:cover];
+    }
+    /* The defaults an empty slot leaves to CSS (ponytail: an island's slots have no fallback yet, forinda/clarusjs#1263). */
+    :where(span[data-part='file-preview']):empty::before {
+      @apply content-[attr(data-ext)];
+    }
+    :where([data-part='file-name']) {
+      @apply overflow-hidden [text-overflow:ellipsis] whitespace-nowrap;
+    }
+    :where([data-part='file-size']) {
+      @apply text-(color:--ui-muted) text-(length:--ui-text-sm) [font-variant-numeric:tabular-nums];
+    }
+    :where([data-part='file-remove']) {
+      @apply grid [place-items:center] min-w-[24px] min-h-[24px] border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-(color:--ui-muted) cursor-pointer;
+    }
+    :where([data-part='file-remove']):empty::before {
+      @apply content-['×'];
+    }
+    :where([data-part='file-remove']):hover {
+      @apply bg-(color:--ui-accent-soft) text-(color:--ui-fg);
+    }
+    :where([data-part='file-remove']):focus-visible {
+      @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :where([data-part]),
+      :where([data-part]) * {
+        @apply transition-none!;
+      }
+    }
+}

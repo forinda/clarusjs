@@ -26,6 +26,7 @@
 @import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
+@import uiFileUpload from '~/registry/file-upload.tscl'
 @import uiSwitch from '~/registry/switch.tscl'
 @import uiRadioGroup from '~/registry/radio-group.tscl'
 @import uiField from '~/registry/field.tscl'
@@ -141,6 +142,7 @@
   <div data-sample="checkbox-group"><uiCheckboxGroup name="p-top" label="Toppings" all="All" [allValues]="['a', 'b']" [value]="['a']"><uiCheckboxItem value="a" label="A" /><uiCheckboxItem value="b" label="B" /><uiCheckboxItem value="c" label="C" [disabled]="true" /></uiCheckboxGroup></div>
   <div data-sample="listbox"><uiListbox id="p-lb" label="Fruit" [options]="[{ value: 'a', label: 'Apple', group: 'Pome' }, { value: 'b', label: 'Banana', description: 'Yellow' }, { value: 'c', label: 'Cherry', disabled: true }]" /></div>
   <div data-sample="range-slider"><uiSlider id="p-vol" label="Volume" readout [value]="30" /><uiSlider id="p-price" label="Price" readout [marks]="[0, 50, 100]" [range]="[20, 70]" /><uiSlider id="p-off" label="Off" disabled /></div>
+  <div data-sample="file-upload"><uiFileUpload id="p-file" label="Files" description="Up to 5 MB." /></div>
   <div data-sample="otp-input"><uiOtpField id="p-otp" label="Code" [length]="4" value="12" /></div>
   <div data-sample="number-field"><uiNumberField id="p-qty" label="Quantity" [min]="0" [value]="0" [format]="{ style: 'percent' }" /></div>
   <div data-sample="editor">

@@ -703,3 +703,79 @@ test('#771 toast: unfilled slots (only slot markers in each template) use the de
   expect(warn).toHaveBeenCalledWith(expect.stringMatching(/the error template needs one root element/))
   warn.mockRestore()
 })
+
+test('#1244 file drop: dropped files are checked (type, size, count); the rest are refused with a reason; the input holds the list', async () => {
+  const events: { name: string; value: unknown }[] = []
+  await mounted('file-drop', { id: 'up', accept: 'image/*,.pdf', maxSize: 10, maxFiles: 2 })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => events.push((e as CustomEvent).detail))
+  const root = document.querySelector<HTMLElement>('[data-part="file-drop-root"]')!
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const file = (name: string, type: string, bytes = 1) => new File(['x'.repeat(bytes)], name, { type })
+  const drop = (...files: File[]) => {
+    const dataTransfer = new DataTransfer()
+    for (const f of files) dataTransfer.items.add(f)
+    const over = new Event('dragover', { bubbles: true, cancelable: true })
+    root.dispatchEvent(over)
+    expect(over.defaultPrevented).toBe(true)
+    const ev = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer })
+    root.dispatchEvent(ev)
+  }
+  root.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
+  expect(root.hasAttribute('data-dragging')).toBe(true)
+  drop(file('a.png', 'image/png'), file('notes.txt', 'text/plain'), file('big.pdf', 'application/pdf', 50), file('b.PDF', ''), file('c.png', 'image/png'))
+  expect(root.hasAttribute('data-dragging')).toBe(false)
+  const names = () => [...document.querySelectorAll('[data-part="file-name"]')].map((n) => n.textContent)
+  expect(names()).toEqual(['a.png', 'b.PDF'])
+  expect([...input.files!].map((f) => f.name)).toEqual(['a.png', 'b.PDF'])
+  const reject = events.find((e) => e.name === 'reject')!.value as { file: File; reason: string }[]
+  expect(reject.map((r) => `${r.file.name}:${r.reason}`)).toEqual(['notes.txt:type', 'big.pdf:size', 'c.png:count'])
+  expect(root.hasAttribute('data-invalid')).toBe(true)
+  // Remove: out of the list and the input; the focus goes back to the input
+  document.querySelector<HTMLButtonElement>('[aria-label="Remove a.png"]')!.click()
+  expect(names()).toEqual(['b.PDF'])
+  expect([...input.files!].map((f) => f.name)).toEqual(['b.PDF'])
+  expect(document.activeElement).toBe(input)
+  expect(root.hasAttribute('data-invalid')).toBe(false)
+  expect((events.at(-1)!.value as File[]).map((f) => f.name)).toEqual(['b.PDF'])
+})
+
+test('#1244 file drop: picking adds to the list (one file, without multiple, replaces it); disabled takes none', async () => {
+  await mounted('file-drop', { id: 'one', multiple: false })
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const pick = (...files: File[]) => {
+    const t = new DataTransfer()
+    for (const f of files) t.items.add(f)
+    input.files = t.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  pick(new File(['x'], 'a.txt'))
+  pick(new File(['x'], 'b.txt'))
+  expect([...input.files!].map((f) => f.name)).toEqual(['b.txt'])
+  await mounted('file-drop', { id: 'off', disabled: true })
+  const root = document.querySelector<HTMLElement>('[data-part="file-drop-root"]')!
+  expect(root.hasAttribute('data-disabled')).toBe(true)
+  const t = new DataTransfer()
+  t.items.add(new File(['x'], 'a.txt'))
+  root.dispatchEvent(Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: t }))
+  expect(document.querySelector('[data-part="file-list"]')).toBeNull()
+})
+
+test('#1244 file drop: the file and remove slots\' icons go in each listed file (an island\'s slots stay out of its loop); without them, empty (CSS draws the extension and ×)', async () => {
+  const pick = (input: HTMLInputElement, ...files: File[]) => {
+    const t = new DataTransfer()
+    for (const f of files) t.items.add(f)
+    input.files = t.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  await mounted('file-drop', { id: 'i' }, { file: '<svg data-icon="file"></svg>', remove: '<svg data-icon="x"></svg>' })
+  pick(document.querySelector('input')!, new File(['x'], 'notes.txt'), new File(['x'], 'b.txt'))
+  const previews = [...document.querySelectorAll('[data-part="file-preview"]')]
+  expect(previews.map((p) => [p.getAttribute('data-ext'), p.innerHTML])).toEqual([['txt', '<svg data-icon="file"></svg>'], ['txt', '<svg data-icon="file"></svg>']])
+  expect([...document.querySelectorAll('[data-part="file-remove"]')].map((b) => b.innerHTML)).toEqual(['<svg data-icon="x"></svg>', '<svg data-icon="x"></svg>'])
+  document.querySelector<HTMLButtonElement>('[aria-label="Remove notes.txt"]')!.click() // the list re-renders: the rest keep theirs
+  expect(document.querySelector('[data-part="file-remove"]')!.innerHTML).toBe('<svg data-icon="x"></svg>')
+  await mounted('file-drop', { id: 'n' })
+  pick(document.querySelector('input')!, new File(['x'], 'notes.txt'))
+  expect(document.querySelector('[data-part="file-preview"]')!.innerHTML).toBe('')
+  expect(document.querySelector('[data-part="file-remove"]')!.innerHTML).toBe('') // ui.css draws its ×
+})

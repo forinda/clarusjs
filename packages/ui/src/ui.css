@@ -1387,6 +1387,121 @@
     }
   }
   /* end part */
+  /* part: file-drop */
+  /* File drop: a dashed zone (the file input's label: an icon, the label, hints) that lights up while files are over
+     it and shows the input's keyboard focus; the input is hidden from the eye, not from focus. Each listed file: a
+     preview (an image's own, else an icon, else its extension), its name, its size and a remove button. */
+  :where([data-part='file-drop-root']) {
+    display: grid;
+    gap: var(--ui-space-3);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='file-drop']) {
+    display: grid;
+    justify-items: center;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-8) var(--ui-space-4);
+    border: 1px dashed var(--ui-input);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    text-align: center;
+    cursor: pointer;
+  }
+  :where([data-part='file-drop']):hover,
+  :where([data-part='file-drop-root'][data-dragging]) > :where([data-part='file-drop']) {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent-soft);
+  }
+  :where([data-part='file-drop-root'][data-invalid]) > :where([data-part='file-drop']) {
+    border-color: var(--ui-danger);
+  }
+  :where([data-part='file-drop-root'][data-disabled]) > :where([data-part='file-drop']) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  :where([data-part='file-label']) {
+    font-weight: var(--ui-weight-semibold);
+  }
+  :where([data-part='file-hint']) {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  :where([data-part='file-input']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  :where([data-part='file-drop-root']:has([data-part='file-input']:focus-visible)) > :where([data-part='file-drop']) {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
+  }
+  :where([data-part='file-list']) {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :where([data-part='file-item']) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: var(--ui-space-3);
+    align-items: center;
+    padding: var(--ui-space-2);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+  }
+  :where([data-part='file-preview']) {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-muted-bg);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    text-transform: uppercase;
+    object-fit: cover;
+  }
+  /* The defaults an empty slot leaves to CSS (ponytail: an island's slots have no fallback yet, forinda/clarusjs#1263). */
+  :where(span[data-part='file-preview']):empty::before {
+    content: attr(data-ext);
+  }
+  :where([data-part='file-name']) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :where([data-part='file-size']) {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='file-remove']) {
+    display: grid;
+    place-items: center;
+    min-width: 24px;
+    min-height: 24px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+  }
+  :where([data-part='file-remove']):empty::before {
+    content: '×';
+  }
+  :where([data-part='file-remove']):hover {
+    background: var(--ui-accent-soft);
+    color: var(--ui-fg);
+  }
+  :where([data-part='file-remove']):focus-visible {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
+  }
+  /* end part */
   /* part: drag-drop */
   /* Drag and drop: items show they can be grabbed (and keep a touch drag from scrolling the page); the grabbed one
      lifts; the zone under it is outlined, and a line marks where it would land. */
