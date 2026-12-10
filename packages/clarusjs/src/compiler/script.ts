@@ -252,9 +252,8 @@ function scopeNames(node: N, parent?: N | null): Set<string> {
       if (node.body.type === 'BlockStatement') (node.body.body as N[]).forEach(declare)
       break
     case 'BlockStatement': case 'StaticBlock': (node.body as N[]).forEach(declare); break
-    // A switch's cases share one scope (#883 C3): a `let` in any case is declared in every case, tests included, but
-    // not in the discriminant, `switch (k)`, which reads the outer name. So each case is the scope, given its switch.
-    case 'SwitchCase': if (parent?.type === 'SwitchStatement') for (const c of parent.cases as N[]) (c.consequent as N[]).forEach(declare); break
+    // #883: a switch's cases share a scope, which the discriminant is outside of.
+    case 'SwitchCase': for (const c of parent?.cases ?? []) (c.consequent as N[]).forEach(declare); break
     case 'ForStatement': if (node.init) declare(node.init); break
     case 'ForInStatement': case 'ForOfStatement': declare(node.left); break
     case 'CatchClause': patternNames(node.param, names); break
@@ -555,40 +554,24 @@ export function analyzeScript(code: string, file: string, source: string, offset
       if (kind && d.id.type === 'Identifier') signals.set(d.id.name, kind)
     }
   }
-  // #883 C1: `let { a, b } = state({…})` gives plain values, not signals, and the browser's `const` makes a later
-  // `a = 2` throw: the island is dead while the server renders. Anywhere in the script, as the rewrite is.
-  print(ast, code, (node) => {
-    if (node.type !== 'VariableDeclarator' || node.id.type === 'Identifier') return undefined
-    const kind = signalCall(node.init)
-    if (kind) throw new ClarusError(`${kind}() can't be destructured (its names would be plain values that nothing updates): declare one state per name, or one state holding the object and read its fields (let point = ${kind}(…), then point.x)`, file, source, offset + node.id.start)
-    return undefined
-  })
-  // #883 C5: count.set(…) / count.get() on a signal's name. The script reads and writes a signal by its name, and the
-  // browser adds .get() itself: count.get().set(…) throws at attach. A real Map or Set in state keeps its own get(key).
-  const mapLike = new Set([...signals.keys()].filter((name) => {
-    const d = (ast.body as N[]).flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]) : [])).find((x) => x.id.type === 'Identifier' && x.id.name === name)
-    const arg = d?.init?.arguments?.[0]
-    return arg?.type === 'NewExpression' && arg.callee.type === 'Identifier' && /^(Weak)?(Map|Set)$/.test(arg.callee.name)
-  }))
-  walkNames(ast, code, new Set([...signals.keys()].filter((n) => !mapLike.has(n))), (node, active) => {
-    const wrong = signalMethod(node, active, signals)
-    if (wrong) throw new ClarusError(wrong, file, source, offset + node.start)
+  // #883: a destructured state() gives plain values (and a const in the browser); count.set()/count.get() on a
+  // signal's name compiles to count.get().set(). A Map's get(key) and set(key, value) take more arguments.
+  walkNames(ast, code, new Set(signals.keys()), (node, active) => {
+    const kind = node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' && signalCall(node.init)
+    const wrong = kind ? `${kind}() can't be destructured: declare one state per name, or one state holding the object` : signalMethod(node, active)
+    if (wrong) throw new ClarusError(wrong, file, source, offset + node.start) // a declarator starts at its pattern
     return undefined
   })
   return signals
 }
 
-/** A signal's own get()/set() written on its name (`count.get()`, `count.set(v)`): what to write instead, if so. */
-function signalMethod(node: N, active: Set<string>, signals?: Signals): string | undefined {
-  if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' || node.callee.computed || node.callee.optional) return undefined
-  const object = node.callee.object as N
-  const method = node.callee.property.name
-  if (object.type !== 'Identifier' || !active.has(object.name)) return undefined
-  const name = object.name as string
-  if (method === 'get' && node.arguments.length === 0) return `${name}.get(): a script or handler reads a signal by its name, and the compiler adds .get(): read it as ${name}`
-  if (method !== 'set' || node.arguments.length !== 1) return undefined
-  if (signals?.get(name) === 'derived') return `${name}.set(…): ${name} is derived, so it follows what it reads: change that state instead`
-  return `${name}.set(…): a script or handler writes a signal by assigning to its name, and the compiler calls set(): write ${name} = … (${name}++ and ${name} += … work too)`
+/** `count.get()` or `count.set(v)` on a signal's name: what to write instead. */
+function signalMethod(node: N, active: Set<string>): string | undefined {
+  const c = node.callee // a member whose object is a name: only an Identifier has one
+  if (node.type !== 'CallExpression' || c.computed || !active.has(c.object?.name)) return undefined
+  const n = c.object.name, args = node.arguments.length
+  if (c.property.name === 'get' && !args) return `${n}.get(): read it as ${n}`
+  if (c.property.name === 'set' && args === 1) return `${n}.set(…): write ${n} = …`
 }
 
 // Scope-aware: a parameter or local that shadows a signal name turns the rewrite off inside that scope.
@@ -640,7 +623,7 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
       const right = rec(node.right)
       const value = node.operator === '=' ? right : `${name}.get() ${node.operator.slice(0, -1)} (${right})`
       if (parent?.type === 'ExpressionStatement') return `${name}.set(${value})` // value unused
-      // Used (a = b = v, x = (a += 1)): set() returns nothing, so the expression gives the value it set (#1226).
+      // Used (a = b = v): set() returns nothing (#1226).
       return `((__cl_v) => (${name}.set(__cl_v), __cl_v))(${value})`
     }
     if (node.type === 'Property' && node.shorthand && isSignal(node.value)) {
@@ -932,9 +915,8 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
   const say = (name: string, start: number, what: string, instead: string) =>
     found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})` })
   walkNames(parseScript(code), code, names, (node, active) => {
-    // count.set(v) / count.get() is the signal's own API, not a Map's (#883 C5): say to assign, not to copy a Map.
-    const own = signalMethod(node, active)
-    if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' } // once per call
+    const own = signalMethod(node, active) // #883: not a Map's set()
+    if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
       const root = rootOf(node.callee.object)
