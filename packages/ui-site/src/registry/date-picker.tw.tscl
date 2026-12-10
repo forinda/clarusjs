@@ -19,11 +19,13 @@
     min?: string
     /** The latest day ('YYYY-MM-DD', or 'today'); later days are unavailable. */
     max?: string
+    /** Other days that can't be picked ('YYYY-MM-DD'): holidays, booked days. */
+    disabled?: string[]
     /** The language and region for its months and days, as a BCP 47 tag (en-US). */
     locale?: string
     /** The first day of the week: 0 is Sunday … 6 is Saturday. */
     firstDay?: number
-  }>(() => ({ name: 'date', placeholder: 'Pick a date', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
+  }>(() => ({ name: 'date', placeholder: 'Pick a date', range: false, min: '', max: '', disabled: [], locale: 'en-US', firstDay: 0 }))
   /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
   let value = defModel<string>(() => '')
   /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
@@ -102,6 +104,7 @@
       [range]="props.range"
       [min]="props.min"
       [max]="props.max"
+      [disabled]="props.disabled"
       [locale]="props.locale"
       [firstDay]="props.firstDay"
       [(value)]="value"

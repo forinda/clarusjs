@@ -2,7 +2,7 @@
   Calendar: a month of days to pick from, by pointer or keyboard. Arrow keys move a day (left, right) or a week (up,
   down); PageUp and PageDown a month, with Shift a year; Home and End the week's first and last day; Enter or Space
   picks. Bind the day with [(value)] ('YYYY-MM-DD'); [range]="true" picks a start ([(value)]) and an end ([(end)]).
-  id prefixes its days' ids (two calendars on a page need different ones). min and max bound it ('today' for the visitor's day) (days outside stay reachable, and say they're unavailable). locale names the months and days
+  id prefixes its days' ids (two calendars on a page need different ones). min and max bound it ('today' for the visitor's day), and disabled lists other days off (days off stay reachable, and say they're unavailable). locale names the months and days
   (en-US unless you say); firstDay is the week's first day (0 Sunday … 6 Saturday). Its dates are calendar-dates.ts.
 --}}
 
@@ -21,11 +21,13 @@
     min?: string
     /** The latest day ('YYYY-MM-DD', or 'today'); later days are unavailable. */
     max?: string
+    /** Other days that can't be picked ('YYYY-MM-DD'): holidays, booked days. */
+    disabled?: string[]
     /** The language and region for its months and days, as a BCP 47 tag (en-US). */
     locale?: string
     /** The first day of the week: 0 is Sunday … 6 is Saturday. */
     firstDay?: number
-  }>(() => ({ id: 'calendar', label: 'Calendar', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
+  }>(() => ({ id: 'calendar', label: 'Calendar', range: false, min: '', max: '', disabled: [], locale: 'en-US', firstDay: 0 }))
   /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
   let value = defModel<string>(() => '')
   /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
@@ -51,7 +53,7 @@
   const weeks = () => monthGrid(focus, props.firstDay)
   const days = () =>
     weeks()[0].map((d) => ({ short: date(d.iso, { weekday: 'short' }), long: date(d.iso, { weekday: 'long' }) }))
-  const off = (iso) => (lo() !== '' && iso < lo()) || (hi() !== '' && iso > hi())
+  const off = (iso) => (lo() !== '' && iso < lo()) || (hi() !== '' && iso > hi()) || props.disabled.includes(iso)
   const picked = (iso) => (props.range ? iso === value || iso === end : iso === value)
   // Between a start and an end (or, while choosing the end, the day under the pointer).
   const between = (iso) => props.range && value !== '' && inRange(iso, value, end || hovered || value) && !picked(iso)

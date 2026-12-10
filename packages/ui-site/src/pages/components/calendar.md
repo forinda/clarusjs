@@ -29,7 +29,7 @@ Bind the day with `[(value)]`, as `'YYYY-MM-DD'`: dates are plain strings, so no
 
 ### Limits
 
-`min` and `max`: days outside stay reachable by keyboard, say they're unavailable, and can't be picked.
+`min` and `max`, and `disabled` (a list of other days off, `'YYYY-MM-DD'`): those days stay reachable by keyboard, say they're unavailable, and can't be picked.
 
 <calendarLimitsDemo />
 
@@ -56,7 +56,7 @@ Copy both files into `src/components/ui/`: `calendar.tscl` (in plain CSS, or in 
 ## Styling
 
 - **On the root:** `class`, `style`, `id`, `aria-*` and `data-*` written on the tag land on its root element; `class` and `style` merge with its own.
-- **Selectors:** `data-part` names `calendar`, `calendar-head`, `calendar-title`, `calendar-prev`, `calendar-next`, `calendar-prev-year`, `calendar-next-year`, `calendar-month`, `calendar-year`, `calendar-grid` and `calendar-day`; state attributes `data-range` on the root, and on a day `aria-pressed` (picked), `aria-current="date"` (today), `aria-disabled` (outside the limits), `data-outside` (another month), `data-between` (inside a range) and `data-date` (its day, `YYYY-MM-DD`, which the keys focus by).
+- **Selectors:** `data-part` names `calendar`, `calendar-head`, `calendar-title`, `calendar-prev`, `calendar-next`, `calendar-prev-year`, `calendar-next-year`, `calendar-month`, `calendar-year`, `calendar-grid` and `calendar-day`; state attributes `data-range` on the root, and on a day `aria-pressed` (picked), `aria-current="date"` (today), `aria-disabled` (outside the limits, or in `disabled`), `data-outside` (another month), `data-between` (inside a range) and `data-date` (its day, `YYYY-MM-DD`, which the keys focus by).
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs
