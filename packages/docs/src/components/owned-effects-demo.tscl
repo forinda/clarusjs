@@ -6,7 +6,7 @@
   let ticks = state(0)
   function watch() {
     effect(() => {
-      const t = ticks // follows ticks while the panel is open
+      void ticks // follows ticks while the panel is open
       untrack(() => { running++ }) // counted, not followed
       onDispose(() => { running-- })
     })
