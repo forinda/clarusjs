@@ -87,6 +87,23 @@ test('#1217 OTP field: one native input for one-time codes over a box per digit,
   expect(statefulOf('otp-field')).toBe(true)
 })
 
+test('#1216 slider: native range inputs (one, or two for a range) in a labelled group; the fill\'s ends as CSS variables', async () => {
+  const one = await render('slider', { id: 'vol', label: 'Volume', name: 'vol', value: 30 })
+  expect(one).toBe('<div data-part="slider-root" role="group" aria-labelledby="vol-label" style="--ui-slider-lo: 0%; --ui-slider-hi: 30.00%">'
+    + '<label id="vol-label" for="vol" data-part="label">Volume</label><div data-part="slider-track"><div data-part="slider-range"></div>'
+    + '<input type="range" data-part="slider-thumb" id="vol" min="0" max="100" step="1" name="vol" value="30"></div></div>')
+  const two = await render('slider', { id: 'p', label: 'Price', min: 0, max: 200, range: [50, 150], readout: true, marks: [0, 100, 200], format: { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }, name: 'price' })
+  expect(two).toContain('data-range="" style="--ui-slider-lo: 25.00%; --ui-slider-hi: 75.00%"')
+  expect(two).toContain('<output for="p" data-part="slider-value" aria-hidden="true">€50 – €150</output>')
+  expect(two.match(/<input type="range"[^>]*>/g)).toEqual([
+    '<input type="range" data-part="slider-thumb" id="p" aria-label="Minimum" min="0" max="200" step="1" name="price" aria-valuetext="€50" value="50">',
+    '<input type="range" data-part="slider-thumb" aria-label="Maximum" min="0" max="200" step="1" name="price" aria-valuetext="€150" value="150">',
+  ])
+  expect(two).toContain('<div data-part="slider-marks" aria-hidden="true"><span data-part="slider-mark" style="--ui-slider-mark: 0.00%">€0</span><span data-part="slider-mark" data-active="" style="--ui-slider-mark: 50.00%">€100</span>')
+  expect(await render('slider', { id: 'd', label: 'D', disabled: true })).toMatch(/^<div data-part="slider-root"[^>]* data-disabled=""[\s\S]* disabled/)
+  expect(statefulOf('slider')).toBe(true)
+})
+
 test('every part type-checks and lints clean (clarusjs check --strict, as a project of them)', async () => {
   const { check } = await import(pathToFileURL(resolve(import.meta.dirname, '../node_modules/clarusjs/src/cli/check.ts')).href)
   const { cpSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } = await import('node:fs')

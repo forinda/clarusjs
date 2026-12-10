@@ -135,6 +135,7 @@ export const registry: Entry[] = [
     parts: ['otp-field.tscl'],
     uses: [],
     island: true,
+    since: '0.5.0',
     sections: ['focus', 'field-select', 'otp-field', 'motion'],
   },
   {
@@ -697,6 +698,19 @@ export const registry: Entry[] = [
     island: true,
     since: '0.4.0',
     sections: ['focus', 'field-select', 'number-field', 'motion'],
+  },
+  {
+    name: 'range-slider',
+    group: 'Form',
+    title: 'Range slider',
+    description: 'One thumb or two for a range: native range inputs, kept apart, with a readout, marks and a formatted value.',
+    files: ['range-slider.css'],
+    tailwind: ['range-slider.tw.css'],
+    parts: ['slider.tscl'],
+    uses: [],
+    island: true,
+    since: '0.5.0',
+    sections: ['focus', 'field-select', 'slider', 'motion'],
   },
   {
     name: 'editor',

@@ -74,6 +74,7 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `chip-input` | values as removable chips, added with Enter or a comma (typed or pasted), each a hidden input for the form |
 | `number-field` | a number input with − and + buttons, arrow keys, Page Up and Down, Home and End on its step grid; `[format]` shows it in a locale's form |
 | `otp-field` | one native input for a one-time code (`autocomplete="one-time-code"`) laid over a box per digit: typing advances, Backspace goes back, arrows move, a paste fills every box; `[(value)]`, `(complete)` |
+| `slider` | native range inputs, one thumb or two for a range (`[(value)]` or `[(range)]`): keys, drag and form values are the browser's; the island keeps a range's thumbs `gap` apart, moves the nearer one to a press on the track, and sets `--ui-slider-lo` / `--ui-slider-hi`; `readout`, `marks`, `format` |
 | `date-field`, `time-field` | a date or a time as segments (`role="spinbutton"`) in the locale's order, typed or stepped, with a hidden ISO value |
 | `sortable-list` | a list reordered by drag or the keyboard (`dragDrop`), `[(value)]` |
 | `toast-region` | shows the `toast()` queue: once, in the layout; a live region, toasts swiped away (`swipe`), templates by kind |

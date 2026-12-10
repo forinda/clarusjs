@@ -433,6 +433,41 @@ test('#1217 OTP field: typing advances, typed on a filled box replaces it, Backs
   expect(active()).toBe(3) // full: the last box, not past it
 })
 
+test('#1216 slider: a range\'s thumbs keep their gap and don\'t cross; a press on the track moves the nearer one; change on commit', async () => {
+  const changes: unknown[] = []
+  await mounted('slider', { id: 'p', label: 'Price', min: 0, max: 100, step: 10, gap: 20, range: [20, 60] })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; if (d.name === 'change') changes.push(d.value) })
+  const root = document.querySelector<HTMLElement>('[data-part="slider-root"]')!
+  const [a, b] = [...document.querySelectorAll('input')] as HTMLInputElement[]
+  const move = (input: HTMLInputElement, v: number) => { input.value = String(v); input.dispatchEvent(new Event('input', { bubbles: true })) }
+  move(a!, 70) // past the high thumb: stops a gap below it
+  expect(a!.value).toBe('40')
+  const ends = () => [root.style.getPropertyValue('--ui-slider-lo'), root.style.getPropertyValue('--ui-slider-hi')]
+  expect(ends()).toEqual(['40.00%', '60.00%'])
+  a!.dispatchEvent(new Event('change', { bubbles: true }))
+  expect(changes).toEqual([[40, 60]])
+  move(b!, 30)
+  expect(b!.value).toBe('60')
+  // A press on the track at 90%: nearer the high thumb, which goes there
+  const track = document.querySelector<HTMLElement>('[data-part="slider-track"]')!
+  track.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 20, right: 200, bottom: 20, x: 0, y: 0, toJSON() {} })
+  track.dispatchEvent(new PointerEvent('pointerdown', { clientX: 180, bubbles: true }))
+  expect([a!.value, b!.value]).toEqual(['40', '90'])
+  expect(changes.at(-1)).toEqual([40, 90])
+  expect(document.activeElement).toBe(b)
+  b!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) // on a thumb: the browser drags it
+  expect(root.hasAttribute('data-dragging')).toBe(true)
+  track.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+  expect(root.hasAttribute('data-dragging')).toBe(false)
+})
+
+test('#1216 slider: one thumb follows its input; the fill\'s end moves with it', async () => {
+  await mounted('slider', { id: 'v', label: 'Volume', value: 30 })
+  const input = document.querySelector('input')!
+  input.value = '55'; input.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(document.querySelector<HTMLElement>('[data-part="slider-root"]')!.style.getPropertyValue('--ui-slider-hi')).toBe('55.00%')
+})
+
 test('#678 date field: typing fills segments and moves on; arrows step and wrap; the day stays in its month; Backspace empties', async () => {
   await mounted('date-field', { id: 'd', label: 'Date', name: 'd' })
   const seg = (t: string) => document.querySelector<HTMLElement>(`[data-segment="${t}"]`)!
