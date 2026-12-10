@@ -52,6 +52,14 @@ export default function cities(request: Request): Response {
 }
 ```
 
+### Your own rows and icon
+
+Compose mode: `[options]="[]"` and the rows written as `<li data-part="option" data-value="…">`, any markup; `data-label` is the text the field shows once one is picked, `data-disabled` and a `data-part="option-description"` work as in the array. They're wired where they are and never re-rendered. The `chevron` slot puts an icon after the input (a click on it opens or closes the list); empty, it takes no room. (Rows go in the combobox's own slot until islands take row templates, forinda/clarusjs#1263.)
+
+<comboboxComposeDemo />
+
+<<< ../../registry/combobox-compose-demo.tscl
+
 ## API
 
 <componentApi name="combobox" />
@@ -71,7 +79,7 @@ Copy it into `src/components/ui/` as `combobox.css`. It's the same as `@clarusjs
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `field`, `select`, `label`, `control`, `description`, `error`, `option`, `combobox`, `input`, `chip`, `listbox`, `status`, `option-description` (an option's second line). An option has `data-disabled` and `aria-disabled` when it can't be picked.
+- **Selectors:** `data-part` names `field`, `select`, `label`, `control`, `description`, `error`, `option`, `combobox`, `input`, `chip`, `listbox`, `status`, `option-description` (an option's second line), `combobox-chevron` (the `chevron` slot's icon; empty, it takes no room). An option has `data-disabled` and `aria-disabled` when it can't be picked.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

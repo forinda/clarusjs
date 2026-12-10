@@ -1,7 +1,10 @@
 {{-- Command palette: a dialog with a search field over a grouped list of commands, opened with ⌘K (Ctrl+K) or a
      dialog-trigger. Typing filters by label and description while ↑ ↓ move through what's left; Enter runs one,
      (select) says which, and the palette closes, focus going back to where it was. Escape closes it too. The
-     commands run last come first, under Recent, until something is typed. Built on Dialog and Listbox. --}}
+     commands run last come first, under Recent, until something is typed. Built on Dialog and Listbox.
+     ponytail: no slots (a search icon, an empty state) and no compose mode here yet: its input and list sit inside the
+     dialog's content, and an island can't pass slots into a part's content (forinda/clarusjs#1263). For your own rows
+     today, build the palette from dialog.tscl and listbox.tscl's compose mode. --}}
 @import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
 @import uiListbox from '@clarusjs/ui-primitives/listbox.tscl'
 <script lang="ts">

@@ -13,9 +13,19 @@
   Keyboard: ↑ ↓ move, Home / End jump, Enter (and Space on the list) picks, typing on the list jumps to the next
   option starting with what's typed. Disabled options are skipped and can't be picked. (select) comes first with the
   option's value and whether it's now selected; $info.cancel() keeps it from happening.
+
+  Compose mode: leave out [options] and write the rows yourself, any markup (icons, avatars, components), each marked
+  data-part="option" with data-value (and data-disabled, data-label, a data-part="option-description"), optionally in
+  data-part="listbox-group" wrappers with a data-part="listbox-group-label". The listbox wires them in place (ids,
+  role, ARIA, keys, picks, hidden while [query] filters them out) and never re-renders them (compose-rows.ts):
+  The empty slot shows what you put in it (an illustration, a "create" button) while nothing matches, under [empty].
+  <listbox id="people" label="People" [(value)]="who">
+    <div data-part="option" data-value="ann"><img src="/ann.jpg" alt="" /> Ann</div>
+  </listbox>
 --}}
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
+  import { readRows, rowOf, syncRows } from './compose-rows.ts'
   type Option = { value: string; label: string; description?: string; disabled?: boolean; group?: string }
   const { id, label, options = [], multiple = false, query = '', input = '', empty = 'No match' } = defProps<{
     /** Its id, unique on the page: its options' ids are made from it. */
@@ -40,16 +50,18 @@
   const emit = defEvents<{ select: { value: string; selected: boolean } }>()
 
   let activeValue = state('')
+  let composed = state<Option[] | null>(null) // compose mode: the user's own rows, read once (compose-rows.ts)
   let typed = ''
   let timer: ReturnType<typeof setTimeout> | undefined
   const chosen = derived(() => (multiple ? values : value ? [value] : []))
   const shown = derived(() => {
     const q = query.trim().toLowerCase()
-    return q ? options.filter((o) => (o.label + ' ' + (o.description ?? '')).toLowerCase().includes(q)) : options
+    const all = composed ?? options
+    return q ? all.filter((o) => (o.label + ' ' + (o.description ?? '')).toLowerCase().includes(q)) : all
   })
   const groups = derived(() => {
     const out: { name: string; options: Option[] }[] = []
-    for (const o of shown) {
+    for (const o of composed ? [] : shown) {
       const name = o.group ?? ''
       const last = out.at(-1)
       if (last && last.name === name) last.options.push(o)
@@ -99,20 +111,33 @@
       document.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' })
     }
   }
+  // Compose mode: the rows written in its slot are read and wired, never re-rendered.
   // With [input]: that input takes the keys and names the active option.
   function wire(list: HTMLElement): () => void {
-    const field = input ? document.getElementById(input) : null
-    if (!field) return () => {}
-    field.setAttribute('aria-controls', list.id)
-    field.addEventListener('keydown', key)
-    const stop = effect(() => {
-      if (active) field.setAttribute('aria-activedescendant', optionId(active))
-      else field.removeAttribute('aria-activedescendant')
-    })
-    return () => {
-      field.removeEventListener('keydown', key)
-      stop()
+    const stops: (() => void)[] = []
+    const rows = readRows(list)
+    if (rows.length) {
+      composed = rows
+      const click = (event: Event) => {
+        const v = rowOf(event.target)
+        const o = v === undefined ? undefined : composed?.find((x) => x.value === v)
+        if (o) pick(o, event)
+      }
+      list.addEventListener('click', click)
+      stops.push(() => list.removeEventListener('click', click))
+      stops.push(effect(() => syncRows(list, id, { chosen, active: active?.value, shown: shown.map((o) => o.value) })))
     }
+    const field = input ? document.getElementById(input) : null
+    if (field) {
+      field.setAttribute('aria-controls', list.id)
+      field.addEventListener('keydown', key)
+      stops.push(() => field.removeEventListener('keydown', key))
+      stops.push(effect(() => {
+        if (active) field.setAttribute('aria-activedescendant', optionId(active))
+        else field.removeAttribute('aria-activedescendant')
+      }))
+    }
+    return () => stops.forEach((stop) => stop())
   }
 </script>
 
@@ -154,6 +179,8 @@
         }
       </div>
     }
+    <slot />
   </div>
   <p role="status" data-part="status">{{ shown.length ? '' : empty }}</p>
+  <div data-part="listbox-empty" [hidden]="shown.length > 0"><slot name="empty" /></div>
 </div>

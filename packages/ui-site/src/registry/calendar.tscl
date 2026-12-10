@@ -107,7 +107,7 @@
       aria-label="Previous year"
       (click)="show(clamp(addMonths(focus, -12), lo(), hi()))"
     >
-      <icon name="lucide:chevrons-left" />
+      <span data-part="calendar-icon"><icon name="lucide:chevrons-left" /></span><slot name="prev-year" />
     </button>
     <button
       type="button"
@@ -115,7 +115,7 @@
       aria-label="Previous month"
       (click)="show(clamp(addMonths(focus, -1), lo(), hi()))"
     >
-      <icon name="lucide:chevron-left" />
+      <span data-part="calendar-icon"><icon name="lucide:chevron-left" /></span><slot name="prev" />
     </button>
     <p data-part="calendar-title" aria-live="polite">{{ date(focus, { month: 'long', year: 'numeric' }) }}</p>
     <select
@@ -142,7 +142,7 @@
       aria-label="Next month"
       (click)="show(clamp(addMonths(focus, 1), lo(), hi()))"
     >
-      <icon name="lucide:chevron-right" />
+      <span data-part="calendar-icon"><icon name="lucide:chevron-right" /></span><slot name="next" />
     </button>
     <button
       type="button"
@@ -150,7 +150,7 @@
       aria-label="Next year"
       (click)="show(clamp(addMonths(focus, 12), lo(), hi()))"
     >
-      <icon name="lucide:chevrons-right" />
+      <span data-part="calendar-icon"><icon name="lucide:chevrons-right" /></span><slot name="next-year" />
     </button>
   </div>
   <table
@@ -281,6 +281,13 @@
       background: var(--ui-bg);
       color: var(--ui-fg);
       cursor: pointer;
+    }
+    /* An icon of yours in a prev / next slot takes the place of the default one. */
+    :where([data-part='calendar-icon']) {
+      display: contents;
+    }
+    :where([data-part='calendar-icon']:has(~ *)) {
+      display: none;
     }
     :where([data-part='calendar-grid']) {
       border-collapse: collapse;

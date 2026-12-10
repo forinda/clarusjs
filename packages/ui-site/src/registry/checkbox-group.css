@@ -57,6 +57,32 @@
   :where([data-part='switch']) input:checked::after {
     inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
   }
+  /* A checkbox whose indicator slot has an icon: the box is drawn here and the icon sits on it while checked or mixed;
+     empty, the slot takes no room and the native box shows. */
+  :where([data-part='checkbox-indicator']:not(:has(*))) {
+    display: none;
+  }
+  :where([data-part='checkbox-indicator']) {
+    display: inline-grid;
+    place-items: center;
+    width: max(18px, calc(var(--ui-space) * 4.5));
+    margin-inline-start: calc(var(--ui-space) * -6.5);
+    color: var(--ui-accent-fg);
+    pointer-events: none;
+  }
+  :where([data-part='checkbox'][data-state='unchecked']) > :where([data-part='checkbox-indicator']) > * {
+    visibility: hidden;
+  }
+  :where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *)) input {
+    appearance: none;
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-bg);
+  }
+  :where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *)) input:is(:checked, :indeterminate) {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent);
+  }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;
     cursor: not-allowed;

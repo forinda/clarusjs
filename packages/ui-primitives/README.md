@@ -65,15 +65,15 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `toolbar`, `toolbar-separator` | `role="toolbar"` with one Tab stop and arrow keys (`rovingFocus`) |
 | `toggle` | a button with `aria-pressed`, `[(pressed)]` |
 | `toggle-group`, `toggle-item` | toggles in a group, one pressed or several, `[(value)]` or `[(values)]`; arrow keys (`rovingFocus`) |
-| `switch`, `checkbox` | a native checkbox in its label, `[(checked)]`; the checkbox's `[indeterminate]` is the mixed state, `data-state` names all three |
+| `switch`, `checkbox` | a native checkbox in its label, `[(checked)]`; the checkbox's `[indeterminate]` is the mixed state, `data-state` names all three; an `indicator` slot for your own check icon |
 | `checkbox-group`, `checkbox-item` | native checkboxes in a fieldset, read from the group's context; an optional "all" box with the mixed state; `[(value)]`, `(change)` |
 | `radio-group`, `radio` | native radios in a fieldset; the radios read the group from context; the group is an island (`[(value)]`, `(change)`) |
 | `field` | label, input, description and error wired by id; Base UI's `data-touched`, `data-dirty`, `data-invalid` |
 | `fieldset` | `<fieldset>` and `<legend>` with a description; `[disabled]` disables every control in it |
 | `form-errors` | an error summary (`role="alert"`) linking to each field; a link focuses its field |
 | `select` | a native `<select>`, the customizable one (`appearance: base-select`) where the browser has it; `[(value)]`, `(change)` |
-| `combobox` | an input that filters a list as you type: one pick or several, options from the server, options with a description or disabled, `(change)` that a parent can cancel |
-| `listbox` | `role="listbox"` on its own: options in groups, with descriptions, disabled; one pick or several; the active option by `aria-activedescendant`, from the list or from an `[input]` of yours; filtered by `[query]`; typeahead; `(select)` that can be cancelled |
+| `combobox` | an input that filters a list as you type: one pick or several, options from the server, options with a description or disabled, `(change)` that a parent can cancel; compose mode (your own `data-part="option"` rows, wired in place); a `chevron` slot |
+| `listbox` | `role="listbox"` on its own: options in groups, with descriptions, disabled; one pick or several; the active option by `aria-activedescendant`, from the list or from an `[input]` of yours; filtered by `[query]`; typeahead; `(select)` that can be cancelled; compose mode (your own `data-part="option"` rows, wired in place); an `empty` slot |
 | `autocomplete` | a text input with a list of suggestions (`role="combobox"`), optionally completed inline; the text is the value |
 | `chip-input` | values as removable chips, added with Enter or a comma (typed or pasted), each a hidden input for the form |
 | `number-field` | a number input with − and + buttons, arrow keys, Page Up and Down, Home and End on its step grid; `[format]` shows it in a locale's form |

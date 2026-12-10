@@ -79,6 +79,13 @@
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
     @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset);
   }
+  /* The chevron slot's icon, at the end of the control; empty, it takes no room. */
+  :where([data-part='combobox-chevron']) {
+    @apply inline-flex ms-auto text-(color:--ui-muted) cursor-pointer;
+  }
+  :where([data-part='combobox-chevron']:not(:has(*))) {
+    @apply hidden;
+  }
   :where([data-part='listbox']) {
     @apply mt-(--ui-space-1) p-(--ui-space-1) border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);
   }
@@ -126,6 +133,17 @@
   }
   :where([data-part='listbox-group-label']) {
     @apply py-(--ui-space-1) px-(--ui-space-2) text-(color:--ui-muted) text-(length:--ui-text-sm) font-[var(--ui-weight-semibold)];
+  }
+  /* Compose mode: the user's rows sit straight in the list or in their groups; filtered out, they're hidden. */
+  :where([data-part='listbox']) :where([data-part='option'][hidden], [data-part='listbox-group'][hidden]) {
+    @apply hidden;
+  }
+  /* The empty slot's content, while nothing matches. */
+  :where([data-part='listbox-empty']) {
+    @apply p-(--ui-space-2) text-center text-(color:--ui-muted);
+  }
+  :where([data-part='listbox-empty']:not(:has(*))) {
+    @apply hidden;
   }
 
   @media (prefers-reduced-motion: reduce) {

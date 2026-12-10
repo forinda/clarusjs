@@ -25,10 +25,17 @@
   'deselect' or 'remove', and $info.cancel() keeps it from happening:
   <combobox … (change)="if (tooMany && $event.selected) $info.cancel()" />
   Give each one its own id: its listbox and options are named after it.
+
+  Compose mode: pass [options]="[]" and write the rows yourself as <li data-part="option" data-value="…"> (any markup;
+  data-disabled, data-label for the text the field shows once picked, a data-part="option-description"); they're wired
+  in place and never re-rendered (compose-rows.ts). The chevron slot takes an icon after the input (a click toggles the
+  list); empty, it takes no room.
 --}}
 
 <script lang="ts">
   import { json, resource } from 'clarusjs/fetch'
+  import { effect } from 'clarusjs/runtime'
+  import { readRows, rowOf, syncRows } from './compose-rows.ts'
   type Option = { value: string; label: string; description?: string; disabled?: boolean }
   const props = defProps<{
     /** Its id, unique on the page: its parts' ids are made from it. */
@@ -63,6 +70,7 @@
   let known = state<Record<string, string>>({}) // labels of remote options picked, by value (the next search may not list them)
   let timer: ReturnType<typeof setTimeout> | undefined
   let open = state(false)
+  let composed = state<Option[] | null>(null) // compose mode: the user's own rows, read once (compose-rows.ts)
   let active = state(0)
   // What's chosen, as a list in both modes.
   const chosen = derived(() => (props.multiple ? values : value ? [value] : []))
@@ -89,9 +97,10 @@
     const answer: Option[] | undefined = remote.value // read first, always: the first (search) answer arrives after this runs
     if (remotely()) return answer ?? []
     const q = query.trim().toLowerCase()
-    return q ? props.options.filter((o) => (o.label + ' ' + (o.description ?? '')).toLowerCase().includes(q)) : props.options
+    const all = composed ?? props.options
+    return q ? all.filter((o) => (o.label + ' ' + (o.description ?? '')).toLowerCase().includes(q)) : all
   })
-  const labelOf = (v: string) => known[v] ?? props.options.find((o) => o.value === v)?.label ?? v
+  const labelOf = (v: string) => known[v] ?? (composed ?? props.options).find((o) => o.value === v)?.label ?? v
   const status = derived(() => {
     if (!open) return ''
     const { loading, error } = remote
@@ -161,6 +170,22 @@
       remove(chosen[chosen.length - 1], event)
     }
   }
+  // Compose mode: rows written in its slot are read and wired in place, never re-rendered.
+  function wire(list: HTMLElement): () => void {
+    const rows = readRows(list)
+    if (!rows.length) return () => {}
+    composed = rows
+    const click = (event: Event) => {
+      const o = composed?.find((x) => x.value === rowOf(event.target))
+      if (o) pick(o, event)
+    }
+    list.addEventListener('click', click)
+    const stop = effect(() => syncRows(list, props.id ?? 'combobox', { chosen, active: shown[active]?.value, shown: shown.map((o) => o.value) }))
+    return () => {
+      list.removeEventListener('click', click)
+      stop()
+    }
+  }
   // Closes when focus leaves the whole combobox (a click outside, Tab away).
   function leave(event: FocusEvent) {
     if (!(event.currentTarget as Element).contains(event.relatedTarget as Node | null)) {
@@ -196,6 +221,7 @@
       (click)="show()"
       (keydown)="key($event)"
     />
+    <span data-part="combobox-chevron" aria-hidden="true" (click)="open ? (open = false) : show()"><slot name="chevron" /></span>
   </div>
   <ul
     [id]="props.id + '-list'"
@@ -205,8 +231,9 @@
     [hidden]="!open"
     (mousedown)="$event.preventDefault()"
     data-part="listbox"
+    [use]="wire"
   >
-    @for (option of shown; track option.value) {
+    @for (option of composed ? [] : shown; track option.value) {
       <li
         [id]="props.id + '-' + option.value"
         role="option"
@@ -224,6 +251,7 @@
         }
       </li>
     }
+    <slot />
   </ul>
   <p role="status" data-part="status">{{ status }}</p>
 </div>

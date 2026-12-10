@@ -50,7 +50,9 @@ test('switch and checkbox: native inputs in a label, state as data- attributes, 
   const sw = await render('switch', { label: 'Wi-Fi', checked: true, name: 'wifi' })
   expect(sw).toMatch(/<label data-part="switch" data-checked=""><input type="checkbox" role="switch" name="wifi" checked[^>]*><span data-part="label">Wi-Fi<\/span><\/label>/)
   const cb = await render('checkbox', { label: 'Terms', disabled: true })
-  expect(cb).toMatch(/<label data-part="checkbox" data-state="unchecked" data-disabled=""><input type="checkbox" disabled[^>]*><span data-part="label">Terms<\/span><\/label>/)
+  expect(cb).toMatch(/<label data-part="checkbox" data-state="unchecked" data-disabled=""><input type="checkbox" disabled[^>]*><span data-part="checkbox-indicator" aria-hidden="true"><\/span><span data-part="label">Terms<\/span><\/label>/)
+  // L1: the indicator slot takes an icon of the user's (drawn over the box while checked)
+  expect(await render('checkbox', { label: 'Star', checked: true }, { indicator: '<svg class="star"></svg>' })).toContain('<span data-part="checkbox-indicator" aria-hidden="true"><svg class="star"></svg></span>')
   // #1242: data-state names the checkbox's three states; mixed has no attribute (only the .indeterminate property)
   expect(await render('checkbox', { label: 'All', checked: true })).toContain('data-state="checked"')
   const mixed = await render('checkbox', { label: 'All', indeterminate: true })
@@ -116,7 +118,7 @@ test('#1213 listbox: role="listbox" with options in labelled groups; one Tab sto
     + '<div id="cmd-new" role="option" aria-selected="false" data-part="option">New file</div>'
     + '<div id="cmd-open" role="option" aria-selected="false" aria-disabled="true" aria-describedby="cmd-open-description" data-disabled="" data-part="option">Open…<span id="cmd-open-description" data-part="option-description">From disk</span></div></div>'
     + '<div role="presentation" data-part="listbox-group"><div id="cmd-help" role="option" aria-selected="true" data-highlighted="" data-part="option">Help</div></div>'
-    + '</div><p role="status" data-part="status"></p></div>')
+    + '</div><p role="status" data-part="status"></p><div data-part="listbox-empty" hidden></div></div>')
   // Driven from an input: the list isn't a Tab stop; multiple; a query no option matches says so
   const driven = await render('listbox', { id: 'l', label: 'L', options, input: 'q', multiple: true, query: 'zzz', empty: 'Nothing found' })
   expect(driven).toContain('<div id="l" role="listbox" aria-label="L" aria-multiselectable="true" data-part="listbox"></div><p role="status" data-part="status">Nothing found</p>')

@@ -104,6 +104,7 @@
     [&_:is([data-part=calendar-month],[data-part=calendar-year])]:min-h-(--ui-control-sm) [&_:is([data-part=calendar-month],[data-part=calendar-year])]:px-1 [&_:is([data-part=calendar-month],[data-part=calendar-year])]:border [&_:is([data-part=calendar-month],[data-part=calendar-year])]:border-border [&_:is([data-part=calendar-month],[data-part=calendar-year])]:rounded-lg [&_:is([data-part=calendar-month],[data-part=calendar-year])]:bg-background [&_:is([data-part=calendar-month],[data-part=calendar-year])]:text-foreground [&_:is([data-part=calendar-month],[data-part=calendar-year])]:font-[inherit] [&_:is([data-part=calendar-month],[data-part=calendar-year])]:font-semibold [&_:is([data-part=calendar-month],[data-part=calendar-year])]:cursor-pointer
     [&_[data-part=calendar-month]]:[flex:1_1_auto] [&_[data-part=calendar-month]]:w-0 [&_[data-part=calendar-month]]:ml-1 [&_[data-part=calendar-year]]:flex-none [&_[data-part=calendar-year]]:mr-1
     max-[30rem]:[&_[data-part=calendar-head]]:flex-wrap max-[30rem]:[&_[data-part=calendar-month]]:-order-2 max-[30rem]:[&_[data-part=calendar-month]]:[flex:1_1_60%] max-[30rem]:[&_[data-part=calendar-month]]:m-0 max-[30rem]:[&_[data-part=calendar-year]]:-order-1 max-[30rem]:[&_[data-part=calendar-year]]:[flex:1_1_30%] max-[30rem]:[&_[data-part=calendar-year]]:m-0 max-[30rem]:[&_[data-part=calendar-prev]]:mr-auto
+    [&_[data-part=calendar-icon]]:contents [&_[data-part=calendar-icon]:has(~*)]:hidden
     [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:shrink-0 [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:grid [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:place-items-center [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:size-(--ui-control-sm) [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:p-0 [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:border [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:border-border [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:rounded-lg [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:bg-background [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:text-foreground [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:cursor-pointer
     [&_[data-part=calendar-grid]]:border-collapse [&_[data-part=calendar-grid]_td]:p-[calc(var(--ui-space)/4)]
     [&_[data-part=calendar-grid]_th]:pt-0 [&_[data-part=calendar-grid]_th]:px-0 [&_[data-part=calendar-grid]_th]:pb-1 [&_[data-part=calendar-grid]_th]:text-muted-foreground [&_[data-part=calendar-grid]_th]:font-normal [&_[data-part=calendar-grid]_th]:text-(length:--ui-text-sm)
@@ -124,7 +125,7 @@
       aria-label="Previous year"
       (click)="show(clamp(addMonths(focus, -12), lo(), hi()))"
     >
-      <icon name="lucide:chevrons-left" />
+      <span data-part="calendar-icon"><icon name="lucide:chevrons-left" /></span><slot name="prev-year" />
     </button>
     <button
       type="button"
@@ -132,7 +133,7 @@
       aria-label="Previous month"
       (click)="show(clamp(addMonths(focus, -1), lo(), hi()))"
     >
-      <icon name="lucide:chevron-left" />
+      <span data-part="calendar-icon"><icon name="lucide:chevron-left" /></span><slot name="prev" />
     </button>
     <p data-part="calendar-title" aria-live="polite">{{ date(focus, { month: 'long', year: 'numeric' }) }}</p>
     <select
@@ -159,7 +160,7 @@
       aria-label="Next month"
       (click)="show(clamp(addMonths(focus, 1), lo(), hi()))"
     >
-      <icon name="lucide:chevron-right" />
+      <span data-part="calendar-icon"><icon name="lucide:chevron-right" /></span><slot name="next" />
     </button>
     <button
       type="button"
@@ -167,7 +168,7 @@
       aria-label="Next year"
       (click)="show(clamp(addMonths(focus, 12), lo(), hi()))"
     >
-      <icon name="lucide:chevrons-right" />
+      <span data-part="calendar-icon"><icon name="lucide:chevrons-right" /></span><slot name="next-year" />
     </button>
   </div>
   <table

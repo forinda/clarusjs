@@ -1,0 +1,24 @@
+@import './combobox.css'
+@import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
+{{-- Compose mode: [options]="[]" and your own <li> rows; the chevron slot takes an icon after the input. data-label
+     is the text the field shows once one is picked. No script around it: a parent island would re-render what it
+     passes in (#844). --}}
+
+<div class="demo example">
+  <uiCombobox id="assignee" label="Assignee" [options]="[]" placeholder="Search people…">
+    <li data-part="option" data-value="ana" data-label="Ana Ruiz"><icon name="lucide:user-round" /> Ana Ruiz</li>
+    <li data-part="option" data-value="ben" data-label="Ben Okafor"><icon name="lucide:user-round" /> Ben Okafor</li>
+    <li data-part="option" data-value="bot" data-label="Release bot"><icon name="lucide:bot" /> Release bot <span data-part="option-description">Automation</span></li>
+    @slot('chevron') { <icon name="lucide:chevrons-up-down" /> }
+  </uiCombobox>
+</div>
+
+<style scoped>
+  :scope {
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

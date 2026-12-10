@@ -19,6 +19,16 @@ Bind the pick with `[(value)]`, or the picks with `[(values)]` and `multiple`. `
 
 <<< ../../registry/listbox-demo.tscl
 
+## Examples
+
+### Your own rows
+
+Compose mode: leave out `options` and write the rows yourself, any markup (avatars, icons, your components), each marked `data-part="option"` with `data-value`; `data-disabled`, `data-label` (the text typeahead and filtering use) and a `data-part="option-description"` are optional, and rows can sit in `data-part="listbox-group"` wrappers with a `data-part="listbox-group-label"`. The listbox wires them where they are (ids, role, ARIA, keys, picks, hidden while `query` filters them out) and never re-renders them, so what's inside keeps its state and focus. The `empty` slot shows its content while nothing matches. (Rows go in the listbox's own slot until islands take row templates, forinda/clarusjs#1263.)
+
+<listboxComposeDemo />
+
+<<< ../../registry/listbox-compose-demo.tscl
+
 ## Keyboard
 
 | Key | Does |
@@ -48,7 +58,7 @@ Copy it into `src/components/ui/` as `listbox.css`. It's the same as `@clarusjs/
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `listbox-root`, `listbox`, `listbox-group`, `listbox-group-label`, `option`, `option-description` and `status`, and the field and combobox rules it shares: `field`, `select`, `label`, `control`, `description`, `error`, `combobox`, `input`, `chip`. The option the keys are on has `data-highlighted`, a picked one `aria-selected="true"`, one that can't be picked `data-disabled`.
+- **Selectors:** `data-part` names `listbox-root`, `listbox`, `listbox-group`, `listbox-group-label`, `option`, `option-description`, `status` and `listbox-empty` (the `empty` slot's box, shown while nothing matches), and the field and combobox rules it shares: `field`, `select`, `label`, `control`, `description`, `error`, `combobox`, `input`, `chip`, `combobox-chevron`. The option the keys are on has `data-highlighted`, a picked one `aria-selected="true"`, one that can't be picked `data-disabled`.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

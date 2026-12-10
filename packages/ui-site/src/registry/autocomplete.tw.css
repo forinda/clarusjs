@@ -79,6 +79,13 @@
   :where([data-part='combobox']) > :where([data-part='control']):focus-within {
     @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
+  /* The chevron slot's icon, at the end of the control; empty, it takes no room. */
+  :where([data-part='combobox-chevron']) {
+    @apply inline-flex ms-auto text-(color:--ui-muted) cursor-pointer;
+  }
+  :where([data-part='combobox-chevron']:not(:has(*))) {
+    @apply hidden;
+  }
   :where([data-part='listbox']) {
     @apply mt-(--ui-space-1) p-(--ui-space-1) border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);
   }

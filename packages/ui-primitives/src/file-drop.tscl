@@ -21,6 +21,7 @@
 --}}
 
 <script lang="ts">
+  import { slotCopy } from './slot-copy.ts'
   const props = defProps<{
     /** Its file input's id, unique on the page. */
     id: string
@@ -59,16 +60,9 @@
   const size = (bytes: number) =>
     bytes >= 1024 * 1024 ? `${Math.round(bytes / 104857.6) / 10} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
   const hints = () => [props.hint].flat().filter(Boolean)
-  // An icon slot's content (in a <template>, outside the list: an island's slots can't sit in a loop), copied into
-  // each listed file's element that shows it; without one, it stays empty and CSS draws the default.
-  // ponytail: template copy and CSS-drawn defaults stand in for slots in @for and slot fallback in islands; use those
-  // once forinda/clarusjs#1263 lands.
-  const icon = (name: string) => (el: HTMLElement) => {
-    const t = el.closest('[data-part="file-drop-root"]')?.querySelector<HTMLTemplateElement>(`template[data-slot="${name}"]`)
-    if (t?.content.children.length) el.replaceChildren(...[...t.content.childNodes].filter((n) => n.nodeType !== 8).map((n) => n.cloneNode(true))) // not its slot markers
-  }
-  const removeIcon = icon('remove')
-  const fileIcon = icon('file')
+  // The icon slots' content, copied into each listed file (slot-copy.ts: an island's slots can't sit in its loop)
+  const removeIcon = slotCopy('remove')
+  const fileIcon = slotCopy('file')
   // As the input's accept: a type ("image/png"), a family ("image/*") or an extension (".pdf").
   const accepted = (file: File) =>
     !props.accept ||

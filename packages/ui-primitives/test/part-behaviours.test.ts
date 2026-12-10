@@ -468,6 +468,37 @@ test('#1216 slider: one thumb follows its input; the fill\'s end moves with it',
   expect(document.querySelector<HTMLElement>('[data-part="slider-root"]')!.style.getPropertyValue('--ui-slider-hi')).toBe('55.00%')
 })
 
+test('combobox compose mode: your own <li> rows are wired in place (keys, picks, filter, the picked label); a chevron slot', async () => {
+  const rows = '<li data-part="option" data-value="ada"><svg class="avatar"></svg> Ada</li>'
+    + '<li data-part="option" data-value="bob" data-disabled>Bob</li>'
+    + '<li data-part="option" data-value="cy" data-label="Cy">Cy <em>design</em></li>'
+  const picked: string[] = []
+  await mounted('combobox', { id: 'who', label: 'Assignee', options: [] }, { default: rows, chevron: '<svg class="chev"></svg>' })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const v = (e as CustomEvent).detail.value?.value; if (v) picked.push(v) }) // (change) only, not (search)
+  expect(document.querySelector('[data-part="combobox-chevron"] svg.chev')).not.toBeNull()
+  const input = document.querySelector('input')!
+  const ada = document.querySelector<HTMLElement>('[data-value="ada"]')!
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  input.focus()
+  input.click()
+  expect(input.getAttribute('aria-activedescendant')).toBe('who-ada')
+  expect(ada.hasAttribute('data-highlighted')).toBe(true)
+  press('ArrowDown') // past Bob
+  expect(input.getAttribute('aria-activedescendant')).toBe('who-cy')
+  press('Enter')
+  expect(input.value).toBe('Cy')
+  expect(picked).toEqual(['cy'])
+  input.click()
+  input.value = 'ad'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await new Promise((r) => setTimeout(r, 5))
+  expect(document.querySelector<HTMLElement>('[data-value="cy"]')!.hidden).toBe(true)
+  ada.click()
+  expect(input.value).toBe('Ada')
+  expect(document.querySelector('[data-value="ada"]')).toBe(ada) // never re-rendered
+  expect(document.activeElement).toBe(input) // focus stayed in the field
+})
+
 test('#1245 combobox: a description is matched by the filter; disabled options are skipped by the keys and can\'t be picked', async () => {
   const options = [
     { value: 'ada', label: 'Ada', description: 'Compilers' },
@@ -545,6 +576,45 @@ test('#1213 listbox from an input: the input keeps focus, takes the keys and nam
   expect(input.getAttribute('aria-activedescendant')).toBe('cmd-copy')
   press('Enter')
   expect(document.getElementById('cmd-copy')!.getAttribute('aria-selected')).toBe('true')
+})
+
+test('listbox compose mode: your own rows (data-part="option" + data-value) are wired, never re-rendered; focus stays put', async () => {
+  const rows = '<div data-part="listbox-group"><div data-part="listbox-group-label">Team</div>'
+    + '<div data-part="option" data-value="ann"><img alt=""> Ann <button type="button">info</button></div>'
+    + '<div data-part="option" data-value="bob" data-disabled>Bob</div>'
+    + '<div data-part="option" data-value="cy">Cy<span data-part="option-description">On leave</span></div></div>'
+  const { update } = await mounted('listbox', { id: 'p', label: 'People' }, { default: rows, empty: '<button type="button">Invite someone</button>' })
+  const emptyBox = document.querySelector<HTMLElement>('[data-part="listbox-empty"]')!
+  expect(emptyBox.hidden).toBe(true)
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+  const ann = list.querySelector<HTMLElement>('[data-value="ann"]')!
+  const info = ann.querySelector('button')!
+  info.focus()
+  const press = (k: string) => list.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  expect(ann.id).toBe('p-ann')
+  expect(ann.getAttribute('role')).toBe('option')
+  expect(list.getAttribute('aria-activedescendant')).toBe('p-ann')
+  expect(list.querySelector('[data-value="bob"]')!.getAttribute('aria-disabled')).toBe('true')
+  const group = list.querySelector('[data-part="listbox-group"]')!
+  expect(group.getAttribute('role')).toBe('group')
+  expect(document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent).toBe('Team')
+  press('ArrowDown')
+  expect(list.getAttribute('aria-activedescendant')).toBe('p-cy') // past Bob
+  press('Enter')
+  expect(list.querySelector('[data-value="cy"]')!.getAttribute('aria-selected')).toBe('true')
+  ann.click()
+  expect(ann.getAttribute('aria-selected')).toBe('true')
+  expect(list.querySelector('[data-value="cy"]')!.getAttribute('aria-selected')).toBe('false')
+  update({ id: 'p', label: 'People', query: 'leave' }) // filters by text, description included
+  expect(ann.hidden).toBe(true)
+  expect(list.querySelector<HTMLElement>('[data-value="cy"]')!.hidden).toBe(false)
+  // the same nodes throughout, and the focused button inside a row kept focus
+  expect(list.querySelector('[data-value="ann"]')).toBe(ann)
+  expect(document.activeElement).toBe(info)
+  update({ id: 'p', label: 'People', query: 'zzz' })
+  expect((group as HTMLElement).hidden).toBe(true)
+  expect(emptyBox.hidden).toBe(false) // the empty slot's content shows
+  expect(emptyBox.querySelector('button')!.textContent).toBe('Invite someone')
 })
 
 test('#678 date field: typing fills segments and moves on; arrows step and wrap; the day stays in its month; Backspace empties', async () => {
