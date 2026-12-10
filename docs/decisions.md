@@ -40,6 +40,23 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   per scroll event) still left 1,025 B. Under 1 KB only by also dropping PageUp/PageDown. It got its own budget,
   1.25 KB, outside the index like drag-drop's.
 
+## Dev server
+
+- **A body swap for the dev soft reload** (`router.swapIn` style: replace `<body>`, move unchanged islands across).
+  About 40 lines against the morph's ~150, but it loses what a dev reload should keep: typed text, open `<details>` and
+  `<dialog>`, inner scroll, media, focus (re-found by heuristic every time) and nodes scripts added (`#cl-live`, Vite's
+  overlay). The in-place morph (`runtime/dev.ts`) keeps them with three-way attributes and the browser's dirty flags.
+  idiomorph would do it too, but it's a dependency (not allowed) and more general than server HTML needs.
+- **Minifying the dev-only scripts in the package** (`dist/runtime/dev.js`, `hot.js`, with Vite's `minify`). Measured
+  on the soft reload: the package grows by 3,167 B tarball and 7,557 B unpacked instead of 3,276 and 11,578 B (both
+  without comments). Not enough to fit the unpacked budget on its own, a step in the package build that no other file
+  has, and the dev code people step through in their browser's debugger would be unreadable. Built without comments
+  instead (`tsconfig.runtime.json` leaves them out of the commented browser runtime: no app bundles them).
+- **Invalidating the SSR runner's modules before sending the soft reload.** Not needed: Vite's watcher invalidates the
+  changed module and its importers in every module graph before any `hotUpdate` hook runs, and the runner fetches code
+  again for invalidated modules. A test fetches the page the moment the event arrives, 20 times, with a slow plugin
+  after clarusjs delaying Vite's own runner update.
+
 ## Reactivity
 
 - **Proxy-based deep reactivity** (#970 review follow-up, branch `exp/proxy`). `state()` of an object or array as a deep

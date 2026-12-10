@@ -564,7 +564,7 @@ flowchart TD
     V["virtual modules<br/>virtual:clarusjs/server-entry<br/>virtual:clarusjs/routes"]
     D["configureServer<br/>dev middleware → runner.import(server-entry)"]
     B["buildApp<br/>client → server → prerender → manifest"]
-    HMR["hotUpdate<br/>(POC: full reload)"]
+    HMR["hotUpdate<br/>style update, island swap, soft reload"]
   end
   T -->|consumer = server| SR["render module"]
   T -->|consumer = client| CL["attach module (stateful only)"]
@@ -576,7 +576,7 @@ flowchart TD
 | `resolveId`/`load` | Virtual modules: the server entry (route table + handler) and the route list |
 | `configureServer` | Dev: turn the Node request into a `Request`, call the handler loaded via `runner.import()`, so server code gets HMR |
 | `buildApp` | Build client (with `build.manifest`), build server, call the handler for every `static` route, write `clarusjs-manifest.json` |
-| `hotUpdate` | POC: full reload. **(later)** swap the island in place |
+| `hotUpdate` | Dev: a style-only edit updates the component's stylesheet; an island swaps itself in place; anything the server sees re-renders the page and morphs it in place (soft reload, §10.3) |
 
 Targets Vite 8 (Rolldown). Minimum Vite 6.3 (hook filters). Files are
 emitted with `this.emitFile`, never by mutating the bundle.
@@ -597,6 +597,37 @@ sequenceDiagram
   P-->>V: dist/client/**/index.html
   V->>V: write dist/clarusjs-manifest.json
 ```
+
+### 10.3 Dev updates (HMR)
+
+What the browser gets after an edit in `vite dev` (`src/vite/hmr.ts`, `runtime/hot.ts`, `runtime/dev.ts`):
+
+- **Style only** (#728): an edit that changed only the CSS in a component's `<style>` updates its stylesheet
+  (`x.tscl.css`). No markup changes, nothing else runs.
+- **Island swap** (#53): an island's dev module accepts its own updates and calls `swap()`, which fetches the page,
+  gives each copy of the island its new HTML and module, and carries its state (and nested islands') by name.
+- **Soft reload**: any edit the server's modules see (a page, a layout, a component, a loader, a Markdown page, a
+  `+layout.tscl` or component added or removed) re-renders the page, and the dev script morphs it in place.
+
+The dev script (`/cl-dev.js` → `runtime/dev.ts`) is written first in `<head>` of every HTML page by the dev server's
+middleware only (never the handler, a build or preview). It records what the server sent (each node's attributes and
+text, each island's `outerHTML`) and registers its tab (`clarusjs:soft` over Vite's socket). The server sends registered
+tabs `clarusjs:reload` with `{ t, islands }` (`t`: the edit's timestamp, the same as the island modules' `?t=`, so the
+soft reload and the swaps share one render; `islands`: the self-accepting client modules Vite will swap). Other tabs
+(Vite's error page, one still loading, one opted out with `localStorage['clarusjs:full-reload']`) get `full-reload`.
+The event is sent from the hook, before Vite tells the SSR runner: that's safe because Vite's watcher invalidates the
+changed module and its importers in every module graph before any `hotUpdate` hook, and the runner fetches the code
+again for invalidated modules (`test/vite/hmr.test.ts` pins it, with a slow plugin after clarusjs).
+
+The morph keeps nodes: children match by `id` or `data-cl-persist`, else in order by kind; a node moves only when out
+of place. Attributes are three-way (written only where the new render differs from what was served), so what a visitor
+or a script changed stays, and form fields keep typed text through the browser's dirty flags. Nodes a script added are
+never touched. An island is left to its swap, kept when its markup is unchanged, or replaced with its state carried.
+In `<head>`, stylesheets are keyed by URL without `?t=` and load before the body changes. A navigation's swapped-in
+content counts as served (the dev script wraps `__clAttach`). It reloads instead for a client-route shell, a redirect,
+another status, a non-HTML answer, an added or changed running script, an island that fails to attach, or any error.
+Swaps and soft reloads run one at a time (`queue` in `hot.ts`). The HTML contract is unchanged: the dev script only
+reads existing markers.
 
 ### 10.2 Route manifest
 
