@@ -1,4 +1,4 @@
-// Compose mode for the collection parts (listbox, combobox): instead of an options array, the user writes the rows,
+// Compose mode for the collection parts (listbox; combobox inlines the same, to stay one file): instead of an options array, the user writes the rows,
 // any markup marked data-part="option" with data-value (data-disabled, data-label for typeahead and the picked text,
 // an optional data-part="option-description"), optionally inside data-part="listbox-group" wrappers with a
 // data-part="listbox-group-label". The part reads them once and wires the existing elements (ids, role, ARIA, hidden

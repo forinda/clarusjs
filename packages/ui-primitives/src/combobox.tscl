@@ -28,14 +28,13 @@
 
   Compose mode: pass [options]="[]" and write the rows yourself as <li data-part="option" data-value="…"> (any markup;
   data-disabled, data-label for the text the field shows once picked, a data-part="option-description"); they're wired
-  in place and never re-rendered (compose-rows.ts). The chevron slot takes an icon after the input (a click toggles the
+  in place and never re-rendered. The chevron slot takes an icon after the input (a click toggles the
   list); empty, it takes no room.
 --}}
 
 <script lang="ts">
   import { json, resource } from 'clarusjs/fetch'
   import { effect } from 'clarusjs/runtime'
-  import { readRows, rowOf, syncRows } from './compose-rows.ts'
   type Option = { value: string; label: string; description?: string; disabled?: boolean }
   const props = defProps<{
     /** Its id, unique on the page: its parts' ids are made from it. */
@@ -70,7 +69,7 @@
   let known = state<Record<string, string>>({}) // labels of remote options picked, by value (the next search may not list them)
   let timer: ReturnType<typeof setTimeout> | undefined
   let open = state(false)
-  let composed = state<Option[] | null>(null) // compose mode: the user's own rows, read once (compose-rows.ts)
+  let composed = state<Option[] | null>(null) // compose mode: the user's own rows, read once
   let active = state(0)
   // What's chosen, as a list in both modes.
   const chosen = derived(() => (props.multiple ? values : value ? [value] : []))
@@ -170,17 +169,39 @@
       remove(chosen[chosen.length - 1], event)
     }
   }
-  // Compose mode: rows written in its slot are read and wired in place, never re-rendered.
+  // Compose mode: rows written in its slot are read and wired in place, never re-rendered (#844).
+  // ponytail: compose-rows.ts does this for listbox; inlined here so this file stays one file to copy (and the
+  // playground, which takes one file, can run it). Rows can't be templates in an island yet (forinda/clarusjs#1263).
+  const ROW = '[data-part="option"][data-value]'
+  const rowsIn = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>(ROW)]
   function wire(list: HTMLElement): () => void {
-    const rows = readRows(list)
+    const rows = rowsIn(list)
     if (!rows.length) return () => {}
-    composed = rows
+    composed = rows.map((r) => {
+      const d = r.querySelector('[data-part="option-description"]')
+      const text = [...r.childNodes].filter((n) => n !== d).map((n) => n.textContent).join('')
+      return { value: r.dataset.value!, label: r.dataset.label ?? text.replace(/\s+/g, ' ').trim(), ...(d?.textContent ? { description: d.textContent.trim() } : {}), ...(r.hasAttribute('data-disabled') ? { disabled: true } : {}) }
+    })
     const click = (event: Event) => {
-      const o = composed?.find((x) => x.value === rowOf(event.target))
+      const v = event.target instanceof Element ? event.target.closest<HTMLElement>(ROW)?.dataset.value : undefined
+      const o = composed?.find((x) => x.value === v)
       if (o) pick(o, event)
     }
     list.addEventListener('click', click)
-    const stop = effect(() => syncRows(list, props.id ?? 'combobox', { chosen, active: shown[active]?.value, shown: shown.map((o) => o.value) }))
+    const stop = effect(() => {
+      const on = new Set(shown.map((o) => o.value))
+      for (const r of rowsIn(list)) {
+        const v = r.dataset.value!
+        r.id = props.id + '-' + v
+        r.setAttribute('role', 'option')
+        r.setAttribute('aria-selected', chosen.includes(v) ? 'true' : 'false')
+        r.toggleAttribute('data-highlighted', v === shown[active]?.value)
+        r.hidden = !on.has(v)
+        if (r.hasAttribute('data-disabled')) r.setAttribute('aria-disabled', 'true')
+        const d = r.querySelector('[data-part="option-description"]')
+        if (d) { d.id = r.id + '-description'; r.setAttribute('aria-describedby', d.id) }
+      }
+    })
     return () => {
       list.removeEventListener('click', click)
       stop()
