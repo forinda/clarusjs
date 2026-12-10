@@ -108,9 +108,11 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   const id = options.scope ?? scopeId(options.file)
   if (!fragmentRoot) fallThrough(parsed, isIsland(parsed, options.file, source)) // a <fragment> root renders no element for them
   foldClass(parsed.nodes, new Set(parsed.imports.map((imp) => imp.name)))
+  const components = new Set(parsed.imports.map((imp) => imp.name))
+  markRoots(parsed.nodes, `cl-c-${id}`, components)
   // Slot content is marked only when this component has scoped styles to reach it (#418): no class on every
   // paragraph of every Markdown page otherwise.
-  markRoots(parsed.nodes, `cl-c-${id}`, new Set(parsed.imports.map((imp) => imp.name)), parsed.styles.some((st) => st.mode === 'scoped'))
+  if (parsed.styles.some((st) => st.mode === 'scoped')) markPassed(parsed.nodes, `cl-c-${id}`, components)
   let css = ''
   // The keyframes every scoped block defines, and the custom properties an animation reads, first: one block may use
   // another's
@@ -162,8 +164,7 @@ function markSlotContent(nodes: TemplateNode[], cls: string, components: Set<str
       markSlotContent(node.children, cls, components)
       if (node.empty) markSlotContent(node.empty, cls, components)
     } else if (node.type === 'await') for (const kids of awaitLists(node)) markSlotContent(kids, cls, components)
-    else if (node.type === 'element' && components.has(node.tag)) markSlotContent(node.children, cls, components)
-    else if (node.type === 'element' && !UNMARKED.has(node.tag)) {
+    else if (node.type === 'element' && !components.has(node.tag) && !UNMARKED.has(node.tag)) {
       const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind !== 'event')
       const own = node.attrs[at]
       if (!own) node.attrs.push({ kind: 'static', name: 'class', value: cls, start: node.start })
@@ -294,7 +295,23 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
   } else if (!ownStyle) root.attrs.push({ kind: 'prop', name: 'style', expr: '__cl_attrs.style', start: root.start })
 }
 
-function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, slots = false): void {
+/**
+ * Content passed to a component (#418: a page's content inside its layout) is this component's own: the top-level
+ * elements of every component tag's content get the scope class, at any depth of the template (#826: a <card> inside
+ * a <div> or an @if too), default slot and @slot('name') fills alike. Not the class passed to this component, which is
+ * for its own top-level output; the elements around the component tags stay as they are.
+ */
+function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>): void {
+  for (const node of nodes) {
+    if (node.type === 'element' && components.has(node.tag)) markSlotContent(node.children, cls, components)
+    if ('children' in node) markPassed(node.children, cls, components)
+    if (node.type === 'if') for (const b of node.branches) markPassed(b.children, cls, components)
+    else if (node.type === 'for' && node.empty) markPassed(node.empty, cls, components)
+    else if (node.type === 'await') for (const kids of awaitLists(node)) markPassed(kids, cls, components)
+  }
+}
+
+function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>): void {
   for (const node of nodes) {
     if (node.type === 'element' && !components.has(node.tag) && !UNMARKED.has(node.tag)) {
       const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind !== 'event')
@@ -306,18 +323,13 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, 
       // ponytail: a bound [class] that is null/false still gets the scope class (the class can't go away entirely).
       // classValue: the bound value may be an object or an array (#403), joined here with the scope class as text.
       else if (own.kind === 'prop') node.attrs[at] = { kind: 'interp', name: 'class', parts: [{ expr: own.expr.startsWith('__cl_classValue(') ? own.expr : `__cl_classValue((${own.expr}))`, start: own.start }, ` ${cls}`, passed], start: own.start }
-    } else if (node.type === 'element' && components.has(node.tag)) {
-      // Content passed to a component (#418: a page's content inside its layout) is this component's own: its
-      // top-level elements get the scope class too (not the class passed to this component, which is for its own
-      // top-level output), default slot and @slot('name') fills alike.
-      if (slots) markSlotContent(node.children, cls, components)
     } else if (node.type === 'if') {
-      for (const b of node.branches) markRoots(b.children, cls, components, slots)
+      for (const b of node.branches) markRoots(b.children, cls, components)
     } else if (node.type === 'for') {
-      markRoots(node.children, cls, components, slots)
-      if (node.empty) markRoots(node.empty, cls, components, slots)
+      markRoots(node.children, cls, components)
+      if (node.empty) markRoots(node.empty, cls, components)
     } else if (node.type === 'await') {
-      for (const kids of awaitLists(node)) markRoots(kids, cls, components, slots)
+      for (const kids of awaitLists(node)) markRoots(kids, cls, components)
     }
   }
 }

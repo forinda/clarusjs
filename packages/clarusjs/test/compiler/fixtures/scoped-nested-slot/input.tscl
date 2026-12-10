@@ -1,0 +1,16 @@
+{{-- #826: content passed to a component gets this component's scope class wherever the component tag is: inside an
+     element, an @if or an @for. The elements around the component tags stay unmarked. --}}
+@input items: string[] = []
+<div class="list">
+  <info-card><p class="item">first</p></info-card>
+  @if (items.length) {
+    <section><info-card><p class="item">{{ items[0] }}</p></info-card></section>
+  }
+  @for (item of items; track item) {
+    <info-card><p class="item">{{ item }}</p></info-card>
+  }
+</div>
+
+<style scoped>
+  .item { color: rebeccapurple; }
+</style>

@@ -1,0 +1,40 @@
+// @vitest-environment happy-dom
+// Batch 13 (#825, #826): the scope class on content passed to components at any depth, the scope limit's class match,
+// a passed style folded with the root's own, and a root's class without duplicates or stray spaces.
+import { expect, test } from 'vitest'
+import { compile } from '../../src/compiler/index.ts'
+import { importCode } from '../helpers.ts'
+
+const server = (src: string, file: string, scope: string) => compile(src, { file, target: 'server', scope, clientUrl: `/${file}.js` }).code
+const card = '<div class="card"><slot /></div>\n'
+const layout = '<main class="layout"><slot /></main>\n'
+
+test('#826-1: content passed to a component nested in elements, @if and @for gets the scope class (not the elements around it)', async () => {
+  const page = "@import card from './card.tscl'\n@import layout from './layout.tscl'\n" +
+    '<div class="list"><card><p class="item">a</p></card>' +
+    '@if (true) {<section><card><b>b</b></card></section>}' +
+    '@for (i of [1]; track i) {<ul><card><li>c</li></card></ul>}' +
+    '</div>\n' +
+    '<layout><article><card><em>d</em></card></article></layout>\n' +
+    '<style scoped>\n  .item { color: red; }\n</style>\n'
+  const { render } = await importCode(server(page, 'page.tscl', 'page-1'), 'sm1', {
+    './card.tscl': server(card, 'card.tscl', 'card-1'),
+    './layout.tscl': server(layout, 'layout.tscl', 'layout-1'),
+  }, true)
+  const html = render({})
+  expect(html).toContain('<div class="list cl-c-page-1">')
+  expect(html).toContain('<p class="item cl-c-page-1">a</p>')
+  expect(html).toContain('<b class="cl-c-page-1">b</b>')
+  expect(html).toContain('<li class="cl-c-page-1">c</li>')
+  expect(html).toContain('<article class="cl-c-page-1">') // the layout's slot content's top level, as before
+  expect(html).toContain('<em class="cl-c-page-1">d</em>') // a component inside it
+  // Ordinary elements in between stay unmarked
+  expect(html).toContain('<section><div class="card cl-c-card-1">')
+  expect(html).toContain('<ul><div class="card cl-c-card-1">')
+})
+
+test('#826-1: without scoped styles nested slot content gets no class', async () => {
+  const page = "@import card from './card.tscl'\n<div><card><p>a</p></card></div>\n"
+  const { render } = await importCode(server(page, 'page.tscl', 'page-1'), 'sm2', { './card.tscl': server(card, 'card.tscl', 'card-1') }, true)
+  expect(render({})).toContain('<p>a</p>')
+})
