@@ -1,0 +1,152 @@
+{{-- Command palette: a dialog with a search field over a grouped list of commands, opened with ⌘K (Ctrl+K) or a
+     dialog-trigger. Typing filters by label and description while ↑ ↓ move through what's left; Enter runs one,
+     (select) says which, and the palette closes, focus going back to where it was. Escape closes it too. The
+     commands run last come first, under Recent, until something is typed. Built on Dialog and Listbox. --}}
+@import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
+@import uiListbox from '@clarusjs/ui-primitives/listbox.tscl'
+<script lang="ts">
+  type Command = { value: string; label: string; description?: string; disabled?: boolean; group?: string }
+  const props = defProps<{
+    /** Its id, unique on the page: a dialog-trigger targets it, and its parts' ids are made from it. */
+    id: string
+    /** What can be run: a value and a label; optionally a description, disabled, and the group it's in. */
+    commands: Command[]
+    /** Its name, for screen readers. */
+    label?: string
+    /** Shown in the empty search field. */
+    placeholder?: string
+    /** Said when nothing matches. */
+    empty?: string
+    /** The key that opens it with ⌘ or Ctrl; '' for none. */
+    shortcut?: string
+    /** The values of commands run before, most recent first, shown under Recent. */
+    recent?: string[]
+  }>(() => ({ label: 'Command palette', placeholder: 'Type a command or search…', empty: 'No results', shortcut: 'k', recent: [] }))
+  const emit = defEvents<{ select: string }>()
+
+  let query = state('')
+  let recents = state<string[]>([...props.recent])
+  const RECENT = 'recent:'
+  // While nothing is typed, the recent ones first (under their own values, prefixed: an option's id is made from it).
+  const shown = derived(() => {
+    if (query.trim()) return props.commands
+    const before = recents.map((v) => props.commands.find((c) => c.value === v)).filter((c) => !!c && !c.disabled)
+    return [...before.map((c) => ({ ...c!, value: RECENT + c!.value, group: 'Recent' })), ...props.commands]
+  })
+  const dialog = () => document.getElementById(props.id) as HTMLDialogElement | null
+  let origin: HTMLElement | null = null // what had focus before it opened
+
+  function run(picked: string, info: { cancel(): void }): void {
+    info.cancel() // a palette runs commands: nothing stays selected
+    const value = picked.startsWith(RECENT) ? picked.slice(RECENT.length) : picked
+    recents = [value, ...recents.filter((v) => v !== value)].slice(0, 3)
+    dialog()?.close()
+    // Closed by a script, the dialog doesn't always give focus back (Chrome doesn't): back to where it was.
+    if (document.activeElement === document.body) origin?.focus()
+    emit('select', value)
+  }
+  // ⌘K / Ctrl+K opens it from anywhere on the page; closing empties the search.
+  function wire(root: HTMLElement): () => void {
+    const key = (event: KeyboardEvent) => {
+      if (!props.shortcut || event.key.toLowerCase() !== props.shortcut || !(event.metaKey || event.ctrlKey)) return
+      event.preventDefault()
+      const d = dialog()
+      if (d && !d.open) d.showModal()
+    }
+    const closed = () => (query = '')
+    const focused = (event: FocusEvent) => {
+      if (!dialog()?.open) origin = event.target as HTMLElement
+    }
+    document.addEventListener('keydown', key)
+    document.addEventListener('focusin', focused)
+    root.addEventListener('close', closed, true)
+    return () => {
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('focusin', focused)
+      root.removeEventListener('close', closed, true)
+    }
+  }
+</script>
+
+<div data-part="command" [use]="wire">
+  <uiDialog [id]="props.id" data-command-palette="">
+    @slot('title') {
+      {{ props.label }}
+    }
+    <input
+      [id]="props.id + '-search'"
+      type="text"
+      role="combobox"
+      aria-expanded="true"
+      aria-autocomplete="list"
+      [aria-label]="props.label"
+      [placeholder]="props.placeholder"
+      autocomplete="off"
+      autofocus
+      data-part="command-input"
+      [value]="query"
+      (input)="query = $event.target.value"
+    />
+    <uiListbox [id]="props.id + '-list'" [label]="props.label" [input]="props.id + '-search'" [query]="query" [options]="shown" [empty]="props.empty" (select)="run($event.value, $info)" />
+    @if (props.shortcut) {
+      <p data-part="command-hint"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> + <kbd>{{ props.shortcut.toUpperCase() }}</kbd> opens it, <kbd>Esc</kbd> closes it</p>
+    }
+  </uiDialog>
+</div>
+
+<style global>
+  @layer theme, base, components, utilities;
+  @layer components {
+    /* The palette sits near the top, wide enough for a command and its description; its title is for screen readers. */
+    :where([data-command-palette]) {
+      width: min(36rem, calc(100vw - 2 * var(--ui-space-4)));
+      max-height: 70vh;
+      margin-top: 12vh;
+      padding: var(--ui-space-2);
+      overflow-y: auto;
+    }
+    :where([data-command-palette]) > :where([data-part='title']) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    :where([data-part='command-input']) {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: var(--ui-control-lg);
+      padding: 0 var(--ui-space-3);
+      border: 0;
+      border-bottom: 1px solid var(--ui-border);
+      background: transparent;
+      color: var(--ui-fg);
+      font: inherit;
+      font-size: var(--ui-text-lg);
+    }
+    :where([data-part='command-input']):focus-visible {
+      outline: none;
+    }
+    :where([data-command-palette]) :where([data-part='listbox-root']) {
+      max-width: none;
+      margin-top: var(--ui-space-2);
+    }
+    :where([data-command-palette]) :where([data-part='listbox']) {
+      border: 0;
+    }
+    :where([data-part='command-hint']) {
+      margin: var(--ui-space-2) 0 0;
+      padding: var(--ui-space-2) var(--ui-space-3) 0;
+      border-top: 1px solid var(--ui-border);
+      color: var(--ui-muted);
+      font-size: var(--ui-text-sm);
+    }
+    :where([data-part='command-hint']) kbd {
+      padding: 0 var(--ui-space-1);
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius-sm);
+      font: inherit;
+    }
+  }
+</style>
