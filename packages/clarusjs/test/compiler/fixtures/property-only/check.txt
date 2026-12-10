@@ -1,0 +1,2 @@
+9:44 attribute-name <input> has no attribute "indeterminate": For your own data, use data-indeterminate
+11:12 attribute-name <video> has no attribute "srcObject": For your own data, use data-srcobject
