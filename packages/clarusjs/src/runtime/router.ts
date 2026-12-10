@@ -40,10 +40,7 @@ export async function show(
   const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
-    fetch(data, { signal }).then((res) => {
-      if (!res.ok) throw new Error(`${res.status} ${data}`)
-      return res.text()
-    }),
+    fetch(data, { signal }).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`${res.status} ${data}`)))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
@@ -62,8 +59,9 @@ export async function show(
  * attach right away are attached.
  */
 let added: Element[] = []
-// A head tag's key (server/head.ts): two tags with the same one are the same tag. False: never replaced.
-const key = (e: Element) => (e as HTMLMetaElement).name || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
+// A head tag's key (server/head.ts): two tags with the same one are the same tag. False: never replaced. A meta's media
+// is part of its key: a light and a dark theme-color are two tags (#1188).
+const key = (e: Element) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
 
 export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   const root = document.documentElement
