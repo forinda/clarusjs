@@ -10,9 +10,15 @@ const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/i
 
 // A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
 // keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
-export function scopeCss(css: string, id: string, names: Set<string> = new Set(), vars: Set<string> = new Set()): string {
+// `nested`: the component marks content inside its children (#826, markPassed in index.ts), which makes that content
+// scope roots too. Rules written for the component's own root (:scope, a top-level &, a relative selector, a bare
+// declaration) then get OWN, which no element inside another component inside this one matches (no specificity added).
+// ponytail: a component that renders itself inside another component's content (a tree in a <collapsible>) is such an
+// element too, so its inner roots miss those rules; telling them apart needs a marker the HTML contract doesn't have.
+export function scopeCss(css: string, id: string, names: Set<string> = new Set(), vars: Set<string> = new Set(), nested = false): string {
   const b = blankCss(css)
   const edits: { at: number; text: string }[] = []
+  const own = nested ? `:where(:not(.cl-c-${id} :is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) *))` : ''
   // The first of `chars` from i, outside () and [], or -1
   const next = (i: number, chars: string) => {
     for (let d = 0; i < b.length; i++) {
@@ -34,7 +40,12 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
       if (comma === -1 || comma > to) comma = to
       const sel = b.slice(s, comma)
       const lead = sel.search(/\S/)
-      // Left as written: one with :scope or & (already says where it starts), or relative (`> p`: a child of the root)
+      // Left as written: one with :scope or & (already says where it starts), or relative (`> p`: a child of the root);
+      // those name the own root, OWN when nested
+      if (own && lead !== -1) {
+        for (const m of sel.matchAll(/:scope(?![\w-])|&/g)) edits.push({ at: s + m.index! + m[0].length, text: own })
+        if ('>+~'.includes(sel[lead]!)) edits.push({ at: s + lead, text: `:scope${own} ` })
+      }
       if (lead !== -1 && !/:scope(?![\w-])|&/.test(sel) && !'>+~'.includes(sel[lead]!)) {
         const start = s + lead
         // The first compound ends at whitespace or a combinator, or earlier at a pseudo-element
@@ -59,7 +70,13 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
       i += lead
       const stop = next(i, '{;}')
       if (stop === -1 || stop >= end || b[stop] === '}') return
-      if (b[stop] === ';') { i = stop + 1; continue }
+      if (b[stop] === ';') {
+        // ponytail: a last declaration without its ';' stays as written
+        // (a statement at-rule, `@layer a, b;`, isn't a declaration)
+        if (own && b[i] !== '@') edits.push({ at: i, text: `:scope${own} { ` }, { at: stop + 1, text: ' }' })
+        i = stop + 1
+        continue
+      }
       const after = close(stop)
       const at = /^@([\w-]+)\s*/.exec(b.slice(i, stop))
       if (!at) selectors(i, stop)
