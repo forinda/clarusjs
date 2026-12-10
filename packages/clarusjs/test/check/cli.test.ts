@@ -924,3 +924,14 @@ test('#833: a function passed to an island is a located error naming the input',
     { file: 'src/pages/index.tscl', line: 4, column: 12, severity: 'error', code: 'clarus', message: expect.stringMatching(/^<picker> is an island: its input onPick can't be a function \(an island's inputs are sent to the browser as data\)/) },
   ])
 })
+
+// #850: a project without TypeScript gets a message saying to install it, not a MODULE_NOT_FOUND stack.
+test('#850: without typescript installed, check says to install it (and still reports template errors)', () => {
+  const root = project({ 'package.json': '{ "name": "app" }\n', 'src/pages/index.tscl': '<p>a</p>\n<div>\n' })
+  const result = check({ root })
+  expect(result.exitCode).toBe(1)
+  expect(result.diagnostics).toEqual([
+    { file: 'package.json', line: 1, column: 1, severity: 'error', code: 'tsc', message: expect.stringMatching(/^clarusjs check needs TypeScript, and this project has none: install it \(pnpm add -D typescript/) },
+    expect.objectContaining({ file: 'src/pages/index.tscl', code: 'clarus', message: expect.stringContaining('unclosed <div>') }),
+  ])
+})

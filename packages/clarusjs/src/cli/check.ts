@@ -68,10 +68,15 @@ export function loaderOf(path: string): string | undefined {
   return hasLoad ? `./${basename(loaderPath)}` : undefined
 }
 
-/** Where the project's TypeScript lives (overridable for tests and monorepos). */
-function typescriptDir(root: string, override?: string): string {
+/** Where the project's TypeScript lives (overridable for tests and monorepos); undefined when it isn't installed. */
+function typescriptDir(root: string, override?: string): string | undefined {
   if (override) return override
-  return dirname(createRequire(resolve(root, 'package.json')).resolve('typescript/package.json'))
+  try {
+    return dirname(createRequire(resolve(root, 'package.json')).resolve('typescript/package.json'))
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'MODULE_NOT_FOUND') return undefined
+    throw e
+  }
 }
 
 /**
@@ -389,27 +394,31 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   stale(virtualRoot)
 
   const tsDir = typescriptDir(root, options.typescript)
-  const tsc = tscOf(tsDir)
-  const buildInfo = resolve(root, '.clarusjs/check.tsbuildinfo')
-  // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
-  const temp = `${buildInfo}.${process.pid}.tmp`
-  if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
-  touch() // tsc is the long part, stopped before the deadline (below): the lock is at most `every` old as it starts
-  // This thread is blocked while tsc runs, so it can't refresh the lock: tsc stops a minute before a waiter could take
-  // the lock over, and never outlives the run that started it for longer.
-  const tscTimeout = options.tscTimeout ?? LOCK_DEADLINE - 60_000
-  let run
+  // #850: no TypeScript in the project: said once, and the template's own errors are still reported.
+  if (!tsDir) diagnostics.push({ file: 'package.json', line: 1, column: 1, severity: 'error', code: 'tsc', message: 'clarusjs check needs TypeScript, and this project has none: install it (pnpm add -D typescript, or npm install -D typescript)' })
+  let run: { stdout: string; stderr: string; status: number | null; signal?: NodeJS.Signals | null; error?: Error } = { stdout: '', stderr: '', status: 0 }
   let timedOut = false
-  try {
-    run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8', timeout: tscTimeout })
-    timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
-    if (timedOut) {
-      diagnostics.push({ file: posix(relative(root, configPath)), line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript didn't finish in ${tscTimeout / 1000} s and was stopped (a longer run would outlive the check's lock)` })
-    } else if (existsSync(temp)) renameSync(temp, buildInfo)
-  } finally {
-    rmSync(temp, { force: true })
+  if (tsDir) {
+    const tsc = tscOf(tsDir)
+    const buildInfo = resolve(root, '.clarusjs/check.tsbuildinfo')
+    // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
+    const temp = `${buildInfo}.${process.pid}.tmp`
+    if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
+    touch() // tsc is the long part, stopped before the deadline (below): the lock is at most `every` old as it starts
+    // This thread is blocked while tsc runs, so it can't refresh the lock: tsc stops a minute before a waiter could take
+    // the lock over, and never outlives the run that started it for longer.
+    const tscTimeout = options.tscTimeout ?? LOCK_DEADLINE - 60_000
+    try {
+      run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8', timeout: tscTimeout })
+      timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
+      if (timedOut) {
+        diagnostics.push({ file: posix(relative(root, configPath)), line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript didn't finish in ${tscTimeout / 1000} s and was stopped (a longer run would outlive the check's lock)` })
+      } else if (existsSync(temp)) renameSync(temp, buildInfo)
+    } finally {
+      rmSync(temp, { force: true })
+    }
+    touch()
   }
-  touch()
 
   const configFile = posix(relative(root, configPath))
   let seen = 0 // tsc's error lines, reported or not (a package's own are left out)
