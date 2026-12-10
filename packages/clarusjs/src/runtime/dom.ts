@@ -91,7 +91,10 @@ let slots: WeakMap<Node, number> | null = null
 const step = (depth: number, n: Node) => (n.nodeType !== 8 ? depth : (n as Comment).data === '[s' ? depth + 1 : (n as Comment).data === ']s' && depth ? depth - 1 : depth)
 /** The DOM's shape changed: counts kept so far may be wrong. */
 /** @internal Nodes were added or removed: cached slot ranges are stale. */
-export const reshaped = () => { if (slots) slots = new WeakMap() }
+export const reshaped = () => { if (slots) slots = new WeakMap(), scans = new WeakMap() }
+// Each context's markers, kept while keepSlots() runs like the slot counts (#1301 P5): an island's holes, blocks, lists
+// and regions are found in one walk, not one per call.
+let scans: WeakMap<Ctx, Scan> | null = null
 /**
  * Run `fn` with openSlots() counts kept between calls; nothing outside this file may add or remove nodes meanwhile.
  * @internal The loader (attach) and the forms engine (refresh) call this.
@@ -99,7 +102,8 @@ export const reshaped = () => { if (slots) slots = new WeakMap() }
 export function keepSlots<T>(fn: () => T): T {
   if (slots) return fn()
   slots = new WeakMap()
-  try { return fn() } finally { slots = null }
+  scans = new WeakMap()
+  try { return fn() } finally { slots = scans = null }
 }
 
 /** The island a context's root stands for: itself when it is one, else the island it is in (null: none). */
@@ -110,7 +114,10 @@ const islandOf = (root: Element) => (root.localName === 'cl-island' ? root : own
  * holes `<!--[N-->`, @if blocks `<!--[bN:K-->`, @for lists `<!--[fN-->` with rows `<!--[r-->` and `<!--[e-->`,
  * all closed by `<!--]-->`.
  */
-function scan(ctx: Ctx): { holes: Hole[]; blocks: Block[]; fors: For[]; regions: Range[] } {
+type Scan = { holes: Hole[]; blocks: Block[]; fors: For[]; regions: Range[] }
+function scan(ctx: Ctx): Scan {
+  const kept = scans?.get(ctx)
+  if (kept) return kept
   const root = rootOf(ctx)
   const holes: Hole[] = []
   const blocks: Block[] = []
@@ -156,7 +163,9 @@ function scan(ctx: Ctx): { holes: Hole[]; blocks: Block[]; fors: For[]; regions:
   const near = 'root' in ctx && ctx.start.parentNode === ctx.end.parentNode
   if (near) visit(ctx.start.nextSibling, ctx.end, 0)
   else visit(root.firstChild, null, 0)
-  return { holes, blocks, fors, regions }
+  const out = { holes, blocks, fors, regions }
+  scans?.set(ctx, out)
+  return out
 }
 
 /** Hole markers in `ctx`, by index. @internal */
