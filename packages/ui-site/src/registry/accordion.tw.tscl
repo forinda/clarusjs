@@ -1,5 +1,6 @@
 {{-- Tailwind version: its look is accordion.tw.css (Tailwind utilities), imported here.
-     Accordion item: a native <details>, exclusive by group (opening one closes the others in it). --}}
+     Accordion item: a native <details>, exclusive by group (opening one closes the others in it). The icon slot
+     takes the marker's place (a chevron, turned when open); wrap items in ui-primitives' accordion for ↑ ↓ Home End. --}}
 @import './accordion.tw.css'
 @import uiAccordionItem from '@clarusjs/ui-primitives/accordion-item.tscl'
 <script lang="ts">
@@ -8,12 +9,17 @@
     group?: string
     /** Opens it to start with. */
     open?: boolean
-  }>(() => ({ group: '', open: false }))
+    /** Keeps it shut, and out of the Tab order. */
+    disabled?: boolean
+  }>(() => ({ group: '', open: false, disabled: false }))
 </script>
 
-<uiAccordionItem [group]="props.group" [open]="props.open">
+<uiAccordionItem [group]="props.group" [open]="props.open" [disabled]="props.disabled">
   @slot('trigger') {
     <slot name="trigger" />
+  }
+  @slot('icon') {
+    <slot name="icon" />
   }
   <slot />
 </uiAccordionItem>

@@ -40,7 +40,7 @@ Copy it into `src/components/ui/` as `autocomplete.css`. It's the same as `@clar
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `autocomplete`, `label`, `control`, `listbox` and `option`, and the field and combobox rules it shares: `field`, `select`, `description`, `error`, `combobox`, `status`. The root has `data-open` while suggestions show; the highlighted one has `data-highlighted`.
+- **Selectors:** `data-part` names `autocomplete`, `label`, `control`, `listbox` and `option`, and the field and combobox rules it shares: `field`, `select`, `description`, `error`, `combobox`, `status`, `option-description`, `combobox-chevron`. The root has `data-open` while suggestions show; the highlighted one has `data-highlighted`.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

@@ -1,0 +1,153 @@
+{{-- Every @clarusjs/ui-primitives part, read from its file when the site builds (#1201): its header comment (what it
+     is, its keys, its slots and modes), inputs, models and events (as ui-site's component-api does), slots, data-part
+     names, the ARIA and data- attributes it sets from state, and whether it ships JavaScript. Generated: it can't drift,
+     and a new part has its entry the day it's added. --}}
+<script server lang="ts">
+  import { readdirSync, readFileSync } from 'node:fs'
+  import { resolve } from 'node:path'
+  import { compile, parse } from 'clarusjs/compiler'
+
+  const dir = resolve('node_modules/@clarusjs/ui-primitives/src')
+  const names = readdirSync(dir).filter((f) => f.endsWith('.tscl')).map((f) => f.slice(0, -5)).sort()
+  // A part's family: the longest other part its name extends (menu-item: menu; nav-menu-panel: nav-menu).
+  const familyOf = (n: string) => names.filter((b) => n.startsWith(b + '-')).sort((a, b) => b.length - a.length)[0] ?? n
+  const flat = (t: string) => t.replace(/\s+/g, ' ').trim()
+  const short = (t: string) => (t.length > 48 ? t.slice(0, 44).trimEnd() + ' …' : t)
+  const prose = (doc?: string) => (doc ?? '').replace(/^\/\*\*|\*\/$/g, '').split('\n').map((l) => l.replace(/^\s*\* ?/, '').trim()).filter((l) => l && !l.startsWith('@')).join(' ')
+  const uniq = <T,>(xs: T[]): T[] => [...new Set(xs)]
+  // The header comment as blocks: prose paragraphs, and code (lines starting with a tag, @ or }) as examples.
+  type Block = { code: boolean; text: string }
+  function blocks(text: string): Block[] {
+    const out: Block[] = []
+    for (const para of text.split(/\n\s*\n/)) {
+      for (const line of para.split('\n').map((l) => l.trim()).filter(Boolean)) {
+        const code = /^[<@}]/.test(line)
+        const last = out.at(-1)
+        if (last && last.code === code) last.text += (code ? '\n' : ' ') + line
+        else out.push({ code, text: line })
+      }
+      out.push({ code: false, text: '' }) // a paragraph break
+    }
+    return out.filter((b) => b.text)
+  }
+  const parts = names.map((name) => {
+    const source = readFileSync(resolve(dir, name + '.tscl'), 'utf8')
+    const parsed = parse(source, name + '.tscl')
+    const template = source.replace(/\{\{--[\s\S]*?--\}\}/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '')
+    return {
+      name,
+      family: familyOf(name),
+      about: blocks(/^\s*\{\{--([\s\S]*?)--\}\}/.exec(source)?.[1] ?? ''),
+      rows: [
+        ...parsed.inputs.map((i) => ({ name: i.name, kind: i.model ? 'model' : 'input', type: flat(i.type), default: i.default === undefined ? '' : short(flat(i.default)), doc: prose(i.doc) })),
+        ...parsed.events.map((e) => ({ name: e.name, kind: 'event', type: flat(e.type), default: '', doc: '' })),
+      ],
+      slots: uniq([...template.matchAll(/<slot(?:\s+name="([^"]+)")?/g)].map((m) => m[1] ?? 'default')),
+      dataParts: uniq([...template.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1])),
+      states: uniq([...template.matchAll(/\[((?:aria|data)-[a-z-]+)\]=/g)].map((m) => m[1])).filter((a) => a !== 'data-part'),
+      js: compile(source, { file: name + '.tscl', target: 'client' }).stateful,
+    }
+  })
+  const families = uniq(parts.map((p) => p.family)).map((f) => ({ name: f, parts: parts.filter((p) => p.family === f) }))
+</script>
+
+<section class="parts-reference">
+  <p>
+    {{ parts.length }} parts in {{ families.length }} families. <code>[name]</code> an input, <code>[(name)]</code> bound two
+    ways, <code>(name)</code> an event (<code>$event</code> is its type).
+  </p>
+  @for (f of families; track f.name) {
+    <h2 [id]="f.name">{{ f.name }}</h2>
+    @for (p of f.parts; track p.name) {
+      <h3 [id]="'part-' + p.name"><code>{{ p.name }}.tscl</code></h3>
+      @for (b of p.about; track $index) {
+        @if (b.code) {
+          <pre><code>{{ b.text }}</code></pre>
+        } @else {
+          <p>{{ b.text }}</p>
+        }
+      }
+      <dl>
+        <dt>JavaScript</dt>
+        <dd>{{ p.js ? 'an island' : 'none: server HTML only' }}</dd>
+        @if (p.slots.length) {
+          <dt>Slots</dt>
+          <dd>@for (s of p.slots; track s) {<code>{{ s }}</code> }</dd>
+        }
+        @if (p.dataParts.length) {
+          <dt><code>data-part</code></dt>
+          <dd>@for (d of p.dataParts; track d) {<code>{{ d }}</code> }</dd>
+        }
+        @if (p.states.length) {
+          <dt>State attributes</dt>
+          <dd>@for (a of p.states; track a) {<code>{{ a }}</code> }</dd>
+        }
+      </dl>
+      @if (p.rows.length) {
+        <div class="api-scroll" role="region" [aria-label]="'API of ' + p.name + '.tscl'" tabindex="0">
+          <table>
+            <thead>
+              <tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Description</th></tr>
+            </thead>
+            <tbody>
+              @for (r of p.rows; track r.kind + r.name) {
+                <tr>
+                  <th scope="row"><code>{{ r.kind === 'event' ? '(' + r.name + ')' : r.kind === 'model' ? '[(' + r.name + ')]' : '[' + r.name + ']' }}</code></th>
+                  <td>{{ r.kind }}</td>
+                  <td><code>{{ r.type }}</code></td>
+                  <td>@if (r.default) {<code>{{ r.default }}</code>}</td>
+                  <td>{{ r.doc }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>
+
+<style scoped>
+  .api-scroll {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th,
+  td {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--rule);
+    text-align: start;
+    vertical-align: top;
+  }
+  td code {
+    overflow-wrap: anywhere;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+  }
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+  }
+  dd code {
+    margin-inline-end: 6px;
+  }
+  /* Examples wrap rather than scroll (a scrolling block would need a Tab stop); the wrapper scrolls the table, not
+     the table itself (the theme's .content table scrolls on its own) */
+  .parts-reference pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .parts-reference .api-scroll > table {
+    display: table;
+  }
+</style>

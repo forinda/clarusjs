@@ -1,9 +1,13 @@
 {{--
   Accordion item (#465): <details> and <summary>. Items with the same `group` are exclusive (the name attribute): one
-  open at a time. No JavaScript; find-in-page opens a closed one. Style it with details[open].
+  open at a time. No JavaScript; find-in-page opens a closed one. Style it with details[open]. [disabled] keeps it
+  shut: out of the Tab order and the accordion root's keys, aria-disabled, data-disabled. The icon slot replaces the
+  browser's marker (an icon of yours, in data-part="accordion-icon", e.g. a chevron that ui.css turns when open).
+  Wrap items in <accordion> (accordion.tscl) for ↑ ↓ Home End between their headers.
 
   <accordion-item group="faq" [open]="true">
     @slot('trigger') { Is it free? }
+    @slot('icon') { <icon name="lucide:chevron-down" /> }
     Yes.
   </accordion-item>
 --}}
@@ -13,10 +17,17 @@
     group?: string
     /** Opens it. */
     open?: boolean
-  }>(() => ({ group: '', open: false }))
+    /** Keeps it shut, and out of the Tab order. */
+    disabled?: boolean
+  }>(() => ({ group: '', open: false, disabled: false }))
 </script>
 
-<details [name]="props.group || false" [open]="props.open" data-part="accordion-item">
-  <summary data-part="trigger"><slot name="trigger" /></summary>
+<details [name]="props.group || false" [open]="props.open && !props.disabled" [data-disabled]="props.disabled ? '' : false" data-part="accordion-item">
+  <summary
+    [tabindex]="props.disabled ? '-1' : false"
+    [aria-disabled]="props.disabled ? 'true' : false"
+    data-part="trigger"
+    ><slot name="trigger" /><span data-part="accordion-icon" aria-hidden="true"><slot name="icon" /></span
+  ></summary>
   <div data-part="panel"><slot /></div>
 </details>

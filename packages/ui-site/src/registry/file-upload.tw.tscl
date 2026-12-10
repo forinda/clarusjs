@@ -1,5 +1,15 @@
-{{-- File upload, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as file-upload.tscl.
-     Copy it into src/components/ui/ as file-upload.tscl. --}}
+{{--
+  File upload, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as file-upload.tscl,
+  its part's look being file-upload.tw.css (Tailwind utilities), imported here. Copy both into src/components/ui/ as
+  file-upload.tscl and file-upload.tw.css.
+  ui-primitives' file-drop with its messages. A real <input type="file">
+  behind a labelled drop zone, so without JavaScript it still picks files and sends them with its form. The island
+  adds dropping, a list of the files (images with a preview) with a remove button each, and checks: accept (as the
+  input's: "image/*,.pdf"), maxSize in bytes, maxFiles. The input always holds exactly the listed files, so the form
+  sends what you see. (change) sends the File[] after each change.
+--}}
+@import './file-upload.tw.css'
+@import uiFileDrop from '@clarusjs/ui-primitives/file-drop.tscl'
 
 <script lang="ts">
   const props = defProps<{
@@ -22,155 +32,58 @@
   }>(() => ({ label: 'Upload files', name: 'files', accept: '', multiple: true, maxSize: 0, maxFiles: 0, description: '' }))
   const emit = defEvents<{ change: File[] }>()
 
-  let files = state([])
   let problem = state('')
   let dragging = state(false)
 
-  const units = (bytes) =>
-    bytes >= 1024 * 1024
-      ? `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB`
-      : `${Math.max(1, Math.round(bytes / 1024))} KB`
-  // As the input's accept: a type ("image/png"), a family ("image/*") or an extension (".pdf").
-  const accepted = (file) =>
-    !props.accept ||
-    props.accept
-      .split(',')
-      .map((a) => a.trim().toLowerCase())
-      .some((a) =>
-        a.startsWith('.')
-          ? file.name.toLowerCase().endsWith(a)
-          : a.endsWith('/*')
-            ? file.type.startsWith(a.slice(0, -1))
-            : file.type === a,
-      )
-
-  // The input holds exactly the listed files (what its form sends).
-  const field = () => {
-    const el = document.getElementById(props.id)
-    return el instanceof HTMLInputElement ? el : null
-  }
-  function sync() {
-    const input = field()
-    if (!input) return
-    const transfer = new DataTransfer()
-    for (const f of files) transfer.items.add(f.file)
-    input.files = transfer.files
-    emit(
-      'change',
-      files.map((f) => f.file),
+  const units = (bytes: number) =>
+    bytes >= 1024 * 1024 ? `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+  // The part's refusals, in words: one for each file, and one for going over the count.
+  function refused(list: { file: File; reason: 'type' | 'size' | 'count' }[]) {
+    const max = props.multiple ? props.maxFiles : 1
+    const words = list.map(({ file, reason }) =>
+      reason === 'type'
+        ? `${file.name} isn't an accepted type`
+        : reason === 'size'
+          ? `${file.name} is over ${units(props.maxSize)}`
+          : `Up to ${max} ${max === 1 ? 'file' : 'files'}`,
     )
+    problem = [...new Set(words)].join('. ') + '.'
   }
-  function add(list) {
-    const next = props.multiple ? [...files] : []
-    if (!props.multiple) for (const f of files) if (f.url) URL.revokeObjectURL(f.url)
-    const problems = ['']
-    problems.length = 0 // ponytail: a typed empty list (this checker infers [] as never[])
-    for (const file of list) {
-      if (!accepted(file)) problems.push(`${file.name} isn't an accepted type`)
-      else if (props.maxSize && file.size > props.maxSize) problems.push(`${file.name} is over ${units(props.maxSize)}`)
-      else if (props.maxFiles && next.length >= props.maxFiles) {
-        problems.push(`Up to ${props.maxFiles} ${props.maxFiles === 1 ? 'file' : 'files'}`)
-        break
-      } else {
-        const url = file.type.startsWith('image/') ? URL.createObjectURL(file) : ''
-        next.push({ key: `${file.name}:${file.size}:${file.lastModified}:${Math.random()}`, file, url })
-      }
-      if (!props.multiple && next.length) break
-    }
-    files = next
-    problem = problems.join('. ') + (problems.length ? '.' : '')
-    sync()
-  }
-  function remove(key) {
-    const gone = files.find((f) => f.key === key)
-    if (gone?.url) URL.revokeObjectURL(gone.url)
-    files = files.filter((f) => f.key !== key)
+  // Each change clears the message; a refusal (sent after its change) sets it again.
+  function changed(files: File[]) {
     problem = ''
-    sync()
-    field()?.focus()
-  }
-  function picked(event) {
-    add([...event.target.files])
-  }
-  function over(event) {
-    event.preventDefault()
-    dragging = true
-  }
-  function dropped(event) {
-    event.preventDefault()
-    dragging = false
-    add([...(event.dataTransfer?.files ?? [])])
-  }
-  function wire() {
-    return () => {
-      for (const f of files) if (f.url) URL.revokeObjectURL(f.url)
-    }
+    emit('change', files)
   }
 </script>
 
 <div
   data-part="file-upload"
   [data-dragging]="dragging ? 'true' : false"
-  [use]="wire"
+  (dragover)="dragging = true"
+  (dragleave)="dragging = false"
+  (drop)="dragging = false"
   class="
-    grid gap-3 text-foreground font-sans text-(length:--ui-font-size) leading-[normal]
-    [&_[data-part=file-drop]]:grid [&_[data-part=file-drop]]:justify-items-center [&_[data-part=file-drop]]:gap-1 [&_[data-part=file-drop]]:py-8 [&_[data-part=file-drop]]:px-4 [&_[data-part=file-drop]]:border [&_[data-part=file-drop]]:border-dashed [&_[data-part=file-drop]]:border-input [&_[data-part=file-drop]]:rounded-lg [&_[data-part=file-drop]]:bg-background [&_[data-part=file-drop]]:text-center [&_[data-part=file-drop]]:cursor-pointer
-    [&_[data-part=file-drop]:hover]:border-primary [&_[data-part=file-drop]:hover]:bg-accent [&[data-dragging=true]_[data-part=file-drop]]:border-primary [&[data-dragging=true]_[data-part=file-drop]]:bg-accent
-    [&_[data-part=file-input]]:absolute [&_[data-part=file-input]]:w-px [&_[data-part=file-input]]:h-px [&_[data-part=file-input]]:opacity-0
-    [&:has([data-part=file-input]:focus-visible)_[data-part=file-drop]]:outline-(length:--ui-focus-width) [&:has([data-part=file-input]:focus-visible)_[data-part=file-drop]]:outline-ring [&:has([data-part=file-input]:focus-visible)_[data-part=file-drop]]:outline-offset-(--ui-focus-offset)
-    [&_[data-part=file-label]]:font-semibold [&_[data-part=file-hint]]:text-muted-foreground [&_[data-part=file-hint]]:text-(length:--ui-text-sm)
+    grid gap-3
     [&_[data-part=file-error]]:m-0 [&_[data-part=file-error]]:text-destructive [&_[data-part=file-error]]:text-(length:--ui-text-sm)
-    [&_[data-part=file-list]]:grid [&_[data-part=file-list]]:gap-2 [&_[data-part=file-list]]:m-0 [&_[data-part=file-list]]:p-0 [&_[data-part=file-list]]:list-none
-    [&_[data-part=file-item]]:grid [&_[data-part=file-item]]:grid-cols-[auto_minmax(0,1fr)_auto_auto] [&_[data-part=file-item]]:gap-3 [&_[data-part=file-item]]:items-center [&_[data-part=file-item]]:p-2 [&_[data-part=file-item]]:border [&_[data-part=file-item]]:border-border [&_[data-part=file-item]]:rounded-lg
-    [&_[data-part=file-preview]]:grid [&_[data-part=file-preview]]:place-items-center [&_[data-part=file-preview]]:size-[40px] [&_[data-part=file-preview]]:rounded-sm [&_[data-part=file-preview]]:bg-muted [&_[data-part=file-preview]]:object-cover
-    [&_[data-part=file-name]]:overflow-hidden [&_[data-part=file-name]]:text-ellipsis [&_[data-part=file-name]]:whitespace-nowrap
-    [&_[data-part=file-size]]:text-muted-foreground [&_[data-part=file-size]]:text-(length:--ui-text-sm) [&_[data-part=file-size]]:tabular-nums
-    [&_[data-part=file-remove]]:grid [&_[data-part=file-remove]]:place-items-center [&_[data-part=file-remove]]:p-1 [&_[data-part=file-remove]]:border-0 [&_[data-part=file-remove]]:border-none [&_[data-part=file-remove]]:rounded-sm [&_[data-part=file-remove]]:bg-transparent [&_[data-part=file-remove]]:text-muted-foreground [&_[data-part=file-remove]]:cursor-pointer
-    [&_[data-part=file-remove]:hover]:bg-accent [&_[data-part=file-remove]:hover]:text-foreground [&_[data-part=file-remove]:focus-visible]:outline-(length:--ui-focus-width) [&_[data-part=file-remove]:focus-visible]:outline-ring [&_[data-part=file-remove]:focus-visible]:outline-offset-(--ui-focus-offset)
   "
 >
-  <label
-    [for]="props.id"
-    data-part="file-drop"
-    (dragover)="over($event)"
-    (dragleave)="dragging = false"
-    (drop)="dropped($event)"
-  >
-    <icon name="lucide:upload" />
-    <span data-part="file-label">{{ props.label }}</span>
-    <span data-part="file-hint">Drop {{ props.multiple ? 'files' : 'a file' }} here, or <u>browse</u></span>
-    @if (props.description) {
-      <span data-part="file-hint">{{ props.description }}</span>
-    }
-  </label>
-  <input
-    type="file"
+  <uiFileDrop
     [id]="props.id"
+    [label]="props.label"
+    [hint]="['Drop ' + (props.multiple ? 'files' : 'a file') + ' here, or browse', props.description]"
     [name]="props.name"
-    [accept]="props.accept || false"
+    [accept]="props.accept"
     [multiple]="props.multiple"
-    data-part="file-input"
-    (change)="picked($event)"
-  />
+    [maxSize]="props.maxSize"
+    [maxFiles]="props.maxFiles"
+    (reject)="refused($event)"
+    (change)="changed($event)"
+  >
+    @slot('icon') { <icon name="lucide:upload" /> }
+    @slot('file') { <icon name="lucide:file" /> }
+    @slot('remove') { <icon name="lucide:x" /> }
+  </uiFileDrop>
   @if (problem) {
     <p data-part="file-error" role="alert">{{ problem }}</p>
-  }
-  @if (files.length) {
-    <ul data-part="file-list" aria-label="Chosen files">
-      @for (f of files; track f.key) {
-        <li data-part="file-item">
-          @if (f.url) {
-            <img [src]="f.url" [alt]="f.file.name" data-part="file-preview" />
-          } @else {
-            <span data-part="file-preview" aria-hidden="true"><icon name="lucide:file" /></span>
-          }
-          <span data-part="file-name">{{ f.file.name }}</span>
-          <span data-part="file-size">{{ units(f.file.size) }}</span>
-          <button type="button" data-part="file-remove" [aria-label]="'Remove ' + f.file.name" (click)="remove(f.key)">
-            <icon name="lucide:x" />
-          </button>
-        </li>
-      }
-    </ul>
   }
 </div>

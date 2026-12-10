@@ -1,0 +1,86 @@
+{{--
+  OTP field (#1217): a one-time code, shown as a box per digit. It's one native input (autocomplete="one-time-code",
+  a number pad), which the styles lay over the boxes unseen, so a phone's SMS autofill, a password manager, paste and
+  screen readers work as in any field; the boxes are aria-hidden. Typing fills the next box, and a digit typed on a
+  filled box replaces it; Backspace empties the box before; ← → Home End move between boxes (the input's caret: the
+  box it's at has data-active). A pasted code fills every box, what isn't a digit dropped. (complete) sends the code
+  once every box is filled; a form gets it by [name]. Bind it with [(value)].
+
+  <otp-field id="code" label="Verification code" name="code" [(value)]="code" (complete)="verify($event)" />
+--}}
+<script lang="ts">
+  const { id, label, name = '', length = 6, disabled = false } = defProps<{
+    /** Its id, unique on the page: the label points at it. */
+    id: string
+    /** The field's label, shown above the boxes. */
+    label: string
+    /** Sends the code with a form, under this name. */
+    name?: string
+    /** How many digits the code has: a box for each. */
+    length?: number
+    /** Can't be used or focused. */
+    disabled?: boolean
+  }>()
+  /** The digits typed so far. */
+  let value = defModel<string>(() => '')
+  const emit = defEvents<{ complete: string }>()
+
+  const cells = derived(() => Array.from({ length }, (_, i) => i))
+  let caret = state(-1) // the box the caret is at; -1 while the field doesn't have focus
+
+  function follow(event: Event): void {
+    const field = event.target as HTMLInputElement
+    caret = Math.min(field.selectionStart ?? 0, length - 1)
+  }
+  // A digit typed on a filled box replaces it: select that box's digit first.
+  function before(event: InputEvent): void {
+    const field = event.target as HTMLInputElement
+    const at = field.selectionStart ?? 0
+    if (event.inputType === 'insertText' && at === field.selectionEnd && at < field.value.length) field.setSelectionRange(at, at + 1)
+  }
+  function typed(event: Event): void {
+    const field = event.target as HTMLInputElement
+    const code = field.value.replace(/\D/g, '').slice(0, length)
+    if (field.value !== code) field.value = code
+    value = code
+    follow(event)
+    if (code.length === length) emit('complete', code)
+  }
+  // A click lands on the input over the boxes: the caret goes to the box under the pointer (or the first empty one).
+  // ponytail: assumes the boxes span the input evenly, as the styles lay them out; measure each box if a design doesn't.
+  function pick(event: MouseEvent): void {
+    const field = event.target as HTMLInputElement
+    const at = Math.min(field.value.length, Math.floor((event.offsetX / (field.clientWidth || 1)) * length))
+    field.setSelectionRange(at, at)
+    follow(event)
+  }
+</script>
+
+<div data-part="otp-field" [data-disabled]="disabled ? '' : false">
+  <label [for]="id" data-part="label">{{ label }}</label>
+  <div data-part="otp-control">
+    <div data-part="otp-cells" aria-hidden="true">
+      @for (i of cells; track i) {
+        <span data-part="otp-cell" [data-filled]="i < value.length ? '' : false" [data-active]="i === caret ? '' : false">{{ value[i] ?? '' }}</span>
+      }
+    </div>
+    <input
+      [id]="id"
+      data-part="otp-input"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      [pattern]="'[0-9]{' + length + '}'"
+      spellcheck="false"
+      [name]="name || false"
+      [disabled]="disabled"
+      [value]="value"
+      (beforeinput)="before($event)"
+      (input)="typed($event)"
+      (keyup)="follow($event)"
+      (focus)="follow($event)"
+      (click)="pick($event)"
+      (blur)="caret = -1"
+    />
+  </div>
+</div>
