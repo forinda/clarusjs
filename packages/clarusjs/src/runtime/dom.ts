@@ -1,6 +1,7 @@
 // Attach helpers: find markers in server HTML and keep them updated. Browser only. Never re-renders existing HTML;
 // only @if branches and @for rows that did not exist on the server are rendered here.
 import { attrValue, spreadAttrs } from './attrs.ts'
+import { display } from './display.ts'
 import { afterWiring, batch, effect, onDispose, scope, state, untrack, type Signal } from './signals.ts'
 
 /** @internal Compiled components call this; apps don't. */
@@ -499,7 +500,7 @@ export function forBlock(
 export function text(hole: Hole, fn: () => unknown): void {
   effect(() => {
     const value = fn()
-    const s = value == null ? '' : String(value)
+    const s = display(value)
     const first = hole.start.nextSibling
     if (first && first !== hole.end && first.nodeType === 3 && first.nextSibling === hole.end) {
       if ((first as Text).data !== s) (first as Text).data = s
