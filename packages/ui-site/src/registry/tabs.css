@@ -45,6 +45,19 @@
     padding: var(--ui-space-3) calc(var(--ui-space) * 0.5);
     color: var(--ui-fg);
   }
+  /* Forced colours turn every tab's underline CanvasText and drop the colour: the selected tab is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tab'])[aria-selected='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      border-bottom-color: Highlight;
+      outline-color: CanvasText;
+    }
+    :where([data-part='tab'])[aria-selected='true'] * {
+      color: inherit;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),

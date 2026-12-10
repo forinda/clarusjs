@@ -375,3 +375,16 @@ test('forced colours: a pressed toggle and a pressed editor tool are a Highlight
     expect(forced, sel).toContain(`:where(${sel} * {\n      color: inherit;`)
   }
 })
+
+test('forced colours (#828-1): a selected tab, a highlighted option and a selected suggestion are a Highlight fill (the colour, accent border and tint are dropped there)', () => {
+  const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
+  for (const sel of ["[data-part='tab'])[aria-selected='true']", "[data-part='option'])[data-highlighted]", "[data-part='suggestion'])[aria-selected='true']"]) {
+    const i = forced.indexOf(`:where(${sel} {`)
+    expect(i, sel).toBeGreaterThanOrEqual(0)
+    expect(forced.slice(i), sel).toMatch(/^[^}]*forced-color-adjust: none;[^}]*background: Highlight;\s*color: HighlightText;/)
+    expect(forced, sel).toContain(`:where(${sel} * {\n      color: inherit;`)
+  }
+  // The selected tab keeps its underline, in Highlight; the picked option's check takes HighlightText on the fill.
+  expect(forced).toMatch(/:where\(\[data-part='tab'\]\)\[aria-selected='true'\] \{[^}]*border-bottom-color: Highlight;/)
+  expect(forced).toMatch(/:where\(\[data-part='option'\]\)\[data-highlighted\]::after \{[^}]*border-color: HighlightText;/)
+})

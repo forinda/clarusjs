@@ -567,6 +567,19 @@
     padding: var(--ui-space-3) calc(var(--ui-space) * 0.5);
     color: var(--ui-fg);
   }
+  /* Forced colours turn every tab's underline CanvasText and drop the colour: the selected tab is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tab'])[aria-selected='true'] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      border-bottom-color: Highlight;
+      outline-color: CanvasText;
+    }
+    :where([data-part='tab'])[aria-selected='true'] * {
+      color: inherit;
+    }
+  }
   /* end part */
 
   /* part: toggle */
@@ -1054,6 +1067,21 @@
     border: solid var(--ui-accent);
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
+  }
+  /* Forced colours drop the tint: the highlighted option is a Highlight fill, like a native list's. */
+  @media (forced-colors: active) {
+    :where([data-part='option'])[data-highlighted] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='option'])[data-highlighted] * {
+      color: inherit;
+    }
+    :where([data-part='option'])[data-highlighted]::after {
+      border-color: HighlightText;
+    }
   }
   :where([data-part='status']) {
     margin: 0;
@@ -1692,7 +1720,7 @@
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
   }
-  /* Forced colours drop the tint and the bar: a pressed tool is a Highlight fill. */
+  /* Forced colours drop the tint and the bar: a pressed tool and the selected suggestion are a Highlight fill. */
   @media (forced-colors: active) {
     :where([data-part='tool'])[aria-pressed='true'] {
       forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
@@ -1701,6 +1729,15 @@
       outline-color: CanvasText;
     }
     :where([data-part='tool'])[aria-pressed='true'] * {
+      color: inherit;
+    }
+    :where([data-part='suggestion'])[aria-selected='true'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='suggestion'])[aria-selected='true'] * {
       color: inherit;
     }
   }

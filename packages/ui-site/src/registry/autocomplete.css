@@ -148,6 +148,21 @@
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
   }
+  /* Forced colours drop the tint: the highlighted option is a Highlight fill, like a native list's. */
+  @media (forced-colors: active) {
+    :where([data-part='option'])[data-highlighted] {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      outline-color: CanvasText;
+    }
+    :where([data-part='option'])[data-highlighted] * {
+      color: inherit;
+    }
+    :where([data-part='option'])[data-highlighted]::after {
+      border-color: HighlightText;
+    }
+  }
   :where([data-part='status']) {
     margin: 0;
     color: var(--ui-muted);

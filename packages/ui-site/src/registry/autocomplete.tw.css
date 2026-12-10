@@ -86,7 +86,7 @@
     @apply cursor-pointer;
   }
   :where([data-part='option'])[data-highlighted] {
-    @apply bg-(color:--ui-accent-soft);
+    @apply bg-(color:--ui-accent-soft) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText] forced-colors:**:text-inherit;
   }
   /* An option already picked: bold, and a check at its end (aria-selected says so to screen readers). */
   :where([data-part='option'])[aria-selected='true'] {
@@ -94,6 +94,9 @@
   }
   :where([data-part='option'])[aria-selected='true']::after {
     @apply content-[''] flex-none w-[0.35em] h-[0.7em] ms-auto [margin-block-end:0.15em] border-solid border-(color:--ui-accent) border-t-0 border-r-2 border-b-2 border-l-0 rotate-45;
+  }
+  :where([data-part='option'])[data-highlighted]::after {
+    @apply forced-colors:border-[color:HighlightText];
   }
   :where([data-part='status']) {
     @apply m-0 text-(color:--ui-muted) text-(length:--ui-text-sm);

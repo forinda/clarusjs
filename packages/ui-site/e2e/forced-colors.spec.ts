@@ -1,5 +1,6 @@
 // Forced colours (Windows High Contrast) drop backgrounds and box-shadows: a switch keeps a CanvasText border and a
-// Highlight track and thumb when on, and the sidebar's current page an underline.
+// Highlight track and thumb when on, the sidebar's current page an underline, and a selected tab and a highlighted
+// option a Highlight fill.
 import { expect, test } from '@playwright/test'
 
 test.use({ contextOptions: { forcedColors: 'active', reducedMotion: 'reduce' } }) // no transition: read the end state
@@ -24,3 +25,47 @@ test('forced colours: the sidebar\'s current page is underlined', async ({ page 
   const current = page.locator("[data-part='sidebar'] a[aria-current='page']").first()
   expect(await current.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain('underline')
 })
+
+// #828-1: a selected tab and a highlighted option were a colour and a tint only, both gone in forced colours. Each is
+// a Highlight fill there with HighlightText, no Canvas backplate behind it, and what's inside in its colour.
+type Look = { bg: string; fg: string; border: string; adjust: string; highlight: string; inner: boolean }
+const look = (el: Element): Look => {
+  const probe = document.body.appendChild(document.createElement('i'))
+  probe.style.background = 'Highlight'
+  const highlight = getComputedStyle(probe).backgroundColor
+  probe.remove()
+  const cs = getComputedStyle(el)
+  const inner = [...el.querySelectorAll('*')].every((e) => getComputedStyle(e).color === cs.color)
+  return { bg: cs.backgroundColor, fg: cs.color, border: cs.borderBottomColor, adjust: cs.forcedColorAdjust, highlight, inner }
+}
+
+test('forced colours (#828-1): the selected tab is a Highlight fill, the others are not', async ({ page }) => {
+  await page.goto('/components/tabs')
+  const tab = (selected: boolean) => page.locator(`.demo [data-part='tab'][aria-selected='${selected}']`).first()
+  const on = await tab(true).evaluate(look), off = await tab(false).evaluate(look)
+  expect(on.bg, 'selected: Highlight').toBe(on.highlight)
+  expect(on.adjust, 'no backplate behind the text').toBe('none')
+  expect(on.inner, 'everything inside in HighlightText').toBe(true)
+  expect(off.bg, 'unselected: no Highlight').not.toBe(on.highlight)
+  expect([on.bg, on.fg, on.border], 'selected differs from unselected').not.toEqual([off.bg, off.fg, off.border])
+})
+
+for (const [name, route, label] of [['combobox', '/components/combobox', 'Fruit'], ['autocomplete', '/components/autocomplete', 'City']] as const)
+  test(`forced colours (#828-1): the ${name}'s highlighted option is a Highlight fill, the others are not`, async ({ page }) => {
+    await page.goto(route)
+    await page.locator(`cl-island[c="${name}"][data-cl-ready]`).first().waitFor({ state: 'attached' })
+    const input = page.getByRole('combobox', { name: label, exact: true })
+    await input.click()
+    if (name === 'autocomplete') await input.pressSequentially('b')
+    await input.press('ArrowDown')
+    const list = page.getByRole('listbox', { name: label, exact: true })
+    const options = list.locator("[data-part='option']")
+    await expect(options.and(page.locator('[data-highlighted]'))).toHaveCount(1)
+    expect(await options.count()).toBeGreaterThan(1)
+    const on = await options.and(page.locator('[data-highlighted]')).evaluate(look)
+    const off = await options.and(page.locator(':not([data-highlighted])')).first().evaluate(look)
+    expect(on.bg, 'highlighted: Highlight').toBe(on.highlight)
+    expect(on.adjust, 'no backplate behind the text').toBe('none')
+    expect(on.inner, 'everything inside in HighlightText').toBe(true)
+    expect(off.bg, 'the others: no Highlight').not.toBe(on.highlight)
+  })
