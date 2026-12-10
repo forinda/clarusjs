@@ -8,7 +8,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -19,19 +19,19 @@
   :where([data-part='switch'], [data-part='checkbox']) {
     @apply inline-flex items-center gap-(--ui-space-2) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-(color:--ui-fg) cursor-pointer;
   }
-  :where([data-part='switch'], [data-part='checkbox']) input {
+  :where([data-part='switch'] input, [data-part='checkbox'] input) {
     @apply accent-(color:--ui-accent) w-[max(18px,calc(var(--ui-space)*4.5))] h-[max(18px,calc(var(--ui-space)*4.5))] m-0;
   }
-  :where([data-part='switch']) input {
+  :where([data-part='switch'] input) {
     @apply appearance-none w-[max(36px,calc(var(--ui-space)*9))] h-[max(20px,var(--ui-space-5))] rounded-full bg-(color:--ui-input) relative transition-[background] duration-(--ui-duration-fast) ease-(--ui-ease-standard) forced-colors:box-content forced-colors:border forced-colors:border-solid forced-colors:border-[CanvasText];
   }
-  :where([data-part='switch']) input::after {
+  :where([data-part='switch'] input)::after {
     @apply content-[''] absolute top-[max(2px,calc(var(--ui-space)*0.5))] start-[max(2px,calc(var(--ui-space)*0.5))] w-[max(16px,var(--ui-space-4))] h-[max(16px,var(--ui-space-4))] rounded-full bg-(color:--ui-bg) transition-[inset-inline-start] duration-(--ui-duration-fast) ease-(--ui-ease-standard) forced-colors:bg-[CanvasText];
   }
-  :where([data-part='switch']) input:checked {
+  :where([data-part='switch'] input):checked {
     @apply bg-(color:--ui-accent) forced-colors:border-[Highlight] forced-colors:bg-[Highlight];
   }
-  :where([data-part='switch']) input:checked::after {
+  :where([data-part='switch'] input):checked::after {
     @apply start-[calc(100%-max(18px,calc(var(--ui-space)*4.5)))] forced-colors:bg-[HighlightText];
   }
 /* A checkbox whose indicator slot has an icon: the box is drawn here and the icon sits on it while checked or mixed;
@@ -45,13 +45,13 @@
 :where([data-part='checkbox'][data-state='unchecked']) > :where([data-part='checkbox-indicator']) > * {
   @apply [visibility:hidden];
 }
-:where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *)) input {
+:where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *) input) {
   @apply appearance-none border border-solid border-(color:--ui-input) rounded-(--ui-radius-sm) bg-(color:--ui-bg);
 }
-:where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *)) input:is(:checked, :indeterminate) {
+:where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *) input):is(:checked, :indeterminate) {
   @apply border-(color:--ui-accent) bg-(color:--ui-accent);
 }
-  :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
+  :where([data-part='switch'][data-disabled], [data-part='checkbox'][data-disabled]) {
     @apply opacity-[0.55] cursor-not-allowed;
   }
 

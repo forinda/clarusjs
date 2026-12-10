@@ -342,5 +342,20 @@
       outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: 1px;
     }
+    /* Forced colours drop fills: the picked day is a Highlight fill (no Canvas backplate, which would hide
+       HighlightText), the days between get a Highlight border, and the ring is CanvasText. */
+    @media (forced-colors: active) {
+      :where([data-part='calendar-day'][aria-pressed='true']) {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+      }
+      :where([data-part='calendar-day'][data-between='true']) {
+        border-block: 1px solid Highlight;
+      }
+      :where([data-part='calendar-day']:focus-visible) {
+        outline-color: CanvasText;
+      }
+    }
   }
 </style>

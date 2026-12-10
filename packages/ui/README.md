@@ -36,7 +36,10 @@ pnpm add @clarusjs/ui @clarusjs/ui-primitives
   `--ui-duration-fast` / `-normal` and `--ui-ease-standard` / `-enter`, layers `--ui-z-overlay` / `--ui-z-toast`, and
   the focus ring's `--ui-focus-width` / `--ui-focus-offset`. Like the spacing steps, the radii are computed where
   they're declared.
-- **Your CSS always wins:** every selector is in `:where()`, so it weighs nothing.
+- **Your CSS always wins:** every selector is in `:where()`, so it weighs nothing: a part, its state attributes
+  (`[aria-selected]`, `[data-highlighted]`…) and the elements inside it alike. Only a pseudo-class (`:hover`,
+  `:focus-visible`, `:disabled`…) or pseudo-element (`::after`) adds its own weight, so a state such as the focus ring
+  keeps winning over a part's resting look.
 - **Accessible defaults:** a visible focus ring on every part, an invalid field marked by its border (not colour
   alone), and no transitions with reduced motion.
 

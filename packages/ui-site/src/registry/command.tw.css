@@ -27,7 +27,7 @@
   :where([data-part='command-hint']) {
     @apply mt-(--ui-space-2) mx-0 mb-0 pt-(--ui-space-2) px-(--ui-space-3) pb-0 border-t [border-top-style:solid] border-t-(color:--ui-border) text-(color:--ui-muted) text-(length:--ui-text-sm);
   }
-  :where([data-part='command-hint']) kbd {
+  :where([data-part='command-hint'] kbd) {
     @apply py-0 px-(--ui-space-1) border border-solid border-(color:--ui-border) rounded-(--ui-radius-sm) [font:inherit];
   }
 }

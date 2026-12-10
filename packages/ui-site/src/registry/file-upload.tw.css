@@ -8,7 +8,7 @@
     /* Focus is always visible, on every part and what's inside it. */
     :where([data-part]):focus-visible,
     :where([data-part]) :focus-visible {
-      @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset);
+      @apply [outline:var(--ui-focus-width)_solid_var(--ui-ring)] outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
     }
     /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
     :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {

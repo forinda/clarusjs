@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -41,7 +41,7 @@
   :where([data-size='lg']) {
     @apply [--ui-control-h:var(--ui-control-lg)] [--ui-control-font:var(--ui-text-lg)];
   }
-  :where([data-part='control'])[aria-invalid='true'] {
+  :where([data-part='control'][aria-invalid='true']) {
     @apply border border-solid border-(color:--ui-danger);
   }
   :where([data-part='control']):disabled {
@@ -76,7 +76,7 @@
   :where([data-part='chip']) {
     @apply inline-flex items-center gap-[calc(var(--ui-space)_*_0.5)] py-0 ps-(--ui-space-2) pe-[calc(var(--ui-space)_*_0.5)] rounded-full bg-(color:--ui-accent-soft) text-(length:--ui-text-sm);
   }
-  :where([data-part='chip']) button {
+  :where([data-part='chip'] button) {
     @apply min-w-[24px] min-h-[24px] border-0 border-none rounded-full bg-transparent text-(color:--ui-muted) cursor-pointer;
   }
 
@@ -103,21 +103,24 @@
   :where([data-part='listbox']) > :where([data-part='option']) {
     @apply cursor-pointer;
   }
-  :where([data-part='option'])[data-highlighted] {
-    @apply bg-(color:--ui-accent-soft);
+  :where([data-part='option'][data-highlighted]) {
+    @apply bg-(color:--ui-accent-soft) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-inherit;
   }
   /* An option already picked: bold, and a check at its end (aria-selected says so to screen readers). */
-  :where([data-part='option'])[aria-selected='true'] {
+  :where([data-part='option'][aria-selected='true']) {
     @apply flex flex-wrap items-center font-semibold;
   }
-  :where([data-part='option'])[aria-selected='true']::after {
+  :where([data-part='option'][aria-selected='true'])::after {
     @apply content-[''] flex-none w-[0.35em] h-[0.7em] ms-auto [margin-block-end:0.15em] border-solid border-(color:--ui-accent) border-t-0 border-r-2 border-b-2 border-l-0 rotate-45;
+  }
+  :where([data-part='option'][data-highlighted])::after {
+    @apply forced-colors:border-[color:HighlightText];
   }
   /* An option's second line, under its label (after a picked one's check); an option that can't be picked. */
   :where([data-part='option-description']) {
     @apply block basis-full order-1 text-(color:--ui-muted) text-(length:--ui-text-sm) font-normal;
   }
-  :where([data-part='option'])[aria-disabled='true'] {
+  :where([data-part='option'][aria-disabled='true']) {
     @apply text-(color:--ui-muted) cursor-not-allowed;
   }
   :where([data-part='status']) {

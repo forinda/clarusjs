@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -52,7 +59,7 @@
     --ui-control-h: var(--ui-control-lg);
     --ui-control-font: var(--ui-text-lg);
   }
-  :where([data-part='control'])[aria-invalid='true'] {
+  :where([data-part='control'][aria-invalid='true']) {
     border: 1px solid var(--ui-danger);
   }
   :where([data-part='control']):disabled {
