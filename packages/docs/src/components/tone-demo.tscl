@@ -1,0 +1,6 @@
+{{-- The Components guide's example of a style passed to an island whose top-level element binds [style.color]. --}}
+@import toneLabel from './tone-label.tscl'
+
+<div class="tone-demo">
+  <toneLabel [style]="{ fontStyle: 'italic', paddingLeft: '8px' }">Passed style: italic, indented.</toneLabel>
+</div>

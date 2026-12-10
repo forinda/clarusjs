@@ -68,6 +68,23 @@ The `cl-c-` class prefix is reserved for these marks.
 
 A page usually wraps its content in a layout (`<docs>…</docs>`). That content is still the page's: when the page has a `<style scoped>`, the top-level elements it passes to the layout (to its default slot and to `@slot('name')`) carry the page's class too, so the page's rules reach them. This site's home page styles its bento grid that way. Without a `<style scoped>`, no class is added.
 
+The same goes for content passed to any component tag in the template, inside an element, an `@if` or an `@for` too: its top-level elements carry the parent's class, so the parent's rules reach them inside the child, even where the child puts them inside an element of its own. The rules written for the parent's own top-level element (`:scope`, a top-level `&`, a relative selector like `> p`, a bare declaration) stay on that element, not on the content.
+
+<scopeSlotDemo />
+
+```tscl
+<div class="demo">
+  <section>
+    <box><p class="note">Teal, inside the box.</p></box>
+  </section>
+</div>
+
+<style scoped>
+  :scope { border: 1px dashed teal; } /* the .demo div only, not the <p> */
+  .note { color: teal; }              /* the <p>, inside <box> */
+</style>
+```
+
 ## Global styles
 
 A `<style>` without `scoped` is plain CSS for the whole page, such as custom properties for the site. Write `<style global>` to say so.
