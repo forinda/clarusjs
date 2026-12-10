@@ -73,7 +73,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
   compiler feature adds a fixture folder.
 - **The public API is pinned.** `test/api/*.d.ts.txt` hold each entry point's declarations (no JSDoc, no `@internal`); after a deliberate API change run `UPDATE=1 pnpm --filter clarusjs exec vitest run test/api/api.test.ts` and review the diff.
 - **Tests first.** Write the failing test, watch it fail, then implement. Bug fixes start with a reproducing test.
-- **Size budgets are tests.** Browser runtime ≤ 5 KB + 656 B gzip, a fixture site's JavaScript ≤ 8 KB + 368 B gzip (≤ 8.5 KB + 168 B under a base), published tarball ≤ 284 KB (unpacked ≤ 1000 KB), dependencies exactly `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
+- **Size budgets are tests.** Browser runtime ≤ 5 KB + 848 B gzip, a fixture site's JavaScript ≤ 8 KB + 560 B gzip (≤ 8.5 KB + 360 B under a base), published tarball ≤ 288 KB (unpacked ≤ 1016 KB), dependencies exactly `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
 - **Read [docs/decisions.md](docs/decisions.md) first** before changing size budgets, bundling, module resolution,
   formatting or the docs playground: it lists approaches already measured and rejected, and why. Add to it when you
   measure and reject one.
