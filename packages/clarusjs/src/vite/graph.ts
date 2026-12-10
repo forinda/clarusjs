@@ -141,11 +141,13 @@ export function routeParts(root: string, files: Files): RouteParts[] {
   })
 }
 
+type LayoutConfig = { layout: string; include?: string[]; exclude?: string[] }
+
 /**
  * A page's layouts (#456), outermost first, as root paths: the config layouts whose patterns take its route, then each
  * +layout.tscl from src/pages down to its folder. None for a file that isn't a page.
  */
-export function layoutsFor(root: string, file: string, config: { layout: string; include?: string[]; exclude?: string[] }[]): string[] | undefined {
+export function layoutsFor(root: string, file: string, config: LayoutConfig[]): string[] | undefined {
   const pages = resolve(root, 'src/pages')
   const rel = relative(pages, file)
   if (rel.startsWith('..') || isAbsolute(rel) || !isPageFile(file.split(sep).join('/'))) return undefined
@@ -159,6 +161,21 @@ export function layoutsFor(root: string, file: string, config: { layout: string;
     const layout = resolve(pages, ...folders.slice(0, i), '+layout.tscl')
     if (existsSync(layout)) out.push(`/${relative(root, layout).split(sep).join('/')}`)
   }
+  return out
+}
+
+/**
+ * What's likely wrong with the `layouts` option (#847), each said once: a pattern that matches no page.
+ */
+export function layoutWarnings(root: string, files: Files, config: LayoutConfig[]): string[] {
+  const out: string[] = []
+  const pages = files.pages(root).map((file) => ({ file, route: routeFromFile(`/${relative(root, file).split(sep).join('/')}`) }))
+  if (!pages.length) return out
+  config.forEach((l, i) => {
+    for (const key of ['include', 'exclude'] as const) for (const p of l[key] ?? []) {
+      if (!pages.some(({ route }) => routeMatches(route, p))) out.push(`clarusjs: layouts[${i}].${key} pattern "${p}" matches no page`)
+    }
+  })
   return out
 }
 

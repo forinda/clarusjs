@@ -27,11 +27,16 @@ const MODES = ['static', 'server', 'client']
 // Takes any strings: a config written in JavaScript isn't type-checked, so an unknown mode is caught here.
 export function checkModes(table: Record<string, string | undefined>): void {
   for (const [pattern, mode] of Object.entries(table)) {
-    if (!pattern.startsWith('/')) throw new Error(`clarusjs: route pattern "${pattern}" must start with /`)
-    if (pattern.slice(0, -1).includes('*') || (pattern.endsWith('*') && !pattern.endsWith('/*'))) {
-      throw new Error(`clarusjs: route pattern "${pattern}" may only use * as its last segment`)
-    }
+    checkPattern(pattern)
     if (!MODES.includes(mode as string)) throw new Error(`clarusjs: routes['${pattern}'] is "${mode}"; use 'static', 'server' or 'client'`)
+  }
+}
+
+/** Throws on a malformed route pattern; `what` names where it is ('layouts[0].include pattern'). Takes anything (a JavaScript config). */
+export function checkPattern(pattern: unknown, what = 'route pattern'): void {
+  if (typeof pattern !== 'string' || !pattern.startsWith('/')) throw new Error(`clarusjs: ${what} ${JSON.stringify(pattern)} must start with /`)
+  if (pattern.slice(0, -1).includes('*') || (pattern.endsWith('*') && !pattern.endsWith('/*'))) {
+    throw new Error(`clarusjs: ${what} "${pattern}" may only use * as its last segment`)
   }
 }
 
