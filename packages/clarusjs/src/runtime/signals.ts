@@ -71,15 +71,21 @@ export function scope(fn: () => void): () => void {
 // What waits for the wiring pass that's running (null when none is).
 let after: (() => void)[] | null = null
 
+/** The scope what's created now belongs to (null: none). @internal */
+export const currentOwner = (): (() => void)[] | null => currentScope
+
+/** Run `fn` with `scope` as the owner of what it creates (#1299; null: none, its caller disposes it). @internal */
+export function within<T>(scope: (() => void)[] | null, fn: () => T): T {
+  const prev = currentScope
+  currentScope = scope
+  try { return fn() } finally { currentScope = prev }
+}
+
 /** Run `fn` when the wiring pass ends (now if none), in the scope it was asked from (#550). @internal */
 export function afterWiring(fn: () => void): void {
   if (!after) return fn()
-  const owner = currentScope
-  after.push(() => {
-    const prev = currentScope
-    currentScope = owner
-    try { fn() } finally { currentScope = prev }
-  })
+  const o = currentScope
+  after.push(() => within(o, fn))
 }
 
 /**
@@ -159,7 +165,8 @@ const track = <T>(n: Node, fn: () => T): T => {
 const drop = (n: Node) => { n.f = 3; for (const x of n.d) x.s!.delete(n) }
 
 // A stopped effect (one that stopped itself mid-run) subscribes to nothing more: it would never run to leave again.
-const read = (n: Node) => { if (current && current.f < 3) { n.s!.add(current); current.d.add(n) } }
+// A state's set of readers is made when it's first read (#1301 P4): a row's $index nothing reads costs no Set.
+const read = (n: Node) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.add(n) } }
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
@@ -218,7 +225,7 @@ export function batch<T>(fn: () => T): T {
  */
 export function state<T>(initial: T): Signal<T> {
   let value = initial
-  const n = { s: new Set() } as Node // a source only: nothing marks or updates it
+  const n: Node = { s: undefined } as Node // a source only: nothing marks or updates it
   // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
   // answering one (a component's) is that request's own already, and keeps its identity.
   const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
@@ -233,7 +240,7 @@ export function state<T>(initial: T): Signal<T> {
       value = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
       // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's).
-      batch(() => n.s!.forEach((x) => x.d.has(n) && mark(x, 2)))
+      batch(() => n.s?.forEach((x) => x.d.has(n) && mark(x, 2)))
     },
   }
   return s
@@ -257,10 +264,15 @@ export function state<T>(initial: T): Signal<T> {
  */
 export function effect(fn: () => void | (() => void)): () => void {
   let cleanup: unknown
-  // The cleanup is cleared before it is called (untracked): one that throws runs once, and the effect still runs again.
+  // What a run creates (effects, scopes, onDispose) is the run's own (#1299): undone, newest first, before the next run
+  // and when the effect stops, then the cleanup it returned. Cleared before they're called (untracked): one that
+  // throws runs once, and the effect still runs again.
+  let own: (() => void)[] = []
   const clean = () => {
-    const c = cleanup
+    const c = cleanup, o = own
     cleanup = undefined
+    own = []
+    untrack(() => { for (const x of o.reverse()) x() })
     if (typeof c == 'function') untrack(c as () => void)
   }
   const e: Node = {
@@ -269,7 +281,7 @@ export function effect(fn: () => void | (() => void)): () => void {
     // It forgets what it read before the cleanup runs: a cleanup's write doesn't queue it (#885 review). A throwing
     // cleanup still lets it run; the error comes after.
     // One that stopped itself while it ran (f 3) has the cleanup it returned run now (#885 C20): nothing would after.
-    r: () => track(e, () => { try { clean() } finally { cleanup = fn(); if (e.f > 2) clean() } }),
+    r: () => track(e, () => { try { clean() } finally { cleanup = within(own, fn); if (e.f > 2) clean() } }),
   }
   // Its first run is a batch of its own: what it writes runs after it, not inside it.
   batch(e.r!)

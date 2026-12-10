@@ -2,7 +2,11 @@
 // only @if branches and @for rows that did not exist on the server are rendered here.
 import { attrValue, spreadAttrs } from './attrs.ts'
 import { display } from './display.ts'
-import { afterWiring, batch, effect, onDispose, scope, state, untrack, type Signal } from './signals.ts'
+import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untrack, within, type Signal } from './signals.ts'
+
+// A branch's, row's or region's scope (#1299): its block disposes it, not the run of the block's effect that made it
+// (an @if re-run that keeps its branch keeps its wiring). @internal
+export const detached = (fn: () => void): (() => void) => within(null, () => scope(fn))
 
 /** @internal Compiled components call this; apps don't. */
 export type Hole = { start: Comment; end: Comment }
@@ -235,7 +239,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         current = k
       }
       first = false
-      dispose = k >= 0 ? scope(() => branches[k]!.wire()) : null
+      dispose = k >= 0 ? detached(() => branches[k]!.wire()) : null
     })
   })
 }
@@ -343,7 +347,7 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
         if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
       first = false
-      dispose = scope(wire)
+      dispose = detached(wire)
     })
   })
 }
@@ -385,10 +389,10 @@ export function forBlock(
   const wireRow = (range: Range, key: unknown, item: unknown, i: number): Row => {
     const itemS = state(item)
     const indexS = state(i)
-    const dispose = scope(() => row.wire({ root, ...range }, itemS, indexS, count))
+    const dispose = detached(() => row.wire({ root, ...range }, itemS, indexS, count))
     return { ...range, key, item: itemS, index: indexS, dispose }
   }
-  const wireEmpty = (range: Range) => ({ ...range, dispose: empty ? scope(() => empty.wire({ root, ...range })) : () => {} })
+  const wireEmpty = (range: Range) => ({ ...range, dispose: empty ? detached(() => empty.wire({ root, ...range })) : () => {} })
 
   onDispose(() => {
     for (const r of rows) r.dispose()
@@ -556,11 +560,15 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
       }
     }, !!c)
   }
+  // A handler runs in the scope it was wired in (#1299): what it creates (an effect, onDispose) ends with its island,
+  // branch or row. ponytail: after an await it has none; a handler keeps scope()'s dispose for that.
+  const o = currentOwner()
+  const h = (e: Event, el: Element) => within(o, () => fn(e, el))
   for (const el of els) {
     let list = handlers.get(el)
     if (!list) handlers.set(el, (list = []))
-    list.push(fn)
-    onDispose(() => { const at = list.indexOf(fn); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
+    list.push(h)
+    onDispose(() => { const at = list.indexOf(h); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
   }
 }
 
