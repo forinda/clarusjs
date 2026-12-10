@@ -21,14 +21,22 @@ pnpm add @clarusjs/ui-primitives
 
 | Behaviour | Does |
 |---|---|
-| `rovingFocus(el, { items, orientation, loop })` | one Tab stop for a group; arrow keys (RTL-aware), Home and End; disabled items skipped |
-| `typeahead(el, { items, onMatch, timeout })` | typing jumps to the next item starting with it; a repeated key cycles |
-| `dismiss(el, { onDismiss, exclude })` | Escape or a press outside closes it; stacked layers; a cancelable `cl:dismiss` event |
-| `enter(el)`, `exit(el)` | `data-open` / `data-closed` with `data-starting-style` / `data-ending-style` for CSS transitions |
-| `focusReturn(el)` | focus goes back to where it was when it stops |
-| `position(floating, anchor, { side, align, offset, flip })` | places a popup by its anchor, in the window; `data-side` and CSS variables |
+| `rovingFocus(el, { items, orientation, loop })` (`roving-focus.js`) | one Tab stop for a group; arrow keys (RTL-aware), Home and End; disabled items skipped |
+| `typeahead(el, { items, onMatch, timeout })` (`typeahead.js`) | typing jumps to the next item starting with it; a repeated key cycles |
+| `dismiss(el, { onDismiss, exclude })` (`dismiss.js`) | Escape or a press outside closes it; stacked layers; a cancelable `cl:dismiss` event |
+| `enter(el)`, `exit(el)` (`transition.js`) | `data-open` / `data-closed` with `data-starting-style` / `data-ending-style` for CSS transitions |
+| `focusReturn(el)` (`focus-return.js`) | focus goes back to where it was when it stops |
+| `position(floating, anchor, { side, align, offset, flip })` (`position.js`) | places a popup by its anchor, in the window; `data-side` and CSS variables |
+| `toast(message, { action, duration, type, icon })`, `dismissToast(id)`, `toasts()`, `subscribeToasts(listener)`, `clearToasts()` (`toast.js`) | a toast queue any island can add to; `<toast-region>` shows it |
+| `toggleSidebar(nav)`, `SIDEBAR_KEY`, `SIDEBAR_SCRIPT` (`sidebar.js`) | the sidebar's collapsed state on `<html data-sidebar>`, remembered in `localStorage`, applied before the first paint |
+| `resizeColumn(handle, { min, max, step, target, onResize })` (`resize-column.js`) | a table column's resize handle, dragged or moved with the arrow keys (RTL-aware) |
+| `dragDrop(root, { onDrop, zones, accept, announce })` (`drag-drop.js`) | items into zones with the pointer, touch or the keyboard, announced as it goes |
+| `swipe(el, { onSwipe, threshold })`, `swipeToClose(dialog)` (`swipe.js`) | a pointer or finger drag along one axis; far or fast enough, it's a swipe |
+| `virtualList(viewport, { count, size, overscan })` (`virtual-list.js`) | which rows of a long list are in view, for a `@for` to render with padding around them |
+| `virtualGrid(viewport, { rowSize, overscan })` (`virtual-grid.js`) | the rows and columns of a big grid in view, with WAI-ARIA's grid keys |
+| `keyboardInset()` (`virtual-keyboard.js`) | `--ui-keyboard-inset` and `data-keyboard` on `<html>` while the on-screen keyboard is open |
 
-Each is its own module (the index's, all eight: about 2.9 KB gzip), with no dependencies. Guide: https://clarusjs.com/guide/ui-primitives
+Each is its own module, with no dependencies. The first eight come from the index too (the index's, all eight: about 2.9 KB gzip); import the rest by their path, as in `@clarusjs/ui-primitives/drag-drop.js`. Guide: https://clarusjs.com/guide/ui-primitives
 
 ## Parts
 
@@ -43,9 +51,28 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `dialog`, `dialog-trigger`, `dialog-close` | `<dialog>` and command invokers (`commandfor`): no JavaScript |
 | `popover`, `popover-trigger` | the `popover` attribute and CSS anchor positioning: no JavaScript |
 | `tooltip`, `tooltip-trigger` | `popover="hint"` with anchor positioning; `interestfor` where the browser has it, else the trigger (an island) shows it on hover and focus |
+| `preview-card`, `preview-card-trigger` | a hint popover anchored to a link, opened after a delay on hover and focus; the link works without it |
 | `menu`, `menu-trigger`, `menu-list`, `menu-item` | a popover list opened by its trigger (`popovertarget`); the menu (an island) adds focus, arrow keys, typeahead and `(select)` |
+| `context-menu` | the same menu parts opened at the pointer by a right click, Shift+F10, the ContextMenu key or a long press |
+| `menubar` | a row of menus: ← → between their triggers, ↓ opens one, and ← → in an open menu move to the next |
+| `nav-menu`, `nav-menu-trigger`, `nav-menu-panel` | site navigation (disclosure buttons, no menu roles): each trigger opens its panel as a popover under the bar, on click or hover |
+| `sidebar`, `sidebar-trigger` | a `<nav>` that collapses on a wide screen (`toggleSidebar`) and is a popover on a phone |
 | `accordion-item` | `<details name>`: no JavaScript |
-| `switch`, `checkbox` | a native checkbox in its label, `[(checked)]` |
 | `tabs`, `tab-list`, `tab`, `tab-panel` | Radix-shaped; the parts read the selection from context, so the server writes their ARIA and `hidden`; the root is an island (`rovingFocus`) |
+| `toolbar`, `toolbar-separator` | `role="toolbar"` with one Tab stop and arrow keys (`rovingFocus`) |
+| `toggle` | a button with `aria-pressed`, `[(pressed)]` |
+| `toggle-group`, `toggle-item` | toggles in a group, one pressed or several, `[(value)]` or `[(values)]`; arrow keys (`rovingFocus`) |
+| `switch`, `checkbox` | a native checkbox in its label, `[(checked)]` |
+| `checkbox-group`, `checkbox-item` | native checkboxes in a fieldset, read from the group's context; an optional "all" box with the mixed state; `[(value)]`, `(change)` |
 | `radio-group`, `radio` | native radios in a fieldset; the radios read the group from context; the group is an island (`[(value)]`, `(change)`) |
 | `field` | label, input, description and error wired by id; Base UI's `data-touched`, `data-dirty`, `data-invalid` |
+| `fieldset` | `<fieldset>` and `<legend>` with a description; `[disabled]` disables every control in it |
+| `form-errors` | an error summary (`role="alert"`) linking to each field; a link focuses its field |
+| `select` | a native `<select>`, the customizable one (`appearance: base-select`) where the browser has it; `[(value)]`, `(change)` |
+| `combobox` | an input that filters a list as you type: one pick or several, options from the server, `(change)` that a parent can cancel |
+| `autocomplete` | a text input with a list of suggestions (`role="combobox"`), optionally completed inline; the text is the value |
+| `chip-input` | values as removable chips, added with Enter or a comma (typed or pasted), each a hidden input for the form |
+| `number-field` | a number input with − and + buttons, arrow keys, Page Up and Down, Home and End on its step grid; `[format]` shows it in a locale's form |
+| `date-field`, `time-field` | a date or a time as segments (`role="spinbutton"`) in the locale's order, typed or stepped, with a hidden ISO value |
+| `sortable-list` | a list reordered by drag or the keyboard (`dragDrop`), `[(value)]` |
+| `toast-region` | shows the `toast()` queue: once, in the layout; a live region, toasts swiped away (`swipe`), templates by kind |
