@@ -935,3 +935,12 @@ test('#850: without typescript installed, check says to install it (and still re
     expect.objectContaining({ file: 'src/pages/index.tscl', code: 'clarus', message: expect.stringContaining('unclosed <div>') }),
   ])
 })
+
+// #844: the props declarations check generates end with `;`, so a script starting with ( or [ isn't read as a call.
+test('#844: a script whose first line starts with ( or [ checks clean', () => {
+  const root = project({
+    'src/components/paren-list.tscl': "@input n: number\n<script lang=\"ts\">\n  (() => n)()\n  let total = state(0)\n</script>\n<button type=\"button\" (click)=\"total++\">{{ total }}</button>\n",
+    'src/components/bracket-list.tscl': "@input n: number\n<script lang=\"ts\">\n  [1, 2].forEach((x) => x + n)\n  let total = state(0)\n</script>\n<button type=\"button\" (click)=\"total++\">{{ total }}</button>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([])
+})

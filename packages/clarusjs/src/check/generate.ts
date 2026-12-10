@@ -369,9 +369,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
         copy(input.defaultTs ?? input.default, input.defaultStart) // as written: TypeScript checks it
       }
     })
-    emit(' } = __cl_props\n')
+    emit(' } = __cl_props;\n')
     // An input the template doesn't read isn't an unused variable of this generated code.
-    emit(`  __cl_use([${list.map((x) => x.name).join(', ')}])\n`)
+    emit(`  __cl_use([${list.map((x) => x.name).join(', ')}]);\n`)
   }
   if (parsed.props) {
     // defProps<T>(): read as props.name; a prop with a default is always there.
@@ -380,7 +380,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     const d = defaulted.join(' | ') || 'never'
     emit('  const ')
     copy(parsed.props.name, parsed.props.nameStart) // hovers where it's declared, const props = defProps<T>()
-    emit(`: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
+    emit(`: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any;\n  __cl_use(${parsed.props.name});\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.
@@ -405,9 +405,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
       copy(c.defaultTs ?? c.default, c.defaultStart)
       emit(')')
     }
-    emit(')\n')
+    emit(');\n')
   }
-  if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}])\n`)
+  if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}]);\n`)
   // A script in verbatim pieces: its imports (already at the top) are blanked, and untyped parameters annotated.
   const copyScript = (from: Script, split: { imports: { text: string; start: number }[]; body: string }) => {
     let body = split.body
