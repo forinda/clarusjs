@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `@layout` in a folder layout (`+layout.tscl`) is now an error where it is written: a folder layout can't choose its own layouts yet, and it used to be ignored silently.
 - A script that destructures its props object with a prop's name (`const { tone, ...rest } = props`, after `const props = defProps<T>()`) no longer shows the compiler's "script: Unexpected token" error on the first line of the file.
 - A misspelt `@for` clause (`trak row.id`) or a `track` with no key is reported at the clause, not the loop's head, saying what a clause can be. A block left open inside an element (`<ul> @for (…) { … </ul>`) is reported at the closing tag naming the block and where it opened, not only as "unexpected closing tag".
 - The error for `[(value)]` on a `@for` row variable shows the path to bind from the loops it is in, each by its own index: `todos[$index].text`, and in a nested loop `groups[i].items[$index].text` with the `let i = $index` the outer `@for` needs. It used to say `rows[$index].…` whatever the list was named, and `$index` for every loop.
