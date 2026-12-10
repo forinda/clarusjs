@@ -13,7 +13,7 @@ import { checkIcons } from '../compiler/icon.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
-import { generateTs, routesDeclaration, toSourceOffset, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
+import { generateTs, routesDeclaration, islandInputMessage, toSourceOffset, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { findClarusFiles, reachableComponents } from '../vite/build.ts'
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
@@ -438,6 +438,9 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // A fill's name that isn't one of the component's slots (#862): the template's error, saying which slots there are.
     const fill = m[4] === 'TS2345' ? g.fills?.find((f) => f.at === offset) : undefined
     if (fill) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: unknownSlotMessage(fill, m[5]!) }); continue }
+    // A function passed to an island (#833): the template's error too.
+    const toIsland = islandInputMessage(m[5]!)
+    if (toIsland) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: toIsland }); continue }
     const message = fromLoader ? `load() returns a value that doesn't fit this page's inputs: ${m[5]}` : source === null ? `${m[5]} (in generated code)` : m[5]!
     diagnostics.push({ file: g.file, ...at, severity: 'error', code: m[4]!, message })
   }

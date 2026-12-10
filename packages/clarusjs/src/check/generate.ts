@@ -9,6 +9,7 @@ import { routeFromFile } from '../server/handler.ts'
 import { ClarusError } from '../compiler/errors.ts'
 import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
+import { isIsland } from '../compiler/ir.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
 import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
@@ -200,7 +201,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // The innermost layout around a page (#847): its slots type the page's top-level fills.
   const layout = options.layouts?.length && parsed.layout !== 'none' ? options.layouts[options.layouts.length - 1]! : undefined
   if (layout) emit(`import type { Slots as ${alias(LAYOUT)}_S } from ${JSON.stringify(`${layout}${options.componentSuffix ?? '.ts'}`)}\n`)
-  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
+  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
     copy(d.clause, d.clauseStart)
@@ -275,6 +276,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // The inputs a parent may bind two ways ([(name)]): this component's @model ones.
   const models = parsed.inputs.filter((i) => i.model).map((i) => JSON.stringify(i.name))
   emit(`export type Models = ${models.length ? models.join(' | ') : 'never'}\n`)
+  // Whether it's an island (#833): its inputs then go to the browser as data. A template error is reported elsewhere.
+  let isle = false
+  try { isle = isIsland(parsed, file, source) } catch {}
+  emit(`export type Island = ${isle}\n`)
   // What it sends its parent (#442): each @event's value type; emit() in its script is typed by them.
   // What a parent may put on its tag besides inputs: the root's attributes and the DOM events from it (#463, #508).
   // A <fragment> root renders no element, so nothing: each attribute or DOM event on its tag is reported.
@@ -323,6 +328,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   // Inputs are read-only, all the way down: they belong to the parent (copy one into state() to change it here).
   emit('export type __cl_Readonly<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { readonly [K in keyof T]: __cl_Readonly<T[K]> } : T\n')
+  // #833: an island's inputs are sent to the browser as data (runtime/serialize.ts), which a function can't be: what a
+  // parent may pass one has each function type replaced by the error, at the input (islandInputMessage).
+  emit(`export type __cl_Send<P, I, T extends string> = I extends true ? { [K in keyof P]: P[K] extends infer V ? V extends (...args: any[]) => unknown ? \`${ISLAND_INPUT}<\${T}> is an island: its input \${K & string} can't be a function (an island's inputs are sent to the browser as data). Send an event with defEvents() instead, and listen to it with (name) on the tag\` : V : never } : P\n`)
   emit('declare function __cl_on<E>(handler: (event: E) => unknown): void\ndeclare function __cl_onMaybe<E>(handler: ((event: E) => unknown) | null | undefined): void\n')
   emit('export type __cl_Mutable<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { -readonly [K in keyof T]: __cl_Mutable<T[K]> } : T\n')
   // A child's event value (#442), any for a name it doesn't declare (that's reported once, on the binding).
@@ -615,7 +623,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
           // reported on the variable, which maps to the tag.
           emit('  { const ')
           point('__cl_p', node.start, node.tag.length + 1) // the tag: `<card`
-          emit(`: __cl_Readonly<${alias(node.tag)} & ${alias(node.tag)}_A> = { `) // a child reads its inputs only, so readonly values fit; #463: attributes too
+          // a child reads its inputs only, so readonly values fit; #463: attributes too; #833: no functions to an island
+          emit(`: __cl_Readonly<__cl_Send<${alias(node.tag)}, ${alias(node.tag)}_Is, ${JSON.stringify(node.tag)}> & ${alias(node.tag)}_A> = { `)
           // A spread (#406) first: it must provide the required inputs the tag doesn't write (TypeScript doesn't check a
           // spread's extra keys).
           for (const a of node.attrs) {
@@ -775,6 +784,17 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('}\n')
   emit('export type Slots = Awaited<ReturnType<typeof __cl_check>>[\'__cl_slots\']\n')
   return { code, mappings, loaderSpan, fills }
+}
+
+/** What starts the type that stands for a function passed to an island (#833), so its error is found in TypeScript's. */
+const ISLAND_INPUT = 'clarusjs: '
+
+/**
+ * TypeScript's error on a function passed to an island's input (#833: Type '() => void' is not assignable to type
+ * '"clarusjs: <picker> is an island: …"') as the template's, or null for any other error.
+ */
+export function islandInputMessage(tsMessage: string): string | null {
+  return new RegExp(`'"${ISLAND_INPUT}(<[^>]+> is an island: .*?)"'`).exec(tsMessage)?.[1] ?? null
 }
 
 /** A @slot fill in a generated file (#862): where its name is, and the component (or layout) it fills. */

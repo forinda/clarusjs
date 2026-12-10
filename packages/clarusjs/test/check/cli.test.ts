@@ -912,3 +912,15 @@ test("#862: a page's fill for a slot its folder layout doesn't have is a located
     { file: 'src/pages/index.tscl', line: 1, column: 7, severity: 'error', code: 'clarus', message: 'its layout src/pages/+layout.tscl has no slot "sidebr": did you mean "sidebar"? (its slots: sidebar)' },
   ])
 })
+
+// #833: an island's inputs go to the browser as data (runtime/serialize.ts), so a function passed to one fails the render.
+test('#833: a function passed to an island is a located error naming the input', () => {
+  const root = project({
+    'src/components/picker.tscl': "<script lang=\"ts\">\n  const { onPick, label = 'x' } = defProps<{ onPick?: (v: string) => void; label?: string }>()\n  let n = state(0)\n</script>\n<button type=\"button\" (click)=\"n++; onPick?.('a')\">{{ label }} {{ n }}</button>\n",
+    'src/components/plain.tscl': "<script lang=\"ts\">\n  const { format } = defProps<{ format: (n: number) => string }>()\n</script>\n<b>{{ format(1) }}</b>\n",
+    'src/pages/index.tscl': "@import picker from '../components/picker.tscl'\n@import plain from '../components/plain.tscl'\n<div>\n  <picker [onPick]=\"(v) => v\" label=\"a\" />\n  <plain [format]=\"(n) => String(n)\" />\n</div>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/index.tscl', line: 4, column: 12, severity: 'error', code: 'clarus', message: expect.stringMatching(/^<picker> is an island: its input onPick can't be a function \(an island's inputs are sent to the browser as data\)/) },
+  ])
+})
