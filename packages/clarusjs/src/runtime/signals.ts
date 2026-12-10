@@ -168,6 +168,7 @@ const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown
 
 /**
  * Run `fn`, then the effects its writes affect, once each: they never see some of its writes without the others.
+ * Returns what `fn` returns. An island's event handlers run in one already.
  * @example
  * ```ts
  * batch(() => {
@@ -177,12 +178,12 @@ const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown
  * ```
  * @see https://clarusjs.com/reference/runtime#batch
  */
-export function batch(fn: () => void): void {
+export function batch<T>(fn: () => T): T {
   if (queue) return fn()
   queue = []
   const owner = currentScope
-  let error: [unknown] | undefined
-  try { fn() } catch (x) { error = [x] }
+  let error: [unknown] | undefined, result!: T
+  try { result = fn() } catch (x) { error = [x] }
   const waiting = queue
   queue = null
   // Each effect runs in a batch of its own: what it writes runs right after it, before the rest (an @if's branch
@@ -200,6 +201,7 @@ export function batch(fn: () => void): void {
   depth--
   currentScope = owner
   if (error) throw error[0]
+  return result
 }
 
 /**
