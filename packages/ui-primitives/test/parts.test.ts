@@ -42,15 +42,17 @@ test('popover: the popover attribute, anchored to its trigger with CSS anchor po
 
 test('accordion item: <details>, one open at a time in a named group', async () => {
   const html = await render('accordion-item', { group: 'faq', open: true }, { trigger: 'Why?', default: 'Because.' })
-  expect(html).toBe('<details name="faq" open data-part="accordion-item"><summary data-part="trigger">Why?</summary><div data-part="panel">Because.</div></details>')
-  expect(await render('accordion-item', {}, { trigger: 'a', default: 'b' })).toBe('<details data-part="accordion-item"><summary data-part="trigger">a</summary><div data-part="panel">b</div></details>')
+  expect(html).toBe('<details name="faq" open data-part="accordion-item"><summary data-part="trigger">Why?<span data-part="accordion-icon" aria-hidden="true"></span></summary><div data-part="panel">Because.</div></details>')
+  expect(await render('accordion-item', {}, { trigger: 'a', default: 'b' })).toBe('<details data-part="accordion-item"><summary data-part="trigger">a<span data-part="accordion-icon" aria-hidden="true"></span></summary><div data-part="panel">b</div></details>')
 })
 
 test('switch and checkbox: native inputs in a label, state as data- attributes, two-way with [(checked)] (islands)', async () => {
   const sw = await render('switch', { label: 'Wi-Fi', checked: true, name: 'wifi' })
   expect(sw).toMatch(/<label data-part="switch" data-checked=""><input type="checkbox" role="switch" name="wifi" checked[^>]*><span data-part="label">Wi-Fi<\/span><\/label>/)
   const cb = await render('checkbox', { label: 'Terms', disabled: true })
-  expect(cb).toMatch(/<label data-part="checkbox" data-state="unchecked" data-disabled=""><input type="checkbox" disabled[^>]*><span data-part="label">Terms<\/span><\/label>/)
+  expect(cb).toMatch(/<label data-part="checkbox" data-state="unchecked" data-disabled=""><input type="checkbox" disabled[^>]*><span data-part="checkbox-indicator" aria-hidden="true"><\/span><span data-part="label">Terms<\/span><\/label>/)
+  // L1: the indicator slot takes an icon of the user's (drawn over the box while checked)
+  expect(await render('checkbox', { label: 'Star', checked: true }, { indicator: '<svg class="star"></svg>' })).toContain('<span data-part="checkbox-indicator" aria-hidden="true"><svg class="star"></svg></span>')
   // #1242: data-state names the checkbox's three states; mixed has no attribute (only the .indeterminate property)
   expect(await render('checkbox', { label: 'All', checked: true })).toContain('data-state="checked"')
   const mixed = await render('checkbox', { label: 'All', indeterminate: true })
@@ -87,6 +89,42 @@ test('#1217 OTP field: one native input for one-time codes over a box per digit,
   expect(statefulOf('otp-field')).toBe(true)
 })
 
+test('#1216 slider: native range inputs (one, or two for a range) in a labelled group; the fill\'s ends as CSS variables', async () => {
+  const one = await render('slider', { id: 'vol', label: 'Volume', name: 'vol', value: 30 })
+  expect(one).toBe('<div data-part="slider-root" role="group" aria-labelledby="vol-label" style="--ui-slider-lo: 0%; --ui-slider-hi: 30.00%">'
+    + '<label id="vol-label" for="vol" data-part="label">Volume</label><div data-part="slider-track"><div data-part="slider-range"></div>'
+    + '<input type="range" data-part="slider-thumb" id="vol" min="0" max="100" step="1" name="vol" value="30"></div></div>')
+  const two = await render('slider', { id: 'p', label: 'Price', min: 0, max: 200, range: [50, 150], readout: true, marks: [0, 100, 200], format: { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }, name: 'price' })
+  expect(two).toContain('data-range="" style="--ui-slider-lo: 25.00%; --ui-slider-hi: 75.00%"')
+  expect(two).toContain('<output for="p" data-part="slider-value" aria-hidden="true">€50 – €150</output>')
+  expect(two.match(/<input type="range"[^>]*>/g)).toEqual([
+    '<input type="range" data-part="slider-thumb" id="p" aria-label="Minimum" min="0" max="200" step="1" name="price" aria-valuetext="€50" value="50">',
+    '<input type="range" data-part="slider-thumb" aria-label="Maximum" min="0" max="200" step="1" name="price" aria-valuetext="€150" value="150">',
+  ])
+  expect(two).toContain('<div data-part="slider-marks" aria-hidden="true"><span data-part="slider-mark" style="--ui-slider-mark: 0.00%">€0</span><span data-part="slider-mark" data-active="" style="--ui-slider-mark: 50.00%">€100</span>')
+  expect(await render('slider', { id: 'd', label: 'D', disabled: true })).toMatch(/^<div data-part="slider-root"[^>]* data-disabled=""[\s\S]* disabled/)
+  expect(statefulOf('slider')).toBe(true)
+})
+
+test('#1213 listbox: role="listbox" with options in labelled groups; one Tab stop naming its active option; an island', async () => {
+  const options = [
+    { value: 'new', label: 'New file', group: 'File' },
+    { value: 'open', label: 'Open…', group: 'File', description: 'From disk', disabled: true },
+    { value: 'help', label: 'Help' },
+  ]
+  const html = await render('listbox', { id: 'cmd', label: 'Commands', options, value: 'help' })
+  expect(html).toBe('<div data-part="listbox-root"><div id="cmd" role="listbox" aria-label="Commands" tabindex="0" aria-activedescendant="cmd-help" data-part="listbox">'
+    + '<div role="group" aria-labelledby="cmd-group-0" data-part="listbox-group"><div role="presentation" id="cmd-group-0" data-part="listbox-group-label">File</div>'
+    + '<div id="cmd-new" role="option" aria-selected="false" data-part="option">New file</div>'
+    + '<div id="cmd-open" role="option" aria-selected="false" aria-disabled="true" aria-describedby="cmd-open-description" data-disabled="" data-part="option">Open…<span id="cmd-open-description" data-part="option-description">From disk</span></div></div>'
+    + '<div role="presentation" data-part="listbox-group"><div id="cmd-help" role="option" aria-selected="true" data-highlighted="" data-part="option">Help</div></div>'
+    + '</div><p role="status" data-part="status"></p><div data-part="listbox-empty" hidden></div></div>')
+  // Driven from an input: the list isn't a Tab stop; multiple; a query no option matches says so
+  const driven = await render('listbox', { id: 'l', label: 'L', options, input: 'q', multiple: true, query: 'zzz', empty: 'Nothing found' })
+  expect(driven).toContain('<div id="l" role="listbox" aria-label="L" aria-multiselectable="true" data-part="listbox"></div><p role="status" data-part="status">Nothing found</p>')
+  expect(statefulOf('listbox')).toBe(true)
+})
+
 test('every part type-checks and lints clean (clarusjs check --strict, as a project of them)', async () => {
   const { check } = await import(pathToFileURL(resolve(import.meta.dirname, '../node_modules/clarusjs/src/cli/check.ts')).href)
   const { cpSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } = await import('node:fs')
@@ -117,6 +155,11 @@ test('select: a native <select> (customizable with appearance: base-select where
   expect(html).toContain('<option disabled data-part="option" value="m">Medium</option>')
   expect(statefulOf('select')).toBe(true)
   expect(compile(part('select'), { file: 'select.tscl', target: 'client' }).css).toContain('base-select')
+})
+
+test('#1245 combobox: an option without a description or disabled renders as before', async () => {
+  const html = await render('combobox', { id: 'c', label: 'Fruit', options: [{ value: 'a', label: 'Apple' }] })
+  expect(html).toContain('<li id="c-a" role="option" aria-selected="false" data-highlighted="" data-part="option">Apple</li>')
 })
 
 test('combobox: headless, data-part on each element and data-highlighted on the active option', async () => {
@@ -438,4 +481,55 @@ test('#691 form errors: hidden without errors; with them an alert listing each m
   expect(statefulOf('form-errors')).toBe(true) // its links focus their fields
   const html = await render('form-errors', { errors: [{ path: 'email', message: 'Enter an email' }, { path: 'name', message: 'Enter your name' }], ids: { email: 'acct-email' } })
   expect(html).toContain('<p data-part="form-errors-title">There is a problem</p><ul><li><a href="#acct-email">Enter an email</a></li><li><a href="#name">Enter your name</a></li></ul>')
+})
+
+test('#1244 file drop: a real file input behind its labelled drop zone, so without JavaScript it still picks and sends files', async () => {
+  const html = await render('file-drop', { id: 'up', name: 'docs', accept: 'image/*', label: 'Photos', hint: ['Drop images here', 'Up to 5 MB'] }, { icon: '<svg></svg>', prompt: '<b>or paste</b>' })
+  expect(html).toBe('<div data-part="file-drop-root"><label for="up" data-part="file-drop"><svg></svg><span data-part="file-label">Photos</span>'
+    + '<span data-part="file-hint">Drop images here</span><span data-part="file-hint">Up to 5 MB</span><b>or paste</b></label>'
+    + '<template data-slot="remove"></template><template data-slot="file"></template>'
+    + '<input type="file" id="up" name="docs" accept="image/*" multiple data-part="file-input"></div>')
+  expect(await render('file-drop', { id: 'one', multiple: false, disabled: true })).toContain('<input type="file" id="one" name="files" disabled data-part="file-input">')
+})
+
+test('#1243 accordion: an item disabled stays shut, out of the Tab order; the icon slot fills its icon; alone it ships no JavaScript, the root is the opt-in island', async () => {
+  expect(await render('accordion-item', { disabled: true, open: true }, { trigger: 'a', icon: '<svg></svg>', default: 'b' }))
+    .toBe('<details data-disabled="" data-part="accordion-item"><summary tabindex="-1" aria-disabled="true" data-part="trigger">a<span data-part="accordion-icon" aria-hidden="true"><svg></svg></span></summary><div data-part="panel">b</div></details>')
+  expect(statefulOf('accordion-item')).toBe(false)
+  expect(statefulOf('accordion')).toBe(true)
+  expect(await render('accordion', {}, { default: '<p>x</p>' })).toBe('<div data-part="accordion" data-orientation="vertical"><p>x</p></div>')
+})
+
+test('#1241 menu: checkbox and radio items, a group with its label, a separator, a submenu beside its trigger; the menu, checkbox item, radio group and submenu are islands', async () => {
+  const page = `@import menu from './menu.tscl'
+@import menuList from './menu-list.tscl'
+@import menuItem from './menu-item.tscl'
+@import menuCheckboxItem from './menu-checkbox-item.tscl'
+@import menuRadioGroup from './menu-radio-group.tscl'
+@import menuRadioItem from './menu-radio-item.tscl'
+@import menuGroup from './menu-group.tscl'
+@import menuSeparator from './menu-separator.tscl'
+@import menuSub from './menu-sub.tscl'
+@import menuSubTrigger from './menu-sub-trigger.tscl'
+<menu id="view">
+  <menuList>
+    <menuCheckboxItem [checked]="true">Sidebar</menuCheckboxItem>
+    <menuSeparator />
+    <menuGroup id="view-sort" label="Sort by"><menuRadioGroup value="date"><menuRadioItem value="name">Name</menuRadioItem><menuRadioItem value="date" shortcut="⌘D">Date</menuRadioItem></menuRadioGroup></menuGroup>
+    <menuSub id="zoom"><menuSubTrigger>Zoom</menuSubTrigger><menuList><menuItem value="in">In</menuItem></menuList></menuSub>
+  </menuList>
+</menu>
+`
+  const html = await renderPage(page, ['menu', 'menu-list', 'menu-item', 'menu-checkbox-item', 'menu-radio-group', 'menu-radio-item', 'menu-group', 'menu-separator', 'menu-sub', 'menu-sub-trigger'])
+  expect(html).toContain('<button type="button" role="menuitemcheckbox" tabindex="-1" aria-checked="true" data-state="checked" data-part="menu-checkbox-item"><span data-part="menu-item-indicator" aria-hidden="true"></span>Sidebar</button>')
+  expect(html).toContain('<div role="separator" data-part="menu-separator"></div>')
+  expect(html).toContain('<div role="group" aria-labelledby="view-sort-label" data-part="menu-group"><div id="view-sort-label" data-part="menu-label">Sort by</div><div role="group" data-part="menu-radio-group">')
+  expect(html).toContain('<button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-state="unchecked" data-value="name" data-part="menu-radio-item">')
+  expect(html).toContain('aria-checked="true" data-state="checked" data-value="date" data-part="menu-radio-item"><span data-part="menu-item-indicator" aria-hidden="true"></span>Date<kbd data-part="menu-shortcut">⌘D</kbd></button>')
+  expect(html).toContain('<div data-part="menu-sub"><button type="button" role="menuitem" tabindex="-1" id="zoom-trigger" popovertarget="zoom-list" popovertargetaction="show" aria-haspopup="menu" aria-controls="zoom-list" aria-expanded="false" data-state="closed" style="anchor-name: --zoom" data-part="menu-sub-trigger">Zoom<span data-part="menu-sub-icon" aria-hidden="true"></span></button>'
+    + '<div id="zoom-list" popover="auto" role="menu" aria-labelledby="zoom-trigger" style="position-anchor: --zoom; position-area: inline-end span-block-end; position-try-fallbacks: flip-inline, flip-block" data-part="menu-list">'
+    + '<button type="button" role="menuitem" tabindex="-1" data-value="in" data-menu="zoom" data-part="menu-item">In</button></div></div>')
+  for (const p of ['menu-radio-item', 'menu-group', 'menu-label', 'menu-separator', 'menu-sub-trigger']) expect(statefulOf(p), p).toBe(false)
+  // menu-sub provides its id to its trigger and list; inside the menu island that takes a script of its own
+  for (const p of ['menu-checkbox-item', 'menu-radio-group', 'menu-sub']) expect(statefulOf(p), p).toBe(true)
 })

@@ -1,0 +1,47 @@
+{{--
+  Accordion (#1243): an optional root for accordion-items that adds the WAI-ARIA accordion's keys between their
+  headers: ↓ ↑ the next and previous (wrapping, unless loop is false), Home and End the first and last; disabled items
+  are skipped. Enter and Space stay the browser's. Without it nothing changes: accordion-item alone ships no
+  JavaScript; this root is the small island you opt into.
+
+  <accordion>
+    <accordion-item group="faq">…</accordion-item>
+    <accordion-item group="faq">…</accordion-item>
+  </accordion>
+
+  orientation="horizontal" uses → ← instead (mirrored right to left). Headless: data-part="accordion", data-orientation.
+--}}
+<script lang="ts">
+  const props = defProps<{
+    /** Which arrows move between headers. */
+    orientation?: 'vertical' | 'horizontal'
+    /** From the last header on to the first, and back. */
+    loop?: boolean
+  }>(() => ({ orientation: 'vertical', loop: true }))
+
+  // Its own headers (not a nested accordion's), the disabled ones left out.
+  function keys(root: HTMLElement): () => void {
+    const headers = () =>
+      [...root.querySelectorAll<HTMLElement>('[data-part="accordion-item"] > [data-part="trigger"]')].filter(
+        (h) => h.closest('[data-part="accordion"]') === root && h.getAttribute('aria-disabled') !== 'true',
+      )
+    const keydown = (event: KeyboardEvent) => {
+      const list = headers()
+      const at = list.indexOf(event.target as HTMLElement)
+      if (at === -1) return
+      const rtl = getComputedStyle(root).direction === 'rtl'
+      const [back, on] =
+        props.orientation === 'horizontal' ? (rtl ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight']) : ['ArrowUp', 'ArrowDown']
+      const last = list.length - 1
+      const step = (by: number) => (props.loop ? (at + by + list.length) % list.length : Math.min(last, Math.max(0, at + by)))
+      const to = event.key === on ? step(1) : event.key === back ? step(-1) : event.key === 'Home' ? 0 : event.key === 'End' ? last : -1
+      if (to === -1) return
+      event.preventDefault()
+      list[to]!.focus()
+    }
+    root.addEventListener('keydown', keydown)
+    return () => root.removeEventListener('keydown', keydown)
+  }
+</script>
+
+<div data-part="accordion" [data-orientation]="props.orientation" [use]="keys"><slot /></div>

@@ -1,0 +1,43 @@
+{{--
+  Menu checkbox item (#1241): an item that's on or off (role="menuitemcheckbox", aria-checked), bound with
+  [(checked)]. Choosing it keeps the menu open, unless closeOnSelect. The indicator slot is its check (empty, ui.css
+  draws one while checked); the icon slot goes before its text.
+
+  <menu-checkbox-item [(checked)]="sidebar">Show sidebar</menu-checkbox-item>
+
+  data-state is checked or unchecked.
+--}}
+<script lang="ts">
+  const props = defProps<{
+    /** Can't be chosen. */
+    disabled?: boolean
+    /** Closes the menu when chosen. */
+    closeOnSelect?: boolean
+    /** A key that does the same, shown at its end (⌘B). */
+    shortcut?: string
+  }>(() => ({ disabled: false, closeOnSelect: false, shortcut: '' }))
+  /** On or off, bound two ways with [(checked)]. */
+  let checked = defModel<boolean>(() => false)
+  function toggle(): void {
+    if (!props.disabled) checked = !checked
+  }
+</script>
+
+<button
+  type="button"
+  role="menuitemcheckbox"
+  tabindex="-1"
+  [aria-checked]="String(checked)"
+  [data-state]="checked ? 'checked' : 'unchecked'"
+  [aria-disabled]="props.disabled ? 'true' : false"
+  [data-close-on-select]="props.closeOnSelect ? '' : false"
+  data-part="menu-checkbox-item"
+  (click)="toggle()"
+>
+  <span data-part="menu-item-indicator" aria-hidden="true"><slot name="indicator" /></span>
+  <slot name="icon" />
+  <slot />
+  @if (props.shortcut) {
+    <kbd data-part="menu-shortcut">{{ props.shortcut }}</kbd>
+  }
+</button>

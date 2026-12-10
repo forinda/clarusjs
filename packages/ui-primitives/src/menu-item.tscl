@@ -1,4 +1,5 @@
-{{-- Menu item (#465): one choice in a <menu-list>; its value goes to the menu's (select). data-menu names its menu. --}}
+{{-- Menu item (#465): one choice in a <menu-list>; its value goes to the menu's (select). data-menu names its menu.
+     The icon slot goes before its text; shortcut shows a key at its end. --}}
 @context menu: { id: string }
 <script lang="ts">
   const props = defProps<{
@@ -6,9 +7,15 @@
     value: string
     /** Can't be chosen. */
     disabled?: boolean
-  }>(() => ({ disabled: false }))
+    /** A key that does the same, shown at its end (⌘N). */
+    shortcut?: string
+  }>(() => ({ disabled: false, shortcut: '' }))
 </script>
 
 <button type="button" role="menuitem" tabindex="-1" [data-value]="props.value" [data-menu]="menu.id" [aria-disabled]="props.disabled ? 'true' : false" data-part="menu-item">
+  <slot name="icon" />
   <slot />
+  @if (props.shortcut) {
+    <kbd data-part="menu-shortcut">{{ props.shortcut }}</kbd>
+  }
 </button>

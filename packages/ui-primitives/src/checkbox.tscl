@@ -4,6 +4,10 @@
 
   Mixed (#1242): [indeterminate]="some && !all" sets the input's indeterminate property, which screen readers hear as
   "mixed". A click on a mixed box checks it and clears the mixed state, until the parent sends a new value.
+
+  The indicator slot takes your own check (an icon): it's drawn over the box while checked or mixed, the native mark
+  hidden (empty, the browser's box shows as usual).
+  <checkbox label="Starred" [(checked)]="starred">@slot('indicator') { <icon name="lucide:star" /> }</checkbox>
 --}}
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
@@ -33,5 +37,6 @@
   [data-state]="indeterminate ? 'indeterminate' : checked ? 'checked' : 'unchecked'"
   [data-disabled]="props.disabled ? '' : false">
   <input type="checkbox" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" [use]="mixed" (change)="indeterminate = false" />
+  <span data-part="checkbox-indicator" aria-hidden="true"><slot name="indicator" /></span>
   <span data-part="label">{{ props.label }}</span>
 </label>

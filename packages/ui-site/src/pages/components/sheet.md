@@ -27,6 +27,14 @@ The same `data-backdrop` as a dialog: here `blur`.
 
 <<< ../../registry/sheet-backdrop-demo.tscl
 
+### Drawer
+
+`data-side="bottom"` with a handle on top: any element marked `data-part="sheet-handle"` (a bar here; put an icon in it if you like). `swipeToClose` closes it when dragged down.
+
+<sheetDrawerDemo />
+
+<<< ../../registry/sheet-drawer-demo.tscl
+
 ## API
 
 <componentApi name="sheet" />
@@ -46,7 +54,7 @@ Copy it into `src/components/ui/` as `sheet.css`. It's the same as `@clarusjs/ui
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `trigger`, `close`, `dialog`, `title`; `data-backdrop` (`light`, `dark`, `blur`, `none`) picks the backdrop.
+- **Selectors:** `data-part` names `trigger`, `close`, `dialog`, `title`, `sheet-handle` (a drawer's handle, your own element); `data-backdrop` (`light`, `dark`, `blur`, `none`) picks the backdrop.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

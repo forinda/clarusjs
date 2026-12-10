@@ -12,7 +12,7 @@ const KB = 1024
 // only without its optional PageUp/PageDown and its range dedupe (docs/decisions.md). Outside the index too.
 const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB, 'virtual-grid': 1.25 * KB }
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard']
+const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard', 'calendar-grid']
 
 /** A module as a browser bundle gets it: minified, gzipped. clarusjs's runtime is every island's already: not counted. */
 async function size(entry: string): Promise<number> {
@@ -45,7 +45,7 @@ test('#1202: the README names every part, every behaviour module and every expor
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   const src = readdirSync(new URL('../src/', import.meta.url))
   // The parts' own helpers (their contexts, the date and time fields' segment arithmetic) aren't behaviours to list.
-  const helpers = ['index.ts', 'checkbox-group-key.ts', 'nav-menu-key.ts', 'date-segments.ts']
+  const helpers = ['index.ts', 'checkbox-group-key.ts', 'nav-menu-key.ts', 'date-segments.ts', 'menu-keys.ts', 'slot-copy.ts', 'compose-rows.ts']
   const parts = src.filter((f) => f.endsWith('.tscl')).map((f) => '`' + f.slice(0, -'.tscl'.length) + '`')
   const behaviours = src.filter((f) => f.endsWith('.ts') && !helpers.includes(f)).map((f) => '`' + f.slice(0, -'.ts'.length) + '.js`')
   for (const name of [...parts, ...behaviours]) expect(readme, name).toContain(name)

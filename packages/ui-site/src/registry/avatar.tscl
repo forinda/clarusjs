@@ -1,23 +1,46 @@
-{{-- Avatar: a round picture of someone, or their initials when there's no picture. alt names them either way. --}}
+{{-- Avatar: a round picture of someone, or their initials when there's no picture or it fails to load (data-state:
+     loading, loaded, error). alt names them either way. The fallback slot takes an icon instead of initials. --}}
 <script lang="ts">
   const props = defProps<{
     /** Attributes (class, style, data-*) for its image and fallback */
     parts?: { image?: Record<string, string | boolean>; fallback?: Record<string, string | boolean> }
-    /** The picture's URL; without it the fallback shows. */
+    /** The picture's URL; without it, or if it fails to load, the fallback shows. */
     src?: string
     /** Names the person, for screen readers. */
     alt: string
-    /** Shown when there's no picture: usually their initials. */
+    /** Shown when there's no picture: usually their initials (or fill the fallback slot: an icon). */
     fallback?: string
-  }>(() => ({ parts: {}, src: '', fallback: '' }))
+    /** While the picture loads, show the fallback after this many ms (null: the picture's space, as it loads). */
+    delay?: number | null
+  }>(() => ({ parts: {}, src: '', fallback: '', delay: null }))
+  // loading, loaded or error (no src counts as error): data-state on the root, for CSS.
+  let status = state(props.src ? 'loading' : 'error')
+  let late = state(false)
+  const fallen = () => status === 'error' || (status === 'loading' && late)
+  // A picture that failed (or loaded) before the island woke up; and the delay's timer.
+  function watch(img: HTMLImageElement): () => void {
+    if (img.complete) status = img.naturalWidth ? 'loaded' : 'error'
+    const timer = props.delay === null ? 0 : setTimeout(() => (late = true), props.delay)
+    return () => clearTimeout(timer)
+  }
 </script>
 
-<span data-part="avatar">
+<span data-part="avatar" [data-state]="status">
   @if (props.src) {
-    <img [...]="props.parts.image ?? {}" [src]="props.src" [alt]="props.alt" data-part="avatar-image" />
-  } @else {
-    <span [...]="props.parts.fallback ?? {}" role="img" [aria-label]="props.alt" data-part="avatar-fallback">{{ props.fallback }}</span>
+    <img
+      [...]="props.parts.image ?? {}"
+      [src]="props.src"
+      [alt]="props.alt"
+      [hidden]="fallen()"
+      data-part="avatar-image"
+      [use]="watch"
+      (load)="status = 'loaded'"
+      (error)="status = 'error'"
+    />
   }
+  <span [...]="props.parts.fallback ?? {}" role="img" [aria-label]="props.alt" [hidden]="!fallen()" data-part="avatar-fallback"
+    >{{ props.fallback }}<slot name="fallback"
+  /></span>
 </span>
 
 <style scoped>
@@ -38,8 +61,10 @@
       height: 100%;
       object-fit: cover;
     }
-    :where([data-part='avatar-fallback']) {
+    :where([data-part='avatar-fallback']:not([hidden])) {
       display: grid;
+    }
+    :where([data-part='avatar-fallback']) {
       place-items: center;
       width: 100%;
     }

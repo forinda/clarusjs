@@ -1,0 +1,38 @@
+@import './sheet.css'
+@import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+
+<script lang="ts">
+  import { swipeToClose } from '@clarusjs/ui-primitives/swipe.js'
+  // Dragged down, the drawer closes (Escape, a click outside and Done still do)
+  const drag = (el: HTMLElement): (() => void) => swipeToClose(el.querySelector('dialog')!)
+</script>
+
+{{-- A drawer: a sheet from the bottom with a handle (your own element: a bar here, an icon if you like). --}}
+<div class="demo example" [use]="drag">
+  <uiDialogTrigger target="sheet-drawer">Open the drawer</uiDialogTrigger>
+  <uiDialog id="sheet-drawer" data-side="bottom">
+    <div data-part="sheet-handle" aria-hidden="true"></div>
+    @slot('title') {
+      Share
+    }
+    <p>Drag it down to close it.</p>
+    <uiDialogClose target="sheet-drawer">Done</uiDialogClose>
+  </uiDialog>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    justify-items: start;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  p {
+    margin: 0;
+  }
+</style>

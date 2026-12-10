@@ -237,9 +237,9 @@ test('skeleton: aria-hidden="true", its width and height as --ui-skeleton-* cust
   expect(await render('skeleton.tscl', { width: '120px', height: '16px' })).toBe('<div aria-hidden="true" data-part="skeleton" style="--ui-skeleton-w: 120px; --ui-skeleton-h: 16px"></div>')
 })
 
-test('avatar: an <img> with alt when src is given, else the initials from [fallback] in a role="img" <span> named by alt', async () => {
-  expect(await render('avatar.tscl', { src: '/ada.png', alt: 'Ada Lovelace' })).toBe('<span data-part="avatar"><img src="/ada.png" alt="Ada Lovelace" data-part="avatar-image"></span>')
-  expect(await render('avatar.tscl', { alt: 'Ada Lovelace', fallback: 'AL' })).toBe('<span data-part="avatar"><span role="img" aria-label="Ada Lovelace" data-part="avatar-fallback">AL</span></span>')
+test('avatar: an <img> with alt when src is given (the fallback hidden), else the initials from [fallback] in a role="img" <span> named by alt; data-state', async () => {
+  expect(await render('avatar.tscl', { src: '/ada.png', alt: 'Ada Lovelace', fallback: 'AL' })).toBe('<span data-part="avatar" data-state="loading"><img src="/ada.png" alt="Ada Lovelace" data-part="avatar-image"><span role="img" aria-label="Ada Lovelace" hidden data-part="avatar-fallback">AL</span></span>')
+  expect(await render('avatar.tscl', { alt: 'Ada Lovelace', fallback: 'AL' })).toBe('<span data-part="avatar" data-state="error"><span role="img" aria-label="Ada Lovelace" data-part="avatar-fallback">AL</span></span>')
 })
 
 test('kbd: a <kbd>', async () => {
@@ -549,12 +549,10 @@ test('every component sits in one of the groups (PrimeVue\'s), and its page\'s f
   for (const g of COMPONENT_GROUPS) expect(used.has(g), g).toBe(true)
 })
 
-test('file upload: without JavaScript, a real file input in a labelled drop zone, sent with its form', async () => {
+test('file upload: without JavaScript, ui-primitives\' file-drop (a real file input in its labelled drop zone, tested there), no message', async () => {
   const html = await render('file-upload.tscl', { id: 'docs', label: 'Attachments', name: 'attachments', accept: 'image/*,.pdf', multiple: true })
-  expect(html).toMatch(/<label for="docs" data-part="file-drop"/)
-  expect(html).toMatch(/<input type="file" id="docs" name="attachments" accept="image\/\*,\.pdf" multiple/)
-  expect(html).toContain('Attachments')
-  expect(html).not.toContain('data-part="file-list"')
+  expect(html).toBe('<div data-part="file-upload"><file-drop></file-drop></div>')
+  expect(source('file-upload.tscl')).toMatch(/<uiFileDrop\s+\[id\]="props.id"\s+\[label\]="props.label"[\s\S]*\[accept\]="props.accept"[\s\S]*@slot\('remove'\)/)
 })
 
 test('tailwind: each component\'s Tailwind twin (<name>.tw.tscl) takes the same inputs, models and events, has no <style>, and its page shows it under the CSS / Tailwind switch', () => {

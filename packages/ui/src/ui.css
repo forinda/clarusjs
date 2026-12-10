@@ -336,6 +336,15 @@
     inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
     animation: ui-sheet-bottom var(--ui-duration-normal) var(--ui-ease-enter);
   }
+  /* A drawer's handle (data-part="sheet-handle", your own markup, so any element or icon): a bar atop the sheet that
+     shows it can be dragged. */
+  :where([data-part='sheet-handle']) {
+    width: 40px;
+    height: 4px;
+    margin: 0 auto var(--ui-space-2);
+    border-radius: 50%;
+    background: var(--ui-input);
+  }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }
   @keyframes ui-sheet-top { from { transform: translateY(-100%); } }
@@ -396,7 +405,9 @@
   }
   /* end part */
   /* part: menu */
-  /* Menu: the list below its trigger, items as full-width rows; the focused one is tinted. */
+  /* Menu: the list below its trigger (a submenu's beside its own), items as full-width rows; the focused one is tinted.
+     A checkbox or radio item's indicator, a submenu trigger's chevron: drawn here while their slot is empty, an icon of
+     yours (an element) in it otherwise (ponytail: CSS stands in for an island slot's fallback, forinda/clarusjs#1263). */
   :where([data-part='menu']) {
     display: inline-block;
   }
@@ -410,8 +421,13 @@
     color: var(--ui-popover-fg);
     box-shadow: var(--ui-shadow);
   }
-  :where([data-part='menu-item']) {
-    display: block;
+  :where([data-part='menu-sub']) > :where([data-part='menu-list']) {
+    margin: calc(var(--ui-space-1) * -1) var(--ui-space-1);
+  }
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']) {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
     width: 100%;
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
     border: 0;
@@ -422,12 +438,54 @@
     text-align: start;
     cursor: pointer;
   }
-  :where([data-part='menu-item']):is(:hover, :focus-visible) {
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']):is(:hover, :focus-visible),
+  :where([data-part='menu-sub-trigger'][data-state='open']) {
     background: var(--ui-accent-soft);
   }
-  :where([data-part='menu-item'])[aria-disabled='true'] {
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger'])[aria-disabled='true'] {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  :where([data-part='menu-item-indicator']) {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1em;
+  }
+  :where([aria-checked='true']) > :where([data-part='menu-item-indicator']:not(:has(*)))::before {
+    content: '✓';
+  }
+  :where([role='menuitemradio'][aria-checked='true']) > :where([data-part='menu-item-indicator']:not(:has(*)))::before {
+    content: '•';
+  }
+  :where([aria-checked='false']) > :where([data-part='menu-item-indicator']) > * {
+    visibility: hidden;
+  }
+  :where([data-part='menu-shortcut'], [data-part='menu-sub-icon']) {
+    margin-inline-start: auto;
+    color: var(--ui-muted);
+    font-family: var(--ui-font);
+    font-size: var(--ui-text-sm);
+  }
+  :where([data-part='menu-sub-icon']:not(:has(*)))::before {
+    content: '›';
+  }
+  :where([data-part='menu-sub-icon']):dir(rtl) {
+    scale: -1 1;
+  }
+  :where([data-part='menu-group'], [data-part='menu-radio-group'], [data-part='menu-sub']) {
+    display: block;
+  }
+  :where([data-part='menu-label']) {
+    padding: var(--ui-space-1) calc(var(--ui-space) * 2.5);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-semibold);
+  }
+  :where([data-part='menu-separator']) {
+    height: 1px;
+    margin: var(--ui-space-1) calc(var(--ui-space) * -1);
+    background: var(--ui-border);
   }
   /* end part */
 
@@ -518,7 +576,10 @@
   }
   /* end part */
   /* part: accordion */
-  /* Accordion. */
+  /* Accordion: the optional root (the keys between headers) holds its items as they'd stack anyway. */
+  :where([data-part='accordion']) {
+    display: block;
+  }
   :where([data-part='accordion-item']) {
     border-bottom: 1px solid var(--ui-border);
     font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
@@ -530,6 +591,33 @@
     border: 0;
     background: none;
     cursor: pointer;
+  }
+  /* An icon in the icon slot (an element: an svg, an <icon>) takes the marker's place, at the end, turned when open;
+     an empty slot leaves the marker. */
+  :where([data-part='accordion-icon']:not(:has(*))) {
+    display: none;
+  }
+  :where([data-part='trigger']:has(> [data-part='accordion-icon'] > *)) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    list-style: none;
+  }
+  :where([data-part='trigger']:has(> [data-part='accordion-icon'] > *))::-webkit-details-marker {
+    display: none;
+  }
+  :where([data-part='accordion-icon']) {
+    color: var(--ui-muted);
+    transition: rotate var(--ui-duration-normal) var(--ui-ease-standard);
+  }
+  :where([data-part='accordion-item'][open]) > :where([data-part='trigger']) > :where([data-part='accordion-icon']) {
+    rotate: 180deg;
+  }
+  :where([data-part='accordion-item'][data-disabled]) > :where([data-part='trigger']) {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
   }
   :where([data-part='panel']) {
     padding: 0 calc(var(--ui-space) * 0.5) var(--ui-space-3);
@@ -630,6 +718,27 @@
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):focus-visible {
     position: relative;
     z-index: 1;
+  }
+  /* Segmented control: a group with data-variant="segmented" sits in one muted track; its items lose their own
+       borders and the pressed one is raised on it. */
+  :where([data-part='toggle-group'][data-variant='segmented']) {
+    gap: calc(var(--ui-space) * 0.5);
+    padding: calc(var(--ui-space) * 0.5);
+    border-radius: var(--ui-radius);
+    background: var(--ui-muted-bg);
+  }
+  :where([data-part='toggle-group'][data-variant='segmented']) > :where([data-part='toggle-item']) {
+    margin: 0;
+    border-color: transparent;
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--ui-muted);
+  }
+  :where([data-part='toggle-group'][data-variant='segmented']) > :where([data-part='toggle-item'])[aria-pressed='true'] {
+    border-color: var(--ui-border);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    box-shadow: 0 1px 2px color-mix(in oklab, var(--ui-fg) 8%, transparent);
   }
   /* Forced colours drop the tint and the accent border: pressed is a Highlight fill. */
   @media (forced-colors: active) {
@@ -732,6 +841,32 @@
   }
   :where([data-part='switch']) input:checked::after {
     inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
+  }
+  /* A checkbox whose indicator slot has an icon: the box is drawn here and the icon sits on it while checked or mixed;
+     empty, the slot takes no room and the native box shows. */
+  :where([data-part='checkbox-indicator']:not(:has(*))) {
+    display: none;
+  }
+  :where([data-part='checkbox-indicator']) {
+    display: inline-grid;
+    place-items: center;
+    width: max(18px, calc(var(--ui-space) * 4.5));
+    margin-inline-start: calc(var(--ui-space) * -6.5);
+    color: var(--ui-accent-fg);
+    pointer-events: none;
+  }
+  :where([data-part='checkbox'][data-state='unchecked']) > :where([data-part='checkbox-indicator']) > * {
+    visibility: hidden;
+  }
+  :where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *)) input {
+    appearance: none;
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-bg);
+  }
+  :where([data-part='checkbox']:has(> [data-part='checkbox-indicator'] > *)) input:is(:checked, :indeterminate) {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent);
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;
@@ -1023,6 +1158,16 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* The chevron slot's icon, at the end of the control; empty, it takes no room. */
+  :where([data-part='combobox-chevron']) {
+    display: inline-flex;
+    margin-inline-start: auto;
+    color: var(--ui-muted);
+    cursor: pointer;
+  }
+  :where([data-part='combobox-chevron']:not(:has(*))) {
+    display: none;
+  }
   :where([data-part='listbox']) {
     margin-top: var(--ui-space-1);
     padding: var(--ui-space-1);
@@ -1041,6 +1186,7 @@
   /* An option already picked: bold, and a check at its end (aria-selected says so to screen readers). */
   :where([data-part='option'])[aria-selected='true'] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     font-weight: var(--ui-weight-semibold);
   }
@@ -1055,6 +1201,19 @@
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
   }
+  /* An option's second line, under its label (after a picked one's check); an option that can't be picked. */
+  :where([data-part='option-description']) {
+    display: block;
+    flex-basis: 100%;
+    order: 1;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-regular);
+  }
+  :where([data-part='option'])[aria-disabled='true'] {
+    color: var(--ui-muted);
+    cursor: not-allowed;
+  }
   :where([data-part='status']) {
     margin: 0;
     color: var(--ui-muted);
@@ -1065,6 +1224,48 @@
   }
   /* end part */
 
+  /* part: listbox */
+  /* Listbox: the combobox's list on its own in the page; groups under their labels. */
+  :where([data-part='listbox-root']) {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 360px;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='listbox-root']) > :where([data-part='listbox']) {
+    margin: 0;
+    box-shadow: none;
+  }
+  /* A list that's its own Tab stop scrolls past its height (one driven from an input grows: the keys scroll to the
+     option they're on either way, and a scrolling region needs a Tab stop). */
+  :where([data-part='listbox-root']) > :where([data-part='listbox'][tabindex]) {
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  :where([data-part='listbox-group']) > :where([data-part='option']) {
+    cursor: pointer;
+  }
+  :where([data-part='listbox-group-label']) {
+    padding: var(--ui-space-1) var(--ui-space-2);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-semibold);
+  }
+  /* Compose mode: the user's rows sit straight in the list or in their groups; filtered out, they're hidden. */
+  :where([data-part='listbox']) :where([data-part='option'][hidden], [data-part='listbox-group'][hidden]) {
+    display: none;
+  }
+  /* The empty slot's content, while nothing matches. */
+  :where([data-part='listbox-empty']) {
+    padding: var(--ui-space-2);
+    text-align: center;
+    color: var(--ui-muted);
+  }
+  :where([data-part='listbox-empty']:not(:has(*))) {
+    display: none;
+  }
+  /* end part */
   /* part: autocomplete */
   /* Autocomplete: a text field (the field's control) with its suggestions below (the combobox's list and options). */
   :where([data-part='autocomplete']) {
@@ -1224,6 +1425,239 @@
     :where([data-part='otp-cell'][data-active]) {
       border-color: Highlight;
     }
+  }
+  /* end part */
+  /* part: slider */
+  /* Slider: a rail with the fill between --ui-slider-lo and --ui-slider-hi, and round thumbs. The native inputs lie over the
+     rail, half a thumb wider on each side, so a thumb's centre runs exactly along it; in a range, they take presses
+     on their thumbs only (a press elsewhere on the track moves the nearer thumb). Focus shows on the thumb. */
+  :where([data-part='slider-root']) {
+    --ui-slider-thumb: max(18px, calc(var(--ui-space) * 4.5));
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--ui-space-2);
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='slider-value']) {
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='slider-track']) {
+    grid-column: 1 / -1;
+    position: relative;
+    height: max(24px, var(--ui-slider-thumb)); /* a thumb's target: at least 24px high (WCAG 2.5.8) */
+    margin-inline: calc(var(--ui-slider-thumb) / 2);
+  }
+  :where([data-part='slider-track'])::before,
+  :where([data-part='slider-range']) {
+    position: absolute;
+    inset-block: 0;
+    height: max(4px, var(--ui-space));
+    margin-block: auto;
+    border-radius: var(--ui-radius-full);
+  }
+  :where([data-part='slider-track'])::before {
+    content: '';
+    inset-inline: 0;
+    background: var(--ui-input);
+  }
+  :where([data-part='slider-range']) {
+    inset-inline: var(--ui-slider-lo) calc(100% - var(--ui-slider-hi));
+    background: var(--ui-accent);
+  }
+  :where([data-part='slider-thumb']) {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(var(--ui-slider-thumb) / -2);
+    width: calc(100% + var(--ui-slider-thumb));
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  :where([data-part='slider-thumb']):focus-visible {
+    outline: none;
+  }
+  :where([data-part='slider-thumb'])::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--ui-slider-thumb);
+    height: var(--ui-slider-thumb);
+    border: 2px solid var(--ui-accent);
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-bg);
+    pointer-events: auto;
+  }
+  :where([data-part='slider-thumb'])::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--ui-slider-thumb);
+    height: var(--ui-slider-thumb);
+    border: 2px solid var(--ui-accent);
+    border-radius: var(--ui-radius-full);
+    background: var(--ui-bg);
+    pointer-events: auto;
+  }
+  :where([data-part='slider-thumb']):focus-visible::-webkit-slider-thumb {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
+  }
+  :where([data-part='slider-thumb']):focus-visible::-moz-range-thumb {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
+  }
+  :where([data-part='slider-root'][data-range]) :where([data-part='slider-thumb']) {
+    pointer-events: none;
+  }
+  :where([data-part='slider-marks']) {
+    grid-column: 1 / -1;
+    position: relative;
+    height: 1lh;
+    margin-inline: calc(var(--ui-slider-thumb) / 2);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  :where([data-part='slider-mark']) {
+    position: absolute;
+    inset-inline-start: var(--ui-slider-mark);
+    display: flex;
+    justify-content: center;
+    width: 0;
+    white-space: nowrap;
+  }
+  :where([data-part='slider-mark'][data-active]) {
+    color: var(--ui-fg);
+  }
+  :where([data-part='slider-root'][data-disabled]) {
+    opacity: 0.5;
+  }
+  :where([data-part='slider-root'][data-disabled]) :where([data-part='slider-thumb']) {
+    cursor: not-allowed;
+  }
+  /* Forced colours drop fills: a border draws the rail, and the fill is the system's highlight. */
+  @media (forced-colors: active) {
+    :where([data-part='slider-track'])::before {
+      border: 1px solid CanvasText;
+    }
+    :where([data-part='slider-range']) {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
+  /* end part */
+  /* part: file-drop */
+  /* File drop: a dashed zone (the file input's label: an icon, the label, hints) that lights up while files are over
+     it and shows the input's keyboard focus; the input is hidden from the eye, not from focus. Each listed file: a
+     preview (an image's own, else an icon, else its extension), its name, its size and a remove button. */
+  :where([data-part='file-drop-root']) {
+    display: grid;
+    gap: var(--ui-space-3);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='file-drop']) {
+    display: grid;
+    justify-items: center;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-8) var(--ui-space-4);
+    border: 1px dashed var(--ui-input);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    text-align: center;
+    cursor: pointer;
+  }
+  :where([data-part='file-drop']):hover,
+  :where([data-part='file-drop-root'][data-dragging]) > :where([data-part='file-drop']) {
+    border-color: var(--ui-accent);
+    background: var(--ui-accent-soft);
+  }
+  :where([data-part='file-drop-root'][data-invalid]) > :where([data-part='file-drop']) {
+    border-color: var(--ui-danger);
+  }
+  :where([data-part='file-drop-root'][data-disabled]) > :where([data-part='file-drop']) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  :where([data-part='file-label']) {
+    font-weight: var(--ui-weight-semibold);
+  }
+  :where([data-part='file-hint']) {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  :where([data-part='file-input']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  :where([data-part='file-drop-root']:has([data-part='file-input']:focus-visible)) > :where([data-part='file-drop']) {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
+  }
+  :where([data-part='file-list']) {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :where([data-part='file-item']) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: var(--ui-space-3);
+    align-items: center;
+    padding: var(--ui-space-2);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+  }
+  :where([data-part='file-preview']) {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-muted-bg);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+    text-transform: uppercase;
+    object-fit: cover;
+  }
+  /* The defaults an empty slot leaves to CSS (ponytail: an island's slots have no fallback yet, forinda/clarusjs#1263). */
+  :where(span[data-part='file-preview']):empty::before {
+    content: attr(data-ext);
+  }
+  :where([data-part='file-name']) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :where([data-part='file-size']) {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='file-remove']) {
+    display: grid;
+    place-items: center;
+    min-width: 24px;
+    min-height: 24px;
+    border: 0;
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--ui-muted);
+    cursor: pointer;
+  }
+  :where([data-part='file-remove']):empty::before {
+    content: '×';
+  }
+  :where([data-part='file-remove']):hover {
+    background: var(--ui-accent-soft);
+    color: var(--ui-fg);
+  }
+  :where([data-part='file-remove']):focus-visible {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
   }
   /* end part */
   /* part: drag-drop */
