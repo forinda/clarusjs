@@ -305,6 +305,23 @@ test('a leaving child island that never attached is marked so the next insert do
   }
 })
 
+// #1224: the loader tells a leaving branch from inert the app sets by what motion marks, not by [inert].
+test('#1224: a child island waiting to attach (idle) whose branch starts leaving never attaches', async () => {
+  const idle: (() => void)[] = []
+  vi.stubGlobal('requestIdleCallback', (fn: () => void) => idle.push(fn))
+  const island = await mount(component("@transition ('fade') { @if (open) { <div class=\"box\"><cl-island c=\"later\" src=\"/later.js\" a=\"idle\"><p>Later</p></cl-island></div> } }"))
+  island.setAttribute('data-cl-ready', '') // attached above
+  const attached: string[] = []
+  const { attachAll } = await import('../../src/runtime/loader.ts')
+  await attachAll(document, async () => ({ attach: (el: Element) => { attached.push(el.getAttribute('c')!) } }))
+  const box = island.querySelector('div.box')!
+  toggle(island)
+  expect((box as Element & { __cl_gone?: 1 }).__cl_gone).toBe(1) // for dev island swaps (hot.ts)
+  idle.forEach((fn) => fn())
+  await settle()
+  expect(attached).toEqual([])
+})
+
 // --- review fixes ---
 
 test('first run: state that differs from what the server rendered (HMR, a restored state) shows the right branch, wired', async () => {
@@ -441,6 +458,21 @@ test('@for: rows that move slide into place (-move while their animations run)',
     await frame()
     await settle()
     expect(moved.some((li) => li.classList.contains('list-move'))).toBe(false)
+  } finally {
+    restore()
+  }
+})
+
+// #1224: a row the app makes inert is still a row, not one leaving: it slides into place with the others.
+test('#1224: @for: a row with [inert] set by the app still slides into place', async () => {
+  const restore = stubLayout()
+  try {
+    const island = await mount(list())
+    island.querySelector('li[data-x="3"]')!.setAttribute('inert', '') // as an [inert] binding on the row would
+    press(island, 'rev')
+    const moved = [...island.querySelectorAll('li')]
+    expect(moved.filter((li) => li.classList.contains('list-move')).map((li) => li.getAttribute('data-x'))).toEqual(['3', '1'])
+    expect(moved.map((li) => (li as HTMLElement).style.position)).toEqual(['', '', ''])
   } finally {
     restore()
   }

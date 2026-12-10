@@ -103,8 +103,8 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     const src = el.getAttribute('src')!, origin = (url: string) => new URL(url, location.href).origin, o = origin(src)
     if (o == 'null' || o != location.origin && o != origin(import.meta.url)) throw src
     mod = await load(src)
-    // Waiting (idle, visible, interaction) or loading while it started leaving (@transition: inert): it's going.
-    if (el.closest('[inert]')) return
+    // Waiting or loading while it started leaving (@transition marks it ready): it's going. Not [inert]: the app's (#1224).
+    if (el.hasAttribute('data-cl-ready')) return
     // Islands in it holding its content attach first (#465): content it re-renders there reads what they provide. One
     // failing to load fails this one too (both retry). ponytail: later ones (idle, visible, interaction) aren't waited for.
     for (const inner of el.querySelectorAll('cl-island')) {
