@@ -1,5 +1,5 @@
 // #826, #824, #827: a component <style> block's attributes and CSS are checked, not silently misread. A preprocessor
-// language, unbalanced CSS are located errors; unknown attributes and
+// language, unbalanced CSS and an @import that would land inside @scope are located errors; unknown attributes and
 // valued scoped/global are warnings (they compiled before).
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
@@ -83,3 +83,13 @@ test('braces, quotes and comment marks inside strings, comments and escapes are 
   expect(server('<p>Hi</p>\n<style scoped>\na { background: URL(//cdn.example/*/x\'.png) }\n</style>\n').warnings).toEqual([])
 })
 
+test('a top-level @import after a rule in <style scoped> is a located error: inside @scope it does nothing', () => {
+  const err = thrown('<p>Hi</p>\n<style scoped>\np { color: red }\n@import "./x.css";\n</style>\n')
+  expect(at(err)).toBe('4:1')
+  expect(err.message).toContain('@import must come before every rule')
+  // first: hoisted out of @scope, as before
+  expect(server('<p>Hi</p>\n<style scoped>\n@import "./x.css";\np { color: red }\n</style>\n').css).toMatch(/^@import "\.\/x\.css";\n@scope/)
+  // in a global block, or nested in an at-rule, or in a string: not this error
+  expect(server('<p>Hi</p>\n<style global>\np { color: red }\n</style>\n').warnings).toEqual([])
+  expect(server('<p>Hi</p>\n<style scoped>\np::before { content: "@import x;" }\n</style>\n').warnings).toEqual([])
+})

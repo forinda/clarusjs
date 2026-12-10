@@ -8,6 +8,8 @@ export type StyleProblem = { text: string; at: number }
 
 const LANGS = new Set(['css', 'postcss'])
 const KNOWN = ['scoped', 'global', 'lang']
+/** The statements at the top of a scoped block that go before its @scope (compile() hoists the same ones). */
+export const STYLE_HEAD = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/
 
 /** The block's attributes: an error (a lang clarusjs can't compile) and warnings (what it ignores), at file offsets. */
 export function styleAttrs(attrs: Attr[]): { error?: StyleProblem; warnings: StyleProblem[] } {
@@ -36,10 +38,11 @@ export function styleAttrs(attrs: Attr[]): { error?: StyleProblem; warnings: Sty
 }
 
 /**
- * The block's CSS: an unclosed {, a } with nothing to close, an unterminated string or comment. Offsets are into
- * `css`.
+ * The block's CSS: an unclosed {, a } with nothing to close, an unterminated string or comment, and (scoped) a
+ * top-level @import after a rule (it'd land inside @scope, where browsers ignore it). `head`: where the statements
+ * hoisted out of @scope end. Offsets are into `css`.
  */
-export function styleCss(css: string): StyleProblem | undefined {
+export function styleCss(css: string, scoped: boolean, head: number): StyleProblem | undefined {
   // Closed comments and strings, unquoted url()s and escapes are blanked: a comment or quote mark left is unclosed.
   const b = blankCss(css)
   const open: number[] = []
@@ -50,6 +53,8 @@ export function styleCss(css: string): StyleProblem | undefined {
     if (c === '{') open.push(i)
     else if (c === '}') {
       if (open.pop() === undefined) return { text: 'unexpected }: no { before it opens a rule. Remove it, or add the { it closes', at: i }
+    } else if (c === '@' && scoped && !open.length && i >= head && /^@import(?![\w-])/.test(b.slice(i, i + 8))) {
+      return { text: '@import must come before every rule in a <style scoped> block (comments too): after one it ends up inside the component\'s @scope, where browsers ignore it. Move it to the top of the block', at: i }
     }
   }
   if (open.length) return { text: 'unclosed {: close the rule with }', at: open[open.length - 1]! }
