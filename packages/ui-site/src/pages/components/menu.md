@@ -17,6 +17,18 @@ The parts come from `@clarusjs/ui-primitives`; the look is `menu.css`, imported 
 
 <<< ../../registry/menu-demo.tscl
 
+## Examples
+
+### Checkbox and radio items, groups, a submenu, icons
+
+An app's View menu. `menu-checkbox-item` is on or off (`[(checked)]`); `menu-radio-group` holds `menu-radio-item`s, one checked (`[(value)]`); both keep the menu open when chosen (`closeOnSelect` closes it). `menu-group` names its items with a visible label; `menu-separator` draws a line. `menu-sub` holds a `menu-sub-trigger` and its own `menu-list`: → or Enter opens it on its first item, ← or Escape closes it back on its trigger, and a pointer resting on the trigger opens it (`hoverDelay` on the menu, 200 ms). The arrows and typeahead pass labels, separators and a closed submenu's items by.
+
+Every item has an `icon` slot before its text and a `shortcut`; the check, the dot and the submenu's chevron are drawn by `menu.css` until you fill their slots (`indicator`, `chevron`) with an icon of yours, as Zoom does here.
+
+<menuAppDemo />
+
+<<< ../../registry/menu-app-demo.tscl
+
 ## API
 
 <componentApi name="menu" />
@@ -36,7 +48,7 @@ Copy it into `src/components/ui/` as `menu.css`. It's the same as `@clarusjs/ui`
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `trigger`, `close`, `menu`, `menu-list`, `menu-item`.
+- **Selectors:** `data-part` names `trigger`, `close`, `menu`, `menu-list`, `menu-item`, `menu-checkbox-item`, `menu-radio-group`, `menu-radio-item`, `menu-item-indicator` (a check or a dot while checked, unless the `indicator` slot has an icon), `menu-shortcut`, `menu-group`, `menu-label`, `menu-separator`, `menu-sub`, `menu-sub-trigger` and `menu-sub-icon` (› unless the `chevron` slot has one); state attributes `aria-checked` and `data-state` (`checked`, `unchecked`) on checkbox and radio items, `data-state` (`open`, `closed`) on a submenu trigger, `aria-disabled` on an item.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

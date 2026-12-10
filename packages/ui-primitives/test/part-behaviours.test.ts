@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compile } from 'clarusjs/compiler'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 afterEach(() => { document.body.innerHTML = '' })
 const href = (path: string) => pathToFileURL(path).href
@@ -793,4 +793,69 @@ test('#1243 accordion: ↓ ↑ move between its own headers (wrapping), Home and
   press('ArrowUp'); expect(document.activeElement).toBe(h('D'))
   press('Home'); expect(document.activeElement).toBe(h('A'))
   press('End'); expect(document.activeElement).toBe(h('D'))
+})
+
+test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → opens a submenu on its first item, ← closes it back on its trigger; checkbox and radio items keep it open, a plain one closes it', async () => {
+  // happy-dom has no popover API: a stand-in with its toggle event and :popover-open
+  const open = new WeakSet<Element>()
+  const toggled = (el: Element, newState: string) => el.dispatchEvent(Object.assign(new Event('toggle'), { newState }))
+  const proto = HTMLElement.prototype as unknown as Record<string, unknown>
+  const matches = Element.prototype.matches
+  proto.showPopover = function (this: HTMLElement) { if (!open.has(this)) { open.add(this); toggled(this, 'open') } }
+  proto.hidePopover = function (this: HTMLElement) {
+    if (!open.has(this)) return
+    for (const inner of this.querySelectorAll<HTMLElement>('[popover]')) inner.hidePopover()
+    open.delete(this); toggled(this, 'closed')
+  }
+  Element.prototype.matches = function (this: Element, s: string) { return s === ':popover-open' ? open.has(this) : matches.call(this, s) } as typeof matches
+  onTestFinished(() => { Element.prototype.matches = matches; delete proto.showPopover; delete proto.hidePopover })
+  const { attach } = await client('menu')
+  document.body.innerHTML = '<cl-island c="menu"><div data-part="menu" data-cl-u="0"><button aria-haspopup="menu" popovertarget="v-list">View</button>'
+    + '<div id="v-list" role="menu" popover="auto">'
+    + '<button role="menuitemcheckbox" aria-checked="false" tabindex="-1">Sidebar</button>'
+    + '<div role="separator"></div><div data-part="menu-label">Sort</div>'
+    + '<div role="group"><button role="menuitemradio" aria-checked="true" data-value="name" tabindex="-1">Name</button></div>'
+    + '<div data-part="menu-sub"><button role="menuitem" aria-haspopup="menu" popovertarget="z-list" tabindex="-1">Zoom</button>'
+    + '<div id="z-list" role="menu" popover="auto"><button role="menuitem" data-value="in" tabindex="-1">Zoom in</button></div></div>'
+    + '<button role="menuitem" data-value="quit" tabindex="-1">Quit</button>'
+    + '</div></div></cl-island>'
+  const selected: string[] = []
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; if (d.name === 'select') selected.push(d.value) })
+  attach(document.querySelector('cl-island')!, { id: 'v' })
+  const list = document.getElementById('v-list')!
+  const sub = document.getElementById('z-list')!
+  expect(byText('Sidebar').dataset.menu).toBe('v') // named for its list's keys
+  expect(byText('Zoom in').dataset.menu).toBe('z')
+  list.showPopover()
+  byText('Sidebar').focus()
+  key(byText('Sidebar'), 'ArrowDown'); expect(document.activeElement).toBe(byText('Name'))
+  key(byText('Name'), 'ArrowDown'); expect(document.activeElement).toBe(byText('Zoom'))
+  key(byText('Zoom'), 'ArrowDown'); expect(document.activeElement).toBe(byText('Quit')) // not the submenu's item
+  key(byText('Quit'), 'ArrowUp')
+  key(byText('Zoom'), 'ArrowRight')
+  expect(sub.matches(':popover-open')).toBe(true)
+  expect(byText('Zoom').getAttribute('aria-expanded')).toBe('true')
+  expect(document.activeElement).toBe(byText('Zoom in'))
+  key(byText('Zoom in'), 'ArrowLeft')
+  expect(sub.matches(':popover-open')).toBe(false)
+  expect(document.activeElement).toBe(byText('Zoom'))
+  byText('Sidebar').click()
+  byText('Name').click()
+  expect(list.matches(':popover-open')).toBe(true) // checkbox and radio items keep it open
+  byText('Quit').click()
+  expect(selected).toEqual(['quit'])
+  expect(list.matches(':popover-open')).toBe(false)
+})
+
+test('#1241 menu checkbox item and radio group: [(checked)] toggles aria-checked; one radio item checked at a time', async () => {
+  await mounted('menu-checkbox-item', { checked: false }, { default: 'Sidebar' })
+  const box = document.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!
+  box.click()
+  expect([box.getAttribute('aria-checked'), box.dataset.state]).toEqual(['true', 'checked'])
+  box.click()
+  expect(box.getAttribute('aria-checked')).toBe('false')
+  await mounted('menu-radio-group', { value: 'a' }, { default: '<button role="menuitemradio" aria-checked="true" data-value="a">A</button><button role="menuitemradio" aria-checked="false" data-value="b">B</button>' })
+  const [a, b] = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+  b!.click()
+  expect([a!.getAttribute('aria-checked'), b!.getAttribute('aria-checked'), b!.dataset.state]).toEqual(['false', 'true', 'checked'])
 })

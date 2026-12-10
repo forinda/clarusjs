@@ -405,7 +405,9 @@
   }
   /* end part */
   /* part: menu */
-  /* Menu: the list below its trigger, items as full-width rows; the focused one is tinted. */
+  /* Menu: the list below its trigger (a submenu's beside its own), items as full-width rows; the focused one is tinted.
+     A checkbox or radio item's indicator, a submenu trigger's chevron: drawn here while their slot is empty, an icon of
+     yours (an element) in it otherwise (ponytail: CSS stands in for an island slot's fallback, forinda/clarusjs#1263). */
   :where([data-part='menu']) {
     display: inline-block;
   }
@@ -419,8 +421,13 @@
     color: var(--ui-popover-fg);
     box-shadow: var(--ui-shadow);
   }
-  :where([data-part='menu-item']) {
-    display: block;
+  :where([data-part='menu-sub']) > :where([data-part='menu-list']) {
+    margin: calc(var(--ui-space-1) * -1) var(--ui-space-1);
+  }
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']) {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
     width: 100%;
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
     border: 0;
@@ -431,12 +438,54 @@
     text-align: start;
     cursor: pointer;
   }
-  :where([data-part='menu-item']):is(:hover, :focus-visible) {
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']):is(:hover, :focus-visible),
+  :where([data-part='menu-sub-trigger'][data-state='open']) {
     background: var(--ui-accent-soft);
   }
-  :where([data-part='menu-item'])[aria-disabled='true'] {
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger'])[aria-disabled='true'] {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  :where([data-part='menu-item-indicator']) {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1em;
+  }
+  :where([aria-checked='true']) > :where([data-part='menu-item-indicator']:not(:has(*)))::before {
+    content: '✓';
+  }
+  :where([role='menuitemradio'][aria-checked='true']) > :where([data-part='menu-item-indicator']:not(:has(*)))::before {
+    content: '•';
+  }
+  :where([aria-checked='false']) > :where([data-part='menu-item-indicator']) > * {
+    visibility: hidden;
+  }
+  :where([data-part='menu-shortcut'], [data-part='menu-sub-icon']) {
+    margin-inline-start: auto;
+    color: var(--ui-muted);
+    font-family: var(--ui-font);
+    font-size: var(--ui-text-sm);
+  }
+  :where([data-part='menu-sub-icon']:not(:has(*)))::before {
+    content: '›';
+  }
+  :where([data-part='menu-sub-icon']):dir(rtl) {
+    scale: -1 1;
+  }
+  :where([data-part='menu-group'], [data-part='menu-radio-group'], [data-part='menu-sub']) {
+    display: block;
+  }
+  :where([data-part='menu-label']) {
+    padding: var(--ui-space-1) calc(var(--ui-space) * 2.5);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-semibold);
+  }
+  :where([data-part='menu-separator']) {
+    height: 1px;
+    margin: var(--ui-space-1) calc(var(--ui-space) * -1);
+    background: var(--ui-border);
   }
   /* end part */
 

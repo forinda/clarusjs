@@ -497,3 +497,37 @@ test('#1243 accordion: an item disabled stays shut, out of the Tab order; the ic
   expect(statefulOf('accordion')).toBe(true)
   expect(await render('accordion', {}, { default: '<p>x</p>' })).toBe('<div data-part="accordion" data-orientation="vertical"><p>x</p></div>')
 })
+
+test('#1241 menu: checkbox and radio items, a group with its label, a separator, a submenu beside its trigger; the menu, checkbox item, radio group and submenu are islands', async () => {
+  const page = `@import menu from './menu.tscl'
+@import menuList from './menu-list.tscl'
+@import menuItem from './menu-item.tscl'
+@import menuCheckboxItem from './menu-checkbox-item.tscl'
+@import menuRadioGroup from './menu-radio-group.tscl'
+@import menuRadioItem from './menu-radio-item.tscl'
+@import menuGroup from './menu-group.tscl'
+@import menuSeparator from './menu-separator.tscl'
+@import menuSub from './menu-sub.tscl'
+@import menuSubTrigger from './menu-sub-trigger.tscl'
+<menu id="view">
+  <menuList>
+    <menuCheckboxItem [checked]="true">Sidebar</menuCheckboxItem>
+    <menuSeparator />
+    <menuGroup id="view-sort" label="Sort by"><menuRadioGroup value="date"><menuRadioItem value="name">Name</menuRadioItem><menuRadioItem value="date" shortcut="⌘D">Date</menuRadioItem></menuRadioGroup></menuGroup>
+    <menuSub id="zoom"><menuSubTrigger>Zoom</menuSubTrigger><menuList><menuItem value="in">In</menuItem></menuList></menuSub>
+  </menuList>
+</menu>
+`
+  const html = await renderPage(page, ['menu', 'menu-list', 'menu-item', 'menu-checkbox-item', 'menu-radio-group', 'menu-radio-item', 'menu-group', 'menu-separator', 'menu-sub', 'menu-sub-trigger'])
+  expect(html).toContain('<button type="button" role="menuitemcheckbox" tabindex="-1" aria-checked="true" data-state="checked" data-part="menu-checkbox-item"><span data-part="menu-item-indicator" aria-hidden="true"></span>Sidebar</button>')
+  expect(html).toContain('<div role="separator" data-part="menu-separator"></div>')
+  expect(html).toContain('<div role="group" aria-labelledby="view-sort-label" data-part="menu-group"><div id="view-sort-label" data-part="menu-label">Sort by</div><div role="group" data-part="menu-radio-group">')
+  expect(html).toContain('<button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-state="unchecked" data-value="name" data-part="menu-radio-item">')
+  expect(html).toContain('aria-checked="true" data-state="checked" data-value="date" data-part="menu-radio-item"><span data-part="menu-item-indicator" aria-hidden="true"></span>Date<kbd data-part="menu-shortcut">⌘D</kbd></button>')
+  expect(html).toContain('<div data-part="menu-sub"><button type="button" role="menuitem" tabindex="-1" id="zoom-trigger" popovertarget="zoom-list" popovertargetaction="show" aria-haspopup="menu" aria-controls="zoom-list" aria-expanded="false" data-state="closed" style="anchor-name: --zoom" data-part="menu-sub-trigger">Zoom<span data-part="menu-sub-icon" aria-hidden="true"></span></button>'
+    + '<div id="zoom-list" popover="auto" role="menu" aria-labelledby="zoom-trigger" style="position-anchor: --zoom; position-area: inline-end span-block-end; position-try-fallbacks: flip-inline, flip-block" data-part="menu-list">'
+    + '<button type="button" role="menuitem" tabindex="-1" data-value="in" data-menu="zoom" data-part="menu-item">In</button></div></div>')
+  for (const p of ['menu-radio-item', 'menu-group', 'menu-label', 'menu-separator', 'menu-sub-trigger']) expect(statefulOf(p), p).toBe(false)
+  // menu-sub provides its id to its trigger and list; inside the menu island that takes a script of its own
+  for (const p of ['menu-checkbox-item', 'menu-radio-group', 'menu-sub']) expect(statefulOf(p), p).toBe(true)
+})

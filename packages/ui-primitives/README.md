@@ -54,6 +54,7 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `tooltip`, `tooltip-trigger` | `popover="hint"` with anchor positioning; `interestfor` where the browser has it, else the trigger (an island) shows it on hover and focus |
 | `preview-card`, `preview-card-trigger` | a hint popover anchored to a link, opened after a delay on hover and focus; the link works without it |
 | `menu`, `menu-trigger`, `menu-list`, `menu-item` | a popover list opened by its trigger (`popovertarget`); the menu (an island) adds focus, arrow keys, typeahead and `(select)` |
+| `menu-checkbox-item`, `menu-radio-group`, `menu-radio-item`, `menu-group`, `menu-label`, `menu-separator`, `menu-sub`, `menu-sub-trigger` | the rest of a menu: an on/off item (`[(checked)]`), one of a set (`[(value)]`), a labelled group, a heading, a line, and a submenu (→ opens it, ← closes it, a pointer resting on its trigger opens it); checkbox and radio items keep the menu open unless `closeOnSelect`; slots `icon`, `indicator`, `chevron`, and `shortcut` on items |
 | `context-menu` | the same menu parts opened at the pointer by a right click, Shift+F10, the ContextMenu key or a long press |
 | `menubar` | a row of menus: ← → between their triggers, ↓ opens one, and ← → in an open menu move to the next |
 | `nav-menu`, `nav-menu-trigger`, `nav-menu-panel` | site navigation (disclosure buttons, no menu roles): each trigger opens its panel as a popover under the bar, on click or hover |

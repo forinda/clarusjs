@@ -1,0 +1,32 @@
+{{--
+  Menu submenu trigger (#1241): the item (role="menuitem", aria-haspopup="menu") that opens its menu-sub's list
+  (popovertarget). The icon slot goes before its text; the chevron slot is its arrow (empty, ui.css draws one).
+  data-state is open or closed.
+--}}
+@context menu: { id: string }
+<script lang="ts">
+  const props = defProps<{
+    /** Can't be opened. */
+    disabled?: boolean
+  }>(() => ({ disabled: false }))
+</script>
+
+<button
+  type="button"
+  role="menuitem"
+  tabindex="-1"
+  [id]="menu.id + '-trigger'"
+  [popovertarget]="props.disabled ? false : menu.id + '-list'"
+  popovertargetaction="show"
+  aria-haspopup="menu"
+  [aria-controls]="menu.id + '-list'"
+  aria-expanded="false"
+  data-state="closed"
+  [aria-disabled]="props.disabled ? 'true' : false"
+  [style]="'anchor-name: --' + menu.id"
+  data-part="menu-sub-trigger"
+>
+  <slot name="icon" />
+  <slot />
+  <span data-part="menu-sub-icon" aria-hidden="true"><slot name="chevron" /></span>
+</button>

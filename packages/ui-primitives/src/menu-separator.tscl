@@ -1,0 +1,2 @@
+{{-- Menu separator (#1241): a line between a menu's items (role="separator"); arrows and typeahead pass it by. --}}
+<div role="separator" data-part="menu-separator"></div>

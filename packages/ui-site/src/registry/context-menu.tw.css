@@ -20,21 +20,57 @@
     @apply outline-none;
   }
 
-  /* Menu: the list below its trigger, items as full-width rows; the focused one is tinted. */
+  /* Menu: the list below its trigger (a submenu's beside its own), items as full-width rows; the focused one is tinted.
+     A checkbox or radio item's indicator, a submenu trigger's chevron: drawn here while their slot is empty, an icon of
+     yours (an element) in it otherwise (ponytail: CSS stands in for an island slot's fallback, forinda/clarusjs#1263). */
   :where([data-part='menu']) {
     @apply inline-block;
   }
   :where([data-part='menu-list']) {
     @apply my-(--ui-space-1) mx-0 p-(--ui-space-1) min-w-[160px] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow);
   }
-  :where([data-part='menu-item']) {
-    @apply block w-full py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-inherit font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-start cursor-pointer;
+  :where([data-part='menu-sub']) > :where([data-part='menu-list']) {
+    @apply my-[calc(var(--ui-space-1)_*_-1)] mx-(--ui-space-1);
   }
-  :where([data-part='menu-item']):is(:hover, :focus-visible) {
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']) {
+    @apply flex items-center gap-(--ui-space-2) w-full py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-inherit font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) text-start cursor-pointer;
+  }
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']):is(:hover, :focus-visible),
+  :where([data-part='menu-sub-trigger'][data-state='open']) {
     @apply bg-(color:--ui-accent-soft);
   }
-  :where([data-part='menu-item'])[aria-disabled='true'] {
+  :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger'])[aria-disabled='true'] {
     @apply opacity-[0.55] cursor-not-allowed;
+  }
+  :where([data-part='menu-item-indicator']) {
+    @apply inline-grid [place-items:center] flex-none w-[1em];
+  }
+  :where([aria-checked='true']) > :where([data-part='menu-item-indicator']:not(:has(*)))::before {
+    @apply content-['✓'];
+  }
+  :where([role='menuitemradio'][aria-checked='true']) > :where([data-part='menu-item-indicator']:not(:has(*)))::before {
+    @apply content-['•'];
+  }
+  :where([aria-checked='false']) > :where([data-part='menu-item-indicator']) > * {
+    @apply [visibility:hidden];
+  }
+  :where([data-part='menu-shortcut'], [data-part='menu-sub-icon']) {
+    @apply ms-auto text-(color:--ui-muted) font-(family-name:--ui-font) text-(length:--ui-text-sm);
+  }
+  :where([data-part='menu-sub-icon']:not(:has(*)))::before {
+    @apply content-['›'];
+  }
+  :where([data-part='menu-sub-icon']):dir(rtl) {
+    @apply [scale:-1_1];
+  }
+  :where([data-part='menu-group'], [data-part='menu-radio-group'], [data-part='menu-sub']) {
+    @apply block;
+  }
+  :where([data-part='menu-label']) {
+    @apply py-(--ui-space-1) px-[calc(var(--ui-space)_*_2.5)] text-(color:--ui-muted) text-(length:--ui-text-sm) font-[var(--ui-weight-semibold)];
+  }
+  :where([data-part='menu-separator']) {
+    @apply h-[1px] my-(--ui-space-1) mx-[calc(var(--ui-space)_*_-1)] bg-(color:--ui-border);
   }
 
   /* Context menu: what it holds keeps the browser from showing its own long-press callout (iOS), so a long press opens

@@ -77,6 +77,13 @@
 @import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
 @import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+@import uiMenuCheckboxItem from '@clarusjs/ui-primitives/menu-checkbox-item.tscl'
+@import uiMenuRadioGroup from '@clarusjs/ui-primitives/menu-radio-group.tscl'
+@import uiMenuRadioItem from '@clarusjs/ui-primitives/menu-radio-item.tscl'
+@import uiMenuGroup from '@clarusjs/ui-primitives/menu-group.tscl'
+@import uiMenuSeparator from '@clarusjs/ui-primitives/menu-separator.tscl'
+@import uiMenuSub from '@clarusjs/ui-primitives/menu-sub.tscl'
+@import uiMenuSubTrigger from '@clarusjs/ui-primitives/menu-sub-trigger.tscl'
 @import '~/registry/tabs.css'
 @import '~/registry/typography.css'
 @import '~/registry/sidebar.css'
@@ -207,7 +214,11 @@
       <uiMenuTrigger>File</uiMenuTrigger>
       <uiMenuList>
         <uiMenuItem value="new">New</uiMenuItem>
-        <uiMenuItem value="save" [disabled]="true">Save</uiMenuItem>
+        <uiMenuItem value="save" [disabled]="true" shortcut="⌘S">Save</uiMenuItem>
+        <uiMenuSeparator />
+        <uiMenuCheckboxItem [checked]="true">Sidebar</uiMenuCheckboxItem>
+        <uiMenuGroup id="p-menu-sort" label="Sort"><uiMenuRadioGroup value="a"><uiMenuRadioItem value="a">A</uiMenuRadioItem><uiMenuRadioItem value="b">B</uiMenuRadioItem></uiMenuRadioGroup></uiMenuGroup>
+        <uiMenuSub id="p-menu-sub"><uiMenuSubTrigger>More</uiMenuSubTrigger><uiMenuList><uiMenuItem value="x">X</uiMenuItem></uiMenuList></uiMenuSub>
       </uiMenuList>
     </uiMenu>
   </div>

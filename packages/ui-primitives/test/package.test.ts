@@ -45,7 +45,7 @@ test('#1202: the README names every part, every behaviour module and every expor
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   const src = readdirSync(new URL('../src/', import.meta.url))
   // The parts' own helpers (their contexts, the date and time fields' segment arithmetic) aren't behaviours to list.
-  const helpers = ['index.ts', 'checkbox-group-key.ts', 'nav-menu-key.ts', 'date-segments.ts']
+  const helpers = ['index.ts', 'checkbox-group-key.ts', 'nav-menu-key.ts', 'date-segments.ts', 'menu-keys.ts']
   const parts = src.filter((f) => f.endsWith('.tscl')).map((f) => '`' + f.slice(0, -'.tscl'.length) + '`')
   const behaviours = src.filter((f) => f.endsWith('.ts') && !helpers.includes(f)).map((f) => '`' + f.slice(0, -'.ts'.length) + '.js`')
   for (const name of [...parts, ...behaviours]) expect(readme, name).toContain(name)
