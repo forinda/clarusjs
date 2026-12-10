@@ -281,7 +281,7 @@ marker.
 Every component marks its top-level elements with the class `cl-c-<scope id>`
 (the id from its file path; the `cl-c-` class prefix is reserved), merged with
 their own `class`. A `<style scoped>` block is wrapped in
-`@scope (.cl-c-<id>) to ([class*="cl-c-"]:not(.cl-c-<id>) > *) { … }`: its rules
+`@scope (.cl-c-<id>) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-<id>) > *) { … }`: its rules
 apply inside the component's elements (the top-level element itself is
 `:scope`) and to the top-level elements of the components it renders, but not
 inside those (Vue's rule: a parent can style a child's outer element, not its

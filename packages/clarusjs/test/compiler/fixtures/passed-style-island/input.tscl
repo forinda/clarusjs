@@ -1,0 +1,7 @@
+{{-- #825: an island whose root binds [style.x] renders a style passed to it after its written one; in the browser it
+     sets only its own properties, so the passed ones stay (nothing about them in client.js). --}}
+<script>
+  let tone = state('red')
+</script>
+
+<div style="margin: 0" [style.color]="tone" (click)="tone = 'blue'"><slot /></div>

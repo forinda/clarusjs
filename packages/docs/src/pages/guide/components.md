@@ -77,11 +77,21 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 ```
 
 - **Which names:** `id`, `role`, `tabindex`, `hidden`, `lang`, `dir`, `style`, and any `data-*` or `aria-*`, written as is or bound (`[aria-controls]="panelId"`). Other names are inputs, and `clarusjs check` reports one the component doesn't declare. `class` is passed too, and [merges](/guide/styles) with the component's own.
-- **The component's own attribute wins.** Except `style`, which is added after a written `style`, and ARIA id lists (`aria-describedby`, `aria-labelledby`, `aria-controls`, `aria-owns`), which are joined: both ids are kept.
+- **The component's own attribute wins.** Except `style`, which is added after a written `style` (a string, an object or an array, as `[style]` takes on an element), and ARIA id lists (`aria-describedby`, `aria-labelledby`, `aria-controls`, `aria-owns`), which are joined: both ids are kept.
 - **The `data-cl-` attributes you write**, the forms engine's `data-cl-step`, `data-cl-field` and `data-cl-message` and fragment navigation's `data-cl-swap`, land on the root when written on the tag (`<address-step id="address" data-cl-step />`), as is or bound. From a spread (`[...]`) they're dropped, and the ones the framework sets or wires never pass, wherever they come from: data passed in can't mark a step or fake the runtime's wiring. (`data-cl-persist` passes like any `data-*`.)
 - **A declared input is never an attribute:** a component that declares `id` in `defProps()` gets `id` as its input.
 - **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, outside islands, on the branch that renders.
-- **Server HTML only:** they ship no JavaScript. In an island they're in the first HTML; an island whose root has its own `[...]` spread, or is a component, takes none yet.
+- **Server HTML only:** they ship no JavaScript. In an island they're in the first HTML; an island whose root has its own `[...]` spread, or is a component, takes none yet. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
+
+<toneDemo />
+
+```tscl
+{{-- tone-label.tscl: an island --}}
+<p class="tone-label" [style.color]="tone">…</p>
+
+{{-- a page --}}
+<tone-label [style]="{ fontStyle: 'italic', paddingLeft: '8px' }">Passed style</tone-label>
+```
 
 ### One root element {since=0.25.0}
 

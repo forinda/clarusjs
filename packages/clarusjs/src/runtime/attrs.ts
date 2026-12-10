@@ -48,7 +48,7 @@ export const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck',
  * @see https://clarusjs.com/guide/attributes
  */
 export function classValue(value: unknown): string {
-  const names = (v: unknown): unknown[] => (!v ? [] : typeof v === 'string' ? v.split(/\s+/) : Array.isArray(v) ? v.flatMap(names) : typeof v === 'object' ? Object.keys(v).filter((k) => (v as Record<string, unknown>)[k]) : [String(v)])
+  const names = (v: unknown): unknown[] => (!v ? [] : typeof v === 'string' ? v.split(/[ \t\n\f\r]+/) : Array.isArray(v) ? v.flatMap(names) : typeof v === 'object' ? Object.keys(v).filter((k) => (v as Record<string, unknown>)[k]) : [String(v)])
   // Each class once, single spaces: a written class="star" and a bound 'star on' make "star on".
   return [...new Set(names(value).filter(Boolean))].join(' ')
 }
@@ -87,6 +87,28 @@ export function styleValue(value: unknown): string {
   return decls(server ? checked(value) : value).map((d) => d + ';').join(' ')
 }
 
+/**
+ * styleValue(value) without the properties in `names` (#825): the style a parent passes to a root that binds those
+ * with [style.x], which are the root's even when null (an island removes them then). Server only.
+ * @internal Compiled components call this; apps don't.
+ */
+export function styleWithout(value: unknown, names: string[]): string {
+  // Split at each ';' outside quotes and parentheses (a url(data:…;base64,…) holds one), however it is spaced
+  const decls: string[] = []
+  let quote = '', depth = 0, from = 0
+  const css = styleValue(value)
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i]!
+    if (quote) { if (c === quote) quote = '' }
+    else if (c === '"' || c === "'") quote = c
+    else if (c === '(') depth++
+    else if (c === ')') depth--
+    else if (c === ';' && !depth) { decls.push(css.slice(from, i)); from = i + 1 }
+  }
+  decls.push(css.slice(from))
+  return decls.map((d) => d.trim()).filter((d) => d && !names.includes(d.slice(0, d.indexOf(':')).trim().toLowerCase())).map((d) => d + ';').join(' ')
+}
+
 // What styleValue() takes on the server: strings and objects' values that cssOk() refuses left out.
 const checked = (v: unknown): unknown =>
   typeof v === 'string' ? cssOk(v) && v : Array.isArray(v) ? v.map(checked) : v && typeof v === 'object'
@@ -111,8 +133,9 @@ export function attrValue(name: string, value: unknown, tag?: string): string | 
   if (value == null) return null
   const n = name.toLowerCase()
   // A class from an object or an array (a spread's class, or one bound directly): its classes, never [object Object].
-  // An empty class or style adds nothing (a spread without one, a class whose toggles are all off).
-  if ((n === 'class' || n === 'style') && (typeof value === 'object' || value === '')) return (n === 'class' ? classValue : styleValue)(value) || null
+  // An empty class or style adds nothing (a spread without one, a class whose toggles are all off). A class as text is
+  // joined the same way (#825): each class once, no stray spaces (a root's class with one its parent passes again).
+  if (n === 'class' && typeof value != 'boolean' || n === 'style' && (typeof value === 'object' || value === '')) return (n === 'class' ? classValue : styleValue)(value) || null
   // translate: yes/no. Otherwise false removes it, and true makes it bare, except on aria-*: ARIA reads an empty value
   // as its default ("not set"), so aria-hidden="" doesn't hide (#831).
   if (typeof value === 'boolean') return ENUMERATED.has(n) ? (n === 'translate' ? (value ? 'yes' : 'no') : String(value)) : value && (n.startsWith('aria-') ? 'true' : value) || null

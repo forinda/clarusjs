@@ -1,0 +1,10 @@
+{{-- An island whose top-level element binds [style.color]. A style its parent passes lands there too: in the
+     browser the island sets only color, so the passed properties stay. --}}
+<script lang="ts">
+  let tone = state('var(--accent)')
+</script>
+
+<p class="tone-label" [style.color]="tone">
+  <slot />
+  <button type="button" (click)="tone = tone === 'var(--accent)' ? 'var(--bad)' : 'var(--accent)'">Change colour</button>
+</p>

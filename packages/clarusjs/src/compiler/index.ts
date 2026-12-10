@@ -12,7 +12,7 @@ import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNod
 export { ClarusError } from './errors.ts'
 export { parse } from './parse.ts'
 export { componentIndex, COMPONENT_DIRS, libraryNames, withLibraries, type ComponentNames, type Library } from './components.ts'
-import { foldClass } from './class-style.ts'
+import { foldClass, PASSED_STYLE } from './class-style.ts'
 import { scopeCss } from './scoped-css.ts'
 import { ONE_ROOT, oneRoot, roots } from './one-root.ts'
 export { checkIcons, type IconResolver } from './icon.ts'
@@ -112,9 +112,11 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   const id = options.scope ?? scopeId(options.file)
   if (!fragmentRoot) fallThrough(parsed, isIsland(parsed, options.file, source)) // a <fragment> root renders no element for them
   foldClass(parsed.nodes, new Set(parsed.imports.map((imp) => imp.name)))
+  const components = new Set(parsed.imports.map((imp) => imp.name))
+  markRoots(parsed.nodes, `cl-c-${id}`, components)
   // Slot content is marked only when this component has scoped styles to reach it (#418): no class on every
   // paragraph of every Markdown page otherwise.
-  markRoots(parsed.nodes, `cl-c-${id}`, new Set(parsed.imports.map((imp) => imp.name)), parsed.styles.some((st) => st.mode === 'scoped'))
+  if (parsed.styles.some((st) => st.mode === 'scoped')) markPassed(parsed.nodes, `cl-c-${id}`, components)
   let css = ''
   // The keyframes every scoped block defines, and the custom properties an animation reads, first: one block may use
   // another's
@@ -130,7 +132,8 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
     // Statements that must be top-level (@reference for Tailwind's @apply, @import) go before the @scope block.
     const head = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/.exec(s.css)?.[0] ?? ''
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
-    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
+    // The limit matches a cl-c- class token (first or after a space), not a class that only contains "cl-c-" (#826).
+    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)
@@ -290,16 +293,43 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
   // style, on an element (a component root gets it in the spread, as a prop): after a static one of the root's own; the
   // root's own [style] wins; else the passed one, since an element's spread skips style.
   if (parsed.imports.some((i) => i.name === root.tag)) return
-  // Not with bound styles ([style], [style.x]): those are wired in an island's browser code, without the passed ones.
-  if (root.attrs.some((a) => (a.name === 'style' || a.name.startsWith('style.')) && a.kind !== 'event' && a.kind !== 'static')) return
+  // [style.x] beside a written style at most (#825): the fold renders the passed style after the written one, and an
+  // island sets only its own properties in the browser, so the passed ones stay (see PASSED_STYLE in class-style.ts).
+  const bound = root.attrs.filter((a) => (a.name === 'style' || a.name.startsWith('style.')) && a.kind !== 'event' && a.kind !== 'static')
+  if (bound.length && bound.every((a) => a.name.startsWith('style.'))) return void root.attrs.push({ kind: 'prop', name: 'style', expr: PASSED_STYLE, start: root.start })
+  // Not with a bound [style]: an island's browser code writes the whole attribute, without the passed one.
+  if (bound.length) return
   const style = root.attrs.findIndex((a) => a.name === 'style' && a.kind !== 'event')
   const ownStyle = root.attrs[style]
   if (ownStyle?.kind === 'static' && typeof ownStyle.value === 'string') {
-    root.attrs[style] = { kind: 'interp', name: 'style', parts: [ownStyle.value, { expr: '__cl_attrs.style == null ? "" : "; " + __cl_attrs.style', start: ownStyle.start }], start: ownStyle.start }
+    // The passed style may be a string, an object or an array, as on an element (#825): styleValue makes it text.
+    // CSS whitespace only: a U+00A0 is part of a value
+    const own = ownStyle.value.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]*(?:;[ \t\n\f\r]*)?$/g, '')
+    root.attrs[style] = { kind: 'interp', name: 'style', parts: [own, { expr: '__cl_attrs.style == null ? "" : "; " + __cl_styleValue(__cl_attrs.style)', start: ownStyle.start }], start: ownStyle.start }
   } else if (!ownStyle) root.attrs.push({ kind: 'prop', name: 'style', expr: '__cl_attrs.style', start: root.start })
 }
 
-function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, slots = false): void {
+/**
+ * Content passed to a component (#418: a page's content inside its layout) is this component's own: the top-level
+ * elements of a component tag's content get the scope class, default slot and @slot('name') fills alike, for the
+ * component tags at the top of the template (through @if, @for and @await, not inside elements). Not the class passed
+ * to this component, which is for its own top-level output.
+ * ponytail: a component tag inside an element isn't marked (#826-1): marking it there makes its content a scope limit
+ * for the child, whose own rules then stop short of what it styles inside that content (a table's th and td).
+ * Marking it needs passed content told apart from a nested component's root, which the HTML contract doesn't do yet.
+ */
+function markPassed(nodes: TemplateNode[], cls: string, components: Set<string>): void {
+  for (const node of nodes) {
+    if (node.type === 'element' && components.has(node.tag)) markSlotContent(node.children, cls, components)
+    else if (node.type === 'if') for (const b of node.branches) markPassed(b.children, cls, components)
+    else if (node.type === 'for') {
+      markPassed(node.children, cls, components)
+      if (node.empty) markPassed(node.empty, cls, components)
+    } else if (node.type === 'await') for (const kids of awaitLists(node)) markPassed(kids, cls, components)
+  }
+}
+
+function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>): void {
   for (const node of nodes) {
     if (node.type === 'element' && !components.has(node.tag) && !UNMARKED.has(node.tag)) {
       const at = node.attrs.findIndex((a) => a.name === 'class' && a.kind !== 'event')
@@ -311,18 +341,13 @@ function markRoots(nodes: TemplateNode[], cls: string, components: Set<string>, 
       // ponytail: a bound [class] that is null/false still gets the scope class (the class can't go away entirely).
       // classValue: the bound value may be an object or an array (#403), joined here with the scope class as text.
       else if (own.kind === 'prop') node.attrs[at] = { kind: 'interp', name: 'class', parts: [{ expr: own.expr.startsWith('__cl_classValue(') ? own.expr : `__cl_classValue((${own.expr}))`, start: own.start }, ` ${cls}`, passed], start: own.start }
-    } else if (node.type === 'element' && components.has(node.tag)) {
-      // Content passed to a component (#418: a page's content inside its layout) is this component's own: its
-      // top-level elements get the scope class too (not the class passed to this component, which is for its own
-      // top-level output), default slot and @slot('name') fills alike.
-      if (slots) markSlotContent(node.children, cls, components)
     } else if (node.type === 'if') {
-      for (const b of node.branches) markRoots(b.children, cls, components, slots)
+      for (const b of node.branches) markRoots(b.children, cls, components)
     } else if (node.type === 'for') {
-      markRoots(node.children, cls, components, slots)
-      if (node.empty) markRoots(node.empty, cls, components, slots)
+      markRoots(node.children, cls, components)
+      if (node.empty) markRoots(node.empty, cls, components)
     } else if (node.type === 'await') {
-      for (const kids of awaitLists(node)) markRoots(kids, cls, components, slots)
+      for (const kids of awaitLists(node)) markRoots(kids, cls, components)
     }
   }
 }

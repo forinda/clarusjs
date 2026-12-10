@@ -51,7 +51,7 @@ test('true adds a boolean attribute; false, null and undefined remove it', async
 test('{{ }} inside an attribute value interpolates to a string', async () => {
   const src = `@input slug: string\n@input active: boolean\n<a href="/guide/{{ slug }}" class="nav {{ active ? 'on' : '' }}">x</a>`
   expect(await render(src, { slug: 'a b&c', active: true })).toBe('<a href="/guide/a b&amp;c" class="nav on">x</a>')
-  expect(await render(src, { slug: null, active: false })).toBe('<a href="/guide/" class="nav ">x</a>')
+  expect(await render(src, { slug: null, active: false })).toBe('<a href="/guide/" class="nav">x</a>')
 })
 
 test('an interpolated URL attribute is checked as a whole', async () => {

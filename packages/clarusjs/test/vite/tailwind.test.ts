@@ -42,8 +42,8 @@ test('classes only in an island binding (client-side branches) are generated too
 })
 
 test('a scoped <style> can @apply utilities through @reference', () => {
-  // Minified: @scope(.cl-c-card-x) to ([class*=cl-c-]:not(.cl-c-card-x)>*){:scope{border-radius:…}}
-  expect(css).toMatch(/@scope\s*\(\.cl-c-card-[a-z0-9]+\)\s*to\s*\(\[class\*="?cl-c-"?\]:not\(\.cl-c-card-[a-z0-9]+\)\s*>\s*\*\)\s*\{\s*:scope\s*\{[^}]*border-radius/)
+  // Minified: @scope(.cl-c-card-x) to (:is([class^=cl-c-],[class*=\ cl-c-]):not(.cl-c-card-x)>*){:scope{border-radius:…}}
+  expect(css).toMatch(/@scope\s*\(\.cl-c-card-[a-z0-9]+\)\s*to\s*\(:is\(\[class\^="?cl-c-"?\],\s*\[class\*=(?:" |\\ )cl-c-"?\]\):not\(\.cl-c-card-[a-z0-9]+\)\s*>\s*\*\)\s*\{\s*:scope\s*\{[^}]*border-radius/)
   expect(css).not.toContain('@apply')
   expect(css).not.toContain('@reference')
 })

@@ -7,7 +7,7 @@ import { parse } from '../../src/compiler/parse.ts'
 import { importCode } from '../helpers.ts'
 
 const card = '<section class="card"><p>Hi</p><slot /></section>\n<style scoped>\n  :scope { border: 1px solid; }\n  p { color: teal; }\n</style>\n'
-const scope = (id: string) => `@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {`
+const scope = (id: string) => `@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {`
 
 test('top-level <style> blocks are the component stylesheet: scoped, global or plain; a <style> inside markup stays HTML', () => {
   const f = parse('<head><style>body{}</style></head>\n<style global>\n:root { --x: 1 }\n</style>\n<style scoped>p{}</style>\n<style>a{}</style>', 'x.tscl')

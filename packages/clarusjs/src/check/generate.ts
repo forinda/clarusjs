@@ -342,8 +342,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // A fill's name must be one of the component's slots (#862): its render throws on any other.
   emit('declare function __cl_fill<S>(): <K extends keyof S & string>(name: K) => void\n')
   emit('export type __cl_Use<E> = ((el: E) => unknown) | readonly ((el: E) => unknown)[]\n')
+  // A passed style takes what an element's [style] does (#825): a string, an object, or an array of those. Spelled out
+  // one level deep, not as the recursive __cl_Style: __cl_Readonly on the tag's props would never end.
+  emit("type __cl_StylePart = string | number | boolean | null | undefined | { [property: string]: string | number | boolean | null | undefined }\n")
+  emit('export type __cl_PassedStyle = __cl_StylePart | readonly (__cl_StylePart | readonly unknown[])[]\n')
   // What a parent may pass a component as attributes for its root (#463): the names passed() in runtime/attrs.ts keeps.
-  emit('export type __cl_Passed = { class?: unknown; id?: string; role?: string; tabindex?: string | number; hidden?: boolean; lang?: string; dir?: string; style?: string; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }\n')
+  emit('export type __cl_Passed = { class?: unknown; id?: string; role?: string; tabindex?: string | number; hidden?: boolean; lang?: string; dir?: string; style?: __cl_PassedStyle; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }\n')
   // What a test imports from this component (#894): its server side's render (x.tscl in node, x.tscl?render), its
   // browser side's attach (x.tscl in a DOM environment). Declared under generated names: a script may import its own.
   emit('declare function __cl_render(props: Inputs & Attrs, slots?: { [name: string]: string | ((data: any, cx?: any) => string) }, options?: { class?: string }): string | Promise<string>\n')

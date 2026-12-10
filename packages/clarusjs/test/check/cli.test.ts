@@ -963,3 +963,12 @@ test('#830: destructuring the object form of defProps() in the script checks cle
   // (The template compiler's own error on this script is the compiler's, fixed there: TypeScript's only here.)
   expect(check({ root, typescript }).diagnostics.filter((d) => d.code !== 'clarus')).toEqual([])
 })
+
+// #825-3: a style passed to a component takes what an element's [style] takes: a string, an object or an array.
+test('#825: a passed [style] may be an object or an array', () => {
+  const root = project({
+    'src/components/child.tscl': '<div style="color: blue"><slot /></div>\n',
+    'src/pages/index.tscl': `@import child from '../components/child.tscl'\n<child [style]="{ fontSize: '2em' }">a</child>\n<child [style]="['margin: 0', { padding: 0 }]">b</child>\n<child style="margin: 0">c</child>\n`,
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([])
+})
