@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A script that destructures its props object with a prop's name (`const { tone, ...rest } = props`, after `const props = defProps<T>()`) no longer shows the compiler's "script: Unexpected token" error on the first line of the file.
+
 - `attribute-name` no longer flags `[indeterminate]` on an `<input>` or `[srcObject]` on `<audio>`/`<video>`: they bind DOM properties with no attribute, which the browser sets. Written as plain attributes (`indeterminate`), they are still flagged.
 - New errors in an island's script: a destructured `state()`, `derived()` or `shared()` (`let { a, b } = state({…})`), and `count.set(…)` or `count.get()` on a state's name, each saying what to write instead (one state per name; `count = …`, `count`). In an event handler `count.set(…)` is a warning saying to assign, no longer advice to copy a Map.
 - The errors for a reactive `<title>` and for JSON-LD in an island point to a component with neither a `<script>` nor an `@model` (an `@model` makes a component an island too).
