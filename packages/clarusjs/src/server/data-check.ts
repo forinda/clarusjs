@@ -32,10 +32,19 @@ export function checkData(where: string, value: unknown, text: string): void {
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }
 const checked = new Set<string>()
 
-/** The islands' props and state in a route's page, looked at the first time the route renders. @internal */
+/**
+ * A route's page, looked at the first time the route renders: content before its <html> (a layout wrapping a
+ * full-document layout, #1125), and its islands' props and state. @internal
+ */
 export function checkPage(route: string, html: string): void {
   if (checked.has(route)) return
   checked.add(route)
+  // Before <html>, only a doctype, comments, whitespace and <cl-head> (moved to the head) are fine: anything else, and
+  // the head's stylesheets after it, the browser puts in <body>, so it paints unstyled.
+  const before = /^([\s\S]*?)<html[\s>]/i.exec(html.replace(/<!--[\s\S]*?-->/g, ''))?.[1]
+  if (before?.replace(/<!doctype[^>]*>|<cl-head>[\s\S]*?<\/cl-head>|\s/gi, '')) {
+    console.warn(`[clarusjs] ${route}: content before <html> (a layout around a full-document layout?) goes into <body>, the head's stylesheets too: https://clarusjs.com/guide/layouts#the-document-goes-outermost`)
+  }
   for (const [tag] of html.matchAll(/<cl-island\s[^>]*>/g)) {
     const name = /\sc="([^"]*)"/.exec(tag)?.[1]
     for (const [, kind, raw] of tag.matchAll(/\s([ps])="([^"]*)"/g)) {
