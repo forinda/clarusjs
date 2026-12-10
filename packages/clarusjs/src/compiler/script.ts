@@ -602,9 +602,10 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
     if (node.type === 'AssignmentExpression' && isSignal(node.left)) {
       const name = node.left.name
       const right = rec(node.right)
-      return node.operator === '='
-        ? `${name}.set(${right})`
-        : `${name}.set(${name}.get() ${node.operator.slice(0, -1)} (${right}))`
+      const value = node.operator === '=' ? right : `${name}.get() ${node.operator.slice(0, -1)} (${right})`
+      if (parent?.type === 'ExpressionStatement') return `${name}.set(${value})` // value unused
+      // Used (a = b = v, x = (a += 1)): set() returns nothing, so the expression gives the value it set (#1226).
+      return `((__cl_v) => (${name}.set(__cl_v), __cl_v))(${value})`
     }
     if (node.type === 'Property' && node.shorthand && isSignal(node.value)) {
       return `${node.key.name}: ${node.value.name}.get()`
