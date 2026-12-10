@@ -170,9 +170,14 @@ test('the clarusjs command is built, with a shebang', () => {
 // follow-ups (#1137 non-reactive-update skipping writes in blocks that bind the name, #1138 the island messages naming
 // @model, #1165 emit with no declared events) take it to 1,003,916 B. The tarball (286,455 B) stays inside 280 KB.
 // No browser asset changes.
-test('size budget: the published package stays small (tarball 280 KB, unpacked 990 KB)', () => {
+// 284 KB tarball (approved by the maintainer, 2026-12-10): main is at 286,455 B (265 B of room); batch 11's fixes
+// (#1226 and #883 signal rewrites and checks, #862 slot forwarding, #874 check reporting compiler warnings, #864/#1134/
+// #1224 attach fixes, #1170/#1133 dev fixes, #1188 meta media keys, #1125 the content-before-<html> warning), each
+// trimmed to fit alone, take it to 287,511 B together. The extra room also covers the planned dev-only soft-reload
+// script (~3 KB). Unpacked stays inside 990 KB (1,007,527 B). No browser asset changes.
+test('size budget: the published package stays small (tarball 284 KB, unpacked 990 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(280 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(284 * 1024)
   expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(990 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
