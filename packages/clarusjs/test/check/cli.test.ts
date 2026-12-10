@@ -868,3 +868,88 @@ test("#874: a compiler warning lint already reports (one-root) isn't repeated, n
     expect.stringMatching(/^src\/components\/typo-list\.tscl:6 TS/),
   ])
 })
+
+// #847 / #850: a page's folder and config layouts wrap it, so its top-level @slot fills are their slots' (as the build).
+test("#847: a page filling its folder layout's slot at the top level checks clean", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" /></aside><main><slot /></main></div>\n',
+    'src/pages/index.tscl': "@slot('sidebar') {\n  <p>side</p>\n}\n<h1>Home</h1>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([])
+})
+
+test("#847: a page filling a config layout's slot checks clean; a slot no layout has is still an error", () => {
+  const root = project({
+    'src/layouts/site.tscl': '<div><nav><slot name="crumbs" /></nav><main><slot /></main></div>\n',
+    'src/pages/docs/index.tscl': "@slot('crumbs') {\n  <p>Docs</p>\n}\n<h1>Docs</h1>\n",
+    'src/pages/index.tscl': "@slot('sidebar') {\n  <p>side</p>\n}\n<h1>Home</h1>\n",
+  })
+  const result = check({ root, typescript, layouts: [{ layout: '/src/layouts/site.tscl', include: ['/docs/*'] }] })
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ file: 'src/pages/index.tscl', line: 1, column: 1, severity: 'error', code: 'clarus' }),
+  ])
+})
+
+// #862 / #850: a fill for a slot the component doesn't have fails the render, unlocated: check reports it where it is.
+test('#862: a fill for a slot the component has no slot for is a located error with the closest name', () => {
+  const root = project({
+    'src/components/card.tscl': '<div><h2><slot name="title" /></h2><slot /><footer><slot name="footer" /></footer></div>\n',
+    'src/components/box.tscl': '<div><slot /></div>\n',
+    'src/pages/index.tscl': "@import card from '../components/card.tscl'\n@import box from '../components/box.tscl'\n<div>\n<card>\n  @slot('titel') {\n    Hi\n  }\n  @slot('footer') {\n    ok\n  }\n</card>\n<box>\n  @slot(\"aside\") {\n    x\n  }\n</box>\n</div>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/index.tscl', line: 5, column: 9, severity: 'error', code: 'clarus', message: '<card> has no slot "titel": did you mean "title"? (its slots: footer, title)' },
+    { file: 'src/pages/index.tscl', line: 13, column: 9, severity: 'error', code: 'clarus', message: "<box> has no named slots: remove @slot('aside'), or put its content in the tag itself for the default slot" },
+  ])
+})
+
+test("#862: a page's fill for a slot its folder layout doesn't have is a located error", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" /></aside><main><slot /></main></div>\n',
+    'src/pages/index.tscl': "@slot('sidebr') {\n  <p>side</p>\n}\n<h1>Home</h1>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/index.tscl', line: 1, column: 7, severity: 'error', code: 'clarus', message: 'its layout src/pages/+layout.tscl has no slot "sidebr": did you mean "sidebar"? (its slots: sidebar)' },
+  ])
+})
+
+// #833: an island's inputs go to the browser as data (runtime/serialize.ts), so a function passed to one fails the render.
+test('#833: a function passed to an island is a located error naming the input', () => {
+  const root = project({
+    'src/components/picker.tscl': "<script lang=\"ts\">\n  const { onPick, label = 'x' } = defProps<{ onPick?: (v: string) => void; label?: string }>()\n  let n = state(0)\n</script>\n<button type=\"button\" (click)=\"n++; onPick?.('a')\">{{ label }} {{ n }}</button>\n",
+    'src/components/plain.tscl': "<script lang=\"ts\">\n  const { format } = defProps<{ format: (n: number) => string }>()\n</script>\n<b>{{ format(1) }}</b>\n",
+    'src/pages/index.tscl': "@import picker from '../components/picker.tscl'\n@import plain from '../components/plain.tscl'\n<div>\n  <picker [onPick]=\"(v) => v\" label=\"a\" />\n  <plain [format]=\"(n) => String(n)\" />\n</div>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/index.tscl', line: 4, column: 12, severity: 'error', code: 'clarus', message: expect.stringMatching(/^<picker> is an island: its input onPick can't be a function \(an island's inputs are sent to the browser as data\)/) },
+  ])
+})
+
+// #850: a project without TypeScript gets a message saying to install it, not a MODULE_NOT_FOUND stack.
+test('#850: without typescript installed, check says to install it (and still reports template errors)', () => {
+  const root = project({ 'package.json': '{ "name": "app" }\n', 'src/pages/index.tscl': '<p>a</p>\n<div>\n' })
+  const result = check({ root })
+  expect(result.exitCode).toBe(1)
+  expect(result.diagnostics).toEqual([
+    { file: 'package.json', line: 1, column: 1, severity: 'error', code: 'tsc', message: expect.stringMatching(/^clarusjs check needs TypeScript, and this project has none: install it \(pnpm add -D typescript/) },
+    expect.objectContaining({ file: 'src/pages/index.tscl', code: 'clarus', message: expect.stringContaining('unclosed <div>') }),
+  ])
+})
+
+// #844: the props declarations check generates end with `;`, so a script starting with ( or [ isn't read as a call.
+test('#844: a script whose first line starts with ( or [ checks clean', () => {
+  const root = project({
+    'src/components/paren-list.tscl': "@input n: number\n<script lang=\"ts\">\n  (() => n)()\n  let total = state(0)\n</script>\n<button type=\"button\" (click)=\"total++\">{{ total }}</button>\n",
+    'src/components/bracket-list.tscl': "@input n: number\n<script lang=\"ts\">\n  [1, 2].forEach((x) => x + n)\n  let total = state(0)\n</script>\n<button type=\"button\" (click)=\"total++\">{{ total }}</button>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([])
+})
+
+// #830: with the object form, a script may destructure its own names from props (const { tone, ...rest } = props).
+test('#830: destructuring the object form of defProps() in the script checks clean', () => {
+  const root = project({
+    'src/components/tone-badge.tscl': "<script lang=\"ts\">\n  const props = defProps<{ tone: string; label: string; size?: number }>()\n  const { tone, ...rest } = props\n</script>\n<b [title]=\"tone\">{{ rest.label }}{{ label }}</b>\n",
+  })
+  // (The template compiler's own error on this script is the compiler's, fixed there: TypeScript's only here.)
+  expect(check({ root, typescript }).diagnostics.filter((d) => d.code !== 'clarus')).toEqual([])
+})
