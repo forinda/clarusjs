@@ -1,0 +1,178 @@
+{{--
+  File drop (#1244): a real <input type="file"> behind a label (the drop zone), so without JavaScript it still picks
+  files and sends them with its form. The island adds dropping, the list of files with a remove button each, and the
+  checks: accept (as the input's: "image/*,.pdf"), maxSize in bytes, maxFiles. The input always holds exactly the
+  listed files, so the form sends what's shown. The input is the keyboard's way in: Enter or Space on it browses.
+
+  <file-drop id="docs" name="docs" accept="image/*,.pdf" [maxSize]="5e6" [maxFiles]="3" [(files)]="files"
+    (reject)="show($event)" />
+
+  Slots (an island's have no content of their own: the default look is CSS's, drawn on the data-part, and a filled
+  slot replaces it). The drop zone shows the icon slot, label, hint (a line each) and the prompt slot (any markup of
+  yours; label="" hint="" to have only it). Each listed file shows a preview (an image's own, else the file slot's
+  icon, else nothing: its extension is data-ext, for CSS), its name, its size and a remove button (the remove slot's
+  icon, else empty: ui.css draws ×). Fill the slots with your icons:
+    @slot('icon') { <icon name="lucide:upload" /> } @slot('file') { <icon name="lucide:file" /> } @slot('remove') { <icon name="lucide:x" /> }
+  Headless: data-part names each element (file-drop-root, file-drop, file-label, file-hint, file-input, file-list,
+  file-item, file-preview, file-name, file-size, file-remove);
+  the root has data-dragging while files are over it, data-disabled, and data-invalid after a refusal. (change) sends
+  the File[] after each change; (reject) the files refused, each with its reason ('type' | 'size' | 'count'), so the
+  messages are the app's own.
+--}}
+
+<script lang="ts">
+  import { slotCopy } from './slot-copy.ts'
+  const props = defProps<{
+    /** Its file input's id, unique on the page. */
+    id: string
+    /** The drop zone's text: what it's for ('' for none). */
+    label?: string
+    /** Help under the label (how to pick, the types and limits): a line each. */
+    hint?: string | string[]
+    /** Sends the files with a form, under this name. */
+    name?: string
+    /** The file types allowed, as an input's accept: 'image/*,.pdf'. */
+    accept?: string
+    /** Allows more than one file. */
+    multiple?: boolean
+    /** The largest file allowed, in bytes (0 for no limit). */
+    maxSize?: number
+    /** The most files allowed (0 for no limit; one without multiple). */
+    maxFiles?: number
+    /** Takes no files. */
+    disabled?: boolean
+  }>(() => ({ label: 'Drop files here, or browse', hint: '', name: 'files', accept: '', multiple: true, maxSize: 0, maxFiles: 0, disabled: false }))
+  /** The listed files, bound two ways with [(files)]. */
+  let files = defModel<File[]>(() => [])
+  const emit = defEvents<{ change: File[]; reject: { file: File; reason: 'type' | 'size' | 'count' }[] }>()
+
+  let dragging = state(false)
+  let invalid = state(false)
+
+  // A file's list key and its image preview, made once per file.
+  const seen = new WeakMap<File, { key: number; preview: string }>()
+  let made = 0
+  const info = (file: File) => {
+    let i = seen.get(file)
+    if (!i) seen.set(file, (i = { key: ++made, preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : '' }))
+    return i
+  }
+  const size = (bytes: number) =>
+    bytes >= 1024 * 1024 ? `${Math.round(bytes / 104857.6) / 10} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+  const hints = () => [props.hint].flat().filter(Boolean)
+  // The icon slots' content, copied into each listed file (slot-copy.ts: an island's slots can't sit in its loop)
+  const removeIcon = slotCopy('remove')
+  const fileIcon = slotCopy('file')
+  // As the input's accept: a type ("image/png"), a family ("image/*") or an extension (".pdf").
+  const accepted = (file: File) =>
+    !props.accept ||
+    props.accept.split(',').some((raw) => {
+      const a = raw.trim().toLowerCase()
+      return a.startsWith('.') ? file.name.toLowerCase().endsWith(a) : a.endsWith('/*') ? file.type.startsWith(a.slice(0, -1)) : file.type === a
+    })
+
+  function add(list: File[]): void {
+    if (props.disabled) return
+    const max = props.multiple ? props.maxFiles : 1
+    const next = props.multiple ? [...files] : []
+    const refused: { file: File; reason: 'type' | 'size' | 'count' }[] = []
+    for (const file of list) {
+      if (!accepted(file)) refused.push({ file, reason: 'type' })
+      else if (props.maxSize && file.size > props.maxSize) refused.push({ file, reason: 'size' })
+      else if (max && next.length >= max) refused.push({ file, reason: 'count' })
+      else next.push(file)
+    }
+    for (const f of files) if (!next.includes(f) && seen.get(f)?.preview) URL.revokeObjectURL(seen.get(f)!.preview)
+    files = next
+    invalid = refused.length > 0
+    emit('change', next)
+    if (refused.length) emit('reject', refused)
+  }
+  function remove(file: File): void {
+    const preview = seen.get(file)?.preview
+    if (preview) URL.revokeObjectURL(preview)
+    const next = files.filter((f) => f !== file)
+    files = next
+    invalid = false
+    emit('change', next)
+    document.getElementById(props.id)?.focus()
+  }
+  function over(event: DragEvent): void {
+    event.preventDefault()
+    dragging = !props.disabled
+  }
+  function dropped(event: DragEvent): void {
+    event.preventDefault()
+    dragging = false
+    add([...(event.dataTransfer?.files ?? [])])
+  }
+  // The input holds exactly the listed files (what its form sends), however the list changed.
+  function hold(input: HTMLInputElement): () => void {
+    const stop = effect(() => {
+      const transfer = new DataTransfer()
+      for (const f of files) transfer.items.add(f)
+      input.files = transfer.files
+    })
+    return () => {
+      stop()
+      for (const f of files) if (seen.get(f)?.preview) URL.revokeObjectURL(seen.get(f)!.preview)
+    }
+  }
+</script>
+
+<div
+  data-part="file-drop-root"
+  [data-dragging]="dragging ? '' : false"
+  [data-disabled]="props.disabled ? '' : false"
+  [data-invalid]="invalid ? '' : false"
+  (dragover)="over($event)"
+  (dragleave)="dragging = false"
+  (drop)="dropped($event)"
+>
+  <label [for]="props.id" data-part="file-drop">
+    <slot name="icon" />
+    @if (props.label) {
+      <span data-part="file-label">{{ props.label }}</span>
+    }
+    @for (h of hints(); track h) {
+      <span data-part="file-hint">{{ h }}</span>
+    }
+    <slot name="prompt" />
+  </label>
+  <template data-slot="remove"><slot name="remove" /></template>
+  <template data-slot="file"><slot name="file" /></template>
+  <input
+    type="file"
+    [id]="props.id"
+    [name]="props.name"
+    [accept]="props.accept || false"
+    [multiple]="props.multiple"
+    [disabled]="props.disabled"
+    data-part="file-input"
+    [use]="hold"
+    (change)="add([...($event.target.files ?? [])])"
+  />
+  @if (files.length) {
+    <ul data-part="file-list" aria-label="Chosen files">
+      @for (f of files; track info(f).key) {
+        <li data-part="file-item">
+          @if (info(f).preview) {
+            <img [src]="info(f).preview" [alt]="f.name" data-part="file-preview" />
+          } @else {
+            <span data-part="file-preview" [data-ext]="f.name.includes('.') ? f.name.split('.').pop() : ''" aria-hidden="true" [use]="fileIcon"></span>
+          }
+          <span data-part="file-name">{{ f.name }}</span>
+          <span data-part="file-size">{{ size(f.size) }}</span>
+          <button
+            type="button"
+            data-part="file-remove"
+            [aria-label]="'Remove ' + f.name"
+            [disabled]="props.disabled"
+            (click)="remove(f)"
+            [use]="removeIcon"
+          ></button>
+        </li>
+      }
+    </ul>
+  }
+</div>

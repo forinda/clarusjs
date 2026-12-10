@@ -1,0 +1,65 @@
+@import './listbox.css'
+@import uiListbox from '@clarusjs/ui-primitives/listbox.tscl'
+
+<script lang="ts">
+  const commands = [
+    { value: 'new', label: 'New file', group: 'File' },
+    { value: 'open', label: 'Open…', group: 'File', description: 'From your computer' },
+    { value: 'share', label: 'Share', group: 'File', description: 'Needs a saved file', disabled: true },
+    { value: 'find', label: 'Find', group: 'Edit', description: 'In this file' },
+    { value: 'replace', label: 'Replace', group: 'Edit' },
+    { value: 'theme', label: 'Toggle theme', group: 'View', description: 'Light or dark' },
+  ]
+  const toppings = [
+    { value: 'cheese', label: 'Cheese' },
+    { value: 'ham', label: 'Ham' },
+    { value: 'olives', label: 'Olives', description: 'Sold out', disabled: true },
+    { value: 'peppers', label: 'Peppers' },
+  ]
+  let q = state('')
+  let ran = state('')
+  let picked = state<string[]>(['cheese'])
+</script>
+
+<div class="demo">
+  <div class="palette">
+    <input id="demo-cmd-q" class="search" type="search" aria-label="Search commands" placeholder="Search commands…" autocomplete="off" [(value)]="q" />
+    <uiListbox id="demo-cmd" label="Commands" input="demo-cmd-q" [query]="q" [options]="commands" empty="No command matches" (select)="ran = $event.value" />
+    <p>Ran: <span class="out">{{ ran || 'nothing yet' }}</span></p>
+  </div>
+  <div>
+    <p>Toppings</p>
+    <uiListbox id="demo-toppings" label="Toppings" multiple [options]="toppings" [(values)]="picked" />
+    <p>Picked: <span class="out">{{ picked.join(', ') || 'none' }}</span></p>
+  </div>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--ui-space-6);
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .palette {
+    display: grid;
+    gap: var(--ui-space-2);
+    align-content: start;
+  }
+  .search {
+    min-height: var(--ui-control-md);
+    padding: 0 var(--ui-space-2);
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: inherit;
+  }
+  p {
+    margin: 0;
+  }
+</style>

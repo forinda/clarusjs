@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compile } from 'clarusjs/compiler'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 afterEach(() => { document.body.innerHTML = '' })
 const href = (path: string) => pathToFileURL(path).href
@@ -14,7 +14,7 @@ const clarus = (path: string) => href(resolve(import.meta.dirname, '../node_modu
 async function client(name: string) {
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const code = compile(source, { file: `${name}.tscl`, target: 'client' }).code
-    .replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+    .replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`)
     .replaceAll("'@clarusjs/ui-primitives'", `'${href(resolve(import.meta.dirname, '../src/index.ts'))}'`)
     .replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.ts`))}'`) // a part's own modules
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
@@ -325,18 +325,18 @@ test('toast templates: one root element, which becomes the toast; a template wit
 })
 
 /** A part as the page has it: its server HTML (inside its <cl-island>), attached by its client module. */
-async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>) {
+async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>, into: Element = document.body) {
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const server = compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js` }).code
-    .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+    .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`)
     .replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.ts`))}'`)
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-server-`))
   writeFileSync(resolve(dir, 'server.mjs'), server)
   const { render } = (await import(href(resolve(dir, 'server.mjs')))) as { render(p: object, s?: object): Promise<string> }
-  document.body.innerHTML = await render(props, slots)
+  into.innerHTML = await render(props, slots)
   const { attach } = await client(name)
-  const update = attach(document.querySelector('cl-island')!, props) as unknown as (p: object) => void
+  const update = attach(into.querySelector('cl-island')!, props) as unknown as (p: object) => void
   return { update }
 }
 
@@ -375,6 +375,246 @@ test('#715 review: checkbox group\'s "all" box is mixed from the moment it appea
   const box = document.querySelector<HTMLInputElement>('[data-all] > input')!
   expect(box.indeterminate).toBe(true)
   expect(box.checked).toBe(false)
+})
+
+test('#1242 checkbox: [indeterminate] shows mixed after hydration; a click checks it; the binding updates it', async () => {
+  const mount = await mounted('checkbox', { label: 'All', indeterminate: true })
+  // As a parent island sends them: its models follow the props it changed in p (#833)
+  const update = (p: object) => { document.querySelector('cl-island')!.setAttribute('p', JSON.stringify(p)); mount.update(p) }
+  const input = document.querySelector('input')!
+  const label = () => document.querySelector('label')!.getAttribute('data-state')
+  expect(input.indeterminate).toBe(true)
+  expect(label()).toBe('indeterminate')
+  input.click()
+  expect([input.checked, input.indeterminate, label()]).toEqual([true, false, 'checked'])
+  // The parent, bound two ways, now has every row checked; then one row is unchecked again: mixed
+  update({ label: 'All', indeterminate: false, checked: true })
+  update({ label: 'All', indeterminate: true, checked: false })
+  expect([input.checked, input.indeterminate, label()]).toEqual([false, true, 'indeterminate'])
+  update({ label: 'All', indeterminate: false, checked: false })
+  expect([input.checked, input.indeterminate, label()]).toEqual([false, false, 'unchecked'])
+})
+
+test('#1217 OTP field: typing advances, typed on a filled box replaces it, Backspace goes back, arrows move, a paste fills every box', async () => {
+  const done = vi.fn()
+  await mounted('otp-field', { id: 'c', label: 'Code', length: 4 })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; if (d.name === 'complete') done(d.value) })
+  const input = document.querySelector('input')!
+  const active = () => [...document.querySelectorAll('[data-part="otp-cell"]')].findIndex((c) => c.hasAttribute('data-active'))
+  const cells = () => [...document.querySelectorAll('[data-part="otp-cell"]')].map((c) => c.textContent).join('|')
+  const type = (text: string, inputType = 'insertText') => {
+    if (!input.dispatchEvent(new InputEvent('beforeinput', { inputType, data: text, bubbles: true, cancelable: true }))) return
+    const [a, b] = [input.selectionStart!, input.selectionEnd!]
+    input.value = input.value.slice(0, a) + text + input.value.slice(b)
+    input.setSelectionRange(a + text.length, a + text.length)
+    input.dispatchEvent(new InputEvent('input', { inputType, data: text, bubbles: true }))
+  }
+  const key = (k: string, move?: number) => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
+    if (move !== undefined) input.setSelectionRange(move, move)
+    input.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true }))
+  }
+  input.focus()
+  input.dispatchEvent(new FocusEvent('focus'))
+  expect(active()).toBe(0)
+  type('1'); type('x'); type('2')
+  expect([input.value, cells(), active()]).toEqual(['12', '1|2||', 2])
+  key('ArrowLeft', 1) // the browser moves the caret: the active box follows it
+  expect(active()).toBe(1)
+  type('7') // on a filled box: replaces it, and moves on
+  expect([input.value, active()]).toEqual(['17', 2])
+  key('Backspace', 1)
+  input.value = '1'; input.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }))
+  expect([cells(), active()]).toEqual(['1|||', 1])
+  input.select()
+  type('48-29', 'insertFromPaste')
+  expect([input.value, cells()]).toEqual(['4829', '4|8|2|9'])
+  expect(done).toHaveBeenCalledWith('4829')
+  expect(active()).toBe(3) // full: the last box, not past it
+})
+
+test('#1216 slider: a range\'s thumbs keep their gap and don\'t cross; a press on the track moves the nearer one; change on commit', async () => {
+  const changes: unknown[] = []
+  await mounted('slider', { id: 'p', label: 'Price', min: 0, max: 100, step: 10, gap: 20, range: [20, 60] })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; if (d.name === 'change') changes.push(d.value) })
+  const root = document.querySelector<HTMLElement>('[data-part="slider-root"]')!
+  const [a, b] = [...document.querySelectorAll('input')] as HTMLInputElement[]
+  const move = (input: HTMLInputElement, v: number) => { input.value = String(v); input.dispatchEvent(new Event('input', { bubbles: true })) }
+  move(a!, 70) // past the high thumb: stops a gap below it
+  expect(a!.value).toBe('40')
+  const ends = () => [root.style.getPropertyValue('--ui-slider-lo'), root.style.getPropertyValue('--ui-slider-hi')]
+  expect(ends()).toEqual(['40.00%', '60.00%'])
+  a!.dispatchEvent(new Event('change', { bubbles: true }))
+  expect(changes).toEqual([[40, 60]])
+  move(b!, 30)
+  expect(b!.value).toBe('60')
+  // A press on the track at 90%: nearer the high thumb, which goes there
+  const track = document.querySelector<HTMLElement>('[data-part="slider-track"]')!
+  track.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 20, right: 200, bottom: 20, x: 0, y: 0, toJSON() {} })
+  track.dispatchEvent(new PointerEvent('pointerdown', { clientX: 180, bubbles: true }))
+  expect([a!.value, b!.value]).toEqual(['40', '90'])
+  expect(changes.at(-1)).toEqual([40, 90])
+  expect(document.activeElement).toBe(b)
+  b!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) // on a thumb: the browser drags it
+  expect(root.hasAttribute('data-dragging')).toBe(true)
+  track.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+  expect(root.hasAttribute('data-dragging')).toBe(false)
+})
+
+test('#1216 slider: one thumb follows its input; the fill\'s end moves with it', async () => {
+  await mounted('slider', { id: 'v', label: 'Volume', value: 30 })
+  const input = document.querySelector('input')!
+  input.value = '55'; input.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(document.querySelector<HTMLElement>('[data-part="slider-root"]')!.style.getPropertyValue('--ui-slider-hi')).toBe('55.00%')
+})
+
+test('combobox compose mode: your own <li> rows are wired in place (keys, picks, filter, the picked label); a chevron slot', async () => {
+  const rows = '<li data-part="option" data-value="ada"><svg class="avatar"></svg> Ada</li>'
+    + '<li data-part="option" data-value="bob" data-disabled>Bob</li>'
+    + '<li data-part="option" data-value="cy" data-label="Cy">Cy <em>design</em></li>'
+  const picked: string[] = []
+  await mounted('combobox', { id: 'who', label: 'Assignee', options: [] }, { default: rows, chevron: '<svg class="chev"></svg>' })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const v = (e as CustomEvent).detail.value?.value; if (v) picked.push(v) }) // (change) only, not (search)
+  expect(document.querySelector('[data-part="combobox-chevron"] svg.chev')).not.toBeNull()
+  const input = document.querySelector('input')!
+  const ada = document.querySelector<HTMLElement>('[data-value="ada"]')!
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  input.focus()
+  input.click()
+  expect(input.getAttribute('aria-activedescendant')).toBe('who-ada')
+  expect(ada.hasAttribute('data-highlighted')).toBe(true)
+  press('ArrowDown') // past Bob
+  expect(input.getAttribute('aria-activedescendant')).toBe('who-cy')
+  press('Enter')
+  expect(input.value).toBe('Cy')
+  expect(picked).toEqual(['cy'])
+  input.click()
+  input.value = 'ad'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await new Promise((r) => setTimeout(r, 5))
+  expect(document.querySelector<HTMLElement>('[data-value="cy"]')!.hidden).toBe(true)
+  ada.click()
+  expect(input.value).toBe('Ada')
+  expect(document.querySelector('[data-value="ada"]')).toBe(ada) // never re-rendered
+  expect(document.activeElement).toBe(input) // focus stayed in the field
+})
+
+test('#1245 combobox: a description is matched by the filter; disabled options are skipped by the keys and can\'t be picked', async () => {
+  const options = [
+    { value: 'ada', label: 'Ada', description: 'Compilers' },
+    { value: 'bob', label: 'Bob', description: 'On leave', disabled: true },
+    { value: 'cy', label: 'Cy', description: 'Design' },
+  ]
+  await mounted('combobox', { id: 'who', label: 'Assignee', options })
+  const input = document.querySelector('input')!
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  const active = () => document.querySelector('[data-highlighted]')?.id
+  input.click()
+  expect(active()).toBe('who-ada')
+  press('ArrowDown') // past Bob
+  expect(active()).toBe('who-cy')
+  press('ArrowUp')
+  expect(active()).toBe('who-ada')
+  press('End')
+  expect(active()).toBe('who-cy')
+  const bob = document.getElementById('who-bob')!
+  expect([bob.getAttribute('aria-disabled'), bob.hasAttribute('data-disabled'), bob.getAttribute('aria-describedby')]).toEqual(['true', true, 'who-bob-description'])
+  expect(document.getElementById('who-bob-description')!.textContent).toBe('On leave')
+  bob.click()
+  expect(input.getAttribute('aria-expanded')).toBe('true') // still open: nothing picked
+  input.value = 'design'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await new Promise((r) => setTimeout(r, 5))
+  expect([...document.querySelectorAll('[role="option"]')].map((o) => o.id)).toEqual(['who-cy'])
+  press('Enter')
+  expect(input.getAttribute('aria-expanded')).toBe('false')
+  expect(input.value).toBe('Cy')
+})
+
+test('#1213 listbox: keys move past disabled options, typeahead jumps, Enter and Space pick; (select) can cancel', async () => {
+  const options = [
+    { value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana', disabled: true }, { value: 'c', label: 'Cherry' }, { value: 'd', label: 'Cranberry' },
+  ]
+  const picks: unknown[] = []
+  await mounted('listbox', { id: 'f', label: 'Fruit', options, multiple: true })
+  const island = document.querySelector('cl-island')!
+  island.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; picks.push(d.value); if (d.value.value === 'd') e.preventDefault() })
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+  const press = (k: string) => list.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  const active = () => list.getAttribute('aria-activedescendant')
+  expect(active()).toBe('f-a')
+  press('ArrowDown')
+  expect(active()).toBe('f-c') // past Banana
+  press(' ')
+  expect(document.getElementById('f-c')!.getAttribute('aria-selected')).toBe('true')
+  press('c') // the next option starting with c
+  expect(active()).toBe('f-d')
+  press('Enter') // cancelled by (select)
+  expect(document.getElementById('f-d')!.getAttribute('aria-selected')).toBe('false')
+  press('Home')
+  expect(active()).toBe('f-a')
+  document.getElementById('f-b')!.click() // disabled: nothing
+  expect(picks).toEqual([{ value: 'c', selected: true }, { value: 'd', selected: true }])
+  press('End'); press('ArrowDown')
+  expect(active()).toBe('f-d')
+})
+
+test('#1213 listbox from an input: the input keeps focus, takes the keys and names the active option; the query filters', async () => {
+  const options = [{ value: 'copy', label: 'Copy', description: 'To the clipboard' }, { value: 'cut', label: 'Cut' }, { value: 'paste', label: 'Paste' }]
+  document.body.innerHTML = '<input id="q">'
+  const holder = document.createElement('div')
+  document.body.append(holder)
+  const { update } = await mounted('listbox', { id: 'cmd', label: 'Commands', options, input: 'q' }, undefined, holder)
+  const input = document.getElementById('q')!
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  expect(input.getAttribute('aria-controls')).toBe('cmd')
+  expect(input.getAttribute('aria-activedescendant')).toBe('cmd-copy')
+  press('ArrowDown')
+  expect(input.getAttribute('aria-activedescendant')).toBe('cmd-cut')
+  update({ id: 'cmd', label: 'Commands', options, input: 'q', query: 'clip' }) // matched in a description
+  expect([...document.querySelectorAll('[role="option"]')].map((o) => o.id)).toEqual(['cmd-copy'])
+  expect(input.getAttribute('aria-activedescendant')).toBe('cmd-copy')
+  press('Enter')
+  expect(document.getElementById('cmd-copy')!.getAttribute('aria-selected')).toBe('true')
+})
+
+test('listbox compose mode: your own rows (data-part="option" + data-value) are wired, never re-rendered; focus stays put', async () => {
+  const rows = '<div data-part="listbox-group"><div data-part="listbox-group-label">Team</div>'
+    + '<div data-part="option" data-value="ann"><img alt=""> Ann <button type="button">info</button></div>'
+    + '<div data-part="option" data-value="bob" data-disabled>Bob</div>'
+    + '<div data-part="option" data-value="cy">Cy<span data-part="option-description">On leave</span></div></div>'
+  const { update } = await mounted('listbox', { id: 'p', label: 'People' }, { default: rows, empty: '<button type="button">Invite someone</button>' })
+  const emptyBox = document.querySelector<HTMLElement>('[data-part="listbox-empty"]')!
+  expect(emptyBox.hidden).toBe(true)
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+  const ann = list.querySelector<HTMLElement>('[data-value="ann"]')!
+  const info = ann.querySelector('button')!
+  info.focus()
+  const press = (k: string) => list.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  expect(ann.id).toBe('p-ann')
+  expect(ann.getAttribute('role')).toBe('option')
+  expect(list.getAttribute('aria-activedescendant')).toBe('p-ann')
+  expect(list.querySelector('[data-value="bob"]')!.getAttribute('aria-disabled')).toBe('true')
+  const group = list.querySelector('[data-part="listbox-group"]')!
+  expect(group.getAttribute('role')).toBe('group')
+  expect(document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent).toBe('Team')
+  press('ArrowDown')
+  expect(list.getAttribute('aria-activedescendant')).toBe('p-cy') // past Bob
+  press('Enter')
+  expect(list.querySelector('[data-value="cy"]')!.getAttribute('aria-selected')).toBe('true')
+  ann.click()
+  expect(ann.getAttribute('aria-selected')).toBe('true')
+  expect(list.querySelector('[data-value="cy"]')!.getAttribute('aria-selected')).toBe('false')
+  update({ id: 'p', label: 'People', query: 'leave' }) // filters by text, description included
+  expect(ann.hidden).toBe(true)
+  expect(list.querySelector<HTMLElement>('[data-value="cy"]')!.hidden).toBe(false)
+  // the same nodes throughout, and the focused button inside a row kept focus
+  expect(list.querySelector('[data-value="ann"]')).toBe(ann)
+  expect(document.activeElement).toBe(info)
+  update({ id: 'p', label: 'People', query: 'zzz' })
+  expect((group as HTMLElement).hidden).toBe(true)
+  expect(emptyBox.hidden).toBe(false) // the empty slot's content shows
+  expect(emptyBox.querySelector('button')!.textContent).toBe('Invite someone')
 })
 
 test('#678 date field: typing fills segments and moves on; arrows step and wrap; the day stays in its month; Backspace empties', async () => {
@@ -532,4 +772,160 @@ test('#771 toast: unfilled slots (only slot markers in each template) use the de
   toast('Failed', { type: 'error' })
   expect(warn).toHaveBeenCalledWith(expect.stringMatching(/the error template needs one root element/))
   warn.mockRestore()
+})
+
+test('#1244 file drop: dropped files are checked (type, size, count); the rest are refused with a reason; the input holds the list', async () => {
+  const events: { name: string; value: unknown }[] = []
+  await mounted('file-drop', { id: 'up', accept: 'image/*,.pdf', maxSize: 10, maxFiles: 2 })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => events.push((e as CustomEvent).detail))
+  const root = document.querySelector<HTMLElement>('[data-part="file-drop-root"]')!
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const file = (name: string, type: string, bytes = 1) => new File(['x'.repeat(bytes)], name, { type })
+  const drop = (...files: File[]) => {
+    const dataTransfer = new DataTransfer()
+    for (const f of files) dataTransfer.items.add(f)
+    const over = new Event('dragover', { bubbles: true, cancelable: true })
+    root.dispatchEvent(over)
+    expect(over.defaultPrevented).toBe(true)
+    const ev = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer })
+    root.dispatchEvent(ev)
+  }
+  root.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
+  expect(root.hasAttribute('data-dragging')).toBe(true)
+  drop(file('a.png', 'image/png'), file('notes.txt', 'text/plain'), file('big.pdf', 'application/pdf', 50), file('b.PDF', ''), file('c.png', 'image/png'))
+  expect(root.hasAttribute('data-dragging')).toBe(false)
+  const names = () => [...document.querySelectorAll('[data-part="file-name"]')].map((n) => n.textContent)
+  expect(names()).toEqual(['a.png', 'b.PDF'])
+  expect([...input.files!].map((f) => f.name)).toEqual(['a.png', 'b.PDF'])
+  const reject = events.find((e) => e.name === 'reject')!.value as { file: File; reason: string }[]
+  expect(reject.map((r) => `${r.file.name}:${r.reason}`)).toEqual(['notes.txt:type', 'big.pdf:size', 'c.png:count'])
+  expect(root.hasAttribute('data-invalid')).toBe(true)
+  // Remove: out of the list and the input; the focus goes back to the input
+  document.querySelector<HTMLButtonElement>('[aria-label="Remove a.png"]')!.click()
+  expect(names()).toEqual(['b.PDF'])
+  expect([...input.files!].map((f) => f.name)).toEqual(['b.PDF'])
+  expect(document.activeElement).toBe(input)
+  expect(root.hasAttribute('data-invalid')).toBe(false)
+  expect((events.at(-1)!.value as File[]).map((f) => f.name)).toEqual(['b.PDF'])
+})
+
+test('#1244 file drop: picking adds to the list (one file, without multiple, replaces it); disabled takes none', async () => {
+  await mounted('file-drop', { id: 'one', multiple: false })
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const pick = (...files: File[]) => {
+    const t = new DataTransfer()
+    for (const f of files) t.items.add(f)
+    input.files = t.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  pick(new File(['x'], 'a.txt'))
+  pick(new File(['x'], 'b.txt'))
+  expect([...input.files!].map((f) => f.name)).toEqual(['b.txt'])
+  await mounted('file-drop', { id: 'off', disabled: true })
+  const root = document.querySelector<HTMLElement>('[data-part="file-drop-root"]')!
+  expect(root.hasAttribute('data-disabled')).toBe(true)
+  const t = new DataTransfer()
+  t.items.add(new File(['x'], 'a.txt'))
+  root.dispatchEvent(Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: t }))
+  expect(document.querySelector('[data-part="file-list"]')).toBeNull()
+})
+
+test('#1244 file drop: the file and remove slots\' icons go in each listed file (an island\'s slots stay out of its loop); without them, empty (CSS draws the extension and ×)', async () => {
+  const pick = (input: HTMLInputElement, ...files: File[]) => {
+    const t = new DataTransfer()
+    for (const f of files) t.items.add(f)
+    input.files = t.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  await mounted('file-drop', { id: 'i' }, { file: '<svg data-icon="file"></svg>', remove: '<svg data-icon="x"></svg>' })
+  pick(document.querySelector('input')!, new File(['x'], 'notes.txt'), new File(['x'], 'b.txt'))
+  const previews = [...document.querySelectorAll('[data-part="file-preview"]')]
+  expect(previews.map((p) => [p.getAttribute('data-ext'), p.innerHTML])).toEqual([['txt', '<svg data-icon="file"></svg>'], ['txt', '<svg data-icon="file"></svg>']])
+  expect([...document.querySelectorAll('[data-part="file-remove"]')].map((b) => b.innerHTML)).toEqual(['<svg data-icon="x"></svg>', '<svg data-icon="x"></svg>'])
+  document.querySelector<HTMLButtonElement>('[aria-label="Remove notes.txt"]')!.click() // the list re-renders: the rest keep theirs
+  expect(document.querySelector('[data-part="file-remove"]')!.innerHTML).toBe('<svg data-icon="x"></svg>')
+  await mounted('file-drop', { id: 'n' })
+  pick(document.querySelector('input')!, new File(['x'], 'notes.txt'))
+  expect(document.querySelector('[data-part="file-preview"]')!.innerHTML).toBe('')
+  expect(document.querySelector('[data-part="file-remove"]')!.innerHTML).toBe('') // ui.css draws its ×
+})
+
+test('#1243 accordion: ↓ ↑ move between its own headers (wrapping), Home and End to the ends; disabled and nested ones skipped', async () => {
+  const item = (t: string, extra = '') => `<details data-part="accordion-item"${extra}><summary data-part="trigger"${extra ? ' aria-disabled="true" tabindex="-1"' : ''}>${t}</summary><div data-part="panel">p</div></details>`
+  const nested = '<div data-part="accordion">' + item('N1') + '</div>'
+  await mounted('accordion', {}, { default: item('A') + item('B', ' data-disabled') + item('C').replace('<div data-part="panel">p</div>', `<div data-part="panel">${nested}</div>`) + item('D') })
+  const h = (t: string) => [...document.querySelectorAll<HTMLElement>('summary')].find((s) => s.textContent === t)!
+  const press = (k: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  h('A').focus()
+  press('ArrowDown'); expect(document.activeElement).toBe(h('C')) // B disabled
+  press('ArrowDown'); expect(document.activeElement).toBe(h('D')) // N1 is the nested accordion's
+  press('ArrowDown'); expect(document.activeElement).toBe(h('A')) // wraps
+  press('ArrowUp'); expect(document.activeElement).toBe(h('D'))
+  press('Home'); expect(document.activeElement).toBe(h('A'))
+  press('End'); expect(document.activeElement).toBe(h('D'))
+})
+
+test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → opens a submenu on its first item, ← closes it back on its trigger; checkbox and radio items keep it open, a plain one closes it', async () => {
+  // happy-dom has no popover API: a stand-in with its toggle event and :popover-open
+  const open = new WeakSet<Element>()
+  const toggled = (el: Element, newState: string) => el.dispatchEvent(Object.assign(new Event('toggle'), { newState }))
+  const proto = HTMLElement.prototype as unknown as Record<string, unknown>
+  const matches = Element.prototype.matches
+  proto.showPopover = function (this: HTMLElement) { if (!open.has(this)) { open.add(this); toggled(this, 'open') } }
+  proto.hidePopover = function (this: HTMLElement) {
+    if (!open.has(this)) return
+    for (const inner of this.querySelectorAll<HTMLElement>('[popover]')) inner.hidePopover()
+    open.delete(this); toggled(this, 'closed')
+  }
+  Element.prototype.matches = function (this: Element, s: string) { return s === ':popover-open' ? open.has(this) : matches.call(this, s) } as typeof matches
+  onTestFinished(() => { Element.prototype.matches = matches; delete proto.showPopover; delete proto.hidePopover })
+  const { attach } = await client('menu')
+  document.body.innerHTML = '<cl-island c="menu"><div data-part="menu" data-cl-u="0"><button aria-haspopup="menu" popovertarget="v-list">View</button>'
+    + '<div id="v-list" role="menu" popover="auto">'
+    + '<button role="menuitemcheckbox" aria-checked="false" tabindex="-1">Sidebar</button>'
+    + '<div role="separator"></div><div data-part="menu-label">Sort</div>'
+    + '<div role="group"><button role="menuitemradio" aria-checked="true" data-value="name" tabindex="-1">Name</button></div>'
+    + '<div data-part="menu-sub"><button role="menuitem" aria-haspopup="menu" popovertarget="z-list" tabindex="-1">Zoom</button>'
+    + '<div id="z-list" role="menu" popover="auto"><button role="menuitem" data-value="in" tabindex="-1">Zoom in</button></div></div>'
+    + '<button role="menuitem" data-value="quit" tabindex="-1">Quit</button>'
+    + '</div></div></cl-island>'
+  const selected: string[] = []
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; if (d.name === 'select') selected.push(d.value) })
+  attach(document.querySelector('cl-island')!, { id: 'v' })
+  const list = document.getElementById('v-list')!
+  const sub = document.getElementById('z-list')!
+  expect(byText('Sidebar').dataset.menu).toBe('v') // named for its list's keys
+  expect(byText('Zoom in').dataset.menu).toBe('z')
+  list.showPopover()
+  byText('Sidebar').focus()
+  key(byText('Sidebar'), 'ArrowDown'); expect(document.activeElement).toBe(byText('Name'))
+  key(byText('Name'), 'ArrowDown'); expect(document.activeElement).toBe(byText('Zoom'))
+  key(byText('Zoom'), 'ArrowDown'); expect(document.activeElement).toBe(byText('Quit')) // not the submenu's item
+  key(byText('Quit'), 'ArrowUp')
+  key(byText('Zoom'), 'ArrowRight')
+  expect(sub.matches(':popover-open')).toBe(true)
+  expect(byText('Zoom').getAttribute('aria-expanded')).toBe('true')
+  expect(document.activeElement).toBe(byText('Zoom in'))
+  key(byText('Zoom in'), 'ArrowLeft')
+  expect(sub.matches(':popover-open')).toBe(false)
+  expect(document.activeElement).toBe(byText('Zoom'))
+  byText('Sidebar').click()
+  byText('Name').click()
+  expect(list.matches(':popover-open')).toBe(true) // checkbox and radio items keep it open
+  byText('Quit').click()
+  expect(selected).toEqual(['quit'])
+  expect(list.matches(':popover-open')).toBe(false)
+})
+
+test('#1241 menu checkbox item and radio group: [(checked)] toggles aria-checked; one radio item checked at a time', async () => {
+  await mounted('menu-checkbox-item', { checked: false }, { default: 'Sidebar' })
+  const box = document.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!
+  box.click()
+  expect([box.getAttribute('aria-checked'), box.dataset.state]).toEqual(['true', 'checked'])
+  box.click()
+  expect(box.getAttribute('aria-checked')).toBe('false')
+  await mounted('menu-radio-group', { value: 'a' }, { default: '<button role="menuitemradio" aria-checked="true" data-value="a">A</button><button role="menuitemradio" aria-checked="false" data-value="b">B</button>' })
+  const [a, b] = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+  b!.click()
+  expect([a!.getAttribute('aria-checked'), b!.getAttribute('aria-checked'), b!.dataset.state]).toEqual(['false', 'true', 'checked'])
 })

@@ -1,0 +1,70 @@
+@import './menu.css'
+@import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
+@import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+@import uiMenuCheckboxItem from '@clarusjs/ui-primitives/menu-checkbox-item.tscl'
+@import uiMenuRadioGroup from '@clarusjs/ui-primitives/menu-radio-group.tscl'
+@import uiMenuRadioItem from '@clarusjs/ui-primitives/menu-radio-item.tscl'
+@import uiMenuGroup from '@clarusjs/ui-primitives/menu-group.tscl'
+@import uiMenuSeparator from '@clarusjs/ui-primitives/menu-separator.tscl'
+@import uiMenuSub from '@clarusjs/ui-primitives/menu-sub.tscl'
+@import uiMenuSubTrigger from '@clarusjs/ui-primitives/menu-sub-trigger.tscl'
+{{-- An app's View menu: a toggle, a set to pick one from, a submenu, icons and shortcuts in the items' slots. --}}
+
+<script>
+  let sidebar = state(true)
+  let sort = state('name')
+  let last = state('nothing yet')
+</script>
+
+<div class="demo example">
+  <uiMenu id="app-view" (select)="last = $event">
+    <uiMenuTrigger>View</uiMenuTrigger>
+    <uiMenuList>
+      <uiMenuCheckboxItem shortcut="⌘B" [(checked)]="sidebar">Show sidebar</uiMenuCheckboxItem>
+      <uiMenuSeparator />
+      <uiMenuGroup id="app-view-sort" label="Sort by">
+        <uiMenuRadioGroup [(value)]="sort">
+          <uiMenuRadioItem value="name">Name</uiMenuRadioItem>
+          <uiMenuRadioItem value="date">Date</uiMenuRadioItem>
+          <uiMenuRadioItem value="size">Size</uiMenuRadioItem>
+        </uiMenuRadioGroup>
+      </uiMenuGroup>
+      <uiMenuSeparator />
+      <uiMenuSub id="app-view-zoom">
+        <uiMenuSubTrigger>
+          @slot('icon') { <icon name="lucide:zoom-in" /> }
+          Zoom
+          @slot('chevron') { <icon name="lucide:chevron-right" /> }
+        </uiMenuSubTrigger>
+        <uiMenuList>
+          <uiMenuItem value="zoom-in" shortcut="⌘+">Zoom in</uiMenuItem>
+          <uiMenuItem value="zoom-out" shortcut="⌘−">Zoom out</uiMenuItem>
+          <uiMenuItem value="zoom-reset">Actual size</uiMenuItem>
+        </uiMenuList>
+      </uiMenuSub>
+      <uiMenuItem value="full-screen">
+        @slot('icon') { <icon name="lucide:maximize" /> }
+        Full screen
+      </uiMenuItem>
+    </uiMenuList>
+  </uiMenu>
+  <p>Sidebar {{ sidebar ? 'shown' : 'hidden' }}, sorted by {{ sort }}; chose: {{ last }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  p {
+    margin: 0;
+  }
+</style>
