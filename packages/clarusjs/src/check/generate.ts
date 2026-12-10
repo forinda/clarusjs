@@ -19,6 +19,9 @@ import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarat
  */
 export type Mapping = [number, number, number, boolean, number?]
 
+/** The name a page's innermost layout goes by in its generated file (#847), as the compiler wraps the page in it. */
+const LAYOUT = '__cl_layout'
+
 // Boolean attributes whose DOM property is spelled differently (the rest match their lowercase name).
 // Enumerated attributes whose DOM property happens to be a boolean: the attribute takes strings ("true"/"false").
 const ENUMERATED = new Set(['draggable', 'spellcheck', 'translate', 'autocorrect', 'contenteditable'])
@@ -68,7 +71,11 @@ const FACTORY_DOCS: [string, string][] = [
 
 const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
 
-export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number] } {
+/**
+ * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
+ * its top-level @slot fills are the innermost one's, as the build wraps it.
+ */
+export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[] } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number] } {
   const parsed = parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
   if (outer) throw new ClarusError(outer.message, file, source, outer.start)
@@ -189,6 +196,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
     copy(t.clause, t.clauseStart)
     emit(` from ${JSON.stringify(t.from)}\n`)
   }
+  // The innermost layout around a page (#847): its slots type the page's top-level fills.
+  const layout = options.layouts?.length && parsed.layout !== 'none' ? options.layouts[options.layouts.length - 1]! : undefined
+  if (layout) emit(`import type { Slots as ${alias(LAYOUT)}_S } from ${JSON.stringify(`${layout}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
@@ -473,7 +483,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(') });\n')
   }
 
-  let owner: string | undefined // the component whose @slot fills are being visited
+  let owner: string | undefined = layout ? LAYOUT : undefined // the component whose @slot fills are being visited
   const slotVars: [string, string][] = [] // each <slot>'s name and the var holding what it passes
 
   /** @transition (name, options) around an @if or @for: a typed call, mapped to the arguments as written. */

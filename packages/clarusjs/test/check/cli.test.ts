@@ -868,3 +868,24 @@ test("#874: a compiler warning lint already reports (one-root) isn't repeated, n
     expect.stringMatching(/^src\/components\/typo-list\.tscl:6 TS/),
   ])
 })
+
+// #847 / #850: a page's folder and config layouts wrap it, so its top-level @slot fills are their slots' (as the build).
+test("#847: a page filling its folder layout's slot at the top level checks clean", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" /></aside><main><slot /></main></div>\n',
+    'src/pages/index.tscl': "@slot('sidebar') {\n  <p>side</p>\n}\n<h1>Home</h1>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([])
+})
+
+test("#847: a page filling a config layout's slot checks clean; a slot no layout has is still an error", () => {
+  const root = project({
+    'src/layouts/site.tscl': '<div><nav><slot name="crumbs" /></nav><main><slot /></main></div>\n',
+    'src/pages/docs/index.tscl': "@slot('crumbs') {\n  <p>Docs</p>\n}\n<h1>Docs</h1>\n",
+    'src/pages/index.tscl': "@slot('sidebar') {\n  <p>side</p>\n}\n<h1>Home</h1>\n",
+  })
+  const result = check({ root, typescript, layouts: [{ layout: '/src/layouts/site.tscl', include: ['/docs/*'] }] })
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ file: 'src/pages/index.tscl', line: 1, column: 1, severity: 'error', code: 'clarus' }),
+  ])
+})
