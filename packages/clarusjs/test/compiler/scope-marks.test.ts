@@ -38,3 +38,15 @@ test('#826-1: without scoped styles nested slot content gets no class', async ()
   const { render } = await importCode(server(page, 'page.tscl', 'page-1'), 'sm2', { './card.tscl': server(card, 'card.tscl', 'card-1') }, true)
   expect(render({})).toContain('<p>a</p>')
 })
+
+test('#826-11a: the scope stops at another component\'s element by its class token, not a class that only contains cl-c-', () => {
+  const css = compile('<div class="a"></div>\n<style scoped>.a { color: red }</style>\n', { file: 'a.tscl', target: 'server', scope: 'a-1' }).css
+  const limit = /to \((.*?)\) \{/.exec(css)![1]!
+  const at = (cls: string) => { document.body.innerHTML = `<div class="${cls}"><p></p></div>`; return document.querySelector('p')!.matches(limit) }
+  expect(at('cl-c-b-1')).toBe(true)
+  expect(at('x cl-c-b-1')).toBe(true)
+  expect(at('xcl-c-b-1')).toBe(false)
+  expect(at('a-cl-c-b')).toBe(false)
+  expect(at('cl-c-a-1')).toBe(false)
+  expect(at('x cl-c-a-1 cl-c-b-1')).toBe(false) // this component's own element (slot content in a child)
+})

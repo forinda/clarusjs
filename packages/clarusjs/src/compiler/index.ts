@@ -127,7 +127,8 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
     // Statements that must be top-level (@reference for Tailwind's @apply, @import) go before the @scope block.
     const head = /^(?:\s*@(?:reference|import)\b[^;{]*;)+/.exec(s.css)?.[0] ?? ''
     const statements = head.split(';').map((x) => x.trim()).filter(Boolean).map((x) => `${x};\n`).join('')
-    css += `${statements}@scope (.cl-c-${id}) to ([class*="cl-c-"]:not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
+    // The limit matches a cl-c- class token (first or after a space), not a class that only contains "cl-c-" (#826).
+    css += `${statements}@scope (.cl-c-${id}) to (:is([class^="cl-c-"], [class*=" cl-c-"]):not(.cl-c-${id}) > *) {${scopeCss(s.css.slice(head.length), id, names, vars).replace(/\s*$/, '')}\n}\n`
   }
   // renderImports: a render module that runs in the browser (a client route's page, a child an island re-renders).
   if (options.renderImports && parsed.serverScript) throw new ClarusError('<script server> runs on the server only, and this component renders in the browser (a client route, or a child of an island, which re-renders it): make the route static or server, or render the component outside the island', options.file, source, parsed.serverScript.tag)
