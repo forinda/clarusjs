@@ -1,6 +1,6 @@
 // The published package is the built dist/, not src/. Build it once and check it works on its own.
 import { execSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { beforeAll, expect, test } from 'vitest'
 
@@ -30,9 +30,42 @@ test('a top-level types field, for registries that look only there (TypeScript r
 test('built JS carries no comments (size); the declarations keep their docs (editor hovers)', () => {
   expect(readFileSync(`${dist}/server/head.js`, 'utf8')).not.toMatch(/\/\*\*|^\s*\/\/ /m)
   expect(readFileSync(`${dist}/server/head.d.ts`, 'utf8')).toContain('/** The site\'s public address')
-  // The browser runtime keeps its comments: Vite reads /* @vite-ignore */ in apps that bundle it (and minifies it).
-  for (const file of ['router', 'loader']) expect(readFileSync(`${dist}/runtime/${file}.js`, 'utf8')).toMatch(/import\([^\n]*\/\* @vite-ignore \*\/ src\)/)
 })
+
+const IGNORE = '/* @vite-ignore */'
+const count = (text: string, part: string) => text.split(part).length - 1
+const files = (dir: string, ext: string): string[] =>
+  readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith(ext)).map((f) => f.replaceAll('\\', '/'))
+
+test('the browser runtime ships without comments too, but for /* @vite-ignore */ on each dynamic import its source marks', () => {
+  for (const file of files(`${dist}/runtime`, '.js')) {
+    const code = readFileSync(`${dist}/runtime/${file}`, 'utf8')
+    expect(code.replaceAll(IGNORE, ''), file).not.toMatch(/\/\*|^\s*\/\//m)
+  }
+  // Counted from the source, so a new ignored import is covered; each one inside its import( call.
+  let marked = 0
+  for (const file of files(`${pkgDir}/src/runtime`, '.ts')) {
+    const expected = count(readFileSync(`${pkgDir}/src/runtime/${file}`, 'utf8'), `import(${IGNORE}`)
+    const built = readFileSync(`${dist}/runtime/${file.replace(/\.ts$/, '.js')}`, 'utf8')
+    expect(count(built, IGNORE), file).toBe(expected)
+    expect(built.match(/\bimport\([^)\n]*\/\* @vite-ignore \*\//g)?.length ?? 0, file).toBe(expected)
+    marked += expected
+  }
+  expect(marked).toBeGreaterThanOrEqual(3) // loader, router, navigate
+})
+
+test('Vite serves the built runtime without "dynamic import cannot be analyzed" warnings', async () => {
+  const { createServer } = await import('vite')
+  const warnings: string[] = []
+  const customLogger = { info() {}, warn: (m: string) => void warnings.push(m), warnOnce: (m: string) => void warnings.push(m), error: (m: string) => void warnings.push(m), clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+  const server = await createServer({ root: dist, configFile: false, logLevel: 'warn', customLogger, server: { middlewareMode: true, hmr: false, ws: false } })
+  try {
+    for (const file of ['loader', 'router', 'navigate']) await server.transformRequest(`/runtime/${file}.js`)
+  } finally {
+    await server.close()
+  }
+  expect(warnings.join('\n')).not.toContain('cannot be analyzed')
+}, 30_000)
 
 test('built JS has no .ts import specifiers', () => {
   const plugin = readFileSync(`${dist}/vite/plugin.js`, 'utf8')
@@ -186,10 +219,13 @@ test('the clarusjs command is built, with a shebang', () => {
 // 292 KB tarball, 1032 KB unpacked (approved by the maintainer, 2026-12-10): batch 12's branches, merged and built
 // together, measure 296,205 / 1,038,964 B: 1,293 B past 288 KB, 1.4 KB inside 1016 KB. Shipping the compiler's built
 // files without comments would stop these raises; not measured yet.
-test('size budget: the published package stays small (tarball 292 KB, unpacked 1032 KB)', () => {
+// 276 KB tarball, 992 KB unpacked (lowered, approved by the maintainer, 2026-12-10): the browser runtime now ships
+// without comments like the rest of dist/ (the build puts /* @vite-ignore */ back on its dynamic imports, see
+// docs/decisions.md), taking main from 296,230 / 1,039,126 B to 267,906 / 966,758 B.
+test('size budget: the published package stays small (tarball 276 KB, unpacked 992 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(292 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1032 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(276 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(992 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {

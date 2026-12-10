@@ -760,9 +760,14 @@ export function listen(ctx: Ctx, index: number, name: string, handler: (value: u
   const r = scan(ctx).regions[index]
   if (!r) return
   const host = r.start.parentNode!
+  // Events that don't bubble (#825-5): focus and blur as focusin and focusout (any element it renders), and the
+  // mouse/pointer enter and leave in capture, for the component's own top-level nodes only (a child island's
+  // <cl-island>, display: contents, is entered with its root). Not dragenter/dragleave: they bubble.
+  const type = name === 'focus' ? 'focusin' : name === 'blur' ? 'focusout' : name
+  const capture = /[er](enter|leave)$/.test(name)
   const dom = (event: Event) => {
     const from = event.target as Node
-    if (!(r.start.compareDocumentPosition(from) & 4) || !(r.end.compareDocumentPosition(from) & 2)) return
+    if (!(r.start.compareDocumentPosition(from) & 4) || !(r.end.compareDocumentPosition(from) & 2) || capture && from.parentNode !== host) return
     // The bound island between the target and here: not attached yet, it replays the event once it is (its emit()
     // decides then); declaring this name, it sends it as its own event.
     for (let n: Node | null = from; n && n !== host; n = n.parentNode) {
@@ -770,8 +775,8 @@ export function listen(ctx: Ctx, index: number, name: string, handler: (value: u
     }
     handler(event, { event, cancel: () => event.preventDefault() })
   }
-  host.addEventListener(name, dom)
-  onDispose(() => host.removeEventListener(name, dom))
+  host.addEventListener(type, dom, capture)
+  onDispose(() => host.removeEventListener(type, dom, capture))
 }
 
 /** Listen for `type` from the child island bound in region `index` only (not one nested in it), named `name`. */

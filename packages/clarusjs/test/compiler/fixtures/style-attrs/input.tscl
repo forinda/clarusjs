@@ -1,0 +1,11 @@
+<section class="card">
+  <p>Hi</p>
+</section>
+
+<style scope>
+  .card { padding: 1rem; }
+</style>
+
+<style scoped="false" module>
+  p { color: teal; }
+</style>

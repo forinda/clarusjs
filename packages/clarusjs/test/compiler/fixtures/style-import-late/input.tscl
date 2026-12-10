@@ -1,0 +1,6 @@
+<p class="note">Hi</p>
+
+<style scoped>
+  .note { color: teal; }
+  @import "./theme.css";
+</style>

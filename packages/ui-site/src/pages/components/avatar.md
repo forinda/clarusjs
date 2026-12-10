@@ -13,6 +13,8 @@ description: "A round picture of someone, or their initials."
 
 ## Usage
 
+Without a `src`, or when the picture fails to load (a 404, blocked, offline), the fallback shows: `fallback` (initials) or what fills the `fallback` slot (an icon), with `role="img"` named by `alt`. The root's `data-state` is `loading`, `loaded` or `error`, so your CSS can follow it; `delay` shows the fallback while a slow picture loads, after that many milliseconds. The server renders the picture as before: a working one needs no JavaScript to show.
+
 <<< ../../registry/avatar-demo.tscl
 
 ## API
@@ -35,7 +37,7 @@ Copy it into `src/components/ui/` as `avatar.tscl`: in plain CSS, or in Tailwind
 
 - **On the root:** `class`, `style`, `id`, `aria-*` and `data-*` written on the tag land on its root element; `class` and `style` merge with its own.
 - **Inner pieces:** `parts` takes an object of attributes (`class`, `style`, `data-*`) for each of `image`, `fallback`, spread on that piece: `[parts]="{ image: { class: 'my-image' } }"`.
-- **Selectors:** `data-part` names `avatar`, `avatar-image`, `avatar-fallback`.
+- **Selectors:** `data-part` names `avatar`, `avatar-image`, `avatar-fallback`; `data-state` (`loading`, `loaded`, `error`) on the root.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

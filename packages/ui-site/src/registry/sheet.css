@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -105,6 +112,15 @@
   :where([data-part='dialog'][data-side='bottom']) {
     inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
     animation: ui-sheet-bottom var(--ui-duration-normal) var(--ui-ease-enter);
+  }
+  /* A drawer's handle (data-part="sheet-handle", your own markup, so any element or icon): a bar atop the sheet that
+     shows it can be dragged. */
+  :where([data-part='sheet-handle']) {
+    width: 40px;
+    height: 4px;
+    margin: 0 auto var(--ui-space-2);
+    border-radius: 50%;
+    background: var(--ui-input);
   }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }

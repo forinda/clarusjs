@@ -588,7 +588,8 @@ export const lintRules: LintRuleDef[] = [
   },
   {
     // #1127: `import './x.css'` in a script isn't linked into any page: in a build the stylesheet is dropped (or emitted
-    // for an island and never linked). An import that gives a value (?inline, ?url, ?raw, a CSS module) is the script's own.
+    // for an island and never linked). An import that gives a value (?inline, ?url, ?raw) is the script's own; a CSS
+    // module's classes are too, but its stylesheet is no more linked (#827).
     name: 'script-css-import',
     check({ file, source, parsed, report }) {
       for (const script of [parsed.script, parsed.serverScript]) {
@@ -596,10 +597,13 @@ export const lintRules: LintRuleDef[] = [
         let imports: { text: string; start: number }[]
         try { imports = splitImports(script.code, file, source, script.start, true).imports } catch { continue } // the compiler reports it
         for (const i of imports) {
-          const from = /^import\s*(['"])(.*)\1/.exec(i.text)?.[2]
+          const from = (/^import\s*(['"])(.*)\1/.exec(i.text) ?? /^import\s+(?!type\b)[^'"]*?\bfrom\s*(['"])(.*?)\1/.exec(i.text))?.[2]
           const m = from && /\.(css|scss|sass|less|styl|stylus|pcss|postcss)(?:\?(.*))?$/.exec(from)
           if (!m || /(^|&)(inline|url|raw)\b/.test(m[2] ?? '')) continue
-          report(script.start + i.start, m[1] === 'css'
+          // #827: a CSS module's class names reach the script, but its stylesheet is no more linked than a bare import's
+          report(script.start + i.start, /\.module\.\w+(\?|$)/.test(from) && !/^import\s*['"]/.test(i.text)
+            ? `'${from}' is a CSS module imported in the script: its class names work, but no page links its stylesheet, so they style nothing. Use a <style scoped> block, or @import a .css file in the template`
+            : m[1] === 'css'
             ? `'${from}' is imported in the script, where no page links it: import it in the template instead, @import '${from}' (each page that uses the component links it)`
             : `'${from}' is imported in the script, where no page links it: a template @import takes CSS, so compile it to a .css file and @import that`)
         }

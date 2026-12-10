@@ -40,6 +40,21 @@ test("calendar: days outside min and max say they are unavailable and can't be p
   await expect(early).toHaveAttribute('aria-pressed', 'false')
 })
 
+test("calendar: days listed in disabled say they are unavailable and can't be picked; the keys still reach them", async ({
+  page,
+}) => {
+  await ready(page, '/components/calendar', 'calendar-limits-demo')
+  const cal = page.locator('[class*="calendar-limits-demo"]')
+  const off = cal.getByRole('button', { name: /November 14, 2026, unavailable/ })
+  await expect(off).toHaveAttribute('aria-disabled', 'true')
+  await off.click({ force: true })
+  await expect(off).toHaveAttribute('aria-pressed', 'false')
+  await expect(cal.locator('output')).toHaveText('2026-11-18')
+  await cal.getByRole('button', { name: /November 13, 2026/ }).click()
+  await page.keyboard.press('ArrowRight')
+  await expect(off).toBeFocused()
+})
+
 test('calendar: a range is a start and an end, the days between marked', async ({ page }) => {
   await ready(page, '/components/calendar', 'calendar-range-demo')
   const cal = page.locator('[class*="calendar-range-demo"]')

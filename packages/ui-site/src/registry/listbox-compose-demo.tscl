@@ -1,0 +1,42 @@
+@import './listbox.css'
+@import uiListbox from '@clarusjs/ui-primitives/listbox.tscl'
+{{-- Compose mode: rows written here, any markup, marked data-part="option" with data-value. The listbox wires them
+     in place and never re-renders them; the empty slot shows while nothing matches. No script around it: a parent
+     island would re-render what it passes in (#844). --}}
+
+<div class="demo example">
+  <uiListbox id="people" label="Reviewers" [multiple]="true">
+    <div data-part="listbox-group">
+      <div data-part="listbox-group-label">Design</div>
+      <div data-part="option" data-value="ana" data-label="Ana Ruiz"><span class="avatar">AR</span> Ana Ruiz <span data-part="option-description">Lead</span></div>
+      <div data-part="option" data-value="ben" data-label="Ben Okafor"><span class="avatar">BO</span> Ben Okafor</div>
+    </div>
+    <div data-part="listbox-group">
+      <div data-part="listbox-group-label">Engineering</div>
+      <div data-part="option" data-value="chen" data-label="Chen Wei"><span class="avatar">CW</span> Chen Wei <icon name="lucide:badge-check" /></div>
+      <div data-part="option" data-value="dee" data-label="Dee Patel" data-disabled><span class="avatar">DP</span> Dee Patel <span data-part="option-description">Away</span></div>
+    </div>
+    @slot('empty') { <icon name="lucide:user-x" /> }
+  </uiListbox>
+</div>
+
+<style scoped>
+  :scope {
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .avatar {
+    display: inline-grid;
+    place-items: center;
+    width: var(--ui-space-6);
+    height: var(--ui-space-6);
+    margin-inline-end: var(--ui-space-2);
+    border-radius: 50%;
+    background: var(--ui-accent-soft);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-semibold);
+  }
+</style>

@@ -15,6 +15,16 @@ description: "Questions that open one at a time, on native details."
 
 <<< ../../registry/accordion-demo.tscl
 
+## Examples
+
+### Keys between headers, icons, a disabled item
+
+Alone, the accordion ships no JavaScript: Tab moves between headers. Wrap the items in `accordion` from `@clarusjs/ui-primitives` (a small island you opt into) and ↑ ↓ move between them (wrapping; `[loop]="false"` stops at the ends), Home and End go to the first and last; `orientation="horizontal"` uses → ← instead. `disabled` keeps an item shut and out of the way. The `icon` slot takes the place of the browser's marker: put your chevron in it, and it turns when the item opens.
+
+<accordionKeysDemo />
+
+<<< ../../registry/accordion-keys-demo.tscl
+
 ## API
 
 <componentApi name="accordion" />
@@ -36,7 +46,7 @@ Copy it into `src/components/ui/` as `accordion.tscl`. Its `<style global>` is t
 ## Styling
 
 - **On the root:** `class`, `style`, `id`, `aria-*` and `data-*` written on the tag land on its root element; `class` and `style` merge with its own.
-- **Selectors:** `data-part` names `trigger`, `close`, `accordion-item`, `panel`.
+- **Selectors:** `data-part` names `trigger`, `close`, `accordion-item`, `panel`, `accordion-icon` (the icon slot's), and `accordion` (the optional root, with `data-orientation`); `data-disabled` on a disabled item.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

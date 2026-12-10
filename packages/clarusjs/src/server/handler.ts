@@ -511,7 +511,8 @@ export function createHandler(
     },
   }
 
-  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response> {
+  /** `unguarded`: the 404 or 500 page for a request already answered (errorPage), rendered without folder guards. */
+  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, unguarded = false): Promise<Response> {
     // An endpoint answers where no page does (pages win a shared path).
     if (endpointRoutes.length) {
       const path = new URL(request.url).pathname
@@ -578,8 +579,9 @@ export function createHandler(
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // The 404 or 500 page, answered within this request: handle() has run, and its locals and cookies are this visitor's.
-      // So it is this visitor's answer: private (it may show what handle() put in locals).
-      const errorPage = (path: string) => (visitor.only = true, answer(new Request(new URL(path, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor))
+      // So it is this visitor's answer: private (it may show what handle() put in locals). Folder guards don't run for it:
+      // the request has its answer, and a root guard's redirect would leave a signed-out visitor plain text.
+      const errorPage = (path: string) => (visitor.only = true, answer(new Request(new URL(path, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor, true))
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
       const notFound = async () => {
         if (pathname.endsWith(`/${DATA}`) || pathname.endsWith(`/${FRAG}`) || trim(pathname) === '/404' || !routes.some((r) => r.path === '/404')) return plain()
@@ -619,7 +621,7 @@ export function createHandler(
         return fail(`${found.route.file}: component loaders don't run in client routes yet (${componentFiles.map((f) => f.replace(/^\//, '')).join(', ')}); make the route 'static' or 'server'`)
       }
       // A guard over a route built once would never run in production: an error.
-      if (mode !== 'server') {
+      if (mode !== 'server' && !unguarded) {
         try {
           await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
         } catch (err) {
@@ -629,7 +631,7 @@ export function createHandler(
       // The 500 page is told its status, whether a failure shows it or it is visited (or prerendered) at /500.
       // The folders' guards (#457), before load(): for a client route, when its data is asked for.
       try {
-        const stop = await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request: pageRequest, cookies, url })
+        const stop = unguarded ? undefined : await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request: pageRequest, cookies, url })
         if (stop) return stop
       } catch (err) {
         return fail((err as Error).message, err)
@@ -667,7 +669,12 @@ export function createHandler(
         }
         // A Response (such as redirect()) is the answer, for the page as for its fragment or data: a navigator
         // that followed a redirect then loads the target page normally.
-        if (loaded instanceof Response) return loaded
+        if (loaded instanceof Response) {
+          // Prerendering, a page that answers with anything but itself fails the build: prerender names who answered.
+          const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
+          if (g.__clPrerender) g.__clAnswered = [dataFile, found.route.path]
+          return loaded
+        }
         if (loaded === null || typeof loaded !== 'object' || Array.isArray(loaded)) {
           return fail(`${dataFile}: load() must return an object of page inputs (or a Response, such as redirect()), got ${Array.isArray(loaded) ? 'an array' : loaded === null ? 'null' : typeof loaded}`)
         }

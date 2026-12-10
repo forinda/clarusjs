@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -52,7 +59,7 @@
     --ui-control-h: var(--ui-control-lg);
     --ui-control-font: var(--ui-text-lg);
   }
-  :where([data-part='control'])[aria-invalid='true'] {
+  :where([data-part='control'][aria-invalid='true']) {
     border: 1px solid var(--ui-danger);
   }
   :where([data-part='control']):disabled {
@@ -119,7 +126,7 @@
     background: var(--ui-accent-soft);
     font-size: var(--ui-text-sm);
   }
-  :where([data-part='chip']) button {
+  :where([data-part='chip'] button) {
     min-width: 24px;
     min-height: 24px;
     border: 0;
@@ -148,6 +155,16 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* The chevron slot's icon, at the end of the control; empty, it takes no room. */
+  :where([data-part='combobox-chevron']) {
+    display: inline-flex;
+    margin-inline-start: auto;
+    color: var(--ui-muted);
+    cursor: pointer;
+  }
+  :where([data-part='combobox-chevron']:not(:has(*))) {
+    display: none;
+  }
   :where([data-part='listbox']) {
     margin-top: var(--ui-space-1);
     padding: var(--ui-space-1);
@@ -160,16 +177,17 @@
   :where([data-part='listbox']) > :where([data-part='option']) {
     cursor: pointer;
   }
-  :where([data-part='option'])[data-highlighted] {
+  :where([data-part='option'][data-highlighted]) {
     background: var(--ui-accent-soft);
   }
   /* An option already picked: bold, and a check at its end (aria-selected says so to screen readers). */
-  :where([data-part='option'])[aria-selected='true'] {
+  :where([data-part='option'][aria-selected='true']) {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     font-weight: var(--ui-weight-semibold);
   }
-  :where([data-part='option'])[aria-selected='true']::after {
+  :where([data-part='option'][aria-selected='true'])::after {
     content: '';
     flex: none;
     width: 0.35em;
@@ -179,6 +197,33 @@
     border: solid var(--ui-accent);
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
+  }
+  /* An option's second line, under its label (after a picked one's check); an option that can't be picked. */
+  :where([data-part='option-description']) {
+    display: block;
+    flex-basis: 100%;
+    order: 1;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-regular);
+  }
+  :where([data-part='option'][aria-disabled='true']) {
+    color: var(--ui-muted);
+    cursor: not-allowed;
+  }
+  /* Forced colours drop the tint: the highlighted option is a Highlight fill, like a native list's. */
+  @media (forced-colors: active) {
+    :where([data-part='option'][data-highlighted]) {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+    }
+    :where([data-part='option'][data-highlighted]) * {
+      color: inherit;
+    }
+    :where([data-part='option'][data-highlighted])::after {
+      border-color: HighlightText;
+    }
   }
   :where([data-part='status']) {
     margin: 0;
