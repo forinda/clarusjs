@@ -168,10 +168,10 @@ effect(() => {
 ## batch()
 
 ```ts
-batch(fn: () => void): void
+batch<T>(fn: () => T): T
 ```
 
-Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others.
+Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others. Returns what `fn` returns {since=0.26.0}. Inside one already (a nested `batch()`, or an island's event handler, which runs in one), `fn` runs as part of it.
 
 ### Usage
 
@@ -180,6 +180,11 @@ batch(() => {
   first.set('Ada')
   last.set('Lovelace')
 }) // an effect reading both runs once, with both names
+
+const saved = batch(() => {
+  items.set([...items.get(), item])
+  return items.get().length
+}) // the new length, once the effects have run
 ```
 
 ## untrack()

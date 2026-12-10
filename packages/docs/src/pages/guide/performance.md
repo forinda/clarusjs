@@ -14,7 +14,7 @@ description: "What clarusjs does for speed on its own, what a site should do (im
 - **Only islands ship JavaScript.** A component without a `<script>` or a `@model` input sends nothing to the browser. A page of text and static components loads only the small island loader, or nothing.
 - **Islands attach to the server's HTML** without rendering it again, so content shows before any script runs.
 - **Code can wait.** [`attach="idle"`, `"visible"` or `"interaction"`](/guide/lazy-attach) loads an island's code later, and replays what the visitor did in the meantime.
-- **Budgets are tests.** The browser runtime stays under 6 KB gzip (6,008 B), and the framework's own tests fail if it grows past its budget, 6,016 B.
+- **Budgets are tests.** The browser runtime is about 6 KB gzip (6,146 B), and the framework's own tests fail if it grows past its budget, 6,160 B.
 - **Hashed files are cached for good.** Vite names them by their content, and the default [headers](/guide/deploy#headers) mark `/assets/*` immutable. Pages are revalidated, so a deploy shows at once.
 - **Builds are small.** Template whitespace is collapsed (`collapseWhitespace`). [`compress: true`](/reference/vite-plugin#compress) writes Brotli and gzip copies for servers that send them as they are, such as `clarusjs serve`, nginx and Caddy.
 - **Navigation can skip full loads.** [Fragment navigation](/guide/fragment-navigation) swaps only the part of the page that changes, and view transitions animate it.
