@@ -87,6 +87,15 @@ export function styleValue(value: unknown): string {
   return decls(server ? checked(value) : value).map((d) => d + ';').join(' ')
 }
 
+/**
+ * styleValue(value) without the properties in `names` (#825): the style a parent passes to a root that binds those
+ * with [style.x], which are the root's even when null (an island removes them then). Server only.
+ * @internal Compiled components call this; apps don't.
+ */
+export function styleWithout(value: unknown, names: string[]): string {
+  return styleValue(value).split(/;(?: |$)/).filter((d) => d && !names.includes(d.slice(0, d.indexOf(':')).trim().toLowerCase())).map((d) => d + ';').join(' ')
+}
+
 // What styleValue() takes on the server: strings and objects' values that cssOk() refuses left out.
 const checked = (v: unknown): unknown =>
   typeof v === 'string' ? cssOk(v) && v : Array.isArray(v) ? v.map(checked) : v && typeof v === 'object'

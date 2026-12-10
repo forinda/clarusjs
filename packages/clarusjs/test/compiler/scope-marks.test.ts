@@ -91,6 +91,15 @@ test('#825 review: classes split on HTML\'s whitespace only; a written style kee
   expect(html).toContain('style="--gap: a ; margin: 0;"')
 })
 
+test('#825-4 review: a property the root binds is the root\'s even when null: the server drops the passed one, as attach does', async () => {
+  const page = "@import child from './child.tscl'\n<child [style]=\"{ color: 'red', paddingTop: 0 }\">x</child>\n"
+  const island = '<script>\n  let c = state(null)\n</script>\n<div [style.color]="c" (click)="c = \'blue\'"><slot /></div>\n'
+  expect(await withChild(island, page, 'sm8')).toMatch(/<div style="padding-top: 0;"/)
+  const set = '<script>\n  let c = state(\'green\')\n</script>\n<div [style.color]="c" (click)="c = null"><slot /></div>\n'
+  expect(await withChild(set, page, 'sm9')).toMatch(/<div style="padding-top: 0; color: green;"/)
+  expect(await withChild(island, "@import child from './child.tscl'\n<child style=\"COLOR: red; margin: 0\">x</child>\n", 'sm10')).toMatch(/<div style="margin: 0;"/)
+})
+
 // The content marked inside a child (#826-1) is a scope root too, so that the child's insides don't stop the scope: the
 // rules written for the component's own root (:scope, &, `> x`, bare declarations) must not apply to it (ui-site's
 // forced-colours specs: a demo's `:scope { color }` reached the <b> inside a toggle).

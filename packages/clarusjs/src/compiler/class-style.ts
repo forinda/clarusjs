@@ -40,7 +40,10 @@ function foldStyle(node: Extract<TemplateNode, { type: 'element' }>): void {
   // The attributes passed to a component (#463): their style is merged by fallThrough (index.ts), not here.
   const spread = spreadOf(node) === '__cl_attrs' ? undefined : spreadOf(node)
   if (!spread && !props.length && !(sources.length > 1 && sources.some((a) => a.kind === 'prop'))) return
-  const exprs = [...(spread ? [`((${spread}) || {}).style`] : []), ...sources.map(part), ...props.map((p) => `{ ${JSON.stringify(p.name.slice(6))}: (${(p as { expr: string }).expr}) }`)]
+  // A passed style leaves out the properties the root binds, which are its own even when null (as attach removes them)
+  const names = JSON.stringify(props.map((p) => styleValue({ [p.name.slice(6)]: 1 }).split(':')[0]!.toLowerCase()))
+  const src = (a: Attr) => (a.kind === 'prop' && a.expr === PASSED_STYLE ? `__cl_styleWithout(${PASSED_STYLE}, ${names})` : part(a))
+  const exprs = [...(spread ? [`((${spread}) || {}).style`] : []), ...sources.map(src), ...props.map((p) => `{ ${JSON.stringify(p.name.slice(6))}: (${(p as { expr: string }).expr}) }`)]
   const start = (sources[0] ?? props[0] ?? node.attrs.find((a) => a.name === '...'))!.start
   const own = !spread && props.length && sources.every((a) => a.kind === 'static' || (a.kind === 'prop' && a.expr === PASSED_STYLE)) ? props.map((p): [string, string] => [styleValue({ [p.name.slice(6)]: 1 }).split(':')[0]!, (p as { expr: string }).expr]) : undefined
   node.attrs = [...node.attrs.filter((a) => !isSource(a, 'style') && !props.includes(a)), { kind: 'prop', name: 'style', expr: `__cl_styleValue([${exprs.join(', ')}])`, start, ...(own ? { own } : {}) }]
