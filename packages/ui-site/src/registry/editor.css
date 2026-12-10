@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -122,11 +129,11 @@
     font-weight: var(--ui-weight-semibold);
     cursor: pointer;
   }
-  :where([data-part='tool'], [data-part='attach']):hover {
+  :where([data-part='tool']:not([aria-pressed='true']), [data-part='attach']):hover {
     background: var(--ui-muted-bg);
     color: var(--ui-fg);
   }
-  :where([data-part='tool'])[aria-pressed='true'] {
+  :where([data-part='tool'][aria-pressed='true']) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
     box-shadow: inset 0 -2px 0 var(--ui-accent); /* not by colour alone */
@@ -135,7 +142,7 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
-  :where([data-part='files'])[hidden] {
+  :where([data-part='files'][hidden]) {
     display: none;
   }
   :where([data-part='count']) {
@@ -143,7 +150,7 @@
     font-size: var(--ui-text-sm);
     font-variant-numeric: tabular-nums;
   }
-  :where([data-part='count'])[data-over] {
+  :where([data-part='count'][data-over]) {
     color: var(--ui-danger);
     font-weight: var(--ui-weight-semibold);
   }
@@ -186,28 +193,26 @@
     border-radius: var(--ui-radius-sm);
     cursor: pointer;
   }
-  :where([data-part='suggestion'])[aria-selected='true'] {
+  :where([data-part='suggestion'][aria-selected='true']) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
   }
   /* Forced colours drop the tint and the bar: a pressed tool and the selected suggestion are a Highlight fill. */
   @media (forced-colors: active) {
-    :where([data-part='tool'])[aria-pressed='true'] {
+    :where([data-part='tool'][aria-pressed='true']) {
       forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
       background: Highlight;
       color: HighlightText;
-      outline-color: CanvasText;
     }
-    :where([data-part='tool'])[aria-pressed='true'] * {
+    :where([data-part='tool'][aria-pressed='true']) * {
       color: inherit;
     }
-    :where([data-part='suggestion'])[aria-selected='true'] {
+    :where([data-part='suggestion'][aria-selected='true']) {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
-      outline-color: CanvasText;
     }
-    :where([data-part='suggestion'])[aria-selected='true'] * {
+    :where([data-part='suggestion'][aria-selected='true']) * {
       color: inherit;
     }
   }

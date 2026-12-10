@@ -25,6 +25,13 @@
       outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: var(--ui-focus-offset);
     }
+    /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+    @media (forced-colors: active) {
+      :where([data-part]):focus-visible,
+      :where([data-part]) :focus-visible {
+        outline-color: CanvasText;
+      }
+    }
     /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
     :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
       outline: none;
@@ -39,13 +46,13 @@
       color: var(--ui-fg);
       cursor: pointer;
     }
-    :where([data-part='switch'], [data-part='checkbox']) input {
+    :where([data-part='switch'] input, [data-part='checkbox'] input) {
       accent-color: var(--ui-accent);
       width: max(18px, calc(var(--ui-space) * 4.5));
       height: max(18px, calc(var(--ui-space) * 4.5));
       margin: 0;
     }
-    :where([data-part='switch']) input {
+    :where([data-part='switch'] input) {
       appearance: none;
       width: max(36px, calc(var(--ui-space) * 9));
       height: max(20px, var(--ui-space-5));
@@ -54,7 +61,7 @@
       position: relative;
       transition: background var(--ui-duration-fast) var(--ui-ease-standard);
     }
-    :where([data-part='switch']) input::after {
+    :where([data-part='switch'] input)::after {
       content: '';
       position: absolute;
       top: max(2px, calc(var(--ui-space) * 0.5));
@@ -65,30 +72,30 @@
       background: var(--ui-bg);
       transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
     }
-    :where([data-part='switch']) input:checked {
+    :where([data-part='switch'] input):checked {
       background: var(--ui-accent);
     }
-    :where([data-part='switch']) input:checked::after {
+    :where([data-part='switch'] input):checked::after {
       inset-inline-start: calc(100% - max(18px, calc(var(--ui-space) * 4.5)));
     }
-    :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
+    :where([data-part='switch'][data-disabled], [data-part='checkbox'][data-disabled]) {
       opacity: 0.55;
       cursor: not-allowed;
     }
     /* Forced colours drop fills: a border draws the track, system colours the thumb and the on state. */
     @media (forced-colors: active) {
-      :where([data-part='switch']) input {
+      :where([data-part='switch'] input) {
         box-sizing: content-box;
         border: 1px solid CanvasText;
       }
-      :where([data-part='switch']) input::after {
+      :where([data-part='switch'] input)::after {
         background: CanvasText;
       }
-      :where([data-part='switch']) input:checked {
+      :where([data-part='switch'] input):checked {
         border-color: Highlight;
         background: Highlight;
       }
-      :where([data-part='switch']) input:checked::after {
+      :where([data-part='switch'] input):checked::after {
         background: HighlightText;
       }
     }

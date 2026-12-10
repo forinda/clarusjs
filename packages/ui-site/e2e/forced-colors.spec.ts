@@ -50,6 +50,31 @@ test('forced colours (#828-1): the selected tab is a Highlight fill, the others 
   expect([on.bg, on.fg, on.border], 'selected differs from unselected').not.toEqual([off.bg, off.fg, off.border])
 })
 
+// A filled state has no Canvas backplate (forced-color-adjust: none), so --ui-ring would draw the focus ring in an
+// author colour: it is CanvasText there, over the shared ring's colour.
+for (const [name, route, sel, attr] of [
+  ['selected tab', '/components/tabs', ".demo [data-part='tab']", 'aria-selected'],
+  ['pressed toggle item', '/components/toggle', ".demo :is([data-part='toggle'], [data-part='toggle-item'])", 'aria-pressed'],
+  ['pressed editor tool', '/components/editor', ".demo [data-part='tool']", 'aria-pressed'],
+] as const)
+  test(`forced colours: a focused ${name} draws its ring in CanvasText`, async ({ page }) => {
+    await page.goto(route)
+    const item = page.locator(sel).first()
+    await item.waitFor()
+    await item.evaluate((el, attr) => { el.setAttribute(attr, 'true'); el.removeAttribute('disabled') }, attr) // an editor tool waits for the field
+    await page.keyboard.press('Shift') // keyboard modality: a scripted focus then shows the ring
+    await item.focus()
+    const [outline, canvasText, visible] = await item.evaluate((el) => {
+      const probe = document.body.appendChild(document.createElement('i'))
+      probe.style.color = 'CanvasText'
+      const c = getComputedStyle(probe).color
+      probe.remove()
+      return [getComputedStyle(el).outlineColor, c, el.matches(':focus-visible')]
+    })
+    expect(visible, 'focus-visible').toBe(true)
+    expect(outline).toBe(canvasText)
+  })
+
 for (const [name, route, label] of [['combobox', '/components/combobox', 'Fruit'], ['autocomplete', '/components/autocomplete', 'City']] as const)
   test(`forced colours (#828-1): the ${name}'s highlighted option is a Highlight fill, the others are not`, async ({ page }) => {
     await page.goto(route)

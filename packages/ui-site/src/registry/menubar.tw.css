@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -41,7 +41,7 @@
   :where([data-part='menu-item']):is(:hover, :focus-visible) {
     @apply bg-(color:--ui-accent-soft);
   }
-  :where([data-part='menu-item'])[aria-disabled='true'] {
+  :where([data-part='menu-item'][aria-disabled='true']) {
     @apply opacity-[0.55] cursor-not-allowed;
   }
 
@@ -52,7 +52,8 @@
   :where([data-part='menubar']) :where([data-part='trigger']) {
     @apply py-(--ui-space-1) px-(--ui-space-3) border-0 border-none bg-transparent text-(color:--ui-fg) font-medium;
   }
-  :where([data-part='menubar']) :where([data-part='trigger']):is(:hover, [aria-expanded='true']) {
+  :where([data-part='menubar']) :where([data-part='trigger']):hover,
+  :where([data-part='menubar']) :where([data-part='trigger'][aria-expanded='true']) {
     @apply bg-(color:--ui-muted-bg);
   }
 

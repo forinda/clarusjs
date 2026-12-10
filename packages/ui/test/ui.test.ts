@@ -213,7 +213,7 @@ test('R2: control boundaries (--ui-input) and the focus ring (--ui-ring) meet 3:
 })
 
 test('R2: the switch track and the composite fields\' boxes draw with --ui-input; their focus is the shared 2px ring, no soft halo', () => {
-  expect(blockOf(":where([data-part='switch']) input")).toMatch(/background: var\(--ui-input\)/)
+  expect(blockOf(":where([data-part='switch'] input)")).toMatch(/background: var\(--ui-input\)/)
   expect(css).not.toContain('0 0 0 3px var(--ui-accent-soft)')
   for (const sel of [
     ":where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within",
@@ -274,16 +274,16 @@ const oklch = (hex: string) => {
 test('R4: secondary, muted surfaces and the sidebar hover are a neutral fill (--ui-subtle); the accent tint stays for selection', () => {
   expect(derived.subtle).toBe('color-mix(in oklab, var(--ui-fg) 6%, var(--ui-raised))')
   for (const k of ['secondary', 'muted-bg']) expect(derived[k], k).toBe('var(--ui-subtle)')
-  expect(blockOf(":where([data-part='option'])[data-highlighted]")).toContain('var(--ui-accent-soft)')
-  expect(blockOf(":where([data-part='sidebar']) a:hover")).toContain('background: var(--ui-muted-bg);')
+  expect(blockOf(":where([data-part='option'][data-highlighted])")).toContain('var(--ui-accent-soft)')
+  expect(blockOf(":where([data-part='sidebar'] a:not([aria-current='page'])):hover")).toContain('background: var(--ui-muted-bg);')
 })
 
 test('D2: the sidebar\'s current page is a selection: the soft accent tint (in dark --ui-subtle is the raised surface\'s own colour) and an accent bar, not colour alone', () => {
   expect(derived['sidebar-accent']).toBe('var(--ui-accent-soft)')
-  const current = blockOf(":where([data-part='sidebar']) a[aria-current='page']")
+  const current = blockOf(":where([data-part='sidebar'] a[aria-current='page'])")
   expect(current).toContain('background: var(--ui-sidebar-accent);')
   expect(current).toContain('box-shadow: inset 3px 0 0 var(--ui-accent);')
-  expect(blockOf(":where([data-part='sidebar']) a[aria-current='page']:dir(rtl)")).toContain('box-shadow: inset -3px 0 0 var(--ui-accent);')
+  expect(blockOf(":where([data-part='sidebar'] a[aria-current='page']):dir(rtl)")).toContain('box-shadow: inset -3px 0 0 var(--ui-accent);')
 })
 
 test('R4: light neutrals are tinted toward the accent\'s hue (D2), lightly (OKLCH chroma 0.005 to 0.03)', () => {
@@ -345,12 +345,12 @@ test('R10: control heights never go below 24px (WCAG 2.5.8), whatever the densit
 test('R10: tabs sit on the control scale; switch, checkbox and radio geometry follow --ui-space, not px literals', () => {
   expect(blockOf(":where([data-part='tab'])")).toContain('min-height: var(--ui-control-md);')
   // 36x20 at 4px, as before, and never smaller: at Compact density (3px) the step would give 27x15 and 13.5px boxes.
-  expect(blockOf(":where([data-part='switch']) input")).toMatch(/width: max\(36px, calc\(var\(--ui-space\) \* 9\)\);\s*height: max\(20px, var\(--ui-space-5\)\);/)
-  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='radio']) input"]) {
+  expect(blockOf(":where([data-part='switch'] input)")).toMatch(/width: max\(36px, calc\(var\(--ui-space\) \* 9\)\);\s*height: max\(20px, var\(--ui-space-5\)\);/)
+  for (const sel of [":where([data-part='switch'] input, [data-part='checkbox'] input)", ":where([data-part='radio'] input)"]) {
     expect(blockOf(sel), sel).toMatch(/width: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);\s*height: max\(18px, calc\(var\(--ui-space\) \* 4\.5\)\);/)
   }
   // Every length follows --ui-space, with a px floor at most.
-  for (const sel of [":where([data-part='switch'], [data-part='checkbox']) input", ":where([data-part='switch']) input", ":where([data-part='switch']) input::after", ":where([data-part='switch']) input:checked::after", ":where([data-part='radio']) input"]) {
+  for (const sel of [":where([data-part='switch'] input, [data-part='checkbox'] input)", ":where([data-part='switch'] input)", ":where([data-part='switch'] input)::after", ":where([data-part='switch'] input):checked::after", ":where([data-part='radio'] input)"]) {
     for (const [, v] of blockOf(sel).matchAll(/(?:width|height|top|inset-inline-start):([^;]*);/g)) expect(v!.replace(/max\(\d+px, /g, ''), `${sel}: ${v}`).not.toMatch(/\d+px/)
   }
 })
@@ -361,30 +361,91 @@ test('D2: chart series 1 is the accent, light and dark (one brand colour per mod
 
 test('forced colours: a switch draws its track with a CanvasText border and its on state in Highlight; the current page is underlined', () => {
   const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
-  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input \{[^}]*border: 1px solid CanvasText;/)
-  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked \{[^}]*background: Highlight;/)
-  expect(forced).toMatch(/:where\(\[data-part='switch'\]\) input:checked::after \{[^}]*background: HighlightText;/)
-  expect(forced).toMatch(/:where\(\[data-part='sidebar'\]\) a\[aria-current='page'\] \{[^}]*text-decoration: underline;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\] input\) \{[^}]*border: 1px solid CanvasText;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\] input\):checked \{[^}]*background: Highlight;/)
+  expect(forced).toMatch(/:where\(\[data-part='switch'\] input\):checked::after \{[^}]*background: HighlightText;/)
+  expect(forced).toMatch(/:where\(\[data-part='sidebar'\] a\[aria-current='page'\]\) \{[^}]*text-decoration: underline;/)
 })
 
 test('forced colours: a pressed toggle and a pressed editor tool are a Highlight fill (the tint, accent border and bar are dropped there)', () => {
   const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
-  for (const sel of ["[data-part='toggle-item'])[aria-pressed='true']", "[data-part='tool'])[aria-pressed='true']"]) {
+  for (const sel of ["[data-part='toggle-item'][aria-pressed='true'])", "[data-part='tool'][aria-pressed='true'])"]) {
     const rule = forced.slice(forced.indexOf(`:where(${sel} {`))
     expect(rule, sel).toMatch(/^[^}]*forced-color-adjust: none;[^}]*background: Highlight;\s*color: HighlightText;/)
     expect(forced, sel).toContain(`:where(${sel} * {\n      color: inherit;`)
   }
 })
 
+/** Every selector of the rules after the tokens (keyframe steps aside), comments dropped. */
+function selectors(text: string): string[] {
+  const src = text.slice(text.indexOf('/* part: ')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes [\w-]+\s*\{(?:[^{}]|\{[^{}]*\})*\}/g, '')
+  const out: string[] = []
+  let start = 0
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] === '{') {
+      const prelude = src.slice(start, i).trim().replace(/\s+/g, ' ')
+      if (prelude && !prelude.startsWith('@')) out.push(...splitTop(prelude))
+      start = i + 1
+    } else if (src[i] === '}' || src[i] === ';') start = i + 1
+  }
+  return out
+}
+function splitTop(list: string): string[] {
+  const out: string[] = []
+  let depth = 0, from = 0
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === '(') depth++
+    else if (list[i] === ')') depth--
+    else if (list[i] === ',' && !depth) out.push(list.slice(from, i).trim()), (from = i + 1)
+  }
+  return [...out, list.slice(from).trim()]
+}
+/** What weighs in a selector once :where(…), pseudo-classes (the selectors :is() and :not() take must weigh nothing either), pseudo-elements,
+ * combinators and * are taken out: '' when only those weigh. */
+function weight(sel: string): string {
+  let rest = '', i = 0
+  while (i < sel.length) {
+    const m = /^::?[\w-]+/.exec(sel.slice(i))
+    if (!m) { rest += sel[i++]; continue }
+    let j = i + m[0].length
+    if (sel[j] === '(') {
+      let depth = 0
+      for (; j < sel.length; j++) if (sel[j] === '(') depth++; else if (sel[j] === ')' && --depth === 0) break
+      const args = sel.slice(i + m[0].length + 1, j++)
+      if (/^:(is|not|has)$/.test(m[0])) rest += splitTop(args).map(weight).join('') // selectors; :dir(rtl), :nth-child(2n) take none
+    }
+    i = j
+  }
+  return rest.replace(/[\s>+~*]/g, '')
+}
+
+test('#828-8: every selector weighs nothing but its pseudo-classes and pseudo-elements: no attribute, class, id or element outside :where()', () => {
+  // Allowed outside :where(): pseudo-classes (:hover, :focus-visible, :focus-within, :disabled, :checked, :empty,
+  // :not(:first-child), :dir(rtl), :popover-open…), so an interaction or element state keeps winning over a part's
+  // resting rules wherever they sit (the registry copies these sections into separate files, loaded in any order);
+  // and pseudo-elements (::after, ::backdrop, ::picker(select)…), which can't go inside :where(). A part's own state
+  // attributes ([aria-selected], [data-highlighted], [aria-pressed]…) and the elements inside it (input, a) weigh
+  // nothing: your CSS overrides them at any weight. The tokens' :root rules come before the parts and aren't checked.
+  const all = selectors(css)
+  expect(all.length).toBeGreaterThan(200)
+  expect(all.filter((s) => weight(s) !== '')).toEqual([])
+  // The checker sees weight where there is some.
+  expect(["[data-part='tab']", ":where(a)[b]", ":where(a) input", ":where(a):not([b])", ":where(a) b::after"].map(weight)).toEqual(["[data-part='tab']", '[b]', 'input', '[b]', 'b'])
+  expect([":where(a[b]):hover", ":where(a b)::after", ":where(a) :where(b:is(c))", ":where(a) > :where(b):not(:first-child)", ':where(a b):dir(rtl)'].map(weight)).toEqual(['', '', '', '', ''])
+})
+
 test('forced colours (#828-1): a selected tab, a highlighted option and a selected suggestion are a Highlight fill (the colour, accent border and tint are dropped there)', () => {
   const forced = [...rulesPart.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('')
-  for (const sel of ["[data-part='tab'])[aria-selected='true']", "[data-part='option'])[data-highlighted]", "[data-part='suggestion'])[aria-selected='true']"]) {
+  for (const sel of ["[data-part='tab'][aria-selected='true'])", "[data-part='option'][data-highlighted])", "[data-part='suggestion'][aria-selected='true'])"]) {
     const i = forced.indexOf(`:where(${sel} {`)
     expect(i, sel).toBeGreaterThanOrEqual(0)
     expect(forced.slice(i), sel).toMatch(/^[^}]*forced-color-adjust: none;[^}]*background: Highlight;\s*color: HighlightText;/)
     expect(forced, sel).toContain(`:where(${sel} * {\n      color: inherit;`)
   }
+  // The focus ring is CanvasText in forced colours, set beside the ring itself (the focus section every copied file
+  // starts with), so it beats --ui-ring on a filled state whichever file loads last.
+  expect(rulesPart.slice(0, rulesPart.indexOf('/* end part */')).replace(/\/\*[\s\S]*?\*\//g, '')).toMatch(/@media \(forced-colors: active\) \{\s*:where\(\[data-part\]\):focus-visible,\s*:where\(\[data-part\]\) :focus-visible \{\s*outline-color: CanvasText;/)
   // The selected tab keeps its underline, in Highlight; the picked option's check takes HighlightText on the fill.
-  expect(forced).toMatch(/:where\(\[data-part='tab'\]\)\[aria-selected='true'\] \{[^}]*border-bottom-color: Highlight;/)
-  expect(forced).toMatch(/:where\(\[data-part='option'\]\)\[data-highlighted\]::after \{[^}]*border-color: HighlightText;/)
+  expect(forced).toMatch(/:where\(\[data-part='tab'\]\[aria-selected='true'\]\) \{[^}]*border-bottom-color: Highlight;/)
+  expect(forced).toMatch(/:where\(\[data-part='option'\]\[data-highlighted\]\)::after \{[^}]*border-color: HighlightText;/)
 })

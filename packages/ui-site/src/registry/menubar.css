@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -59,7 +66,7 @@
   :where([data-part='menu-item']):is(:hover, :focus-visible) {
     background: var(--ui-accent-soft);
   }
-  :where([data-part='menu-item'])[aria-disabled='true'] {
+  :where([data-part='menu-item'][aria-disabled='true']) {
     opacity: 0.55;
     cursor: not-allowed;
   }
@@ -81,7 +88,8 @@
     color: var(--ui-fg);
     font-weight: var(--ui-weight-medium);
   }
-  :where([data-part='menubar']) :where([data-part='trigger']):is(:hover, [aria-expanded='true']) {
+  :where([data-part='menubar']) :where([data-part='trigger']):hover,
+  :where([data-part='menubar']) :where([data-part='trigger'][aria-expanded='true']) {
     background: var(--ui-muted-bg);
   }
 

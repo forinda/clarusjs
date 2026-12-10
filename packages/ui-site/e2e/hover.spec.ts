@@ -40,3 +40,27 @@ for (const colorScheme of ['light', 'dark'] as const)
       expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(1.1)
       await context.close()
     })
+
+// #828-8: a state attribute weighs nothing and :hover weighs one pseudo-class, so the hover rules skip the pressed and
+// current items: hovering one keeps its selection look (normal and forced colours).
+const kept = [
+  ['pressed toggle item', '/components/toggle', ".demo :is([data-part='toggle'], [data-part='toggle-item'])", 'aria-pressed'],
+  ['pressed editor tool', '/components/editor', ".demo [data-part='tool']", 'aria-pressed'],
+  ['current sidebar page', '/view/dashboard', "[data-part='sidebar'] a", 'aria-current'],
+] as const
+
+for (const forcedColors of ['none', 'active'] as const)
+  for (const [name, route, sel, attr] of kept)
+    test(`${forcedColors === 'active' ? 'forced colours: ' : ''}a ${name} keeps its look on hover`, async ({ browser }) => {
+      const context = await browser.newContext({ forcedColors, reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } })
+      const page = await context.newPage()
+      await page.goto(route)
+      const item = page.locator(sel).first()
+      await item.waitFor()
+      await item.evaluate((el, attr) => el.setAttribute(attr, attr === 'aria-current' ? 'page' : 'true'), attr)
+      const look = (el: Element) => { const cs = getComputedStyle(el); return [cs.backgroundColor, cs.color] }
+      const rest = await item.evaluate(look)
+      await item.hover()
+      expect(await item.evaluate(look)).toEqual(rest)
+      await context.close()
+    })
