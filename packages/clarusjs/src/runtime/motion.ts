@@ -98,16 +98,19 @@ function between(start: Node, end: Node): Node[] {
  * One element's enter or leave. Resolves when it's done; `cancel()` (an enter interrupted) ends it early, with the
  * classes taken off.
  */
-function run(el: Element, dir: Dir, name: string, o: TransitionOptions): { done: Promise<void>; cancel(): void } {
+function run(el: Element, dir: Dir, name: string, o: TransitionOptions, appear?: unknown): { done: Promise<void>; cancel(): void } {
   const css = o.css !== false
   const cls = (s: string) => `${name}-${dir}-${s}`
   const hook = (what: string) => (o as Record<string, ((el: Element, done: () => void) => void) | undefined>)[`on${what}`]
   let cancelled = false
   const clear = () => { if (css) el.classList.remove(cls('from'), cls('active'), cls('to')) }
   hook(dir === 'enter' ? 'BeforeEnter' : 'BeforeLeave')?.(el, () => {})
-  if (css) el.classList.add(cls('from'), cls('active'))
-  // A reflow, so the leave starts from the element's current style (Vue forces one too).
-  if (dir === 'leave') reflow()
+  if (css) el.classList.add(cls('from'))
+  // A reflow, so the leave starts from the element's current style (Vue forces one too). On appear the element the
+  // server rendered is shown already: the reflow puts it at its -from style at once, and -active comes only after it,
+  // or a CSS transition would animate it toward -from and back (#909).
+  if (dir === 'leave' || appear) reflow()
+  if (css) appear ? queueMicrotask(() => cancelled || el.classList.add(cls('active'))) : el.classList.add(cls('active'))
   const done = (async () => {
     await nextFrame()
     if (cancelled) return
@@ -183,9 +186,10 @@ function motions(name: string, o: TransitionOptions) {
   const entering = new Map<Element, () => void>()
   return {
     entering,
-    enter: (nodes: Node[]) => Promise.all(targets(nodes).map(async (el) => {
+    /** `appear`: the nodes are the server's, shown already. */
+    enter: (nodes: Node[], appear?: unknown) => Promise.all(targets(nodes).map(async (el) => {
       try {
-        const r = run(el, 'enter', name, o)
+        const r = run(el, 'enter', name, o, appear)
         entering.set(el, r.cancel)
         await r.done
       } catch (err) { failed(err) } finally { entering.delete(el) }
@@ -253,7 +257,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
         }
         if (k >= 0) {
           dispose = scope(() => branches[k]!.wire())
-          if (o.appear) void enter(live)
+          if (o.appear) void enter(live, 1)
         }
         return
       }
@@ -305,7 +309,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
     in(nodes, initial, key) {
       for (const n of leaving.get(key) ?? []) (n as ChildNode).remove()
       if (initial && !o.appear) return
-      void enter(nodes)
+      void enter(nodes, initial)
     },
     out(nodes, key) {
       neutralise(nodes, island)

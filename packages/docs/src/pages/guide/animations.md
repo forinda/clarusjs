@@ -113,7 +113,7 @@ An enter or leave ends when the element's animations do (CSS transitions, CSS an
 | Option | Does |
 |---|---|
 | `mode: 'out-in'` | the new branch comes once the old one has left, as the steps above do. `'in-out'`: the new one enters first, then the old one leaves. By default both run at once |
-| `appear: true` | the branch the page loaded with enters too, when the island attaches |
+| `appear: true` | the branch the page loaded with enters too, when the island attaches: it takes its `-enter-from` style at once, then animates in. The server rendered it already shown, so it disappears and comes back as the island attaches (later still with `attach="idle"` or `"visible"`). To animate what the page loads with, use [`@starting-style`](#entering-starting-style), which runs before the first paint |
 | `duration: 300` or `{ enter, leave }` | wait this long (ms) instead of the animations |
 | `css: false` | no classes: only the hooks run |
 | `onBeforeEnter(el)`, `onEnter(el, done)`, `onAfterEnter(el)`, `onEnterCancelled(el)` | Vue's hooks. With a `done` parameter, the enter waits until it's called |
@@ -141,7 +141,7 @@ Around a `@for`, each row added enters and each row removed leaves, with the sam
 
 clarusjs measures each row before and after the change, puts a moved row back with an inverse `transform`, then takes it off with `-move` added, so your `transition: transform` animates the move. A leaving row is pinned where it was (`position: absolute` at its place and width), so rows removed together each leave from their own spot and the rows below move up at once. Under reduced motion, rows take their places at once. A row whose key comes back while its old copy is still leaving (filtering as you type) shows once: the old copy goes at once and a fresh one enters. `mode` doesn't apply to lists, and `@empty` content comes and goes at once.
 
-`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.6 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
+`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.7 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
 
 ## Page changes: view transitions
 

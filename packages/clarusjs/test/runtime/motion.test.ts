@@ -271,6 +271,32 @@ test('appear: the branch the server rendered enters on attach; without it, it do
   expect([...plain.querySelector('p.panel')!.classList]).toEqual(['panel'])
 })
 
+// #909-3: on appear the server-rendered element is already shown. With -from and -active added together, a CSS
+// transition animated toward -from and back (a no-op enter). -from goes on, a reflow puts the element at its -from
+// style at once, and only then -active; one reflow for every element appearing in that turn (rows).
+test('appear: -enter-from, then one reflow, then -enter-active, for a branch and for server rows', async () => {
+  const seen: string[][] = []
+  const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!
+  Object.defineProperty(document.body, 'offsetHeight', { configurable: true, get() { seen.push([...document.querySelectorAll('.panel, li')].map((e) => [...e.classList].join(' '))); return 0 } })
+  try {
+    const shown = await mount(component("@transition ('fade', { appear: true }) { @if (open) { <p class=\"panel\">A</p> } }"))
+    const p = shown.querySelector('p.panel')!
+    // at the reflow, -from only
+    expect(seen).toEqual([['panel fade-enter-from']])
+    expect([...p.classList]).toEqual(['panel', 'fade-enter-from', 'fade-enter-active'])
+    animate(p)
+    await frame()
+    expect([...p.classList]).toEqual(['panel', 'fade-enter-active', 'fade-enter-to'])
+    seen.length = 0
+    const rows = await mount(list('{ appear: true }'))
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.every((c) => c === 'list-enter-from')).toBe(true)
+    expect([...rows.querySelectorAll('li')].every((li) => li.classList.contains('list-enter-active'))).toBe(true)
+  } finally {
+    Object.defineProperty(document.body, 'offsetHeight', offset)
+  }
+})
+
 test('a change while a branch is still entering cancels its enter (onEnterCancelled) and it leaves from where it is', async () => {
   const cancelled: Element[] = []
   ;(globalThis as Record<string, unknown>).__cancel = { onEnterCancelled: (el: Element) => cancelled.push(el) }
