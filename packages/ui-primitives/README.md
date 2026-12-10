@@ -23,7 +23,7 @@ pnpm add @clarusjs/ui-primitives
 |---|---|
 | `rovingFocus(el, { items, orientation, loop })` (`roving-focus.js`) | one Tab stop for a group; arrow keys (RTL-aware), Home and End; disabled items skipped |
 | `typeahead(el, { items, onMatch, timeout })` (`typeahead.js`) | typing jumps to the next item starting with it; a repeated key cycles |
-| `dismiss(el, { onDismiss, exclude })` (`dismiss.js`) | Escape or a press outside closes it; stacked layers; a cancelable `cl:dismiss` event |
+| `dismiss(el, { onDismiss, exclude, focusOutside })` (`dismiss.js`) | Escape, a press outside or (opt-in) focus moving outside closes it; stacked layers; a cancelable `cl:dismiss` event |
 | `enter(el)`, `exit(el)` (`transition.js`) | `data-open` / `data-closed` with `data-starting-style` / `data-ending-style` for CSS transitions |
 | `focusReturn(el)` (`focus-return.js`) | focus goes back to where it was when it stops |
 | `position(floating, anchor, { side, align, offset, flip })` (`position.js`) | places a popup by its anchor, in the window; `data-side` and CSS variables |

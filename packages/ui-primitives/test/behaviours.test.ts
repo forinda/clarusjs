@@ -103,6 +103,34 @@ test('dismiss: a cl:dismiss listener can cancel it; excluded elements (its trigg
   expect(calls).toEqual(['escape-key'])
 })
 
+test('#1240 dismiss focusOutside: Tab out closes a non-modal layer; into a later layer, its trigger or itself doesn\'t', () => {
+  document.body.innerHTML = '<button id="trigger">t</button><div id="pop"><button id="a">a</button><div id="sub"><button id="b">b</button></div></div><button id="out">o</button><button id="keep">k</button>'
+  const $ = (id: string) => document.getElementById(id)!
+  const calls: string[] = []
+  const stop = dismiss($('pop'), { onDismiss: (r) => calls.push(r), exclude: () => [$('trigger')], focusOutside: true })
+  const stopSub = dismiss($('sub'), { onDismiss: () => calls.push('sub') })
+  for (const id of ['a', 'b', 'trigger']) $(id).focus()
+  expect(calls).toEqual([]) // inside, a later layer, the trigger
+  $('pop').addEventListener('cl:dismiss', (e) => { expect((e as CustomEvent).detail.reason).toBe('focus-outside'); e.preventDefault() }, { once: true })
+  $('out').focus()
+  expect(calls).toEqual([]) // cancelled
+  $('a').focus(); $('out').focus()
+  expect(calls).toEqual(['focus-outside'])
+  stopSub(); stop()
+  // A function decides per element; without the option, focus going anywhere closes nothing
+  calls.length = 0
+  const stop2 = dismiss($('pop'), { onDismiss: (r) => calls.push(r), focusOutside: (next) => next !== $('keep') })
+  $('keep').focus()
+  expect(calls).toEqual([])
+  $('out').focus()
+  expect(calls).toEqual(['focus-outside'])
+  stop2()
+  const stop3 = dismiss($('pop'), { onDismiss: (r) => calls.push(r) })
+  $('a').focus(); $('keep').focus()
+  expect(calls).toEqual(['focus-outside'])
+  stop3()
+})
+
 test('enter / exit: data-starting-style for a frame, data-open; then data-ending-style until animations finish', async () => {
   const el = html('<div></div>')
   enter(el)

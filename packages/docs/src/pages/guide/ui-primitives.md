@@ -51,6 +51,8 @@ Each is its own module, so an island ships only the ones it imports (the index's
 
 `dismiss(el, { onDismiss, exclude })`: calls `onDismiss(reason, event)` on Escape (`'escape-key'`) or a press outside `el` (`'outside-press'`). Layers stack: Escape closes the topmost one only, and a press inside a popup opened from this one isn't outside it. `exclude()` lists elements that don't count as outside, like the button that opens it (which toggles it itself). Before closing, `el` gets a cancelable `cl:dismiss` event: `preventDefault()` keeps it open.
 
+With `focusOutside: true`, focus moving outside it closes it too (`'focus-outside'`): Tab past a popover and it goes, while focus moving into a popup opened from it or onto an `exclude()`d element doesn't count. A function, `focusOutside: (next) => …`, decides for each element focused. Use it for non-modal layers only; a modal one keeps focus inside.
+
 ### enter and exit
 
 `enter(el)` marks an element `data-open`, with `data-starting-style` for its first frame; `exit(el)` marks it `data-closed` with `data-ending-style` until its and its children's animations finish, infinite ones (a spinner) aside. It resolves `true` once closed (then remove or hide the element) and `false` if `enter(el)` opened it again meanwhile: `if (await exit(el)) el.hidden = true`. Style the transition from those attributes:
