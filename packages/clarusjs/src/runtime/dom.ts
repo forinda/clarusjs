@@ -243,15 +243,27 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * islands stay. True if it put an element in (its islands need attaching).
  * ponytail: attributes stay the server's, as behaviours ([use]: roving tabindex) may have set some already; a prop that
  * changes only an attribute shows at the next change. Comparing per attribute needs the server's HTML.
+ * Later, when the island updates a child (#844), `u` is given: attributes are made the render's too (but `open`, which
+ * the user toggles, is only added: comparing with the last render would keep a closed one closed), and a nested island
+ * takes its new props through `u`, or is replaced when it can't.
  */
-const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[]): boolean => {
+const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: false | ((el: Element, next: Element) => boolean)): boolean => {
   let added = false
   const drop = () => { const n = o!.nextSibling; (o as ChildNode).remove(); o = n }
   for (const f of fresh) {
     while (o != end && o!.nodeType != 1 && o!.nodeName != f.nodeName) drop()
-    if (o != end && o!.nodeName == f.nodeName) {
+    const e = o as Element
+    const g = f as Element
+    const island = e?.localName == 'cl-island'
+    if (o != end && o!.nodeName == f.nodeName && !(island && u && !u(e, g))) {
       if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
-      else if ((o as Element).localName != 'cl-island') added = morph(o!, o!.firstChild, null, [...f.childNodes]) || added
+      else if (!island) {
+        if (u) {
+          for (const n of g.getAttributeNames()) e.getAttribute(n) != g.getAttribute(n) && e.setAttribute(n, g.getAttribute(n)!)
+          for (const n of e.getAttributeNames()) n == 'open' || g.hasAttribute(n) || e.removeAttribute(n)
+        }
+        added = morph(o!, o!.firstChild, null, [...f.childNodes], u) || added
+      }
       o = o!.nextSibling
     } else {
       if (o != end && o!.nodeType == 1 && f.nodeType == 1) drop()
@@ -296,10 +308,13 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
   if (!r) return
   let dispose: (() => void) | null = null
   let first = true
+  let last: string
   onDispose(() => dispose?.())
   effect(() => {
     const next = html(contextAt(r.start, rootOf(ctx), cx))
     untrack(() => {
+      if (next == last) return // the same HTML: nothing to do, and its wiring stays (#844)
+      last = next
       const p = r.end.parentNode!
       const between: Node[] = []
       for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
@@ -309,15 +324,11 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
       const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate
       // At attach the server's HTML stays, matched in place to what the browser renders (#1079: a store seeded in the
       // browser, which the server couldn't see). A nested island attaches itself, with the browser's props (#1134).
-      if (!first) {
-        // A nested island with new props is updated in place (DOM and state kept), not replaced.
-        if (old && island && update?.(old, island)) return void (first = false)
-        dispose?.()
-        while (r.start.nextSibling && r.start.nextSibling !== r.end) r.start.nextSibling.remove()
-        reshaped()
-        insertHtml(next, r.end)
-      } else if (!old) {
-        const added = morph(p, r.start.nextSibling, r.end, fresh)
+      // Later, the child is patched in place (#844): focus, typed text and an open <details> in it stay, and a nested
+      // island with new props is updated in place (DOM and state kept), not replaced.
+      if (!first) dispose?.()
+      if (!first || !old) {
+        const added = morph(p, r.start.nextSibling, r.end, fresh, !first && update)
         reshaped()
         if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
