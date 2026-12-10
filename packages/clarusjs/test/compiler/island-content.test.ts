@@ -27,6 +27,7 @@ const parts: Record<string, string> = {
   titled: "@input title: string = ''\n<section><h3 class=\"t\">{{ title }}</h3><slot /></section>\n",
   tagline: "@input text: string = 'x'\n<script>\n  let seen = state(0)\n</script>\n<b class=\"tagline\" (click)=\"seen++\">{{ text }}</b>\n",
   lamp: "@input on: boolean = false\n<script>\n  let flips = state(0)\n</script>\n<p class=\"lamp\" (click)=\"flips++\">\n  @if (on) { <b class=\"on\">on</b> } @else { <b class=\"off\">off</b> }\n</p>\n",
+  kid: "@model value: string = 'a'\n@event change: string\n<script>\n  function go() { value = 'b'; emit('change', 'sent') }\n</script>\n<button class=\"kid\" (click)=\"go()\">{{ value }}</button>\n",
   emitter: "@event click: string\n<script>\n  function go(event) { emit('click', 'from-child', { event }) }\n</script>\n<button class=\"em\" (click)=\"go($event)\">e</button>\n",
 }
 let n = 0
@@ -345,3 +346,21 @@ test('#524: … its markup too: a late island whose @if follows the changed inpu
   expect(document.querySelector('.on')).not.toBe(null)
   expect(document.querySelector('.off')).toBe(null)
 }, 15_000)
+
+test('#833-5: an event and a model write a child island sends before its parent island attaches reach the parent once it does', async () => {
+  let release = () => {}
+  const held = new Promise<void>((r) => { release = r })
+  const mounting = mount("<script>\n  let v = state('a')\n  let got = state('')\n</script>\n<kid [(value)]=\"v\" (change)=\"got = got + $event\" /><p class=\"v\">{{ v }}</p><p class=\"got\">{{ got }}</p>\n", {}, (modules) => async (src) => {
+    if (src === '/page.js') await held // the parent's module is slower
+    return modules[src]
+  })
+  await vi.waitFor(() => { if (!document.querySelector('cl-island[c="kid"][data-cl-ready]')) throw new Error('not yet') }, { timeout: 4000 })
+  click('.kid') // the child is ready, its parent isn't: it writes its model and emits
+  expect($('.kid').textContent).toBe('b') // nobody took the write: the child keeps it meanwhile
+  release()
+  await mounting
+  for (let i = 0; i < 5; i++) await tick()
+  expect($('.v').textContent).toBe('b')
+  expect($('.got').textContent).toBe('sent') // once
+  expect($('.kid').textContent).toBe('b')
+})

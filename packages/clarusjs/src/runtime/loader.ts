@@ -33,8 +33,9 @@ let lastLoad: Load = (src) => (src = new URL(src, location.href).href, import(/*
 // Events recorded until an island attaches, then replayed. Clicks and submits are held back (no navigation, no
 // form post) so the island can handle them once it is ready. The rule for a held one: it happens once, after attach,
 // on its real target. Listeners outside the island don't see the original (stopped at the island, which records in
-// the capture phase: only capture listeners above it see both); they see the replay.
-const REPLAY = ['click', 'submit', 'input', 'change', 'keydown'] as const
+// the capture phase: only capture listeners above it see both); they see the replay. A child island attached first
+// sends its events and model writes again to it (#833): not held, the child keeps a model value meanwhile.
+const REPLAY = ['click', 'submit', 'input', 'change', 'keydown', 'cl:event', 'cl:model'] as const
 const HOLD = new Set(['click', 'submit'])
 // What counts as using an island, for attach="interaction".
 const INTERACTION = ['pointerdown', 'keydown', 'focusin', 'input', 'click', 'submit']
