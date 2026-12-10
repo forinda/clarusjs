@@ -108,6 +108,7 @@ export function guard({ locals, url }: GuardContext) {
 - **Outer folders' guards run first:** `src/pages/+guard.ts`, then `members/+guard.ts`, and so on. The first `Response` is the answer.
 - **It gets what `load()` gets** (`params`, `locals`, `request`, `cookies`), plus `url`. It can set `locals` for the `load()` after it.
 - **Guards cover [server routes](/guide/rendering-modes) only.** A static or client route is built once and served as a file, so no guard could run for it in production: a guard over one fails the build (and the dev server, so it doesn't pass there and leak later). Mark the guarded folder `'server'`.
+- **Error pages are rendered without folder guards.** When a request ends in the 404 or 500 page, that page is rendered without running any `+guard.ts`, so a root guard that redirects signed-out visitors doesn't stop them seeing it. It still gets the `locals` that `handle()` and the guards that already ran set, and it is never cached.
 - **`members.tscl` is inside `members/`:** `members/+guard.ts` covers `/members` too, as its URL suggests.
 - **Guards fail closed.** A `+guard.ts` (or `.js`) that exports no `guard` function, or a `guard()` that returns anything but a `Response` or nothing (`false`, say), is an error, so the page answers 500 rather than showing.
 - **Files in `public/` are served before any route,** so a guard never sees them: one under a guarded folder fails the build (and the dev server). Serve private files from an endpoint under the guard.
