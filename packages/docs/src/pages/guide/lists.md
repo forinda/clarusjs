@@ -81,7 +81,7 @@ Indexing an outer loop's list with the inner `$index`, as in `sections[$index]` 
 <input [(value)]="order.sections[s].items[$index].name">
 ```
 
-Inside an interactive component, rows with the same key keep their elements when the list changes; new rows are rendered and removed rows are cleaned up. The to-do list on the [home page](/) is built this way.
+Inside an interactive component, rows with the same key keep their elements when the list changes; new rows are rendered and removed rows are cleaned up. When rows only change places, few of them move: two rows trading places move two, and a row dragged somewhere else moves one, so a field's focus and a playing video in the others stay put. The to-do list on the [home page](/) is built this way.
 
 ### Trees: a component that renders itself
 
