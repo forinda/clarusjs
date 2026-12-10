@@ -29,7 +29,7 @@ If your project has a `tsconfig.json` (or, in JavaScript, a `jsconfig.json`), it
 ## What it checks
 
 - **Inputs.** Using a component checks the values you pass against its `@input` types: a missing input, an unknown one, or a wrong type is an error on the tag.
-- **Holes and attributes.** Every `{{ }}` and `[attr]` expression is type-checked against the inputs, script variables and imports it can see.
+- **Holes and attributes.** Every `{{ }}` and `[attr]` expression is type-checked against the inputs, script variables and imports it can see. A `{{ }}` hole may show any value (an object [shows as JSON](/guide/holes)), but not a signal itself: a store imported from a `.ts` module, written `{{ todos }}`, is an error saying to read it, `{{ todos.get() }}`, or to bind it in the script, `let items = shared(todos)`.
 - **Control flow.** `@if` narrows types like `if`, and `@for` types the row variable from the list.
 - **Events.** In `(click)="…"`, `$event` has the right event type, such as `MouseEvent`.
 - **Attributes.** `[disabled]="…"` on a boolean attribute takes a boolean: a string, even `'false'`, would switch it on. Any other `[attr]` takes text, a number or a boolean; an object would show as `[object Object]`.

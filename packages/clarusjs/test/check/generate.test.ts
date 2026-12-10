@@ -816,3 +816,26 @@ test('#1129: a runtime import with a long comment run and no comma type-checks q
   expect(errors).toEqual([])
   expect(Date.now() - started).toBeLessThan(10_000)
 })
+
+// #883 S5: a store's signal put in a hole shows its fields as JSON ({{ }} shows objects so), not its value: check says
+// to read it, or to bind it with shared(). A Map (its get takes a key) and a store used through shared() are fine.
+test('#883 S5: a signal in a {{ }} hole is an error that says how to show its value', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/stores.ts': `import { state, derived } from 'clarusjs/runtime'\nexport const todos = state<string[]>([])\nexport const count = derived(() => todos.get().length)\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { todos, count } from './stores.ts'
+  let items = shared(todos)
+  const seen = new Map([['a', 1]])
+</script>
+<p>{{ todos }} {{ count }}</p>
+<p>{{ items }} {{ todos.get() }} {{ count.get() }} {{ seen }}</p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:6:7 .*is not assignable to parameter of type '"a signal: show its value with \.get\(\), or bind it in the script with shared\(\)"'/),
+    expect.stringMatching(/^src\/a\.tscl:6:19 .*is not assignable to parameter of type '"a signal: /),
+  ])
+})
