@@ -59,7 +59,8 @@ function key(tag: string): string | undefined {
   if (name === 'meta') {
     if (/\scharset\b/i.test(tag)) return 'meta:charset'
     if (MANY.test(attr('property') ?? '')) return `meta:property:${attr('property')}:${attr('content')}`
-    for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}`
+    // a meta's media is part of its key: a light and a dark theme-color are two tags (#1188)
+    for (const n of ['name', 'property', 'http-equiv']) if (attr(n) !== undefined) return `meta:${n}:${attr(n)}${attr('media') ? ' ' + attr('media') : ''}`
   }
   if (name === 'link' && attr('rel') === 'canonical') return 'link:canonical'
   return undefined
