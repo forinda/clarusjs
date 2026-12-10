@@ -242,6 +242,11 @@ export function passed(props: Record<string, unknown>, inputs: readonly string[]
   // Never clarusjs's own markers (data-cl-e, data-cl-u, data-cl-path…): passed data must not spoof the runtime's wiring.
   // data-cl-persist is the author's (#783): kept across fragment swaps, it wires nothing.
   // element: an @extends component's element attributes (button's disabled, form…), passed through as well.
-  for (const k in props) if ((PASSED.test(k) || element.includes(k.toLowerCase())) && !/^data-cl-(?!persist$)/i.test(k) && !inputs.includes(k)) out[k] = props[k]
+  // Objects and functions are no attribute values (#825-10), as in a spread: never data-x="[object Object]". A style
+  // object or array is a value: the root folds it into its own style (#825-3).
+  for (const k in props) {
+    const v = props[k]
+    if ((PASSED.test(k) || element.includes(k.toLowerCase())) && !/^data-cl-(?!persist$)/i.test(k) && !inputs.includes(k) && (v === null || k === 'style' || (typeof v !== 'object' && typeof v !== 'function'))) out[k] = v
+  }
   return out
 }

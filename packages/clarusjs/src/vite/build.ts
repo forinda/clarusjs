@@ -86,6 +86,7 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     for (const route of routes) {
       globalThis.__clManifestRead = false
       globalThis.__clLoaderRan = false
+      globalThis.__clAnswered = undefined
       let response
       try {
         response = await handler.fetch(new Request('http://localhost' + route))
@@ -94,7 +95,13 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
         process.exit(1)
       }
       if (response.status !== 200) {
-        process.stderr.write('prerender ' + route + ': status ' + response.status)
+        // Who answered (a load() returning a Response), and where a redirect sends: the build can't write either.
+        const to = response.headers.get('location')
+        const status = response.status + (to ? ' → ' + to : '')
+        const by = globalThis.__clAnswered
+        process.stderr.write('prerender ' + route + ': ' + (by
+          ? by[0] + ' answered ' + status + ". A prerendered page can't depend on the request: make the route 'server' (routes: { '" + by[1] + "': 'server' }) or move the check to the client."
+          : 'status ' + status))
         process.exit(1)
       }
       const file = resolve(outDir, routeToFile(route))

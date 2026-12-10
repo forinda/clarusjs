@@ -3,7 +3,8 @@
 
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
-  import { addDays, addMonths, clamp, inRange, monthGrid, parseIso, today, weekStart } from './calendar-dates.ts'
+  import { calendarGrid } from '@clarusjs/ui-primitives/calendar-grid.js'
+  import { addMonths, clamp, inRange, monthGrid, parseIso, today } from './calendar-dates.ts'
   const props = defProps<{
     /** Prefixes its days' ids: unique on the page. */
     id?: string
@@ -15,11 +16,13 @@
     min?: string
     /** The latest day ('YYYY-MM-DD', or 'today'); later days are unavailable. */
     max?: string
+    /** Other days that can't be picked ('YYYY-MM-DD'): holidays, booked days. */
+    disabled?: string[]
     /** The language and region for its months and days, as a BCP 47 tag (en-US). */
     locale?: string
     /** The first day of the week: 0 is Sunday … 6 is Saturday. */
     firstDay?: number
-  }>(() => ({ id: 'calendar', label: 'Calendar', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
+  }>(() => ({ id: 'calendar', label: 'Calendar', range: false, min: '', max: '', disabled: [], locale: 'en-US', firstDay: 0 }))
   /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
   let value = defModel<string>(() => '')
   /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
@@ -45,7 +48,7 @@
   const weeks = () => monthGrid(focus, props.firstDay)
   const days = () =>
     weeks()[0].map((d) => ({ short: date(d.iso, { weekday: 'short' }), long: date(d.iso, { weekday: 'long' }) }))
-  const off = (iso) => (lo() !== '' && iso < lo()) || (hi() !== '' && iso > hi())
+  const off = (iso) => (lo() !== '' && iso < lo()) || (hi() !== '' && iso > hi()) || props.disabled.includes(iso)
   const picked = (iso) => (props.range ? iso === value || iso === end : iso === value)
   // Between a start and an end (or, while choosing the end, the day under the pointer).
   const between = (iso) => props.range && value !== '' && inRange(iso, value, end || hovered || value) && !picked(iso)
@@ -84,22 +87,8 @@
     focus = iso
     emit('select', iso)
   }
-  function key(event) {
-    const moves = {
-      ArrowLeft: () => addDays(focus, -1),
-      ArrowRight: () => addDays(focus, 1),
-      ArrowUp: () => addDays(focus, -7),
-      ArrowDown: () => addDays(focus, 7),
-      PageUp: () => addMonths(focus, event.shiftKey ? -12 : -1),
-      PageDown: () => addMonths(focus, event.shiftKey ? 12 : 1),
-      Home: () => weekStart(focus, props.firstDay),
-      End: () => addDays(weekStart(focus, props.firstDay), 6),
-    }
-    const move = moves[event.key]
-    if (!move) return
-    event.preventDefault()
-    show(move())
-  }
+  // The keys (a day, a week, a month, a year, the week's ends; right to left too): ui-primitives' calendarGrid.
+  const keys = (grid) => calendarGrid(grid, { focus: () => focus, onFocus: (day) => (focus = day), firstDay: props.firstDay })
   function wire() {
     now = today()
   }
@@ -115,6 +104,7 @@
     [&_:is([data-part=calendar-month],[data-part=calendar-year])]:min-h-(--ui-control-sm) [&_:is([data-part=calendar-month],[data-part=calendar-year])]:px-1 [&_:is([data-part=calendar-month],[data-part=calendar-year])]:border [&_:is([data-part=calendar-month],[data-part=calendar-year])]:border-border [&_:is([data-part=calendar-month],[data-part=calendar-year])]:rounded-lg [&_:is([data-part=calendar-month],[data-part=calendar-year])]:bg-background [&_:is([data-part=calendar-month],[data-part=calendar-year])]:text-foreground [&_:is([data-part=calendar-month],[data-part=calendar-year])]:font-[inherit] [&_:is([data-part=calendar-month],[data-part=calendar-year])]:font-semibold [&_:is([data-part=calendar-month],[data-part=calendar-year])]:cursor-pointer
     [&_[data-part=calendar-month]]:[flex:1_1_auto] [&_[data-part=calendar-month]]:w-0 [&_[data-part=calendar-month]]:ml-1 [&_[data-part=calendar-year]]:flex-none [&_[data-part=calendar-year]]:mr-1
     max-[30rem]:[&_[data-part=calendar-head]]:flex-wrap max-[30rem]:[&_[data-part=calendar-month]]:-order-2 max-[30rem]:[&_[data-part=calendar-month]]:[flex:1_1_60%] max-[30rem]:[&_[data-part=calendar-month]]:m-0 max-[30rem]:[&_[data-part=calendar-year]]:-order-1 max-[30rem]:[&_[data-part=calendar-year]]:[flex:1_1_30%] max-[30rem]:[&_[data-part=calendar-year]]:m-0 max-[30rem]:[&_[data-part=calendar-prev]]:mr-auto
+    [&_[data-part=calendar-icon]]:contents [&_[data-part=calendar-icon]:has(~*)]:hidden
     [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:shrink-0 [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:grid [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:place-items-center [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:size-(--ui-control-sm) [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:p-0 [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:border [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:border-border [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:rounded-lg [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:bg-background [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:text-foreground [&_:is([data-part=calendar-prev],[data-part=calendar-next],[data-part=calendar-prev-year],[data-part=calendar-next-year])]:cursor-pointer
     [&_[data-part=calendar-grid]]:border-collapse [&_[data-part=calendar-grid]_td]:p-[calc(var(--ui-space)/4)]
     [&_[data-part=calendar-grid]_th]:pt-0 [&_[data-part=calendar-grid]_th]:px-0 [&_[data-part=calendar-grid]_th]:pb-1 [&_[data-part=calendar-grid]_th]:text-muted-foreground [&_[data-part=calendar-grid]_th]:font-normal [&_[data-part=calendar-grid]_th]:text-(length:--ui-text-sm)
@@ -123,6 +113,7 @@
     [&_[data-part=calendar-day][aria-current=date]]:font-bold [&_[data-part=calendar-day][aria-current=date]]:underline [&_[data-part=calendar-day][aria-current=date]]:underline-offset-3
     [&_[data-part=calendar-day][data-between=true]]:rounded-none [&_[data-part=calendar-day][data-between=true]]:bg-accent
     [&_[data-part=calendar-day][aria-pressed=true]]:bg-primary [&_[data-part=calendar-day][aria-pressed=true]]:text-primary-foreground
+    forced-colors:[&_[data-part=calendar-day][aria-pressed=true]]:forced-color-adjust-none forced-colors:[&_[data-part=calendar-day][aria-pressed=true]]:bg-[Highlight] forced-colors:[&_[data-part=calendar-day][aria-pressed=true]]:text-[HighlightText] forced-colors:[&_[data-part=calendar-day][data-between=true]]:border-y forced-colors:[&_[data-part=calendar-day][data-between=true]]:border-solid forced-colors:[&_[data-part=calendar-day][data-between=true]]:border-[color:Highlight] forced-colors:[&_[data-part=calendar-day]:focus-visible]:outline-[CanvasText]
     [&_[data-part=calendar-day][aria-disabled=true]]:opacity-40 [&_[data-part=calendar-day][aria-disabled=true]]:cursor-not-allowed
     [&_[data-part=calendar-day]:focus-visible]:outline-(length:--ui-focus-width) [&_[data-part=calendar-day]:focus-visible]:outline-ring [&_[data-part=calendar-day]:focus-visible]:outline-offset-1
     [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-(length:--ui-focus-width) [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-ring [&_:is([data-part=calendar-prev],[data-part=calendar-next]):focus-visible]:outline-offset-1
@@ -135,7 +126,7 @@
       aria-label="Previous year"
       (click)="show(clamp(addMonths(focus, -12), lo(), hi()))"
     >
-      <icon name="lucide:chevrons-left" />
+      <span data-part="calendar-icon"><icon name="lucide:chevrons-left" /></span><slot name="prev-year" />
     </button>
     <button
       type="button"
@@ -143,7 +134,7 @@
       aria-label="Previous month"
       (click)="show(clamp(addMonths(focus, -1), lo(), hi()))"
     >
-      <icon name="lucide:chevron-left" />
+      <span data-part="calendar-icon"><icon name="lucide:chevron-left" /></span><slot name="prev" />
     </button>
     <p data-part="calendar-title" aria-live="polite">{{ date(focus, { month: 'long', year: 'numeric' }) }}</p>
     <select
@@ -170,7 +161,7 @@
       aria-label="Next month"
       (click)="show(clamp(addMonths(focus, 1), lo(), hi()))"
     >
-      <icon name="lucide:chevron-right" />
+      <span data-part="calendar-icon"><icon name="lucide:chevron-right" /></span><slot name="next" />
     </button>
     <button
       type="button"
@@ -178,13 +169,13 @@
       aria-label="Next year"
       (click)="show(clamp(addMonths(focus, 12), lo(), hi()))"
     >
-      <icon name="lucide:chevrons-right" />
+      <span data-part="calendar-icon"><icon name="lucide:chevrons-right" /></span><slot name="next-year" />
     </button>
   </div>
   <table
     data-part="calendar-grid"
     [aria-label]="props.label + ', ' + date(focus, { month: 'long', year: 'numeric' })"
-    (keydown)="key($event)"
+    [use]="keys"
   >
     <thead>
       <tr>
@@ -201,6 +192,7 @@
               <button
                 type="button"
                 [id]="props.id + '-' + d.iso"
+                [data-date]="d.iso"
                 data-part="calendar-day"
                 [tabindex]="d.iso === focus ? 0 : -1"
                 [aria-label]="

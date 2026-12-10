@@ -40,7 +40,7 @@ Copy it into `src/components/ui/` as `checkbox-group.css`. It's the same as `@cl
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
-- **Selectors:** `data-part` names `checkbox-group`, `legend`, `checkbox` and `label`, and the checkbox rules it shares: `switch`. The "all" box's label has `data-all`; each box's label has `data-checked`, `data-disabled`, and the "all" box's `data-indeterminate` when some are checked.
+- **Selectors:** `data-part` names `checkbox-group`, `legend`, `checkbox` and `label`, and the checkbox rules it shares: `switch`, `checkbox-indicator`. The "all" box's label has `data-all`; each box's label has `data-checked`, `data-disabled`, and the "all" box's `data-indeterminate` when some are checked.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

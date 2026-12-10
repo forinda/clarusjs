@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -29,23 +36,23 @@
     font: var(--ui-font-size) var(--ui-font);
     overflow: auto;
   }
-  :where([data-part='sidebar']) a {
+  :where([data-part='sidebar'] a) {
     display: block;
     padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
     border-radius: var(--ui-radius);
     color: inherit;
     text-decoration: none;
   }
-  :where([data-part='sidebar']) a:hover {
+  :where([data-part='sidebar'] a:not([aria-current='page'])):hover {
     background: var(--ui-muted-bg);
   }
   /* The current page: the accent's soft tint, and a bar at its start edge (not by colour alone). */
-  :where([data-part='sidebar']) a[aria-current='page'] {
+  :where([data-part='sidebar'] a[aria-current='page']) {
     background: var(--ui-sidebar-accent);
     color: var(--ui-sidebar-accent-fg);
     box-shadow: inset 3px 0 0 var(--ui-accent);
   }
-  :where([data-part='sidebar']) a[aria-current='page']:dir(rtl) {
+  :where([data-part='sidebar'] a[aria-current='page']):dir(rtl) {
     box-shadow: inset -3px 0 0 var(--ui-accent);
   }
   :where([data-part='sidebar-trigger']) {
@@ -87,7 +94,7 @@
   }
   /* Forced colours drop the tint and the bar: the current page is underlined. */
   @media (forced-colors: active) {
-    :where([data-part='sidebar']) a[aria-current='page'] {
+    :where([data-part='sidebar'] a[aria-current='page']) {
       text-decoration: underline;
     }
   }

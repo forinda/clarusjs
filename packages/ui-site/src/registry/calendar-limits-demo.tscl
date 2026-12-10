@@ -4,13 +4,14 @@
   let day = state('2026-11-18')
 </script>
 
-{{-- Only days from November 9 to 27, and the week starting on Monday. --}}
+{{-- Only weekdays from November 9 to 27 (the weekends listed in disabled), and the week starting on Monday. --}}
 <div class="demo example">
   <uiCalendar
     id="limits-cal"
     label="Pick a weekday this month"
     min="2026-11-09"
     max="2026-11-27"
+    [disabled]="['2026-11-14', '2026-11-15', '2026-11-21', '2026-11-22']"
     [firstDay]="1"
     [(value)]="day"
   />

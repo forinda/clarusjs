@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -37,13 +44,25 @@
     color: var(--ui-muted);
     cursor: pointer;
   }
-  :where([data-part='tab'])[aria-selected='true'] {
+  :where([data-part='tab'][aria-selected='true']) {
     border-bottom-color: var(--ui-accent);
     color: var(--ui-fg);
   }
   :where([data-part='tabs']) > :where([data-part='panel']) {
     padding: var(--ui-space-3) calc(var(--ui-space) * 0.5);
     color: var(--ui-fg);
+  }
+  /* Forced colours turn every tab's underline CanvasText and drop the colour: the selected tab is a Highlight fill. */
+  @media (forced-colors: active) {
+    :where([data-part='tab'][aria-selected='true']) {
+      forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
+      background: Highlight;
+      color: HighlightText;
+      border-bottom-color: Highlight;
+    }
+    :where([data-part='tab'][aria-selected='true']) * {
+      color: inherit;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -25,6 +25,14 @@ Unchecked, checked, and disabled either way.
 
 <<< ../../registry/checkbox-states-demo.tscl
 
+### Your own icon
+
+The `indicator` slot takes an icon of yours: the box is drawn plain and the icon sits on it while checked (or mixed). Empty, the browser's own box shows. The wrapper can't pass the slot on yet (forinda/clarusjs#1263), so this uses `checkbox.tscl` from `@clarusjs/ui-primitives`, which the same styles cover.
+
+<checkboxIconDemo />
+
+<<< ../../registry/checkbox-icon-demo.tscl
+
 ## API
 
 <componentApi name="checkbox" />
@@ -46,7 +54,7 @@ Copy it into `src/components/ui/` as `checkbox.tscl`. Its `<style global>` is th
 ## Styling
 
 - **On the root:** this wrapper is an island around `checkbox.tscl` from `@clarusjs/ui-primitives`, and attributes on its tag don't reach that part yet (a framework limit). For `class`, `style`, `id`, `aria-*` or `data-*` on it, put them on a wrapping element of your own, or use `checkbox.tscl` from `@clarusjs/ui-primitives` directly: its root takes them, and these styles apply the same.
-- **Selectors:** `data-part` names `switch`, `checkbox`.
+- **Selectors:** `data-part` names `switch`, `checkbox`, `checkbox-indicator` (the `indicator` slot's box; empty, it takes no room); state attribute `data-state` (`checked`, `unchecked`, `indeterminate`).
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs
