@@ -644,17 +644,21 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
       }
       find(node.left)
       if (targets.size) {
-        // A shorthand property is written out ({ a } → { a: __cl_d0 }, { c = x } → { c: __cl_d1 = x }).
-        // ponytail: a default reads the signals as they were before the assignment ({ a, c = a } = p gives c the old a,
-        // JavaScript the new one); reading the temporaries assigned so far would match it.
+        // A shorthand property is written out ({ a } → { a: __cl_d0 }, { c = x } → { c: __cl_d1 = x }). A default reads
+        // a target through its temporary, which starts as the signal's value: { a, c = a } = p gives c the a just
+        // assigned, as JavaScript (and the server's render) does. Only one a default reads starts with a get(): an
+        // effect destructuring into signals doesn't follow them all.
+        const temp = new Map([...targets].map(([t, v]) => [t.name as string, v] as const).reverse())
+        const read = new Set<string>()
         const inPattern: Hook = (n, parent, key) =>
           targets.get(n) ?? (n.type === 'Property' && n.shorthand && (targets.has(n.value) || targets.has(n.value.left))
             ? `${n.key.name}: ${print(n.value, code, inPattern, n, 'value')}`
-            : hook(n, parent, key))
+            : isSignal(n) && !isBinding(parent, key) && temp.has(n.name) ? (read.add(temp.get(n.name)!), temp.get(n.name)) : hook(n, parent, key))
         const pattern = print(node.left, code, inPattern, node, 'left')
-        const temps = [...targets.values()]
-        const sets = [...targets].map(([t, temp]) => `${t.name}.set(${temp})`).join(', ')
-        return `((__cl_v, ${temps.join(', ')}) => (${pattern} = __cl_v, ${sets}, __cl_v))(${rec(node.right)})`
+        const temps = [...targets].map(([t, v]) => (read.has(v) ? `${v} = ${t.name}.get()` : v))
+        const sets = [...targets].map(([t, v]) => `${t.name}.set(${v})`).join(', ')
+        // The right side in parentheses: a sequence ((0, [3, 4])) stays one argument.
+        return `((__cl_v, ${temps.join(', ')}) => (${pattern} = __cl_v, ${sets}, __cl_v))((${rec(node.right)}))`
       }
     }
     if (node.type === 'AssignmentExpression' && isSignal(node.left)) {
@@ -1136,7 +1140,7 @@ export function unnotifiedLets(code: string, handlers: string[]): { name: string
  * unnotifiedLets' (non-reactive-update). `forms`: the name clarusjs/forms' form() has here (formName), whose first
  * argument is the signal itself, followed (as clientHook passes it).
  */
-export function snapshots(code: string, handlers: string[], forms?: string): { name: string; start: number; kind: string; init: string; signal: string }[] {
+export function snapshots(code: string, handlers: string[], forms?: string): { name: string; start: number; kind: string; init: string; initStart: number; initEnd: number; signal: string }[] {
   const ast = parseScript(code)
   const signals = new Set<string>()
   for (const stmt of ast.body as N[]) {
@@ -1144,15 +1148,26 @@ export function snapshots(code: string, handlers: string[], forms?: string): { n
   }
   if (!signals.size) return []
   const written = new Set(unnotifiedLets(code, handlers).map((l) => l.name))
-  const found: { name: string; start: number; kind: string; init: string; signal: string }[] = []
+  const found: { name: string; start: number; kind: string; init: string; initStart: number; initEnd: number; signal: string }[] = []
   for (const stmt of ast.body as N[]) {
     if (stmt.type !== 'VariableDeclaration') continue
     for (const d of stmt.declarations as N[]) {
       if (d.id.type !== 'Identifier' || !d.init || signalCall(d.init) || written.has(d.id.name)) continue
-      if (forms && d.init.type === 'CallExpression' && d.init.callee.type === 'Identifier' && d.init.callee.name === forms) continue
       const init = code.slice(d.init.start, d.init.end)
-      const signal = [...signals].find((n) => referencesNames(init, new Set([n]), true))
-      if (signal) found.push({ name: d.id.name, start: d.id.start, kind: stmt.kind, init, signal })
+      // A signal passed straight to the forms engine's form(), wherever the call is, is the signal itself: it follows it
+      let read = init
+      if (forms) {
+        const blank = (n: N) => {
+          if (!n || typeof n !== 'object') return
+          if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === forms) {
+            for (const a of n.arguments as N[]) if (a.type === 'Identifier') read = read.slice(0, a.start - d.init.start) + ' '.repeat(a.end - a.start) + read.slice(a.end - d.init.start)
+          }
+          for (const v of Object.values(n)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === 'object' && typeof (c as N).type === 'string') blank(c as N)
+        }
+        blank(d.init)
+      }
+      const signal = [...signals].find((n) => referencesNames(read, new Set([n]), true))
+      if (signal) found.push({ name: d.id.name, start: d.id.start, kind: stmt.kind, init, initStart: d.init.start, initEnd: d.init.end, signal })
     }
   }
   return found

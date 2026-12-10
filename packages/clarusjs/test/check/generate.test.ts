@@ -836,6 +836,7 @@ test('#883 S5: a signal in a {{ }} hole is an error that says how to show its va
   })
   expect(errors).toEqual([
     expect.stringMatching(/^src\/a\.tscl:6:7 .*is not assignable to parameter of type '"a signal: show its value with \.get\(\), or bind it in the script with shared\(\)"'/),
-    expect.stringMatching(/^src\/a\.tscl:6:19 .*is not assignable to parameter of type '"a signal: /),
+    // a derived value has no set(): shared() doesn't take it, so .get() is the only advice (#1303 review)
+    expect.stringMatching(/^src\/a\.tscl:6:19 .*is not assignable to parameter of type '"a read-only signal: show its value with \.get\(\)"'/),
   ])
 })

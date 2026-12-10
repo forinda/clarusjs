@@ -211,12 +211,39 @@ test('#883 C2: a destructuring assignment sets each state it names, in a functio
   expect(log()).toBe('1|2||0|')
   click('.swap')
   expect(log()).toBe('2|1||0|')
-  // b: plain writes the plain let, not the state b. ponytail: c's default reads a as it was before (2); JavaScript
-  // would have assigned a (9) first.
+  // b: plain writes the plain let, not the state b. c's default reads a as just assigned (9), as JavaScript (and the
+  // server's render) does.
   click('.load')
-  expect(log()).toBe('9|1|d2|0|{"a":9,"b":4}')
+  expect(log()).toBe('9|1|d9|0|{"a":9,"b":4}')
   click('.rest')
   expect(log()).toBe('5|1|x,y|0|{"a":9,"b":4}')
   click('.inline')
   expect(log()).toBe('10|50|x,y|0|{"a":9,"b":4}')
+})
+
+test('#883 C2 review: a right side written as a sequence stays one value', async () => {
+  const { log } = await mount(`<script>
+  let a = state(1)
+  let b = state(2)
+</script>
+<button type="button" class="seq" (click)="[a, b] = (0, [3, 4])">seq</button>
+<output>{{ a }}|{{ b }}</output>
+`)
+  click('.seq')
+  expect(log()).toBe('3|4')
+})
+
+test('#883 C2 review: an effect that destructures into signals follows only what it reads', async () => {
+  const { log } = await mount(`<script>
+  let src = state([1, 2])
+  let a = state({ x: 0 })
+  let b = state({ x: 0 })
+  effect(() => { [a, b] = src.map((x) => ({ x })) }) // new objects each run: following a and b would loop
+</script>
+<button type="button" class="next" (click)="src = [3, 4]">next</button>
+<output>{{ a.x }}|{{ b.x }}</output>
+`)
+  expect(log()).toBe('1|2')
+  click('.next')
+  expect(log()).toBe('3|4')
 })

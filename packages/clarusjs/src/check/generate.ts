@@ -182,7 +182,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('declare function __cl_text(value: string | number | null | undefined): void\n')
   // {{ }} as text (#883 S5): anything ({{ }} shows an object as JSON), except a signal, whose fields that would show:
   // a store used without shared(). A zero-argument get() is a signal's (a Map's get takes a key).
-  emit('declare function __cl_show<T>(value: T extends { get(): unknown } ? "a signal: show its value with .get(), or bind it in the script with shared()" : T): void\n')
+  // A writable store can also be bound with shared(); a derived value (get() only) can't (#1303 review)
+  emit('declare function __cl_show<T>(value: T extends { get(): unknown; set(v: never): void } ? "a signal: show its value with .get(), or bind it in the script with shared()" : T extends { get(): unknown } ? "a read-only signal: show its value with .get()" : T): void\n')
   // A name the DOM doesn't know is a custom event (a child island's CustomEvent, with its detail).
   // currentTarget is the element the handler is on (an unknown tag: HTMLElement). Helper types are exported only so a
   // file that doesn't use one isn't an unused declaration under noUnusedLocals.

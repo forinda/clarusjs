@@ -593,8 +593,10 @@ export const lintRules: LintRuleDef[] = [
       try { found = snapshots(script.code, handlers, formName(splitImports(script.code, file, source, script.start).imports.map((i) => i.text))) } catch { return } // the compiler reports it
       for (const f of found) {
         if (![...expressions(parsed.nodes, true, f.name)].some((e) => { try { return referencesNames(e, new Set([f.name]), true) } catch { return false } })) continue
-        const at = script.start + script.code.indexOf(f.init, f.start)
-        report(script.start + f.start, `${f.name} is worked out once from ${f.signal}, so the page won't follow ${f.signal}'s changes: ${f.kind} ${f.name} = derived(() => ${f.init.length > 40 || f.init.includes('\n') ? '…' : f.init})`, { start: at, end: at + f.init.length, text: `derived(() => ${f.init})` })
+        // The initialiser as written (script.code has its TypeScript blanked), found by its position
+        const at = script.start + f.initStart, end = script.start + f.initEnd
+        const init = source.slice(at, end)
+        report(script.start + f.start, `${f.name} is worked out once from ${f.signal}, so the page won't follow ${f.signal}'s changes: ${f.kind} ${f.name} = derived(() => ${init.length > 40 || init.includes('\n') ? '…' : init})`, { start: at, end, text: `derived(() => ${init})` })
       }
     },
   },

@@ -647,3 +647,18 @@ test('state-snapshot: reads inside functions, signals\' own initialisers, values
   ]
   for (const src of ok) expect(said(src), src).toEqual([])
 })
+
+test('state-snapshot review: the fix wraps the initialiser where it is, keeping its TypeScript', () => {
+  // the name starts like the signal: the initialiser is found by position, not by searching for its text
+  const src = '<script>\n  let n = state(1)\n  const n2 = n\n</script>\n<p>{{ n2 }}</p><button (click)="n++">+</button>'
+  expect(applyFixes(src, snapshot(src))).toContain('const n2 = derived(() => n)')
+  const ts = '<script lang="ts">\n  let n = state(1)\n  const make = <T,>(x: T): T => x\n  const box = make<number>(n as number)\n</script>\n<p>{{ box }}</p><button (click)="n++">+</button>'
+  expect(applyFixes(ts, snapshot(ts))).toContain('const box = derived(() => make<number>(n as number))')
+  expect(said(ts)[0]).toContain('derived(() => make<number>(n as number))')
+})
+
+test('state-snapshot review: a signal passed to form() inside another value is the signal itself, followed', () => {
+  expect(said("<script>import { form } from 'clarusjs/forms'\nlet values = state({ a: '' }); const holder = { form: form(values) }</script><p>{{ holder.form.dirty }}</p>")).toEqual([])
+  // other reads in the same initialiser still count
+  expect(said("<script>import { form } from 'clarusjs/forms'\nlet values = state({ a: '' }); let n = state(1); const holder = { form: form(values), n: n + 1 }</script><p>{{ holder.n }}</p>")).toHaveLength(1)
+})

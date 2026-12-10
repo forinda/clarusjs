@@ -20,7 +20,7 @@ description: "Reactive state and derived values in islands, starting from the se
 
 A plain `let` isn't state: change it in a function or a handler and the page keeps showing its first value. The [`non-reactive-update`](/guide/lint#rules) lint rule points this out with the line to write (`let count = state(0)`).
 
-Destructuring writes each state it names: `[a, b] = [b, a]` swaps two states, and `({ name, age } = profile)` sets both. A default in the pattern reads the states as they were before the assignment.
+Destructuring writes each state it names: `[a, b] = [b, a]` swaps two states, and `({ name, age } = profile)` sets both. A default in the pattern sees what the pattern has assigned before it, as in JavaScript: `({ a, c = a } = p)` gives `c` the new `a`.
 
 ```tscl
 <button type="button" (click)="[left, right] = [right, left]">Swap</button>
