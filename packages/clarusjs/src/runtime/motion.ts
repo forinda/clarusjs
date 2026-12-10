@@ -139,7 +139,7 @@ function run(el: Element, dir: Dir, name: string, o: TransitionOptions): { done:
   }
 }
 
-// A leaving node (neutralise()): an app sets [inert] too, so that can't tell.
+// A leaving node (an app sets [inert] too: #1224).
 type Gone = { __cl_gone?: 1 }
 
 /**
@@ -168,8 +168,7 @@ function neutralise(nodes: Node[], island: Element): void {
     }
     el.setAttribute('inert', '')
     el.setAttribute('aria-hidden', 'true')
-    // Leaving, for dev island swaps (hot.ts): a property, not [inert], which an app sets too (#1224). The loader goes by
-    // data-cl-ready, set above on the islands that never attached.
+    // For hot.ts (the loader goes by data-cl-ready, set above)
     ;(el as Element & Gone).__cl_gone = 1
   }
   // No reshaped(): the comments taken out are never slot markers ([s, ]s), so the slot counts kept so far still hold.
@@ -320,8 +319,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
     frame(start, end, update) {
       // Nothing slides under reduced motion: the rows take their places at once.
       if (reduced() || o.css === false) return update()
-      // Each row's place before the update; `top` is the row's top-level node, marked gone once the row leaves (not
-      // [inert]: a row the app makes inert still moves, #1224).
+      // Each row's place before the update; `top` is the row's top-level node, marked gone once the row leaves.
       const before = new Map<HTMLElement, [DOMRect, number, number, number, Element & Gone]>()
       for (const top of between(start, end) as (Element & Gone)[]) if (top.nodeType === 1 && !top.__cl_gone) for (const el of targets([top]) as HTMLElement[]) before.set(el, [el.getBoundingClientRect(), el.offsetLeft, el.offsetTop, el.offsetWidth, top])
       update()

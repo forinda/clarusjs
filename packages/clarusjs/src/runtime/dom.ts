@@ -115,13 +115,12 @@ function scan(ctx: Ctx): { holes: Hole[]; blocks: Block[]; fors: For[]; regions:
   const blocks: Block[] = []
   const fors: For[] = []
   const regions: Range[] = []
-  // kind: the marker's letter ('' a hole, b @if, f @for, c a child component, r a row, e @empty)
+  // kind: '' a hole, else the marker's letter
   type Open = { kind: string; index: number; k: number; start: Comment; rows: Range[]; empty: Range | null }
   const open: Open[] = []
   const take = (c: Comment) => {
     const data = c.data
-    const push = (kind: string, index = 0, k = 0) => open.push({ kind, index, k, start: c, rows: [], empty: null }) // k: a block's branch
-    // [N, [bN:K, [fN, [cN
+    const push = (kind: string, index = 0, k = 0) => open.push({ kind, index, k, start: c, rows: [], empty: null })
     const m = /^\[(?:b(\d+):(-?\d+)|([fc]?)(\d+))$/.exec(data)
     if (m) push(m[1] ? 'b' : m[3]!, +(m[1] ?? m[4]!), +m[2]!)
     else if (data === '[r' || data === '[e') push(data[1]!)
@@ -753,8 +752,7 @@ function fromChild(ctx: Ctx, index: number, type: string, name: string, take: (e
     const from = event.target as Node
     // Only from inside this region: 4 = the target follows the start marker, 2 = it precedes the end marker.
     if (detail.name !== name || !(r.start.compareDocumentPosition(from) & 4) || !(r.end.compareDocumentPosition(from) & 2)) return
-    // Only the island this region binds, its top-level node (#864): one in that island's slot content, which nobody
-    // bound (tabs in tabs, of the same name), keeps its own.
+    // Only the island this region binds (#864): one in its slot content (tabs in tabs) keeps its own.
     if (from.parentNode !== host || !accept(from)) return
     event.stopPropagation()
     take(event, detail)

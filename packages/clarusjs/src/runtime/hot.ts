@@ -7,8 +7,7 @@ import { parse, stringify } from './serialize.ts'
 
 type Hot = Element & { __cl_hot?: () => Record<string, unknown> }
 
-// A copy still leaving (@transition) isn't the page's any more: motion.ts marks it. Not [inert], which an app sets too
-// (a closed drawer, whose islands are the page's: #1224).
+// A copy still leaving (@transition, marked by motion.ts) isn't the page's. Not [inert]: an app sets it too (#1224).
 const leaving = (el: Element) => {
   for (let n: Node | null = el; n; n = n.parentNode) if ((n as { __cl_gone?: 1 }).__cl_gone) return true
   return false
