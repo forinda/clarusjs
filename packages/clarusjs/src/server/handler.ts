@@ -667,7 +667,12 @@ export function createHandler(
         }
         // A Response (such as redirect()) is the answer, for the page as for its fragment or data: a navigator
         // that followed a redirect then loads the target page normally.
-        if (loaded instanceof Response) return loaded
+        if (loaded instanceof Response) {
+          // Prerendering, a page that answers with anything but itself fails the build: prerender names who answered.
+          const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
+          if (g.__clPrerender) g.__clAnswered = [dataFile, found.route.path]
+          return loaded
+        }
         if (loaded === null || typeof loaded !== 'object' || Array.isArray(loaded)) {
           return fail(`${dataFile}: load() must return an object of page inputs (or a Response, such as redirect()), got ${Array.isArray(loaded) ? 'an array' : loaded === null ? 'null' : typeof loaded}`)
         }
