@@ -1,7 +1,12 @@
 // Attach helpers: find markers in server HTML and keep them updated. Browser only. Never re-renders existing HTML;
 // only @if branches and @for rows that did not exist on the server are rendered here.
 import { attrValue, spreadAttrs } from './attrs.ts'
-import { afterWiring, batch, effect, onDispose, scope, state, untrack, type Signal } from './signals.ts'
+import { display } from './display.ts'
+import { afterWiring, batch, currentOwner, effect, onDispose, scope, state, untrack, within, type Signal } from './signals.ts'
+
+// A branch's, row's or region's scope (#1299): its block disposes it, not the run of the block's effect that made it
+// (an @if re-run that keeps its branch keeps its wiring). @internal
+export const detached = (fn: () => void): (() => void) => within(null, () => scope(fn))
 
 /** @internal Compiled components call this; apps don't. */
 export type Hole = { start: Comment; end: Comment }
@@ -90,7 +95,10 @@ let slots: WeakMap<Node, number> | null = null
 const step = (depth: number, n: Node) => (n.nodeType !== 8 ? depth : (n as Comment).data === '[s' ? depth + 1 : (n as Comment).data === ']s' && depth ? depth - 1 : depth)
 /** The DOM's shape changed: counts kept so far may be wrong. */
 /** @internal Nodes were added or removed: cached slot ranges are stale. */
-export const reshaped = () => { if (slots) slots = new WeakMap() }
+export const reshaped = () => { if (slots) slots = new WeakMap(), scans = new WeakMap() }
+// Each context's markers, kept while keepSlots() runs like the slot counts (#1301 P5): an island's holes, blocks, lists
+// and regions are found in one walk, not one per call.
+let scans: WeakMap<Ctx, Scan> | null = null
 /**
  * Run `fn` with openSlots() counts kept between calls; nothing outside this file may add or remove nodes meanwhile.
  * @internal The loader (attach) and the forms engine (refresh) call this.
@@ -98,7 +106,8 @@ export const reshaped = () => { if (slots) slots = new WeakMap() }
 export function keepSlots<T>(fn: () => T): T {
   if (slots) return fn()
   slots = new WeakMap()
-  try { return fn() } finally { slots = null }
+  scans = new WeakMap()
+  try { return fn() } finally { slots = scans = null }
 }
 
 /** The island a context's root stands for: itself when it is one, else the island it is in (null: none). */
@@ -109,7 +118,10 @@ const islandOf = (root: Element) => (root.localName === 'cl-island' ? root : own
  * holes `<!--[N-->`, @if blocks `<!--[bN:K-->`, @for lists `<!--[fN-->` with rows `<!--[r-->` and `<!--[e-->`,
  * all closed by `<!--]-->`.
  */
-function scan(ctx: Ctx): { holes: Hole[]; blocks: Block[]; fors: For[]; regions: Range[] } {
+type Scan = { holes: Hole[]; blocks: Block[]; fors: For[]; regions: Range[] }
+function scan(ctx: Ctx): Scan {
+  const kept = scans?.get(ctx)
+  if (kept) return kept
   const root = rootOf(ctx)
   const holes: Hole[] = []
   const blocks: Block[] = []
@@ -155,7 +167,9 @@ function scan(ctx: Ctx): { holes: Hole[]; blocks: Block[]; fors: For[]; regions:
   const near = 'root' in ctx && ctx.start.parentNode === ctx.end.parentNode
   if (near) visit(ctx.start.nextSibling, ctx.end, 0)
   else visit(root.firstChild, null, 0)
-  return { holes, blocks, fors, regions }
+  const out = { holes, blocks, fors, regions }
+  scans?.set(ctx, out)
+  return out
 }
 
 /** Hole markers in `ctx`, by index. @internal */
@@ -225,7 +239,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         current = k
       }
       first = false
-      dispose = k >= 0 ? scope(() => branches[k]!.wire()) : null
+      dispose = k >= 0 ? detached(() => branches[k]!.wire()) : null
     })
   })
 }
@@ -333,7 +347,7 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
         if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
       first = false
-      dispose = scope(wire)
+      dispose = detached(wire)
     })
   })
 }
@@ -375,10 +389,10 @@ export function forBlock(
   const wireRow = (range: Range, key: unknown, item: unknown, i: number): Row => {
     const itemS = state(item)
     const indexS = state(i)
-    const dispose = scope(() => row.wire({ root, ...range }, itemS, indexS, count))
+    const dispose = detached(() => row.wire({ root, ...range }, itemS, indexS, count))
     return { ...range, key, item: itemS, index: indexS, dispose }
   }
-  const wireEmpty = (range: Range) => ({ ...range, dispose: empty ? scope(() => empty.wire({ root, ...range })) : () => {} })
+  const wireEmpty = (range: Range) => ({ ...range, dispose: empty ? detached(() => empty.wire({ root, ...range })) : () => {} })
 
   onDispose(() => {
     for (const r of rows) r.dispose()
@@ -453,14 +467,21 @@ export function forBlock(
         let anchor: Node = f.start
         const p = anchor.parentNode as Node & { moveBefore?: Node['insertBefore'] }
         const move = p.moveBefore ?? p.insertBefore
+        const put = (r: Range, ref: Node | null) => { for (const n of rangeNodes(r.start, r.end)) move.call(p, n, ref) }
         const a = document.activeElement as HTMLElement | null
+        // The same rows in another order, the first one out of place now last of those that changed (#1301 P7: dragged
+        // forward, or one of two trading places): it goes straight there, and the loop below moves at most one more.
+        // ponytail: other reorders move each row that's out of place; moves by longest increasing subsequence are the upgrade.
+        let x = 0, y = next.length - 1
+        while (next[x] == rows[x] && x < y) x++
+        while (next[y] == rows[y] && y > x) y--
+        if (next[y] == rows[x] && x < y && !old.size && !added.length) put(rows[x]!, rows[y]!.end.nextSibling)
         for (const r of next) {
           // With @transition, leaving rows (no markers left) sit between live ones: stepped over, they keep their place.
           let at = anchor.nextSibling
           if (t) while (at && at.nodeType !== 8) at = at.nextSibling
           if (at !== r.start) {
-            const ref = anchor.nextSibling
-            for (const n of rangeNodes(r.start, r.end)) move.call(p, n, ref)
+            put(r, anchor.nextSibling)
             reshaped()
           }
           anchor = r.end
@@ -490,7 +511,7 @@ export function forBlock(
 export function text(hole: Hole, fn: () => unknown): void {
   effect(() => {
     const value = fn()
-    const s = value == null ? '' : String(value)
+    const s = display(value)
     const first = hole.start.nextSibling
     if (first && first !== hole.end && first.nodeType === 3 && first.nextSibling === hole.end) {
       if ((first as Text).data !== s) (first as Text).data = s
@@ -528,26 +549,33 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
     for (const c of [0, 1]) root.addEventListener(type, (e) => {
       if (e.bubbles == !!c) return
       // The path as dispatched (#832): a handler that removes its own element (a row's delete button) doesn't cut off
-      // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone.
+      // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone. All of its
+      // handlers' writes update the page once, after them (#1299): one batch.
       try {
-        for (const at of e.bubbles ? e.composedPath() : [e.target!]) {
-          // currentTarget is the element whose handlers run (#832 item 2), not the island, as it would be with a
-          // listener of their own (and as check types it).
-          Object.defineProperty(e, 'currentTarget', { value: at, configurable: true })
-          // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
-          for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
-          if (at === root || e.cancelBubble) break
-        }
+        batch(() => {
+          for (const at of e.bubbles ? e.composedPath() : [e.target!]) {
+            // currentTarget is the element whose handlers run (#832 item 2), not the island, as it would be with a
+            // listener of their own (and as check types it).
+            Object.defineProperty(e, 'currentTarget', { value: at, configurable: true })
+            // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
+            for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
+            if (at === root || e.cancelBubble) break
+          }
+        })
       } finally {
         delete (e as { currentTarget?: EventTarget }).currentTarget // the island's again, for its other listeners
       }
     }, !!c)
   }
+  // A handler runs in the scope it was wired in (#1299): what it creates (an effect, onDispose) ends with its island,
+  // branch or row. ponytail: after an await it has none; a handler keeps scope()'s dispose for that.
+  const o = currentOwner()
+  const h = (e: Event, el: Element) => within(o, () => fn(e, el))
   for (const el of els) {
     let list = handlers.get(el)
     if (!list) handlers.set(el, (list = []))
-    list.push(fn)
-    onDispose(() => { const at = list.indexOf(fn); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
+    list.push(h)
+    onDispose(() => { const at = list.indexOf(h); if (at !== -1) list.splice(at, 1) }) // a removed branch or row stops listening
   }
 }
 
@@ -709,8 +737,8 @@ export function prop(ctx: Ctx, index: number, name: string, fn: () => unknown, c
 
 /**
  * A @model input: writing it asks the parent island to update its state (a bubbling, cancelable cl:model event from
- * the island); when no parent takes it (a top-level island), the input keeps the value itself. New props from the
- * parent set it with own().
+ * the island) and keeps the value itself meanwhile (a top-level island's is its own). New props from the parent set
+ * it with own().
  * @internal Compiled components call this; apps don't.
  */
 export function modelInput<T>(root: Element, name: string, initial: T): Signal<T> & { own(value: T): void } {
@@ -722,8 +750,11 @@ export function modelInput<T>(root: Element, name: string, initial: T): Signal<T
     initial,
     get: value.get,
     own(next) { if (was !== (was = sent())) value.set(next) },
+    // It keeps what it wrote whether or not a parent takes it: the parent's new props come after the event's handlers
+    // (one batch, #1299), and a second write in the same handler reads this one. The parent's props then win.
     set(next) {
-      if (root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))) value.set(next)
+      root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))
+      value.set(next)
     },
   }
 }

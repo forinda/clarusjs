@@ -1,5 +1,6 @@
 // HTML-string helpers used by compiled code on the server (render) and in the browser (branch HTML for @if).
 import { attrValue, spreadAttrs } from './attrs.ts'
+import { display } from './display.ts'
 
 /** The mark of h()'s output (clarusjs/views). Symbol.for: two copies of the module agree. @internal */
 export const HTML = Symbol.for('clarusjs.html')
@@ -11,7 +12,7 @@ export function escape(value: unknown): string {
   if (value == null) return ''
   // h()'s output (clarusjs/views): HTML built from escaped parts, marked with a symbol data can't carry (JSON can't).
   if (typeof value === 'object' && (value as { [HTML]?: unknown })[HTML] === true) return (value as { html: string }).html
-  return String(value).replace(/[&<>"']/g, (ch) => ENTITIES[ch]!)
+  return display(value).replace(/[&<>"']/g, (ch) => ENTITIES[ch]!)
 }
 
 /** A value as JSON for a <script> (JSON-LD): <, >, & and line separators escaped, so it can't end the script. @internal */

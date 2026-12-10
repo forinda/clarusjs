@@ -32,7 +32,7 @@ Change state in an event handler, a function or an `effect()`, never in the temp
 
 ## Arrays and objects: assign a new value
 
-A signal updates the page when it is assigned. Changing the value inside it, as `items.push(x)` or `form.name = 'a'` do, assigns nothing, so nothing updates. Assign a new array or object instead:
+A signal updates the page when it is assigned. Changing the value inside it, as `items.push(x)` or `form.name = 'a'` do, assigns nothing, so nothing updates. In development {since=0.26.0}, a state's arrays and plain objects are frozen, nested ones too, so such a change throws a `TypeError` where it's written instead of leaving the page behind; a production build leaves them as they are. Maps, Sets, Dates and class instances aren't frozen. Assign a new array or object instead:
 
 ```tscl
 <script>

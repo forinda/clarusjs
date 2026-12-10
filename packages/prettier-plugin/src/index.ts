@@ -111,9 +111,12 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
     .sort((a, b) => a.start - b.start)
   const head: string[] = []
   let bodyStart = 0
+  // A blank line between groups of directives (or their comments) is kept, as one
+  const gap = (from: number, to: number) => { if (head.length && /\n[ \t]*\r?\n/.test(source.slice(from, to))) head.push('') }
   for (;;) {
     let at = bodyStart
     while (at < source.length && /\s/.test(source[at]!)) at++
+    if (directives[0]?.start === at || source.startsWith('{{--', at)) gap(bodyStart, at)
     if (directives[0]?.start === at) {
       const d = directives.shift()!
       head.push(source.slice(d.start, d.end))

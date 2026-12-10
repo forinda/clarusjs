@@ -840,3 +840,20 @@ test('#883 S5: a signal in a {{ }} hole is an error that says how to show its va
     expect.stringMatching(/^src\/a\.tscl:6:19 .*is not assignable to parameter of type '"a read-only signal: show its value with \.get\(\)"'/),
   ])
 })
+
+test('directives ending with a semicolon type-check as without it', () => {
+  const errors = check({
+    'src/user.ts': 'export interface User { name: string }\n',
+    'src/card.tscl': "@input title: string = '';\n<p>{{ title }}</p>\n",
+    'src/a.tscl': `@import card from './card.tscl';
+@import type { User } from './user.ts';
+@input user: User = { name: 'a' };
+@input count: number;
+@model value: string = '';
+@type Size = 'sm' | 'lg';
+@input size: Size = 'sm';
+<div><card [title]="user.name + count + value + size" /></div>
+`,
+  })
+  expect(errors).toEqual([])
+})

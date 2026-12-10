@@ -12,10 +12,17 @@ import { unscoped } from './helpers.ts'
 const root = resolve(import.meta.dirname, 'fixtures/site')
 const client = resolve(root, 'dist/client')
 
+// Built as `vite build` builds for users, with NODE_ENV=production: Vitest sets it to 'test', and Vite then compiles
+// import.meta.env.DEV as true, so development-only code (the dev freeze, warnings) would be bundled and measured.
+async function production<T>(fn: () => Promise<T>): Promise<T> {
+  const was = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production'
+  try { return await fn() } finally { process.env.NODE_ENV = was }
+}
+
 async function build(dir: string) {
   rmSync(resolve(dir, 'dist'), { recursive: true, force: true })
-  const builder = await createBuilder({ root: dir, configFile: resolve(dir, 'vite.config.ts'), logLevel: 'silent' })
-  await builder.buildApp()
+  await production(async () => (await createBuilder({ root: dir, configFile: resolve(dir, 'vite.config.ts'), logLevel: 'silent' })).buildApp())
 }
 
 beforeAll(() => build(root), 120_000)
@@ -149,6 +156,12 @@ test('an island that renders a nested island in the browser points it at the nes
 const KB = 1024
 const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 
+// 5 KB + 896 B (was + 864): batch 14, ownership and P4 with P5 (#1309): 6,008 B.
+// 5 KB + 864 B (was + 848): batch 14 (one raise for the batch, approved with test/budgets-batch-14): a state's set of
+// readers made on first read (#1301 P4), 5,966 B to 5,980 B.
+// 5 KB + 912 B (was + 848): batch 14 (one raise for the batch, approved with test/budgets-batch-14): {{ }} shows an
+// object or array as JSON, as Vue does (display.ts: 51 B for JSON, 67 B more for Vue's Map(n) and Set(n) labels), 5,908 B
+// to 6,026 B.
 // 5 KB + 848 B (was + 656): batch 12 (approved by the maintainer, 2026-12-10): one raise for the held runtime fixes (focus kept when @for moves a row, #844-1; events and model writes a child sends before its parent attaches replayed, #833-5; spread value/checked set as properties and case-changed keys, #830 P6/P7; a located error for a runaway effect and effect errors to reportError, #885) and a child component kept in place across island updates (#844-3), about 185 B together. Main is at 5,758 B.
 // 5 KB + 656 B (was + 288): region() (a child component inside an island re-rendered when its props change: the fixture's panel now renders a <badge> with a slot and a prop reading its state) was tree-shaken out of the fixture, so it grew unmeasured (#1115). Measuring code that already ships, not new code; approved by the maintainer. 5,400 B to 5,758 B.
 // 5 KB + 288 B (was + 224): $event.currentTarget reads the handler's element, not the island (#832 item 2): 5,334 B
@@ -162,9 +175,10 @@ const gz = (path: string) => gzipSync(readFileSync(path), { level: 9 }).length
 // review: a write to what it read last run recursed until the stack overflowed) took it to 5,128 B, and running once
 // more after a run in which what it read changed (the second review: a derived left stale) to 5,158 B.
 const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js') && !f.startsWith('src'))
-const RUNTIME_BUDGET = 5 * KB + 848
+// 5 KB + 1040 B (was + 896): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 6,146 B.
+const RUNTIME_BUDGET = 5 * KB + 1040
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 848 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 1040 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
@@ -175,6 +189,13 @@ test('#885: the browser runtime reports an effect error after the first through 
   expect(code).toMatch(/reportError/)
 })
 
+// 8,848 B (8 KB + 656, was + 624): batch 14, ownership and P4 with P5 (#1309): 8,843 B.
+// 8,816 B (8 KB + 624, was + 560): batch 14 (one raise for the batch, approved with test/budgets-batch-14): effects
+// owning what they create and handlers running in their island's, branch's or row's scope (#1299), 8,752 B to 8,800 B.
+// 8,784 B (8 KB + 592, was + 576): batch 14, one event's handlers batched (#1299), with P5: 8,777 B.
+// 8,880 B (8 KB + 688, was + 560): batch 14's runtime, as above; 8,752 B to 8,865 B.
+// 8,768 B (8 KB + 576, was + 560): batch 14 (one raise for the batch, approved with test/budgets-batch-14): each
+// context's markers found in one walk per attach (#1301 P5), 8,752 B to 8,766 B.
 // 8,752 B (8 KB + 560, was + 368): the batch 12 runtime fixes, as for the runtime above; main is at 8,544 B.
 // 8,560 B (8 KB + 368, was 7.5 KB + 256): region() measured, as for the runtime above (#1115), 7,927 B to 8,543 B.
 // 7,936 B (7.5 KB + 256, was + 192): $event.currentTarget, as for the runtime above, 7,863 B to 7,912 B.
@@ -193,10 +214,11 @@ test('#885: the browser runtime reports an effect error after the first through 
 // 7188 B of 7168. Before that, 7 KB (was 6.5): #465 (islands passing content to islands: owner() and slot ranges,
 // context read in the browser, an island waiting for the nested islands holding its content) left it at 6654 B of
 // 6656. Before that, 6.5 KB (was 6): #301's @for $count/$first/$last and #241's field fixes.
-test('size budget: all the JavaScript the fixture site ships stays within 8,752 B gzip', () => {
+// 8,992 B (8 KB + 800, was + 656): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 8,988 B.
+test('size budget: all the JavaScript the fixture site ships stays within 8,992 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 560)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 800)
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -210,6 +232,12 @@ test('size budget: all the JavaScript the fixture site ships stays within 8,752 
 // #659: under a base, an island that renders children also carries baseUrl() and baseAttrs() (the base on URL
 // attributes, each srcset candidate too): 314 B gzip, 7,506 B against 7,192 at '/'. Its own budget, 7.5 KB, rather than
 // raising the one at '/', which most sites are; docs/decisions.md has the smaller srcset parser that was set aside.
+// 9,160 B (8.5 KB + 456, was + 432): as above; 9,156 B.
+// 9,136 B (8.5 KB + 432, was + 416): #1301 P4, 9,114 B to 9,130 B.
+// 9,120 B (8.5 KB + 416, was + 360): batch 14's runtime, as above; 9,064 B to 9,114 B.
+// 9,096 B (8.5 KB + 392, was + 376): batch 14, as above; 9,091 B.
+// 9,184 B (8.5 KB + 480, was + 360): batch 14's runtime, as above; 9,064 B to 9,180 B.
+// 9,080 B (8.5 KB + 376, was + 360): batch 14's runtime, as above; 9,064 B to 9,078 B.
 // 9,064 B (8.5 KB + 360, was + 168): the batch 12 runtime fixes, as for the runtime above; main is at 8,858 B.
 // 8,872 B (8.5 KB + 168, was 7.75 KB + 320): region() measured, as for the runtime above (#1115), 8,243 B to 8,856 B.
 // 8,256 B (7.75 KB + 320, was + 256): $event.currentTarget, as for the runtime above, 8,179 B to 8,228 B.
@@ -219,18 +247,19 @@ test('size budget: all the JavaScript the fixture site ships stays within 8,752 
 // less to 8,124 B.
 // 8,112 B (7.75 KB + 176): the boolean attribute names (#831) take it from 7,946 B to 8,094 B. Before that, 7,952 B
 // (7.5 KB + 272): push-pull signals take it to 7,943 B. Before that, 7,840 B (7.5 KB + 160): the effect fixes (#885 review) take it from 7,792 B (at the limit) to 7,829 B.
-test('size budget: the fixture site under a base (/docs/) stays within 9,064 B gzip', async () => {
+// 9,312 B (8.5 KB + 608, was + 456): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 9,303 B.
+test('size budget: the fixture site under a base (/docs/) stays within 9,312 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
   mkdirSync(resolve(dir, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(dir, 'node_modules/clarusjs'), 'junction')
-  await (await createBuilder({ root: dir, configFile: false, base: '/docs/', logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  await production(async () => (await createBuilder({ root: dir, configFile: false, base: '/docs/', logLevel: 'silent', plugins: [clarusjs()] })).buildApp())
   const assets = resolve(dir, 'dist/client/assets')
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 360)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 608)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {
@@ -378,6 +407,7 @@ test('size budget: an island importing resource and json from clarusjs/fetch pay
 // clarusjs/motion from 1,842 B to 2,332 B on its own. forBlock's hook for it leaves the runtime and the fixture site as
 // they were (4,819 and 7,108 B), so only islands using @transition pay.
 // Before: 1,920 B for @transition on @if (#641: 1,842 B).
+// 2,736 B (was 2,720): batch 14, a transitioned @if's branch made outside its effect's ownership (#1299), 2,723 B.
 // 2,720 B (was 2,624): pinning rows that leave together where they were (#912 P3) takes the chunk from 2,604 B to
 // 2,706 B.
 // 2,624 B: the chunk is at 2,407 B; reading running animations once per batch, the read-then-write move and one reflow
@@ -393,9 +423,9 @@ async function moduleSize(file: string): Promise<number> {
   return gzipSync(out[0]!.output.find((o) => o.type === 'chunk')!.code!, { level: 9 }).length
 }
 
-test('size budget: clarusjs/motion stays within 2,720 B gzip on its own, and a site without @transition ships none of it', async () => {
+test('size budget: clarusjs/motion stays within 2,736 B gzip on its own, and a site without @transition ships none of it', async () => {
   const size = await moduleSize('motion.ts')
-  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2720)
+  expect(size, `clarusjs/motion: ${size} B gzip`).toBeLessThanOrEqual(2736)
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) expect(read(`assets/${f}`), f).not.toContain('getAnimations')
 }, 60_000)

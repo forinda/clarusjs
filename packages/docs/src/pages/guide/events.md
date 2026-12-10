@@ -65,6 +65,8 @@ Handlers are delegated: an island listens once per event type on its own element
 
 Handlers run innermost first, along the path the event took when it started: a handler that removes its own element (a row's delete button) doesn't stop the ones further out. A handler that throws is reported, as an uncaught error is (`window.onerror` and error trackers see it), and the handlers further out still run.
 
+One event's handlers update the page once, after they have all run {since=0.26.0}: `(click)="first = 'Ada'; last = 'Lovelace'"` runs an effect reading both names once, with both, and handlers on the element and on others further out update together. So the page shows the change after the handler returns: a handler that writes state and then reads the DOM it changes sees it as it was. Read the DOM after an `await` (the writes before it have been applied by then), or in an `effect()`. Writes after an `await` aren't part of the event's update; each updates on its own, or [batch()](/reference/runtime#batch) groups them.
+
 While a handler runs, `$event.currentTarget` is the element the handler is on, as with a listener of its own (`$event.target` is where the event started, which can be a child of it). Read it in the handler, before any `await`: afterwards it is `null`, as for any event once it has been dispatched.
 
 Events that happen before an island's code has loaded are not lost. A click, key press or submit on an island that attaches later (`attach="interaction"`, `"idle"` or `"visible"`) is replayed once it's ready.

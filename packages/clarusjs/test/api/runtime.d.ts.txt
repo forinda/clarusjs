@@ -2,7 +2,7 @@
 export declare function attrValue(name: string, value: unknown, tag?: string): string | true | null;
 
 // batch
-export declare function batch(fn: () => void): void;
+export declare function batch<T>(fn: () => T): T;
 
 // browser
 export declare const browser: boolean;

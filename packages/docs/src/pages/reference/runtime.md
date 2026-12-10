@@ -132,6 +132,12 @@ effect(fn: () => void | (() => void)): () => void
 
 Runs `fn` now, and again whenever a signal it read changes. A function `fn` returns is its cleanup: it runs before the next run and when the effect stops, so a timer, a listener or a subscription the run started ends with it. Signals the cleanup reads aren't followed.
 
+What a run creates is that run's own {since=0.26.0}: an `effect()`, a `scope()` or an `onDispose()` inside `fn` is undone before the next run and when the effect stops, so effects nested in an effect don't pile up. An effect, or an `onDispose()`, started in an event handler belongs to the handler's island, or to the `@if` branch or `@for` row the handler is in, and ends with it. After an `await` in a handler there is no owner any more: wrap that work in `scope()` and keep its dispose.
+
+Start a watcher or two, tick, then close the panel: the watchers end with it.
+
+<ownedEffectsDemo />
+
 ### Returns
 
 A function that stops it. In an island it stops by itself when the island leaves the page.
@@ -162,10 +168,10 @@ effect(() => {
 ## batch()
 
 ```ts
-batch(fn: () => void): void
+batch<T>(fn: () => T): T
 ```
 
-Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others.
+Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others. Returns what `fn` returns {since=0.26.0}. Inside one already (a nested `batch()`, or an island's event handler, which runs in one), `fn` runs as part of it.
 
 ### Usage
 
@@ -174,6 +180,11 @@ batch(() => {
   first.set('Ada')
   last.set('Lovelace')
 }) // an effect reading both runs once, with both names
+
+const saved = batch(() => {
+  items.set([...items.get(), item])
+  return items.get().length
+}) // the new length, once the effects have run
 ```
 
 ## untrack()
