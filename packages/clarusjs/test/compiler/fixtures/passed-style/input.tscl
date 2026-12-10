@@ -1,0 +1,3 @@
+{{-- #825: a style passed to this component (a string, an object or an array, as on an element) goes after the root's
+     written one, through styleValue. --}}
+<div class="panel" style="color: blue;"><slot /></div>

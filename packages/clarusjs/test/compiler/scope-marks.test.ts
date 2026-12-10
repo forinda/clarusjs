@@ -50,3 +50,18 @@ test('#826-11a: the scope stops at another component\'s element by its class tok
   expect(at('cl-c-a-1')).toBe(false)
   expect(at('x cl-c-a-1 cl-c-b-1')).toBe(false) // this component's own element (slot content in a child)
 })
+
+const child = (src: string) => server(src, 'child.tscl', 'c')
+async function withChild(childSrc: string, page: string, name: string) {
+  const { render } = await importCode(server(page, 'page.tscl', 'p'), name, { './child.tscl': child(childSrc) }, true)
+  return render({}) as string
+}
+
+test('#825-3: a passed [style] object, array or string merges with the root\'s written style', async () => {
+  const root = '<div style="color: blue"><slot /></div>\n'
+  const use = (style: string) => withChild(root, `@import child from './child.tscl'\n<child ${style}>x</child>\n`, 'sm3')
+  expect(await use(`[style]="{ fontSize: '2em' }"`)).toMatch(/<div style="color: blue; font-size: 2em;"/)
+  expect(await use(`[style]="['margin: 0', { padding: 0 }]"`)).toMatch(/<div style="color: blue; margin: 0; padding: 0;"/)
+  expect(await use('style="margin: 0"')).toMatch(/<div style="color: blue; margin: 0;"/)
+  expect(await use('')).toMatch(/<div style="color: blue"/)
+})

@@ -292,7 +292,9 @@ function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): 
   const style = root.attrs.findIndex((a) => a.name === 'style' && a.kind !== 'event')
   const ownStyle = root.attrs[style]
   if (ownStyle?.kind === 'static' && typeof ownStyle.value === 'string') {
-    root.attrs[style] = { kind: 'interp', name: 'style', parts: [ownStyle.value, { expr: '__cl_attrs.style == null ? "" : "; " + __cl_attrs.style', start: ownStyle.start }], start: ownStyle.start }
+    // The passed style may be a string, an object or an array, as on an element (#825): styleValue makes it text.
+    const own = ownStyle.value.trim().replace(/;$/, '')
+    root.attrs[style] = { kind: 'interp', name: 'style', parts: [own, { expr: '__cl_attrs.style == null ? "" : "; " + __cl_styleValue(__cl_attrs.style)', start: ownStyle.start }], start: ownStyle.start }
   } else if (!ownStyle) root.attrs.push({ kind: 'prop', name: 'style', expr: '__cl_attrs.style', start: root.start })
 }
 
