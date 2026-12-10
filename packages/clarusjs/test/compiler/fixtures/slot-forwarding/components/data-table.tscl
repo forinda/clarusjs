@@ -1,0 +1,10 @@
+<script lang="ts">
+  const props = defProps<{ rows: { id: number; name: string }[] }>()
+</script>
+
+<table>
+  <caption><slot name="caption" /></caption>
+  @for (r of props.rows; track r.id) {
+    <tr><td><slot name="cell" [row]="r">{{ r.name }}</slot></td></tr>
+  }
+</table>

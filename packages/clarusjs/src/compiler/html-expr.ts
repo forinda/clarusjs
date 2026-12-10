@@ -92,10 +92,18 @@ export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rew
   const props = n.props.map((p) => (p.name === '...' ? `...${wrapExpr(rw.expr(p.expr))}` : `${/^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : JSON.stringify(p.name)}: ${wrapExpr(rw.expr(p.expr))}`)).join(', ') // a spread first (#406); data-x quoted
   // In the browser, slot content is read untracked: it's wired in place (#523). A scoped fill stays tracked.
   const untracked = (body: string) => (ctx ? body : `__cl_untrack(() => ${body})`)
+  // Forwarding a slot (#862: a fill holding only a <slot>, whitespace aside): filled, the outer fill (with what the
+  // forwarding <slot> passes); unfilled, the forwarding <slot>'s fallback, or nothing, so the inner slot's shows.
+  const fill = (params: string | undefined, nodes: IRNode[]) => {
+    const head = `(${params ?? '_'}, __cl_cx) => `
+    const [fwd, more] = nodes.filter(filled)
+    if (!ctx || more || fwd?.kind !== 'slot') return head + (params ? htmlExpr(nodes, rw, ctx) : untracked(htmlExpr(nodes, rw, ctx)))
+    return `__cl_slots?.[${JSON.stringify(fwd.name)}] != null ? ${head}${htmlExpr([{ ...fwd, fallback: [] }], rw, ctx)} : ${fwd.fallback.some(filled) ? head + htmlExpr(fwd.fallback, rw, ctx) : 'undefined'}`
+  }
   const slots = [
     // Content is a function of the context where it is placed (#465), and of what its slot passes (#455).
-    ...(n.children.length ? [`"default": (_, __cl_cx) => ${untracked(htmlExpr(n.children, rw, ctx))}`] : []),
-    ...n.fills.map((f) => `${JSON.stringify(f.name)}: (${f.params ?? '_'}, __cl_cx) => ${f.params ? htmlExpr(f.nodes, rw, ctx) : untracked(htmlExpr(f.nodes, rw, ctx))}`),
+    ...(n.children.length ? [`"default": ${fill(undefined, n.children)}`] : []),
+    ...n.fills.map((f) => `${JSON.stringify(f.name)}: ${fill(f.params, f.nodes)}`),
   ]
   const slotsArg = slots.length ? `{ ${slots.join(', ')} }` : undefined
   // Render options: when to attach, and (for the forms engine) the path this component is bound to.
@@ -103,6 +111,8 @@ export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rew
   if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
   return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
 }
+
+const filled = (n: IRNode) => n.kind !== 'static' || !!n.html.trim()
 
 /** Index of the branch an @if picks: `(a ? 0 : b ? 1 : 2)`, or -1 when nothing matches and there is no @else. */
 export function whichExpr(n: Extract<IRNode, { kind: 'if' }>, rw: Rewriter): string {
