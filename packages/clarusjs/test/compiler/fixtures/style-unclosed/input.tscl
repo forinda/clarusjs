@@ -1,0 +1,10 @@
+<section class="card">
+  <p>Hi</p>
+</section>
+
+<style scoped>
+  .card {
+    padding: 1rem;
+
+  p { color: teal; }
+</style>

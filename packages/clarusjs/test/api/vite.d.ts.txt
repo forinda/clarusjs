@@ -273,6 +273,10 @@ export type ParsedFile = {
         from: string;
         start: number;
     }[];
+    warnings?: {
+        text: string;
+        start: number;
+    }[];
     layout?: 'none';
     layoutStart?: number;
     extends?: {

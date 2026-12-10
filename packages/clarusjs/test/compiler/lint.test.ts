@@ -603,6 +603,14 @@ test('script-css-import (#1127): a stylesheet imported in a <script> is never li
   expect(cssImports("<script server>\n  import 'x.less'\n</script>\n<div>x</div>")).toHaveLength(1)
 })
 
-test('script-css-import: an import that gives a value (?inline, ?url, ?raw, a CSS module) is the script\'s own', () => {
+test('script-css-import: an import that gives a value of its own (?inline, ?url, ?raw) is the script\'s', () => {
   expect(cssImports("<script>\n  import css from './a.css?inline'\n  import url from './a.css?url'\n  import './a.css?inline'\n  import './a.css?raw'\n  import './a.ts'\n  const s = 'import \"./x.css\"'\n</script>\n<div>x</div>")).toEqual([])
+})
+
+test('script-css-import (#827): a CSS module or another import with a binding still leaves its stylesheet unlinked', () => {
+  expect(cssImports("<script lang=\"ts\">\n  import s from './card.module.css'\n  import * as t from \"./theme.module.scss\"\n  import { a } from './plain.css'\n  import type { X } from './types.module.css'\n</script>\n<div>x</div>")).toEqual([
+    "2:3 warning './card.module.css' is a CSS module imported in the script: its class names work, but no page links its stylesheet, so they style nothing. Use a <style scoped> block, or @import a .css file in the template",
+    "3:3 warning './theme.module.scss' is a CSS module imported in the script: its class names work, but no page links its stylesheet, so they style nothing. Use a <style scoped> block, or @import a .css file in the template",
+    "4:3 warning './plain.css' is imported in the script, where no page links it: import it in the template instead, @import './plain.css' (each page that uses the component links it)",
+  ])
 })

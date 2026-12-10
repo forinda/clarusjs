@@ -1,0 +1,1 @@
+src/components/style-import-late.tscl:5:3 @import must come before every rule in a <style scoped> block (comments too): after one it ends up inside the component's @scope, where browsers ignore it. Move it to the top of the block
