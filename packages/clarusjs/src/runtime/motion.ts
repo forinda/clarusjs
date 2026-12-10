@@ -2,9 +2,9 @@
 // own, so only islands that use @transition load this: dom.ts's block() stays as it is. Vue's contract (classes
 // `<name>-enter-from/-active/-to`, `-leave-…`, modes, appear, duration, hooks); the end of a transition is read from
 // the element's animations (getAnimations), capped by a timeout.
-import { blocks, forBlock, insertHtml, owner, reshaped, type Ctx } from './dom.ts'
+import { blocks, detached, forBlock, insertHtml, owner, reshaped, type Ctx } from './dom.ts'
 import type { Signal } from './signals.ts'
-import { effect, onDispose, scope, untrack } from './signals.ts'
+import { effect, onDispose, untrack } from './signals.ts'
 
 /**
  * What `@transition (name, options)` takes after the name.
@@ -236,7 +236,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
     for (const n of gone[k] ?? []) n.parentNode?.removeChild(n)
     const { first: from, last } = insertHtml(branches[k]!.html(b.end), b.end)
     live = from && last ? between(from.previousSibling ?? b.start, last.nextSibling ?? b.end) : []
-    dispose = scope(() => branches[k]!.wire())
+    dispose = detached(() => branches[k]!.wire())
     return animate ? enter(live) : Promise.resolve()
   }
 
@@ -256,7 +256,7 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
           return
         }
         if (k >= 0) {
-          dispose = scope(() => branches[k]!.wire())
+          dispose = detached(() => branches[k]!.wire())
           if (o.appear) void enter(live, 1)
         }
         return

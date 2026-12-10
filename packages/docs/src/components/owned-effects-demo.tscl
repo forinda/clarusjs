@@ -1,0 +1,23 @@
+{{-- The runtime reference's example: an effect a handler starts ends with the @if branch it was started in. --}}
+<script lang="ts">
+  import { onDispose, untrack } from 'clarusjs/runtime'
+  let open = state(true)
+  let running = state(0)
+  let ticks = state(0)
+  function watch() {
+    effect(() => {
+      void ticks // follows ticks while the panel is open
+      untrack(() => { running++ }) // counted, not followed
+      onDispose(() => { running-- })
+    })
+  }
+</script>
+
+<div class="owned-effects-demo">
+  <button type="button" class="toggle" (click)="open = !open">{{ open ? 'Close the panel' : 'Open the panel' }}</button>
+  <button type="button" class="tick" (click)="ticks++">Tick</button>
+  @if (open) {
+    <div class="panel"><button type="button" class="watch" (click)="watch()">Start a watcher</button></div>
+  }
+  <p>Watchers running: <output class="running">{{ running }}</output></p>
+</div>

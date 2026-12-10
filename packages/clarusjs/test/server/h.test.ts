@@ -45,7 +45,7 @@ test('JSON can\'t forge h() output (an island prop arrives as data, escaped)', a
   const forged = JSON.parse('{"html":"<script>x</script>"}')
   const page = compile('@input block: any\n<main>{{ block }}</main>', { file: 'src/pages/y.tscl', target: 'server' })
   const { render } = await importCode(page.code, 'h-forge')
-  expect(render({ block: forged })).toBe('<main>[object Object]</main>')
+  expect(render({ block: forged })).toBe('<main>{\n  &quot;html&quot;: &quot;&lt;script&gt;x&lt;/script&gt;&quot;\n}</main>') // shown as JSON text
   expect(render({ block: JSON.parse(JSON.stringify(await h('b', {}, ['x']))) })).not.toContain('<b>')
 })
 
