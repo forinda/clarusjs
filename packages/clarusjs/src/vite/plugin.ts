@@ -53,6 +53,8 @@ type Converted = { code: string; route: string; out: string; deps: Map<string, n
 // when the build's buildApp ends.
 // ponytail: a build that fails before buildApp leaves it to the next build in the same process; entries still check
 // their text, route and included files, so only a source whose output depends on more than its code would be stale.
+// The runtime as a ?render module sees it in the browser (#833): the real one, with `browser` false.
+const RENDER_RUNTIME = '\0cl-render-runtime:'
 let buildConversions: Map<string, Converted> | undefined
 // One vite build's component list and client entries, from the config hook's first run, for the runs Vite makes per
 // environment (#887: each spent 1–2 s on the docs reading, styling and checking every component again). Used only while
@@ -372,6 +374,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (/^\.\/navigate\.[jt]s$/.test(id) && importer && /[\\/]runtime[\\/](router|fragments)\.[jt]s$/.test(importer)) {
         return `${here('../runtime/navigate')}?cl-copy=${/router\.[jt]s$/.test(importer) ? 'router' : 'nav'}`
       }
+      // A ?render module is a component's server form, run in the browser when an island renders it (#833): there
+      // `browser` is false, as on the server, so its browser-only code (a listener on window, a timer) runs once, in the
+      // island's own module, not again each time its parent re-renders it. The rest of the runtime is the page's own.
+      // ponytail: only the component's own import; a module of the app it imports reads the real `browser`.
+      if (id === 'clarusjs/runtime' && importer && /[?&]render\b/.test(importer) && this.environment?.config.consumer === 'client') {
+        return this.resolve(id, importer, { skipSelf: true }).then((real) => real && RENDER_RUNTIME + real.id) // async only here
+      }
       if (id === '/cl-loader.js') return here('../runtime/loader')
       if (id === '/cl-router.js') return '\0cl-router'
       if (id === '/cl-nav.js') return here('../runtime/fragments')
@@ -406,6 +415,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         return componentCss(root, files, file)
       }
       // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
+      if (id.startsWith(RENDER_RUNTIME)) return `export * from ${JSON.stringify(id.slice(RENDER_RUNTIME.length))}\nexport const browser = false\n`
       if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null
