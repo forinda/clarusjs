@@ -137,3 +137,28 @@ test('#883 C1: a destructured state(), derived() or shared() is a located error'
     expect(e.message).toContain('declare one state per name, or one state holding the object')
   }
 })
+
+test('#883 C5: count.set()/count.get() on a signal name is a located error saying what to write', () => {
+  const set = fails(`<script>\n  let count = state(0)\n  function inc() { count.set(count.get() + 1) }\n</script>\n<button type="button" (click)="inc()">{{ count }}</button>\n`)
+  expect(set).toBeInstanceOf(ClarusError)
+  expect(set.message).toMatch(/^x\.tscl:3:20 /)
+  expect(set.message).toContain('write count = …')
+  expect(set.message).not.toContain('Map')
+  const get = fails(`<script>\n  let count = state(0)\n  const twice = derived(() => count.get() * 2)\n</script>\n<p>{{ twice }}</p>\n`)
+  expect(get.message).toMatch(/^x\.tscl:3:31 /)
+  expect(get.message).toContain('read it as count')
+})
+
+test('#883 C5: in a handler, the warning says to assign, not to copy a Map', () => {
+  const { warnings } = compile(`<script>\n  let count = state(0)\n</script>\n<button type="button" (click)="count.set(count.get() + 1)">{{ count }}</button>\n`, { file: 'x.tscl', target: 'client' })
+  expect(warnings.map((w) => w.message)).toEqual([expect.stringContaining('write count = …')])
+  expect(warnings[0]!.message).not.toContain('Map')
+})
+
+test('#883 C5: a real Map or Set in state keeps get(key) and the copy hint for set(key, value)', () => {
+  const src = `<script>\n  let m = state(new Map())\n  let tags = state(new Set())\n  function put(k, v) { m.set(k, v) }\n  const one = derived(() => m.get('a'))\n  const has = derived(() => tags.has(1))\n</script>\n<button type="button" (click)="put('a', 1)">{{ one }} {{ has }}</button>\n`
+  const { warnings } = compile(src, { file: 'x.tscl', target: 'client' })
+  expect(warnings.map((w) => w.message)).toEqual([expect.stringContaining('(m = new Map(m).set(…))')])
+  // A shadowing local of the same name is its own Map.
+  expect(() => compile(`<script>\n  let count = state(0)\n  function f() { const count = new Map(); count.set(1); return count.get() }\n</script>\n<p>{{ count }}</p>\n`, { file: 'x.tscl', target: 'client' })).not.toThrow()
+})
