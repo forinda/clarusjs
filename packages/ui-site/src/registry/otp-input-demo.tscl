@@ -1,11 +1,12 @@
-@import uiOtpInput from './otp-input.tscl'
+@import './otp-input.css'
+@import uiOtpField from '@clarusjs/ui-primitives/otp-field.tscl'
 
 <script>
   let done = state('')
 </script>
 
 <form class="demo" method="post" action="#">
-  <uiOtpInput id="demo-otp" label="Verification code" (complete)="done = $event" />
+  <uiOtpField id="demo-otp" label="Verification code" name="code" (complete)="done = $event" />
   <p>We sent a 6-digit code to your phone.</p>
   <output>{{ done ? 'Complete: ' + done : '' }}</output>
 </form>

@@ -1175,6 +1175,57 @@
     font-variant-numeric: tabular-nums;
   }
   /* end part */
+  /* part: otp-field */
+  /* OTP field: a box per digit; the real input lies over them unseen, so clicks, taps and long-press paste land on it,
+     and the box the caret is at shows the focus. */
+  :where([data-part='otp-field']) {
+    display: inline-grid;
+    gap: var(--ui-space-2);
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='otp-control']) {
+    position: relative;
+  }
+  :where([data-part='otp-cells']) {
+    display: flex;
+    gap: var(--ui-space-2);
+  }
+  :where([data-part='otp-cell']) {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-lg);
+    height: var(--ui-control-lg);
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    font-size: var(--ui-text-xl);
+    font-weight: var(--ui-weight-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='otp-cell'][data-active]) {
+    border-color: var(--ui-ring);
+    box-shadow: 0 0 0 1px var(--ui-ring);
+  }
+  :where([data-part='otp-input']) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    opacity: 0;
+  }
+  :where([data-part='otp-field'][data-disabled]) > :where([data-part='otp-control']) {
+    opacity: 0.5;
+  }
+  /* Forced colours drop the ring's shadow and colour: the system's highlight marks the active box's border. */
+  @media (forced-colors: active) {
+    :where([data-part='otp-cell'][data-active]) {
+      border-color: Highlight;
+    }
+  }
+  /* end part */
   /* part: drag-drop */
   /* Drag and drop: items show they can be grabbed (and keep a touch drag from scrolling the page); the grabbed one
      lifts; the zone under it is outlined, and a line marks where it would land. */

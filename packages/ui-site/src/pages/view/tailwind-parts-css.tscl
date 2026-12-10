@@ -6,6 +6,7 @@
 @import '~/registry/toggle.css'
 @import '~/registry/chip-input.css'
 @import '~/registry/number-field.css'
+@import '~/registry/otp-input.css'
 @import '~/registry/checkbox-group.css'
 @import '~/registry/fieldset.css'
 @import '~/registry/toolbar.css'
@@ -30,6 +31,7 @@
 @import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
 @import uiChipInput from '@clarusjs/ui-primitives/chip-input.tscl'
 @import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
+@import uiOtpField from '@clarusjs/ui-primitives/otp-field.tscl'
 @import uiCheckboxGroup from '@clarusjs/ui-primitives/checkbox-group.tscl'
 @import uiCheckboxItem from '@clarusjs/ui-primitives/checkbox-item.tscl'
 @import uiFieldset from '@clarusjs/ui-primitives/fieldset.tscl'
@@ -133,6 +135,7 @@
   <div data-sample="toolbar"><uiToolbar label="Tools"><button type="button">Undo</button><uiToolbarSeparator /><a href="#x">Help</a></uiToolbar><uiToolbar label="Side" orientation="vertical"><button type="button">A</button><uiToolbarSeparator orientation="horizontal" /><button type="button">B</button></uiToolbar></div>
   <div data-sample="fieldset"><uiFieldset id="p-fs" legend="Address" description="Where it goes." [disabled]="true"><div data-invalid=""><input aria-label="Street"></div></uiFieldset></div>
   <div data-sample="checkbox-group"><uiCheckboxGroup name="p-top" label="Toppings" all="All" [allValues]="['a', 'b']" [value]="['a']"><uiCheckboxItem value="a" label="A" /><uiCheckboxItem value="b" label="B" /><uiCheckboxItem value="c" label="C" [disabled]="true" /></uiCheckboxGroup></div>
+  <div data-sample="otp-input"><uiOtpField id="p-otp" label="Code" [length]="4" value="12" /></div>
   <div data-sample="number-field"><uiNumberField id="p-qty" label="Quantity" [min]="0" [value]="0" [format]="{ style: 'percent' }" /></div>
   <div data-sample="editor">
     <editorField attach="interaction" [id]="'p-editor'" [maxLength]="20" [format]="'html'" [value]="'<p>Over the twenty-character limit</p>'" />

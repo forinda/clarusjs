@@ -395,6 +395,44 @@ test('#1242 checkbox: [indeterminate] shows mixed after hydration; a click check
   expect([input.checked, input.indeterminate, label()]).toEqual([false, false, 'unchecked'])
 })
 
+test('#1217 OTP field: typing advances, typed on a filled box replaces it, Backspace goes back, arrows move, a paste fills every box', async () => {
+  const done = vi.fn()
+  await mounted('otp-field', { id: 'c', label: 'Code', length: 4 })
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => { const d = (e as CustomEvent).detail; if (d.name === 'complete') done(d.value) })
+  const input = document.querySelector('input')!
+  const active = () => [...document.querySelectorAll('[data-part="otp-cell"]')].findIndex((c) => c.hasAttribute('data-active'))
+  const cells = () => [...document.querySelectorAll('[data-part="otp-cell"]')].map((c) => c.textContent).join('|')
+  const type = (text: string, inputType = 'insertText') => {
+    if (!input.dispatchEvent(new InputEvent('beforeinput', { inputType, data: text, bubbles: true, cancelable: true }))) return
+    const [a, b] = [input.selectionStart!, input.selectionEnd!]
+    input.value = input.value.slice(0, a) + text + input.value.slice(b)
+    input.setSelectionRange(a + text.length, a + text.length)
+    input.dispatchEvent(new InputEvent('input', { inputType, data: text, bubbles: true }))
+  }
+  const key = (k: string, move?: number) => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
+    if (move !== undefined) input.setSelectionRange(move, move)
+    input.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true }))
+  }
+  input.focus()
+  input.dispatchEvent(new FocusEvent('focus'))
+  expect(active()).toBe(0)
+  type('1'); type('x'); type('2')
+  expect([input.value, cells(), active()]).toEqual(['12', '1|2||', 2])
+  key('ArrowLeft', 1) // the browser moves the caret: the active box follows it
+  expect(active()).toBe(1)
+  type('7') // on a filled box: replaces it, and moves on
+  expect([input.value, active()]).toEqual(['17', 2])
+  key('Backspace', 1)
+  input.value = '1'; input.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }))
+  expect([cells(), active()]).toEqual(['1|||', 1])
+  input.select()
+  type('48-29', 'insertFromPaste')
+  expect([input.value, cells()]).toEqual(['4829', '4|8|2|9'])
+  expect(done).toHaveBeenCalledWith('4829')
+  expect(active()).toBe(3) // full: the last box, not past it
+})
+
 test('#678 date field: typing fills segments and moves on; arrows step and wrap; the day stays in its month; Backspace empties', async () => {
   await mounted('date-field', { id: 'd', label: 'Date', name: 'd' })
   const seg = (t: string) => document.querySelector<HTMLElement>(`[data-segment="${t}"]`)!

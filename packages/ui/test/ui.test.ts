@@ -50,7 +50,7 @@ test('nothing but CSS: no JavaScript in the package', () => {
 test('after the tokens, every rule sits in exactly one named part section (/* part: name */ … /* end part */)', () => {
   const body = css.slice(css.indexOf('/* part: ')).replace(/\}\s*$/, '') // inside @layer components { … }
   const names = [...body.matchAll(/\/\* part: ([\w-]+) \*\//g)].map((m) => m[1]!)
-  expect(names).toEqual(['focus', 'buttons', 'dialog', 'sheet', 'popover', 'tooltip', 'preview-card', 'menu', 'menubar', 'nav-menu', 'context-menu', 'accordion', 'tabs', 'toggle', 'toolbar', 'switch-checkbox', 'radio-group', 'checkbox-group', 'fieldset', 'field-select', 'date-time-field', 'chips', 'combobox', 'autocomplete', 'chip-input', 'number-field', 'drag-drop', 'sortable-list', 'swipe', 'virtual-list', 'virtual-grid', 'form-errors', 'sidebar', 'toast', 'editor', 'motion'])
+  expect(names).toEqual(['focus', 'buttons', 'dialog', 'sheet', 'popover', 'tooltip', 'preview-card', 'menu', 'menubar', 'nav-menu', 'context-menu', 'accordion', 'tabs', 'toggle', 'toolbar', 'switch-checkbox', 'radio-group', 'checkbox-group', 'fieldset', 'field-select', 'date-time-field', 'chips', 'combobox', 'autocomplete', 'chip-input', 'number-field', 'otp-field', 'drag-drop', 'sortable-list', 'swipe', 'virtual-list', 'virtual-grid', 'form-errors', 'sidebar', 'toast', 'editor', 'motion'])
   expect(body.match(/\/\* end part \*\//g)?.length).toBe(names.length)
   // Nothing outside a section but comments and whitespace.
   const outside = body.replace(/\/\* part: [\w-]+ \*\/[\s\S]*?\/\* end part \*\//g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim()

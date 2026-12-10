@@ -65,8 +65,6 @@
 @import twResizable from '~/registry/resizable.tw.tscl'
 @import uiScrollArea from '~/registry/scroll-area.tscl'
 @import twScrollArea from '~/registry/scroll-area.tw.tscl'
-@import uiOtpInput from '~/registry/otp-input.tscl'
-@import twOtpInput from '~/registry/otp-input.tw.tscl'
 @import uiMasonry from '~/registry/masonry.tscl'
 @import twMasonry from '~/registry/masonry.tw.tscl'
 @import uiAppointmentPicker from '~/registry/appointment-picker.tscl'
@@ -327,9 +325,6 @@
   <div data-pair="scroll-area-horizontal">
     <uiScrollArea label="a" orientation="horizontal">x</uiScrollArea
     ><twScrollArea label="a" orientation="horizontal">x</twScrollArea>
-  </div>
-  <div data-pair="otp-input">
-    <uiOtpInput id="po1" label="Code" value="12" /><twOtpInput id="po2" label="Code" value="12" />
   </div>
   <div data-pair="masonry">
     <uiMasonry width="8rem"

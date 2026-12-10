@@ -77,6 +77,16 @@ test('field: autocomplete and inputmode reach the input (card numbers: autofill 
   expect(plain).not.toMatch(/autocomplete|inputmode/)
 })
 
+test('#1217 OTP field: one native input for one-time codes over a box per digit, which screen readers skip', async () => {
+  const html = await render('otp-field', { id: 'code', label: 'Verification code', name: 'code', length: 4, value: '12' })
+  expect(html).toBe('<div data-part="otp-field"><label for="code" data-part="label">Verification code</label><div data-part="otp-control">'
+    + '<div data-part="otp-cells" aria-hidden="true"><span data-part="otp-cell" data-filled="">1</span><span data-part="otp-cell" data-filled="">2</span>'
+    + '<span data-part="otp-cell"></span><span data-part="otp-cell"></span></div>'
+    + '<input id="code" data-part="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" spellcheck="false" name="code" value="12"></div></div>')
+  expect(await render('otp-field', { id: 'c', label: 'Code', disabled: true })).toMatch(/^<div data-part="otp-field" data-disabled="">[\s\S]*pattern="\[0-9\]\{6\}"[^>]* disabled/)
+  expect(statefulOf('otp-field')).toBe(true)
+})
+
 test('every part type-checks and lints clean (clarusjs check --strict, as a project of them)', async () => {
   const { check } = await import(pathToFileURL(resolve(import.meta.dirname, '../node_modules/clarusjs/src/cli/check.ts')).href)
   const { cpSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } = await import('node:fs')
