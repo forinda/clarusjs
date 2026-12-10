@@ -236,7 +236,8 @@ export function parse(source: string, file: string): ParsedFile {
   function directive(): void {
     const end = source.indexOf('\n', i) === -1 ? source.length : source.indexOf('\n', i)
     const lineStart = i + (source.slice(i, end).length - source.slice(i, end).trimStart().length)
-    const line = source.slice(i, end).trim()
+    // A directive may end with a ';', as the same line of TypeScript would (offsets into it are unchanged)
+    const line = source.slice(i, end).trim().replace(/\s*;$/, '')
     let m: RegExpExecArray | RegExpMatchArray | null
     if (/^@(input|model|context)\s/.test(line)) {
       return inputDecl(lineStart, line.startsWith('@model'), line.startsWith('@context'))
@@ -321,7 +322,8 @@ export function parse(source: string, file: string): ParsedFile {
       else if (c === '=' && !open.length && source[j + 1] !== '>' && source[j + 1] !== '=') break
     }
     if (open.length) fail(`@input ${name}: unclosed ${open[0]}`, i)
-    const type = source.slice(typeStart, j).trim()
+    // A ';' ending the line ends the declaration: neither a type nor an expression ends with one
+    const type = source.slice(typeStart, j).trim().replace(/\s*;$/, '')
     if (!type) malformed()
     let end = j
     let fallback: { default: string; defaultStart: number } | undefined
@@ -329,7 +331,7 @@ export function parse(source: string, file: string): ParsedFile {
       let at = j + 1
       while (source[at] === ' ' || source[at] === '\t') at++
       end = typeEnd(at, `@input ${name}`)
-      const value = source.slice(at, end).trim()
+      const value = source.slice(at, end).trim().replace(/\s*;$/, '')
       if (!value) malformed()
       fallback = { default: value, defaultStart: at }
     }
@@ -750,6 +752,7 @@ export function parse(source: string, file: string): ParsedFile {
         flush(); const d = docComment(i)!; doc = d.text; i = d.end; textStart = i
       } else if (!parent && source[i] === '@' && atLineStart(i)) {
         flush(); directive(); doc = undefined; textStart = i
+
       } else if (source.startsWith('{{', i)) {
         const end = holeEnd(i + 2)
         if (end === -1) fail('unclosed {{', i)

@@ -211,6 +211,18 @@ export function batch<T>(fn: () => T): T {
   return result
 }
 
+// Development only (#1299, #839 C2): a state's plain objects and arrays, frozen deeply, so a change in place (which
+// updates nothing) throws where it's written. Vite replaces import.meta.env.DEV, so a production build drops it. Maps,
+// Sets, Dates and class instances are left alone: freezing them breaks their own methods' callers.
+const freeze = <T>(v: T, seen = new Set<object>()): T => {
+  if (v && typeof v == 'object' && !seen.has(v) && [Object.prototype, Array.prototype, null].includes(Object.getPrototypeOf(v))) {
+    seen.add(v)
+    for (const k of Object.keys(v)) freeze((v as Record<string, unknown>)[k], seen)
+    Object.freeze(v)
+  }
+  return v
+}
+
 /**
  * A reactive value: what reads it (the template, an effect, a derived value) updates when it changes. In an island's
  * script, `let count = state(0)` is read and written as a plain variable (`count++`); in a `.ts` module (a store),
@@ -224,6 +236,7 @@ export function batch<T>(fn: () => T): T {
  * @see https://clarusjs.com/reference/runtime#state
  */
 export function state<T>(initial: T): Signal<T> {
+  if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(initial)
   let value = initial
   const n: Node = { s: undefined } as Node // a source only: nothing marks or updates it
   // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
@@ -236,6 +249,7 @@ export function state<T>(initial: T): Signal<T> {
       return scope ? scope.get(s, value) as T : value
     },
     set(v) {
+      if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(v)
       if (scope?.set(s, v) || Object.is(v, value)) return
       value = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
