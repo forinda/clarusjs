@@ -628,12 +628,18 @@ export function styleProps(ctx: Ctx, index: number, props: Record<string, () => 
 export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonly string[], tag?: string): void {
   for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) {
     let had = new Set<string>()
+    let first = true
     effect(() => {
       const now = new Set<string>()
-      for (const [name, v] of spreadAttrs(fn(), skip, tag).set) {
+      for (let [name, v] of spreadAttrs(fn(), skip, tag).set) {
+        // An HTML element's attribute names are lowercase: `Title` then `title` is one attribute (#830 P7).
+        if (el instanceof HTMLElement) name = name.toLowerCase()
         now.add(name)
-        put(el, name, v)
+        // value and checked set the property too, as [value] and [checked] do (#830 P6); not at attach, where a field
+        // typed in or clicked before then keeps what the user did.
+        field(el, name, v, v, first)
       }
+      first = false
       for (const name of had) if (!now.has(name)) el.removeAttribute(name)
       had = now
     })
@@ -659,17 +665,22 @@ function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): voi
       for (const o of (el as HTMLSelectElement).options) o.selected = values.includes(o.value)
       return
     }
-    const v = attrValue(name, raw, tag)
-    put(el, name, v)
-    // A form field shows its property once someone has typed or clicked in it, not the attribute: set both.
-    if (name === 'value' && 'value' in el && !typed) {
-      const field = el as HTMLInputElement
-      const next = v === null || v === true ? '' : v
-      // A number field showing the same number keeps what was typed ("1.0" isn't rewritten to "1" mid-typing).
-      if (field.value !== next && !(/^(number|range)$/.test(field.type) && field.value !== '' && Number(field.value) === Number(raw))) field.value = next
-    }
-    if (name === 'checked' && 'checked' in el) (el as HTMLInputElement).checked = v !== null
+    field(el, name, attrValue(name, raw, tag), raw, typed)
   })
+}
+
+/** Attribute `name` set to `v`; a form field shows its property once someone has typed or clicked in it, not the
+ * attribute, so `value` and `checked` set both (but not when `kept`: what the user did before attach stays). */
+function field(el: Element, name: string, v: string | true | null, raw: unknown, kept: boolean): void {
+  put(el, name, v)
+  if (kept) return
+  if (name === 'value' && 'value' in el) {
+    const f = el as HTMLInputElement
+    const next = v === null || v === true ? '' : v
+    // A number field showing the same number keeps what was typed ("1.0" isn't rewritten to "1" mid-typing).
+    if (f.value !== next && !(/^(number|range)$/.test(f.type) && f.value !== '' && Number(f.value) === Number(raw))) f.value = next
+  }
+  if (name === 'checked' && 'checked' in el) (el as HTMLInputElement).checked = v !== null
 }
 
 /**
