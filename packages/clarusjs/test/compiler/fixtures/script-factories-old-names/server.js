@@ -1,15 +1,15 @@
 import { escape as __cl_escape, island as __cl_island, attr as __cl_attrHtml, passedHtml as __cl_passedHtml, classValue as __cl_classValue, forHtml as __cl_forHtml, passed as __cl_passed } from 'clarusjs/runtime/server'
 
 export function render(__cl_props = {}, __cl_slots, __cl_opts) {
-  for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <script-factories-old-names> has no <slot /> for the content passed to it" : "[clarusjs] <script-factories-old-names> has no slot \"" + __cl_k + '"')
-  const { max = 5 } = __cl_props
-  const props = { max }
-  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
-  const __cl_attrs = { ...__cl_passed(__cl_props, ["max","data-cl-persist"]), ...__cl_opts?.marks }
-  const emit = () => true
+  for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <script-factories-old-names> has no <slot /> for the content passed to it" : "[clarusjs] <script-factories-old-names> has no slot \"" + __cl_k + '"');
+  const { max = 5 } = __cl_props;
+  const props = { max };
+  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
+  const __cl_attrs = { ...__cl_passed(__cl_props, ["max","data-cl-persist"]), ...__cl_opts?.marks };
+  const emit = () => true;
   /** The star under the pointer; 0 for none. */
   let hovered = (0)
   /** What a screen reader says for the star. */
   const label = (n        )         => (n === 1 ? '1 star' : `${n} stars`)
-  return __cl_island("script-factories-old-names", "/src/components/script-factories-old-names.tscl?import", { max, ...(__cl_opts?.class && { __cl_class: __cl_opts.class }) }, "<span" + __cl_attrHtml("class", ["stars cl-c-script-factories-old-names-1ti2tk2", (__cl_class)].join("")) + " role=\"group\" aria-label=\"Rate\"" + __cl_passedHtml(__cl_attrs, ["class","role","aria-label","style"]) + __cl_attrHtml("style", (__cl_attrs.style)) + ">\n  " + __cl_forHtml(0, Array.from({ length: props.max }, (_, i) => i + 1), (n, $index) => "\n    <button type=\"button\"" + __cl_attrHtml("aria-label", (label(n))) + __cl_attrHtml("class", (__cl_classValue(["star", (n <= hovered ? 'star on' : 'star')]))) + " data-cl-a=\"0\" data-cl-e=\"0\">\n      ★\n    </button>\n  ", null) + "\n</span>", { hovered }, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"])
+  return __cl_island("script-factories-old-names", "/src/components/script-factories-old-names.tscl?import", { max, ...(__cl_opts?.class && { __cl_class: __cl_opts.class }) }, "<span" + __cl_attrHtml("class", ["stars cl-c-script-factories-old-names-1ti2tk2", (__cl_class)].join("")) + " role=\"group\" aria-label=\"Rate\"" + __cl_passedHtml(__cl_attrs, ["class","role","aria-label","style"]) + __cl_attrHtml("style", (__cl_attrs.style)) + ">\n  " + __cl_forHtml(0, Array.from({ length: props.max }, (_, i) => i + 1), (n, $index) => "\n    <button type=\"button\"" + __cl_attrHtml("aria-label", (label(n))) + __cl_attrHtml("class", (__cl_classValue(["star", (n <= hovered ? 'star on' : 'star')]))) + " data-cl-a=\"0\" data-cl-e=\"0\">\n      ★\n    </button>\n  ", null) + "\n</span>", { hovered }, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);
 }

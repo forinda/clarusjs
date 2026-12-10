@@ -250,6 +250,7 @@ function scopeNames(node: N, parent?: N | null): Set<string> {
       for (const p of node.params as N[]) patternNames(p, names)
       if (node.type === 'FunctionExpression' && node.id) names.add(node.id.name)
       if (node.body.type === 'BlockStatement') (node.body.body as N[]).forEach(declare)
+      hoistedVars(node.body, names) // #883 C3: a var in a nested block belongs to the whole function
       break
     case 'BlockStatement': case 'StaticBlock': (node.body as N[]).forEach(declare); break
     // #883: a switch's cases share a scope, which the discriminant is outside of.
@@ -259,6 +260,17 @@ function scopeNames(node: N, parent?: N | null): Set<string> {
     case 'CatchClause': patternNames(node.param, names); break
   }
   return names
+}
+
+/** Names a `var` declares anywhere in a function body (nested blocks, loops, try), not inside nested functions. */
+function hoistedVars(node: unknown, names: Set<string>): void {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) { for (const n of node) hoistedVars(n, names); return }
+  const n = node as N
+  if (typeof n.type !== 'string') return
+  if (/Function/.test(n.type) || n.type === 'ClassExpression' || n.type === 'ClassDeclaration') return
+  if (n.type === 'VariableDeclaration' && n.kind === 'var') for (const d of n.declarations as N[]) patternNames(d.id, names)
+  for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end' && k !== 'loc') hoistedVars(n[k], names)
 }
 
 /** [start, end] ranges of template literals in `code`, so formatting never touches their contents. */
@@ -575,7 +587,7 @@ function signalMethod(node: N, active: Set<string>): string | undefined {
 }
 
 // Scope-aware: a parameter or local that shadows a signal name turns the rewrite off inside that scope.
-// ponytail: `var` declared in nested blocks is not hoisted to the function scope here; add if it ever matters
+// A `var` anywhere in a function body shadows for the whole function (hoistedVars).
 /** Do these import statements bring in form from clarusjs/forms (so `form(x)` is the engine's, not a function of its own)? */
 export function formName(imports: string[]): string | undefined {
   for (const line of imports) {
@@ -905,38 +917,80 @@ function chain(node: N): string {
   return node.computed ? `${chain(node.object)}[…]` : `${chain(node.object)}.${node.property.name}`
 }
 
+/** The member right off a chain's root: `items[i]` in `items[i].tags.x`. */
+function firstMember(node: N): N {
+  let n = node
+  while (n.object.type === 'MemberExpression') n = n.object
+  return n
+}
+/** A part's key as written, for a hint: short source, else `i`. */
+const keyText = (node: N, code: string) => { const t = code.slice(node.start, node.end); return t.length <= 16 ? t : 'i' }
+
+/**
+ * The copy to assign when `target` (a member chain from `root`) changes in place (#839 P1): an array element replaced
+ * with `with()` (`items = items.with(i, { ...items[i], done: … })`), an object's property with a spread
+ * (`form = { ...form, a: … }`). One level past the root is spelt out, deeper is `…`.
+ */
+function copyOf(root: string, target: N, code: string): string {
+  const first = firstMember(target)
+  const next = first === target ? undefined : (() => { let n = target; while (n.object !== first) n = n.object; return n })()
+  const field = next && !next.computed ? `{ ...${root}[${keyText(first.property, code)}], ${next.property.name}: … }` : next ? `{ ...${root}[${keyText(first.property, code)}], … }` : '…'
+  // A bracket with anything but a string names an element: an array's, most likely.
+  if (first.computed && !(first.property.type === 'Literal' && typeof first.property.value === 'string')) {
+    return `${root} = ${root}.with(${keyText(first.property, code)}, ${field}), or ${root}.map(…)`
+  }
+  return first.computed ? `${root} = { ...${root}, … }` : `${root} = { ...${root}, ${first.property.name}: … }`
+}
+
 /**
  * State changed in place (#350): a mutating method called on one of `names` (`items.push(x)`), or one of its properties
  * written, incremented or deleted (`form.a = 1`). Nothing notifies, so the page doesn't update. Skips places where a
  * local declaration shadows the name. Each with where it starts in `code` and what to write instead.
  */
-export function mutationsOf(code: string, names: Set<string>): { name: string; start: number; message: string }[] {
+export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>): { name: string; start: number; message: string }[] {
   const found: { name: string; start: number; message: string }[] = []
-  const say = (name: string, start: number, what: string, instead: string) =>
+  // on: the chain the change is made to (`form.tags` in form.tags.push(x)), the name itself for items.push(x).
+  const say = (name: string, start: number, what: string, on: N, method?: string) => {
+    const row = rows?.get(name)
+    if (row) return found.push({ name, start, message: `${what} changes the row ${name} in place, so the page won't update: ${rowCopy(name, row, on)}` })
+    const instead = on.type === 'Identifier' ? MUTATORS[method!]!(name) : copyOf(name, on, code)
     found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})` })
+  }
   walkNames(parseScript(code), code, names, (node, active) => {
-    const own = signalMethod(node, active) // #883: not a Map's set()
+    const own = !rows && signalMethod(node, active) // #883: not a Map's set()
     if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
-      const root = rootOf(node.callee.object)
-      if (root && active.has(root.name) && Object.hasOwn(MUTATORS, method)) {
-        say(root.name, node.start, `${chain(node.callee.object)}.${method}()`, MUTATORS[method]!(root.name))
-      }
+      const on = node.callee.object as N
+      const root = rootOf(on)
+      // items.push(x) copies items; form.tags.push(x) or items[i].tags.push(x) copies the part holding tags.
+      if (root && active.has(root.name) && Object.hasOwn(MUTATORS, method)) say(root.name, node.start, `${chain(on)}.${method}()`, on, method)
     }
     const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null
     if (target?.type === 'MemberExpression') {
       const root = rootOf(target)
       if (root && active.has(root.name)) {
         const what = node.type === 'AssignmentExpression' ? `${chain(target)} ${node.operator} …` : node.type === 'UpdateExpression' ? `${chain(target)}${node.operator}` : `delete ${chain(target)}`
-        // One level deep with a plain name: the exact spread; deeper or computed: the shape of it.
-        const direct = target.object.type === 'Identifier' && !target.computed
-        say(root.name, node.start, what, direct ? `${root.name} = { ...${root.name}, ${target.property.name}: … }` : `${root.name} = { ...${root.name}, … }`)
+        say(root.name, node.start, what, target)
       }
     }
     return undefined
   })
   return found
+}
+
+/**
+ * A @for row's list, for the copy a change to the row should be (#839 P1a): `list` when it is a name the handler can
+ * assign, `index` the name of the row's index there, `alias` when the loop needs `let index = $index` to have one.
+ */
+export type RowList = { list?: string; index: string; alias?: boolean }
+
+/** What to write instead of changing row `name` in place: the list with this row replaced. */
+function rowCopy(name: string, row: RowList, on: N): string {
+  if (!row.list) return `change the list it comes from instead, by key or by ${row.alias ? 'its index' : row.index}`
+  const first = on.type === 'MemberExpression' ? firstMember(on) : undefined
+  const field = !first ? '…' : first.computed ? `{ ...${name}, … }` : `{ ...${name}, ${first.property.name}: … }`
+  return `change the list instead (${row.list} = ${row.list}.with(${row.index}, ${field})${row.alias ? `, with let ${row.index} = $index on its @for` : ''})`
 }
 
 /** Does `node` (in `code`) read any of `names` as they are where it stands, past names its own scopes declare? */
@@ -992,6 +1046,33 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
     return undefined
   })
   return found
+}
+
+/**
+ * #841 P3: `expr` with each read of a @for row's list at that row's index (`rows[$index]`, `rows[i]` for an alias of
+ * it) replaced by the row's item, where none of the names is shadowed: the item is the same value, and reading it
+ * follows that row alone instead of the whole list. `rows` lists each loop the expression is in. An expression with
+ * types, or that doesn't parse, is returned as written.
+ */
+export function rowReads(expr: string, rows: { list: string; item: string; index: string[] }[]): string {
+  if (!rows.length) return expr
+  const names = new Set(rows.flatMap((r) => [r.list, r.item, ...r.index]))
+  const found: { start: number; end: number; item: string }[] = []
+  try {
+    if (stripExpr(expr).code !== expr) return expr
+    walkNames(parseExpr(expr), expr, names, (node, active, parent, key) => {
+      if (node.type !== 'MemberExpression' || !node.computed || node.optional || node.object.type !== 'Identifier' || node.property.type !== 'Identifier') return undefined
+      // a write (reported elsewhere), not a read
+      if ((parent?.type === 'AssignmentExpression' && key === 'left') || parent?.type === 'UpdateExpression' || (parent?.type === 'UnaryExpression' && parent.operator === 'delete')) return undefined
+      const row = rows.find((r) => r.list === node.object.name && r.index.includes(node.property.name))
+      if (!row || ![row.list, row.item, node.property.name].every((x) => active.has(x))) return undefined
+      found.push({ start: node.start, end: node.end, item: row.item })
+      return ''
+    })
+  } catch { return expr }
+  let out = expr
+  for (const f of found.sort((a, b) => b.start - a.start)) out = out.slice(0, f.start) + f.item + out.slice(f.end)
+  return out
 }
 
 /**

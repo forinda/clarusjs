@@ -1,0 +1,1 @@
+9:20 clarus [(value)] can't write back to the row variable "item": bind the list by index, like [(value)]="groups[i].items[$index].text", with let i = $index on the outer @for

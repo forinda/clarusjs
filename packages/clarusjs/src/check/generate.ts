@@ -7,8 +7,9 @@ import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
 import { routeFromFile } from '../server/handler.ts'
 import { ClarusError } from '../compiler/errors.ts'
-import { modifierError, splitEvent } from '../compiler/events.ts'
+import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
+import { isIsland } from '../compiler/ir.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
 import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
@@ -18,6 +19,9 @@ import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarat
  * says how much of the template that is.
  */
 export type Mapping = [number, number, number, boolean, number?]
+
+/** The name a page's innermost layout goes by in its generated file (#847), as the compiler wraps the page in it. */
+const LAYOUT = '__cl_layout'
 
 // Boolean attributes whose DOM property is spelled differently (the rest match their lowercase name).
 // Enumerated attributes whose DOM property happens to be a boolean: the attribute takes strings ("true"/"false").
@@ -68,7 +72,11 @@ const FACTORY_DOCS: [string, string][] = [
 
 const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
 
-export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number] } {
+/**
+ * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
+ * its top-level @slot fills are the innermost one's, as the build wraps it.
+ */
+export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[] } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[] } {
   const parsed = parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
   if (outer) throw new ClarusError(outer.message, file, source, outer.start)
@@ -77,6 +85,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // Components used by name (#458), imported as the build imports them.
   if (options.components) autoImport(parsed, options.components, file, source)
   const mappings: Mapping[] = []
+  const fills: Fill[] = []
   let code = ''
   const emit = (text: string) => { code += text }
   const factoryNames = new Set<string>() // the factories declared for hovers (below)
@@ -189,7 +198,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
     copy(t.clause, t.clauseStart)
     emit(` from ${JSON.stringify(t.from)}\n`)
   }
-  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
+  // The innermost layout around a page (#847): its slots type the page's top-level fills.
+  const layout = options.layouts?.length && parsed.layout !== 'none' ? options.layouts[options.layouts.length - 1]! : undefined
+  if (layout) emit(`import type { Slots as ${alias(LAYOUT)}_S } from ${JSON.stringify(`${layout}${options.componentSuffix ?? '.ts'}`)}\n`)
+  for (const imp of parsed.imports) emit(`import type { Inputs as ${alias(imp.name)}, Island as ${alias(imp.name)}_Is, Models as ${alias(imp.name)}_M, Events as ${alias(imp.name)}_E, Attrs as ${alias(imp.name)}_A, DomEvents as ${alias(imp.name)}_D, Slots as ${alias(imp.name)}_S } from ${JSON.stringify(`${imp.from}${options.componentSuffix ?? '.ts'}`)}\n`)
   for (const d of parsed.dataImports) {
     emit('import ')
     copy(d.clause, d.clauseStart)
@@ -264,6 +276,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // The inputs a parent may bind two ways ([(name)]): this component's @model ones.
   const models = parsed.inputs.filter((i) => i.model).map((i) => JSON.stringify(i.name))
   emit(`export type Models = ${models.length ? models.join(' | ') : 'never'}\n`)
+  // Whether it's an island (#833): its inputs then go to the browser as data. A template error is reported elsewhere.
+  let isle = false
+  try { isle = isIsland(parsed, file, source) } catch {}
+  emit(`export type Island = ${isle}\n`)
   // What it sends its parent (#442): each @event's value type; emit() in its script is typed by them.
   // What a parent may put on its tag besides inputs: the root's attributes and the DOM events from it (#463, #508).
   // A <fragment> root renders no element, so nothing: each attribute or DOM event on its tag is reported.
@@ -312,6 +328,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   // Inputs are read-only, all the way down: they belong to the parent (copy one into state() to change it here).
   emit('export type __cl_Readonly<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { readonly [K in keyof T]: __cl_Readonly<T[K]> } : T\n')
+  // #833: an island's inputs are sent to the browser as data (runtime/serialize.ts), which a function can't be: what a
+  // parent may pass one has each function type replaced by the error, at the input (islandInputMessage).
+  emit(`export type __cl_Send<P, I, T extends string> = I extends true ? { [K in keyof P]: P[K] extends infer V ? V extends (...args: any[]) => unknown ? \`${ISLAND_INPUT}<\${T}> is an island: its input \${K & string} can't be a function (an island's inputs are sent to the browser as data). Send an event with defEvents() instead, and listen to it with (name) on the tag\` : V : never } : P\n`)
   emit('declare function __cl_on<E>(handler: (event: E) => unknown): void\ndeclare function __cl_onMaybe<E>(handler: ((event: E) => unknown) | null | undefined): void\n')
   emit('export type __cl_Mutable<T> = T extends (...args: any[]) => unknown ? T : T extends object ? { -readonly [K in keyof T]: __cl_Mutable<T[K]> } : T\n')
   // A child's event value (#442), any for a name it doesn't declare (that's reported once, on the binding).
@@ -320,6 +339,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit("export type __cl_Bubbling = Exclude<keyof HTMLElementEventMap, 'focus' | 'blur' | 'mouseenter' | 'mouseleave' | 'pointerenter' | 'pointerleave' | 'load' | 'error' | 'scroll' | 'scrollend' | 'toggle' | 'beforetoggle' | 'loadstart' | 'loadeddata' | 'loadedmetadata' | 'play' | 'pause' | 'ended'>\n")
   emit('export type __cl_Ev<T, K> = K extends keyof T ? T[K] : K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : any\n')
   emit('export type __cl_SlotOf<S, K extends string> = K extends keyof S ? S[K] : any\n')
+  // A fill's name must be one of the component's slots (#862): its render throws on any other.
+  emit('declare function __cl_fill<S>(): <K extends keyof S & string>(name: K) => void\n')
   emit('export type __cl_Use<E> = ((el: E) => unknown) | readonly ((el: E) => unknown)[]\n')
   // What a parent may pass a component as attributes for its root (#463): the names passed() in runtime/attrs.ts keeps.
   emit('export type __cl_Passed = { class?: unknown; id?: string; role?: string; tabindex?: string | number; hidden?: boolean; lang?: string; dir?: string; style?: string; [k: `data-${string}`]: unknown; [k: `aria-${string}`]: unknown }\n')
@@ -332,7 +353,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const awaits = !!parsed.serverScript && /\bawait\b/.test(parsed.serverScript.code)
   emit(`\nexport default ${awaits ? 'async ' : ''}function __cl_check(__cl_props: __cl_Readonly<Inputs>) {\n`)
   // Inputs are constants; @model inputs may be written (the write goes to the parent), so they are `let`.
-  for (const [keyword, list] of [['const', parsed.inputs.filter((x) => !x.model)], ['let', parsed.inputs.filter((x) => x.model)]] as const) {
+  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own.
+  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && declared.has(x.name)))
+  for (const [keyword, list] of [['const', inputs.filter((x) => !x.model)], ['let', inputs.filter((x) => x.model)]] as const) {
     if (!list.length) continue
     emit(`  ${keyword} { `)
     list.forEach((input, i) => {
@@ -348,9 +371,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
         copy(input.defaultTs ?? input.default, input.defaultStart) // as written: TypeScript checks it
       }
     })
-    emit(' } = __cl_props\n')
+    emit(' } = __cl_props;\n')
     // An input the template doesn't read isn't an unused variable of this generated code.
-    emit(`  __cl_use([${list.map((x) => x.name).join(', ')}])\n`)
+    emit(`  __cl_use([${list.map((x) => x.name).join(', ')}]);\n`)
   }
   if (parsed.props) {
     // defProps<T>(): read as props.name; a prop with a default is always there.
@@ -359,7 +382,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     const d = defaulted.join(' | ') || 'never'
     emit('  const ')
     copy(parsed.props.name, parsed.props.nameStart) // hovers where it's declared, const props = defProps<T>()
-    emit(`: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
+    emit(`: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any;\n  __cl_use(${parsed.props.name});\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.
@@ -384,9 +407,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
       copy(c.defaultTs ?? c.default, c.defaultStart)
       emit(')')
     }
-    emit(')\n')
+    emit(');\n')
   }
-  if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}])\n`)
+  if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}]);\n`)
   // A script in verbatim pieces: its imports (already at the top) are blanked, and untyped parameters annotated.
   const copyScript = (from: Script, split: { imports: { text: string; start: number }[]; body: string }) => {
     let body = split.body
@@ -473,7 +496,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(') });\n')
   }
 
-  let owner: string | undefined // the component whose @slot fills are being visited
+  let owner: string | undefined = layout ? LAYOUT : undefined // the component whose @slot fills are being visited
   const slotVars: [string, string][] = [] // each <slot>'s name and the var holding what it passes
 
   /** @transition (name, options) around an @if or @for: a typed call, mapped to the arguments as written. */
@@ -497,6 +520,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
         // that name passes (#472): any when the child has no such slot.
         const of = owner
         owner = undefined
+        if (of) {
+          // Its name, mapped to the quoted name as written; check's message says which slots there are.
+          const quote = /@slot\s*\(\s*/y
+          quote.lastIndex = node.start
+          const nameAt = quote.test(source) ? quote.lastIndex : node.start
+          emit(`  __cl_fill<${alias(of)}_S>()(`)
+          fills.push({ at: code.length, owner: of === LAYOUT ? `its layout ${layout!.replace(/^\//, '')}` : `<${of}>`, name: node.name })
+          point(JSON.stringify(node.name), nameAt, node.name.length + 2)
+          emit(')\n')
+        }
         if (node.params !== undefined) {
           // As an array pattern: any parameter list is one ({ item }, ...args), as the fill's (params) => ….
           const slot = of ? `__cl_SlotOf<${alias(of)}_S, ${JSON.stringify(node.name)}>` : 'any'
@@ -592,7 +625,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
           // reported on the variable, which maps to the tag.
           emit('  { const ')
           point('__cl_p', node.start, node.tag.length + 1) // the tag: `<card`
-          emit(`: __cl_Readonly<${alias(node.tag)} & ${alias(node.tag)}_A> = { `) // a child reads its inputs only, so readonly values fit; #463: attributes too
+          // a child reads its inputs only, so readonly values fit; #463: attributes too; #833: no functions to an island
+          emit(`: __cl_Readonly<__cl_Send<${alias(node.tag)}, ${alias(node.tag)}_Is, ${JSON.stringify(node.tag)}> & ${alias(node.tag)}_A> = { `)
           // A spread (#406) first: it must provide the required inputs the tag doesn't write (TypeScript doesn't check a
           // spread's extra keys).
           for (const a of node.attrs) {
@@ -751,7 +785,34 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit(`  return { __cl_slots: null! as { ${[...byName].map(([k, t]) => `${JSON.stringify(k)}: ${t.join(' | ')}`).join('; ')} } }\n`)
   emit('}\n')
   emit('export type Slots = Awaited<ReturnType<typeof __cl_check>>[\'__cl_slots\']\n')
-  return { code, mappings, loaderSpan }
+  return { code, mappings, loaderSpan, fills }
+}
+
+/** What starts the type that stands for a function passed to an island (#833), so its error is found in TypeScript's. */
+const ISLAND_INPUT = 'clarusjs: '
+
+/**
+ * TypeScript's error on a function passed to an island's input (#833: Type '() => void' is not assignable to type
+ * '"clarusjs: <picker> is an island: …"') as the template's, or null for any other error.
+ */
+export function islandInputMessage(tsMessage: string): string | null {
+  return new RegExp(`'"${ISLAND_INPUT}(<[^>]+> is an island: .*?)"'`).exec(tsMessage)?.[1] ?? null
+}
+
+/** A @slot fill in a generated file (#862): where its name is, and the component (or layout) it fills. */
+export type Fill = { at: number; owner: string; name: string }
+
+/**
+ * TypeScript's error on a fill's name (#862: Argument of type '"titel"' is not assignable to parameter of type
+ * '"title" | "footer"') as the template's: what has no such slot, the closest slot name, and the slots there are.
+ */
+export function unknownSlotMessage(fill: Fill, tsMessage: string): string {
+  // Its named slots, sorted (TypeScript's order is its own); the default slot takes the tag's other content.
+  const all = [...(/parameter of type '(.*)'/.exec(tsMessage)?.[1] ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1]!)
+  const slots = all.filter((s) => s !== 'default').sort()
+  const meant = closest(fill.name, all)
+  if (!slots.length) return `${fill.owner} has no named slots: ${meant ? `did you mean "${meant}"? ` : ''}remove @slot('${fill.name}'), or put its content in the tag itself for the default slot`
+  return `${fill.owner} has no slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(its slots: ${slots.join(', ')})`
 }
 
 /** The template offset for an offset in the virtual file, or null when it falls in generated scaffolding. */

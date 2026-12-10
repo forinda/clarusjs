@@ -243,15 +243,27 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * islands stay. True if it put an element in (its islands need attaching).
  * ponytail: attributes stay the server's, as behaviours ([use]: roving tabindex) may have set some already; a prop that
  * changes only an attribute shows at the next change. Comparing per attribute needs the server's HTML.
+ * Later, when the island updates a child (#844), `u` is given: attributes are made the render's too (but `open`, which
+ * the user toggles, is only added: comparing with the last render would keep a closed one closed), and a nested island
+ * takes its new props through `u`, or is replaced when it can't.
  */
-const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[]): boolean => {
+const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: false | ((el: Element, next: Element) => boolean)): boolean => {
   let added = false
   const drop = () => { const n = o!.nextSibling; (o as ChildNode).remove(); o = n }
   for (const f of fresh) {
     while (o != end && o!.nodeType != 1 && o!.nodeName != f.nodeName) drop()
-    if (o != end && o!.nodeName == f.nodeName) {
+    const e = o as Element
+    const g = f as Element
+    const island = e?.localName == 'cl-island'
+    if (o != end && o!.nodeName == f.nodeName && !(island && u && !u(e, g))) {
       if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
-      else if ((o as Element).localName != 'cl-island') added = morph(o!, o!.firstChild, null, [...f.childNodes]) || added
+      else if (!island) {
+        if (u) {
+          for (const n of g.getAttributeNames()) e.getAttribute(n) != g.getAttribute(n) && e.setAttribute(n, g.getAttribute(n)!)
+          for (const n of e.getAttributeNames()) n == 'open' || g.hasAttribute(n) || e.removeAttribute(n)
+        }
+        added = morph(o!, o!.firstChild, null, [...f.childNodes], u) || added
+      }
       o = o!.nextSibling
     } else {
       if (o != end && o!.nodeType == 1 && f.nodeType == 1) drop()
@@ -296,10 +308,13 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
   if (!r) return
   let dispose: (() => void) | null = null
   let first = true
+  let last: string
   onDispose(() => dispose?.())
   effect(() => {
     const next = html(contextAt(r.start, rootOf(ctx), cx))
     untrack(() => {
+      if (next == last) return // the same HTML: nothing to do, and its wiring stays (#844)
+      last = next
       const p = r.end.parentNode!
       const between: Node[] = []
       for (let n = r.start.nextSibling; n && n !== r.end; n = n.nextSibling) between.push(n)
@@ -309,15 +324,11 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
       const update = (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate
       // At attach the server's HTML stays, matched in place to what the browser renders (#1079: a store seeded in the
       // browser, which the server couldn't see). A nested island attaches itself, with the browser's props (#1134).
-      if (!first) {
-        // A nested island with new props is updated in place (DOM and state kept), not replaced.
-        if (old && island && update?.(old, island)) return void (first = false)
-        dispose?.()
-        while (r.start.nextSibling && r.start.nextSibling !== r.end) r.start.nextSibling.remove()
-        reshaped()
-        insertHtml(next, r.end)
-      } else if (!old) {
-        const added = morph(p, r.start.nextSibling, r.end, fresh)
+      // Later, the child is patched in place (#844): focus, typed text and an open <details> in it stay, and a nested
+      // island with new props is updated in place (DOM and state kept), not replaced.
+      if (!first) dispose?.()
+      if (!first || !old) {
+        const added = morph(p, r.start.nextSibling, r.end, fresh, !first && update)
         reshaped()
         if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
@@ -436,15 +447,25 @@ export function forBlock(
           else for (const n of rangeNodes(r.start, r.end)) n.parentNode?.removeChild(n)
         }
         reshaped()
-        // Put rows in order, moving only those that are not already right after the previous one.
+        // Put rows in order, moving only those that are not already right after the previous one. A moved row keeps
+        // focus (#844): moveBefore moves without blurring where the browser has it; elsewhere focus is put back after
+        // (a field's selection with it: focus() restores the one it had).
         let anchor: Node = f.start
+        const p = anchor.parentNode as Node & { moveBefore?: Node['insertBefore'] }
+        const move = p.moveBefore ?? p.insertBefore
+        const a = document.activeElement as HTMLElement | null
         for (const r of next) {
           // With @transition, leaving rows (no markers left) sit between live ones: stepped over, they keep their place.
           let at = anchor.nextSibling
           if (t) while (at && at.nodeType !== 8) at = at.nextSibling
-          if (at !== r.start) { (anchor as ChildNode).after(...rangeNodes(r.start, r.end)); reshaped() }
+          if (at !== r.start) {
+            const ref = anchor.nextSibling
+            for (const n of rangeNodes(r.start, r.end)) move.call(p, n, ref)
+            reshaped()
+          }
           anchor = r.end
         }
+        if (a != document.activeElement) a?.focus()
         rows = next
         if (t) for (const r of added) t.in(rangeNodes(r.start, r.end), false, r.key)
       })
@@ -617,12 +638,18 @@ export function styleProps(ctx: Ctx, index: number, props: Record<string, () => 
 export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonly string[], tag?: string): void {
   for (const el of allMarked(ctx, `[data-cl-a="${index}"]`)) {
     let had = new Set<string>()
+    let first = true
     effect(() => {
       const now = new Set<string>()
-      for (const [name, v] of spreadAttrs(fn(), skip, tag).set) {
+      for (let [name, v] of spreadAttrs(fn(), skip, tag).set) {
+        // An HTML element's attribute names are lowercase: `Title` then `title` is one attribute (#830 P7).
+        if (el instanceof HTMLElement) name = name.toLowerCase()
         now.add(name)
-        put(el, name, v)
+        // value and checked set the property too, as [value] and [checked] do (#830 P6); not at attach, where a field
+        // typed in or clicked before then keeps what the user did.
+        field(el, name, v, v, first)
       }
+      first = false
       for (const name of had) if (!now.has(name)) el.removeAttribute(name)
       had = now
     })
@@ -648,17 +675,22 @@ function attrOf(el: Element, name: string, fn: () => unknown, tag?: string): voi
       for (const o of (el as HTMLSelectElement).options) o.selected = values.includes(o.value)
       return
     }
-    const v = attrValue(name, raw, tag)
-    put(el, name, v)
-    // A form field shows its property once someone has typed or clicked in it, not the attribute: set both.
-    if (name === 'value' && 'value' in el && !typed) {
-      const field = el as HTMLInputElement
-      const next = v === null || v === true ? '' : v
-      // A number field showing the same number keeps what was typed ("1.0" isn't rewritten to "1" mid-typing).
-      if (field.value !== next && !(/^(number|range)$/.test(field.type) && field.value !== '' && Number(field.value) === Number(raw))) field.value = next
-    }
-    if (name === 'checked' && 'checked' in el) (el as HTMLInputElement).checked = v !== null
+    field(el, name, attrValue(name, raw, tag), raw, typed)
   })
+}
+
+/** Attribute `name` set to `v`; a form field shows its property once someone has typed or clicked in it, not the
+ * attribute, so `value` and `checked` set both (but not when `kept`: what the user did before attach stays). */
+function field(el: Element, name: string, v: string | true | null, raw: unknown, kept: boolean): void {
+  put(el, name, v)
+  if (kept) return
+  if (name === 'value' && 'value' in el) {
+    const f = el as HTMLInputElement
+    const next = v === null || v === true ? '' : v
+    // A number field showing the same number keeps what was typed ("1.0" isn't rewritten to "1" mid-typing).
+    if (f.value !== next && !(/^(number|range)$/.test(f.type) && f.value !== '' && Number(f.value) === Number(raw))) f.value = next
+  }
+  if (name === 'checked' && 'checked' in el) (el as HTMLInputElement).checked = v !== null
 }
 
 /**

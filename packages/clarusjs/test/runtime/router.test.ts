@@ -170,6 +170,22 @@ test('#1074: a client navigation moves the page\'s <cl-head> tags into <head>, r
   expect(head()).toEqual(['<link rel="icon" href="/site.ico">', '<meta property="og:site_name" content="Site">'])
 })
 
+// #1188 follow-up: a meta was keyed by its name only, so a page's light and dark theme-color collapsed into one after a
+// client navigation. As on the server (server/head.ts), a meta's media is part of its key.
+test('swapIn: a light and a dark theme-color are two tags, each replaced by the next page\'s own', async () => {
+  const tc = (media: string, content: string) => `<meta name="theme-color" media="(prefers-color-scheme: ${media})" content="${content}">`
+  const colors = () => [...document.head.querySelectorAll('meta[name=theme-color]')].map((m) => `${m.getAttribute('media')} ${m.getAttribute('content')}`)
+  await swapIn(doc(`<html><head><title>A</title>${tc('light', '#fff')}${tc('dark', '#000')}</head><body><h1>A</h1></body></html>`))
+  expect(colors()).toEqual(['(prefers-color-scheme: light) #fff', '(prefers-color-scheme: dark) #000'])
+  await swapIn(doc(`<html><head><title>B</title></head><body><cl-head>${tc('light', '#eee')}${tc('dark', '#111')}</cl-head><h1>B</h1></body></html>`))
+  expect(colors()).toEqual(['(prefers-color-scheme: light) #eee', '(prefers-color-scheme: dark) #111'])
+  // a plain theme-color (no media) is its own key too
+  await swapIn(doc(`<html><head><title>C</title><meta name="theme-color" content="red"></head><body><cl-head>${tc('dark', '#222')}</cl-head><h1>C</h1></body></html>`))
+  expect(colors()).toEqual(['null red', '(prefers-color-scheme: dark) #222'])
+  await swapIn(doc('<html><head><title>D</title></head><body><h1>D</h1></body></html>'))
+  expect(colors()).toEqual([])
+})
+
 // review: a layout's description in the page's <head> and the page's own in <cl-head> were both put in, the layout's
 // first. As on a full load (server/head.ts), the <cl-head> tag wins; unkeyed tags stay distinct.
 test('swapIn: a <cl-head> tag wins over the page head\'s tag with the same key', async () => {

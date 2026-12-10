@@ -653,7 +653,9 @@ export function parse(source: string, file: string): ParsedFile {
         continue
       }
       const t = /^track\s+([\s\S]+)$/d.exec(clause.text)
-      if (!t) fail(`unknown @for clause "${clause.text}"`, headStart)
+      // #842 P10: located at the clause, not the loop's head
+      if (clause.text === 'track') fail(`track needs the row's key: track ${m![1]!.trim()}.id (or another unique key)`, at + clause.start)
+      if (!t) fail(`unknown @for clause "${clause.text}": a clause is track key or let name = $index`, at + clause.start)
       if (track !== null) fail('only one track per @for', at + clause.start)
       track = t![1]!.trim()
       trackStart = at + clause.start + t!.indices![1]![0]
@@ -695,6 +697,7 @@ export function parse(source: string, file: string): ParsedFile {
     return { type: 'fill', name: m![2]!, ...(params !== undefined ? { params, paramsStart } : {}), children: children({ tag: '@slot', start, block: true }), start }
   }
 
+  const openTags: string[] = [] // the elements being parsed, outermost first
   function children(parent?: { tag: string; start: number; block?: boolean }): TemplateNode[] {
     const nodes: TemplateNode[] = []
     let text = ''
@@ -753,6 +756,12 @@ export function parse(source: string, file: string): ParsedFile {
       } else if (source.startsWith('</', i)) {
         const start = i
         const tag = at(TAG_NAME, i + 2) ?? ''
+        if (parent?.block && openTags.includes(tag)) {
+          // #842 P10: an element's closing tag inside a block that isn't closed: name the block.
+          const before = source.slice(0, parent.start)
+          const where = `${before.split('\n').length}:${parent.start - before.lastIndexOf('\n')}`
+          fail(`unexpected closing tag </${tag}>: the ${parent.tag} block opened at ${where} is still open, close it with } first`, start)
+        }
         if (!parent || tag !== parent.tag) fail(`unexpected closing tag </${tag}>`, start)
         const gt = source.indexOf('>', i)
         if (gt === -1) fail(`unclosed </${tag}>`, start)
@@ -829,7 +838,9 @@ export function parse(source: string, file: string): ParsedFile {
           }
           nodes.push({ type: 'element', tag, attrs: list.filter((a) => a !== attr), children: kids, start })
         } else {
+          openTags.push(tag)
           const kids = selfClosing || VOID.has(tag) ? [] : children({ tag, start })
+          openTags.pop()
           nodes.push({ type: 'element', tag, attrs: list, children: kids, start, ...(selfClosing || VOID.has(tag) ? {} : { end: i }) })
         }
         textStart = i

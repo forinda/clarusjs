@@ -1,0 +1,14 @@
+import { state, holes as __cl_holes, text as __cl_text, on as __cl_on } from 'clarusjs/runtime'
+
+export function attach(__cl_root, __cl_props = {}, __cl_state) {
+  const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
+  const todos = state(__cl_state && "todos" in __cl_state ? __cl_state.todos : [{ id: 1, done: false, tags: []             }])
+  function finish(i        ) {
+    todos.get()[i].done = true
+    todos.get()[i].tags.push('done')
+  }
+
+  const __cl_h = __cl_holes(__cl_root);
+  __cl_text(__cl_h[0], () => todos.get().filter((t) => t.done).length);
+  __cl_on(__cl_root, 0, "click", ($event) => { finish(0) });
+}
