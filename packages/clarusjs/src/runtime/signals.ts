@@ -122,9 +122,9 @@ let queue: Node[] | null = null
 // How many batches of effects are running inside each other.
 let depth = 0
 
-// An error after the first (which is thrown): logged, not lost. ponytail: console.error, not reportError (which
-// window.onerror sees, and the server lacks): that costs 10 B more than the runtime's budget has room for.
-const report = (x: unknown) => console.error(x)
+// An error after the first (which is thrown): reported, not lost. In a browser through reportError (#885), so
+// window.onerror and error trackers see it; where there's none (the server), logged.
+const report = (x: unknown) => (globalThis.reportError || console.error)(x)
 
 // Mark n (and, the first time, what reads it) as needing a look; an effect joins the queue.
 const mark = (n: Node, f: number) => {

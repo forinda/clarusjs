@@ -296,6 +296,26 @@ test('scope: its dispose, called with an argument (as a listener, with the event
   expect(seen).toEqual([0])
 })
 
+test('#885: where reportError exists (a browser), an error after the first goes to it (window.onerror sees it); a throwing effect stops no other', () => {
+  const sent: unknown[] = []
+  vi.stubGlobal('reportError', (x: unknown) => { sent.push(x) })
+  const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const s = state(0)
+    const seen: number[] = []
+    effect(() => { if (s.get()) throw new Error('one') })
+    effect(() => { if (s.get()) throw new Error('two') })
+    effect(() => { seen.push(s.get()) })
+    expect(() => s.set(1)).toThrow('one')
+    expect(sent.map((x) => (x as Error).message)).toEqual(['two'])
+    expect(console_).not.toHaveBeenCalled()
+    expect(seen).toEqual([0, 1])
+  } finally {
+    vi.unstubAllGlobals()
+    console_.mockRestore()
+  }
+})
+
 test('#885 B7: an effect that writes what it reads, forever, ends in an error that says so, not a stack overflow', () => {
   const n = state(0)
   let thrown: unknown
