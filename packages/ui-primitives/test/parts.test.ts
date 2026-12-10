@@ -50,7 +50,11 @@ test('switch and checkbox: native inputs in a label, state as data- attributes, 
   const sw = await render('switch', { label: 'Wi-Fi', checked: true, name: 'wifi' })
   expect(sw).toMatch(/<label data-part="switch" data-checked=""><input type="checkbox" role="switch" name="wifi" checked[^>]*><span data-part="label">Wi-Fi<\/span><\/label>/)
   const cb = await render('checkbox', { label: 'Terms', disabled: true })
-  expect(cb).toMatch(/<label data-part="checkbox" data-disabled=""><input type="checkbox" disabled[^>]*><span data-part="label">Terms<\/span><\/label>/)
+  expect(cb).toMatch(/<label data-part="checkbox" data-state="unchecked" data-disabled=""><input type="checkbox" disabled[^>]*><span data-part="label">Terms<\/span><\/label>/)
+  // #1242: data-state names the checkbox's three states; mixed has no attribute (only the .indeterminate property)
+  expect(await render('checkbox', { label: 'All', checked: true })).toContain('data-state="checked"')
+  const mixed = await render('checkbox', { label: 'All', indeterminate: true })
+  expect(mixed).toMatch(/^<label data-part="checkbox" data-state="indeterminate"><input type="checkbox">/)
   expect(statefulOf('switch')).toBe(true)
 })
 

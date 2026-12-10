@@ -377,6 +377,24 @@ test('#715 review: checkbox group\'s "all" box is mixed from the moment it appea
   expect(box.checked).toBe(false)
 })
 
+test('#1242 checkbox: [indeterminate] shows mixed after hydration; a click checks it; the binding updates it', async () => {
+  const mount = await mounted('checkbox', { label: 'All', indeterminate: true })
+  // As a parent island sends them: its models follow the props it changed in p (#833)
+  const update = (p: object) => { document.querySelector('cl-island')!.setAttribute('p', JSON.stringify(p)); mount.update(p) }
+  const input = document.querySelector('input')!
+  const label = () => document.querySelector('label')!.getAttribute('data-state')
+  expect(input.indeterminate).toBe(true)
+  expect(label()).toBe('indeterminate')
+  input.click()
+  expect([input.checked, input.indeterminate, label()]).toEqual([true, false, 'checked'])
+  // The parent, bound two ways, now has every row checked; then one row is unchecked again: mixed
+  update({ label: 'All', indeterminate: false, checked: true })
+  update({ label: 'All', indeterminate: true, checked: false })
+  expect([input.checked, input.indeterminate, label()]).toEqual([false, true, 'indeterminate'])
+  update({ label: 'All', indeterminate: false, checked: false })
+  expect([input.checked, input.indeterminate, label()]).toEqual([false, false, 'unchecked'])
+})
+
 test('#678 date field: typing fills segments and moves on; arrows step and wrap; the day stays in its month; Backspace empties', async () => {
   await mounted('date-field', { id: 'd', label: 'Date', name: 'd' })
   const seg = (t: string) => document.querySelector<HTMLElement>(`[data-segment="${t}"]`)!

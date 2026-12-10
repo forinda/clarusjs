@@ -62,7 +62,7 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `toolbar`, `toolbar-separator` | `role="toolbar"` with one Tab stop and arrow keys (`rovingFocus`) |
 | `toggle` | a button with `aria-pressed`, `[(pressed)]` |
 | `toggle-group`, `toggle-item` | toggles in a group, one pressed or several, `[(value)]` or `[(values)]`; arrow keys (`rovingFocus`) |
-| `switch`, `checkbox` | a native checkbox in its label, `[(checked)]` |
+| `switch`, `checkbox` | a native checkbox in its label, `[(checked)]`; the checkbox's `[indeterminate]` is the mixed state, `data-state` names all three |
 | `checkbox-group`, `checkbox-item` | native checkboxes in a fieldset, read from the group's context; an optional "all" box with the mixed state; `[(value)]`, `(change)` |
 | `radio-group`, `radio` | native radios in a fieldset; the radios read the group from context; the group is an island (`[(value)]`, `(change)`) |
 | `field` | label, input, description and error wired by id; Base UI's `data-touched`, `data-dirty`, `data-invalid` |
