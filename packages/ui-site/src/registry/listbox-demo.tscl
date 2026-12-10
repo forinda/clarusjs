@@ -59,6 +59,10 @@
     color: var(--ui-fg);
     font: inherit;
   }
+  .search:focus-visible {
+    outline: var(--ui-focus-width) solid var(--ui-ring);
+    outline-offset: var(--ui-focus-offset);
+  }
   p {
     margin: 0;
   }
