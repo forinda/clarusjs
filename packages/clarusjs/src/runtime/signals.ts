@@ -119,6 +119,8 @@ export function untrack<T>(fn: () => T): T {
 // Effects waiting for the current batch to end (null outside a batch). An effect runs only in a batch of its own, so
 // never inside its own run: a write to what it read queues it again, to run after.
 let queue: Node[] | null = null
+// How many batches of effects are running inside each other.
+let depth = 0
 
 // An error after the first (which is thrown): logged, not lost. ponytail: console.error, not reportError (which
 // window.onerror sees, and the server lacks): that costs 10 B more than the runtime's budget has room for.
@@ -188,8 +190,13 @@ export function batch(fn: () => void): void {
   // reported. up() skips one stopped or already brought up to date in the meantime. A run again belongs to no scope
   // (#885 B2): what it creates (an @if's branch, a @for's rows) is its own block's to dispose, not that of an island
   // whose wiring wrote what it read.
+  // Effects that queue each other (or themselves) again and again nest deeper each time: stopped with an error that
+  // says why, not a stack overflow (#885 B7). A chain of a few thousand effects, each writing the next, overflows.
+  if (depth > 999) throw Error('an effect keeps re-triggering itself')
   currentScope = null
+  depth++
   for (const e of waiting) try { batch(() => up(e)) } catch (x) { error ? report(x) : (error = [x]) }
+  depth--
   currentScope = owner
   if (error) throw error[0]
 }
