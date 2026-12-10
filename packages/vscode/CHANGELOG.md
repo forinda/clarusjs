@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A `[style]` passed to a component (`<card [style]="{ color: 'red' }">`) may be an object or an array, as on an element: no longer "not assignable to type 'string'".
+- `@layout` in a folder layout (`+layout.tscl`) is now an error where it is written: a folder layout can't choose its own layouts yet, and it used to be ignored silently.
+- A page's top-level `@slot('x') { … }` fill for a slot of its folder layout (`+layout.tscl` in its folder or above) no longer shows "@slot only works directly inside a component tag", as `clarusjs check` no longer does. Layouts set in the Vite config (`layouts`) aren't read by the editor yet.
 - `script-css-import` warns for a CSS module imported in a script (`import s from './card.module.css'`) too: its class names work, but no page links its stylesheet.
 - A top-level `@import` after a rule in a `<style scoped>` block is an error at the `@import` (it ended up inside the component's `@scope`, where browsers ignore it).
 - An unclosed `{`, a stray `}`, an unterminated string or an unclosed comment in a component `<style>` is an error where it is, instead of compiling to broken CSS.

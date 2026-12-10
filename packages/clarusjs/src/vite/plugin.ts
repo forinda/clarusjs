@@ -22,10 +22,10 @@ export { packageOf } from './build.ts'
 export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
-import { checkModes } from '../server/modes.ts'
+import { checkModes, checkPattern } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
-import { clientPages, componentLoaderOf, isStateful, layoutsFor, pageGraph, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, type Files } from './graph.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { serverEntry } from './server-entry.ts'
@@ -81,8 +81,14 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   checkModes(modes)
   const sources = options.sources ?? []
   if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
-  options.layouts?.forEach(({ layout }, i) => {
+  options.layouts?.forEach(({ layout, include, exclude }, i) => {
     if (!/^\.?\//.test(layout)) throw new Error(`clarusjs: layouts[${i}].layout "${layout}" must be a path from the app root, such as '/src/layouts/site.tscl'`)
+    // As routes' (#847): a config written in JavaScript isn't type-checked.
+    for (const [key, list] of [['include', include], ['exclude', exclude]] as const) {
+      if (list === undefined) continue
+      if (!Array.isArray(list)) throw new Error(`clarusjs: layouts[${i}].${key} must be a list of route patterns, such as ['/docs/*']`)
+      for (const pattern of list) checkPattern(pattern, `layouts[${i}].${key} pattern`)
+    }
   })
   for (const src of sources) {
     if (!/^\.[\w-]+$/.test(src.extension)) throw new Error(`clarusjs: a source extension must look like ".md", got "${src.extension}"`)
@@ -98,6 +104,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   let extra: (appRoot: string) => string[] = () => []
   // How long the config hook's first run took to read every component, for the build's closing line.
   let readMs = 0
+  // Layout warnings already said (configResolved runs per environment in a build).
+  const said = new Set<string>()
   // The server build's pages, counted as they compile (vite build).
   let compiling: Progress | undefined
   // A source's output per file (markdown → .tscl is the slow part of a big site): the page graph, layouts, reachable
@@ -352,6 +360,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // The names, libraries' too, once now: a library that isn't installed fails here, and the editor gets
       // .clarusjs/components.json as soon as the dev server or a build starts.
       files.names(root)
+      // What's likely wrong with the layouts option (#847), each said once.
+      if (options.layouts?.length) for (const w of layoutWarnings(root, files, options.layouts)) {
+        if (said.has(w)) continue
+        said.add(w)
+        config.logger.warn(w)
+      }
     },
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
@@ -508,11 +522,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return hotUpdate(this.environment.name, options, (file) => fileRe.test(file), edits)
     },
     // Pages through the server entry, redirects, components and layouts added or removed (dev-server.ts).
-    configureServer(server) {
+    // order 'pre': before Vite's console forwarding registers its listener (dev-server.ts's guardForwardConsole); the
+    // middleware comes in the function returned, after Vite's own, as before.
+    configureServer: { order: 'pre', handler(server) {
       // A component added or removed can change the automatic names.
       server.watcher.on('add', files.forget!)
       server.watcher.on('unlink', files.forget!)
       return configureDev(server, files, options, (file) => fileRe.test(file))
-    },
+    } },
   }
 }

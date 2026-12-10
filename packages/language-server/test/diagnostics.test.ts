@@ -82,3 +82,23 @@ test('components used by name (own, and from libraries via components.json) are 
   // An HTML element still can't: the rule stays for what really is one.
   expect(diagnosticsFor(project, file, '<script lang="ts">\n  let v = state(\'\')\n</script>\n<div [(value)]="v"></div>\n').map((d) => d.message)).toEqual([expect.stringMatching(/^\[\(value\)\] on <div>/)])
 })
+
+test('#847: a page\'s top-level @slot fill is its folder layout\'s: no error; with no layout around it, still one', async () => {
+  const { project } = await setup()
+  const docs = resolve(project.root, 'src/pages/docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(resolve(docs, '+layout.tscl'), '<main>\n  <slot />\n  <aside><slot name="aside" /></aside>\n</main>\n')
+  const fill = '<p>hello</p>\n@slot(\'aside\') {\n  <p>more</p>\n}\n'
+  expect(diagnosticsFor(project, resolve(docs, 'page.tscl'), fill)).toEqual([])
+  // A monorepo opened at its root: the app is the folder above src/pages.
+  const app = resolve(project.root, 'packages/site/src/pages')
+  mkdirSync(app, { recursive: true })
+  writeFileSync(resolve(app, '+layout.tscl'), '<main>\n  <slot />\n  <slot name="aside" />\n</main>\n')
+  expect(diagnosticsFor(project, resolve(app, 'page.tscl'), fill)).toEqual([])
+  // A page with no layout, and a component (not a page): the fill has no component to go to.
+  const unwrapped = { message: expect.stringMatching(/^@slot only works directly inside a component tag/), severity: 1 }
+  expect(diagnosticsFor(project, resolve(project.root, 'src/pages/page.tscl'), fill)).toEqual([expect.objectContaining(unwrapped)])
+  expect(diagnosticsFor(project, resolve(project.root, 'src/a.tscl'), fill)).toEqual([expect.objectContaining(unwrapped)])
+  // @layout none: the page has no layout, so its fill has none either.
+  expect(diagnosticsFor(project, resolve(docs, 'bare.tscl'), `@layout none\n${fill}`)).toEqual([expect.objectContaining(unwrapped)])
+})

@@ -12,10 +12,38 @@ import type { ClarusOptions } from './options.ts'
 import { redirectFor } from './redirects.ts'
 import { ENTRY } from './shared.ts'
 
+/**
+ * #803 / #805: Vite's console forwarding (`vite:forward-console`) maps a browser error's stack frames to modules, and
+ * takes the first module of a frame's file as its id. A component whose only module is a file-only entry (its
+ * stylesheet watches it, `addWatchFile` in plugin.ts; Tailwind's scans do the same) has a null id, and
+ * `getModuleById(null)` throws inside the socket listener: the dev server exits. While that listener runs, the browser
+ * environment's graph lists only modules with an id, so the frame keeps its file path. Must run before Vite's own
+ * configureServer hooks (the plugin's configureServer is order 'pre').
+ * ponytail: Vite bug (formatError's getUrlId in forwardConsole.ts, still in 8.4.1); remove once a Vite release skips
+ * id-less entries there and the package's Vite range starts at it.
+ */
+function guardForwardConsole(server: ViteDevServer): void {
+  const hot = server.environments.client.hot
+  const graph = server.environments.client.moduleGraph
+  const on = hot.on.bind(hot) as (event: string, listener: (...args: unknown[]) => void) => void
+  hot.on = ((event: string, listener: (...args: unknown[]) => void) => {
+    if (event !== 'vite:forward-console') return on(event, listener)
+    on(event, (...args: unknown[]) => {
+      const byFile = graph.getModulesByFile
+      graph.getModulesByFile = (file) => {
+        const mods = [...(byFile.call(graph, file) ?? [])].filter((m) => m.id)
+        return mods.length ? new Set(mods) : undefined
+      }
+      try { listener(...args) } finally { graph.getModulesByFile = byFile }
+    })
+  }) as typeof hot.on
+}
+
 /** The plugin's configureServer. */
 export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects'>, isComponent: (file: string) => boolean): () => void {
   const limit = bodyLimit()
   trackSoft(server)
+  guardForwardConsole(server)
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
   const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`))
