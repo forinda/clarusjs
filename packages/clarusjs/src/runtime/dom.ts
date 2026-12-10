@@ -420,7 +420,8 @@ export function forBlock(
       if (first) {
         first = false
         if (f.rows.length === items.length) {
-          rows = f.rows.map((range, i) => wireRow(range, keys[i], items[i], i))
+          // Rows are detached from the island's scope: one that throws undoes those wired before it (#1311 review)
+          try { f.rows.forEach((range, i) => rows.push(wireRow(range, keys[i], items[i], i))) } catch (x) { for (const r of rows) r.dispose(); throw x }
           if (f.empty) emptyRange = wireEmpty(f.empty)
           if (t) for (const r of rows) t.in(rangeNodes(r.start, r.end), true)
           return
@@ -751,10 +752,13 @@ export function modelInput<T>(root: Element, name: string, initial: T): Signal<T
     get: value.get,
     own(next) { if (was !== (was = sent())) value.set(next) },
     // It keeps what it wrote whether or not a parent takes it: the parent's new props come after the event's handlers
-    // (one batch, #1299), and a second write in the same handler reads this one. The parent's props then win.
+    // (one batch, #1299), and a second write in the same handler reads this one. The parent's props then win. Its own
+    // batch too, for a write with none running (after an await, #1311 review): the parent's answer comes after it.
     set(next) {
-      root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))
-      value.set(next)
+      batch(() => {
+        root.dispatchEvent(new CustomEvent('cl:model', { detail: { name, value: next }, bubbles: true, cancelable: true }))
+        value.set(next)
+      })
     },
   }
 }

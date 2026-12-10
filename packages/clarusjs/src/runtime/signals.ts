@@ -266,14 +266,16 @@ export function effect(fn: () => void | (() => void)): () => void {
   let cleanup: unknown
   // What a run creates (effects, scopes, onDispose) is the run's own (#1299): undone, newest first, before the next run
   // and when the effect stops, then the cleanup it returned. Cleared before they're called (untracked): one that
-  // throws runs once, and the effect still runs again.
+  // throws runs once, and the effect still runs again. Every one runs even if one throws; the first error comes after,
+  // the rest are reported (#1311 review), as scope() does.
   let own: (() => void)[] = []
   const clean = () => {
-    const c = cleanup, o = own
+    const o = [...own.reverse(), cleanup]
+    let error: [unknown] | undefined
     cleanup = undefined
     own = []
-    untrack(() => { for (const x of o.reverse()) x() })
-    if (typeof c == 'function') untrack(c as () => void)
+    for (const x of o) if (typeof x == 'function') try { untrack(x as () => void) } catch (y) { error ? report(y) : (error = [y]) }
+    if (error) throw error[0]
   }
   const e: Node = {
     d: new Set(),
@@ -283,9 +285,10 @@ export function effect(fn: () => void | (() => void)): () => void {
     // One that stopped itself while it ran (f 3) has the cleanup it returned run now (#885 C20): nothing would after.
     r: () => track(e, () => { try { clean() } finally { cleanup = within(own, fn); if (e.f > 2) clean() } }),
   }
-  // Its first run is a batch of its own: what it writes runs after it, not inside it.
-  batch(e.r!)
   const stop = () => { drop(e); clean() }
+  // Its first run is a batch of its own: what it writes runs after it, not inside it. One that throws is stopped, and
+  // what it created released (#1311 review): nothing could reach them after. The run's error is the one thrown.
+  try { batch(e.r!) } catch (x) { try { stop() } catch {} throw x }
   onDispose(stop)
   return stop
 }
