@@ -1,0 +1,33 @@
+<script>
+  let first = state('Ada')
+  let last = state('Lovelace')
+  let clicks = state(0)
+  let total = state(0)
+  function reset() {
+    first = last = ''
+    total = (clicks += 1)
+  }
+  function label(kind) {
+    switch (kind) {
+      case 'short':
+        let first = 'A.'
+        return first
+      default:
+        return 'Ada'
+    }
+  }
+  class Names {
+    static short
+    static {
+      let last = 'L.'
+      Names.short = last
+    }
+  }
+</script>
+
+<form>
+  <p>{{ first }} {{ last }} ({{ label('short') }} {{ Names.short }})</p>
+  <button type="button" (click)="reset()">Reset</button>
+  <button type="button" (click)="clicks = total = 0">Zero</button>
+  <output>{{ total }}</output>
+</form>

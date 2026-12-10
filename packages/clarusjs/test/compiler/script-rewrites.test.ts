@@ -1,0 +1,164 @@
+// @vitest-environment happy-dom
+// Signal rewrites in a <script> and in handlers that compiled to code the browser runs differently from the server:
+// #1226 (an assignment whose value is used), #883 C3 (locals in a switch case or a class static block shadowing a
+// signal), C1 (a destructured state()) and C5 (count.set()/count.get() written on a signal name).
+import { afterEach, expect, test } from 'vitest'
+import { compile } from '../../src/compiler/index.ts'
+import { ClarusError } from '../../src/compiler/errors.ts'
+import { attachAll } from '../../src/runtime/loader.ts'
+import { importCode } from '../helpers.ts'
+
+afterEach(() => { document.body.innerHTML = '' })
+
+let n = 0
+/** Server-render `src`, attach its client module, and return the <output>'s text after render and after attach. */
+async function mount(src: string) {
+  const id = `rw${n++}`
+  const s = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code, id + '-s')
+  const c = await importCode(compile(src, { file: 'x.tscl', target: 'client' }).code, id + '-c')
+  document.body.innerHTML = s.render({})
+  const server = document.querySelector('output')!.textContent
+  await attachAll(document, async () => c)
+  const log = () => document.querySelector('output')!.textContent
+  return { server, log }
+}
+const click = (sel: string) => (document.querySelector(sel) as HTMLElement).click()
+const fails = (src: string): ClarusError => {
+  try { compile(src, { file: 'x.tscl', target: 'client' }) } catch (e) { return e as ClarusError }
+  throw new Error('compiled')
+}
+
+test('#1226: a chained assignment sets every state, in the script and in a handler', async () => {
+  const { server, log } = await mount(`<script>
+  let a = state(1)
+  let b = state(2)
+  a = b = 5
+</script>
+<button type="button" (click)="a = b = 7">set</button>
+<output>{{ a }}|{{ b }}</output>
+`)
+  expect(server).toBe('5|5')
+  expect(log()).toBe('5|5')
+  click('button')
+  expect(log()).toBe('7|7')
+})
+
+test('#1226: a compound assignment used as a value gives the new value', async () => {
+  const { server, log } = await mount(`<script>
+  let a = state(1)
+  let x = state(0)
+  let s = state('')
+  let m = state(null)
+  x = (a += 1)
+  function more() { x = (a *= 3); s = (s ||= 'z') + (m ??= 'q') }
+</script>
+<button type="button" (click)="more()">more</button>
+<output>{{ a }}|{{ x }}|{{ s }}|{{ m }}</output>
+`)
+  expect(server).toBe('2|2||')
+  expect(log()).toBe('2|2||')
+  click('button')
+  expect(log()).toBe('6|6|zq|q')
+})
+
+test('#1226: a form reset a = b = c = "" clears every field', async () => {
+  const { log } = await mount(`<script>
+  let a = state('x')
+  let b = state('y')
+  let c = state('z')
+  const r = derived(() => a + b + c)
+</script>
+<button type="button" (click)="a = b = c = ''">reset</button>
+<output>{{ a }}|{{ b }}|{{ c }}|{{ r }}</output>
+`)
+  expect(log()).toBe('x|y|z|xyz')
+  click('button')
+  expect(log()).toBe('|||')
+})
+
+test('#883 C3: a let in a switch case shadows a signal of the same name', async () => {
+  const { server, log } = await mount(`<script>
+  let k = state(0)
+  function pick(v) {
+    switch (v) {
+      case 1:
+        let k = 'one'
+        return k
+      default:
+        return 'other'
+    }
+  }
+  const label = pick(1)
+  // The discriminant is outside the cases' scope: it reads the state.
+  function outer() {
+    switch (k) {
+      case 0:
+        let k = 'zero'
+        return k
+      default:
+        return 'n'
+    }
+  }
+  const w = outer()
+</script>
+<button type="button" (click)="k++">+</button>
+<output>{{ k }}|{{ label }}|{{ w }}</output>
+`)
+  expect(server).toBe('0|one|zero')
+  click('button') // attached: the script ran in the browser without reading 'one'.get()
+  expect(log()).toBe('1|one|zero')
+})
+
+test('#883 C3: a let in a class static block shadows a signal of the same name', async () => {
+  const { server, log } = await mount(`<script>
+  let k = state(0)
+  class C {
+    static v
+    static {
+      let k = 4
+      C.v = k + 1
+    }
+  }
+  const v = C.v
+</script>
+<button type="button" (click)="k++">+</button>
+<output>{{ k }}|{{ v }}</output>
+`)
+  expect(server).toBe('0|5')
+  click('button')
+  expect(log()).toBe('1|5')
+})
+
+test('#883 C1: a destructured state(), derived() or shared() is a located error', () => {
+  for (const [decl, col] of [['let { a, b } = state({ a: 1, b: 2 })', 7], ['let [a, b] = state([1, 2])', 7], ['const { a } = derived(() => ({ a: 1 }))', 9]] as const) {
+    const e = fails(`<script>\n  ${decl}\n</script>\n<p>{{ a }}</p>\n`)
+    expect(e).toBeInstanceOf(ClarusError)
+    expect(e.message).toMatch(new RegExp(`^x\\.tscl:2:${col} `))
+    expect(e.message).toContain('declare one state per name, or one state holding the object')
+  }
+})
+
+test('#883 C5: count.set()/count.get() on a signal name is a located error saying what to write', () => {
+  const set = fails(`<script>\n  let count = state(0)\n  function inc() { count.set(count.get() + 1) }\n</script>\n<button type="button" (click)="inc()">{{ count }}</button>\n`)
+  expect(set).toBeInstanceOf(ClarusError)
+  expect(set.message).toMatch(/^x\.tscl:3:20 /)
+  expect(set.message).toContain('write count = …')
+  expect(set.message).not.toContain('Map')
+  const get = fails(`<script>\n  let count = state(0)\n  const twice = derived(() => count.get() * 2)\n</script>\n<p>{{ twice }}</p>\n`)
+  expect(get.message).toMatch(/^x\.tscl:3:31 /)
+  expect(get.message).toContain('read it as count')
+})
+
+test('#883 C5: in a handler, the warning says to assign, not to copy a Map', () => {
+  const { warnings } = compile(`<script>\n  let count = state(0)\n</script>\n<button type="button" (click)="count.set(count.get() + 1)">{{ count }}</button>\n`, { file: 'x.tscl', target: 'client' })
+  expect(warnings.map((w) => w.message)).toEqual([expect.stringContaining('write count = …')])
+  expect(warnings[0]!.message).not.toContain('Map')
+})
+
+test('#883 C5: a real Map or Set in state keeps get(key) and the copy hint for set(key, value)', () => {
+  const src = `<script>\n  let m = state(new Map())\n  let tags = state(new Set())\n  function put(k, v) { m.set(k, v) }\n  const one = derived(() => m.get('a'))\n  const has = derived(() => tags.has(1))\n</script>\n<button type="button" (click)="put('a', 1)">{{ one }} {{ has }}</button>\n`
+  const { warnings } = compile(src, { file: 'x.tscl', target: 'client' })
+  expect(warnings.map((w) => w.message)).toEqual([expect.stringContaining('(m = new Map(m).set(…))')])
+  // A shadowing local of the same name is its own Map.
+  expect(() => compile(`<script>\n  let count = state(0)\n  function f() { const count = new Map(); count.set(1); return count.get() }\n</script>\n<p>{{ count }}</p>\n`, { file: 'x.tscl', target: 'client' })).not.toThrow()
+})

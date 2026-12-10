@@ -239,7 +239,7 @@ function patternNames(p: N | null | undefined, out: Set<string> = new Set()): Se
 export const boundNames = (pattern: string): Set<string> => patternNames(parseExpr(`(${pattern}) => 0`).params[0])
 
 /** Names a scope node declares for its own body (params, block-level declarations, loop heads, catch params). */
-function scopeNames(node: N): Set<string> {
+function scopeNames(node: N, parent?: N | null): Set<string> {
   const names = new Set<string>()
   const declare = (stmt: N) => {
     if (stmt.type === 'VariableDeclaration') for (const d of stmt.declarations as N[]) patternNames(d.id, names)
@@ -251,7 +251,9 @@ function scopeNames(node: N): Set<string> {
       if (node.type === 'FunctionExpression' && node.id) names.add(node.id.name)
       if (node.body.type === 'BlockStatement') (node.body.body as N[]).forEach(declare)
       break
-    case 'BlockStatement': (node.body as N[]).forEach(declare); break
+    case 'BlockStatement': case 'StaticBlock': (node.body as N[]).forEach(declare); break
+    // #883: a switch's cases share a scope, which the discriminant is outside of.
+    case 'SwitchCase': for (const c of parent?.cases ?? []) (c.consequent as N[]).forEach(declare); break
     case 'ForStatement': if (node.init) declare(node.init); break
     case 'ForInStatement': case 'ForOfStatement': declare(node.left); break
     case 'CatchClause': patternNames(node.param, names); break
@@ -552,7 +554,24 @@ export function analyzeScript(code: string, file: string, source: string, offset
       if (kind && d.id.type === 'Identifier') signals.set(d.id.name, kind)
     }
   }
+  // #883: a destructured state() gives plain values (and a const in the browser); count.set()/count.get() on a
+  // signal's name compiles to count.get().set(). A Map's get(key) and set(key, value) take more arguments.
+  walkNames(ast, code, new Set(signals.keys()), (node, active) => {
+    const kind = node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' && signalCall(node.init)
+    const wrong = kind ? `${kind}() can't be destructured: declare one state per name, or one state holding the object` : signalMethod(node, active)
+    if (wrong) throw new ClarusError(wrong, file, source, offset + node.start) // a declarator starts at its pattern
+    return undefined
+  })
   return signals
+}
+
+/** `count.get()` or `count.set(v)` on a signal's name: what to write instead. */
+function signalMethod(node: N, active: Set<string>): string | undefined {
+  const c = node.callee // a member whose object is a name: only an Identifier has one
+  if (node.type !== 'CallExpression' || c.computed || !active.has(c.object?.name)) return undefined
+  const n = c.object.name, args = node.arguments.length
+  if (c.property.name === 'get' && !args) return `${n}.get(): read it as ${n}`
+  if (c.property.name === 'set' && args === 1) return `${n}.set(…): write ${n} = …`
 }
 
 // Scope-aware: a parameter or local that shadows a signal name turns the rewrite off inside that scope.
@@ -571,7 +590,7 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
     const rec = (n: N) => print(n, code, hook, node, '')
     const isSignal = (n: N) => n.type === 'Identifier' && signals.has(n.name)
     if (!entered.has(node)) {
-      const names = scopeNames(node)
+      const names = scopeNames(node, parent)
       const shadowed = [...names].filter((n) => signals.has(n))
       // A local of the same name as the imported form() is the script's own function: not special.
       const formHidden = !!forms && names.has(forms)
@@ -602,9 +621,10 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
     if (node.type === 'AssignmentExpression' && isSignal(node.left)) {
       const name = node.left.name
       const right = rec(node.right)
-      return node.operator === '='
-        ? `${name}.set(${right})`
-        : `${name}.set(${name}.get() ${node.operator.slice(0, -1)} (${right}))`
+      const value = node.operator === '=' ? right : `${name}.get() ${node.operator.slice(0, -1)} (${right})`
+      if (parent?.type === 'ExpressionStatement') return `${name}.set(${value})` // value unused
+      // Used (a = b = v): set() returns nothing (#1226).
+      return `((__cl_v) => (${name}.set(__cl_v), __cl_v))(${value})`
     }
     if (node.type === 'Property' && node.shorthand && isSignal(node.value)) {
       return `${node.key.name}: ${node.value.name}.get()`
@@ -806,7 +826,7 @@ export function rewriteServer(code: string, browser = false): string {
   const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
     const hook: Hook = (node, parent, key) => {
       if (!entered.has(node)) {
-        const shadows = [...scopeNames(node)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        const shadows = [...scopeNames(node, parent)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
         if (shadows.length) {
           entered.add(node)
           return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
@@ -860,7 +880,7 @@ const MUTATORS: Record<string, (name: string) => string> = {
 function walkNames(node: N, code: string, names: Set<string>, fn: (n: N, active: Set<string>, parent: N | null, key: string) => string | undefined): void {
   const visit = (active: Set<string>, entered: WeakSet<N>): Hook => (n, parent, key) => {
     if (!entered.has(n)) {
-      const shadowed = [...scopeNames(n)].filter((x) => active.has(x))
+      const shadowed = [...scopeNames(n, parent)].filter((x) => active.has(x))
       if (shadowed.length) {
         entered.add(n)
         print(n, code, visit(new Set([...active].filter((x) => !shadowed.includes(x))), entered), parent, key)
@@ -895,6 +915,8 @@ export function mutationsOf(code: string, names: Set<string>): { name: string; s
   const say = (name: string, start: number, what: string, instead: string) =>
     found.push({ name, start, message: `${what} changes ${name} in place, so the page won't update: assign a new value instead (${instead})` })
   walkNames(parseScript(code), code, names, (node, active) => {
+    const own = signalMethod(node, active) // #883: not a Map's set()
+    if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
       const root = rootOf(node.callee.object)
