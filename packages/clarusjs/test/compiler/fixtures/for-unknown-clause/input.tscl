@@ -1,0 +1,9 @@
+<script lang="ts">
+  let rows = state([{ id: 1, name: 'a' }])
+</script>
+
+<ul>
+  @for (row of rows; trak row.id) {
+    <li>{{ row.name }}</li>
+  }
+</ul>
