@@ -1,0 +1,42 @@
+{{--
+  Menu radio group (#1241): menu-radio-items of which one is checked (role="group"), bound with [(value)]. Choosing
+  one keeps the menu open, unless it has closeOnSelect. Its items have no script: they read the group from context, so
+  the server writes aria-checked.
+
+  <menu-radio-group label="Sort by" [(value)]="sort">
+    <menu-radio-item value="name">Name</menu-radio-item>
+    <menu-radio-item value="date">Date</menu-radio-item>
+  </menu-radio-group>
+--}}
+<script lang="ts">
+  import { effect } from 'clarusjs/runtime'
+  const props = defProps<{
+    /** Names the group, for screen readers (or put it in a menu-group with a visible label). */
+    label?: string
+  }>(() => ({ label: '' }))
+  /** The checked item's value, bound two ways with [(value)]. */
+  let value = defModel<string>(() => '')
+  provide('menuRadio', { value })
+  function wire(el: HTMLElement): () => void {
+    const own = (node: Element) => node.closest('[data-part="menu-radio-group"]') === el
+    const click = (event: MouseEvent) => {
+      const item = (event.target as Element).closest<HTMLElement>('[role="menuitemradio"]')
+      if (item && own(item) && item.getAttribute('aria-disabled') !== 'true') value = item.dataset.value ?? ''
+    }
+    el.addEventListener('click', click)
+    const stop = effect(() => {
+      for (const item of el.querySelectorAll<HTMLElement>('[role="menuitemradio"]')) {
+        if (!own(item)) continue
+        const on = item.dataset.value === value
+        item.setAttribute('aria-checked', String(on))
+        item.dataset.state = on ? 'checked' : 'unchecked'
+      }
+    })
+    return () => {
+      el.removeEventListener('click', click)
+      stop()
+    }
+  }
+</script>
+
+<div role="group" [aria-label]="props.label || false" data-part="menu-radio-group" [use]="wire"><slot /></div>

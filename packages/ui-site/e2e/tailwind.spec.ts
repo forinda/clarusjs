@@ -62,7 +62,7 @@ const PARTS_PROPS = [...PROPS, 'outline-style', 'outline-color', 'outline-width'
 
 // A part's two stylesheets, each alone: the site bundles every component's <style global> on every page, so the parts'
 // markup is rendered in an empty page, once with their CSS rules, once with their Tailwind stylesheets compiled.
-const PARTS = ['checkbox', 'switch', 'radio-group', 'field', 'select', 'combobox', 'toggle', 'dialog', 'sheet', 'alert-dialog', 'popover', 'tooltip', 'menu', 'toast', 'accordion', 'tabs', 'typography', 'sidebar', 'chip-input', 'number-field', 'checkbox-group', 'fieldset', 'toolbar', 'date-field', 'time-field', 'autocomplete', 'preview-card', 'menubar', 'nav-menu', 'drag-drop', 'sortable-list', 'swipe', 'virtual-list', 'virtual-grid', 'form', 'editor']
+const PARTS = ['checkbox', 'switch', 'radio-group', 'field', 'select', 'combobox', 'toggle', 'dialog', 'sheet', 'alert-dialog', 'popover', 'tooltip', 'menu', 'toast', 'accordion', 'tabs', 'typography', 'sidebar', 'chip-input', 'number-field', 'otp-input', 'file-upload', 'range-slider', 'listbox', 'checkbox-group', 'fieldset', 'toolbar', 'date-field', 'time-field', 'autocomplete', 'preview-card', 'menubar', 'nav-menu', 'drag-drop', 'sortable-list', 'swipe', 'virtual-list', 'virtual-grid', 'form', 'editor']
 const registry = resolve(import.meta.dirname, '../src/registry')
 const cssOf = (name: string) => {
   const tscl = resolve(registry, `${name}.tscl`)

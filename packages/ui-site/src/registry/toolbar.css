@@ -11,6 +11,13 @@
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
+  /* Forced colours: the ring in CanvasText, on a filled state too (one with forced-color-adjust: none keeps its own colours). */
+  @media (forced-colors: active) {
+    :where([data-part]):focus-visible,
+    :where([data-part]) :focus-visible {
+      outline-color: CanvasText;
+    }
+  }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
     outline: none;
@@ -47,12 +54,12 @@
     --ui-control-h: var(--ui-control-lg);
     --ui-control-font: var(--ui-text-lg);
   }
-  :where([data-part='toggle']):hover,
-  :where([data-part='toggle-item']):hover {
+  :where([data-part='toggle']:not([aria-pressed='true'])):hover,
+  :where([data-part='toggle-item']:not([aria-pressed='true'])):hover {
     background: var(--ui-accent-soft);
   }
-  :where([data-part='toggle'])[aria-pressed='true'],
-  :where([data-part='toggle-item'])[aria-pressed='true'] {
+  :where([data-part='toggle'][aria-pressed='true']),
+  :where([data-part='toggle-item'][aria-pressed='true']) {
     background: var(--ui-accent-soft);
     color: var(--ui-accent-soft-fg);
     border-color: var(--ui-accent);
@@ -77,17 +84,37 @@
     position: relative;
     z-index: 1;
   }
+  /* Segmented control: a group with data-variant="segmented" sits in one muted track; its items lose their own
+       borders and the pressed one is raised on it. */
+  :where([data-part='toggle-group'][data-variant='segmented']) {
+    gap: calc(var(--ui-space) * 0.5);
+    padding: calc(var(--ui-space) * 0.5);
+    border-radius: var(--ui-radius);
+    background: var(--ui-muted-bg);
+  }
+  :where([data-part='toggle-group'][data-variant='segmented']) > :where([data-part='toggle-item']) {
+    margin: 0;
+    border-color: transparent;
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--ui-muted);
+  }
+  :where([data-part='toggle-group'][data-variant='segmented']) > :where([data-part='toggle-item'][aria-pressed='true']) {
+    border-color: var(--ui-border);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    box-shadow: 0 1px 2px color-mix(in oklab, var(--ui-fg) 8%, transparent);
+  }
   /* Forced colours drop the tint and the accent border: pressed is a Highlight fill. */
   @media (forced-colors: active) {
-    :where([data-part='toggle'])[aria-pressed='true'],
-    :where([data-part='toggle-item'])[aria-pressed='true'] {
+    :where([data-part='toggle'][aria-pressed='true']),
+    :where([data-part='toggle-item'][aria-pressed='true']) {
       forced-color-adjust: none; /* no Canvas backplate behind the text, which would hide HighlightText */
       background: Highlight;
       color: HighlightText;
-      outline-color: CanvasText;
     }
-    :where([data-part='toggle'])[aria-pressed='true'] *,
-    :where([data-part='toggle-item'])[aria-pressed='true'] * {
+    :where([data-part='toggle'][aria-pressed='true']) *,
+    :where([data-part='toggle-item'][aria-pressed='true']) * {
       color: inherit;
     }
   }

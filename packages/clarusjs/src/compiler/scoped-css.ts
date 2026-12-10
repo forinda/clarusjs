@@ -11,10 +11,7 @@ const LEGACY = /^:(?:before|after|first-line|first-letter)(?![\w-])/i
 // A `<style scoped>` block's CSS, rewritten for `@scope` (see above). `id`: the component's scope id. `names`: the
 // keyframes the component's scoped blocks define (each adds its own), so a block uses another's.
 export function scopeCss(css: string, id: string, names: Set<string> = new Set(), vars: Set<string> = new Set()): string {
-  // Comments, strings, unquoted url()s and escapes blanked, same length: offsets stay, and what's inside them doesn't
-  // count. A { in a url() isn't a block; an escaped ) doesn't end one; its name may be written with escapes (u\72l).
-  // A hex escape ends at one whitespace, CRLF counting as one (CSS reads it as a newline).
-  const b = css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|(?<![\w\\-])(?:u|\\0{0,4}[57]5(?:\r\n|\s)?|\\u)(?:r|\\0{0,4}[57]2(?:\r\n|\s)?|\\r)(?:l|\\0{0,4}[46]c(?:\r\n|\s)?|\\l)\(\s*(?:[^\s"')\\]|\\[\s\S])(?:[^)\\]|\\[\s\S])*\)|\\(?:[\da-fA-F]{1,6}(?:\r\n|\s)?|[\s\S])/gi, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
+  const b = blankCss(css)
   const edits: { at: number; text: string }[] = []
   // The first of `chars` from i, outside () and [], or -1
   const next = (i: number, chars: string) => {
@@ -95,4 +92,14 @@ export function scopeCss(css: string, id: string, names: Set<string> = new Set()
   let out = css
   for (const e of edits.sort((x, y) => y.at - x.at)) out = out.slice(0, e.at) + e.text + out.slice(e.at)
   return out
+}
+
+/**
+ * Comments, strings, unquoted url()s and escapes blanked, same length: offsets stay, and what's inside them doesn't
+ * count. A { in a url() isn't a block; an escaped ) doesn't end one; its name may be written with escapes (u\72l).
+ * A hex escape ends at one whitespace, CRLF counting as one (CSS reads it as a newline).
+ * Escapes become `_`, the rest spaces. An unterminated comment or string stays as written.
+ */
+export function blankCss(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|(?<![\w\\-])(?:u|\\0{0,4}[57]5(?:\r\n|\s)?|\\u)(?:r|\\0{0,4}[57]2(?:\r\n|\s)?|\\r)(?:l|\\0{0,4}[46]c(?:\r\n|\s)?|\\l)\(\s*(?:[^\s"')\\]|\\[\s\S])(?:[^)\\]|\\[\s\S])*\)|\\(?:[\da-fA-F]{1,6}(?:\r\n|\s)?|[\s\S])/gi, (m) => (m[0] === '\\' ? '_'.repeat(m.length) : ' '.repeat(m.length)))
 }

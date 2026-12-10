@@ -1,0 +1,3 @@
+5:8 clarus <style> ignores scope: it takes scoped, global or lang="css" (did you mean scoped?)
+9:8 clarus scoped takes no value: <style scoped="false"> is still scoped. Write <style scoped>, or <style> for a global stylesheet
+9:23 clarus <style module>: clarusjs doesn't compile CSS modules, so this block is a plain, global stylesheet. Use <style scoped> to scope its rules to the component

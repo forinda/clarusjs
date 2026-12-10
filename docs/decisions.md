@@ -39,6 +39,16 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   measured 1,058 B gzip. Tighter key handling (a delta table) came out larger; dropping the range dedupe (an `onRange`
   per scroll event) still left 1,025 B. Under 1 KB only by also dropping PageUp/PageDown. It got its own budget,
   1.25 KB, outside the index like drag-drop's.
+- **Shipping the browser runtime with its comments** (`f6d35dfe` to 2026-12-10). The rest of `dist/` was built without
+  comments; the runtime was compiled a second time with them (`tsconfig.runtime.json`) only so `/* @vite-ignore */`
+  survived on its three computed dynamic imports (`loader.ts`, `router.ts`, `navigate.ts`): without it Vite's dev
+  server warns "dynamic import cannot be analyzed" in an app that serves the file from outside `node_modules` (a
+  workspace link). Now `scripts/build-package.mjs` builds it without comments and puts the marker back after
+  `tsc`, failing the build when a file's count of `import(__rewriteRelativeImportExtension(` differs from the
+  `import(/* @vite-ignore */` its source has. Apps bundle and minify the runtime, so no browser byte changes. The
+  trade-off: someone stepping through `node_modules/clarusjs/dist/runtime` in a debugger sees no comments (the source
+  on GitHub keeps them). Main went from 296,230 / 1,039,126 B to 267,906 / 966,758 B (tarball / unpacked); the
+  budgets came down to 276 / 992 KB.
 
 ## Dev server
 
@@ -51,7 +61,7 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   on the soft reload: the package grows by 3,167 B tarball and 7,557 B unpacked instead of 3,276 and 11,578 B (both
   without comments). Not enough to fit the unpacked budget on its own, a step in the package build that no other file
   has, and the dev code people step through in their browser's debugger would be unreadable. Built without comments
-  instead (`tsconfig.runtime.json` leaves them out of the commented browser runtime: no app bundles them).
+  instead (as the whole runtime now is: see "Shipping the browser runtime with its comments").
 - **Invalidating the SSR runner's modules before sending the soft reload.** Not needed: Vite's watcher invalidates the
   changed module and its importers in every module graph before any `hotUpdate` hook runs, and the runner fetches code
   again for invalidated modules. A test fetches the page the moment the event arrives, 20 times, with a slow plugin

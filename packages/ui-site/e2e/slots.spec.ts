@@ -1,0 +1,67 @@
+// L1 slots and L2 compose mode: your icons replace the parts' defaults; your rows are wired in place, never re-rendered.
+import { expect, test } from '@playwright/test'
+
+test('checkbox: an icon in the indicator slot shows over the box while checked, hidden while not', async ({ page }) => {
+  await page.goto('/components/checkbox')
+  const demo = page.locator('[class*="checkbox-icon-demo"]')
+  await demo.locator('cl-island[data-cl-ready]').first().waitFor({ state: 'attached' })
+  const starred = demo.getByRole('checkbox', { name: 'Starred' })
+  const star = demo.locator('[data-part="checkbox"]', { hasText: 'Starred' }).locator('[data-part="checkbox-indicator"] svg')
+  await expect(star).toBeVisible()
+  await starred.click()
+  await expect(starred).not.toBeChecked()
+  await expect(star).toBeHidden()
+  await starred.press('Space')
+  await expect(star).toBeVisible()
+})
+
+test('listbox compose: your rows take keys, typeahead and picks in place; the nodes stay the same', async ({ page }) => {
+  await page.goto('/components/listbox')
+  const demo = page.locator('[class*="listbox-compose-demo"]')
+  await demo.locator('cl-island[data-cl-ready]').first().waitFor({ state: 'attached' })
+  const list = demo.getByRole('listbox', { name: 'Reviewers' })
+  await list.evaluate((el) => ((el as HTMLElement & { firstRow?: Element }).firstRow = el.querySelector('[data-value="ana"]')!))
+  await list.focus()
+  await expect(list).toHaveAttribute('aria-activedescendant', 'people-ana')
+  await expect(list.getByRole('group', { name: 'Design' })).toBeVisible()
+  await page.keyboard.press('End') // past Dee, who's disabled
+  await expect(list).toHaveAttribute('aria-activedescendant', 'people-chen')
+  await page.keyboard.press('Enter')
+  await expect(list.getByRole('option', { name: /Chen Wei/ })).toHaveAttribute('aria-selected', 'true')
+  await list.getByRole('option', { name: /Ana Ruiz/ }).click()
+  await expect(list.getByRole('option', { name: /Ana Ruiz/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(list).toBeFocused()
+  expect(await list.evaluate((el) => (el as HTMLElement & { firstRow?: Element }).firstRow === el.querySelector('[data-value="ana"]'))).toBe(true)
+})
+
+test('combobox compose: your rows filter and pick; the chevron slot toggles the list; the field keeps focus', async ({ page }) => {
+  await page.goto('/components/combobox')
+  const demo = page.locator('[class*="combobox-compose-demo"]')
+  await demo.locator('cl-island[data-cl-ready]').first().waitFor({ state: 'attached' })
+  const input = demo.getByRole('combobox', { name: 'Assignee' })
+  await demo.locator('[data-part="combobox-chevron"]').click()
+  await expect(input).toHaveAttribute('aria-expanded', 'true')
+  await input.fill('bot')
+  await expect(demo.getByRole('option', { name: /Release bot/ })).toBeVisible()
+  await expect(demo.getByRole('option', { name: /Ana Ruiz/ })).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(input).toHaveValue('Release bot')
+  await expect(input).toBeFocused()
+  await demo.locator('[data-part="combobox-chevron"]').click()
+  await expect(input).toHaveAttribute('aria-expanded', 'true')
+  await demo.getByRole('option', { name: /Ben Okafor/ }).click()
+  await expect(input).toHaveValue('Ben Okafor')
+})
+
+test('calendar: icons in the prev / next slots replace the chevrons and still move the month', async ({ page }) => {
+  await page.goto('/components/calendar')
+  const demo = page.locator('[class*="calendar-icons-demo"]')
+  await demo.locator('cl-island[data-cl-ready]').first().waitFor({ state: 'attached' })
+  const next = demo.getByRole('button', { name: 'Next month' })
+  await expect(next.locator('[data-part="calendar-icon"]')).toBeHidden()
+  await expect(next.locator('svg')).toHaveCount(2) // the default, hidden, and yours
+  await expect(next.locator('> svg')).toBeVisible()
+  await expect(demo.locator('[data-part="calendar-title"]')).toHaveText('November 2026')
+  await next.click()
+  await expect(demo.locator('[data-part="calendar-title"]')).toHaveText('December 2026')
+})

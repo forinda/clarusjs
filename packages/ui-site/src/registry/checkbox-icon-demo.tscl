@@ -1,0 +1,25 @@
+@import uiCheckbox from '@clarusjs/ui-primitives/checkbox.tscl'
+{{-- Your own check: an icon in the indicator slot sits on the box while it's checked. The part itself, not the
+     wrapper: an island can't pass a slot on to a part it renders yet (forinda/clarusjs#1263); checkbox.tscl's styles
+     apply all the same. --}}
+
+<div class="demo example">
+  <uiCheckbox label="Starred" [checked]="true">
+    @slot('indicator') { <icon name="lucide:star" /> }
+  </uiCheckbox>
+  <uiCheckbox label="Pinned">
+    @slot('indicator') { <icon name="lucide:pin" /> }
+  </uiCheckbox>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

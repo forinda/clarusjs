@@ -1,0 +1,19 @@
+{{--
+  Menu submenu (#1241): a menu-sub-trigger (an item of the menu around it) and its own menu-list, beside it. → (←
+  right to left), Enter or a pointer resting on the trigger opens it and its first item takes focus; ← or Escape
+  closes it and goes back to the trigger. The menu around it does the keys; its script only provides its id.
+
+  <menu-sub id="zoom">
+    <menu-sub-trigger>Zoom</menu-sub-trigger>
+    <menu-list><menu-item value="in">Zoom in</menu-item></menu-list>
+  </menu-sub>
+--}}
+<script lang="ts">
+  const props = defProps<{
+    /** Its id, unique on the page: its trigger and list ids are made from it. */
+    id: string
+  }>()
+  provide('menu', { id: props.id, sub: true })
+</script>
+
+<div data-part="menu-sub"><slot /></div>

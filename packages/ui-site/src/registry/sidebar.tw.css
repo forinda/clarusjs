@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -25,16 +25,16 @@
   :where([data-part='sidebar']) {
     @apply flex-col gap-[calc(var(--ui-space)_*_0.5)] m-0 p-(--ui-space-3) border-0 border-none bg-(color:--ui-sidebar) text-(color:--ui-sidebar-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) overflow-auto;
   }
-  :where([data-part='sidebar']) a {
+  :where([data-part='sidebar'] a) {
     @apply block py-[calc(var(--ui-space)_*_1.5)] px-[calc(var(--ui-space)_*_2.5)] rounded-(--ui-radius) text-inherit no-underline;
   }
-  :where([data-part='sidebar']) a:hover {
+  :where([data-part='sidebar'] a:not([aria-current='page'])):hover {
     @apply bg-(color:--ui-muted-bg);
   }
-  :where([data-part='sidebar']) a[aria-current='page'] {
+  :where([data-part='sidebar'] a[aria-current='page']) {
     @apply bg-(color:--ui-sidebar-accent) text-(color:--ui-sidebar-accent-fg) [box-shadow:inset_3px_0_0_var(--ui-accent)] forced-colors:underline;
   }
-  :where([data-part='sidebar']) a[aria-current='page']:dir(rtl) {
+  :where([data-part='sidebar'] a[aria-current='page']):dir(rtl) {
     @apply [box-shadow:inset_-3px_0_0_var(--ui-accent)];
   }
   :where([data-part='sidebar-trigger']) {

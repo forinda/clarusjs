@@ -13,7 +13,7 @@
   /* Focus is always visible, on every part and what's inside it. */
   :where([data-part]):focus-visible,
   :where([data-part]) :focus-visible {
-    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
+    @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
   }
   /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
   :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
@@ -71,23 +71,23 @@
   :where([data-part='tool'], [data-part='attach']) {
     @apply min-w-(--ui-control-sm) h-(--ui-control-sm) py-0 px-(--ui-space-1) border-0 border-none rounded-(--ui-radius-sm) bg-transparent text-(color:--ui-muted) font-(family-name:--ui-font) text-(length:--ui-font-size) font-semibold cursor-pointer;
   }
-  :where([data-part='tool'], [data-part='attach']):hover {
+  :where([data-part='tool']:not([aria-pressed='true']), [data-part='attach']):hover {
     @apply bg-(color:--ui-muted-bg) text-(color:--ui-fg);
   }
-  :where([data-part='tool'])[aria-pressed='true'] {
+  :where([data-part='tool'][aria-pressed='true']) {
     /* not by colour alone */
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)] forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:outline-[CanvasText] forced-colors:**:text-inherit;
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) shadow-[inset_0_-2px_0_var(--ui-accent)] forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-inherit;
   }
   :where([data-part='tool']):disabled {
     @apply opacity-40 cursor-not-allowed;
   }
-  :where([data-part='files'])[hidden] {
+  :where([data-part='files'][hidden]) {
     @apply hidden;
   }
   :where([data-part='count']) {
     @apply text-(color:--ui-muted) text-(length:--ui-text-sm) [font-variant-numeric:tabular-nums];
   }
-  :where([data-part='count'])[data-over] {
+  :where([data-part='count'][data-over]) {
     @apply text-(color:--ui-danger) font-semibold;
   }
   :where([data-part='send']) {
@@ -103,8 +103,8 @@
   :where([data-part='suggestion']) {
     @apply py-(--ui-space-1) px-(--ui-space-2) rounded-(--ui-radius-sm) cursor-pointer;
   }
-  :where([data-part='suggestion'])[aria-selected='true'] {
-    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg);
+  :where([data-part='suggestion'][aria-selected='true']) {
+    @apply bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-inherit;
   }
 
   @media (prefers-reduced-motion: reduce) {

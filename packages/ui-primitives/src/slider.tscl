@@ -1,0 +1,122 @@
+{{--
+  Slider (#1216): one thumb, or two for a range. Each thumb is a native <input type="range">, so the keys (arrows,
+  PageUp/PageDown, Home/End), dragging, the form value and the ARIA are the browser's, before any JavaScript. The
+  island keeps two thumbs apart (no crossing, at least [gap]), moves the nearer thumb to a press on the track between
+  them, and sets --ui-slider-lo and --ui-slider-hi (percentages) on the root for the fill. No styles.
+
+  One thumb: <slider id="volume" label="Volume" [(value)]="volume" />
+  A range:   <slider id="price" label="Price" [min]="0" [max]="500" [step]="10" [gap]="20" [(range)]="price" readout
+               [format]="{ style: 'currency', currency: 'EUR' }" [marks]="[0, 250, 500]" name="price" />
+
+  (change) sends the value, or the pair, when a thumb is let go of (and on each key). [format] takes
+  Intl.NumberFormat options: the readout, the marks and each thumb's aria-valuetext are written with it.
+--}}
+<script lang="ts">
+  const { id, label, min = 0, max = 100, step = 1, name = '', disabled = false, gap = 0, marks = [], readout = false, format, locale = 'en', thumbLabels = ['Minimum', 'Maximum'] } = defProps<{
+    /** Its id, unique on the page: the label points at its (first) thumb. */
+    id: string
+    /** What it sets, shown above it. */
+    label: string
+    /** The smallest value. */
+    min?: number
+    /** The largest value. */
+    max?: number
+    /** The amount a value changes by. */
+    step?: number
+    /** Sends the value with a form, under this name (a range: two values under it). */
+    name?: string
+    /** Can't be used or focused. */
+    disabled?: boolean
+    /** A range's smallest distance between its two values. */
+    gap?: number
+    /** Values to mark under the track, with their text. */
+    marks?: number[]
+    /** Shows the value (or the range) beside the label. */
+    readout?: boolean
+    /** Intl.NumberFormat options for the readout, the marks and what screen readers hear. */
+    format?: Intl.NumberFormatOptions
+    /** The locale [format] writes in. */
+    locale?: string
+    /** A range's two thumbs' names, for screen readers. */
+    thumbLabels?: string[]
+  }>()
+  /** One thumb's value. */
+  let value = defModel<number>(() => min)
+  /** A range's two values, low and high: binding it gives two thumbs. */
+  let range = defModel<number[] | null>(() => null)
+  const emit = defEvents<{ change: number | number[] }>()
+
+  let dragging = state(false)
+  const two = derived(() => Array.isArray(range))
+  const lo = derived(() => (two ? range![0]! : min))
+  const hi = derived(() => (two ? range![1]! : value))
+  const pct = (v: number) => (((v - min) / (max - min || 1)) * 100).toFixed(2) + '%'
+  const text = (v: number) => (format ? new Intl.NumberFormat(locale, format).format(v) : String(v))
+  const shown = derived(() => (two ? text(lo) + ' – ' + text(hi) : text(value)))
+
+  // A thumb moved (which: 0 low, 1 high, -1 the only one): a range's thumbs stay [gap] apart and don't cross.
+  function moved(event: Event, which: number): void {
+    const input = event.target as HTMLInputElement
+    let v = Number(input.value)
+    if (which === 0) v = Math.min(v, hi - gap)
+    if (which === 1) v = Math.max(v, lo + gap)
+    if (input.value !== String(v)) input.value = String(v)
+    if (which < 0) value = v
+    else range = which ? [lo, v] : [v, hi]
+  }
+  function done(): void {
+    dragging = false
+    emit('change', two ? [lo, hi] : value)
+  }
+  // A press on a thumb drags it (the browser's). In a range, a press on the track between the thumbs moves the nearer
+  // one there (its input takes presses on its thumb only).
+  function press(event: PointerEvent): void {
+    const track = event.currentTarget as HTMLElement
+    dragging = true
+    if (!two || disabled || (event.target as Element).localName === 'input') return
+    const box = track.getBoundingClientRect()
+    let f = (event.clientX - box.left) / (box.width || 1)
+    if (getComputedStyle(track).direction === 'rtl') f = 1 - f
+    const v = Math.min(max, Math.max(min, min + Math.round((f * (max - min)) / step) * step))
+    const input = track.querySelectorAll('input')[Math.abs(v - lo) <= Math.abs(v - hi) && v <= hi ? 0 : 1]!
+    input.value = String(v)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    input.focus()
+  }
+  // The press's own focus change would take focus back from that thumb, to the page.
+  function keep(event: MouseEvent): void {
+    if (two && (event.target as Element).localName !== 'input') event.preventDefault()
+  }
+</script>
+
+<div
+  data-part="slider-root"
+  role="group"
+  [aria-labelledby]="id + '-label'"
+  [data-range]="two ? '' : false"
+  [data-disabled]="disabled ? '' : false"
+  [data-dragging]="dragging ? '' : false"
+  [style]="'--ui-slider-lo: ' + (two ? pct(lo) : '0%') + '; --ui-slider-hi: ' + pct(hi)"
+>
+  <label [id]="id + '-label'" [for]="id" data-part="label">{{ label }}</label>
+  @if (readout) {
+    <output [for]="id" data-part="slider-value" aria-hidden="true">{{ shown }}</output>
+  }
+  <div data-part="slider-track" (pointerdown)="press($event)" (mousedown)="keep($event)" (pointerup)="dragging = false">
+    <div data-part="slider-range"></div>
+    @if (two) {
+      <input type="range" data-part="slider-thumb" [id]="id" [aria-label]="thumbLabels[0]" [min]="min" [max]="max" [step]="step" [name]="name || false" [disabled]="disabled" [value]="lo" [aria-valuetext]="format ? text(lo) : false" (input)="moved($event, 0)" (change)="done()" />
+      <input type="range" data-part="slider-thumb" [aria-label]="thumbLabels[1]" [min]="min" [max]="max" [step]="step" [name]="name || false" [disabled]="disabled" [value]="hi" [aria-valuetext]="format ? text(hi) : false" (input)="moved($event, 1)" (change)="done()" />
+    } @else {
+      <input type="range" data-part="slider-thumb" [id]="id" [min]="min" [max]="max" [step]="step" [name]="name || false" [disabled]="disabled" [value]="value" [aria-valuetext]="format ? text(value) : false" (input)="moved($event, -1)" (change)="done()" />
+    }
+  </div>
+  @if (marks.length) {
+    <div data-part="slider-marks" aria-hidden="true">
+      @for (m of marks; track m) {
+        <span data-part="slider-mark" [data-active]="m >= lo && m <= hi ? '' : false" [style]="'--ui-slider-mark: ' + pct(m)">{{ text(m) }}</span>
+      }
+    </div>
+  }
+</div>

@@ -12,7 +12,8 @@ test('every text field on a component or block page has a placeholder', async ({
   for (const path of pages) {
     await page.goto(path)
     const found = await page.locator(`main ${TEXT.split(', ').join(', main ')}, [data-ui-preview] ${TEXT.split(', ').join(', [data-ui-preview] ')}`).evaluateAll((els) =>
-      els.filter((e) => !(e as HTMLInputElement).placeholder && !(e as HTMLElement).closest('header, nav, .search, [data-part="calendar"]'))
+      els.filter((e) => !(e as HTMLInputElement).placeholder && !(e as HTMLElement).closest('header, nav, .search, [data-part="calendar"], [data-part="otp-field"]'))
+        // (the OTP field's input is unseen, opacity 0 over its boxes, which are what shows: a placeholder can't be seen)
         .map((e) => e.outerHTML.replace(/\s+/g, ' ').slice(0, 90)))
     for (const f of found) misses.push(`${path}: ${f}`)
   }

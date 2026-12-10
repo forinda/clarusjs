@@ -32,18 +32,19 @@ export async function swap(
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
   // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
   // second, stale copy added after it would win the cascade on every later update.
-  const sheet = (href: string) => href.replace(/[?&]t=\d+$/, '')
+  // Compared as resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative.
+  const sheet = (link: HTMLLinkElement) => link.href.replace(/[?&]t=\d+$/, '')
   const loading: Promise<unknown>[] = []
-  for (const link of doc.querySelectorAll('link[rel=stylesheet]')) {
+  // Only <head>'s: a link in the outgoing region leaves with it.
+  const have = [...document.head.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')]
+  // Each of the new page's is <head>'s link for it, or its own link moved in before the next sheet the page lists
+  // (#824), so the cascade keeps the page's order (the last one goes last). From the end, so that next one is known.
+  // ponytail: sheets the new page doesn't list stay on (the navigator's budget has no room to turn them off, #824).
+  let after: HTMLLinkElement | null = null
+  for (const link of [...doc.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].reverse()) {
+    const key = sheet(link)
     link.remove()
-    const added = document.createElement('link')
-    added.rel = 'stylesheet'
-    added.href = link.getAttribute('href')!
-    // Resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative. Only
-    // <head>'s: a link in the outgoing region leaves with it.
-    if ([...document.head.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some((l) => sheet(l.href) === sheet(added.href))) continue
-    loading.push(new Promise((done) => { added.onload = added.onerror = done }))
-    document.head.append(added)
+    after = have.find((l) => sheet(l) === key) ?? (loading.push(new Promise((done) => { link.onload = link.onerror = done })), document.head.insertBefore(link, after))
   }
   await Promise.all(loading)
   if (!(await isCurrent())) return

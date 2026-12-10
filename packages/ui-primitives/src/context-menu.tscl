@@ -3,7 +3,8 @@
   open it under the focused element, and a long press does on touch. It holds its content and a <menu-list> of
   <menu-item>s (the menu's own parts): the list is a popover, so Escape and a click outside close it; arrow keys, Home,
   End and typeahead move through the items; (select) sends the chosen item's value, then it closes ($info.cancel()
-  keeps it open). Focus goes back where it was. Make the content focusable (tabindex="0") so the keyboard can reach it.
+  keeps it open). The list takes the menu's other parts too: checkbox and radio items, groups, separators, submenus.
+  Focus goes back where it was. Make the content focusable (tabindex="0") so the keyboard can reach it.
 
   <context-menu id="file" (select)="run($event)">
     <div tabindex="0">report.pdf</div>
@@ -14,7 +15,7 @@
   </context-menu>
 --}}
 <script lang="ts">
-  import { rovingFocus, typeahead } from '@clarusjs/ui-primitives'
+  import { menuLists } from './menu-keys.ts'
   const { id, longPress = 500 } = defProps<{
     /** Names its list (`<id>-list`) and items. */
     id: string
@@ -28,7 +29,6 @@
     const own = (node: Element) => node.closest('[data-part="context-menu"]') === el
     const list = [...el.querySelectorAll<HTMLElement>('[role="menu"]')].find(own)
     if (!list) return () => {}
-    const items = `[role="menuitem"][data-menu="${CSS.escape(id)}"]:not([aria-disabled="true"])`
     let back: HTMLElement | null = null
     let opened = false // a long press opened it: the browser's contextmenu that follows isn't a second opening
     let keyboard = false // the contextmenu about to come is from Shift+F10 or the ContextMenu key
@@ -62,14 +62,9 @@
     }
     const move = (event: PointerEvent) => { if (Math.hypot(event.clientX - startX, event.clientY - startY) > 10) clearTimeout(timer) }
     const up = () => clearTimeout(timer)
+    // The lists' keys, clicks and submenus are the menu's (menu-keys.ts); focus goes back where it was
     const toggle = (event: Event) => {
-      if ((event as ToggleEvent).newState === 'open') list.querySelector<HTMLElement>(items)?.focus()
-      else if (back && list.contains(document.activeElement)) back.focus()
-    }
-    const click = (event: Event) => {
-      const item = (event.target as Element).closest<HTMLElement>('[role="menuitem"]')
-      if (!item || !own(item) || item.getAttribute('aria-disabled') === 'true') return
-      if (emit('select', item.dataset.value!, { reason: 'select', event })) list.hidePopover()
+      if ((event as ToggleEvent).newState === 'closed' && back && (list.contains(document.activeElement) || document.activeElement === document.body)) back.focus()
     }
     el.addEventListener('keydown', key)
     el.addEventListener('contextmenu', contextmenu)
@@ -78,9 +73,7 @@
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
     list.addEventListener('toggle', toggle)
-    list.addEventListener('click', click)
-    const stopKeys = rovingFocus(list, { items, orientation: 'vertical' })
-    const stopType = typeahead(list, { items, onMatch: (item) => item.focus() })
+    const stopLists = menuLists(el, { own, onSelect: (item, event) => emit('select', item.dataset.value ?? '', { reason: 'select', event }) })
     return () => {
       clearTimeout(timer)
       el.removeEventListener('keydown', key)
@@ -90,9 +83,7 @@
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
       list.removeEventListener('toggle', toggle)
-      list.removeEventListener('click', click)
-      stopKeys()
-      stopType()
+      stopLists()
     }
   }
 </script>

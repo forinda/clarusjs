@@ -1,0 +1,39 @@
+@import './dialog.css'
+@import './listbox.css'
+@import uiCommand from './command.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+
+<script lang="ts">
+  const actions = [
+    { value: 'new-issue', label: 'New issue', group: 'Issues', description: 'In the current project' },
+    { value: 'assign', label: 'Assign to me', group: 'Issues' },
+    { value: 'close-issue', label: 'Close issue', group: 'Issues', description: 'Open an issue first', disabled: true },
+    { value: 'theme', label: 'Toggle theme', group: 'Settings', description: 'Light or dark' },
+    { value: 'shortcuts', label: 'Keyboard shortcuts', group: 'Settings' },
+    { value: 'sign-out', label: 'Sign out', group: 'Account' },
+  ]
+  let ran = state('')
+</script>
+
+<div class="demo">
+  <uiDialogTrigger target="demo-command">Run an action…</uiDialogTrigger>
+  {{-- ⌘J here: this site keeps ⌘K for its own search. --}}
+  <uiCommand id="demo-command" label="Run an action" shortcut="j" [commands]="actions" [recent]="['assign']" (select)="ran = $event" />
+  <p>Ran: <span class="out">{{ ran || 'nothing yet' }}</span></p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  p {
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,18 @@
+{{--
+  Menu group (#1241): items that belong together (role="group"), named by its label, shown as a menu-label.
+
+  <menu-group id="view-sort" label="Sort by">…</menu-group>
+--}}
+<script lang="ts">
+  const props = defProps<{
+    /** Its id, unique on the page: its label's id is made from it. */
+    id: string
+    /** Names the group, shown above its items. */
+    label: string
+  }>()
+</script>
+
+<div role="group" [aria-labelledby]="props.id + '-label'" data-part="menu-group">
+  <div [id]="props.id + '-label'" data-part="menu-label">{{ props.label }}</div>
+  <slot />
+</div>

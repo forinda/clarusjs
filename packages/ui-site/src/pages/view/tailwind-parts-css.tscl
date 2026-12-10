@@ -6,6 +6,9 @@
 @import '~/registry/toggle.css'
 @import '~/registry/chip-input.css'
 @import '~/registry/number-field.css'
+@import '~/registry/otp-input.css'
+@import '~/registry/range-slider.css'
+@import '~/registry/listbox.css'
 @import '~/registry/checkbox-group.css'
 @import '~/registry/fieldset.css'
 @import '~/registry/toolbar.css'
@@ -23,6 +26,7 @@
 @import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
+@import uiFileUpload from '~/registry/file-upload.tscl'
 @import uiSwitch from '~/registry/switch.tscl'
 @import uiRadioGroup from '~/registry/radio-group.tscl'
 @import uiField from '~/registry/field.tscl'
@@ -30,6 +34,9 @@
 @import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
 @import uiChipInput from '@clarusjs/ui-primitives/chip-input.tscl'
 @import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
+@import uiOtpField from '@clarusjs/ui-primitives/otp-field.tscl'
+@import uiSlider from '@clarusjs/ui-primitives/slider.tscl'
+@import uiListbox from '@clarusjs/ui-primitives/listbox.tscl'
 @import uiCheckboxGroup from '@clarusjs/ui-primitives/checkbox-group.tscl'
 @import uiCheckboxItem from '@clarusjs/ui-primitives/checkbox-item.tscl'
 @import uiFieldset from '@clarusjs/ui-primitives/fieldset.tscl'
@@ -70,6 +77,13 @@
 @import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
 @import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+@import uiMenuCheckboxItem from '@clarusjs/ui-primitives/menu-checkbox-item.tscl'
+@import uiMenuRadioGroup from '@clarusjs/ui-primitives/menu-radio-group.tscl'
+@import uiMenuRadioItem from '@clarusjs/ui-primitives/menu-radio-item.tscl'
+@import uiMenuGroup from '@clarusjs/ui-primitives/menu-group.tscl'
+@import uiMenuSeparator from '@clarusjs/ui-primitives/menu-separator.tscl'
+@import uiMenuSub from '@clarusjs/ui-primitives/menu-sub.tscl'
+@import uiMenuSubTrigger from '@clarusjs/ui-primitives/menu-sub-trigger.tscl'
 @import '~/registry/tabs.css'
 @import '~/registry/typography.css'
 @import '~/registry/sidebar.css'
@@ -133,6 +147,10 @@
   <div data-sample="toolbar"><uiToolbar label="Tools"><button type="button">Undo</button><uiToolbarSeparator /><a href="#x">Help</a></uiToolbar><uiToolbar label="Side" orientation="vertical"><button type="button">A</button><uiToolbarSeparator orientation="horizontal" /><button type="button">B</button></uiToolbar></div>
   <div data-sample="fieldset"><uiFieldset id="p-fs" legend="Address" description="Where it goes." [disabled]="true"><div data-invalid=""><input aria-label="Street"></div></uiFieldset></div>
   <div data-sample="checkbox-group"><uiCheckboxGroup name="p-top" label="Toppings" all="All" [allValues]="['a', 'b']" [value]="['a']"><uiCheckboxItem value="a" label="A" /><uiCheckboxItem value="b" label="B" /><uiCheckboxItem value="c" label="C" [disabled]="true" /></uiCheckboxGroup></div>
+  <div data-sample="listbox"><uiListbox id="p-lb" label="Fruit" [options]="[{ value: 'a', label: 'Apple', group: 'Pome' }, { value: 'b', label: 'Banana', description: 'Yellow' }, { value: 'c', label: 'Cherry', disabled: true }]" /></div>
+  <div data-sample="range-slider"><uiSlider id="p-vol" label="Volume" readout [value]="30" /><uiSlider id="p-price" label="Price" readout [marks]="[0, 50, 100]" [range]="[20, 70]" /><uiSlider id="p-off" label="Off" disabled /></div>
+  <div data-sample="file-upload"><uiFileUpload id="p-file" label="Files" description="Up to 5 MB." /></div>
+  <div data-sample="otp-input"><uiOtpField id="p-otp" label="Code" [length]="4" value="12" /></div>
   <div data-sample="number-field"><uiNumberField id="p-qty" label="Quantity" [min]="0" [value]="0" [format]="{ style: 'percent' }" /></div>
   <div data-sample="editor">
     <editorField attach="interaction" [id]="'p-editor'" [maxLength]="20" [format]="'html'" [value]="'<p>Over the twenty-character limit</p>'" />
@@ -146,6 +164,7 @@
     <ul data-part="suggestions" role="listbox" aria-label="People"><li data-part="suggestion" role="option" aria-selected="true">Mara</li><li data-part="suggestion" role="option" aria-selected="false">Marcus</li></ul>
   </div>
   <div data-sample="toggle">
+    <uiToggleGroup label="View" data-variant="segmented" value="week"><uiToggleItem value="day">Day</uiToggleItem><uiToggleItem value="week">Week</uiToggleItem></uiToggleGroup>
     <uiToggle aria-label="Bold"><b>B</b></uiToggle>
     <uiToggleGroup label="Alignment" value="left">
       <uiToggleItem value="left">Left</uiToggleItem>
@@ -195,7 +214,11 @@
       <uiMenuTrigger>File</uiMenuTrigger>
       <uiMenuList>
         <uiMenuItem value="new">New</uiMenuItem>
-        <uiMenuItem value="save" [disabled]="true">Save</uiMenuItem>
+        <uiMenuItem value="save" [disabled]="true" shortcut="⌘S">Save</uiMenuItem>
+        <uiMenuSeparator />
+        <uiMenuCheckboxItem [checked]="true">Sidebar</uiMenuCheckboxItem>
+        <uiMenuGroup id="p-menu-sort" label="Sort"><uiMenuRadioGroup value="a"><uiMenuRadioItem value="a">A</uiMenuRadioItem><uiMenuRadioItem value="b">B</uiMenuRadioItem></uiMenuRadioGroup></uiMenuGroup>
+        <uiMenuSub id="p-menu-sub"><uiMenuSubTrigger>More</uiMenuSubTrigger><uiMenuList><uiMenuItem value="x">X</uiMenuItem></uiMenuList></uiMenuSub>
       </uiMenuList>
     </uiMenu>
   </div>

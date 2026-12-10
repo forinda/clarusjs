@@ -121,6 +121,7 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   const names = new Set<string>(), vars = new Set<string>()
   for (const s of parsed.styles) if (s.mode === 'scoped') scopeCss(s.css, id, names, vars)
   // ponytail: #944, for one minor after the factories were renamed; an error after it (Breaking), then drop the old names.
+  for (const w of parsed.warnings ?? []) warnings.push(new ClarusError(w.text, options.file, source, w.start))
   for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
   for (const s of parsed.styles) {
     if (s.mode !== 'scoped') { css += s.css; continue }

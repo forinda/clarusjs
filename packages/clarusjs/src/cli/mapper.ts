@@ -9,6 +9,7 @@ import { generateTolerant } from '../check/generate.ts'
 import { COMPONENT_DIRS, componentIndex, type ComponentNames } from '../compiler/components.ts'
 import { readComponents } from '../vite/libraries.ts'
 import { findClarusFiles } from '../vite/build.ts'
+import { appRootOf, folderLayouts } from '../vite/folder-layouts.ts'
 import { loaderOf } from './check.ts'
 
 /**
@@ -35,6 +36,17 @@ function namesFor(fileName: string): ComponentNames | undefined {
 }
 
 /**
+ * A page's folder layouts (#847), outermost first, each relative to it (TypeScript resolves those; the build's root
+ * paths it doesn't): its top-level @slot fills are the innermost one's.
+ * ponytail: not the Vite config's `layouts` (the mapper doesn't load the config; `clarusjs check` does).
+ */
+function layoutsOf(fileName: string): string[] | undefined {
+  const root = appRootOf(fileName) // TypeScript's file names use / on Windows too
+  if (!root) return undefined
+  return folderLayouts(root, fileName)?.map((l) => { const r = relative(dirname(fileName), resolve(root, l.slice(1))).split(sep).join('/'); return r.startsWith('.') ? r : `./${r}` })
+}
+
+/**
  * [virtual start, virtual length, original start, original length, kind, features?]: kind 0 = verbatim, 1 = atom (a
  * whole span). Features (a bitmask of language-service operations; all when absent) are none for atoms: they are
  * generated stand-ins (`__cl_p` for a component's props), so only their errors belong in the template, not hover,
@@ -47,7 +59,8 @@ export function transform(params: { fileName: string; content: string }): { text
   const { fileName, content } = params
   const loader = loaderOf(fileName)
   // Tolerant: while someone types, the template often doesn't parse; the rest of it still gets TypeScript.
-  const { result, errors } = generateTolerant(content, fileName, { componentSuffix: '', components: namesFor(fileName), ...(loader ? { loader } : {}) })
+  const layouts = layoutsOf(fileName)
+  const { result, errors } = generateTolerant(content, fileName, { componentSuffix: '', components: namesFor(fileName), ...(loader ? { loader } : {}), ...(layouts ? { layouts } : {}) })
   // The first error only: later ones may come from the repairs, not from the template.
   const diagnostics = errors.slice(0, 1).map((e) => ({ messageText: e.message, start: e.offset, length: Math.min(1, content.length - e.offset), code: 1 }))
   // Still broken: a module still, so imports of this file resolve (to nothing typed) while its template is fixed.
