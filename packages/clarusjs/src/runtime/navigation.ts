@@ -33,9 +33,19 @@ export const currentUrl: Signal<URL | null> = state(browser ? new URL(location.h
 if (browser) {
   const update = () => currentUrl.set(new URL(location.href))
   // currententrychange covers links, back/forward and the page's own pushState/replaceState; without the
-  // Navigation API, only back/forward and #hash changes happen within a page.
+  // Navigation API, back/forward and #hash changes fire popstate and hashchange, and the page's own
+  // pushState/replaceState fire nothing, so those two are wrapped (#1227).
   if (navigation) navigation.addEventListener('currententrychange', update)
-  else for (const type of ['popstate', 'hashchange']) addEventListener(type, update)
+  else {
+    for (const type of ['popstate', 'hashchange']) addEventListener(type, update)
+    for (const method of ['pushState', 'replaceState'] as const) {
+      const go = history[method]
+      history[method] = (...args) => {
+        go.apply(history, args)
+        update()
+      }
+    }
+  }
 }
 
 /**
