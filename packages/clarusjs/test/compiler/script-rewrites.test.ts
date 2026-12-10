@@ -247,3 +247,26 @@ test('#883 C2 review: an effect that destructures into signals follows only what
   click('.next')
   expect(log()).toBe('3|4')
 })
+
+test('#883 C2 review 2: a target that throws keeps the writes made before it, as JavaScript does', async () => {
+  const { log } = await mount(`<script>
+  let a = state(0)
+  let b = state(0)
+  const box = { set c(v) { throw Error('no') } }
+  function go() { try { [a, box.c, b] = [1, 2, 3] } catch {} }
+</script>
+<button type="button" class="go" (click)="go()">go</button>
+<output>{{ a }}|{{ b }}</output>
+`)
+  click('.go')
+  expect(log()).toBe('1|0')
+})
+
+test('#883 C2 review 2: await or yield in such a pattern is a located error', () => {
+  const src = `<script>
+  let a = state(0)
+  async function load(p) { ({ a = await p.fallback } = p) }
+</script>
+<p>{{ a }}</p><button (click)="load({})">x</button>`
+  expect(() => compile(src, { file: 'x.tscl', target: 'client' })).toThrow(/x\.tscl:3:\d+ .*await/)
+})

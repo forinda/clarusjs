@@ -593,9 +593,14 @@ export const lintRules: LintRuleDef[] = [
       try { found = snapshots(script.code, handlers, formName(splitImports(script.code, file, source, script.start).imports.map((i) => i.text))) } catch { return } // the compiler reports it
       for (const f of found) {
         if (![...expressions(parsed.nodes, true, f.name)].some((e) => { try { return referencesNames(e, new Set([f.name]), true) } catch { return false } })) continue
-        // The initialiser as written (script.code has its TypeScript blanked), found by its position
-        const at = script.start + f.initStart, end = script.start + f.initEnd
-        const init = source.slice(at, end)
+        // The initialiser as written (script.code has its TypeScript blanked), found by its position, with the TypeScript
+        // that follows it on its line (n as number: blanked, so outside the parsed initialiser). An object literal is
+        // parenthesised, or it would read as the function's body.
+        const at = script.start + f.initStart
+        let end = script.start + f.initEnd
+        for (let j = end; j < script.start + script.code.length && /[ \t]/.test(script.code[j - script.start]!); j++) if (!/\s/.test(source[j]!)) end = j + 1
+        const raw = source.slice(at, end)
+        const init = raw[0] === '{' ? `(${raw})` : raw
         report(script.start + f.start, `${f.name} is worked out once from ${f.signal}, so the page won't follow ${f.signal}'s changes: ${f.kind} ${f.name} = derived(() => ${init.length > 40 || init.includes('\n') ? '…' : init})`, { start: at, end, text: `derived(() => ${init})` })
       }
     },

@@ -662,3 +662,14 @@ test('state-snapshot review: a signal passed to form() inside another value is t
   // other reads in the same initialiser still count
   expect(said("<script>import { form } from 'clarusjs/forms'\nlet values = state({ a: '' }); let n = state(1); const holder = { form: form(values), n: n + 1 }</script><p>{{ holder.n }}</p>")).toHaveLength(1)
 })
+
+test('state-snapshot review 2: an assertion after the initialiser and an object literal stay whole in the fix', () => {
+  const as = '<script lang="ts">\n  let n = state(1)\n  const box = n as number\n</script>\n<p>{{ box }}</p><button (click)="n++">+</button>'
+  expect(applyFixes(as, snapshot(as))).toContain('const box = derived(() => n as number)')
+  const obj = '<script>\n  let n = state(1)\n  const o = { n }\n</script>\n<p>{{ o.n }}</p><button (click)="n++">+</button>'
+  expect(applyFixes(obj, snapshot(obj))).toContain('const o = derived(() => ({ n }))')
+})
+
+test('state-snapshot review 2: form() with options still lets other reads in the initialiser count', () => {
+  expect(said("<script>import { form } from 'clarusjs/forms'\nlet values = state({ a: '' }); let n = state(1); const holder = { form: form(values, { show: 'blur' }), n: n + 1 }</script><p>{{ holder.n }}</p>")).toHaveLength(1)
+})

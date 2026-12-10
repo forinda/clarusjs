@@ -570,11 +570,25 @@ export function analyzeScript(code: string, file: string, source: string, offset
   // signal's name compiles to count.get().set(). A Map's get(key) and set(key, value) take more arguments.
   walkNames(ast, code, new Set(signals.keys()), (node, active) => {
     const kind = node.type === 'VariableDeclarator' && node.id.type !== 'Identifier' && signalCall(node.init)
-    const wrong = kind ? `${kind}() can't be destructured: declare one state per name, or one state holding the object` : signalMethod(node, active)
+    const wrong = kind ? `${kind}() can't be destructured: declare one state per name, or one state holding the object` : signalMethod(node, active) ?? awaitInPattern(node, active)
     if (wrong) throw new ClarusError(wrong, file, source, offset + node.start) // a declarator starts at its pattern
     return undefined
   })
   return signals
+}
+
+/** A destructuring assignment to a state whose pattern awaits or yields (#1303 review): the rewrite runs it in a function of its own. */
+function awaitInPattern(node: N, active: Set<string>): string | undefined {
+  if (node.type !== 'AssignmentExpression' || node.operator !== '=' || !/Pattern$/.test(node.left.type)) return undefined
+  let target = false, waits: string | undefined
+  const walk = (n: N) => {
+    if (!n || typeof n !== 'object' || /Function/.test(n.type)) return
+    if (n.type === 'Identifier' && active.has(n.name)) target = true
+    if (n.type === 'AwaitExpression' || n.type === 'YieldExpression') waits = n.type === 'AwaitExpression' ? 'await' : 'yield'
+    for (const v of Object.values(n)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === 'object' && typeof (c as N).type === 'string') walk(c as N)
+  }
+  walk(node.left)
+  return target && waits ? `a destructuring assignment to a state can't ${waits} inside its pattern: ${waits} the value first, into a const, and use that` : undefined
 }
 
 /** `count.get()` or `count.set(v)` on a signal's name: what to write instead. */
@@ -655,10 +669,12 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
             ? `${n.key.name}: ${print(n.value, code, inPattern, n, 'value')}`
             : isSignal(n) && !isBinding(parent, key) && temp.has(n.name) ? (read.add(temp.get(n.name)!), temp.get(n.name)) : hook(n, parent, key))
         const pattern = print(node.left, code, inPattern, node, 'left')
-        const temps = [...targets].map(([t, v]) => (read.has(v) ? `${v} = ${t.name}.get()` : v))
-        const sets = [...targets].map(([t, v]) => `${t.name}.set(${v})`).join(', ')
+        // A temporary nothing assigned yet holds __cl_n: a target that throws keeps the writes before it, as in
+        // JavaScript (#1303 review); one a default reads starts as its value, and setting it back changes nothing.
+        const temps = [...targets].map(([t, v]) => `${v} = ${read.has(v) ? `${t.name}.get()` : '__cl_n'}`)
+        const sets = [...targets].map(([t, v]) => `${v} !== __cl_n && ${t.name}.set(${v})`).join('; ')
         // The right side in parentheses: a sequence ((0, [3, 4])) stays one argument.
-        return `((__cl_v, ${temps.join(', ')}) => (${pattern} = __cl_v, ${sets}, __cl_v))((${rec(node.right)}))`
+        return `((__cl_v, __cl_n = {}, ${temps.join(', ')}) => { try { (${pattern} = __cl_v) } finally { ${sets} } return __cl_v })((${rec(node.right)}))`
       }
     }
     if (node.type === 'AssignmentExpression' && isSignal(node.left)) {
@@ -1160,7 +1176,8 @@ export function snapshots(code: string, handlers: string[], forms?: string): { n
         const blank = (n: N) => {
           if (!n || typeof n !== 'object') return
           if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === forms) {
-            for (const a of n.arguments as N[]) if (a.type === 'Identifier') read = read.slice(0, a.start - d.init.start) + ' '.repeat(a.end - a.start) + read.slice(a.end - d.init.start)
+            // replaced by a 0 of the same length: the call still parses (form(0     , { show: 'blur' }))
+            for (const a of n.arguments as N[]) if (a.type === 'Identifier') read = read.slice(0, a.start - d.init.start) + '0'.padEnd(a.end - a.start) + read.slice(a.end - d.init.start)
           }
           for (const v of Object.values(n)) for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c === 'object' && typeof (c as N).type === 'string') blank(c as N)
         }
