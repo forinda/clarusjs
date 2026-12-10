@@ -1,0 +1,13 @@
+{{-- #862: a wrapper that only forwards a slot passes the outer fill through. Unfilled, `cell` reaches the table's
+     fallback (the row's name), not the wrapper's whitespace; a row passes through to the page's fill; the caption's own
+     fallback becomes the fill when the page gives none. --}}
+<script lang="ts">
+  const props = defProps<{ rows: { id: number; name: string }[] }>()
+</script>
+
+<data-table [rows]="props.rows">
+  @slot('cell', { row }) {
+    <slot name="cell" [row]="row" />
+  }
+  @slot('caption') { <slot name="caption">People</slot> }
+</data-table>
