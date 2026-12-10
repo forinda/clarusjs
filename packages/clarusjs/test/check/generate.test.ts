@@ -331,8 +331,10 @@ test('#472: a fill\'s names are typed by what the child\'s <slot> passes', () =>
   ])
   // A name with a default may be one the slot doesn't pass (the docs' { item, note = '' }): any, not an error.
   expect(check({ 'src/components/list.tscl': list, 'src/pages/index.tscl': page("@slot('row', { item, note = '', index = 0 }) {<b>{{ note.toUpperCase() }}{{ item.id }}{{ index.toFixed() }}</b>}") })).toEqual([])
-  // The default slot's data too; a slot the child doesn't have stays any.
-  expect(check({ 'src/components/list.tscl': list, 'src/pages/index.tscl': page("@slot('default', { count }) {<b>{{ count.toFixed() }}</b>}@slot('other', { x }) {<b>{{ x.y }}</b>}") })).toEqual([])
+  // The default slot's data too. A slot the child doesn't have is an error at its name (#862: its render throws).
+  expect(check({ 'src/components/list.tscl': list, 'src/pages/index.tscl': page("@slot('default', { count }) {<b>{{ count.toFixed() }}</b>}@slot('other', { x }) {<b>{{ x.y }}</b>}") })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:2:83 Argument of type '"other"' is not assignable to parameter of type '"default" \| "row"'/),
+  ])
 })
 
 test('#472: a component that renders itself and fills its own slot type-checks (no circular type)', () => {

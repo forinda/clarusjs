@@ -889,3 +889,26 @@ test("#847: a page filling a config layout's slot checks clean; a slot no layout
     expect.objectContaining({ file: 'src/pages/index.tscl', line: 1, column: 1, severity: 'error', code: 'clarus' }),
   ])
 })
+
+// #862 / #850: a fill for a slot the component doesn't have fails the render, unlocated: check reports it where it is.
+test('#862: a fill for a slot the component has no slot for is a located error with the closest name', () => {
+  const root = project({
+    'src/components/card.tscl': '<div><h2><slot name="title" /></h2><slot /><footer><slot name="footer" /></footer></div>\n',
+    'src/components/box.tscl': '<div><slot /></div>\n',
+    'src/pages/index.tscl': "@import card from '../components/card.tscl'\n@import box from '../components/box.tscl'\n<div>\n<card>\n  @slot('titel') {\n    Hi\n  }\n  @slot('footer') {\n    ok\n  }\n</card>\n<box>\n  @slot(\"aside\") {\n    x\n  }\n</box>\n</div>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/index.tscl', line: 5, column: 9, severity: 'error', code: 'clarus', message: '<card> has no slot "titel": did you mean "title"? (its slots: footer, title)' },
+    { file: 'src/pages/index.tscl', line: 13, column: 9, severity: 'error', code: 'clarus', message: "<box> has no named slots: remove @slot('aside'), or put its content in the tag itself for the default slot" },
+  ])
+})
+
+test("#862: a page's fill for a slot its folder layout doesn't have is a located error", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" /></aside><main><slot /></main></div>\n',
+    'src/pages/index.tscl': "@slot('sidebr') {\n  <p>side</p>\n}\n<h1>Home</h1>\n",
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/index.tscl', line: 1, column: 7, severity: 'error', code: 'clarus', message: 'its layout src/pages/+layout.tscl has no slot "sidebr": did you mean "sidebar"? (its slots: sidebar)' },
+  ])
+})
