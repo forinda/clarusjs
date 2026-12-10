@@ -453,14 +453,21 @@ export function forBlock(
         let anchor: Node = f.start
         const p = anchor.parentNode as Node & { moveBefore?: Node['insertBefore'] }
         const move = p.moveBefore ?? p.insertBefore
+        const put = (r: Range, ref: Node | null) => { for (const n of rangeNodes(r.start, r.end)) move.call(p, n, ref) }
         const a = document.activeElement as HTMLElement | null
+        // The same rows in another order, the first one out of place now last of those that changed (#1301 P7: dragged
+        // forward, or one of two trading places): it goes straight there, and the loop below moves at most one more.
+        // ponytail: other reorders move each row that's out of place; moves by longest increasing subsequence are the upgrade.
+        let x = 0, y = next.length - 1
+        while (next[x] == rows[x] && x < y) x++
+        while (next[y] == rows[y] && y > x) y--
+        if (next[y] == rows[x] && x < y && !old.size && !added.length) put(rows[x]!, rows[y]!.end.nextSibling)
         for (const r of next) {
           // With @transition, leaving rows (no markers left) sit between live ones: stepped over, they keep their place.
           let at = anchor.nextSibling
           if (t) while (at && at.nodeType !== 8) at = at.nextSibling
           if (at !== r.start) {
-            const ref = anchor.nextSibling
-            for (const n of rangeNodes(r.start, r.end)) move.call(p, n, ref)
+            put(r, anchor.nextSibling)
             reshaped()
           }
           anchor = r.end
