@@ -165,7 +165,8 @@ const track = <T>(n: Node, fn: () => T): T => {
 const drop = (n: Node) => { n.f = 3; for (const x of n.d) x.s!.delete(n) }
 
 // A stopped effect (one that stopped itself mid-run) subscribes to nothing more: it would never run to leave again.
-const read = (n: Node) => { if (current && current.f < 3) { n.s!.add(current); current.d.add(n) } }
+// A state's set of readers is made when it's first read (#1301 P4): a row's $index nothing reads costs no Set.
+const read = (n: Node) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.add(n) } }
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
@@ -222,7 +223,7 @@ export function batch(fn: () => void): void {
  */
 export function state<T>(initial: T): Signal<T> {
   let value = initial
-  const n = { s: new Set() } as Node // a source only: nothing marks or updates it
+  const n: Node = { s: undefined } as Node // a source only: nothing marks or updates it
   // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
   // answering one (a component's) is that request's own already, and keeps its identity.
   const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
@@ -237,7 +238,7 @@ export function state<T>(initial: T): Signal<T> {
       value = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
       // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's).
-      batch(() => n.s!.forEach((x) => x.d.has(n) && mark(x, 2)))
+      batch(() => n.s?.forEach((x) => x.d.has(n) && mark(x, 2)))
     },
   }
   return s
