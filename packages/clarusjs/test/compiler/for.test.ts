@@ -43,7 +43,16 @@ test('track is optional', () => {
 test('@for errors are located', () => {
   expect(compileError('@for (posts) {x}').message).toMatch(/^x\.tscl:1:7 .*expected "item of list"/)
   expect(compileError('@for ({ a } of xs) {x}').message).toMatch(/^x\.tscl:1:7 .*a simple name/)
-  expect(compileError('@for (x of xs; sort x) {x}').message).toMatch(/^x\.tscl:1:7 .*unknown @for clause "sort x"/)
+  expect(compileError('@for (x of xs; sort x) {x}').message).toMatch(/^x\.tscl:1:16 .*unknown @for clause "sort x"/)
+})
+
+test('#842 P10: a wrong clause is located at the clause, and an unclosed block inside an element is named', () => {
+  expect(compileError('@for (x of xs; trak x) {x}').message).toBe('x.tscl:1:16 unknown @for clause "trak x": a clause is track key or let name = $index')
+  expect(compileError('@for (x of xs; let i = $index;  track) {x}').message).toBe('x.tscl:1:33 track needs the row\'s key: track x.id (or another unique key)')
+  expect(compileError('<ul>\n  @for (x of xs; track x) {\n    <li>{{ x }}</li>\n</ul>').message)
+    .toBe('x.tscl:4:1 unexpected closing tag </ul>: the @for block opened at 2:3 is still open, close it with } first')
+  // a stray closing tag no element outside the block opened: just that
+  expect(compileError('<div>@for (x of xs; track x) {<b>x</b></i>}</div>').message).toBe('x.tscl:1:39 unexpected closing tag </i>')
 })
 
 // --- server rendering outside islands ---

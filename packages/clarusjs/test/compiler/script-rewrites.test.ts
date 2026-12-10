@@ -129,6 +129,33 @@ test('#883 C3: a let in a class static block shadows a signal of the same name',
   expect(log()).toBe('1|5')
 })
 
+test('#883 C3: a var in a nested block shadows a signal of the same name in the whole function', async () => {
+  const { server, log } = await mount(`<script>
+  let count = state(0)
+  function f(x) {
+    if (x) { var count = 5 }
+    return count
+  }
+  function g() {
+    for (var i = 0; i < 1; i++) { try { var count = 'g' } catch {} }
+    const h = () => count // the arrow sees g's var
+    return h()
+  }
+  function k() {
+    { const inner = () => { var count = 1; return count }; inner() }
+    return count // inner's var is its own: this reads the state
+  }
+  const a = f(true)
+  const b = g()
+</script>
+<button type="button" (click)="count++">+</button>
+<output>{{ count }}|{{ a }}|{{ b }}|{{ k() }}</output>
+`)
+  expect(server).toBe('0|5|g|0')
+  click('button')
+  expect(log()).toBe('1|5|g|1')
+})
+
 test('#883 C1: a destructured state(), derived() or shared() is a located error', () => {
   for (const [decl, col] of [['let { a, b } = state({ a: 1, b: 2 })', 7], ['let [a, b] = state([1, 2])', 7], ['const { a } = derived(() => ({ a: 1 }))', 9]] as const) {
     const e = fails(`<script>\n  ${decl}\n</script>\n<p>{{ a }}</p>\n`)

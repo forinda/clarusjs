@@ -1,0 +1,13 @@
+<script lang="ts">
+  let groups = state([{ id: 1, items: [{ id: 1, text: 'a' }] }])
+</script>
+
+<div>
+  @for (group of groups; track group.id) {
+    <ul>
+      @for (item of group.items; track item.id) {
+        <li><input [(value)]="item.text" /></li>
+      }
+    </ul>
+  }
+</div>

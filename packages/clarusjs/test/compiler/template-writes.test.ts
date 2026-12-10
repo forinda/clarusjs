@@ -31,6 +31,18 @@ test('#883 S4: a handler writing a @for row name or $index is an error, as [(x)]
   expect(() => build(island('<ul>@for (row of rows; track row) {<li (click)="rows = rows.map((r, i) => (i === $index ? \'b\' : r))">a</li>}</ul>'))).not.toThrow()
 })
 
+test('#845 N5: [(x)] on a row variable suggests its path by index, from the loops it is in', () => {
+  const groups = (template: string) => `<script>let groups = state([{ items: [{ t: 'a' }] }]); let todos = state([{ t: 'a' }])</script>\n<div>${template}</div>`
+  const hint = (template: string) => { try { build(groups(template)) } catch (e) { return (e as Error).message.replace(/^.*?like /, '') } }
+  expect(hint('@for (todo of todos; track $index) {<input [(value)]="todo.t">}')).toBe('[(value)]="todos[$index].t"')
+  expect(hint('@for (todo of todos; track $index; let n = $index) {<input [(value)]="todo">}')).toBe('[(value)]="todos[n]"')
+  // nested: each loop's own index; an outer loop without one is given one
+  expect(hint('@for (g of groups; track $index) {@for (it of g.items; track $index) {<input [(value)]="it.t">}}'))
+    .toBe('[(value)]="groups[i].items[$index].t", with let i = $index on the outer @for')
+  expect(hint('@for (g of groups; track $index; let gi = $index) {@for (it of g.items; track $index) {<input [(value)]="it.t">}}'))
+    .toBe('[(value)]="groups[gi].items[$index].t"')
+})
+
 test('a function the expression runs as it is read (called at once, or given to map, filter, sort…) is checked; one it holds is not', () => {
   expect(() => build(island('<p>{{ (() => n++)() }}</p>'))).toThrow(/this expression writes n/)
   expect(() => build(island('<p>{{ rows.map(() => (n += 1)).join() }}</p>'))).toThrow(/this expression writes n/)

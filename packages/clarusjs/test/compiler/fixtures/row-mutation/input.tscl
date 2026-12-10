@@ -1,0 +1,9 @@
+<script lang="ts">
+  let todos = state([{ id: 1, done: false, tags: [] as number[] }])
+</script>
+
+<ul>
+  @for (t of todos; track t.id) {
+    <li><button type="button" (click)="t.done = true; t.tags.push(1)">{{ t.done }}</button></li>
+  }
+</ul>
