@@ -50,27 +50,27 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // A <script server> that awaits makes render async (#430): its parents join what it returns.
   out += `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
   out += unknownSlotCheck(ir)
-  if (!ir.stateful) out += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}> has no <script>, so attach="`)} + __cl_opts.attach + '" does nothing')\n`
+  if (!ir.stateful) out += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}> has no <script>, so attach="`)} + __cl_opts.attach + '" does nothing');\n`
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
-  if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props }\n`
+  if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
   out += inputsLine(ir)
-  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.join(', ')} }\n` // defProps<T>(): read as props.name
-  out += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""\n`
+  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.join(', ')} };\n` // defProps<T>(): read as props.name
+  out += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";\n`
   // What the parent passed as attributes (#463), for the root element.
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
   // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
-  if (html.includes('__cl_attrs')) out += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks }\n`
+  if (html.includes('__cl_attrs')) out += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
   out += contextLines(ir, '__cl_opts?.cx')
   // How deep in components this render is: nested data (or a cycle) stops at a limit with this component's name.
-  if (html.includes('d: __cl_d')) out += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)})\n`
+  if (html.includes('d: __cl_d')) out += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)});\n`
   // #833: no parent island on the server: emit() does nothing.
-  if (ir.sends) out += `  const emit = () => true\n`
+  if (ir.sends) out += `  const emit = () => true;\n`
   if (ir.script) out += indentScript(rewriteServer(ir.script, renderImports))
   if (ir.server) out += indentScript(ir.server.body)
   out += ir.stateful
-    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"])\n`
-    : `  return ${html}\n`
+    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);\n`
+    : `  return ${html};\n`
   return out + '}\n'
 }
 
@@ -79,7 +79,7 @@ function unknownSlotCheck(ir: ComponentIR): string {
   const known = [...new Set(walk(ir.nodes).flatMap((n) => (n.kind === 'slot' ? [n.name] : [])))]
   const noDefault = JSON.stringify(`[clarusjs] <${ir.name}> has no <slot /> for the content passed to it`)
   const noNamed = JSON.stringify(`[clarusjs] <${ir.name}> has no slot "`)
-  return `  for (const __cl_k in __cl_slots) if (!${JSON.stringify(known)}.includes(__cl_k)) throw new Error(__cl_k === "default" ? ${noDefault} : ${noNamed} + __cl_k + '"')\n`
+  return `  for (const __cl_k in __cl_slots) if (!${JSON.stringify(known)}.includes(__cl_k)) throw new Error(__cl_k === "default" ? ${noDefault} : ${noNamed} + __cl_k + '"');\n`
 }
 
 /** The component's state() values after its script ran: the island's starting point in the browser. */
