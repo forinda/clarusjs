@@ -203,17 +203,17 @@ test('visible: attaches when the island scrolls into view', async () => {
   expect(load).toHaveBeenCalledTimes(1)
 })
 
-test('an island waiting to attach (idle) that starts leaving (@transition makes it inert) never attaches', async () => {
+test('#1224: an island under an app-set [inert] ancestor attaches, at load and when idle', async () => {
   const attached: string[] = []
-  document.body.innerHTML = '<div class="box"><cl-island c="later" src="/later.js" a="idle"><p>later</p></cl-island></div>'
+  document.body.innerHTML = '<aside inert><cl-island c="now" src="/now.js"><p>now</p></cl-island><cl-island c="later" src="/later.js" a="idle"><p>later</p></cl-island></aside>'
   const idle: (() => void)[] = []
   vi.stubGlobal('requestIdleCallback', (fn: () => void) => idle.push(fn))
   await attachAll(document, async () => ({ attach: (el: Element) => { attached.push(el.getAttribute('c')!) } }))
-  document.querySelector('.box')!.setAttribute('inert', '')
+  expect(attached).toEqual(['now'])
   idle.forEach((fn) => fn())
-  await new Promise((done) => setTimeout(done, 0))
-  expect(attached).toEqual([])
-  vi.unstubAllGlobals()
+  await flush()
+  expect(attached).toEqual(['now', 'later'])
+  expect(document.querySelectorAll('cl-island[data-cl-ready]')).toHaveLength(2)
 })
 
 test('typed before attach is kept: a field already changed is not reset to state at attach, and the replay writes it', async () => {

@@ -7,6 +7,13 @@ import { parse, stringify } from './serialize.ts'
 
 type Hot = Element & { __cl_hot?: () => Record<string, unknown> }
 
+// A copy still leaving (@transition) isn't the page's any more: motion.ts marks it. Not [inert], which an app sets too
+// (a closed drawer, whose islands are the page's: #1224).
+const leaving = (el: Element) => {
+  for (let n: Node | null = el; n; n = n.parentNode) if ((n as { __cl_gone?: 1 }).__cl_gone) return true
+  return false
+}
+
 // The page as the dev server renders it now, shared by the swaps one edit sets off (a .ts several islands import),
 // so the page is rendered once, not once per island module (#889). One edit's modules carry its time (`t=`); a swap
 // for another edit, for another page (the URL changed meanwhile), or starting after the render arrived, fetches again.
@@ -27,8 +34,8 @@ export async function swap(url: string): Promise<void> {
   const next = new URL(url, location.href)
   const pathOf = (el: Element) => new URL(el.getAttribute('src') ?? '', location.href).pathname
   // The outermost islands of this component: one nested in another is swapped with it.
-  // A copy still leaving (@transition: inert) isn't the page's any more: not counted.
-  const mine = (root: ParentNode) => [...root.querySelectorAll('cl-island')].filter((el) => pathOf(el) === next.pathname && !el.closest('[inert]') && !el.parentElement?.closest(`cl-island[src="${CSS.escape(el.getAttribute('src')!)}"]`))
+  // A copy still leaving isn't counted.
+  const mine = (root: ParentNode) => [...root.querySelectorAll('cl-island')].filter((el) => pathOf(el) === next.pathname && !leaving(el) && !el.parentElement?.closest(`cl-island[src="${CSS.escape(el.getAttribute('src')!)}"]`))
   const old = mine(document)
   if (!old.length) return
   try {
@@ -43,7 +50,7 @@ export async function swap(url: string): Promise<void> {
       swapped.replaceChildren(...[...fresh[i]!.childNodes].map((n) => document.importNode(n, true)))
       swapped.setAttribute('s', fresh[i]!.getAttribute('s') ?? '{}')
       // State: what the server rendered with, then what the running version had, island by island in page order.
-      const before = [el, ...[...el.querySelectorAll('cl-island')].filter((x) => !x.closest('[inert]'))] as Hot[]
+      const before = [el, ...[...el.querySelectorAll('cl-island')].filter((x) => !leaving(x))] as Hot[]
       const after = [swapped, ...swapped.querySelectorAll('cl-island')]
       if (before.length === after.length) {
         before.forEach((b, j) => {
