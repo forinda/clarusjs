@@ -58,7 +58,8 @@ Headless `.tscl` components on the platform's own elements, no styles. Import th
 | `menubar` | a row of menus: ← → between their triggers, ↓ opens one, and ← → in an open menu move to the next |
 | `nav-menu`, `nav-menu-trigger`, `nav-menu-panel` | site navigation (disclosure buttons, no menu roles): each trigger opens its panel as a popover under the bar, on click or hover |
 | `sidebar`, `sidebar-trigger` | a `<nav>` that collapses on a wide screen (`toggleSidebar`) and is a popover on a phone |
-| `accordion-item` | `<details name>`: no JavaScript |
+| `accordion-item` | `<details name>`: no JavaScript; `[disabled]`, an `icon` slot in place of the marker |
+| `accordion` | an optional root around accordion-items: ↑ ↓ (wrapping), Home and End between their headers, disabled ones skipped; `orientation`, `loop`. A small island; without it, nothing ships |
 | `tabs`, `tab-list`, `tab`, `tab-panel` | Radix-shaped; the parts read the selection from context, so the server writes their ARIA and `hidden`; the root is an island (`rovingFocus`) |
 | `toolbar`, `toolbar-separator` | `role="toolbar"` with one Tab stop and arrow keys (`rovingFocus`) |
 | `toggle` | a button with `aria-pressed`, `[(pressed)]` |

@@ -37,7 +37,8 @@ for (const entry of registry) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       // Its own code, not an example's (an example may be an island: button-loading-demo).
-      expect(scripts.filter((s) => !s.includes('-demo') && (s.includes(`/${entry.name}-`) || s.includes(`/${entry.name}.`)))).toEqual([])
+      // A ui-primitives island an example opts into (accordion's keys root) isn't the component's own either.
+      expect(scripts.filter((s) => !s.includes('-demo') && !s.includes('/@clarusjs/ui-primitives/') && (s.includes(`/${entry.name}-`) || s.includes(`/${entry.name}.`)))).toEqual([])
     })
   }
 }

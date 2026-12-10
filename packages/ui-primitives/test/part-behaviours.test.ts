@@ -779,3 +779,18 @@ test('#1244 file drop: the file and remove slots\' icons go in each listed file 
   expect(document.querySelector('[data-part="file-preview"]')!.innerHTML).toBe('')
   expect(document.querySelector('[data-part="file-remove"]')!.innerHTML).toBe('') // ui.css draws its ×
 })
+
+test('#1243 accordion: ↓ ↑ move between its own headers (wrapping), Home and End to the ends; disabled and nested ones skipped', async () => {
+  const item = (t: string, extra = '') => `<details data-part="accordion-item"${extra}><summary data-part="trigger"${extra ? ' aria-disabled="true" tabindex="-1"' : ''}>${t}</summary><div data-part="panel">p</div></details>`
+  const nested = '<div data-part="accordion">' + item('N1') + '</div>'
+  await mounted('accordion', {}, { default: item('A') + item('B', ' data-disabled') + item('C').replace('<div data-part="panel">p</div>', `<div data-part="panel">${nested}</div>`) + item('D') })
+  const h = (t: string) => [...document.querySelectorAll<HTMLElement>('summary')].find((s) => s.textContent === t)!
+  const press = (k: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  h('A').focus()
+  press('ArrowDown'); expect(document.activeElement).toBe(h('C')) // B disabled
+  press('ArrowDown'); expect(document.activeElement).toBe(h('D')) // N1 is the nested accordion's
+  press('ArrowDown'); expect(document.activeElement).toBe(h('A')) // wraps
+  press('ArrowUp'); expect(document.activeElement).toBe(h('D'))
+  press('Home'); expect(document.activeElement).toBe(h('A'))
+  press('End'); expect(document.activeElement).toBe(h('D'))
+})

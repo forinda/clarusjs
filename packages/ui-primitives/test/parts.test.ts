@@ -42,8 +42,8 @@ test('popover: the popover attribute, anchored to its trigger with CSS anchor po
 
 test('accordion item: <details>, one open at a time in a named group', async () => {
   const html = await render('accordion-item', { group: 'faq', open: true }, { trigger: 'Why?', default: 'Because.' })
-  expect(html).toBe('<details name="faq" open data-part="accordion-item"><summary data-part="trigger">Why?</summary><div data-part="panel">Because.</div></details>')
-  expect(await render('accordion-item', {}, { trigger: 'a', default: 'b' })).toBe('<details data-part="accordion-item"><summary data-part="trigger">a</summary><div data-part="panel">b</div></details>')
+  expect(html).toBe('<details name="faq" open data-part="accordion-item"><summary data-part="trigger">Why?<span data-part="accordion-icon" aria-hidden="true"></span></summary><div data-part="panel">Because.</div></details>')
+  expect(await render('accordion-item', {}, { trigger: 'a', default: 'b' })).toBe('<details data-part="accordion-item"><summary data-part="trigger">a<span data-part="accordion-icon" aria-hidden="true"></span></summary><div data-part="panel">b</div></details>')
 })
 
 test('switch and checkbox: native inputs in a label, state as data- attributes, two-way with [(checked)] (islands)', async () => {
@@ -488,4 +488,12 @@ test('#1244 file drop: a real file input behind its labelled drop zone, so witho
     + '<template data-slot="remove"></template><template data-slot="file"></template>'
     + '<input type="file" id="up" name="docs" accept="image/*" multiple data-part="file-input"></div>')
   expect(await render('file-drop', { id: 'one', multiple: false, disabled: true })).toContain('<input type="file" id="one" name="files" disabled data-part="file-input">')
+})
+
+test('#1243 accordion: an item disabled stays shut, out of the Tab order; the icon slot fills its icon; alone it ships no JavaScript, the root is the opt-in island', async () => {
+  expect(await render('accordion-item', { disabled: true, open: true }, { trigger: 'a', icon: '<svg></svg>', default: 'b' }))
+    .toBe('<details data-disabled="" data-part="accordion-item"><summary tabindex="-1" aria-disabled="true" data-part="trigger">a<span data-part="accordion-icon" aria-hidden="true"><svg></svg></span></summary><div data-part="panel">b</div></details>')
+  expect(statefulOf('accordion-item')).toBe(false)
+  expect(statefulOf('accordion')).toBe(true)
+  expect(await render('accordion', {}, { default: '<p>x</p>' })).toBe('<div data-part="accordion" data-orientation="vertical"><p>x</p></div>')
 })

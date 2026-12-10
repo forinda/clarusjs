@@ -527,7 +527,10 @@
   }
   /* end part */
   /* part: accordion */
-  /* Accordion. */
+  /* Accordion: the optional root (the keys between headers) holds its items as they'd stack anyway. */
+  :where([data-part='accordion']) {
+    display: block;
+  }
   :where([data-part='accordion-item']) {
     border-bottom: 1px solid var(--ui-border);
     font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
@@ -539,6 +542,33 @@
     border: 0;
     background: none;
     cursor: pointer;
+  }
+  /* An icon in the icon slot (an element: an svg, an <icon>) takes the marker's place, at the end, turned when open;
+     an empty slot leaves the marker. */
+  :where([data-part='accordion-icon']:not(:has(*))) {
+    display: none;
+  }
+  :where([data-part='trigger']:has(> [data-part='accordion-icon'] > *)) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    list-style: none;
+  }
+  :where([data-part='trigger']:has(> [data-part='accordion-icon'] > *))::-webkit-details-marker {
+    display: none;
+  }
+  :where([data-part='accordion-icon']) {
+    color: var(--ui-muted);
+    transition: rotate var(--ui-duration-normal) var(--ui-ease-standard);
+  }
+  :where([data-part='accordion-item'][open]) > :where([data-part='trigger']) > :where([data-part='accordion-icon']) {
+    rotate: 180deg;
+  }
+  :where([data-part='accordion-item'][data-disabled]) > :where([data-part='trigger']) {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
   }
   :where([data-part='panel']) {
     padding: 0 calc(var(--ui-space) * 0.5) var(--ui-space-3);
