@@ -27,9 +27,11 @@ export type EntryContext = {
 /** The server entry's code. */
 export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls }: EntryContext): string {
   const glob = (dir: string) => JSON.stringify(extensions.map((e) => `${dir}/**/*${e}`))
-  const loaderUrl = urls?.get(LOADER_ENTRY) ?? '/cl-loader.js'
-  const routerUrl = urls?.get(ROUTER_ENTRY) ?? '/cl-router.js'
-  const navUrl = urls?.get(NAV_ENTRY) ?? '/cl-nav.js'
+  // Dev (#1170): a source URL under Vite's base (the build's URLs carry it already). In dev the base is a path.
+  const dev = (url: string) => base.replace(/\/$/, '') + url
+  const loaderUrl = urls?.get(LOADER_ENTRY) ?? dev('/cl-loader.js')
+  const routerUrl = urls?.get(ROUTER_ENTRY) ?? dev('/cl-router.js')
+  const navUrl = urls?.get(NAV_ENTRY) ?? dev('/cl-nav.js')
   // Each page's imported stylesheets: built URLs (by source key), or the source served by Vite in dev.
   const css: Record<string, string[]> = {}
   const graph = pageGraph(root, files, aliases)
@@ -53,11 +55,11 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     .sort((a, b) => order(used.get(a)!, used.get(b)!))
   for (const [route, { css: sheets, components }] of graph) {
     const own = new Set([...components, pageOf.get(route) ?? ''].map(key))
-    const mine = styled.filter((k) => own.has(k)).map((k) => clientUrlFor(root, used.get(k)!).replace(/\?.*$/, '') + STYLE_SUFFIX)
+    const mine = styled.filter((k) => own.has(k)).map((k) => dev(clientUrlFor(root, used.get(k)!).replace(/\?.*$/, '') + STYLE_SUFFIX))
     if (!sheets.length && !mine.length) continue
     css[route] = [...sheets.map((sheet) => {
       const key = relative(root, sheet).split(sep).join('/')
-      const url = urls ? urls.get(key) ?? urls.get(real(sheet)) : clientUrlFor(root, sheet).replace(/\?.*$/, '')
+      const url = urls ? urls.get(key) ?? urls.get(real(sheet)) : dev(clientUrlFor(root, sheet).replace(/\?.*$/, ''))
       if (!url) throw new Error(`clarusjs: no built stylesheet for ${key}`)
       return url
     }), ...mine]
@@ -68,7 +70,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   const client: Record<string, string> = {}
   for (const [route, file] of clientPages(root, modes, files)) {
     const key = `${relative(root, file).split(sep).join('/')}?render`
-    const url = urls ? urls.get(key) ?? urls.get(`${real(file)}?render`) : `${clientUrlFor(root, file).replace(/\?.*$/, '')}?render&import`
+    const url = urls ? urls.get(key) ?? urls.get(`${real(file)}?render`) : dev(`${clientUrlFor(root, file).replace(/\?.*$/, '')}?render&import`)
     if (!url) throw new Error(`clarusjs: no client chunk for ${key}`)
     client[route] = url
   }
