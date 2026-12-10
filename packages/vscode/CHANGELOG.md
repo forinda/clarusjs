@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The error for `[(value)]` on a `@for` row variable shows the path to bind from the loops it is in, each by its own index: `todos[$index].text`, and in a nested loop `groups[i].items[$index].text` with the `let i = $index` the outer `@for` needs. It used to say `rows[$index].…` whatever the list was named, and `$index` for every loop.
 - A handler that changes a `@for` row in place (`(click)="t.done = true"`, `t.tags.push(x)`) shows a warning where it's written: that changes the row's copy, so the page doesn't update. It says what to write instead, `todos = todos.with($index, { ...t, done: … })`.
 - The warning for an array element changed in place (`todos[i].done = true`, `todos[i].tags.push(x)`) suggests a copy of the array, `todos = todos.with(i, { ...todos[i], done: … })` or `todos.map(…)`, no longer `todos = { ...todos, … }`, which turned the list into an object. A property changed deeper in an object names the part to copy (`form = { ...form, b: … }`).
 - `attribute-name` no longer flags `[indeterminate]` on an `<input>` or `[srcObject]` on `<audio>`/`<video>`: they bind DOM properties with no attribute, which the browser sets. Written as plain attributes (`indeterminate`), they are still flagged.

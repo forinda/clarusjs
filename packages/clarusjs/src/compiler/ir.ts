@@ -174,7 +174,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     const invalid = () => fail(`[(${name})] needs a variable or a property path (form.name, rows[$index].name) to write back to, not "${path}"`, at)
     const parsed = pathSegments(path) ?? invalid()
     const { root, segments } = parsed
-    if (loopNames.has(root)) fail(`[(${name})] can't write back to the row variable "${root}": bind the list by index, like [(${name})]="rows[$index].${path.slice(root.length).replace(/^\./, '') || 'name'}"`, at)
+    if (loopNames.has(root)) {
+      const added: string[] = []
+      const row = rowPath(root, added)
+      const like = row === undefined ? `rows[$index].name` : row + path.slice(root.length)
+      fail(`[(${name})] can't write back to the row variable "${root}": bind the list by index, like [(${name})]="${like}"${added.length ? `, with ${added.join(', ')} on the outer @for` : ''}`, at)
+    }
     // From the innermost segment out: each level is a copy of its parent with one part replaced.
     const bases = [root]
     for (const seg of segments) bases.push('key' in seg ? `${bases.at(-1)}.${seg.key}` : `${bases.at(-1)}[${seg.index}]`)
@@ -252,9 +257,30 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     loops.forEach((l, d) => {
       const inner = d === loops.length - 1
       const kind = signals.get(l.list)
-      lists.set(l.item, { list: kind === 'state' || kind === 'model' ? l.list : undefined, index: l.index ?? (inner ? '$index' : 'i'), alias: !l.index && !inner })
+      lists.set(l.item, { list: kind === 'state' || kind === 'model' ? l.list : undefined, index: indexOf(d), alias: !l.index && !inner })
     })
     return lists
+  }
+  /** The name of loop `d`'s index in its rows: its alias of $index, $index in the innermost loop, else one to add. */
+  const indexOf = (d: number): string => {
+    const l = loops[d]!
+    if (l.index) return l.index
+    if (d === loops.length - 1) return '$index'
+    const missing = loops.slice(0, -1).filter((x) => !x.index)
+    return 'ijkmn'[missing.indexOf(l)] ?? `i${missing.indexOf(l)}`
+  }
+  /**
+   * Row `name`'s path from the script's names, by each loop's own index (#845 N5): groups[i].items[$index]. `added`
+   * collects the `let i = $index` an outer loop on the path needs to name its index.
+   */
+  const rowPath = (name: string, added: string[], upTo = loops.length): string | undefined => {
+    const d = loops.slice(0, upTo).findLastIndex((l) => l.item === name)
+    if (d === -1) return undefined
+    const list = loops[d]!.list
+    const root = pathSegments(list)?.root
+    const outer = root === undefined ? undefined : rowPath(root, added, d)
+    if (!loops[d]!.index && d < loops.length - 1) added.push(`let ${indexOf(d)} = $index`)
+    return `${outer === undefined ? list : outer + list.slice(root!.length)}[${indexOf(d)}]`
   }
   /** In-place changes to a @for row's item in a handler (t.done = true, t.tags.push(x)): warnings. */
   const rowMutations = (handler: string, at: number) => {
