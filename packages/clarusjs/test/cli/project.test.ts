@@ -42,3 +42,13 @@ test("#304: the plugin's lint levels and the project's own lint rules", async ()
   expect(project.lint).toEqual({ 'img-alt': 'off' })
   expect(project.lintRules.map((r) => r.name)).toEqual(['no-inline-style'])
 }, 30_000)
+
+test("#847: the plugin's config layouts reach clarusjs check, so a page's @slot fills for them check clean", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "export default { plugins: [clarusjs({ layouts: [{ layout: '/src/layouts/site.tscl', include: ['/docs/*'] }] })] }",
+    '',
+  ].join('\n'))
+  const project = await loadProject(root)
+  expect(project.layouts).toEqual([{ layout: '/src/layouts/site.tscl', include: ['/docs/*'] }])
+}, 30_000)

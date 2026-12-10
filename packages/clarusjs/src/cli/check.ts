@@ -13,8 +13,9 @@ import { checkIcons } from '../compiler/icon.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
-import { generateTs, routesDeclaration, toSourceOffset, viewsDeclaration, type Mapping } from '../check/generate.ts'
+import { generateTs, routesDeclaration, islandInputMessage, toSourceOffset, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { findClarusFiles, reachableComponents } from '../vite/build.ts'
+import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { routeFromFile } from '../server/handler.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
@@ -67,10 +68,15 @@ export function loaderOf(path: string): string | undefined {
   return hasLoad ? `./${basename(loaderPath)}` : undefined
 }
 
-/** Where the project's TypeScript lives (overridable for tests and monorepos). */
-function typescriptDir(root: string, override?: string): string {
+/** Where the project's TypeScript lives (overridable for tests and monorepos); undefined when it isn't installed. */
+function typescriptDir(root: string, override?: string): string | undefined {
   if (override) return override
-  return dirname(createRequire(resolve(root, 'package.json')).resolve('typescript/package.json'))
+  try {
+    return dirname(createRequire(resolve(root, 'package.json')).resolve('typescript/package.json'))
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'MODULE_NOT_FOUND') return undefined
+    throw e
+  }
 }
 
 /**
@@ -149,7 +155,7 @@ export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -164,7 +170,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   const diagnostics: Diagnostic[] = []
   const compilerOnly: Diagnostic[] = []
   // `source`: the .tscl text checked; `original`: the file's own text, when a page source converted it.
-  const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fromPackage?: boolean }>()
+  const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills?: Fill[]; fromPackage?: boolean }>()
   const sources = options.sources ?? []
   const aliases = projectAliases(root, options.viteAliases)
   // Every .tscl file, and the page sources' files under src/pages (elsewhere they are plain files, as in the build).
@@ -236,13 +242,15 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       const at = src ? inSource(original, source, lines.slice(0, err.line - 1).reduce((n, l) => n + l.length + 1, 0) + err.column - 1) : null
       diagnostics.push({ file, ...(src ? (at === null ? { line: 1, column: 1 } : position(original, at)) : { line: err.line, column: err.column }), severity, code: 'clarus', message })
     }
+    // Its folder and config layouts wrap a page (#847): its top-level @slot fills are theirs, as in the build.
+    const layouts = layoutsFor(root, path, options.layouts ?? [])
     let generatedOk = true
     try {
       const loader = loaderOf(path)
-      const { code, mappings, loaderSpan } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names })
+      const { code, mappings, loaderSpan, fills } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
-      generated.set(vpath, { file, source, code, mappings, loaderSpan, ...(src ? { original } : {}) })
+      generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, ...(src ? { original } : {}) })
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
       located(err)
@@ -253,7 +261,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
     // reports at the same place (one-root) is lint's, as in the editor.
     if (generatedOk) try {
-      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)) })
+      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts })
       const before = diagnostics.length
       for (const w of warnings) located(w, 'warning')
       compilerOnly.push(...diagnostics.splice(before).filter((w) => !diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)))
@@ -386,27 +394,31 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   stale(virtualRoot)
 
   const tsDir = typescriptDir(root, options.typescript)
-  const tsc = tscOf(tsDir)
-  const buildInfo = resolve(root, '.clarusjs/check.tsbuildinfo')
-  // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
-  const temp = `${buildInfo}.${process.pid}.tmp`
-  if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
-  touch() // tsc is the long part, stopped before the deadline (below): the lock is at most `every` old as it starts
-  // This thread is blocked while tsc runs, so it can't refresh the lock: tsc stops a minute before a waiter could take
-  // the lock over, and never outlives the run that started it for longer.
-  const tscTimeout = options.tscTimeout ?? LOCK_DEADLINE - 60_000
-  let run
+  // #850: no TypeScript in the project: said once, and the template's own errors are still reported.
+  if (!tsDir) diagnostics.push({ file: 'package.json', line: 1, column: 1, severity: 'error', code: 'tsc', message: 'clarusjs check needs TypeScript, and this project has none: install it (pnpm add -D typescript, or npm install -D typescript)' })
+  let run: { stdout: string; stderr: string; status: number | null; signal?: NodeJS.Signals | null; error?: Error } = { stdout: '', stderr: '', status: 0 }
   let timedOut = false
-  try {
-    run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8', timeout: tscTimeout })
-    timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
-    if (timedOut) {
-      diagnostics.push({ file: posix(relative(root, configPath)), line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript didn't finish in ${tscTimeout / 1000} s and was stopped (a longer run would outlive the check's lock)` })
-    } else if (existsSync(temp)) renameSync(temp, buildInfo)
-  } finally {
-    rmSync(temp, { force: true })
+  if (tsDir) {
+    const tsc = tscOf(tsDir)
+    const buildInfo = resolve(root, '.clarusjs/check.tsbuildinfo')
+    // tsc writes the build info in place: through a copy renamed over it, a run killed mid-write leaves the last good one.
+    const temp = `${buildInfo}.${process.pid}.tmp`
+    if (existsSync(buildInfo)) copyFileSync(buildInfo, temp)
+    touch() // tsc is the long part, stopped before the deadline (below): the lock is at most `every` old as it starts
+    // This thread is blocked while tsc runs, so it can't refresh the lock: tsc stops a minute before a waiter could take
+    // the lock over, and never outlives the run that started it for longer.
+    const tscTimeout = options.tscTimeout ?? LOCK_DEADLINE - 60_000
+    try {
+      run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false', '--incremental', '--tsBuildInfoFile', temp], { cwd: root, encoding: 'utf8', timeout: tscTimeout })
+      timedOut = (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
+      if (timedOut) {
+        diagnostics.push({ file: posix(relative(root, configPath)), line: 1, column: 1, severity: 'error', code: 'tsc', message: `TypeScript didn't finish in ${tscTimeout / 1000} s and was stopped (a longer run would outlive the check's lock)` })
+      } else if (existsSync(temp)) renameSync(temp, buildInfo)
+    } finally {
+      rmSync(temp, { force: true })
+    }
+    touch()
   }
-  touch()
 
   const configFile = posix(relative(root, configPath))
   let seen = 0 // tsc's error lines, reported or not (a package's own are left out)
@@ -432,6 +444,12 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     if (source !== null && g.original !== undefined) source = inSource(g.original, g.source, source)
     const at = source === null ? { line: 1, column: 1 } : position(g.original ?? g.source, source)
     const fromLoader = g.loaderSpan && offset >= g.loaderSpan[0] && offset < g.loaderSpan[1]
+    // A fill's name that isn't one of the component's slots (#862): the template's error, saying which slots there are.
+    const fill = m[4] === 'TS2345' ? g.fills?.find((f) => f.at === offset) : undefined
+    if (fill) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: unknownSlotMessage(fill, m[5]!) }); continue }
+    // A function passed to an island (#833): the template's error too.
+    const toIsland = islandInputMessage(m[5]!)
+    if (toIsland) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: toIsland }); continue }
     const message = fromLoader ? `load() returns a value that doesn't fit this page's inputs: ${m[5]}` : source === null ? `${m[5]} (in generated code)` : m[5]!
     diagnostics.push({ file: g.file, ...at, severity: 'error', code: m[4]!, message })
   }
