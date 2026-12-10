@@ -1,0 +1,14 @@
+<script lang="ts">
+  let rows = state([{ id: 1, name: 'a', done: false }])
+</script>
+
+<ul>
+  @for (row of rows; track row.id) {
+    <li [class.done]="rows[$index].done">
+      <input [(value)]="rows[$index].name" />
+      @if (rows[$index].done) {
+        <span>{{ rows[$index].name }} is done</span>
+      }
+    </li>
+  }
+</ul>

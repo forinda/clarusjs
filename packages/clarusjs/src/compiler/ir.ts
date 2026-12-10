@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -250,7 +250,23 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let regionCount = 0
   let loopNames = new Set<string>() // @for item and $index names in scope: they make holes inside rows reactive
   // The @for loops being lowered, outermost first: each row's item, its list as written and its alias of $index.
-  const loops: { item: string; list: string; index?: string }[] = []
+  const loops: { item: string; list: string; index?: string; aliases: { name: string; of: string }[] }[] = []
+  /**
+   * #841 P3: in an island's rows, `rows[$index]` (the loop's list at its own index, or an alias of it) read as the row's
+   * item, so what reads it follows that row, not the whole list. Only where no loop inside binds the names again.
+   */
+  const rowReadsFor = (expr: string): string => {
+    if (!stateful || !loops.length) return expr
+    const rebound = (from: number) => new Set(loops.slice(from).flatMap((l) => [l.item, ...l.aliases.map((a) => a.name)]))
+    const all = rebound(0)
+    const rows = loops.flatMap((l, d) => {
+      const inner = rebound(d + 1)
+      if (!/^[A-Za-z_$][\w$]*$/.test(l.list) || !signals.has(l.list) || all.has(l.list) || inner.has(l.item)) return []
+      const index = [...l.aliases.filter((a) => a.of === '$index' && !inner.has(a.name)).map((a) => a.name), ...(d === loops.length - 1 ? ['$index'] : [])]
+      return index.length ? [{ list: l.list, item: l.item, index }] : []
+    })
+    return rowReads(expr, rows)
+  }
   /** Each loop's row by its item name, with the list to change instead and the index naming the row (#839 P1a). */
   const rowLists = (): Map<string, RowList> => {
     const lists = new Map<string, RowList>()
@@ -358,7 +374,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         out = branchNodes
         if (stateful) scopeKey = `${block}.${i}`
         b.children.forEach((child) => visit(child, rawText))
-        return { cond: b.cond, nodes: branchNodes }
+        return { cond: b.cond === null ? null : rowReadsFor(b.cond), nodes: branchNodes }
       }))
       out = parent
       scopeKey = parentScope
@@ -427,7 +443,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
       }
       if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
-      loops.push({ item: node.item.trim(), list: node.list, index: node.aliases.find((a) => a.of === '$index')?.name })
+      loops.push({ item: node.item.trim(), list: node.list, index: node.aliases.find((a) => a.of === '$index')?.name, aliases: node.aliases })
       const nodes = lowerInto(node.children, `f${block}`, new Set([...parentLoop, node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))
       loops.pop()
       const empty = node.empty ? lowerInto(node.empty, `f${block}e`, parentLoop) : null
@@ -451,7 +467,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       if (rawText === 'style') fail(`{{ }} holes are not supported in a <style>: ${RAW_TEXT_INSTEAD.style}`, node.start)
       // Raw text can't hold update markers (#778): say what to write instead.
       if (reactive && rawText) fail(`reactive {{ }} inside <${rawText}> is not supported in an interactive component (raw text can't hold update markers): ${RAW_TEXT_INSTEAD[rawText] ?? 'compute it on the server'}`, node.start)
-      out.push({ kind: 'hole', expr: node.expr, reactive, index: reactive ? holeCount++ : -1 })
+      out.push({ kind: 'hole', expr: rowReadsFor(node.expr), reactive, index: reactive ? holeCount++ : -1 })
       return
     }
     // <icon name="set:name" />: the icon as an <svg>, drawn now (a component imported as icon wins).
@@ -797,7 +813,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (prop?.only && !stateful) warnings.push(new ClarusError(`[${a.name}] is a property with no attribute: only the browser sets it, so it needs a <script> with state (an island)`, file, source, a.start))
         // In an island a property is set once at least, even from a value that never changes.
         const reactive = stateful && (!!prop || exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames)))
-        const written = a.kind === 'prop' ? { expr: a.expr } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${p.expr}) ?? '')` : p.expr })) }
+        const written = a.kind === 'prop' ? { expr: rowReadsFor(a.expr) } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: framed ? `encodeURIComponent((${rowReadsFor(p.expr)}) ?? '')` : rowReadsFor(p.expr) })) }
         // Under a base, a URL attribute carries it (the emitters pass its value through baseUrl(): the base once, for a
         // root-relative URL); the value keeps the shape it has without one.
         // A textarea's value is its text; a select's is the option marked `selected` (#831): neither has a value attribute.
