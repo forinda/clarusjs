@@ -18,7 +18,7 @@ const title = (page: Page) => page.locator('#cal-title')
 test('month view: today is marked and has its events; the arrows move a month, Today comes back', async ({ page }) => {
   await open(page)
   const now = await today(page)
-  const cell = page.locator(`[data-date="${now}"]`)
+  const cell = page.locator(`[data-date="${now}"]:not([data-part="calendar-day"])`) // the board's cell, not the mini calendar's day
   await expect(cell).toHaveAttribute('data-today', 'true')
   await expect(cell.getByRole('button', { name: /Standup/ })).toBeVisible()
   const start = await title(page).textContent()

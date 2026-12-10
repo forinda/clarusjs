@@ -85,6 +85,7 @@ These aren't in the index either: import each from its own path. Their pages on 
 | [`virtualList(viewport, { count, onRange, size, overscan })`](https://ui.clarusjs.com/components/virtual-list) | `virtual-list.js` | the rows of a long list in view, measured as they render; you render that slice with `@for` |
 | [`virtualGrid(viewport, { rows, cols, onRange, rowSize, colSize, overscan, stickyTop })`](https://ui.clarusjs.com/components/virtual-grid) | `virtual-grid.js` | the same for rows and columns, with the grid's keyboard |
 | [`keyboardInset()`](https://ui.clarusjs.com/components/virtual-keyboard) | `virtual-keyboard.js` | sets `--ui-keyboard-inset` and `data-keyboard` on `<html>` while a phone's on-screen keyboard is open |
+| [`calendarGrid(grid, { focus, onFocus, firstDay, min, max })`](https://ui.clarusjs.com/components/calendar) | `calendar-grid.js` | a month of days' keys: ← → a day (swapped right to left), ↑ ↓ a week, PageUp / PageDown a month (Shift: a year), Home / End the week's ends; `onFocus(day)` shows that day, then its `data-date` cell gets focus. `addDays` and `addMonths` come with it |
 
 ## Toasts
 

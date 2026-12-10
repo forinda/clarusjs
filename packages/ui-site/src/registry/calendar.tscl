@@ -8,7 +8,8 @@
 
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
-  import { addDays, addMonths, clamp, inRange, monthGrid, parseIso, today, weekStart } from './calendar-dates.ts'
+  import { calendarGrid } from '@clarusjs/ui-primitives/calendar-grid.js'
+  import { addMonths, clamp, inRange, monthGrid, parseIso, today } from './calendar-dates.ts'
   const props = defProps<{
     /** Prefixes its days' ids: unique on the page. */
     id?: string
@@ -89,22 +90,8 @@
     focus = iso
     emit('select', iso)
   }
-  function key(event) {
-    const moves = {
-      ArrowLeft: () => addDays(focus, -1),
-      ArrowRight: () => addDays(focus, 1),
-      ArrowUp: () => addDays(focus, -7),
-      ArrowDown: () => addDays(focus, 7),
-      PageUp: () => addMonths(focus, event.shiftKey ? -12 : -1),
-      PageDown: () => addMonths(focus, event.shiftKey ? 12 : 1),
-      Home: () => weekStart(focus, props.firstDay),
-      End: () => addDays(weekStart(focus, props.firstDay), 6),
-    }
-    const move = moves[event.key]
-    if (!move) return
-    event.preventDefault()
-    show(move())
-  }
+  // The keys (a day, a week, a month, a year, the week's ends; right to left too): ui-primitives' calendarGrid.
+  const keys = (grid) => calendarGrid(grid, { focus: () => focus, onFocus: (day) => (focus = day), firstDay: props.firstDay })
   function wire() {
     now = today()
   }
@@ -167,7 +154,7 @@
   <table
     data-part="calendar-grid"
     [aria-label]="props.label + ', ' + date(focus, { month: 'long', year: 'numeric' })"
-    (keydown)="key($event)"
+    [use]="keys"
   >
     <thead>
       <tr>
@@ -184,6 +171,7 @@
               <button
                 type="button"
                 [id]="props.id + '-' + d.iso"
+                [data-date]="d.iso"
                 data-part="calendar-day"
                 [tabindex]="d.iso === focus ? 0 : -1"
                 [aria-label]="

@@ -12,7 +12,7 @@ const KB = 1024
 // only without its optional PageUp/PageDown and its range dedupe (docs/decisions.md). Outside the index too.
 const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB, 'virtual-grid': 1.25 * KB }
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard']
+const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe', 'virtual-list', 'virtual-grid', 'virtual-keyboard', 'calendar-grid']
 
 /** A module as a browser bundle gets it: minified, gzipped. clarusjs's runtime is every island's already: not counted. */
 async function size(entry: string): Promise<number> {

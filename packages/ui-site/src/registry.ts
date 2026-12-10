@@ -145,10 +145,11 @@ export const registry: Entry[] = [
     description: 'A month to pick a day or a range from, by pointer or keyboard, within limits, in your locale.',
     files: ['calendar.tscl', 'calendar-dates.ts'],
     tailwind: ['calendar.tw.tscl'],
-    parts: [],
+    parts: ['calendar-grid.js'],
     uses: [],
     examples: ['range', 'limits'],
     island: true,
+    since: '0.5.0',
   },
   {
     name: 'date-picker',
