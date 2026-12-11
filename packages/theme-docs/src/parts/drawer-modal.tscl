@@ -2,14 +2,15 @@
   Makes the sidebar's drawer modal (#916): a popover isn't, so while it is open everything outside it is inert, focus
   moves into it, and Tab and assistive tech stay in it; it is a dialog named "Menu" then (role and aria-modal), the page
   list otherwise. The popover still closes on Escape and a click outside, and puts focus back on ☰. Widened to the
-  desktop layout (1024px, as theme.css), it closes.
+  desktop layout (1024px, as theme.css; data-wide on the drawer for another width), it closes.
 --}}
 
 <script lang="ts">
   function modal(el: Element) {
     const drawer = el.closest<HTMLElement>('[popover]')
     if (!drawer) return
-    const desktop = matchMedia('(min-width: 1024px)')
+    // Closed where it stops being a drawer: the sidebar's at 1024px, a drawer's own width otherwise (data-wide)
+    const desktop = matchMedia(drawer.dataset.wide ?? '(min-width: 1024px)')
     const role = drawer.getAttribute('role')
     const label = drawer.getAttribute('aria-label')
     let outside: HTMLElement[] = []

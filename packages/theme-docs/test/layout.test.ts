@@ -74,7 +74,7 @@ test('header: brand, section links with the current one marked, social icon link
 test('#1168: a page without a sidebar (the home page) gets ☰ for phones, opening the section links as a drawer', () => {
   const home = unscoped(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8'))
   expect(home).toContain('<button type="button" class="menu-button site-menu-button" popovertarget="site-menu" aria-label="Open menu">')
-  expect(home).toMatch(/<nav id="site-menu" class="site-menu" aria-label="Sections" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
+  expect(home).toMatch(/<nav id="site-menu" class="site-menu" aria-label="Sections" data-wide="\(min-width: 700px\)" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
   expect(home).not.toContain('popovertarget="sidebar"')
   // A page with a sidebar has its drawer for that, with the section links in it
   expect(html).not.toContain('id="site-menu"')

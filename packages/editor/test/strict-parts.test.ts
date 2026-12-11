@@ -32,4 +32,5 @@ test('every shipped part type-checks in a strict consumer (tsc 7.1 with the clar
   writeFileSync(resolve(dir, 'src/page.tscl'), `<script lang="ts">\n${parts.map((f, i) => `  import p${i} from '@clarusjs/editor/components/${f}'`).join('\n')}\n</script>\n<p>parts</p>\n`)
   const out = spawnSync(process.execPath, [resolve(clarus, 'node_modules/typescript-beta/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'false'], { cwd: dir, encoding: 'utf8' })
   expect(out.stdout.trim().split('\n').filter(Boolean).map((l) => l.replace(/.*\/components\//, ''))).toEqual([])
+  expect(out.status, out.stderr).toBe(0) // a compiler that never ran prints nothing either
 }, 120_000)

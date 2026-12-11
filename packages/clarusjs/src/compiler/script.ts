@@ -669,6 +669,7 @@ const inert = (n: N): boolean => n.type === 'Literal' || n.type === 'Identifier'
   || (n.type === 'ArrayExpression' && (n.elements as (N | null)[]).every((e) => !e || (e.type !== 'SpreadElement' && inert(e))))
   || (n.type === 'ObjectExpression' && (n.properties as N[]).every((p) => p.type === 'Property' && !p.computed && inert(p.value)))
   || (n.type === 'UnaryExpression' && n.operator !== 'delete' && inert(n.argument))
+  || (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === '__cl_row') // a keyed row's place: reads only
 
 function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InPlace | undefined {
   // The members from the root out, to the changed part's parent (an assignment's) or the part itself (a method's).
@@ -756,9 +757,15 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
       // A local of the same name as the imported form() is the script's own function: not special.
       const formHidden = !!forms && names.has(forms)
       if (shadowed.length || formHidden) {
+        // Marked while it prints with the inner names (so that print doesn't enter it again), then unmarked: a node can
+        // be printed twice (a logical assignment's read and its write), each time with its own names (#1331 review).
         entered.add(node)
         const inner: Signals = new Map([...signals].filter(([n]) => !shadowed.includes(n)))
-        return print(node, code, clientHook(code, inner, entered, formHidden ? undefined : forms), parent, key)
+        try {
+          return print(node, code, clientHook(code, inner, entered, formHidden ? undefined : forms), parent, key)
+        } finally {
+          entered.delete(node)
+        }
       }
     }
     if (node.type === 'VariableDeclaration' && node.kind === 'let' && (node.declarations as N[]).every((d) => signalCall(d.init))) {
@@ -1027,8 +1034,12 @@ export function rewriteServer(code: string, browser = false): string {
       if (!entered.has(node)) {
         const shadows = [...scopeNames(node, parent)].filter((n) => (Object.hasOwn(RUNTIME_USE, n) || lets.has(n)) && !hidden.has(n))
         if (shadows.length) {
-          entered.add(node)
-          return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
+          entered.add(node) // while it prints with its own names only, as in the browser's hook
+          try {
+            return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
+          } finally {
+            entered.delete(node)
+          }
         }
       }
       if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
@@ -1185,9 +1196,11 @@ export function mutationsOf(code: string, names: Set<string>, rows?: Map<string,
 export function rowTargets(code: string, paths: Map<string, string>): string {
   // A name the handler declares itself (`const todos = []`) is its own, at its top level too.
   const own = scriptNames(code)
-  paths = new Map([...paths].filter(([, path]) => !(path.match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) ?? []).some((x) => own.has(x))))
+  // The names a path reads (`t['id']`'s string is no name).
+  const reads = (path: string) => path.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""').match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) ?? []
+  paths = new Map([...paths].filter(([, path]) => !reads(path).some((x) => own.has(x))))
   if (!paths.size) return code
-  const used = new Map([...paths].map(([row, path]) => [row, path.match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) ?? []]))
+  const used = new Map([...paths].map(([row, path]) => [row, reads(path)]))
   const names = new Set([...paths.keys(), ...[...used.values()].flat()])
   const ast = parseScript(code)
   const written = new Set<string>()

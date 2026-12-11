@@ -86,7 +86,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   if (!e.canIntercept || e.hashChange || e.downloadRequest != null || e.formData || e.navigationType == 'reload') return
   // The way back from a failed Back or Forward: its URL only, the page is already there
   if (restore && e.destination.key == restore) return (restore = ''), e.intercept({} as never)
-  const from = (globalThis as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key
+  let from = (globalThis as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key
   // Push and replace (same-document ones too): not a traverse (back/forward), and reloads are left above.
   const hold = e.navigationType != 'traverse'
   if (e.destination.sameDocument && hold && !swapping) {
@@ -153,7 +153,8 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     await onCommit
     await step('swapping')
     // Once: the browser doesn't scroll again when the navigation ends. scroll: false keeps the position (restored below).
-    return isCurrent() && !!(swapped = () => (swapped = () => {}, keep || e.scroll()))
+    // Its page let in: a failure after that (an afterSwap hook) leaves that page, under its own URL (no way back)
+    return isCurrent() && !!(from = '', swapped = () => (swapped = () => {}, keep || e.scroll()))
   }, e.signal).then((): unknown => isCurrent() && (keep && scrollTo(...keep), step('swapped'))).catch((err: unknown) => {
     if (!isCurrent()) return
     // Loaded normally: a reload once the URL changed (assign() would only move within the page with a #hash), else
@@ -162,7 +163,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     // on the next click (#904).
     if (navigator.onLine) (fallback = url.href), setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
     // offline, a Back or Forward already changed the URL: back to the page shown (#1054)
-    else if (!hold && from) (restore = from), setTimeout(() => (navigation as { traverseTo(key: string): unknown }).traverseTo(from))
+    else if (!hold && from) (restore = from), setTimeout(() => (navigation as { traverseTo(key: string): unknown }).traverseTo(restore))
     throw err // reported as navigateerror (onNavigateError)
   }).finally(end) as Promise<void>)
   e.intercept({

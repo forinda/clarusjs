@@ -27,8 +27,10 @@ export function packageImports(parts: readonly (readonly [pkg: string, file: str
   for (const [pkg, file] of parts) {
     let source: string
     try { source = readFileSync(file, 'utf8') } catch { continue }
-    for (const [, script] of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
-      for (const [, kind, spec] of script!.matchAll(/(?:^|[;\n])\s*import\s+(type\s)?(?:[\w$*{}\s,]+?\s+from\s*)?['"]([^'"]+)['"]/g)) {
+    // Script imports, and @import directives (at a line's start) of modules
+    const texts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]!.replace(/(^|[;\n])\s*import\b/g, '$1@import'))
+    for (const text of [...texts, source.replace(/<script\b[\s\S]*?<\/script>/g, '')]) {
+      for (const [, kind, spec] of text.matchAll(/(?:^|[;\n])[ \t]*@import\s+(type\s)?(?:[\w$*{}\s,]+?\s+from\s*)?['"]([^'"]+)['"]/g)) {
         if (kind || /^[./]|^(clarusjs|virtual:)(\/|$)|\.(tscl|css|scss|sass|less|styl)$/.test(spec!)) continue
         out.add(spec === pkg || spec!.startsWith(pkg + '/') ? spec! : `${pkg} > ${spec}`)
       }

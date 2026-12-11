@@ -70,6 +70,7 @@ A list reorders by being set to a new order: a keyed `@for` moves the rows it al
   let rows = state([{ id: 1, name: 'Write the docs' }, { id: 2, name: 'Fix the build' }])
   function move(id: number, to: number) {
     const from = rows.findIndex((r) => r.id === id)
+    if (from < 0) return // deleted while it was held
     const next = rows.toSpliced(from, 1)
     next.splice(to, 0, rows[from]!)
     rows = next

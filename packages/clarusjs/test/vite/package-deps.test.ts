@@ -47,3 +47,10 @@ test('packageImports: bare runtime imports; the package by name, others through 
   writeFileSync(file, "@import other from './other.tscl'\n<script lang=\"ts\">\n  import { effect } from 'clarusjs/runtime'\n  import { a } from '@x/ed/core'\n  import type { T } from 'dep-types'\n  import { b, type C } from 'prosemirror-state'\n  import './side.css'\n  import other2 from '@x/ed/parts/b.tscl'\n  import { c } from './local.ts'\n</script>\n<p>x</p>\n")
   expect(packageImports([['@x/ed', file]])).toEqual(['@x/ed > prosemirror-state', '@x/ed/core'])
 })
+
+test('#1331 review: packageImports reads the template\'s @import of a module too (not its components or types)', async () => {
+  const { packageImports } = await import('../../src/vite/plugin.ts')
+  const file = resolve(root, 'directive.tscl')
+  writeFileSync(file, "@import other from './other.tscl'\n@import { Node } from 'fake-model'\n@import type { T } from 'dep-types'\n<p>@import { x } from 'not-a-directive'</p>\n")
+  expect(packageImports([['@x/ed', file]])).toEqual(['@x/ed > fake-model'])
+})

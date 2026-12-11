@@ -24,7 +24,10 @@
   }
   function rank(id: number, event: Event) {
     const n = Number((event.target as HTMLInputElement).value)
+    const field = event.target as HTMLInputElement
     if (Number.isInteger(n) && n >= 1) move(id, n - 1)
+    // The rank it has now: past the end it went last, and a value that isn't a rank changed nothing
+    field.value = String(rows.findIndex((r) => r.id === id) + 1)
   }
   /** Deletes a row; focus goes to the row now in its place (or the last one), as a list's delete should. */
   function remove(id: number, at: number, table: HTMLElement | null) {
