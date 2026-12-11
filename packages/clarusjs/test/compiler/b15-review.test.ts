@@ -145,3 +145,23 @@ test("#1331 review: a row tracked by t['id'] keeps its write when the handler ha
   click('.t', 0)
   expect(log()).toBe('1+,2-')
 })
+
+test('#1331 review: a keyed row written in an effect the handler starts doesn\'t make the effect follow its list', async () => {
+  const log = await mount(`<script>
+  import { effect } from 'clarusjs/runtime'
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+  const arm = (f) => effect(f)
+</script>
+<div><ul>@for (t of todos; track t.id) {<li><button type="button" class="t" (click)="arm(() => { t.done = true })">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 1)
+  expect(log()).toBe("1-,2+") // it ran, and its write (a new list) didn't run it again: no loop
+})
+
+test('#1331 review: a comma expression in track stays the key', async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+</script>
+<div><ul>@for (t of todos; track t.done, t.id) {<li><button type="button" class="t" (click)="t.done = true">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 1)
+  expect(log()).toBe('1-,2+')
+})

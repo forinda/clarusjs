@@ -162,8 +162,9 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     // Offline, that load would only show the browser's error page: stay (a held URL never changed), and try again
     // on the next click (#904).
     if (navigator.onLine) (fallback = url.href), setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
-    // offline, a Back or Forward already changed the URL: back to the page shown (#1054)
-    else if (!hold && from) (restore = from), setTimeout(() => (navigation as { traverseTo(key: string): unknown }).traverseTo(restore))
+    // offline, a Back or Forward already changed the URL: back to the page shown (#1054), unless a navigation started
+    // since (onNavigateError's)
+    else if (!hold && from) setTimeout(() => latest == id && (navigation as { traverseTo(key: string): unknown }).traverseTo(restore = from!))
     throw err // reported as navigateerror (onNavigateError)
   }).finally(end) as Promise<void>)
   e.intercept({

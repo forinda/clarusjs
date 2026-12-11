@@ -92,7 +92,7 @@ export function dragDrop(root: HTMLElement, options: DragDropOptions): () => voi
     [root, 'pointerdown', (event: PointerEvent) => {
       const item = itemOf(event)
       // a press in a field inside it selects text (and forgets a press never released here)
-      if ((pending = item && !drag && !event.button && !(event.target as Element).closest('input,textarea,select,[contenteditable]') ? item : null)) x0 = event.clientX, y0 = event.clientY
+      if ((pending = item && !drag && !event.button && !(event.target as Element).closest('input,textarea,select,[contenteditable]:not([contenteditable=false])') ? item : null)) x0 = event.clientX, y0 = event.clientY
     }],
     [root, 'pointermove', (event: PointerEvent) => {
       if (pending && !drag && Math.hypot(event.clientX - x0, event.clientY - y0) > 4) pending.setPointerCapture?.(event.pointerId), start(pending)

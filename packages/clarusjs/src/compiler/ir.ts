@@ -318,7 +318,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // by its key where it is now: a function the handler calls may move it (#1318)
     const { item, track, aliases } = loops[d]!
     if (keyed && track && !referencesNames(track, new Set(['$index', ...aliases.map((a) => a.name)]))) {
-      return `${at}[__cl_row(${at}, ${indexOf(d)}, (${item}) => ${track}, ${item})]`
+      return `${at}[__cl_row(() => [${at}, ${indexOf(d)}, ${item}], (${item}) => (${track}))]`
     }
     return `${at}[${indexOf(d)}]`
   }

@@ -407,3 +407,28 @@ test('#1331 review: offline, a Back whose page swapped in and then failed (an af
     vi.stubGlobal('location', { href: 'http://x/', reload, assign })
   }
 })
+
+test('#1331 review: offline, a failed Back doesn\'t traverse back over a navigation started after it (onNavigateError)', async () => {
+  const traverseTo = vi.fn()
+  vi.stubGlobal('navigation', { currentEntry: { key: 'shown' }, traverseTo })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    failing = true
+    const back = event('http://x/app/earlier', { navigationType: 'traverse', destination: { url: 'http://x/app/earlier', sameDocument: false, key: 'earlier' } })
+    nav(back)
+    await expect(back.handler!()).rejects.toThrow('500')
+    failing = false
+    nav(event('http://x/app/offline')) // the page's own reaction to the error, before the timer
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).not.toHaveBeenCalled()
+    // and nothing waits to swallow a later traversal to that entry
+    const later = event('http://x/app/now', { navigationType: 'traverse', destination: { url: 'http://x/app/now', sameDocument: false, key: 'shown' } })
+    nav(later)
+    await later.handler!()
+    expect(rendered).toContain('/app/now')
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})
