@@ -110,11 +110,11 @@ In an island's script, gives a local name to a store (a module-level `state()`).
 lens<T, A extends keyof T, …>(signal: Signal<T>, a: A, …): Signal<T[A]…>
 ```
 
-A signal for one part of a writable signal: a store, a `shared()` store, a model, or another lens. `get()` reads the part, and what reads it runs only when the part changes. `set()` sets a copy of the signal's value along the path (everything off the path keeps its identity), and setting the value the part already has writes nothing. `initial` is the part of the signal's initial value, so `shared(lens(…))` renders on the server as `shared()` does. The path is typed one step at a time, up to four steps.
+A signal for one part of a writable signal: a store, a `shared()` store, a model, or another lens. `get()` reads the part, and what reads it runs only when the part changes. `set()` sets a copy of the signal's value along the path (everything off the path keeps its identity), and setting the value the part already has writes nothing. `initial` is the part of the signal's initial value, so `shared(lens(…))` renders on the server as `shared()` does. The path is typed one step at a time, up to four steps; for a longer one, lens a lens (`lens(lens(s, 'a', 'b'), 'c', 'd')`).
 
 ### Caveats
 
-- **Not for an island's own state.** In an island's script, a `state()` is read as its value, so `lens(count, …)` is a compile error: change the part directly (`count.items[0].qty = 2`), which the compiler writes as a copy.
+- **Not for an island's own signals.** In an island's script, its `state()`s, models and `shared()` names are read as their values, so `lens()` of one is a compile error. Change a state's or a model's part directly (`count.items[0].qty = 2`), which the compiler writes as a copy; for a store, lens the store itself: `let qty = shared(lens(store, 'qty'))`.
 - **A part that isn't there reads as `undefined`,** as `?.` would. Writing under it throws, as JavaScript does.
 - **Each lens is a `derived()`:** cheap for the parts a page binds, but not one per row of a long list. A `@for` row already reads its own item.
 

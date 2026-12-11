@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, importedAs, lensesOfState, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -142,11 +142,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // This component's @model inputs: fields bound to them take their path from the parent (see modelPath).
   const modelNames = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
   const signals: Signals = parsed.script ? analyzeScript(split.body, file, source, parsed.script.start) : new Map()
-  // #1299: lens() is for stores; the island's own state is changed by its path, which the compiler writes as a copy.
-  const lens = split.imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime')).find((x) => x.name === 'lens')
-  if (lens && parsed.script) for (const l of lensesOfState(split.body, lens.name, new Set(signals.keys()))) {
-    fail(`lens() takes a store (a signal from a .ts module), and ${l.path.split(/[.[]/)[0]} is this island's own state: read and write the part directly (${l.path} = …)`, parsed.script.start + l.start)
-  }
   // provide() in the script, or in a <script server> (where a session or other server-only value belongs)
   const serverProvides = ss ? providesIn(splitImports(ss.code, file, source, ss.start, true), file, source, ss.start) : false
   if (server && serverProvides) server.body = provideGetters(server.body)
@@ -225,6 +220,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const stateNames = new Set(signals.keys())
   // #1299: a change in place to these is compiled to a copy along its path, not warned about.
   const writable = new Set([...signals].filter(([, kind]) => kind === 'state' || kind === 'shared' || kind === 'model').map(([name]) => name))
+  // #1299: lens() is for stores. In a script the island's own signals (states, models, a shared() store's local name)
+  // are read as values, so it would get a value: their parts are changed directly, a store's lensed in shared().
+  const lens = split.imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime')).find((x) => x.name === 'lens')
+  if (lens && parsed.script) for (const l of lensesOfState(split.body, lens.name, writable)) {
+    const store = signals.get(l.name) === 'shared' && sharedStore(split.body, l.name)
+    fail(store
+      ? `lens() takes a store, and ${l.name} is this island's name for one: lens the store itself, let part = shared(lens(${store}, ${l.keys}))`
+      : `lens() takes a store (a signal from a .ts module), and ${l.name} is this island's own state: read and write the part directly (${l.path} = …)`, parsed.script.start + l.start)
+  }
   if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start))
   for (const d of parsed.dataImports) {
     // In an island the import is bundled for the browser, like a script import.
@@ -315,7 +319,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   /**
    * #1299: the rows a handler can change in place, by their path from a state the island writes (`todos[$index]`,
    * `groups[i].items[$index]`): not a row of a list worked out in the template (`items.slice(1)`), nor one whose outer
-   * loop has no name for its index yet (the warning says to add one).
+   * loop has no name for its index yet (the warning says to add one). ponytail: a function the handler calls that
+   * reorders the list isn't seen; the row written is then the one at the old index.
    */
   const rowPaths = (handler: string): Map<string, string> => {
     const out = new Map<string, string>()
@@ -323,7 +328,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const added: string[] = []
       const path = rowPath(name, added)
       const root = path === undefined ? undefined : pathSegments(path)?.root
-      if (root !== undefined && !added.length && writable.has(root)) out.set(name, path!)
+      // Not where the handler also changes the list itself (todos.reverse()): the row's $index is the one it had
+      // before, until the handler ends, so it would name another row (#1318 review).
+      const own = root === undefined ? [] : [...writesTo(handler, new Set([root])), ...mutationsOf(handler, new Set([root]))]
+      if (root !== undefined && !added.length && writable.has(root) && !own.length) out.set(name, path!)
     }
     return out
   }
@@ -333,7 +341,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const rowMutations = (handler: string, at: number) => {
     const own = ownRowNames(handler)
     const lists = rowLists()
-    const compiled = rowPaths(handler)
+    // The rows whose changes rowHandler compiles (one whose path the handler shadows isn't)
+    const compiled = new Set([...rowPaths(handler)].filter(([n, path]) => rowTargets(handler, new Map([[n, path]])) !== handler).map(([n]) => n))
     const names = new Set([...lists.keys()].filter((n) => own.has(n) && !compiled.has(n)))
     if (names.size) for (const m of mutationsOf(handler, names, lists)) warnings.push(new ClarusError(m.message, file, source, at + m.start))
   }

@@ -5,14 +5,14 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : "";
   const todos = state(__cl_state && "todos" in __cl_state ? __cl_state.todos : [{ id: 1, text: 'a', done: false, tags: ['new'] }])
   const seen = state(__cl_state && "seen" in __cl_state ? __cl_state.seen : new Map())
-  __cl_write(todos, [], (__cl_o) => __cl_o.push({ id: 2, text: 'b', done: false, tags: ['new'] }))
+  void ((__cl_a0) => __cl_write(todos, [], (__cl_o) => __cl_o.push(__cl_a0)))(({ id: 2, text: 'b', done: false, tags: ['new'] }))
   
   function toggle(i) {
-    __cl_write(todos, [i], (__cl_o) => __cl_o.done = !todos.get()[i].done)
+    void ((__cl_a0, __cl_a1) => __cl_write(todos, [__cl_a0], (__cl_o) => __cl_o.done = __cl_a1))((i), (!todos.get()[i].done))
     __cl_write(todos, [i, "tags"], (__cl_o) => __cl_o.push('edited'))
   }
   async function rename(i) {
-    void ((__cl_a0) => __cl_write(todos, [i], (__cl_o) => __cl_o.text = __cl_a0))(await Promise.resolve('renamed'))
+    void ((__cl_a0, __cl_a1) => __cl_write(todos, [__cl_a0], (__cl_o) => __cl_o.text = __cl_a1))((i), (await Promise.resolve('renamed')))
   }
   function forget(i) {
     const removed = __cl_write(todos, [], (__cl_o) => __cl_o.splice(i, 1))

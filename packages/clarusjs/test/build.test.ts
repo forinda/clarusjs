@@ -178,9 +178,10 @@ const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: 
 // 5 KB + 1040 B (was + 896): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 6,146 B.
 // 5 KB + 1072 B (was + 1040): batch 14 review (#1311): an effect's and a @for's setup undone when it throws, a model write batched, display() fallbacks: 6,181 B.
 // 5 KB + 1104 B (was + 1072): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8): 6,218 B.
-const RUNTIME_BUDGET = 5 * KB + 1104
+// 5 KB + 1120 B (was + 1104): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8), with its #1318 review fixes: 6,236 B.
+const RUNTIME_BUDGET = 5 * KB + 1120
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 1104 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 1120 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
@@ -219,10 +220,11 @@ test('#885: the browser runtime reports an effect error after the first through 
 // 8,992 B (8 KB + 800, was + 656): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 8,988 B.
 // 9,024 B (8 KB + 832, was + 800): batch 14 review (#1311): an effect's and a @for's setup undone when it throws, a model write batched, display() fallbacks: 9,020 B.
 // 9,072 B (8 KB + 880, was + 832): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8): 9,058 B.
-test('size budget: all the JavaScript the fixture site ships stays within 9,072 B gzip', () => {
+// 9,088 B (8 KB + 896, was + 880): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8), with its #1318 review fixes: 9,074 B.
+test('size budget: all the JavaScript the fixture site ships stays within 9,088 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 880)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 896)
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -254,7 +256,8 @@ test('size budget: all the JavaScript the fixture site ships stays within 9,072 
 // 9,312 B (8.5 KB + 608, was + 456): batch 14, effect ownership and smaller signal nodes (#1307, #1310) on #1304, #1302 and #1309: 9,303 B.
 // 9,344 B (8.5 KB + 640, was + 608): batch 14 review (#1311): an effect's and a @for's setup undone when it throws, a model write batched, display() fallbacks: 9,335 B.
 // 9,376 B (8.5 KB + 672, was + 640): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8): 9,373 B.
-test('size budget: the fixture site under a base (/docs/) stays within 9,376 B gzip', async () => {
+// 9,392 B (8.5 KB + 688, was + 672): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8), with its #1318 review fixes: 9,388 B.
+test('size budget: the fixture site under a base (/docs/) stays within 9,392 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -265,7 +268,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 9,376 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 672)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 688)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {

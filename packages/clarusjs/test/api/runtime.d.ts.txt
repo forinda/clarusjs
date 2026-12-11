@@ -36,7 +36,6 @@ export declare function lens<T, A extends keyof T>(s: Signal<T>, a: A): Signal<T
 export declare function lens<T, A extends keyof T, B extends keyof T[A]>(s: Signal<T>, a: A, b: B): Signal<T[A][B]>;
 export declare function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B]>(s: Signal<T>, a: A, b: B, c: C): Signal<T[A][B][C]>;
 export declare function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B], D extends keyof T[A][B][C]>(s: Signal<T>, a: A, b: B, c: C, d: D): Signal<T[A][B][C][D]>;
-export declare function lens(s: Signal<unknown>, ...keys: PropertyKey[]): Signal<unknown>;
 
 // onDispose
 export declare function onDispose(fn: () => void): void;

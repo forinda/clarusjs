@@ -401,7 +401,8 @@ export function forBlock(
 
   effect(() => {
     const l = (list() ?? []) as Iterable<unknown>
-    const items = Array.isArray(l) ? l : [...l] // read, never changed: an array as it is
+    // read, never changed: an array as it is, unless it has a hole (delete rows[i]), which a copy makes undefined
+    const items = Array.isArray(l) && !l.includes(undefined) ? l : [...l]
     untrack(() => batch(() => {
       count.set(items.length) // with the rows' new indices below, in one batch: $last doesn't flip on the way
       let keys = items.map((item, i) => keyOf(item, i))

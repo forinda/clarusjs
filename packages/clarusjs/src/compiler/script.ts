@@ -346,17 +346,28 @@ export function importedAs(text: string, from: string): { name: string; start: n
  * those are read as values, so it would get a value, not a signal. Each with where it starts and the path written
  * directly (`cart.items[0]`), for the error.
  */
-export function lensesOfState(code: string, lens: string, names: Set<string>): { start: number; path: string }[] {
-  const found: { start: number; path: string }[] = []
-  walkNames(parseScript(code), code, names, (node, active) => {
-    const [first, ...rest] = (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === lens ? node.arguments : []) as N[]
+export function lensesOfState(code: string, lens: string, names: Set<string>): { start: number; name: string; path: string; keys: string }[] {
+  const found: { start: number; name: string; path: string; keys: string }[] = []
+  // `lens` is followed too: a local of that name (a parameter) is the script's own function.
+  walkNames(parseScript(code), code, new Set([...names, lens]), (node, active) => {
+    const [first, ...rest] = (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === lens && active.has(lens) ? node.arguments : []) as N[]
     if (first?.type === 'Identifier' && active.has(first.name)) {
       const part = (a: N) => (a.type === 'Literal' && typeof a.value === 'string' && /^[A-Za-z_$][\w$]*$/.test(a.value) ? `.${a.value}` : `[${code.slice(a.start, a.end)}]`)
-      found.push({ start: node.start, path: first.name + rest.map(part).join('') })
+      found.push({ start: node.start, name: first.name, path: first.name + rest.map(part).join(''), keys: rest.map((a) => code.slice(a.start, a.end)).join(', ') })
     }
     return undefined
   })
   return found
+}
+
+/** The store a script's `let name = shared(store)` names, as written (`store`, `stores.cart`), if it declares one. */
+export function sharedStore(code: string, name: string): string | undefined {
+  for (const n of parseScript(code).body as N[]) {
+    if (n.type !== 'VariableDeclaration') continue
+    const d = (n.declarations as N[]).find((x) => x.id.type === 'Identifier' && x.id.name === name && x.init?.type === 'CallExpression' && x.init.callee.name === 'shared')
+    const arg = d?.init.arguments[0] as N | undefined
+    if (arg) return code.slice(arg.start, arg.end)
+  }
 }
 
 const RUNTIME_USE = { state: 'state', derived: 'derived values', shared: 'shared state' } as const
@@ -660,8 +671,9 @@ function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InP
     }
     return isRoot(n) ? out : undefined
   }
-  const key = (m: N) => (m.computed ? rec(m.property) : JSON.stringify(m.property.name))
   let on: N, pieces: N[], change: (o: string, piece: (i: number) => string) => string
+  // `x ||= v`, `&&=`, `??=`: v runs only if the part says so, so it stays inside the change.
+  const logical = node.type === 'AssignmentExpression' && /^(\|\||&&|\?\?)=$/.test(node.operator)
   if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && !node.callee.optional && !node.optional && Object.hasOwn(MUTATORS, node.callee.property.name)) {
     on = node.callee.object
     const method = node.callee.property.name as string
@@ -674,34 +686,46 @@ function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InP
     if (target?.type !== 'MemberExpression' || target.optional || target.property.type === 'PrivateIdentifier') return undefined
     on = target.object
     const last = target.computed ? [target.property] : []
-    pieces = node.type === 'AssignmentExpression' ? [...last, node.right] : last
+    pieces = node.type === 'AssignmentExpression' && !logical ? [...last, node.right] : last
     change = (o, piece) => {
       const part = `${o}${target.computed ? `[${piece(0)}]` : `.${target.property.name}`}`
+      // A logical assignment's value: as written, in its place (run only if needed), grouped.
+      if (logical) return `${part} ${node.operator} (${rec(node.right)})`
       if (node.type === 'AssignmentExpression') return `${part} ${node.operator} ${piece(pieces.length - 1)}`
       if (node.type === 'UpdateExpression') return node.prefix ? `${node.operator}${part}` : `${part}${node.operator}`
       return `delete ${part}`
     }
+    // ponytail: a logical assignment whose value awaits keeps today's warning; running it only when needed would take
+    // the part's read out of the copy, and its keys worked out twice.
+    if (logical && waits(node.right)) return undefined
   }
   const members = path(on)
   if (!members) return undefined
   const rootNode: N = on.type === 'Identifier' ? on : members[0]!.object
   const root = rootNode.name as string, start = rootNode.start
-  const keys = members.map(key).join(', ')
+  // The keys to the part, then the pieces (an assignment's last key and value, a method's arguments), are worked out
+  // first, in that order, as JavaScript does, and before the copy: one that writes the state (items.push(items.pop()))
+  // lands first, and one that awaits stays in the function that awaits. Names, literals and plain reads stay in place.
+  const plain = (n: N): boolean => n.type === 'Literal' || n.type === 'Identifier' || n.type === 'ThisExpression'
+    || (n.type === 'TemplateLiteral' && !n.expressions.length)
+    || (n.type === 'MemberExpression' && !n.optional && plain(n.object) && (!n.computed || plain(n.property)))
+  const computed = members.filter((m) => m.computed).map((m) => m.property as N)
+  const all = [...computed, ...pieces]
+  const lift = all.some((p) => !plain(p.type === 'SpreadElement' ? p.argument : p))
   const spread = (i: number) => pieces[i]!.type === 'SpreadElement'
-  // The change runs in a function of its own: when a piece awaits or yields, the pieces are worked out before it, in
-  // order. ponytail: the keys to the part are then worked out after them, not before; a key with a side effect that
-  // the value depends on would see it the other way round.
-  if (pieces.some(waits)) {
-    const lift = pieces.map((p, i) => (spread(i) ? `[${rec(p)}]` : rec(p)))
-    return { root, start, keys, f: `(__cl_o) => ${change('__cl_o', (i) => `${spread(i) ? '...' : ''}__cl_a${i}`)}`, lift }
-  }
-  return { root, start, keys, f: `(__cl_o) => ${change('__cl_o', (i) => rec(pieces[i]!))}` }
+  let k = 0
+  const keys = members.map((m) => (!m.computed ? JSON.stringify(m.property.name) : lift ? `__cl_a${k++}` : rec(m.property))).join(', ')
+  const at = (i: number) => (lift ? `${spread(i) ? '...' : ''}__cl_a${computed.length + i}` : rec(pieces[i]!))
+  const f = `(__cl_o) => ${change('__cl_o', at)}`
+  if (!lift) return { root, start, keys, f }
+  return { root, start, keys, f, lift: all.map((p) => (p.type === 'SpreadElement' ? `[${rec(p)}]` : `(${rec(p)})`)) }
 }
 /**
- * A change `inPlace` found, written with `call` (the browser's write or the server's at), its waiting pieces first. As a
+ * A change `inPlace` found, written with `call` (the browser's write or the server's at), its lifted pieces first. As a
  * statement, one starting with `(` gets `void` before it, so it never continues the line above (no semicolons).
  */
 function inPlaceCall(found: InPlace, call: string, parent: N | null): string {
+  // The pieces worked out first, as the arguments of a function making the write.
   const out = found.lift ? `((${found.lift.map((_, i) => `__cl_a${i}`).join(', ')}) => ${call})(${found.lift.join(', ')})` : call
   return parent?.type === 'ExpressionStatement' && out[0] === '(' ? `void ${out}` : out
 }
@@ -1138,19 +1162,35 @@ export function mutationsOf(code: string, names: Set<string>, rows?: Map<string,
 
 /**
  * #1299: a handler's changes in place to @for rows (`t.done = true`, `t.tags.push(x)`), each row named by its path
- * from the script's state (`todos[$index]`, from `paths`): the row's name, where it starts such a change, replaced by
- * that path, so the change is compiled as one to the state. A row's name that a local shadows is its own.
+ * from the script's state (`todos[$index]`, from `paths`): the row's name replaced by that path where the handler
+ * changes the row, and where it reads it, so a read after the change sees it (#1318 review). Only where every name in
+ * the path is the script's there: a local of the same name (`const todos = []`) leaves the row as it is.
  */
 export function rowTargets(code: string, paths: Map<string, string>): string {
+  // A name the handler declares itself (`const todos = []`) is its own, at its top level too.
+  const own = scriptNames(code)
+  paths = new Map([...paths].filter(([, path]) => !(path.match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) ?? []).some((x) => own.has(x))))
   if (!paths.size) return code
-  const at: { start: number; name: string }[] = []
-  walkNames(parseScript(code), code, new Set(paths.keys()), (node, active) => {
-    const found = inPlace(node, (n) => n.type === 'Identifier' && active.has(n.name), () => '')
-    if (found) at.push({ start: found.start, name: found.root })
+  const used = new Map([...paths].map(([row, path]) => [row, path.match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) ?? []]))
+  const names = new Set([...paths.keys(), ...[...used.values()].flat()])
+  const ast = parseScript(code)
+  const written = new Set<string>()
+  walkNames(ast, code, names, (node, active) => {
+    const found = inPlace(node, (n) => n.type === 'Identifier' && paths.has(n.name) && active.has(n.name) && used.get(n.name)!.every((x) => active.has(x)), () => '')
+    if (found) written.add(found.root)
+    return undefined
+  })
+  if (!written.size) return code
+  const at: { start: number; end: number; text: string }[] = []
+  walkNames(ast, code, names, (node, active, parent, key) => {
+    const name = node.type === 'Identifier' ? node.name : node.type === 'Property' && node.shorthand ? node.value?.name : undefined
+    if (!written.has(name) || !active.has(name) || !used.get(name)!.every((x) => active.has(x))) return undefined
+    if (node.type === 'Property') { at.push({ start: node.start, end: node.end, text: `${name}: ${paths.get(name)}` }); return '' }
+    if (!isBinding(parent, key)) at.push({ start: node.start, end: node.end, text: paths.get(name)! })
     return undefined
   })
   let out = code
-  for (const { start, name } of at.sort((a, b) => b.start - a.start)) out = out.slice(0, start) + paths.get(name) + out.slice(start + name.length)
+  for (const x of at.sort((a, b) => b.start - a.start)) out = out.slice(0, x.start) + x.text + out.slice(x.end)
   return out
 }
 

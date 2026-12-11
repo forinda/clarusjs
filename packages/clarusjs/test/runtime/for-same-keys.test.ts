@@ -65,3 +65,16 @@ test("a two-way binding into rows[$index] writes that item only: the others keep
   input.dispatchEvent(new Event('input'))
   expect(document.querySelector('output')!.textContent).toBe('a,B|true')
 })
+
+test('a list with a hole (delete rows[i]) still updates', async () => {
+  await mount(`<script>
+  let rows = state([{ id: 1 }, { id: 2 }, { id: 3 }])
+</script>
+<div><ul>@for (r of rows; track $index) {<li>{{ r?.id ?? '-' }}</li>}</ul>
+<button type="button" class="hole" (click)="delete rows[1]">hole</button><button type="button" class="add" (click)="rows.push({ id: 4 })">add</button></div>
+`)
+  ;(document.querySelector('.hole') as HTMLElement).click()
+  expect(texts()).toBe('1,-,3')
+  ;(document.querySelector('.add') as HTMLElement).click()
+  expect(texts()).toBe('1,-,3,4')
+})
