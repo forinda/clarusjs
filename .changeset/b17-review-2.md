@@ -2,4 +2,4 @@
 '@clarusjs/content': patch
 ---
 
-A quiz question with no inline Markdown fills no `question` slot. A quiz component written before the slot existed keeps rendering such questions from `[question]`. A question with code, emphasis or links still needs `<slot name="question">` in a custom quiz component; the `quiz` option's reference now says so (#1190).
+The quiz `question` slot from #1190 is opt-in: `markdown({ quiz: { tag, from, slot: true } })`. With it, a question with inline Markdown (code, emphasis, links) fills the component's `question` slot with that HTML; theme-docs' quiz has the slot. Without it, every question is plain text in `[question]`, as before. A quiz component without the slot no longer fails the build.

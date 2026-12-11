@@ -50,7 +50,7 @@ test('a quiz component gets its question and options as plain text: <, & and quo
 })
 
 test('#1190: a quiz component gets its question\'s inline Markdown in a question slot (the plain text stays the prop)', () => {
-  const out = html(lesson + quiz, { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl' } })
+  const out = html(lesson + quiz, { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl', slot: true } })
   expect(out).toContain(`[answer]="1">@slot('question') {What does a <code>&#123;&#123; &#125;&#125;</code> hole print?}`)
   expect(() => server(out)).not.toThrow()
 })
@@ -58,7 +58,7 @@ test('#1190: a quiz component gets its question\'s inline Markdown in a question
 // #1346 review: a link in the question goes to its page's route, as links in the page's text do
 test('a page link in a quiz question becomes its route, in the static quiz and in the slot', () => {
   const q = '::: quiz See [the next lesson](./next.md#a) or [MDN](https://developer.mozilla.org/)\n- [ ] No\n- [x] Yes\n:::\n'
-  for (const options of [{}, { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl' } }]) {
+  for (const options of [{}, { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl', slot: true } }]) {
     const out = html(lesson + q, options)
     expect(out).toContain('href="/learn/next#a"')
     expect(out).not.toContain('./next.md')
@@ -66,13 +66,15 @@ test('a page link in a quiz question becomes its route, in the static quiz and i
   }
 })
 
-// #1346 review: a quiz component written before the question slot (#1190) has none. A question with no inline
-// Markdown fills no slot, so such a component still renders it, from [question].
-test('a plain question fills no slot; one with inline Markdown does', () => {
-  const custom = { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl' } }
-  const plain = html(lesson + '::: quiz Which one is right?\n- [ ] No\n- [x] Yes\n:::\n', custom)
-  expect(plain).not.toContain("@slot('question')")
-  expect(plain).toContain(`[question]="'Which one is right?'"`)
-  const marked = html(lesson + quiz, custom)
-  expect(marked).toContain("@slot('question')")
+// #1346 review: a quiz component written before the question slot (#1190) has none, and a component throws on a fill
+// for a slot it lacks. The slot is opt-in (quiz.slot): without it no question fills one, formatted or not, and the
+// question shows as plain text from [question], as before.
+test('without quiz.slot no question fills the slot; with it, a formatted one does and a plain one needn\'t', () => {
+  const old = { quiz: { tag: 'quiz', from: './my-quiz.tscl' } }
+  const formatted = html(lesson + quiz, old)
+  expect(formatted).not.toContain("@slot('question')")
+  expect(formatted).toContain('[question]="\'What does a {{ }} hole print?\'"')
+  const withSlot = { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl', slot: true } }
+  expect(html(lesson + quiz, withSlot)).toContain("@slot('question')")
+  expect(html(lesson + '::: quiz Which one is right?\n- [ ] No\n- [x] Yes\n:::\n', withSlot)).not.toContain("@slot('question')")
 })
