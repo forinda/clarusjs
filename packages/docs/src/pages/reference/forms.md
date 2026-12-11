@@ -108,6 +108,7 @@ What the engine reads in the form's markup, and what it sets:
 | Attribute | On | What it does |
 |---|---|---|
 | `data-cl-message` | an element near a field | where the field's error shows: the first one in the nearest container around the field (`<label>`, `[data-cl-field]`, `<fieldset>`, an island) that holds no other field |
+| `data-cl-message="form"` | an element in the form | where errors no field shows go, joined: a rule on the whole object ("give a or b"), a parent path (`lines`), a server error for a path with no field, or the notice when the schema itself fails. Shown when those errors are (after a submit or a step check), announced (`role="alert"`), and focused when a submit finds no field with an error. Without one, such an error still blocks the submit and lists in `errors`, but shows nowhere |
 | `data-cl-field` | an element around a field | a container for the field and its message, when a `<label>` isn't one |
 | `data-cl-step` | a section, with an `id` | one step of a multistep form; the `id` is its name in the URL hash and in `go(id)` |
 | `data-cl-steps` | the form (set by the engine) | the form has steps, for CSS that hides the others before the engine connects |

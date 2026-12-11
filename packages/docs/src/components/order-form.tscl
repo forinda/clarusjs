@@ -67,9 +67,8 @@
       </div>
     }
     <button type="button" class="order-add" (click)="addLine()">Add a line</button>
-    @if (f.error('lines')) {
-      <p class="order-error order-lines-error" role="alert">{{ f.error('lines') }}</p>
-    }
+    {{-- errors no field shows (the list's own rule): the engine fills, announces and focuses it --}}
+    <p class="order-error order-lines-error" data-cl-message="form"></p>
   </fieldset>
   <p class="order-total">Total: {{ total }}</p>
   <div class="order-actions">
