@@ -111,3 +111,21 @@ test('a refresh with many errors looks fields up by path, not by searching the l
   // a search per error would be n calls at least
   expect(some.mock.calls.length).toBeLessThan(n)
 })
+
+// #1346 review: a step check that returns (or throws into) an error with no field focuses the form message too
+for (const [name, check] of [['returns one', () => ({ '': 'Try another combination' })], ['throws', () => { throw new Error('down') }]] as const) {
+  test(`a steps check that ${name} for no field: the form message shows and has focus`, async () => {
+    document.body.innerHTML = `<form data-cl-form="0">
+  <section data-cl-step id="s1"><p data-cl-message="form" id="m1"></p><input data-cl-path="a" value="x"></section>
+  <button>Send</button>
+</form>`
+    const values = state<Values>({ a: 'x', b: '' })
+    const f = form(values, { steps: { s1: check as never } })
+    scope(() => connect(document.body, 0, () => f))
+    expect(await f.submit()).toBe(false)
+    const box = document.getElementById('m1')!
+    expect(box.hidden).toBe(false)
+    expect(box.textContent).not.toBe('')
+    expect(document.activeElement).toBe(box)
+  })
+}

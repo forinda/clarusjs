@@ -94,3 +94,10 @@ test('#923: with a build id, pages and fragments carry it as <meta name="cl-buil
   expect(await (await built.fetch(new Request('http://x/index.frag.html'))).text()).toBe('<title>Home</title><meta name="cl-build" content="abc123"><body><h1>Home</h1></body>')
   expect(await (await handler().fetch(new Request('http://x/'))).text()).not.toContain('cl-build')
 })
+
+// #1346 review: the swap region as the check sees it, with tag-shaped text in attribute values
+import { toFragment as frag } from '../../src/server/handler.ts'
+test('toFragment: a </main> in a title or a <textarea> in an attribute doesn\'t move the region', () => {
+  expect(frag('<html><body><main data-cl-swap title="</main>"><a>A</a></main></body></html>')).toContain('<a>A</a></main>')
+  expect(frag('<html><body><div title="<textarea>">n</div><main data-cl-swap>x</main><textarea></textarea></body></html>')).toBe('<title>clarusjs</title><main data-cl-swap>x</main>')
+})

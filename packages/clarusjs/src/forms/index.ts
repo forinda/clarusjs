@@ -360,21 +360,25 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     // To the first field it names (its step opens): not to another step's empty field, not shown yet.
     const first = fields().find((f) => f.path in found)
     if (first) engine.focus(first.path as never)
+    else toBox() // an error for no field (or a check that failed): to the form's message (#1346 review)
     return false
+  }
+  /**
+   * Only errors no field shows: to the form's message (#857), the one in the shown step, else one in a hidden step
+   * (which opens).
+   */
+  function toBox(): void {
+    const boxes = formBoxes().filter((b) => !b.hidden)
+    const box = boxes.find((b) => !b.closest('[hidden]')) ?? boxes[0]
+    const step = box?.closest<HTMLElement>('[data-cl-step][id]')
+    if (step?.hidden) showStep(step.id, true)
+    box?.focus()
   }
   /** Go to the first error (document order): its step, its field. */
   const toFirstError = () => {
     const first = fields().find((f) => errorsNow[f.path])
     if (first) engine.focus(first.path as never)
-    else {
-      // Only errors no field shows: to the form's message (#857), the one in the shown step, else one in a hidden step
-      // (which opens)
-      const boxes = formBoxes().filter((b) => !b.hidden)
-      const box = boxes.find((b) => !b.closest('[hidden]')) ?? boxes[0]
-      const step = box?.closest<HTMLElement>('[data-cl-step][id]')
-      if (step?.hidden) showStep(step.id, true)
-      box?.focus()
-    }
+    else toBox()
     return !Object.keys(errorsNow).length // errors with no field count too
   }
   const urlEvents = ['popstate', 'hashchange']
