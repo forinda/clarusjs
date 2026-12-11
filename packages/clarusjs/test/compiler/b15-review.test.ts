@@ -106,3 +106,13 @@ test("lens(): a local function named lens isn't the runtime's; a model is the is
   const sh = `<script>\n  import { lens } from 'clarusjs/runtime'\n  import { store } from './s.ts'\n  let cart = shared(store)\n  const q = lens(cart, 'qty')\n</script>\n<p>{{ cart.qty }}</p>`
   expect(() => compile(sh, { file: 'x.tscl', target: 'client' })).toThrow(/shared\(lens\(store, 'qty'\)\)/)
 })
+
+test('a logical assignment whose value writes the same state keeps both writes', async () => {
+  const log = await mount(`<script>
+  let form = state({ a: 0, b: 0, tags: undefined })
+  function go() { form.a ||= (form.b = 1); form.tags ??= []; form.tags.push('x') }
+</script>
+<div><button type="button" class="go" (click)="go()">go</button><output>{{ form.a }}|{{ form.b }}|{{ form.tags?.join() }}</output></div>`)
+  click('.go')
+  expect(log()).toBe('1|1|x')
+})

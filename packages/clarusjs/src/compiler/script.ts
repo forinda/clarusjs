@@ -660,7 +660,16 @@ const waits = (node: unknown): boolean => {
  * path: the root's name, the keys to the changed part, and the change made to that part's copy (`(__cl_o) => …`). Not
  * for an optional chain (`form?.a.push(x)`: nothing to copy when it's missing) or a private field.
  */
-type InPlace = { root: string; start: number; keys: string; f: string; lift?: string[] }
+type InPlace = { root: string; start: number; keys: string; f: string; lift?: string[]; guard?: string }
+/** An expression that runs no code of its own when evaluated: a literal, a name, a read, `[]`/`{}` of those, a function. */
+const inert = (n: N): boolean => n.type === 'Literal' || n.type === 'Identifier' || n.type === 'ThisExpression'
+  || n.type === 'ArrowFunctionExpression' || n.type === 'FunctionExpression'
+  || (n.type === 'TemplateLiteral' && (n.expressions as N[]).every(inert))
+  || (n.type === 'MemberExpression' && inert(n.object) && (!n.computed || inert(n.property)))
+  || (n.type === 'ArrayExpression' && (n.elements as (N | null)[]).every((e) => !e || (e.type !== 'SpreadElement' && inert(e))))
+  || (n.type === 'ObjectExpression' && (n.properties as N[]).every((p) => p.type === 'Property' && !p.computed && inert(p.value)))
+  || (n.type === 'UnaryExpression' && n.operator !== 'delete' && inert(n.argument))
+
 function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InPlace | undefined {
   // The members from the root out, to the changed part's parent (an assignment's) or the part itself (a method's).
   const path = (n: N): N[] | undefined => {
@@ -689,15 +698,20 @@ function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InP
     pieces = node.type === 'AssignmentExpression' && !logical ? [...last, node.right] : last
     change = (o, piece) => {
       const part = `${o}${target.computed ? `[${piece(0)}]` : `.${target.property.name}`}`
-      // A logical assignment's value: as written, in its place (run only if needed), grouped.
+      // A logical assignment's value that runs nothing: in its place, grouped.
       if (logical) return `${part} ${node.operator} (${rec(node.right)})`
       if (node.type === 'AssignmentExpression') return `${part} ${node.operator} ${piece(pieces.length - 1)}`
       if (node.type === 'UpdateExpression') return node.prefix ? `${node.operator}${part}` : `${part}${node.operator}`
       return `delete ${part}`
     }
-    // ponytail: a logical assignment whose value awaits keeps today's warning; running it only when needed would take
-    // the part's read out of the copy, and its keys worked out twice.
-    if (logical && waits(node.right)) return undefined
+    // A logical assignment whose value runs code (`form.a ||= (form.b = 1)`, `||= await …`) is written as JavaScript
+    // defines it, `form.a || (form.a = …)`: the part read first, the value only if needed, then worked out before the
+    // copy as any assignment's. Its keys are then worked out twice, so only keys that run nothing are taken.
+    if (logical && !inert(node.right)) {
+      if (!(path(target) ?? []).every((m) => !m.computed || inert(m.property))) return undefined
+      const found = inPlace({ ...node, operator: '=' }, isRoot, rec)
+      return found && { ...found, guard: `${rec(target)} ${node.operator.slice(0, -1)}` }
+    }
   }
   const members = path(on)
   if (!members) return undefined
@@ -725,8 +739,9 @@ function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InP
  * statement, one starting with `(` gets `void` before it, so it never continues the line above (no semicolons).
  */
 function inPlaceCall(found: InPlace, call: string, parent: N | null): string {
-  // The pieces worked out first, as the arguments of a function making the write.
-  const out = found.lift ? `((${found.lift.map((_, i) => `__cl_a${i}`).join(', ')}) => ${call})(${found.lift.join(', ')})` : call
+  // The pieces worked out first, as the arguments of a function making the write; a logical assignment's read first.
+  const made = found.lift ? `((${found.lift.map((_, i) => `__cl_a${i}`).join(', ')}) => ${call})(${found.lift.join(', ')})` : call
+  const out = found.guard ? `(${found.guard} (${made}))` : made
   return parent?.type === 'ExpressionStatement' && out[0] === '(' ? `void ${out}` : out
 }
 
