@@ -65,3 +65,14 @@ test('a page link in a quiz question becomes its route, in the static quiz and i
     expect(out).toContain('href="https://developer.mozilla.org/"')
   }
 })
+
+// #1346 review: a quiz component written before the question slot (#1190) has none. A question with no inline
+// Markdown fills no slot, so such a component still renders it, from [question].
+test('a plain question fills no slot; one with inline Markdown does', () => {
+  const custom = { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl' } }
+  const plain = html(lesson + '::: quiz Which one is right?\n- [ ] No\n- [x] Yes\n:::\n', custom)
+  expect(plain).not.toContain("@slot('question')")
+  expect(plain).toContain(`[question]="'Which one is right?'"`)
+  const marked = html(lesson + quiz, custom)
+  expect(marked).toContain("@slot('question')")
+})
