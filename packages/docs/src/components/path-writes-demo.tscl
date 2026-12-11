@@ -1,4 +1,4 @@
-{{-- The state guide's example: changes in place (push, a property of an item, a Set's add) update the page. --}}
+{{-- The state guide's example: changes in place (push, a row's property, a Set's add) update the page. --}}
 <script lang="ts">
   type Todo = { id: number; text: string; done: boolean }
   let todos = state<Todo[]>([{ id: 1, text: 'Milk', done: false }, { id: 2, text: 'Bread', done: false }])
@@ -7,16 +7,12 @@
     const id = todos.length + 1
     todos.push({ id, text: `Item ${id}`, done: false })
   }
-  function toggle(i: number) {
-    todos[i].done = !todos[i].done
-    touched.add(todos[i].id)
-  }
 </script>
 
 <div class="path-writes-demo">
   <ul>
     @for (todo of todos; track todo.id) {
-      <li><label><input type="checkbox" [checked]="todo.done" (change)="toggle($index)" /> {{ todo.text }}</label></li>
+      <li><label><input type="checkbox" [checked]="todo.done" (change)="todo.done = !todo.done; touched.add(todo.id)" /> {{ todo.text }}</label></li>
     }
   </ul>
   <button type="button" class="add" (click)="add()">Add an item</button>

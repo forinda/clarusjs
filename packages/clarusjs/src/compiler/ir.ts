@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -300,11 +300,29 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (!loops[d]!.index && d < loops.length - 1) added.push(`let ${indexOf(d)} = $index`)
     return `${outer === undefined ? list : outer + list.slice(root!.length)}[${indexOf(d)}]`
   }
-  /** In-place changes to a @for row's item in a handler (t.done = true, t.tags.push(x)): warnings. */
+  /**
+   * #1299: the rows a handler can change in place, by their path from a state the island writes (`todos[$index]`,
+   * `groups[i].items[$index]`): not a row of a list worked out in the template (`items.slice(1)`), nor one whose outer
+   * loop has no name for its index yet (the warning says to add one).
+   */
+  const rowPaths = (handler: string): Map<string, string> => {
+    const out = new Map<string, string>()
+    for (const name of ownRowNames(handler)) {
+      const added: string[] = []
+      const path = rowPath(name, added)
+      const root = path === undefined ? undefined : pathSegments(path)?.root
+      if (root !== undefined && !added.length && writable.has(root)) out.set(name, path!)
+    }
+    return out
+  }
+  /** A handler as the island runs it: its changes in place to rows made to their lists (rowPaths). */
+  const rowHandler = (handler: string) => rowTargets(handler, rowPaths(handler))
+  /** In-place changes to a @for row's item in a handler that rowHandler can't compile (see rowPaths): warnings. */
   const rowMutations = (handler: string, at: number) => {
     const own = ownRowNames(handler)
     const lists = rowLists()
-    const names = new Set([...lists.keys()].filter((n) => own.has(n)))
+    const compiled = rowPaths(handler)
+    const names = new Set([...lists.keys()].filter((n) => own.has(n) && !compiled.has(n)))
     if (names.size) for (const m of mutationsOf(handler, names, lists)) warnings.push(new ClarusError(m.message, file, source, at + m.start))
   }
   let scopeKey: string | undefined // the @if branch being lowered, for events
@@ -535,7 +553,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           const found = source.indexOf(a.expr, a.start)
           for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, (found === -1 ? a.start : found) + w.start)
           if (found !== -1) rowMutations(a.expr, found)
-          listens.push({ name: a.name, handler: handlerStatements(a.expr) })
+          listens.push({ name: a.name, handler: handlerStatements(rowHandler(a.expr)) })
         }
         else if (a.kind === 'interp') {
           // name="a {{ b }}": the text, as a string prop.
@@ -839,7 +857,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       emitStatic(` data-cl-e="${index}"`)
       for (const a of elementEvents) {
         const { type, mods } = splitEvent(a.name)
-        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(a.expr) : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
+        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(rowHandler(a.expr)) : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
       }
     }
     emitStatic('>')

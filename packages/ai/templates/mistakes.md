@@ -72,10 +72,10 @@ component an island, so the handler runs in the browser.
 
 These compile, but are wrong:
 
-- **Changing state through another name.** `items.push(x)` and `form.name = 'a'` on a state update the page (the
-  compiler writes a copy), but a change through another name doesn't: `const t = todos[0]; t.done = true`, a `find()`
-  or `forEach()` callback, or a `@for` row's item in a handler. Write it through the state:
-  `todos[i].done = true`, or `todos[$index].done = true` in a row. In development such a change throws a `TypeError`.
+- **Changing state through another name.** `items.push(x)`, `form.name = 'a'` on a state, and `t.done = true` on a
+  `@for` row in a handler update the page (the compiler writes a copy), but a change through another name doesn't:
+  `const t = todos[0]; t.done = true`, or a `find()` or `forEach()` callback. Write it through the state:
+  `todos[i].done = true`. In development such a change throws a `TypeError`.
 - **`@for` without `track`.** Rows are matched by position, so a row's state moves to another item when the list
   changes order. `clarusjs check` warns; use `track item.id` (or another unique key).
 - **Other frameworks' habits.** There is no `useState`, `ref()`, `this` or `className`: use `state()`, plain

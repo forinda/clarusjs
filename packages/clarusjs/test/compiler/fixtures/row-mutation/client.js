@@ -1,3 +1,4 @@
+import { write as __cl_write } from 'clarusjs/runtime'
 import { state, holes as __cl_holes, text as __cl_text, on as __cl_on, forBlock as __cl_for, escape as __cl_escape, attrHtml as __cl_attrHtml, forHtml as __cl_forHtml } from 'clarusjs/runtime'
 
 export function attach(__cl_root, __cl_props = {}, __cl_state) {
@@ -9,7 +10,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     wire: (__cl_c1, t, $index) => {
       const __cl_h = __cl_holes(__cl_c1);
       __cl_text(__cl_h[0], () => t.get().done);
-      __cl_on(__cl_c1, 0, "click", ($event) => { t.get().done = true; t.get().tags.push(1) });
+      __cl_on(__cl_c1, 0, "click", ($event) => { __cl_write(todos, [$index.get()], (__cl_o) => __cl_o.done = true); __cl_write(todos, [$index.get(), "tags"], (__cl_o) => __cl_o.push(1)) });
     },
   }, null);
 }

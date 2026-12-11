@@ -145,3 +145,34 @@ test("a model's own value changed in place is written through the model", async 
   click('.go')
   expect(log()).toBe('2|a')
 })
+
+test("a @for row's item changed in place in a handler changes the list, at that row", async () => {
+  const { log } = await mount(`<script>
+  let todos = state([{ id: 1, done: false, tags: [] }, { id: 2, done: false, tags: [] }])
+</script>
+<div><ul>@for (t of todos; track t.id) {<li><button type="button" class="t" (click)="t.done = !t.done; t.tags.push('x')">{{ t.done }}</button></li>}</ul>
+<output>{{ todos.map((t) => t.done + ':' + t.tags.length).join() }}</output></div>
+`)
+  ;(document.querySelectorAll('.t')[1] as HTMLElement).click()
+  expect(log()).toBe('false:0,true:1')
+  ;(document.querySelectorAll('.t')[1] as HTMLElement).click()
+  expect(log()).toBe('false:0,false:2')
+})
+
+test('a row of a nested @for, its outer loop naming its index, changes the outer list at both rows', async () => {
+  const { log } = await mount(`<script>
+  let groups = state([{ id: 1, items: [{ id: 1, n: 0 }, { id: 2, n: 0 }] }])
+</script>
+<div><ul>@for (g of groups; track g.id; let i = $index) {<li><ul>@for (t of g.items; track t.id) {<li><button type="button" class="t" (click)="t.n++">{{ t.n }}</button></li>}</ul></li>}</ul>
+<output>{{ groups[0].items.map((t) => t.n).join() }}</output></div>
+`)
+  ;(document.querySelectorAll('.t')[1] as HTMLElement).click()
+  expect(log()).toBe('0,1')
+})
+
+test("rows the compiler can't write keep the warning: a list worked out in the template, an outer loop with no index name", () => {
+  const ws = (t: string) => warnings(`<script>\n  let items = state([])\n</script>\n<ul>${t}</ul>`).filter((w) => /in place/.test(w))
+  expect(ws('@for (t of items; track t.id) {<li (click)="t.n++">x</li>}')).toEqual([])
+  expect(ws('@for (t of items.slice(1); track t.id) {<li (click)="t.n++">x</li>}')).toHaveLength(1)
+  expect(ws('@for (g of items; track g.id) {<li><ul>@for (t of g.ts; track t.id) {<li (click)="g.open = true">x</li>}</ul></li>}')).toHaveLength(1)
+})

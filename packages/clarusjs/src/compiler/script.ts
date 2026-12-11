@@ -631,7 +631,7 @@ const waits = (node: unknown): boolean => {
  * path: the root's name, the keys to the changed part, and the change made to that part's copy (`(__cl_o) => …`). Not
  * for an optional chain (`form?.a.push(x)`: nothing to copy when it's missing) or a private field.
  */
-type InPlace = { root: string; keys: string; f: string; lift?: string[] }
+type InPlace = { root: string; start: number; keys: string; f: string; lift?: string[] }
 function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InPlace | undefined {
   // The members from the root out, to the changed part's parent (an assignment's) or the part itself (a method's).
   const path = (n: N): N[] | undefined => {
@@ -666,7 +666,8 @@ function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InP
   }
   const members = path(on)
   if (!members) return undefined
-  const root = (on.type === 'Identifier' ? on : members[0]!.object).name as string
+  const rootNode: N = on.type === 'Identifier' ? on : members[0]!.object
+  const root = rootNode.name as string, start = rootNode.start
   const keys = members.map(key).join(', ')
   const spread = (i: number) => pieces[i]!.type === 'SpreadElement'
   // The change runs in a function of its own: when a piece awaits or yields, the pieces are worked out before it, in
@@ -674,9 +675,9 @@ function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InP
   // the value depends on would see it the other way round.
   if (pieces.some(waits)) {
     const lift = pieces.map((p, i) => (spread(i) ? `[${rec(p)}]` : rec(p)))
-    return { root, keys, f: `(__cl_o) => ${change('__cl_o', (i) => `${spread(i) ? '...' : ''}__cl_a${i}`)}`, lift }
+    return { root, start, keys, f: `(__cl_o) => ${change('__cl_o', (i) => `${spread(i) ? '...' : ''}__cl_a${i}`)}`, lift }
   }
-  return { root, keys, f: `(__cl_o) => ${change('__cl_o', (i) => rec(pieces[i]!))}` }
+  return { root, start, keys, f: `(__cl_o) => ${change('__cl_o', (i) => rec(pieces[i]!))}` }
 }
 /**
  * A change `inPlace` found, written with `call` (the browser's write or the server's at), its waiting pieces first. As a
@@ -1115,6 +1116,24 @@ export function mutationsOf(code: string, names: Set<string>, rows?: Map<string,
     return undefined
   })
   return found
+}
+
+/**
+ * #1299: a handler's changes in place to @for rows (`t.done = true`, `t.tags.push(x)`), each row named by its path
+ * from the script's state (`todos[$index]`, from `paths`): the row's name, where it starts such a change, replaced by
+ * that path, so the change is compiled as one to the state. A row's name that a local shadows is its own.
+ */
+export function rowTargets(code: string, paths: Map<string, string>): string {
+  if (!paths.size) return code
+  const at: { start: number; name: string }[] = []
+  walkNames(parseScript(code), code, new Set(paths.keys()), (node, active) => {
+    const found = inPlace(node, (n) => n.type === 'Identifier' && active.has(n.name), () => '')
+    if (found) at.push({ start: found.start, name: found.root })
+    return undefined
+  })
+  let out = code
+  for (const { start, name } of at.sort((a, b) => b.start - a.start)) out = out.slice(0, start) + paths.get(name) + out.slice(start + name.length)
+  return out
 }
 
 /**

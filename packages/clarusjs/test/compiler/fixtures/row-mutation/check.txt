@@ -1,2 +1,0 @@
-7:40 clarus t.done = … changes the row t in place, so the page won't update: change the list instead (todos = todos.with($index, { ...t, done: … }))
-7:55 clarus t.tags.push() changes the row t in place, so the page won't update: change the list instead (todos = todos.with($index, { ...t, tags: … }))
