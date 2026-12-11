@@ -92,3 +92,24 @@ test('a pointer pressed in a text field inside an item selects text; it never dr
   field.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }))
   expect(item('a').hasAttribute('data-grabbed')).toBe(false)
 })
+
+test('#1331 review: Escape in a control inside the held item cancels the drag', () => {
+  document.body.innerHTML = `<div id="board"><ul data-drop="list" aria-label="List"><li data-drag="a" tabindex="0">A <input aria-label="Rank" /></li></ul></div>`
+  const onDrop = vi.fn()
+  dragDrop(document.getElementById('board')!, { onDrop, announce: () => {} })
+  key(item('a'), ' ')
+  key(document.querySelector('input')!, 'Escape')
+  expect(item('a').hasAttribute('data-grabbed')).toBe(false)
+  document.getElementById('board')!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+  expect(onDrop).not.toHaveBeenCalled()
+})
+
+test('#1331 review: a press in a field clears a press on an item that never released inside the root', () => {
+  document.body.innerHTML = `<div id="board"><ul data-drop="list" aria-label="List"><li data-drag="a" tabindex="0">A</li><li data-drag="b" tabindex="0">B <input aria-label="Rank" /></li></ul></div>`
+  dragDrop(document.getElementById('board')!, { onDrop: vi.fn(), announce: () => {} })
+  item('a').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, button: 0 })) // released outside
+  const field = document.querySelector('input')!
+  field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, button: 0 }))
+  field.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }))
+  expect(item('a').hasAttribute('data-grabbed')).toBe(false)
+})

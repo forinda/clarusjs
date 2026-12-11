@@ -1679,8 +1679,13 @@ test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused() // focus back on ☰
-  // Wider, the section links are in the header and ☰ is gone
+  // Widened while open (a phone turned sideways): it closes, and the page isn't left inert (#1331 review)
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(menu).toBeVisible()
   await page.setViewportSize({ width: 800, height: 800 })
+  expect(await page.locator('#site-menu').evaluate((el) => el.matches(':popover-open'))).toBe(false)
+  expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
+  // Wider, the section links are in the header and ☰ is gone
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
   await expect(page.locator('.site-header .top-nav')).toBeVisible()
 })

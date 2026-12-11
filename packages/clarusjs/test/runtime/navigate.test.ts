@@ -388,3 +388,22 @@ test('#1054: offline, a Back that fails goes back to the entry still shown, whic
     vi.stubGlobal('location', { href: 'http://x/', reload, assign })
   }
 })
+
+test('#1331 review: offline, a Back whose page swapped in and then failed (an afterSwap hook) keeps its URL', async () => {
+  const traverseTo = vi.fn()
+  vi.stubGlobal('navigation', { currentEntry: { key: 'shown' }, traverseTo })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    // The page swaps in (its gate let it), then something after the swap fails
+    const late: Render = async (_url, gate) => { if (await gate()) throw new Error('afterSwap') }
+    const back = event('http://x/app/earlier', { navigationType: 'traverse', destination: { url: 'http://x/app/earlier', sameDocument: false, key: 'earlier' } })
+    onNavigate(back, () => late)
+    await expect(back.handler!()).rejects.toThrow('afterSwap')
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).not.toHaveBeenCalled() // the page shown is the new URL's
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})

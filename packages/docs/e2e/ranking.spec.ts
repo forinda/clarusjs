@@ -33,3 +33,21 @@ test('lists guide: rerank by keyboard, typed rank and drag; delete', async ({ pa
   await demo.getByRole('button', { name: 'Delete Fix the build' }).click()
   expect(await order()).toEqual(['1:1', '2:4', '3:3'])
 })
+
+test('#1331 review: a rank past the end shows the rank it got; Delete moves focus to the next row\'s Delete, then the table', async ({ page }) => {
+  await page.goto('/guide/lists')
+  const demo = page.locator('.ranking-demo')
+  await demo.locator('xpath=ancestor::cl-island[@data-cl-ready]').waitFor({ state: 'attached' })
+  const last = demo.locator('tbody tr').last().locator('input')
+  await last.fill('99')
+  await last.press('Enter')
+  await last.blur()
+  await expect(demo.locator('tbody tr').last().locator('input')).toHaveValue('4')
+  const deletes = demo.locator('[data-delete]')
+  await deletes.first().focus()
+  const second = await deletes.nth(1).getAttribute('aria-label')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', second!)
+  for (let left = 3; left > 0; left--) await page.keyboard.press('Enter')
+  await expect(demo.locator('table')).toBeFocused() // the list is empty
+})

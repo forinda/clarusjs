@@ -49,3 +49,27 @@ test('a different branch replaces it; in dev a warning names the field the visit
   expect(document.querySelector('p')!.textContent).toBe('gone')
   expect(warn.mock.calls.flat().join(' ')).toMatch(/@if.*input name="q".*another branch/s)
 })
+
+test('#1331 review: untouched fields whose value the browser fills in (a range, a select without selected) are not reported', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await serverThenBrowser(`<script>
+  const ready = derived(() => !!globalThis.onServer)
+  let n = state(0)
+</script>
+<div>@if (ready) {<div><input type="range" name="r" /><select name="s"><option>a</option><option>b</option></select></div>} @else {<p>gone</p>}</div>`, () => {})
+  expect(document.querySelector('p')!.textContent).toBe('gone')
+  expect(warn).not.toHaveBeenCalled()
+})
+
+test('#1331 review: a form with a control named querySelectorAll is replaced, not an error', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await serverThenBrowser(`<script>
+  const ready = derived(() => !!globalThis.onServer)
+  let n = state(0)
+</script>
+<div>@if (ready) {<form><input name="querySelectorAll" /></form>} @else {<p>gone</p>}</div>`, () => {
+    ;(document.querySelector('input') as HTMLInputElement).value = 'typed'
+  })
+  expect(document.querySelector('p')!.textContent).toBe('gone')
+  expect(warn.mock.calls.flat().join(' ')).toMatch(/querySelectorAll/)
+})

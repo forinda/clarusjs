@@ -235,9 +235,21 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         dispose?.()
         // dev only: attach replacing the server's branch loses a field typed in or focused (#1114)
         if (first && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) for (let n = b.start.nextSibling; n && n !== b.end; n = n.nextSibling) {
-          for (const f of n instanceof Element ? [n, ...n.querySelectorAll('input,textarea,select')] : []) {
-            const changed = f instanceof HTMLInputElement ? f.value !== f.defaultValue || f.checked !== f.defaultChecked
-              : f instanceof HTMLTextAreaElement ? f.value !== f.defaultValue : f instanceof HTMLSelectElement && [...f.options].some((o) => o.selected !== o.defaultSelected)
+          // Element.prototype's: a form's control named querySelectorAll would shadow the method (#1331 review)
+          for (const f of n instanceof Element ? [n, ...Element.prototype.querySelectorAll.call(n, 'input,textarea,select')] : []) {
+            // Untouched: its default as written, or as the browser fills it in (a range's middle, a color's black; a
+            // select's last [selected] option, else its first enabled one)
+            let changed = false
+            if (f instanceof HTMLInputElement) {
+              const d = f.cloneNode() as HTMLInputElement
+              d.value = f.defaultValue
+              changed = (f.value !== f.defaultValue && f.value !== d.value) || f.checked !== f.defaultChecked
+            } else if (f instanceof HTMLTextAreaElement) changed = f.value !== f.defaultValue
+            else if (f instanceof HTMLSelectElement) {
+              const o = [...f.options], marked = o.filter((x) => x.hasAttribute('selected'))
+              changed = f.multiple ? o.some((x) => x.selected !== x.hasAttribute('selected'))
+                : f.selectedIndex !== o.indexOf(marked.at(-1) ?? o.find((x) => !x.disabled)!)
+            }
             if (changed || f === document.activeElement) console.warn(`[clarusjs] @if: attach replaced the server's branch, losing ${f.outerHTML.slice(0, 60)}: the browser picked another branch`)
           }
         }

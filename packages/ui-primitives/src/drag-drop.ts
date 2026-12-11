@@ -91,8 +91,8 @@ export function dragDrop(root: HTMLElement, options: DragDropOptions): () => voi
     }],
     [root, 'pointerdown', (event: PointerEvent) => {
       const item = itemOf(event)
-      // a press in a field inside it selects text
-      if (item && !drag && !event.button && !(event.target as Element).closest('input,textarea,select,[contenteditable]')) pending = item, x0 = event.clientX, y0 = event.clientY
+      // a press in a field inside it selects text (and forgets a press never released here)
+      if ((pending = item && !drag && !event.button && !(event.target as Element).closest('input,textarea,select,[contenteditable]') ? item : null)) x0 = event.clientX, y0 = event.clientY
     }],
     [root, 'pointermove', (event: PointerEvent) => {
       if (pending && !drag && Math.hypot(event.clientX - x0, event.clientY - y0) > 4) pending.setPointerCapture?.(event.pointerId), start(pending)
@@ -108,7 +108,8 @@ export function dragDrop(root: HTMLElement, options: DragDropOptions): () => voi
     }],
     [root, 'pointerup', () => { pending = null; end(true) }],
     [root, 'pointercancel', () => { pending = null; end(false) }],
-    [document, 'keydown', (event: KeyboardEvent) => { if (pending && event.key === 'Escape') pending = null, end(false) }],
+    // Escape anywhere (a field inside the held item too) cancels
+    [document, 'keydown', (event: KeyboardEvent) => { if ((pending || drag) && event.key === 'Escape') pending = null, end(false) }],
   ]
   for (const [t, type, fn] of on) t.addEventListener(type, fn)
   return () => {

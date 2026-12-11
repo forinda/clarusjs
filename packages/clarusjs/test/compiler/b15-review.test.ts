@@ -126,3 +126,22 @@ test('#1318: a row written after a function the handler calls reorders the list 
   click('.t', 0) // row 1
   expect(log()).toBe('3-,2-,1+')
 })
+
+test('#1331 review: a keyed row\'s logical assignment whose value runs code is written to the row', async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+  function yes() { return true }
+</script>
+<div><ul>@for (t of todos; track t.id) {<li><button type="button" class="t" (click)="t.done ||= yes()">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 1)
+  expect(log()).toBe('1-,2+')
+})
+
+test("#1331 review: a row tracked by t['id'] keeps its write when the handler has a local named id", async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+</script>
+<div><ul>@for (t of todos; track t['id']) {<li><button type="button" class="t" (click)="const id = t.id; t.done = id > 0">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 0)
+  expect(log()).toBe('1+,2-')
+})
