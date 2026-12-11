@@ -1165,7 +1165,7 @@
       white-space: nowrap;
     }
   }
-  @media (max-width: 699px) {
+  @media (width < 700px) {
     .site-header .top-nav {
       display: none;
     }
@@ -1173,7 +1173,7 @@
   .menu-button.site-menu-button, .site-menu[popover] {
     display: none;
   }
-  @media (max-width: 699px) {
+  @media (width < 700px) {
     .menu-button.site-menu-button {
       display: inline-flex;
     }

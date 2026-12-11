@@ -54,3 +54,10 @@ test('#1331 review: packageImports reads the template\'s @import of a module too
   writeFileSync(file, "@import other from './other.tscl'\n@import { Node } from 'fake-model'\n@import type { T } from 'dep-types'\n<p>@import { x } from 'not-a-directive'</p>\n")
   expect(packageImports([['@x/ed', file]])).toEqual(['@x/ed > fake-model'])
 })
+
+test('#1331 review: packageImports skips a <style> block\'s @import, and reads an import with a comment in it', async () => {
+  const { packageImports } = await import('../../src/vite/plugin.ts')
+  const file = resolve(root, 'commented.tscl')
+  writeFileSync(file, "<script>\n  import { Node } from /* c */ 'fake-model'\n  import /* x */ { y } from 'other-dep' // trailing\n</script>\n<p>x</p>\n<style>\n@import 'style-only';\n</style>\n")
+  expect(packageImports([['@x/ed', file]])).toEqual(['@x/ed > fake-model', '@x/ed > other-dep'])
+})

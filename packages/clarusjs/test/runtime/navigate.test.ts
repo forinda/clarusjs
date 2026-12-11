@@ -432,3 +432,33 @@ test('#1331 review: offline, a failed Back doesn\'t traverse back over a navigat
     vi.stubGlobal('location', { href: 'http://x/', reload, assign })
   }
 })
+
+test('#1331 review: offline, a Back that supersedes a Back still loading restores the page shown, not the one never rendered', async () => {
+  const traverseTo = vi.fn()
+  const nav0 = { currentEntry: { key: 'C' }, traverseTo }
+  vi.stubGlobal('navigation', nav0)
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    const toC = event('http://x/app/c', { navigationType: 'traverse', destination: { url: 'http://x/app/c', sameDocument: false, key: 'C' } })
+    onNavigate(toC, () => async (_url, gate) => void (await gate()))
+    await toC.handler!() // C is shown
+    let release!: () => void
+    const slow: Render = (_url, gate, signal) => new Promise((ok, no) => { release = () => ok(gate()); signal?.addEventListener('abort', () => no(new Error('aborted'))) })
+    const ctrl = new AbortController()
+    const toB = event('http://x/app/b', { navigationType: 'traverse', destination: { url: 'http://x/app/b', sameDocument: false, key: 'B' }, signal: ctrl.signal })
+    onNavigate(toB, () => slow)
+    nav0.currentEntry = { key: 'B' } // a traverse commits its URL at once
+    toB.handler!().catch(() => {})
+    ctrl.abort() // the second Back takes over
+    failing = true
+    const toA = event('http://x/app/a', { navigationType: 'traverse', destination: { url: 'http://x/app/a', sameDocument: false, key: 'A' } })
+    nav(toA)
+    await expect(toA.handler!()).rejects.toThrow('500')
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).toHaveBeenCalledWith('C') // page C is still the one shown
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})
