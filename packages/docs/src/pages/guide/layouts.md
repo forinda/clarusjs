@@ -218,7 +218,7 @@ Config layouts go outermost, in the order written, then folder layouts from `src
 Only one layout renders the document (`<!doctype html>`, `<html>`, `<head>`, `<body>`), and it must be the outermost one. Layouts nest config first, then folders, then the page's own import ([above](#layouts-in-the-config)), so a document layout inside another layout puts the outer one's markup before `<html>`.
 
 ::: warning
-Don't wrap a layout that renders the document in another layout. clarusjs doesn't warn about it yet ([#1125](https://github.com/forinda/clarusjs/issues/1125)).
+Don't wrap a layout that renders the document in another layout. When the dev server or a build starts, clarusjs warns once for each such pair of layouts, naming the layouts and the first page affected. In dev, a page that renders content before `<html>` for any other reason gets a warning too, once per route.
 :::
 
 Here a config layout wraps every page, and the folder layout inside it renders the document:

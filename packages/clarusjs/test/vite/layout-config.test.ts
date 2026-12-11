@@ -95,6 +95,22 @@ test('#847: two layouts of a page that both render <html> are said, naming both'
   }
 }, 30_000)
 
+test('#1125: a full-document layout inside another layout is said, naming both and the fix', async () => {
+  const root = app({
+    'src/layouts/site.tscl': '<div class="site"><slot /></div>\n',
+    'src/pages/+layout.tscl': '<!DOCTYPE html><html><head><title>x</title></head><body><slot /></body></html>\n',
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+  })
+  const { s, warnings } = await dev(root, [{ layout: '/src/layouts/site.tscl' }])
+  try {
+    expect(warnings.filter((w) => w.includes('<html>'))).toEqual([
+      'clarusjs: /src/pages/+layout.tscl renders <html> but /src/layouts/site.tscl wraps it, so / gets content before <html> (unstyled first paint, no view transitions): render /src/layouts/site.tscl inside its <body> instead, or drop it from the layouts option (https://clarusjs.com/guide/layouts#the-document-goes-outermost)',
+    ])
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
 test('#847: a build says each layout warning once', async () => {
   const root = app({ 'src/layouts/site.tscl': '<div class="site"><slot /></div>\n', 'src/pages/index.tscl': '<h1>Home</h1>\n' })
   const warnings: string[] = []
