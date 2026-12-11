@@ -16,8 +16,9 @@ export interface ReadSignal<T> { get(): T }
 
 // A node of the graph. s: what reads it (states and deriveds), d: what it read last run (deriveds and effects),
 // f: 0 clean, 1 check (a source two steps up changed: pull to see), 2 dirty (recompute), 3 stopped.
-// r: recompute (derived) or run (effect); an effect has no s.
-type Node = { s?: Set<Node>; d: Set<Node>; f: number; r?: () => void }
+// r: recompute (derived) or run (effect); an effect has no s. d: each source read, with the value it had then (a
+// state's; v is a state's value now): a state written and written back before its readers look doesn't run them (#885 C8).
+type Node = { s?: Set<Node>; d: Map<Node, unknown>; f: number; r?: () => void; v?: unknown }
 
 let current: Node | null = null
 // Cleanups registered while a scope() is running: effect stops, event listener removals, child scopes.
@@ -144,7 +145,8 @@ const mark = (n: Node, f: number) => {
 // Bring n up to date: a check pulls its sources in the order it read them, and stops at the first that changed.
 const up = (n: Node) => {
   // A source that throws while pulled still leaves n clean (not stuck at check), so the next write marks it again.
-  if (n.f == 1) try { for (const d of n.d) if ((d.r && up(d), n.f > 1)) break } finally { if (n.f == 1) n.f = 0 }
+  // A state source changed if its value isn't the one n read (a write undone in the meantime is no change).
+  if (n.f == 1) try { for (const [d, seen] of n.d) if (d.r ? (up(d), n.f > 1) : !Object.is(seen, d.v) && (n.f = 2)) break } finally { if (n.f == 1) n.f = 0 }
   if (n.f == 2) { n.f = 0; n.r!() }
 }
 
@@ -153,20 +155,20 @@ const up = (n: Node) => {
 const track = <T>(n: Node, fn: () => T): T => {
   const old = n.d
   const prev = current
-  n.d = new Set()
+  n.d = new Map()
   current = n
   try { return fn() } finally {
     current = prev
-    for (const x of old) if (!n.d.has(x)) x.s!.delete(n)
+    for (const x of old.keys()) if (!n.d.has(x)) x.s!.delete(n)
   }
 }
 
 // Stop n: it leaves what it read, and nothing marks it again.
-const drop = (n: Node) => { n.f = 3; for (const x of n.d) x.s!.delete(n) }
+const drop = (n: Node) => { n.f = 3; for (const x of n.d.keys()) x.s!.delete(n) }
 
 // A stopped effect (one that stopped itself mid-run) subscribes to nothing more: it would never run to leave again.
 // A state's set of readers is made when it's first read (#1301 P4): a row's $index nothing reads costs no Set.
-const read = (n: Node) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.add(n) } }
+const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.set(n, v) } }
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
@@ -237,24 +239,24 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
  */
 export function state<T>(initial: T): Signal<T> {
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(initial)
-  let value = initial
-  const n: Node = { s: undefined } as Node // a source only: nothing marks or updates it
+  const n: Node = { s: undefined, v: initial } as Node // a source only: nothing marks or updates it; v is its value
   // A store (made outside any request: a module's top level) is scoped per request on the server; state made while
   // answering one (a component's) is that request's own already, and keeps its identity.
   const scope = server && !g.__clScope?.busy() ? g.__clScope : undefined
   const s: Signal<T> = {
     initial, // what the server renders for a shared store: never a value another request set
     get() {
-      read(n)
-      return scope ? scope.get(s, value) as T : value
+      read(n, n.v)
+      return (scope ? scope.get(s, n.v) : n.v) as T
     },
     set(v) {
       if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) freeze(v)
-      if (scope?.set(s, v) || Object.is(v, value)) return
-      value = v
+      if (scope?.set(s, v) || Object.is(v, n.v)) return
+      n.v = v
       // Its effects run once the batch (this one, or the one running) ends; one running now that has read it already
-      // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's).
-      batch(() => n.s?.forEach((x) => x.d.has(n) && mark(x, 2)))
+      // runs again after (#885 review), and one that read it only last run, not (mark() asks its d, this run's). They're
+      // asked to check: written back before they look, it's no change (#885 C8).
+      batch(() => n.s?.forEach((x) => x.d.has(n) && mark(x, 1)))
     },
   }
   return s
@@ -292,7 +294,7 @@ export function effect(fn: () => void | (() => void)): () => void {
     if (error) throw error[0]
   }
   const e: Node = {
-    d: new Set(),
+    d: new Map(),
     f: 0,
     // It forgets what it read before the cleanup runs: a cleanup's write doesn't queue it (#885 review). A throwing
     // cleanup still lets it run; the error comes after.
@@ -326,7 +328,7 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
   // has changed since; a write only marks it (and what reads it).
   let value: T
   const n: Node = {
-    s: new Set(), d: new Set(), f: 0,
+    s: new Set(), d: new Map(), f: 0,
     r: () => {
       const v = track(n, fn)
       // Changed: what reads it and was only asked to check must recompute.
