@@ -182,9 +182,11 @@ const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown
  * return, so a handler that shows or un-hides an element waits for it before focusing or scrolling to it.
  * @example
  * ```ts
- * open = false
+ * const open = state(true)
+ * const trigger = document.createElement('button')
+ * open.set(false) // takes [inert] off the trigger
  * await tick()
- * trigger.focus() // no longer inert
+ * trigger.focus()
  * ```
  * @see https://clarusjs.com/reference/runtime#tick
  */

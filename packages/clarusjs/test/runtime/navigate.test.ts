@@ -360,3 +360,31 @@ test('#1017 review: a client route installing the next page\'s <html> keeps scro
   expect(style.scrollBehavior).toBe('smooth')
   document.documentElement.removeAttribute('style')
 })
+
+test('#1054: offline, a Back that fails goes back to the entry still shown, which loads nothing', async () => {
+  const traverseTo = vi.fn()
+  vi.stubGlobal('navigation', { currentEntry: { key: 'shown' }, traverseTo })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    failing = true
+    const back = event('http://x/app/earlier', { navigationType: 'traverse', destination: { url: 'http://x/app/earlier', sameDocument: false, key: 'earlier' } })
+    nav(back)
+    await expect(back.handler!()).rejects.toThrow('500')
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).toHaveBeenCalledWith('shown')
+    expect(reload).not.toHaveBeenCalled()
+    expect(assign).not.toHaveBeenCalled()
+    // That traversal: its URL only, no render
+    failing = false
+    const restore = event('http://x/app/now', { navigationType: 'traverse', destination: { url: 'http://x/app/now', sameDocument: false, key: 'shown' } })
+    let intercepted = false
+    restore.intercept = () => { intercepted = true }
+    nav(restore)
+    expect(intercepted).toBe(true)
+    expect(rendered).toEqual([])
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})

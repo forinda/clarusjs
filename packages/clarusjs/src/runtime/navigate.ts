@@ -23,7 +23,7 @@ type NavigateEvent = {
   hashChange: boolean
   downloadRequest: string | null
   formData: FormData | null
-  destination: { url: string; sameDocument: boolean }
+  destination: { url: string; sameDocument: boolean; key?: string }
   navigationType: string
   signal: AbortSignal
   intercept(options: { handler(): Promise<void>; precommitHandler?(): Promise<void>; scroll?: 'after-transition' | 'manual' }): void
@@ -35,6 +35,8 @@ type NavigateEvent = {
 export let latest = 0
 // A URL that failed to render loads normally, never taken over again (its reload is itself a navigation to it).
 let fallback = ''
+// The entry a failed Back or Forward returns to: the page still shown (#1054)
+let restore = ''
 let swapping = false
 // The URL a held navigation is loading (not committed yet).
 let held = ''
@@ -82,6 +84,9 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   // load, except while a swap runs after its URL changed: they abort it, so this navigation shows the new page.
   // A reload is a reload (location.reload(), the dev server's after an edit): the page's scripts run again.
   if (!e.canIntercept || e.hashChange || e.downloadRequest != null || e.formData || e.navigationType == 'reload') return
+  // The way back from a failed Back or Forward: its URL only, the page is already there
+  if (restore && e.destination.key == restore) return (restore = ''), e.intercept({} as never)
+  const from = (globalThis as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key
   // Push and replace (same-document ones too): not a traverse (back/forward), and reloads are left above.
   const hold = e.navigationType != 'traverse'
   if (e.destination.sameDocument && hold && !swapping) {
@@ -156,6 +161,8 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     // Offline, that load would only show the browser's error page: stay (a held URL never changed), and try again
     // on the next click (#904).
     if (navigator.onLine) (fallback = url.href), setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
+    // offline, a Back or Forward already changed the URL: back to the page shown (#1054)
+    else if (!hold && from) (restore = from), setTimeout(() => (navigation as { traverseTo(key: string): unknown }).traverseTo(from))
     throw err // reported as navigateerror (onNavigateError)
   }).finally(end) as Promise<void>)
   e.intercept({
