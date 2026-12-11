@@ -1,6 +1,6 @@
 // createEditor: a ProseMirror view built from extensions, its value a clarusjs signal in the chosen format, with
 // Enter to send (never while an input method is composing), a length limit, and commands by name.
-import { derived, effect, state, type ReadSignal, type Signal } from 'clarusjs/runtime'
+import { batch, derived, effect, state, type ReadSignal, type Signal } from 'clarusjs/runtime'
 import { baseKeymap, chainCommands, newlineInCode } from 'prosemirror-commands'
 import { inputRules } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
@@ -28,7 +28,10 @@ export type EditorOptions = {
   editable?: boolean
   /** The editable's accessible name. */
   label?: string
-  /** Called with the value when the user sends (Enter, or Mod-Enter); the editor then clears, unless it returns false. */
+  /**
+   * Called with the value when the user sends (Enter, or Mod-Enter); the editor then clears, unless it returns false.
+   * Without it the editor has no send: Enter is a new line and Mod-Enter is left to an extension or a plugin.
+   */
   onSend?(value: string | object): boolean | void
   /** Enter sends and Shift+Enter is a new line (the default), or Enter is a new line and Mod-Enter sends. */
   enterSends?: boolean
@@ -81,6 +84,9 @@ const ALIASES: Record<string, string> = { bold: 'strong', italic: 'em', codeBloc
  */
 export function createEditor(options: EditorOptions & { element: HTMLElement }): Editor {
   const { extensions, format, enterSends = true, maxLength } = options
+  // #1164: an editor without onSend (a document, not a composer) has no send: Enter is a new line, Mod-Enter is left
+  // to an extension or a plugin, and send() does nothing.
+  const sends = !!options.onSend
   const editable = options.editable !== false
   const schema = buildSchema(extensions)
   // no prototype: run('toString') is no command
@@ -120,8 +126,8 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
         // Safari sends a plain Enter right after compositionend; elsewhere (Android) that Enter is the real one
         if (safari() && Date.now() - compositionEnd < 500) { compositionEnd = 0; return true }
         if (event.shiftKey) return newLine(view.state, view.dispatch)
-        if (event.ctrlKey || event.metaKey) { send(); return true }
-        if (!enterSends || view.state.selection.$from.parent.type.spec.code) return baseKeymap.Enter!(view.state, view.dispatch, view)
+        if (event.ctrlKey || event.metaKey) return sends && (send(), true)
+        if (!sends || !enterSends || view.state.selection.$from.parent.type.spec.code) return baseKeymap.Enter!(view.state, view.dispatch, view)
         send()
         return true
       },
@@ -163,16 +169,19 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
     handlePaste: (_view, event) => files(event.clipboardData?.files),
     handleDrop: (_view, event) => files((event as DragEvent).dataTransfer?.files),
     dispatchTransaction(tr) {
-      const before = view.state.doc
-      view.updateState(view.state.apply(tr)) // with what plugins append
-      // the final document, compared (a plugin may change it after a selection-only transaction); value before
-      // state, so whoever state wakes reads the value that goes with it
-      if (view.state.doc !== before) {
-        lastEmitted = serialize(view.state.doc)
-        length.set(docLength(view.state.doc))
-        value.set(lastEmitted)
-      }
-      current.set(view.state)
+      const next = view.state.apply(tr) // with what plugins append
+      // #1233: the value is published before the view updates, so a plugin view's update() reads the value that goes
+      // with the document it's given; in a batch, so what the value wakes runs after, with the view updated too.
+      // The final document is compared (a plugin may change it after a selection-only transaction).
+      batch(() => {
+        if (next.doc !== view.state.doc) {
+          lastEmitted = serialize(next.doc)
+          length.set(docLength(next.doc))
+          value.set(lastEmitted)
+        }
+        view.updateState(next)
+        current.set(view.state)
+      })
     },
   })
 
@@ -190,7 +199,7 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
   const clear = () => replace(schema.topNodeType.createAndFill()!)
   const send = () => {
     const doc = view.state.doc
-    if (isBlank(doc) || (maxLength !== undefined && docLength(doc) > maxLength)) return false
+    if (!sends || isBlank(doc) || (maxLength !== undefined && docLength(doc) > maxLength)) return false
     if (options.onSend?.(value.get()) === false) return false
     clear()
     return true

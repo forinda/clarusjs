@@ -115,6 +115,8 @@ editor.run('bold')
 
 `createEditor()` returns `value` (a signal: set it to replace the document), `length`, `state` (the ProseMirror state after every change, for toolbars), `run(name, ...args)`, `can()`, `active()`, `send()`, `clear()`, `focus()` and `destroy()`.
 
+Without `onSend` the editor has no send, as for a document rather than a composer: Enter is a new line, Ctrl/⌘+Enter is left to an extension or a plugin to bind, and `send()` returns `false`. `value` is already the new document when a plugin view's `update()` runs.
+
 ## Extensions
 
 An extension is a plain object: the nodes and marks it adds, its commands by name, keys, input rules and ProseMirror plugins, and the extensions it `requires` or `conflicts` with. A node's or mark's `render` describes its HTML without a DOM, so the server renders with the same specs.
