@@ -8,3 +8,5 @@ A change in place to a state in an island's script or event handlers now updates
 The "changes … in place, so the page won't update" warning is gone where the compiler writes the copy. A `@for` row's item changed in a handler (`(click)="t.done = !t.done"`) is written to its list at that row (`todos[$index].done`), when the list is a state or a path into one (an outer loop naming its index). The warning stays for an optional chain (`form.tags?.push(x)`), an input or a derived value, and a row of a list worked out in the template (`todos.filter(…)`). A change through another name (`const t = todos[0]; t.done = true`) still updates nothing, and throws in development.
 
 The agent guidance (`clarusjs ai`'s AGENTS.md section and skill) says so.
+
+A logical assignment (`form.a ||= v`, `&&=`, `??=`) runs its value only when JavaScript would, and before the copy, so a value that awaits or writes the same state works.
