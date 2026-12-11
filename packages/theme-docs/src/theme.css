@@ -497,6 +497,9 @@
   * {
     box-sizing: border-box;
   }
+  button, input, select, textarea {
+    font-family: inherit;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: calc(var(--header-height) + 16px);
@@ -693,8 +696,9 @@
     border-color: var(--rule);
     background-color: transparent;
     color: var(--fg);
-    font-size: 16px;
-    line-height: 1;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
     width: 30px;
     height: 30px;
     border-radius: var(--ui-radius-md, 8px);

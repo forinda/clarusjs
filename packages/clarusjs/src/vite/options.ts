@@ -92,7 +92,8 @@ export type ClarusOptions = {
    * Response headers by path pattern (`*` anything, `:name` one segment): `{ '/*': { 'X-Frame-Options': 'DENY' } }`.
    * The build writes them to `_headers` (read as is by Netlify and Cloudflare Pages; applied by `clarusjs serve` and
    * vite preview), after `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
-   * immutable caching for hashed assets. A name set by several matching patterns gets their values joined. `false`: no
+   * immutable caching for hashed assets. A name set by several matching patterns gets their values joined (the build warns about a
+   * Cache-Control two patterns set on a shared path, testing one sample path per pattern, so it can miss a pair). `false`: no
    * `_headers` written.
    * @see https://clarusjs.com/guide/deploy#headers
    */

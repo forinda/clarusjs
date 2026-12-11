@@ -14,6 +14,8 @@ type Engine<T> = Form<T> & { connect(el: Element): () => void }
 
 const CONTAINERS = 'label, [data-cl-field], fieldset, cl-island'
 const FIELDS = 'input[data-cl-path],select[data-cl-path],textarea[data-cl-path]'
+// The form's own message element: errors no field shows (#857)
+const FORM_BOX = '[data-cl-message=form]'
 const FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput'] as const
 let ids = 0
 
@@ -125,7 +127,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
    */
   const boxOf = (el: Element, path: string, paths: Map<Element, string>) => {
     for (let c = el.closest(CONTAINERS); c; c = c.parentElement?.closest(CONTAINERS) ?? null) {
-      const box = c.querySelector<HTMLElement>('[data-cl-message]')
+      const box = c.querySelector<HTMLElement>(`[data-cl-message]:not(${FORM_BOX})`)
       if (!box) continue
       return [...c.querySelectorAll(FIELDS)].every((x) => x === el || paths.get(x) === path) ? box : undefined
     }
@@ -135,6 +137,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     const field = (e.target as Element).closest?.(FIELDS)
     return field && [...roots.keys()].some((r) => r.contains(field)) ? field : undefined
   }
+  const formBoxes = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll<HTMLElement>(FORM_BOX)])
   const fields = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll(FIELDS)].map((el) => ({ el: el as HTMLInputElement, path: pathOf(el, root), root })))
   /** Is this field's error shown (by the show rule, or because a step check or a submit showed it)? */
   const shownField = (el: Element, path: string) =>
@@ -165,6 +168,16 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     touchedPaths = new Set(list.filter((f) => touched.has(f.el)).map((f) => f.path))
     const paths = new Map(list.map((f) => [f.el as Element, f.path]))
     for (const { el, path } of list) paint(el, boxOf(el, path, paths), shown(path) ? errorsNow[path] ?? '' : '')
+    // Errors no field shows (a whole-object rule, a parent path, a schema that failed): the form's own message
+    // element, [data-cl-message="form"], announced when it changes (#857)
+    const have = new Set(list.map((f) => f.path))
+    const loose = Object.keys(next).filter((p) => shown(p) && !have.has(p)).map((p) => next[p]).join(' ')
+    for (const box of formBoxes()) {
+      box.textContent = loose
+      box.hidden = !loose
+      box.tabIndex = -1
+      box.setAttribute('role', 'alert')
+    }
     version.set(untrack(() => version.get()) + 1)
   }
 
@@ -347,12 +360,25 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     // To the first field it names (its step opens): not to another step's empty field, not shown yet.
     const first = fields().find((f) => f.path in found)
     if (first) engine.focus(first.path as never)
+    else toBox() // an error for no field (or a check that failed): to the form's message (#1346 review)
     return false
+  }
+  /**
+   * Only errors no field shows: to the form's message (#857), the one in the shown step, else one in a hidden step
+   * (which opens).
+   */
+  function toBox(): void {
+    const boxes = formBoxes().filter((b) => !b.hidden)
+    const box = boxes.find((b) => !b.closest('[hidden]')) ?? boxes[0]
+    const step = box?.closest<HTMLElement>('[data-cl-step][id]')
+    if (step?.hidden) showStep(step.id, true)
+    box?.focus()
   }
   /** Go to the first error (document order): its step, its field. */
   const toFirstError = () => {
     const first = fields().find((f) => errorsNow[f.path])
     if (first) engine.focus(first.path as never)
+    else toBox()
     return !Object.keys(errorsNow).length // errors with no field count too
   }
   const urlEvents = ['popstate', 'hashchange']

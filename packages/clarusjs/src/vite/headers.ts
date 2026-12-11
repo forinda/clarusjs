@@ -26,6 +26,27 @@ export function checkHeaders(headers: HeaderRules): void {
   }
 }
 
+/**
+ * Cache-Control set by two patterns that match the same path (#869): hosts join them ('immutable, no-cache'), a
+ * contradiction each cache reads its own way. One message per pair, naming a path and what it gets. @internal
+ * ponytail: patterns meet when one's sample path (`*`, `:name` → x) matches the other; two that only cross
+ * ('/:lang/docs/*' and '/en/*') go unsaid.
+ */
+export function headerConflicts(headers: HeaderRules, assetsDir: string): string[] {
+  const rules = [...Object.entries(defaultHeaders(assetsDir)).map((r) => [...r, true] as const), ...Object.entries(headers).map((r) => [...r, false] as const)]
+  const parsed = rules.map(([pattern, set]) => parseHeaders(`${pattern}\n${Object.entries(set).map(([k, v]) => `  ${k}: ${v}\n`).join('')}`)[0]!)
+  const sample = (pattern: string) => pattern.replace(/\*|:\w+/g, 'x')
+  const out: string[] = []
+  rules.forEach(([a, , built], i) => rules.forEach(([b, , both], j) => {
+    const at = [sample(b), sample(a)].find((p, k) => parsed[k ? j : i]!.regex.test(p))
+    const joined = j > i && !(built && both) && at ? headersFor(parsed, at).get('cache-control') : ''
+    if (joined?.includes(', ') && headersFor([parsed[i]!], at!).get('cache-control') && headersFor([parsed[j]!], at!).get('cache-control')) {
+      out.push(`clarusjs: headers: Cache-Control from '${a}'${built ? ' (built in)' : ''} and '${b}' both apply to ${at}, which gets '${joined}': ${built ? `scope the rule to paths that aren't /${assetsDir}/` : "give each path one Cache-Control (patterns that don't overlap)"}`)
+    }
+  }))
+  return out
+}
+
 /** The default headers, then the site's, as _headers lines under the base prefix ('' or '/docs'), after public/'s. */
 export function writeHeaders(out: string, headers: HeaderRules, prefix: string, assetsDir: string): void {
   checkHeaders(headers)

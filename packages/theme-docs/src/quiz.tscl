@@ -1,5 +1,5 @@
 {{--
-  A quiz (Markdown ::: quiz renders through it): the question, the options (an island: pick, Check, announced), and
+  A quiz (Markdown ::: quiz renders through it): the question (plain, or formatted in a question slot), the options (an island: pick, Check, announced), and
   the answer with its explanation (the content) in a <details>. Without JavaScript the options are radios and the
   <details> shows the answer.
 --}}
@@ -14,7 +14,8 @@
 </script>
 
 <div class="quiz" [data-quiz]="props.name">
-  <p class="quiz-question" [id]="props.name + '-q'">{{ props.question }}</p>
+  {{-- the question slot: its inline Markdown, as @clarusjs/content passes it (#1190); else the plain text --}}
+  <p class="quiz-question" [id]="props.name + '-q'"><slot name="question">{{ props.question }}</slot></p>
   <quizChoices [name]="props.name" [options]="props.options" [answer]="props.answer" />
   <details class="quiz-answer">
     <summary>Show the answer</summary>

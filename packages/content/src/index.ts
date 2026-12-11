@@ -51,10 +51,13 @@ export type MarkdownOptions = {
    */
   codeGroups?: { tag: string; from: string }
   /**
-   * Render `::: quiz` blocks through your quiz component (an island): `<tag [name] [question] [options] [answer]>`
-   * with the explanation as its content. Without it they are static HTML that works without JavaScript.
+   * Render `::: quiz` blocks through your quiz component (an island): `<tag [name] [question] [options] [answer]>`,
+   * with the explanation as its content. With `slot: true`, a question with inline Markdown (code, emphasis, links)
+   * also fills the component's `question` slot with that HTML (`<slot name="question">{{ props.question }}</slot>`;
+   * theme-docs' quiz has it); without it the question is plain text. Without this option, quizzes are static HTML
+   * that works without JavaScript.
    */
-  quiz?: { tag: string; from: string }
+  quiz?: { tag: string; from: string; slot?: boolean }
   /**
    * Number the lines of every code block except shell commands (sh, bash, shell, zsh, console, powershell, ps1): a
    * command is copied, not referred to by line. A shell script is numbered: a block with a file title
@@ -267,7 +270,7 @@ function renderer(options: MarkdownOptions): Md {
       }
       if (right !== 1) throw new Error(`${env.file}: a quiz needs exactly one right answer (- [x]) in its list of options`)
       const question = (t[i]!.meta as { title: string }).title
-      t[i]!.meta = { title: plain(question), name: `quiz-${env.quizzes++}`, options, answer, html: md.renderInline(question) }
+      t[i]!.meta = { title: plain(question), name: `quiz-${env.quizzes++}`, options, answer, html: inlineHtml(question, env) }
       const token = new state.Token('cl_quiz', '', 0)
       token.meta = t[i]!.meta
       t.splice(start, end - start + 1, token)
@@ -285,7 +288,12 @@ function renderer(options: MarkdownOptions): Md {
       if (!options.quiz) return `<div class="quiz" data-quiz="${q.name}">`
       // Binding values are JavaScript, not HTML: quote() makes the text a string literal safe inside "…" (no HTML
       // escaping, which the template's {{ }} would show as &lt;…).
-      tags.push(`<${options.quiz.tag} [name]="${quote(q.name)}" [question]="${quote(title)}" [options]="[${q.options.map(quote).join(', ')}]" [answer]="${q.answer}">`)
+      // The question's inline Markdown (code, emphasis, links) in its own slot, as HTML with no template syntax (#1190)
+      const question = q.html.replace(/\{/g, '&#123;').replace(/\}/g, '&#125;').replace(/@/g, '&#64;')
+      // Opt-in (quiz.slot), and only a question with markup: a component throws on a fill for a slot it doesn't have,
+      // so one written before #1190 keeps showing every question from [question] (#1346 review)
+      const slot = !options.quiz.slot || q.html === md.utils.escapeHtml(title) ? '' : `@slot('question') {${question}}`
+      tags.push(`<${options.quiz.tag} [name]="${quote(q.name)}" [question]="${quote(title)}" [options]="[${q.options.map(quote).join(', ')}]" [answer]="${q.answer}">${slot}`)
       return `<!--cl-tag-${tags.length - 1}-->`
     }
     if (options.container) {
@@ -390,11 +398,18 @@ function renderer(options: MarkdownOptions): Md {
     return '</div>\n'
   }
   // [text](./other.md): relative links to page source files become their routes, so authors link by file.
-  md.core.ruler.push('cl_page_links', (state) => {
-    const { file, root } = state.env as { file?: string; root?: string }
+  md.core.ruler.push('cl_page_links', (state) => pageLinks(state.tokens, state.env))
+  /** Inline Markdown as HTML, its page links made routes like the page's own (a quiz question, #1346 review). */
+  function inlineHtml(text: string, env: Record<string, unknown>): string {
+    const tokens = md.parseInline(text, env)
+    pageLinks(tokens, env)
+    return md.renderer.render(tokens, md.options, env)
+  }
+  function pageLinks(tokens: ReturnType<typeof md.parseInline>, env: Record<string, unknown>): void {
+    const { file, root } = env as { file?: string; root?: string }
     if (!file || !root) return
     const pages = resolve(root, 'src/pages') + sep
-    for (const block of state.tokens) {
+    for (const block of tokens) {
       for (const token of block.children ?? []) {
         if (token.type !== 'link_open') continue
         const m = /^(?![a-z][\w+.-]*:|\/|#)([^?#]+\.(?:md|tscl))([?#].*)?$/i.exec(String(token.attrGet('href') ?? ''))
@@ -405,7 +420,7 @@ function renderer(options: MarkdownOptions): Md {
         token.attrSet('href', (route.length > 1 ? route.replace(/\/$/, '') : route) + (m[2] ?? ''))
       }
     }
-  })
+  }
 
   // {since=0.16.0}, {deprecated=0.17.0 removed=0.18.0}: when a feature came and when it goes, as a badge (in a
   // heading, a table cell or text). Not part of a heading's id or anchor text. Anything else in braces stays text.

@@ -118,3 +118,16 @@ test('security: a namespaced URL attribute or SVG animation tag gets the same UR
   expect(renderHTML(bad, [base, icon])).not.toContain('javascript')
   expect(validate(docWith({ type: 'ic', attrs: { url: '/icons.svg#x' } }), [base, icon]).ok).toBe(true)
 })
+
+test('#1232: unlink at the caret removes only that link, not an adjacent one with another href; linkRange reads the same range', async () => {
+  const { linkRange } = await import('../src/extensions/link.ts')
+  const a = { type: 'link', attrs: { href: '/a' } }
+  const b = { type: 'link', attrs: { href: '/b' } }
+  const ed = createEditor({ element: mount(), extensions: composerExtensions(), format: 'json', value: docWith({ type: 'text', text: 'AA', marks: [a] }, { type: 'text', text: 'BB', marks: [b] }) })
+  ed.view.dispatch(ed.view.state.tr.setSelection(TextSelection.create(ed.view.state.doc, 4))) // inside B
+  expect(linkRange(ed.view.state, 4)).toEqual({ from: 3, to: 5, href: '/b' })
+  expect(ed.run('unlink')).toBe(true)
+  const marks = ed.view.state.doc.firstChild!.content.content.map((n) => n.marks.map((m) => m.attrs.href).join())
+  expect(marks).toEqual(['/a', '']) // A keeps its link
+  expect(linkRange(ed.view.state, 4)).toBeNull()
+})

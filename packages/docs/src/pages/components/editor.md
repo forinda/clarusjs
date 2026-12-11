@@ -47,7 +47,7 @@ Each part is its own small island. The field is the editor; the others name it w
 </table>
 
 - **Without JavaScript** the field is a plain `<textarea>`: people type, and with `[name]` in a form it posts, beside `<name>-format` (`text`, then `json` or `html` once the editor runs). Pass both to `validate()` from `@clarusjs/editor/server`. See the [editor guide](/guide/editor-composer#on-the-server).
-- **Keys:** Enter sends and Shift+Enter is a new line (`[enterSends]="false"`: Enter is a new line, Ctrl/⌘+Enter sends). Markdown as you type: `**bold**`, `*italic*`, `` `code` ``, three backticks for a code block.
+- **Keys:** Enter sends and Shift+Enter is a new line (`[enterSends]="false"`: Enter is a new line, Ctrl/⌘+Enter sends). Markdown as you type: `**bold**`, `*italic*`, `` `code` ``, three backticks for a code block. An extension's own `Enter`, `Shift-Enter` or `Mod-Enter` binding (a list's Enter that splits its item) runs first; a binding that returns `false` leaves the key to these. No binding runs while an input method is composing.
 - **Styling:** parts `editor` (the field's box; its editable is `[role='textbox']`, empty with `data-empty`), `toolbar`, `tool` (`aria-pressed` when active), `suggestions`, `suggestion` (`aria-selected` on the active one), `count` (`data-over` past the limit), `send`, `attach`, `files`; mentions are `[data-mention]`. A `class` on a part's tag lands on its top-level element.
 
 From [`@clarusjs/editor`](/guide/editor-composer) (`pnpm add @clarusjs/editor`), styled by `@clarusjs/ui`: `@import '@clarusjs/ui/ui.css'` once, and change the look with its `--ui-` tokens. Without it, the parts are unstyled and work the same. To build your own instead, see the [behaviours](/guide/editor-composer#behaviours) they're made of.

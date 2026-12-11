@@ -170,7 +170,8 @@ function layoutChain(root: string, file: string, config: LayoutConfig[]): string
 
 /**
  * What's likely wrong with the `layouts` option (#847), each said once: a pattern that matches no page, a layout twice
- * in a page's chain (layoutsFor keeps one), and two layouts of a page that both render <html> (nested documents).
+ * in a page's chain (layoutsFor keeps one), two layouts of a page that both render <html> (nested documents), and
+ * one that does inside other layouts (#1125: what they render comes before <html>).
  */
 export function layoutWarnings(root: string, files: Files, config: LayoutConfig[]): string[] {
   const out: string[] = []
@@ -184,6 +185,7 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
   // Said once per layout (or pair), naming the first page and how many more.
   const twice = new Map<string, string[]>()
   const nested = new Map<string, string[]>()
+  const wrapped = new Map<string, string[]>()
   const html = new Map<string, boolean>()
   const rendersHtml = (layout: string) => {
     if (!html.has(layout)) {
@@ -203,11 +205,19 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
     if (!pageLayouts(root, file, files).length) continue // none, or @layout none
     const chain = layoutChain(root, file, config) ?? []
     for (const layout of new Set(chain.filter((l, i) => chain.indexOf(l) !== i))) add(twice, layout, route)
-    const documents = [...new Set(chain)].filter(rendersHtml)
+    const unique = [...new Set(chain)]
+    const documents = unique.filter(rendersHtml)
     if (documents.length > 1) add(nested, documents.join(' and '), route)
+    // The one document inside other layouts (#1125): what they render lands before <html>
+    else if (documents.length && unique.indexOf(documents[0]!) > 0) add(wrapped, [documents[0], ...unique.slice(0, unique.indexOf(documents[0]!))].join('\n'), route)
   }
   const which = (routes: string[]) => routes.sort()[0] + (routes.length > 1 ? ` (and ${routes.length - 1} more page${routes.length > 2 ? 's' : ''})` : '')
   for (const [layout, routes] of twice) out.push(`clarusjs: ${layout} is in the layouts of ${which(routes)} twice (in the plugin's layouts twice, or there and as a folder layout): it wraps the page once`)
+  for (const [key, routes] of wrapped) {
+    const [document, ...around] = key.split('\n')
+    const them = around.join(' and ')
+    out.push(`clarusjs: ${document} renders <html> but ${them} ${around.length > 1 ? 'wrap' : 'wraps'} it, so ${which(routes)} gets content before <html> (unstyled first paint, no view transitions): render ${them} inside its <body> instead, or drop ${around.length > 1 ? 'them' : 'it'} from the layouts option (https://clarusjs.com/guide/layouts#the-document-goes-outermost)`)
+  }
   for (const [both, routes] of nested) out.push(`clarusjs: ${both} ${both.split(' and ').length > 2 ? 'all' : 'both'} render <html>, so ${which(routes)} nests one document in another: keep <html> in the outermost layout only`)
   return out
 }

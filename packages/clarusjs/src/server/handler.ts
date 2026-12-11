@@ -2,6 +2,7 @@ import { modeFor, type ModeTable } from './modes.ts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { toBrowser } from '../runtime/server.ts'
 import { checkData, checkPage } from './data-check.ts'
+import { maskRaw, swapRegion } from './swap.ts'
 import './data-check.ts'
 import { completeHead, renderTag, withPageTags, type HeadOptions, type SiteOptions } from './head.ts'
 import { escape } from '../runtime/html.ts'
@@ -723,7 +724,8 @@ export function createHandler(
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
-      checkPage(found.route.path, html)
+      // client routes swap the whole body (the router), so a region doesn't matter there
+      checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client' })
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       // ponytail: lang is always "en"; a page in another language writes its own <html lang> (or a layout does).
       if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="en"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
@@ -817,26 +819,12 @@ function failure(message: string, err?: unknown): Response {
  */
 export function toFragment(html: string): string {
   // Comments and raw-text contents (scripts, styles, textareas, the title) can hold tag-shaped text: blank them out.
-  const masked = maskComments(html).replace(/(<(script|style|textarea|title)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (_, open: string, _tag, body: string, close: string) => open + ' '.repeat(body.length) + close)
+  const masked = maskRaw(html)
   const title = /<title\b[^>]*>[\s\S]*?<\/title\s*>/i.exec(masked)
   const titleHtml = title ? html.slice(title.index, title.index + title[0].length) : '<title>clarusjs</title>'
-  // The first start tag that carries a data-cl-swap attribute (boolean or with a value), attributes parsed properly.
-  const tags = /<([a-zA-Z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g
-  let marked: RegExpExecArray | null = null
-  for (let m = tags.exec(masked); m; m = tags.exec(masked)) {
-    const names = [...m[2]!.matchAll(/\s+([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g)].map((a) => a[1]!.toLowerCase())
-    if (names.includes('data-cl-swap')) { marked = m; break }
-  }
-  if (marked) {
-    const tag = marked[1]!.toLowerCase()
-    const same = new RegExp(`<(/?)${tag}(?=[\\s>/])`, 'gi')
-    same.lastIndex = marked.index
-    let depth = 0
-    for (let m = same.exec(masked); m; m = same.exec(masked)) {
-      depth += m[1] ? -1 : 1
-      if (depth === 0) return titleHtml + html.slice(marked.index, masked.indexOf('>', m.index) + 1)
-    }
-  }
+  // The first element that carries a data-cl-swap attribute (boolean or with a value), attributes parsed properly.
+  const region = swapRegion(masked)
+  if (region) return titleHtml + html.slice(...region)
   const open = /<body\b[^>]*>/i.exec(masked)
   const close = masked.lastIndexOf('</body>')
   if (!open || close === -1) return `${titleHtml}<body>${html}</body>`

@@ -225,10 +225,13 @@ test('the clarusjs command is built, with a shebang', () => {
 // 276 KB tarball, 992 KB unpacked (lowered, approved by the maintainer, 2026-12-10): the browser runtime now ships
 // without comments like the rest of dist/ (the build puts /* @vite-ignore */ back on its dynamic imports, see
 // docs/decisions.md), taking main from 296,230 / 1,039,126 B to 267,906 / 966,758 B.
-test('size budget: the published package stays small (tarball 276 KB, unpacked 1,000 KB)', () => {
+// 278 KB tarball, 1,008 KB unpacked (were 276 and 1,000; batch 17, approved by the maintainer, 2026-12-12): the
+// batch's branches built together (forms' form message, the header and layout warnings, the swap-region check and its
+// review fixes): 283,999 B and 1,025,772 B.
+test('size budget: the published package stays small (tarball 278 KB, unpacked 1,008 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(276 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1000 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(278 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1008 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {

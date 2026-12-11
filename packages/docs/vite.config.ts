@@ -74,7 +74,7 @@ export default defineConfig({
         // Line numbers on every code block but shell commands.
         lineNumbers: true,
         // ::: quiz blocks in lessons render through the theme's quiz (its options are an island).
-        quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl' },
+        quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl', slot: true },
         // Guide pages must have a title, description, sidebar group and order (src/schemas.ts).
         schema: { 'guide/**': guidePage },
       })],
