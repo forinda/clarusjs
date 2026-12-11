@@ -52,8 +52,8 @@ export type MarkdownOptions = {
   codeGroups?: { tag: string; from: string }
   /**
    * Render `::: quiz` blocks through your quiz component (an island): `<tag [name] [question] [options] [answer]>`,
-   * with the question's inline Markdown as HTML in its `question` slot
-   * with the explanation as its content. Without it they are static HTML that works without JavaScript.
+   * with the explanation as its content. A question with inline Markdown (code, emphasis, links) also fills its
+   * `question` slot with that HTML: give the component `<slot name="question">{{ props.question }}</slot>`. Without it they are static HTML that works without JavaScript.
    */
   quiz?: { tag: string; from: string }
   /**
@@ -288,7 +288,10 @@ function renderer(options: MarkdownOptions): Md {
       // escaping, which the template's {{ }} would show as &lt;…).
       // The question's inline Markdown (code, emphasis, links) in its own slot, as HTML with no template syntax (#1190)
       const question = q.html.replace(/\{/g, '&#123;').replace(/\}/g, '&#125;').replace(/@/g, '&#64;')
-      tags.push(`<${options.quiz.tag} [name]="${quote(q.name)}" [question]="${quote(title)}" [options]="[${q.options.map(quote).join(', ')}]" [answer]="${q.answer}">@slot('question') {${question}}`)
+      // Only a question with markup fills the slot: a quiz component without one (written before #1190) still renders
+      // plain questions from [question] (#1346 review)
+      const slot = q.html === md.utils.escapeHtml(title) ? '' : `@slot('question') {${question}}`
+      tags.push(`<${options.quiz.tag} [name]="${quote(q.name)}" [question]="${quote(title)}" [options]="[${q.options.map(quote).join(', ')}]" [answer]="${q.answer}">${slot}`)
       return `<!--cl-tag-${tags.length - 1}-->`
     }
     if (options.container) {
