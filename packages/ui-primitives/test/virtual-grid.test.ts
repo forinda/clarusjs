@@ -78,3 +78,22 @@ test('#689 right to left: ← is the next column, → the previous; the scroll r
   el.dispatchEvent(new Event('scroll'))
   expect(r.cols.start).toBe(8)
 })
+
+test('#843: keys in a field inside a cell are the field\'s; on the cell they move', () => {
+  const el = viewport(300, 100)
+  let r!: GridRange
+  const render = () => {
+    el.innerHTML = ''
+    for (let i = r.rows.start; i < r.rows.end; i++)
+      for (let j = r.cols.start; j < r.cols.end; j++) el.insertAdjacentHTML('beforeend', `<div data-row="${i}" data-col="${j}" tabindex="-1"><input value="${i},${j}"></div>`)
+  }
+  virtualGrid(el, { rows: () => 1000, cols: 50, rowSize: 20, colSize: 100, onRange: (x) => { r = x; render() } })
+  for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'PageUp']) {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    el.querySelector('[data-row="1"][data-col="1"] input')!.dispatchEvent(event)
+    expect(event.defaultPrevented, key).toBe(false)
+  }
+  const onCell = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+  el.querySelector('[data-row="1"][data-col="1"]')!.dispatchEvent(onCell)
+  expect(onCell.defaultPrevented).toBe(true)
+})

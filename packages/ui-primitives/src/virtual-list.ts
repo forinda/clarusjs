@@ -58,10 +58,11 @@ export function virtualList(viewport: HTMLElement, options: VirtualListOptions):
 
   const key_ = (event: KeyboardEvent) => {
     const step = STEP[event.key]
-    if (!step || !n) return
+    const t = event.target as HTMLElement
+    // the list's or a row's keys: a field (or anything else) inside a row keeps its own (#843)
+    if (!step || !n || (t !== viewport && !t.dataset.index)) return
     event.preventDefault()
-    const row = (event.target as Element).closest('[data-index]') as HTMLElement | null
-    const i = Math.max(0, Math.min(n - 1, step(row ? Number(row.dataset.index) : focused, Math.max(1, Math.floor(viewport.clientHeight / size)))))
+    const i = Math.max(0, Math.min(n - 1, step(t.dataset.index ? Number(t.dataset.index) : focused, Math.max(1, Math.floor(viewport.clientHeight / size)))))
     const y = sum(0, i)
     if (y < viewport.scrollTop) viewport.scrollTop = y
     else if (y + at(i) > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = y + at(i) - viewport.clientHeight

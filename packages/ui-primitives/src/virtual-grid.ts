@@ -83,7 +83,9 @@ export function virtualGrid(viewport: HTMLElement, options: VirtualGridOptions):
     ['scroll', update],
     ['keydown', (event: KeyboardEvent) => {
       const move = KEYS[event.key]
-      if (!move || !n) return
+      const t = event.target as HTMLElement
+      // the grid's or a cell's keys: a field (or anything else) inside a cell keeps its own (#843)
+      if (!move || !n || (t !== viewport && !t.dataset.row)) return
       event.preventDefault()
       move(event.ctrlKey, Math.max(1, Math.floor(height() / rowSize)))
       row = Math.max(0, Math.min(n - 1, row)); col = Math.max(0, Math.min(cols - 1, col))
