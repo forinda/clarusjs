@@ -68,3 +68,15 @@ export function lens(s: Signal<any>, ...keys: PropertyKey[]): Signal<unknown> {
     get initial() { return at(s.initial) },
   }
 }
+
+/**
+ * A @for row's index now, by its key (#1318). `at` gives the list, the row's index and its item, read untracked: a write
+ * in an effect doesn't make it follow the list it changes (#1331 review). @internal
+ */
+export function row<T>(at: () => [readonly T[], number, T], key: (x: T) => unknown): number {
+  const [list, i, item] = untrack(at)
+  const k = key(item)
+  if (i in list && Object.is(key(list[i]!), k)) return i
+  const j = list.findIndex((x) => Object.is(key(x), k))
+  return j < 0 ? i : j
+}

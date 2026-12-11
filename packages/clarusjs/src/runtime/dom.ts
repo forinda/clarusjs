@@ -233,6 +233,29 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
       if (!first && k === current) return
       if (k !== current) {
         dispose?.()
+        // dev only: attach replacing the server's branch loses a field typed in or focused (#1114)
+        if (first && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) for (let n = b.start.nextSibling; n && n !== b.end; n = n.nextSibling) {
+          // Element.prototype's: a form's control named querySelectorAll would shadow the method (#1331 review)
+          for (const f of n instanceof Element ? [n, ...Element.prototype.querySelectorAll.call(n, 'input,textarea,select')] : []) {
+            // Untouched: its default as written, or as the browser fills it in (a range's middle, a color's black; a
+            // select's last [selected] option, else as below)
+            let changed = false
+            // a file input takes no value but '' (its value attribute would throw): changed once it has files
+            if (f instanceof HTMLInputElement && f.type == 'file') changed = !!f.files?.length
+            else if (f instanceof HTMLInputElement) {
+              const d = f.cloneNode() as HTMLInputElement
+              d.value = f.defaultValue
+              changed = (f.value !== f.defaultValue && f.value !== d.value) || f.checked !== f.defaultChecked
+            } else if (f instanceof HTMLTextAreaElement) changed = f.value !== f.defaultValue
+            else if (f instanceof HTMLSelectElement) {
+              const o = [...f.options], marked = o.filter((x) => x.hasAttribute('selected'))
+              // a list box (size > 1) starts with none selected; a drop-down with its first enabled option
+              changed = f.multiple ? o.some((x) => x.selected !== x.hasAttribute('selected'))
+                : f.selectedIndex !== (marked.length ? o.indexOf(marked.at(-1)!) : Number(f.getAttribute('size')) > 1 ? -1 : o.findIndex((x) => !x.disabled))
+            }
+            if (changed || f === document.activeElement) console.warn(`[clarusjs] @if: attach replaced the server's branch, losing ${f.outerHTML.slice(0, 60)}: the browser picked another branch`)
+          }
+        }
         while (b.start.nextSibling && b.start.nextSibling !== b.end) b.start.nextSibling.remove()
         reshaped()
         if (k >= 0) insertHtml(branches[k]!.html(b.end), b.end)

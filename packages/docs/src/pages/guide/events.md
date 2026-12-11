@@ -65,7 +65,32 @@ Handlers are delegated: an island listens once per event type on its own element
 
 Handlers run innermost first, along the path the event took when it started: a handler that removes its own element (a row's delete button) doesn't stop the ones further out. A handler that throws is reported, as an uncaught error is (`window.onerror` and error trackers see it), and the handlers further out still run.
 
-One event's handlers update the page once, after they have all run {since=0.26.0}: `(click)="first = 'Ada'; last = 'Lovelace'"` runs an effect reading both names once, with both, and handlers on the element and on others further out in the same island update together. An island inside another runs its own handlers in a batch of its own, before the outer island's: if both write the same shared state, an effect can see the inner island's writes first. So the page shows the change after the handler returns: a handler that writes state and then reads the DOM it changes sees it as it was. Read the DOM after an `await` (the writes before it have been applied by then), or in an `effect()`. Writes after an `await` aren't part of the event's update; each updates on its own, or [batch()](/reference/runtime#batch) groups them.
+One event's handlers update the page once, after they have all run {since=0.26.0}: `(click)="first = 'Ada'; last = 'Lovelace'"` runs an effect reading both names once, with both, and handlers on the element and on others further out in the same island update together. An island inside another runs its own handlers in a batch of its own, before the outer island's: if both write the same shared state, an effect can see the inner island's writes first. So the page shows the change after the handler returns: a handler that writes state and then reads the DOM it changes sees it as it was, and a call on an element the write shows or un-hides (`focus()`, `scrollIntoView()`, `showModal()`) does nothing, because the element is still `inert`, `hidden` or not inserted. Await [tick()](/reference/runtime#tick) first (`open = false; await tick(); trigger.focus()`), or do it in an `effect()`. Writes after an `await` aren't part of the event's update; each updates on its own, or [batch()](/reference/runtime#batch) groups them.
+
+Edit shows a field in place of the name; the handler awaits `tick()` before selecting the field's text, since the field isn't on the page until then:
+
+<tickDemo />
+
+```tscl
+<script lang="ts">
+  import { tick } from 'clarusjs/runtime'
+  let name = state('Ada Lovelace')
+  let editing = state(false)
+  let field: HTMLInputElement | undefined
+  const keep = (el: HTMLInputElement) => { field = el; return () => { field = undefined } }
+  async function edit() {
+    editing = true // the field isn't on the page yet
+    await tick() // now it is
+    field?.select()
+  }
+</script>
+
+@if (editing) {
+  <input [(value)]="name" [use]="keep" (blur)="editing = false" />
+} @else {
+  <p>{{ name }} <button type="button" (click)="edit()">Edit</button></p>
+}
+```
 
 While a handler runs, `$event.currentTarget` is the element the handler is on, as with a listener of its own (`$event.target` is where the event started, which can be a child of it). Read it in the handler, before any `await`: afterwards it is `null`, as for any event once it has been dispatched.
 

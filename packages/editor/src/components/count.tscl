@@ -19,7 +19,7 @@
   let over = state(false)
   // follows the field [field] names, again whenever a parent changes it
   function wire() {
-    let off
+    let off: (() => void) | undefined
     const stop = effect(() => {
       const id = props.field
       off?.()

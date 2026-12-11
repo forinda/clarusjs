@@ -130,7 +130,7 @@
   <slot name="bottom"></slot>
   {{-- The drawer's links row: config.menuLinks, then the social links. --}}
   <div
-    class="sidebar-links mt-auto justify-between gap-x-3 gap-y-1 border-t border-rule pt-3 text-[13px] font-medium [&_a]:text-accent [&_a]:no-underline"
+    class="sidebar-links mt-auto justify-start gap-x-4 gap-y-1 border-t border-rule pt-3 text-[13px] font-medium [&_a]:text-accent [&_a]:no-underline"
   >
     @for (link of [...(props.config.menuLinks ?? []), ...(props.config.social ?? [])]; track link.href) {
       <a [href]="link.href">{{ link.label }}</a>

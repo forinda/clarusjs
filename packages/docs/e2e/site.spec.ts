@@ -69,7 +69,7 @@ for (const { path } of guides) {
 
 test('every header nav link, followed as written, lands on a page', async ({ page }) => {
   await page.goto('/')
-  const hrefs = (await page.locator('header nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
+  const hrefs = (await page.locator('header nav.top-nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
     .filter((href) => href.startsWith('/')) // the site's own pages; external links are not ours to test
   expect(hrefs).toEqual(sections.map((s) => s.href))
   for (const href of hrefs) {
@@ -1665,6 +1665,29 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   expect(await list.evaluate((el) => getComputedStyle(el).position)).toBe('fixed') // a drawer over the page
   await page.getByRole('button', { name: 'Close the menu' }).click()
   await expect(list).toBeHidden()
+})
+
+test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section links as a modal drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  await expect(page.locator('.site-header .top-nav')).toBeHidden()
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await expect(menu).toBeVisible()
+  expect(await menu.evaluate((el) => getComputedStyle(el).position)).toBe('fixed')
+  await expect(menu.getByRole('link', { name: 'Guide' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused() // focus back on ☰
+  // Widened while open (a phone turned sideways): it closes, and the page isn't left inert (#1331 review)
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(menu).toBeVisible()
+  await page.setViewportSize({ width: 800, height: 800 })
+  expect(await page.locator('#site-menu').evaluate((el) => el.matches(':popover-open'))).toBe(false)
+  expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
+  // Wider, the section links are in the header and ☰ is gone
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
+  await expect(page.locator('.site-header .top-nav')).toBeVisible()
 })
 
 test('review: a release page\'s TechArticle points at that release, not the release index', async ({ page }) => {
@@ -4255,6 +4278,27 @@ test('#904: offline, a link stays on the page (no browser error page); back onli
   await page.evaluate(() => (document.querySelector('a[href="/guide/components"]') as HTMLAnchorElement).click())
   await expect(page.locator('h1')).toContainText('Components')
   expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // swapped in, not loaded
+})
+
+test('#1054: offline, a Back that fails puts the URL back where the page is; back online, Back works', async ({ page, context }) => {
+  await page.goto('/guide/components')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => { (window as { __same?: boolean }).__same = true })
+  await page.evaluate(() => (document.querySelector('a[href="/guide/styles"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Styles')
+  await page.route('**/guide/components/**', (route) => route.abort('internetdisconnected')) // its fragment, uncached
+  await context.setOffline(true)
+  await page.evaluate(() => history.back())
+  await page.waitForTimeout(500)
+  // The page didn't change, and neither does the URL in the end: they agree.
+  await expect(page.locator('h1')).toContainText('Styles')
+  await expect(page).toHaveURL(/\/guide\/styles$/)
+  expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true)
+  await page.unroute('**/guide/components/**')
+  await context.setOffline(false)
+  await page.evaluate(() => history.back())
+  await expect(page.locator('h1')).toContainText('Components')
+  await expect(page).toHaveURL(/\/guide\/components$/)
 })
 
 test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {

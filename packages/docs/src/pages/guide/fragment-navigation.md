@@ -16,7 +16,7 @@ clarusjs({ fragments: true })
 ## How it works
 
 1. The build writes each page's fragment next to it: `guide/lists/index.frag.html` holds the page's title and its swap region. Server routes serve theirs from the handler.
-1. A small script (about 1.6 KB gzip) handles clicks to other pages on the site: it fetches the fragment, swaps the region, updates the title and attaches the page's islands. The islands that attach right away start loading as soon as the fragment arrives, while its stylesheets load and `beforeSwap` hooks run; the swap never waits for them.
+1. A small script (about 1.7 KB gzip) handles clicks to other pages on the site: it fetches the fragment, swaps the region, updates the title and attaches the page's islands. The islands that attach right away start loading as soon as the fragment arrives, while its stylesheets load and `beforeSwap` hooks run; the swap never waits for them.
 1. The new page's stylesheets keep its order: one not loaded yet goes before the next one the page links, so the cascade is the same as on a normal load. Stylesheets already loaded stay on, including those the new page doesn't link.
 1. Only the region and the title change: `<html>`'s attributes, such as `lang`, stay the first page's. A `<script inline>` in the region runs when a page is loaded, not when it arrives by a swap (scripts parsed from a fragment never run): put per-page behaviour in an island, which attaches on every arrival.
 1. Back and forward work as usual. If anything fails, the page loads normally. Offline, the visitor stays on the page they were on (with what they typed in it) and the link works again once they are back online.

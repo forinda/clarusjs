@@ -53,9 +53,27 @@
     setSource(starter.source)
   }
 
+  // Share: the link (the code is in its #) goes to the address bar, then to the device's share sheet where the browser
+  // has one (phones, Safari, Chrome on macOS and Windows), else to the clipboard.
   async function share() {
     history.replaceState(null, '', '#' + (await encode(currentSource())))
-    status = 'The link to this code is in the address bar.'
+    const url = location.href
+    const inBar = 'The link to this code is in the address bar.'
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'clarusjs playground', url })
+        status = 'Shared. ' + inBar
+      } catch {
+        status = inBar // cancelled (or refused): the link is still there to copy
+      }
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      status = 'Link copied. It is in the address bar too.'
+    } catch {
+      status = inBar
+    }
   }
 
   // The tabs pattern: arrows (and Home/End) move between tabs, selecting as they go.
@@ -232,7 +250,7 @@
   <div class="repl-bar">
     <h1 class="repl-title">Playground</h1>
     <label class="repl-examples">
-      Example
+      <span class="repl-examples-text">Example</span>
       <select (change)="pick($event.target)">
         <option value="">Choose…</option>
         @for (s of starters; track s.name) {

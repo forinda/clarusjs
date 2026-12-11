@@ -360,3 +360,105 @@ test('#1017 review: a client route installing the next page\'s <html> keeps scro
   expect(style.scrollBehavior).toBe('smooth')
   document.documentElement.removeAttribute('style')
 })
+
+test('#1054: offline, a Back that fails goes back to the entry still shown, which loads nothing', async () => {
+  const traverseTo = vi.fn()
+  vi.stubGlobal('navigation', { currentEntry: { key: 'shown' }, traverseTo })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    failing = true
+    const back = event('http://x/app/earlier', { navigationType: 'traverse', destination: { url: 'http://x/app/earlier', sameDocument: false, key: 'earlier' } })
+    nav(back)
+    await expect(back.handler!()).rejects.toThrow('500')
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).toHaveBeenCalledWith('shown')
+    expect(reload).not.toHaveBeenCalled()
+    expect(assign).not.toHaveBeenCalled()
+    // That traversal: its URL only, no render
+    failing = false
+    const restore = event('http://x/app/now', { navigationType: 'traverse', destination: { url: 'http://x/app/now', sameDocument: false, key: 'shown' } })
+    let intercepted = false
+    restore.intercept = () => { intercepted = true }
+    nav(restore)
+    expect(intercepted).toBe(true)
+    expect(rendered).toEqual([])
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})
+
+test('#1331 review: offline, a Back whose page swapped in and then failed (an afterSwap hook) keeps its URL', async () => {
+  const traverseTo = vi.fn()
+  vi.stubGlobal('navigation', { currentEntry: { key: 'shown' }, traverseTo })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    // The page swaps in (its gate let it), then something after the swap fails
+    const late: Render = async (_url, gate) => { if (await gate()) throw new Error('afterSwap') }
+    const back = event('http://x/app/earlier', { navigationType: 'traverse', destination: { url: 'http://x/app/earlier', sameDocument: false, key: 'earlier' } })
+    onNavigate(back, () => late)
+    await expect(back.handler!()).rejects.toThrow('afterSwap')
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).not.toHaveBeenCalled() // the page shown is the new URL's
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})
+
+test('#1331 review: offline, a failed Back doesn\'t traverse back over a navigation started after it (onNavigateError)', async () => {
+  const traverseTo = vi.fn()
+  vi.stubGlobal('navigation', { currentEntry: { key: 'shown' }, traverseTo })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    failing = true
+    const back = event('http://x/app/earlier', { navigationType: 'traverse', destination: { url: 'http://x/app/earlier', sameDocument: false, key: 'earlier' } })
+    nav(back)
+    await expect(back.handler!()).rejects.toThrow('500')
+    failing = false
+    nav(event('http://x/app/offline')) // the page's own reaction to the error, before the timer
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).not.toHaveBeenCalled()
+    // and nothing waits to swallow a later traversal to that entry
+    const later = event('http://x/app/now', { navigationType: 'traverse', destination: { url: 'http://x/app/now', sameDocument: false, key: 'shown' } })
+    nav(later)
+    await later.handler!()
+    expect(rendered).toContain('/app/now')
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})
+
+test('#1331 review: offline, a Back that supersedes a Back still loading restores the page shown, not the one never rendered', async () => {
+  const traverseTo = vi.fn()
+  const nav0 = { currentEntry: { key: 'C' }, traverseTo }
+  vi.stubGlobal('navigation', nav0)
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    const toC = event('http://x/app/c', { navigationType: 'traverse', destination: { url: 'http://x/app/c', sameDocument: false, key: 'C' } })
+    onNavigate(toC, () => async (_url, gate) => void (await gate()))
+    await toC.handler!() // C is shown
+    let release!: () => void
+    const slow: Render = (_url, gate, signal) => new Promise((ok, no) => { release = () => ok(gate()); signal?.addEventListener('abort', () => no(new Error('aborted'))) })
+    const ctrl = new AbortController()
+    const toB = event('http://x/app/b', { navigationType: 'traverse', destination: { url: 'http://x/app/b', sameDocument: false, key: 'B' }, signal: ctrl.signal })
+    onNavigate(toB, () => slow)
+    nav0.currentEntry = { key: 'B' } // a traverse commits its URL at once
+    toB.handler!().catch(() => {})
+    ctrl.abort() // the second Back takes over
+    failing = true
+    const toA = event('http://x/app/a', { navigationType: 'traverse', destination: { url: 'http://x/app/a', sameDocument: false, key: 'A' } })
+    nav(toA)
+    await expect(toA.handler!()).rejects.toThrow('500')
+    await new Promise((r) => setTimeout(r))
+    expect(traverseTo).toHaveBeenCalledWith('C') // page C is still the one shown
+  } finally {
+    online.mockRestore()
+    vi.unstubAllGlobals()
+    vi.stubGlobal('location', { href: 'http://x/', reload, assign })
+  }
+})

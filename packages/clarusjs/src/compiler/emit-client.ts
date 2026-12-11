@@ -122,6 +122,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`
   // #1299: a change in place to a state, compiled to a copy along its path (in the script or a handler).
+  if (out.includes('__cl_row(')) out = `import { row as __cl_row } from 'clarusjs/runtime'\n${out}`
   if (out.includes('__cl_write(')) out = `import { write as __cl_write } from 'clarusjs/runtime'\n${out}`
   return out
 }

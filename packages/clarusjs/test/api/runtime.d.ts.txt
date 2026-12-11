@@ -69,6 +69,9 @@ export declare function state<T>(initial: T): Signal<T>;
 // styleValue
 export declare function styleValue(value: unknown): string;
 
+// tick
+export declare const tick: () => Promise<void>;
+
 // UNSAFE_URL
 export declare const UNSAFE_URL = "about:invalid#unsafe";
 

@@ -1,0 +1,24 @@
+{{-- The events guide's tick() example: Edit shows a field, and focus moves into it once it is on the page. --}}
+<script lang="ts">
+  import { tick } from 'clarusjs/runtime'
+  let name = state('Ada Lovelace')
+  let editing = state(false)
+  let field: HTMLInputElement | undefined
+  const keep = (el: HTMLInputElement) => { field = el; return () => { field = undefined } }
+  async function edit() {
+    editing = true // the field isn't on the page yet
+    await tick() // now it is
+    field?.select()
+  }
+  function done(event: KeyboardEvent) {
+    if (event.key === 'Enter' || event.key === 'Escape') editing = false
+  }
+</script>
+
+<div class="tick-demo">
+  @if (editing) {
+    <label>Name <input [(value)]="name" [use]="keep" (keydown)="done($event)" (blur)="editing = false" /></label>
+  } @else {
+    <p>{{ name }} <button type="button" (click)="edit()">Edit</button></p>
+  }
+</div>

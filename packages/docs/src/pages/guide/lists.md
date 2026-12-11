@@ -58,6 +58,43 @@ A component with neither a `<script>` nor an `@model` renders on the server only
 
 Other nestings the HTML parser rewrites, in any component (a `<div>` row straight in `<tbody>`, which the browser moves before the table; a `<div>` inside `<p>`), are lint warnings: [`html-nesting`](/guide/lint#rules).
 
+## Reordering rows
+
+A list reorders by being set to a new order: a keyed `@for` moves the rows it already has, with their state and focus, and only the rows whose `$index` changed update their text. Here the rows are reranked by dragging (pointer or touch), by the keyboard (focus a row, Space picks it up, ↑ ↓ move it, Space drops it), or by typing a rank, and deleted:
+
+<rankingDemo />
+
+```tscl
+<script lang="ts">
+  import { dragDrop } from '@clarusjs/ui-primitives/drag-drop.js'
+  let rows = state([{ id: 1, name: 'Write the docs' }, { id: 2, name: 'Fix the build' }])
+  function move(id: number, to: number) {
+    const from = rows.findIndex((r) => r.id === id)
+    if (from < 0) return // deleted while it was held
+    const next = rows.toSpliced(from, 1)
+    next.splice(to, 0, rows[from]!)
+    rows = next
+  }
+  const wire = (el: HTMLElement) => dragDrop(el, { onDrop: ({ item, index }) => move(Number(item.dataset.drag), index) })
+</script>
+
+<table [use]="wire">
+  <tbody data-drop="tasks" aria-label="Tasks">
+    @for (r of rows; track r.id) {
+      <tr [data-drag]="r.id" tabindex="0">
+        <td>{{ $index + 1 }}</td>
+        <td>{{ r.name }}</td>
+        <td><button type="button" (click)="rows = rows.filter((x) => x.id !== r.id)">Delete</button></td>
+      </tr>
+    }
+  </tbody>
+</table>
+```
+
+- **[`dragDrop()`](https://ui.clarusjs.com/components/drag-drop/)** from `@clarusjs/ui-primitives` moves nothing itself: it says where the item went (`onDrop`), and the list is set in that order. Each step is announced to screen readers. A field or button inside a row keeps its own keys.
+- **Key by the item** (`track r.id`), never `track $index`: by position, a moved row would hand its state and focus to the row that took its place.
+- **A long list:** a move near the top shifts every row's `$index`, so every rank cell updates. Measured in Chromium with the CPU slowed 4×, a rerank or delete answers in under 120 ms at 1,000 rows, except a delete that also moves focus (320 ms), because focusing makes the browser restyle every row at once. For thousands of rows, give the table `table-layout: fixed` and the rows `content-visibility: auto` (a 5,000-row rerank went from 1.2 s to 160 ms), or show a window of the list.
+
 ## Nested loops {since=0.17.0}
 
 Inside a nested `@for`, `$index` and the other names are the inner loop's. To use the outer row's, name it in the outer loop's header with `let`:

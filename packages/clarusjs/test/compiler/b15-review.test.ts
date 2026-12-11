@@ -116,3 +116,52 @@ test('a logical assignment whose value writes the same state keeps both writes',
   click('.go')
   expect(log()).toBe('1|1|x')
 })
+
+test('#1318: a row written after a function the handler calls reorders the list is the row clicked', async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }, { id: 3, done: false }])
+  function flip() { todos = todos.toReversed() }
+</script>
+<div><ul>@for (t of todos; track t.id) {<li><button type="button" class="t" (click)="flip(); t.done = true; t.done = !t.done; t.done = true">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 0) // row 1
+  expect(log()).toBe('3-,2-,1+')
+})
+
+test('#1331 review: a keyed row\'s logical assignment whose value runs code is written to the row', async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+  function yes() { return true }
+</script>
+<div><ul>@for (t of todos; track t.id) {<li><button type="button" class="t" (click)="t.done ||= yes()">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 1)
+  expect(log()).toBe('1-,2+')
+})
+
+test("#1331 review: a row tracked by t['id'] keeps its write when the handler has a local named id", async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+</script>
+<div><ul>@for (t of todos; track t['id']) {<li><button type="button" class="t" (click)="const id = t.id; t.done = id > 0">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 0)
+  expect(log()).toBe('1+,2-')
+})
+
+test('#1331 review: a keyed row written in an effect the handler starts doesn\'t make the effect follow its list', async () => {
+  const log = await mount(`<script>
+  import { effect } from 'clarusjs/runtime'
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+  const arm = (f) => effect(f)
+</script>
+<div><ul>@for (t of todos; track t.id) {<li><button type="button" class="t" (click)="arm(() => { t.done = true })">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 1)
+  expect(log()).toBe("1-,2+") // it ran, and its write (a new list) didn't run it again: no loop
+})
+
+test('#1331 review: a comma expression in track stays the key', async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }])
+</script>
+<div><ul>@for (t of todos; track t.done, t.id) {<li><button type="button" class="t" (click)="t.done = true">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 1)
+  expect(log()).toBe('1-,2+')
+})

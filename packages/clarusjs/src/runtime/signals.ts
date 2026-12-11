@@ -178,6 +178,21 @@ const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
 const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean } }
 
 /**
+ * Resolves once the writes made so far are on the page: an event's update is applied after all its handlers
+ * return, so a handler that shows or un-hides an element waits for it before focusing or scrolling to it.
+ * @example
+ * ```ts
+ * const open = state(true)
+ * const trigger = document.createElement('button')
+ * open.set(false) // takes [inert] off the trigger
+ * await tick()
+ * trigger.focus()
+ * ```
+ * @see https://clarusjs.com/reference/runtime#tick
+ */
+export const tick = (): Promise<void> => Promise.resolve()
+
+/**
  * Run `fn`, then the effects its writes affect, once each: they never see some of its writes without the others.
  * Returns what `fn` returns. An island's event handlers run in one already.
  * @example

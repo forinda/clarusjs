@@ -17,6 +17,28 @@ import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
 import { componentNames } from './libraries.ts'
 import type { ComponentNames } from '../compiler/components.ts'
 import { findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
+/**
+ * Bare imports of packages' components, to pre-bundle (#1166); other packages' as `pkg > dep`. ponytail: a pattern,
+ * not the parser.
+ * @internal
+ */
+export function packageImports(parts: readonly (readonly [pkg: string, file: string])[]): string[] {
+  const out = new Set<string>()
+  for (const [pkg, file] of parts) {
+    let source: string
+    try { source = readFileSync(file, 'utf8') } catch { continue }
+    // Script imports, and @import directives (at a line's start) of modules
+    // (comments out: `from /* c */ 'x'`; a <style>'s CSS @import is no module)
+    const texts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]!.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').replace(/(^|[;\n])\s*import\b/g, '$1@import'))
+    for (const text of [...texts, source.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')]) {
+      for (const [, kind, spec] of text.matchAll(/(?:^|[;\n])[ \t]*@import\s+(type\s)?(?:[\w$*{}\s,]+?\s+from\s*)?['"]([^'"]+)['"]/g)) {
+        if (kind || /^[./]|^(clarusjs|virtual:)(\/|$)|\.(tscl|css|scss|sass|less|styl)$/.test(spec!)) continue
+        out.add(spec === pkg || spec!.startsWith(pkg + '/') ? spec! : `${pkg} > ${spec}`)
+      }
+    }
+  }
+  return [...out].sort()
+}
 export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
 export { gitDates } from './sitemap.ts'
@@ -260,7 +282,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const name = packageOfFile(file)
           if (name) shipping.add(name)
         }
-        if (shipping.size) config.ssr = { noExternal: [...shipping] }
+        // and @clarusjs ones: some ship .ts sources, which Node won't strip under node_modules (#1163)
+        config.ssr = { noExternal: [...shipping, /^@clarusjs\//] }
+        // Vite's scan skips .tscl under node_modules: their imports would load raw, a second copy (#1166)
+        if (env.command === 'serve') {
+          const include = packageImports(listed.flatMap((file) => { const name = packageOfFile(file); return name ? [[name, file] as const] : [] }))
+          if (include.length) config.optimizeDeps = { include }
+        }
         // Vercel and Cloudflare run the server with nothing installed: every dependency goes in the bundle.
         if (options.adapter === 'vercel' || options.adapter === 'cloudflare') config.ssr = { noExternal: true }
       }
