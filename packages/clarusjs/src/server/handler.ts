@@ -723,7 +723,7 @@ export function createHandler(
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
-      checkPage(found.route.path, html)
+      checkPage(found.route.path, html, { fragments: options.fragments })
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
       // ponytail: lang is always "en"; a page in another language writes its own <html lang> (or a layout does).
       if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="en"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`

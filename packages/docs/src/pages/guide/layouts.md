@@ -82,6 +82,8 @@ A layout takes inputs like any component: the title, a description, the current 
 
 `clarusjs check` checks what a page passes against these inputs, as for any component.
 
+With [fragment navigation](/guide/fragment-navigation) and a `data-cl-swap` region, only that region changes on a navigation: a nav like this one outside it keeps the first page's `aria-current`. Put it inside the region, or swap the whole body ([Choosing what's swapped](/guide/fragment-navigation#choosing-whats-swapped)).
+
 ## Named slots: a sidebar, a hero
 
 The page fills the default slot; named slots take other parts. A slot's own content is the fallback when the page leaves it empty.

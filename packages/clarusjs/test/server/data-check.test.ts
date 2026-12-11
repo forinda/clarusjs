@@ -38,3 +38,19 @@ test('#1125: a doctype, comments, whitespace and <cl-head> before <html> are fin
   checkPage('/fragment', '<p>no document</p><!-- <html> -->')
   expect(warn).not.toHaveBeenCalled()
 })
+
+test('#849: with fragments on, aria-current outside the swap region (it keeps the first page\'s value) is said once', () => {
+  const page = (route: string) => `<!doctype html><html><body><header><nav><a href="/a" aria-current="page">A</a><a href="/b">B</a></nav></header><main data-cl-swap><div><p>${route}</p></div></main></body></html>`
+  checkPage('/s/a', page('/s/a'), { fragments: true })
+  checkPage('/s/b', page('/s/b'), { fragments: true }) // one warning for the site, not one per page
+  expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([
+    expect.stringMatching(/^\[clarusjs\] \/s\/a: aria-current outside the page's data-cl-swap region keeps the first page's value after a client navigation.*https:\/\/clarusjs\.com\/guide\/fragment-navigation/),
+  ])
+})
+
+test('#849: quiet without fragments, inside the region, or without a region (the whole body swaps)', () => {
+  checkPage('/q/1', '<html><body><a aria-current="page" href="/">x</a><main data-cl-swap>y</main></body></html>')
+  checkPage('/q/2', '<html><body><main data-cl-swap><a aria-current="page" href="/">x</a><main>nested</main></main></body></html>', { fragments: true })
+  checkPage('/q/3', '<html><body><a aria-current="page" href="/">x</a><main>y</main></body></html>', { fragments: true })
+  expect(warn).not.toHaveBeenCalled()
+})
