@@ -543,7 +543,7 @@ test('a finished transition leaves no timer behind, and the loader is asked once
     await after(0)
     expect(island.querySelector('p.a')).toBe(null)
     expect(vi.getTimerCount()).toBe(0)
-    expect(asked.length - before).toBe(2) // B's insert, then one clean-up for both leaving elements
+    expect(asked.length - before).toBe(1) // one clean-up for both leaving elements (B's insert has no island: no scan, #843)
   } finally {
     delete (globalThis as Record<string, unknown>).__clAttach
   }
