@@ -33,6 +33,8 @@ Mark the region with `data-cl-swap`; without one, the whole `<body>` is swapped.
 </body>
 ```
 
+Nothing outside the region changes on a navigation: it keeps what the first page rendered. That's right for a logo or a search box, but not for what depends on the page. A layout's active link (`aria-current`), its `path`-driven text and its loader's data all stay at the first page's values. Put those inside the region, or swap the whole body. With a region, the server warns once when a page has `aria-current` outside it.
+
 ## Keeping elements
 
 An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are. A kept element crosses sign-in and sign-out too: put who it's for in the key (`data-cl-persist="account-{{ user?.id ?? 'anon' }}"`), or sign out with a full page load. Give each kept element its own key: when a page has a key twice, the element already on the page goes to the first, and the second is the new page's own.
