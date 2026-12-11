@@ -1,41 +1,31 @@
 @import copyButton from '@clarusjs/theme-docs/copy.tscl'
 @import docsLayout from '~/layouts/docs.tscl'
 @import clickCounter from '~/components/counter.tscl'
-@import docsCallout from '@clarusjs/theme-docs/callout.tscl'
 @import whatShips from '~/components/what-ships.tscl'
 @import todoList from '~/components/todo.tscl'
 @import todoSummary from '~/components/todo-summary.tscl'
 
 <docsLayout [title]="'Clear, compiled views'">
+  {{-- The hero (#1204): the pitch, and beside it a console with the page's one island next to its source. --}}
   <section class="hero">
-    <img src="/logo.svg" alt="" width="96" height="96" />
-    <h1>clarus<span class="js">.js</span></h1>
-    <p class="tagline">Clear, compiled views.</p>
-    <p>
-      Write components in a familiar template language. clarusjs compiles them to plain server HTML and ships JavaScript
-      only for the parts that are interactive. You can always see where each line runs.
-    </p>
-    <p class="actions">
-      <a class="button" href="/guide/getting-started">Get started</a>
-      <a class="button ghost" href="https://github.com/forinda/clarusjs">GitHub</a>
-    </p>
-  </section>
-
-  {{-- The bento (#372): what clarusjs gives you, with the live parts as cards. --}}
-  <section class="bento-section" aria-labelledby="bento-title">
-    <h2 id="bento-title">What you get</h2>
-    <div class="bento">
-      <article class="bento-card span-4 tall">
-        <p class="bento-kicker"><icon name="lucide:zap" /> Islands</p>
-        <h3>This page has one island</h3>
-        <p>
-          Everything here is static HTML, rendered at build time. The button is a component with a
-          <code>&lt;script&gt;</code>, so it is the only thing that ships JavaScript. Click it.
-        </p>
-        <div class="demo"><clickCounter [start]="0" /></div>
-        <whatShips attach="interaction" />
-        <div class="sample">
-          <pre tabindex="0"><code verbatim lang="tscl">@input start: number = 0
+    <div class="hero-pitch">
+      <img src="/logo.svg" alt="" width="64" height="64" />
+      <h1>clarus<span class="js">.js</span></h1>
+      <p class="tagline">Clear, compiled views.</p>
+      <p>
+        Write components in a familiar template language. clarusjs compiles them to plain server HTML and ships
+        JavaScript only for the parts that are interactive. You can always see where each line runs.
+      </p>
+      <p class="actions">
+        <a class="button" href="/guide/getting-started">Get started</a>
+        <a class="button ghost" href="https://github.com/forinda/clarusjs">GitHub</a>
+      </p>
+      <div class="sample install"><code verbatim>pnpm add clarusjs && pnpm add -D vite</code><copyButton attach="interaction" [label]="'install'" /></div>
+    </div>
+    <div class="hero-console">
+      <p class="console-bar"><span>src/components/counter.tscl</span><span>island</span></p>
+      <div class="sample">
+        <pre tabindex="0"><code verbatim lang="tscl">@input start: number = 0
 
 <script>
   let count = state(start)
@@ -44,10 +34,23 @@
 </script>
 
 <button (click)="add()">Clicked {{ count }} times (double: {{ double }})</button></code></pre>
-          <copyButton attach="interaction" />
-        </div>
-      </article>
+        <copyButton attach="interaction" [label]="'counter.tscl'" />
+      </div>
+      <div class="console-out">
+        <p>
+          This page is static HTML. The button is the one component with a <code>&lt;script&gt;</code>, so it is the
+          only thing that ships JavaScript. Click it.
+        </p>
+        <div class="demo"><clickCounter [start]="0" /></div>
+        <whatShips attach="interaction" />
+      </div>
+    </div>
+  </section>
 
+  {{-- The bento (#372): what clarusjs gives you, with the live parts as cards. --}}
+  <section class="bento-section" aria-labelledby="bento-title">
+    <h2 id="bento-title">What you get</h2>
+    <div class="bento">
       <article class="bento-card span-2">
         <p class="bento-kicker"><icon name="lucide:code" /> HTML first</p>
         <h3>No script, no JavaScript</h3>
@@ -64,6 +67,13 @@
           <li>Only the parts that change update</li>
         </ol>
         <p>Nothing renders twice, so nothing can mismatch.</p>
+      </article>
+
+      <article class="bento-card span-2">
+        <p class="bento-kicker"><icon name="lucide:feather" /> Small</p>
+        <h3>A runtime of about 6 KB</h3>
+        <p class="bento-stat">6.1 KB</p>
+        <p>Gzipped, in the browser. A size test in the repo keeps it there, and another keeps this number true.</p>
       </article>
 
       <article class="bento-card span-3">
@@ -89,7 +99,7 @@ src/pages/index.tscl:3:13 error TS2339:
         <a class="bento-link" href="/guide/type-checking">Type checking →</a>
       </article>
 
-      <article class="bento-card span-2">
+      <article class="bento-card span-3">
         <p class="bento-kicker"><icon name="lucide:route" /> Rendering</p>
         <h3>Static, server or client</h3>
         <ul class="bento-routes">
@@ -100,14 +110,7 @@ src/pages/index.tscl:3:13 error TS2339:
         <a class="bento-link" href="/guide/rendering-modes">Rendering modes →</a>
       </article>
 
-      <article class="bento-card span-2">
-        <p class="bento-kicker"><icon name="lucide:feather" /> Small</p>
-        <h3>A runtime of about 6 KB</h3>
-        <p class="bento-stat">6.1 KB</p>
-        <p>Gzipped, in the browser. A size test in the repo keeps it there, and another keeps this number true.</p>
-      </article>
-
-      <article class="bento-card span-2">
+      <article class="bento-card span-3">
         <p class="bento-kicker"><icon name="lucide:bot" /> AI agents</p>
         <h3>Checks for agents too</h3>
         <p>An MCP server to check, compile and search the docs, and the conventions for <code>AGENTS.md</code>.</p>
@@ -141,13 +144,6 @@ src/pages/index.tscl:3:13 error TS2339:
       </a>
     </div>
   </section>
-
-  <docsCallout
-    ><p>
-      This site is built with clarusjs: its pages are static HTML, and only the interactive parts ship JavaScript. Every
-      feature it uses is tested here in a real browser.
-    </p></docsCallout
-  >
 </docsLayout>
 <style scoped>
   /* Home: a bento grid (#372), as on tailwindcss.com and nextjs.org. Six columns from 960px, two from 640px, then one. */
@@ -169,7 +165,7 @@ src/pages/index.tscl:3:13 error TS2339:
     min-width: 0;
     padding: 24px;
     border: 1px solid var(--rule);
-    border-radius: 20px;
+    border-radius: var(--ui-radius-lg);
     background: linear-gradient(180deg, var(--surface), var(--bg) 140%);
   }
   .bento-card:hover {
@@ -181,12 +177,6 @@ src/pages/index.tscl:3:13 error TS2339:
   .bento-card.span-3 {
     grid-column: span 3;
   }
-  .bento-card.span-4 {
-    grid-column: span 4;
-  }
-  .bento-card.tall {
-    grid-row: span 2;
-  }
   .bento-card h3 {
     margin: 0;
     font-size: 19px;
@@ -195,13 +185,6 @@ src/pages/index.tscl:3:13 error TS2339:
   .bento-card p {
     margin: 0;
     color: var(--muted);
-  }
-  .bento-card .demo,
-  .bento-card .sample {
-    margin: 4px 0 0;
-  }
-  .bento-card .sample {
-    margin-top: auto;
   }
   .bento-kicker svg {
     vertical-align: -0.15em;
@@ -224,7 +207,7 @@ src/pages/index.tscl:3:13 error TS2339:
   .bento-code {
     margin: auto 0 0;
     padding: 14px 16px;
-    border-radius: 12px;
+    border-radius: var(--ui-radius-md);
     font-size: 13px;
     overflow-x: auto;
   }
@@ -248,7 +231,7 @@ src/pages/index.tscl:3:13 error TS2339:
     gap: 10px;
     margin: 0;
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: var(--ui-radius-md);
     background: var(--bg);
     border: 1px solid var(--rule);
     font-size: 14px;
@@ -279,7 +262,7 @@ src/pages/index.tscl:3:13 error TS2339:
     align-items: center;
     margin: 0;
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: var(--ui-radius-md);
     background: var(--bg);
     border: 1px solid var(--rule);
     font-size: 14px;
@@ -312,12 +295,8 @@ src/pages/index.tscl:3:13 error TS2339:
     .bento-card.span-2 {
       grid-column: span 1;
     }
-    .bento-card.span-3,
-    .bento-card.span-4 {
+    .bento-card.span-3 {
       grid-column: span 2;
-    }
-    .bento-card.tall {
-      grid-row: auto;
     }
   }
   @media (max-width: 639px) {
@@ -325,8 +304,7 @@ src/pages/index.tscl:3:13 error TS2339:
       grid-template-columns: minmax(0, 1fr);
     }
     .bento-card.span-2,
-    .bento-card.span-3,
-    .bento-card.span-4 {
+    .bento-card.span-3 {
       grid-column: auto;
     }
     .bento-card {

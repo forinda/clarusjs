@@ -17,6 +17,8 @@ test('Bridge: the look applies, over the theme, with the site\'s fonts loaded fr
       h1: css('h1').fontFamily,
       body: css('body').fontFamily,
       code: css('pre code').fontFamily,
+      // code reads as typed: no ligature turns => into an arrow
+      ligatures: css('pre code').fontVariantLigatures,
       mono: document.fonts.check('16px "JetBrains Mono Variable"'),
       sans: document.fonts.check('16px "IBM Plex Sans Variable"'),
       cut: css('.code-block').clipPath,
@@ -34,6 +36,7 @@ test('Bridge: the look applies, over the theme, with the site\'s fonts loaded fr
   expect(look.marker).toBe('""')
   expect(look.rail).toBe('1px')
   expect(look.radius).toBe('0px')
+  expect(look.ligatures).toBe('none')
   expect(fonts.length).toBeGreaterThan(0)
   for (const url of fonts) expect(new URL(url).origin).toBe(new URL(page.url()).origin)
 })

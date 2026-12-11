@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pagesNav } from '@clarusjs/theme-docs/nav.ts'
@@ -1435,6 +1435,25 @@ test('home: two ways in, Learn and Docs', async ({ page }) => {
   await expect(ways.locator('a.way').nth(1)).toHaveAttribute('href', '/guide/what-is-clarusjs')
 })
 
+test('home (#1204): the hero pairs the pitch with a console (the island beside its source) and an install line to copy; no closing callout', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/')
+  const hero = page.locator('.hero')
+  await expect(hero.locator('.install code')).toHaveText('pnpm add clarusjs && pnpm add -D vite')
+  await expect(hero.locator('.install button.copy')).toHaveAccessibleName('Copy code: install')
+  const consoleBox = hero.locator('.hero-console')
+  await expect(consoleBox.locator('cl-island[c="counter"]')).toHaveCount(1)
+  await expect(consoleBox.locator('pre code')).toContainText('@input start: number = 0')
+  // Side by side on a desktop, the pitch first; stacked on a phone.
+  const [pitch, panel] = [await hero.locator('.hero-pitch').boundingBox(), await consoleBox.boundingBox()]
+  expect(panel!.x).toBeGreaterThan(pitch!.x + pitch!.width - 1)
+  await page.setViewportSize({ width: 390, height: 900 })
+  const [pitchPhone, panelPhone] = [await hero.locator('.hero-pitch').boundingBox(), await consoleBox.boundingBox()]
+  expect(panelPhone!.y).toBeGreaterThan(pitchPhone!.y + pitchPhone!.height - 1)
+  // The footer already says how the site is built.
+  await expect(page.locator('main aside.callout')).toHaveCount(0)
+})
+
 test('lesson: a #link to something inside a step opens that step and keeps the target', async ({ page }) => {
   await page.goto('/learn/pages-and-data')
   await expect(page.locator('.lesson-bar')).toBeVisible()
@@ -2570,15 +2589,13 @@ test('#372: the home is a bento grid: live islands in cards, columns on desktop,
   const cards = bento.locator('.bento-card')
   expect(await cards.count()).toBeGreaterThanOrEqual(7)
   for (const card of await cards.all()) await expect(card.locator('h3')).toHaveCount(1) // each card is titled
-  // The live demos are cards: the counter (with what ships) and the list.
-  await expect(bento.locator('.bento-card cl-island[c="counter"]')).toHaveCount(1)
-  await expect(bento.locator('.bento-card cl-island[c="what-ships"]')).toHaveCount(1)
+  // The list is a live card (the counter and what ships moved to the hero's console, #1204).
   await expect(bento.locator('.bento-card cl-island[c="todo"]')).toHaveCount(1)
-  // Desktop: cards share rows, and the islands card spans more than the others.
+  // Desktop: cards share rows, and the list's card spans more than the small ones.
   const tops = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
   expect(new Set(tops).size).toBeLessThan(tops.length)
-  const width = (i: number) => cards.nth(i).evaluate((el) => el.getBoundingClientRect().width)
-  expect(await width(0)).toBeGreaterThan(await width(1))
+  const width = (card: Locator) => card.evaluate((el) => el.getBoundingClientRect().width)
+  expect(await width(cards.filter({ has: page.locator('cl-island[c="todo"]') }))).toBeGreaterThan(await width(cards.first()))
   // Phones: one column, nothing wider than the screen.
   await page.setViewportSize({ width: 390, height: 800 })
   const lefts = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
