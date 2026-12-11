@@ -4,6 +4,7 @@ import { stringify } from './serialize.ts'
 
 export { escape, json, blockHtml, forHtml, regionHtml, spreadHtml, passedHtml } from './html.ts'
 export { classValue, styleValue, styleWithout, passed, baseUrl, baseAttrs } from './attrs.ts'
+export { at } from './paths.ts'
 
 /**
  * Wrap a stateful component's HTML in its island boundary: name, client chunk URL, props (`p`) and, when the

@@ -5,4 +5,5 @@ export { escape, attrHtml, spreadHtml, blockHtml, forHtml, regionHtml } from './
 export { parse as parseIslandData } from './serialize.ts'
 export { attrValue, baseAttrs, baseUrl, classValue, styleValue, UNSAFE_URL } from './attrs.ts'
 export { browser } from './env.ts'
+export { write, lens } from './paths.ts'
 export { contextKey, type ContextKey, type PublicContextKey } from './context.ts'

@@ -43,4 +43,27 @@ On the server, a shared value is rendered from the store's initial value, never 
 
 Server code that reads or writes a store directly (`get()` and `set()` in a `<script server>`, a `load()` or an endpoint) works on that request's own value: what one request sets, another never reads, even while both are rendering. A store set while its module loads, or outside any request (a timer refreshing a cache), sets the value every request starts from. Each request reads its own copy of that starting value, so changing it in place (`items.get().push(x)`) changes only that request's. Keep store values plain data (objects, arrays, `Map`, `Set`, `Date`): a class instance or function in a store's value is shared, and frozen while requests read it. A `derived()` store is computed when the server reads it, from the request's values.
 
+## One part of a store {since=0.26.0}
+
+`lens(store, ...path)` is a signal for one part of a store. What reads it runs only when that part changes, and writing it sets a copy of the store's value along the path, so everything else keeps its identity. Give an island a local name for it with `shared()`, as for the store itself:
+
+```tscl
+// stores/cart.ts
+import { state } from 'clarusjs/runtime'
+export const cart = state({ lines: [{ name: 'Tea', qty: 1 }, { name: 'Milk', qty: 2 }] })
+
+// components/tea-stepper.tscl
+<script lang="ts">
+  import { lens } from 'clarusjs/runtime'
+  import { cart } from '../stores/cart.ts'
+  let qty = shared(lens(cart, 'lines', 0, 'qty'))
+</script>
+<button type="button" (click)="qty++">One more tea ({{ qty }})</button>
+```
+
+<lensStepperDemo />
+<lensTotalDemo />
+
+The second island reads the whole cart, so it follows the stepper. In an island's own script, change the island's own state's parts directly instead (`cart.lines[0].qty++` on a `state()`): the compiler writes the copy, and `lens()` of the island's own state, or of its `shared()` name for a store, is a compile error. In a `.ts` module, `lens()` is how to write one part without spelling out the copy.
+
 A store from another library (Zustand, Redux, RxJS, nanostores, XState, Preact signals) is shared the same way, through `from()`: see [External stores](/guide/external-stores).

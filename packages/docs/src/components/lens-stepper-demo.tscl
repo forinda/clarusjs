@@ -1,0 +1,12 @@
+{{-- The stores guide's lens() demo: this island reads and writes one line's quantity, nothing else of the cart. --}}
+<script lang="ts">
+  import { lens } from 'clarusjs/runtime'
+  import { lensCart } from '../stores/lens-cart.ts'
+  let qty = shared(lens(lensCart, 'lines', 0, 'qty'))
+</script>
+
+<div class="lens-stepper-demo">
+  <button type="button" class="less" aria-label="One less tea" (click)="qty = Math.max(0, qty - 1)">−</button>
+  <output class="qty">{{ qty }}</output> tea
+  <button type="button" class="more" aria-label="One more tea" (click)="qty++">+</button>
+</div>

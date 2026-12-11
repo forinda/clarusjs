@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -180,6 +180,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const like = row === undefined ? `rows[$index].name` : row + path.slice(root.length)
       fail(`[(${name})] can't write back to the row variable "${root}": bind the list by index, like [(${name})]="${like}"${added.length ? `, with ${added.join(', ')} on the outer @for` : ''}`, at)
     }
+    // #1299: into a state, a shared store or a model, the path assigned as written: compiled as a path write (a copy
+    // along the path, nothing else copied).
+    if (segments.length && writable.has(root)) {
+      const statement = `${path} = ${value}`
+      for (const w of writesTo(statement, inputNames)) readOnly(w.name, at)
+      return statement
+    }
     // From the innermost segment out: each level is a copy of its parent with one part replaced.
     const bases = [root]
     for (const seg of segments) bases.push('key' in seg ? `${bases.at(-1)}.${seg.key}` : `${bases.at(-1)}[${seg.index}]`)
@@ -211,7 +218,18 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // State changed in place (items.push(x), form.a = 1) notifies nothing, so the page doesn't update (#350): a warning
   // with the copy to write, in the script here and in event handlers below.
   const stateNames = new Set(signals.keys())
-  if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start))
+  // #1299: a change in place to these is compiled to a copy along its path, not warned about.
+  const writable = new Set([...signals].filter(([, kind]) => kind === 'state' || kind === 'shared' || kind === 'model').map(([name]) => name))
+  // #1299: lens() is for stores. In a script the island's own signals (states, models, a shared() store's local name)
+  // are read as values, so it would get a value: their parts are changed directly, a store's lensed in shared().
+  const lens = split.imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime')).find((x) => x.name === 'lens')
+  if (lens && parsed.script) for (const l of lensesOfState(split.body, lens.name, writable)) {
+    const store = signals.get(l.name) === 'shared' && sharedStore(split.body, l.name)
+    fail(store
+      ? `lens() takes a store, and ${l.name} is this island's name for one: lens the store itself, let part = shared(lens(${store}, ${l.keys}))`
+      : `lens() takes a store (a signal from a .ts module), and ${l.name} is this island's own state: read and write the part directly (${l.path} = …)`, parsed.script.start + l.start)
+  }
+  if (parsed.script) for (const m of mutationsOf(parsed.script.code, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, parsed.script.start + m.start))
   for (const d of parsed.dataImports) {
     // In an island the import is bundled for the browser, like a script import.
     if (stateful && d.from.startsWith('node:')) fail(`\`${d.from}\` can't be imported in an island: its imports are bundled for the browser`, d.start)
@@ -298,11 +316,34 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (!loops[d]!.index && d < loops.length - 1) added.push(`let ${indexOf(d)} = $index`)
     return `${outer === undefined ? list : outer + list.slice(root!.length)}[${indexOf(d)}]`
   }
-  /** In-place changes to a @for row's item in a handler (t.done = true, t.tags.push(x)): warnings. */
+  /**
+   * #1299: the rows a handler can change in place, by their path from a state the island writes (`todos[$index]`,
+   * `groups[i].items[$index]`): not a row of a list worked out in the template (`items.slice(1)`), nor one whose outer
+   * loop has no name for its index yet (the warning says to add one). ponytail: a function the handler calls that
+   * reorders the list isn't seen; the row written is then the one at the old index.
+   */
+  const rowPaths = (handler: string): Map<string, string> => {
+    const out = new Map<string, string>()
+    for (const name of ownRowNames(handler)) {
+      const added: string[] = []
+      const path = rowPath(name, added)
+      const root = path === undefined ? undefined : pathSegments(path)?.root
+      // Not where the handler also changes the list itself (todos.reverse()): the row's $index is the one it had
+      // before, until the handler ends, so it would name another row (#1318 review).
+      const own = root === undefined ? [] : [...writesTo(handler, new Set([root])), ...mutationsOf(handler, new Set([root]))]
+      if (root !== undefined && !added.length && writable.has(root) && !own.length) out.set(name, path!)
+    }
+    return out
+  }
+  /** A handler as the island runs it: its changes in place to rows made to their lists (rowPaths). */
+  const rowHandler = (handler: string) => rowTargets(handler, rowPaths(handler))
+  /** In-place changes to a @for row's item in a handler that rowHandler can't compile (see rowPaths): warnings. */
   const rowMutations = (handler: string, at: number) => {
     const own = ownRowNames(handler)
     const lists = rowLists()
-    const names = new Set([...lists.keys()].filter((n) => own.has(n)))
+    // The rows whose changes rowHandler compiles (one whose path the handler shadows isn't)
+    const compiled = new Set([...rowPaths(handler)].filter(([n, path]) => rowTargets(handler, new Map([[n, path]])) !== handler).map(([n]) => n))
+    const names = new Set([...lists.keys()].filter((n) => own.has(n) && !compiled.has(n)))
     if (names.size) for (const m of mutationsOf(handler, names, lists)) warnings.push(new ClarusError(m.message, file, source, at + m.start))
   }
   let scopeKey: string | undefined // the @if branch being lowered, for events
@@ -533,7 +574,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
           const found = source.indexOf(a.expr, a.start)
           for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, (found === -1 ? a.start : found) + w.start)
           if (found !== -1) rowMutations(a.expr, found)
-          listens.push({ name: a.name, handler: handlerStatements(a.expr) })
+          listens.push({ name: a.name, handler: handlerStatements(rowHandler(a.expr)) })
         }
         else if (a.kind === 'interp') {
           // name="a {{ b }}": the text, as a string prop.
@@ -768,7 +809,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         if (inputNames.size) for (const w of writesTo(a.expr, inputNames)) readOnly(w.name, exprStart + w.start)
         if (found !== -1) for (const w of writesTo(a.expr, ownRowNames(a.expr))) rowWrite(w.name, exprStart + w.start)
         // A generated handler ([(value)]) writes a copy already: only handlers as written are checked.
-        if (found !== -1) for (const m of mutationsOf(a.expr, stateNames)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start))
+        if (found !== -1) for (const m of mutationsOf(a.expr, stateNames, undefined, writable)) warnings.push(new ClarusError(m.message, file, source, exprStart + m.start))
         if (found !== -1) rowMutations(a.expr, exprStart)
       } else if (a.kind === 'prop' && a.name === '...') {
         readExpr(a.expr, a.start)
@@ -837,7 +878,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       emitStatic(` data-cl-e="${index}"`)
       for (const a of elementEvents) {
         const { type, mods } = splitEvent(a.name)
-        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(a.expr) : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
+        events.push({ index, type, handler: a.kind === 'event' ? handlerStatements(rowHandler(a.expr)) : '', scope: scopeKey, ...(mods.length ? { mods } : {}) })
       }
     }
     emitStatic('>')

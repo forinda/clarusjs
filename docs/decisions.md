@@ -88,6 +88,13 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
 - **Push-pull without the equality cutoff** (branch `exp/push-pull`, variant E). Marking everything downstream dirty
   on a write, with no "check" level, saves about 57 B gzip, but an unchanged derived (`count > 0`) then re-runs its
   `@if` and text effects on every change. Kept the cutoff: push-pull cost about 115 B with it.
+- **Change descriptors on `set()` so `@for` skips its diff** (#839 C4, #1299). Planned as `state.set(next, { at: i })`
+  read by `forBlock`, for about 80-120 B. Measured first in Chromium, 10,000 rows, one row edited (median of 25):
+  4.4 ms per keystroke into `[(value)]="rows[$index].name"` and 3.2 ms per row toggle before; with path writes (#1299)
+  plus a fast path in `forBlock` when the keys match the rows one for one (no copy of an array list, no duplicate-key
+  `Set`, no key map, no reorder pass), 0.7 ms and 0.5 ms. What's left is one `keyOf` and one `Object.is` per row, so
+  descriptors could save at most about 0.5 ms at 10,000 rows, for their bytes and a second argument on `set()` that
+  every signal would carry. Not built; the benchmark is in the #1299 batch's PR.
 
 ## TypeScript in scripts
 

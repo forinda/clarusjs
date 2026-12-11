@@ -59,8 +59,8 @@ test('[(value)]="a!.b" is a writable path; [(value)]="a as B" is a located error
   expect(() => compile(use('form as any'), { file: 'b.tscl', target: 'client' })).toThrow(/b\.tscl:5:\d+ .*two-way binding/)
 })
 
-test('a handler with types in it is still checked for state changed in place, at its place', () => {
-  const src = '<script lang="ts">\n  let items = state<string[]>([])\n</script>\n<button (click)="items.push(\'a\' as string)">{{ items.length }}</button>\n'
+test('a handler with types in it is still checked for state changed in place, at its place (an optional chain: not compiled to a copy)', () => {
+  const src = '<script lang="ts">\n  let items = state<string[]>([])\n</script>\n<button (click)="items?.push(\'a\' as string)">{{ items.length }}</button>\n'
   const { warnings } = compile(src, { file: 'w.tscl', target: 'client' })
   expect(warnings.map((w) => w.message)).toEqual([expect.stringMatching(/^w\.tscl:4:18 /)])
 })

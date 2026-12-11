@@ -30,24 +30,32 @@ Destructuring writes each state it names: `[a, b] = [b, a]` swaps two states, an
 
 Change state in an event handler, a function or an `effect()`, never in the template: an expression in `{{ }}`, a binding, an `@if` condition or a `@for` list only reads. A write there (`{{ count++ }}`) would run at every render, and in an interactive component, again at every update, so it is a compile error. So is a handler that writes a `@for` row's item or `$index` (`(click)="row = 'x'"`): that changes the row's own copy, not the list, so change the list instead: `rows = rows.map((r, i) => (i === $index ? 'x' : r))`. A callback in the template, such as `[use]="(el) => (box = el)"`, runs later and may write.
 
-## Arrays and objects: assign a new value
+## Arrays and objects: change them in place {since=0.26.0}
 
-A signal updates the page when it is assigned. Changing the value inside it, as `items.push(x)` or `form.name = 'a'` do, assigns nothing, so nothing updates. In development {since=0.26.0}, a state's arrays and plain objects are frozen, nested ones too, so such a change throws a `TypeError` where it's written instead of leaving the page behind; a production build leaves them as they are. Maps, Sets, Dates and class instances aren't frozen. Assign a new array or object instead:
+In an island's script and its event handlers, change a state's array or object as you would any other: `items.push(x)`, `form.name = 'a'`, `todos[i].done = true`, `delete form.draft`, a Map's `set()` or a Set's `add()`. The compiler writes each one as a copy along its path, set on the state, so the page updates:
 
 ```tscl
 <script>
-  let items = state(['milk'])
-  let form = state({ name: '', plan: 'free' })
-  function add(item) {
-    items = [...items, item] // not items.push(item)
+  let todos = state([{ text: 'milk', done: false }])
+  function add(text) {
+    todos.push({ text, done: false })
   }
-  function rename(name) {
-    form = { ...form, name } // not form.name = name
+  function toggle(i) {
+    todos[i].done = !todos[i].done
   }
 </script>
 ```
 
-`toSorted()`, `toReversed()` and `toSpliced()` return new arrays where `sort()`, `reverse()` and `splice()` change one; for a `Map` or `Set`, copy it first (`new Map(m).set(k, v)`). The compiler warns about changes in place, in scripts and in event handlers, with the line to write instead. Two-way bindings such as `[(value)]="form.name"` already write a copy.
+<pathWritesDemo />
+
+- **Only the path is copied.** `todos[i].done = true` makes a new `todos` and a new `todos[i]`; every other item stays the same object, so a `@for` updates only that row.
+- **Each change gives back what JavaScript would.** `const n = items.push(x)` is the new length, and `form.n++` is the old value.
+- **A value taken out before the change keeps the old object.** After `const t = todos[0]; todos[0].done = true`, `t` still has the old `done`. Read `todos[0]` again for the new one.
+- **The compiler sees only changes made through the state's own name, or a row's.** A change through another name (`const t = todos[0]; t.done = true`), in a `find()` or `forEach()` callback, or in a function imported from a `.ts` module updates nothing. In development, a state's arrays and plain objects are frozen, nested ones too, so such a change throws a `TypeError` where it's written; a production build leaves them as they are. Maps, Sets, Dates and class instances aren't frozen.
+- **A `@for` row's item changed in a handler changes the list.** `(click)="todo.done = !todo.done"` in `@for (todo of todos; …)` is compiled as `todos[$index].done = …`. This needs the list to be a state or a path into one (in a nested `@for`, the outer loop names its index: `let i = $index`); for a list worked out in the template (`todos.filter(…)`), change the state it comes from.
+- **An optional chain isn't compiled.** `form.tags?.push(x)` is a warning, with the copy to write instead.
+
+Assigning a new value works too, and is what a `.ts` module (which the compiler doesn't rewrite) writes: `items.set([...items.get(), x])`. Two-way bindings such as `[(value)]="form.name"` write a copy as well.
 
 ## Editing a copy of an input {since=0.25.0}
 
@@ -63,7 +71,7 @@ An island's inputs are read-only: a parent's object isn't the child's to change.
 <input [(value)]="row.name" />
 ```
 
-No clone is needed: writing the state never reaches the parent's object, because assignments and two-way bindings write a new value (see above), and a change in place is a warning.
+No clone is needed: writing the state never reaches the parent's object, because assignments, changes in place and two-way bindings all write a new value (see above).
 
 ## Starting from the server's values
 

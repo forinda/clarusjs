@@ -10,7 +10,7 @@ description: "state, derived, shared, effect, batch, untrack, scope, onDispose a
 <p class="lead">The functions you use in island scripts and stores, from <code>clarusjs/runtime</code>. For the how-to, see <a href="/guide/state">State</a> and <a href="/guide/events">Events</a>.</p>
 
 ```ts
-import { state, derived, shared, effect, batch, untrack, scope, onDispose, browser } from 'clarusjs/runtime'
+import { state, derived, shared, lens, effect, batch, untrack, scope, onDispose, browser } from 'clarusjs/runtime'
 ```
 
 In an island's `<script>`, `state`, `derived`, `shared` and `effect` need no import (importing them works too), and the variables of the first three read and write as plain values (`count++`). In a `.ts` module, such as a store, you use `get()` and `set()`. The names `state`, `derived` and `shared` are the runtime's in a component's script: a script that binds one itself (a function, a variable, or an import from another module or under another name) and calls it, or binds `state` in a component with inputs, is a compile error at that name. Rename it, or import it under another name (`import { state as cartState } from './cart.ts'`).
@@ -104,6 +104,31 @@ In an island's script, gives a local name to a store (a module-level `state()`).
 </script>
 ```
 
+## lens() {since=0.26.0}
+
+```ts
+lens<T, A extends keyof T, …>(signal: Signal<T>, a: A, …): Signal<T[A]…>
+```
+
+A signal for one part of a writable signal: a store, a `shared()` store, a model, or another lens. `get()` reads the part, and what reads it runs only when the part changes. `set()` sets a copy of the signal's value along the path (everything off the path keeps its identity), and setting the value the part already has writes nothing. `initial` is the part of the signal's initial value, so `shared(lens(…))` renders on the server as `shared()` does. The path is typed one step at a time, up to four steps; for a longer one, lens a lens (`lens(lens(s, 'a', 'b'), 'c', 'd')`).
+
+### Caveats
+
+- **Not for an island's own signals.** In an island's script, its `state()`s, models and `shared()` names are read as their values, so `lens()` of one is a compile error. Change a state's or a model's part directly (`count.items[0].qty = 2`), which the compiler writes as a copy; for a store, lens the store itself: `let qty = shared(lens(store, 'qty'))`.
+- **A part that isn't there reads as `undefined`,** as `?.` would. Writing under it throws, as JavaScript does.
+- **What's copied along the path:** arrays, Maps, Sets and plain objects. A Date or class instance on the path is changed in place (a copy would lose its private state), and an array keeps only its elements: an extra own property on it (`Object.assign([], { total })`) is dropped from the copy. Keep such a field in an object beside the array.
+- **Each lens is a `derived()`:** cheap for the parts a page binds, but not one per row of a long list. A `@for` row already reads its own item.
+
+### Usage
+
+```ts
+// stores/cart.ts
+import { lens, state } from 'clarusjs/runtime'
+export const cart = state({ lines: [{ name: 'Tea', qty: 1 }] })
+export const teaQty = lens(cart, 'lines', 0, 'qty')
+teaQty.set(2) // cart is now { lines: [{ name: 'Tea', qty: 2 }] }
+```
+
 ## from() {since=0.26.0}
 
 ```ts
@@ -171,7 +196,7 @@ effect(() => {
 batch<T>(fn: () => T): T
 ```
 
-Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others. Returns what `fn` returns {since=0.26.0}. Inside one already (a nested `batch()`, or an island's event handler, which runs in one), `fn` runs as part of it.
+Runs `fn`, then the effects its writes affect, once each. They never see some of its writes without the others. Returns what `fn` returns {since=0.26.0}. Inside one already (a nested `batch()`, or an island's event handler, which runs in one), `fn` runs as part of it. A state written and written back before the batch ends (`a = 1; a = 0`) is no change: what reads it doesn't run {since=0.26.0}.
 
 ### Usage
 

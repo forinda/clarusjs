@@ -341,6 +341,35 @@ export function importedAs(text: string, from: string): { name: string; start: n
     .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
 }
 
+/**
+ * #1299: `lens(x, …)` (the runtime's, named `lens` here) given one of `names` (the island's own signals): in a script
+ * those are read as values, so it would get a value, not a signal. Each with where it starts and the path written
+ * directly (`cart.items[0]`), for the error.
+ */
+export function lensesOfState(code: string, lens: string, names: Set<string>): { start: number; name: string; path: string; keys: string }[] {
+  const found: { start: number; name: string; path: string; keys: string }[] = []
+  // `lens` is followed too: a local of that name (a parameter) is the script's own function.
+  walkNames(parseScript(code), code, new Set([...names, lens]), (node, active) => {
+    const [first, ...rest] = (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === lens && active.has(lens) ? node.arguments : []) as N[]
+    if (first?.type === 'Identifier' && active.has(first.name)) {
+      const part = (a: N) => (a.type === 'Literal' && typeof a.value === 'string' && /^[A-Za-z_$][\w$]*$/.test(a.value) ? `.${a.value}` : `[${code.slice(a.start, a.end)}]`)
+      found.push({ start: node.start, name: first.name, path: first.name + rest.map(part).join(''), keys: rest.map((a) => code.slice(a.start, a.end)).join(', ') })
+    }
+    return undefined
+  })
+  return found
+}
+
+/** The store a script's `let name = shared(store)` names, as written (`store`, `stores.cart`), if it declares one. */
+export function sharedStore(code: string, name: string): string | undefined {
+  for (const n of parseScript(code).body as N[]) {
+    if (n.type !== 'VariableDeclaration') continue
+    const d = (n.declarations as N[]).find((x) => x.id.type === 'Identifier' && x.id.name === name && x.init?.type === 'CallExpression' && x.init.callee.name === 'shared')
+    const arg = d?.init.arguments[0] as N | undefined
+    if (arg) return code.slice(arg.start, arg.end)
+  }
+}
+
 const RUNTIME_USE = { state: 'state', derived: 'derived values', shared: 'shared state' } as const
 
 /** The script's own top-level bindings of state, derived or shared, other than the runtime's (imported unaliased). */
@@ -616,6 +645,91 @@ export function formName(imports: string[]): string | undefined {
   }
 }
 
+/** Does `node` await or yield outside the functions it holds? */
+const waits = (node: unknown): boolean => {
+  if (!node || typeof node !== 'object') return false
+  if (Array.isArray(node)) return node.some(waits)
+  const n = node as N
+  if (/Function/.test(n.type)) return false
+  return n.type === 'AwaitExpression' || n.type === 'YieldExpression' || Object.keys(n).some((k) => k !== 'type' && waits(n[k]))
+}
+
+/**
+ * #1299 (#839 C1): a change in place to a state, found as `mutationsOf` finds it (a property written, incremented or
+ * deleted, or a mutating method called, on a chain of members from the state's name), as the parts of a copy along its
+ * path: the root's name, the keys to the changed part, and the change made to that part's copy (`(__cl_o) => …`). Not
+ * for an optional chain (`form?.a.push(x)`: nothing to copy when it's missing) or a private field.
+ */
+type InPlace = { root: string; start: number; keys: string; f: string; lift?: string[] }
+function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InPlace | undefined {
+  // The members from the root out, to the changed part's parent (an assignment's) or the part itself (a method's).
+  const path = (n: N): N[] | undefined => {
+    const out: N[] = []
+    for (; n.type === 'MemberExpression'; n = n.object) {
+      if (n.optional || n.property.type === 'PrivateIdentifier') return undefined
+      out.unshift(n)
+    }
+    return isRoot(n) ? out : undefined
+  }
+  let on: N, pieces: N[], change: (o: string, piece: (i: number) => string) => string
+  // `x ||= v`, `&&=`, `??=`: v runs only if the part says so, so it stays inside the change.
+  const logical = node.type === 'AssignmentExpression' && /^(\|\||&&|\?\?)=$/.test(node.operator)
+  if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && !node.callee.optional && !node.optional && Object.hasOwn(MUTATORS, node.callee.property.name)) {
+    on = node.callee.object
+    const method = node.callee.property.name as string
+    // count.set(1) on a state is C5's error, not a Map's set()
+    if (on.type === 'Identifier' && method === 'set' && node.arguments.length === 1) return undefined
+    pieces = node.arguments
+    change = (o, piece) => `${o}.${method}(${pieces.map((_, i) => piece(i)).join(', ')})`
+  } else {
+    const target = node.type === 'AssignmentExpression' ? node.left : node.type === 'UpdateExpression' ? node.argument : node.type === 'UnaryExpression' && node.operator === 'delete' ? node.argument : null
+    if (target?.type !== 'MemberExpression' || target.optional || target.property.type === 'PrivateIdentifier') return undefined
+    on = target.object
+    const last = target.computed ? [target.property] : []
+    pieces = node.type === 'AssignmentExpression' && !logical ? [...last, node.right] : last
+    change = (o, piece) => {
+      const part = `${o}${target.computed ? `[${piece(0)}]` : `.${target.property.name}`}`
+      // A logical assignment's value: as written, in its place (run only if needed), grouped.
+      if (logical) return `${part} ${node.operator} (${rec(node.right)})`
+      if (node.type === 'AssignmentExpression') return `${part} ${node.operator} ${piece(pieces.length - 1)}`
+      if (node.type === 'UpdateExpression') return node.prefix ? `${node.operator}${part}` : `${part}${node.operator}`
+      return `delete ${part}`
+    }
+    // ponytail: a logical assignment whose value awaits keeps today's warning; running it only when needed would take
+    // the part's read out of the copy, and its keys worked out twice.
+    if (logical && waits(node.right)) return undefined
+  }
+  const members = path(on)
+  if (!members) return undefined
+  const rootNode: N = on.type === 'Identifier' ? on : members[0]!.object
+  const root = rootNode.name as string, start = rootNode.start
+  // The keys to the part, then the pieces (an assignment's last key and value, a method's arguments), are worked out
+  // first, in that order, as JavaScript does, and before the copy: one that writes the state (items.push(items.pop()))
+  // lands first, and one that awaits stays in the function that awaits. Names, literals and plain reads stay in place.
+  const plain = (n: N): boolean => n.type === 'Literal' || n.type === 'Identifier' || n.type === 'ThisExpression'
+    || (n.type === 'TemplateLiteral' && !n.expressions.length)
+    || (n.type === 'MemberExpression' && !n.optional && plain(n.object) && (!n.computed || plain(n.property)))
+  const computed = members.filter((m) => m.computed).map((m) => m.property as N)
+  const all = [...computed, ...pieces]
+  const lift = all.some((p) => !plain(p.type === 'SpreadElement' ? p.argument : p))
+  const spread = (i: number) => pieces[i]!.type === 'SpreadElement'
+  let k = 0
+  const keys = members.map((m) => (!m.computed ? JSON.stringify(m.property.name) : lift ? `__cl_a${k++}` : rec(m.property))).join(', ')
+  const at = (i: number) => (lift ? `${spread(i) ? '...' : ''}__cl_a${computed.length + i}` : rec(pieces[i]!))
+  const f = `(__cl_o) => ${change('__cl_o', at)}`
+  if (!lift) return { root, start, keys, f }
+  return { root, start, keys, f, lift: all.map((p) => (p.type === 'SpreadElement' ? `[${rec(p)}]` : `(${rec(p)})`)) }
+}
+/**
+ * A change `inPlace` found, written with `call` (the browser's write or the server's at), its lifted pieces first. As a
+ * statement, one starting with `(` gets `void` before it, so it never continues the line above (no semicolons).
+ */
+function inPlaceCall(found: InPlace, call: string, parent: N | null): string {
+  // The pieces worked out first, as the arguments of a function making the write.
+  const out = found.lift ? `((${found.lift.map((_, i) => `__cl_a${i}`).join(', ')}) => ${call})(${found.lift.join(', ')})` : call
+  return parent?.type === 'ExpressionStatement' && out[0] === '(' ? `void ${out}` : out
+}
+
 function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new WeakSet(), forms?: string): Hook {
   const hook: Hook = (node, parent, key) => {
     const rec = (n: N) => print(n, code, hook, node, '')
@@ -641,6 +755,9 @@ function clientHook(code: string, signals: Signals, entered: WeakSet<N> = new We
     }
     const provided = provideCall(node, rec)
     if (provided) return provided
+    // #1299: a change in place to a state, a shared store or a model: a copy along its path, set on it.
+    const found = inPlace(node, (n) => n.type === 'Identifier' && WRITABLE.has(signals.get(n.name)!), rec)
+    if (found) return inPlaceCall(found, `__cl_write(${found.root}, [${found.keys}], ${found.f})`, parent)
     if (node.type === 'UpdateExpression' && isSignal(node.argument)) {
       const name = node.argument.name
       const op = node.operator[0]
@@ -743,12 +860,14 @@ function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } 
     const test = /^(If|While|DoWhile|For)Statement$|ConditionalExpression/.test(n.type) ? n.test : n.type === 'SwitchStatement' ? n.discriminant : n.type === 'LogicalExpression' ? n.left : n.type === 'AssignmentExpression' ? n.right : null
     const to = test && browserTest(test) ? guarded : into
     const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : null
-    // An in-place write (`items.push(2)`, already warned about) mutates the seeded value itself: a re-seed can't undo it.
     if (target && target.type !== 'MemberExpression') {
       const names = new Set<string>()
       patternNames(target, names)
       for (const x of names) if (!hidden.has(x)) to.add(x)
     }
+    // A change in place (`items.push(2)`, `form.a = 1`) writes its root: compiled to a copy along its path (#1299).
+    const changed = inPlace(n, (x) => x.type === 'Identifier' && !hidden.has(x.name), () => '')
+    if (changed) to.add(changed.root)
     for (const k in n) visit(n[k], head[n.type]?.includes(k) ? into : to, hidden)
   }
   visit(ast.body, written, new Set())
@@ -884,16 +1003,23 @@ export function rewriteServer(code: string, browser = false): string {
   const late = (ast.body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.declarations as N[]).some((d) => again.has(d)))
   // A state, derived or shared a function or block declares for itself (a parameter, a local) is its own: its calls
   // there stay as written, as in the browser.
+  // #1299: a change in place to a top-level state (a plain variable here) is a copy along its path, assigned to it, as
+  // in the browser: an initial value from a prop or a module is never changed under its owner.
+  const lets = new Set((ast.body as N[]).flatMap((n) => (n.type === 'VariableDeclaration' && n.kind === 'let' ? (n.declarations as N[]) : [])).filter((d) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.name === 'state').map((d) => d.id.name as string))
   const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => {
     const hook: Hook = (node, parent, key) => {
       if (!entered.has(node)) {
-        const shadows = [...scopeNames(node, parent)].filter((n) => Object.hasOwn(RUNTIME_USE, n) && !hidden.has(n))
+        const shadows = [...scopeNames(node, parent)].filter((n) => (Object.hasOwn(RUNTIME_USE, n) || lets.has(n)) && !hidden.has(n))
         if (shadows.length) {
           entered.add(node)
           return print(node, code, scoped(new Set([...hidden, ...shadows]), entered), parent, key)
         }
       }
       if (late.includes(node) && node.kind === 'const') return 'let' + print({ ...node, kind: 'let', start: node.start + 5 }, code, hook, parent, key)
+      const found = inPlace(node, (n) => n.type === 'Identifier' && lets.has(n.name) && !hidden.has(n.name), (n) => print(n, code, hook))
+      // As a statement, its value unused: the new root, assigned.
+      const at = found && `__cl_at(${found.root}, [${found.keys}], ${found.f})`
+      if (found) return inPlaceCall(found, parent?.type === 'ExpressionStatement' && !found.lift ? `${found.root} = ${at}[0]` : `((__cl_p) => (${found.root} = __cl_p[0], __cl_p[1]))(${at})`, parent)
       if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return undefined
       const provided = provideCall(node, (n) => print(n, code, hook))
       if (provided) return provided
@@ -919,6 +1045,9 @@ export function rewriteServer(code: string, browser = false): string {
 export function referencesSignal(expr: string, signals: Signals): boolean {
   return referencesNames(expr, new Set(signals.keys()))
 }
+
+/** The signals a change in place writes back to (#1299): not an input or a derived value, which aren't the island's to write. */
+const WRITABLE = new Set(['state', 'shared', 'model'])
 
 /** Methods that change an array, a Map or a Set in place, and the copy that does the same as a new value. */
 const MUTATORS: Record<string, (name: string) => string> = {
@@ -996,8 +1125,10 @@ function copyOf(root: string, target: N, code: string): string {
  * written, incremented or deleted (`form.a = 1`). Nothing notifies, so the page doesn't update. Skips places where a
  * local declaration shadows the name. Each with where it starts in `code` and what to write instead.
  */
-export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>): { name: string; start: number; message: string }[] {
+export function mutationsOf(code: string, names: Set<string>, rows?: Map<string, RowList>, written?: Set<string>): { name: string; start: number; message: string }[] {
   const found: { name: string; start: number; message: string }[] = []
+  // `written`: names a change in place is compiled for (#1299), as a copy along its path: nothing to warn about.
+  const compiled = (node: N, active: Set<string>) => !!written && !!inPlace(node, (n) => n.type === 'Identifier' && written.has(n.name) && active.has(n.name), () => '')
   // on: the chain the change is made to (`form.tags` in form.tags.push(x)), the name itself for items.push(x).
   const say = (name: string, start: number, what: string, on: N, method?: string) => {
     const row = rows?.get(name)
@@ -1008,6 +1139,7 @@ export function mutationsOf(code: string, names: Set<string>, rows?: Map<string,
   walkNames(parseScript(code), code, names, (node, active) => {
     const own = !rows && signalMethod(node, active) // #883: not a Map's set()
     if (own) { found.push({ name: node.callee.object.name, start: node.start, message: own }); return '' }
+    if (compiled(node, active)) return undefined
     if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed) {
       const method = node.callee.property.name as string
       const on = node.callee.object as N
@@ -1026,6 +1158,40 @@ export function mutationsOf(code: string, names: Set<string>, rows?: Map<string,
     return undefined
   })
   return found
+}
+
+/**
+ * #1299: a handler's changes in place to @for rows (`t.done = true`, `t.tags.push(x)`), each row named by its path
+ * from the script's state (`todos[$index]`, from `paths`): the row's name replaced by that path where the handler
+ * changes the row, and where it reads it, so a read after the change sees it (#1318 review). Only where every name in
+ * the path is the script's there: a local of the same name (`const todos = []`) leaves the row as it is.
+ */
+export function rowTargets(code: string, paths: Map<string, string>): string {
+  // A name the handler declares itself (`const todos = []`) is its own, at its top level too.
+  const own = scriptNames(code)
+  paths = new Map([...paths].filter(([, path]) => !(path.match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) ?? []).some((x) => own.has(x))))
+  if (!paths.size) return code
+  const used = new Map([...paths].map(([row, path]) => [row, path.match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) ?? []]))
+  const names = new Set([...paths.keys(), ...[...used.values()].flat()])
+  const ast = parseScript(code)
+  const written = new Set<string>()
+  walkNames(ast, code, names, (node, active) => {
+    const found = inPlace(node, (n) => n.type === 'Identifier' && paths.has(n.name) && active.has(n.name) && used.get(n.name)!.every((x) => active.has(x)), () => '')
+    if (found) written.add(found.root)
+    return undefined
+  })
+  if (!written.size) return code
+  const at: { start: number; end: number; text: string }[] = []
+  walkNames(ast, code, names, (node, active, parent, key) => {
+    const name = node.type === 'Identifier' ? node.name : node.type === 'Property' && node.shorthand ? node.value?.name : undefined
+    if (!written.has(name) || !active.has(name) || !used.get(name)!.every((x) => active.has(x))) return undefined
+    if (node.type === 'Property') { at.push({ start: node.start, end: node.end, text: `${name}: ${paths.get(name)}` }); return '' }
+    if (!isBinding(parent, key)) at.push({ start: node.start, end: node.end, text: paths.get(name)! })
+    return undefined
+  })
+  let out = code
+  for (const x of at.sort((a, b) => b.start - a.start)) out = out.slice(0, x.start) + x.text + out.slice(x.end)
+  return out
 }
 
 /**
