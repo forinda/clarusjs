@@ -180,6 +180,13 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const like = row === undefined ? `rows[$index].name` : row + path.slice(root.length)
       fail(`[(${name})] can't write back to the row variable "${root}": bind the list by index, like [(${name})]="${like}"${added.length ? `, with ${added.join(', ')} on the outer @for` : ''}`, at)
     }
+    // #1299: into a state, a shared store or a model, the path assigned as written: compiled as a path write (a copy
+    // along the path, nothing else copied).
+    if (segments.length && writable.has(root)) {
+      const statement = `${path} = ${value}`
+      for (const w of writesTo(statement, inputNames)) readOnly(w.name, at)
+      return statement
+    }
     // From the innermost segment out: each level is a copy of its parent with one part replaced.
     const bases = [root]
     for (const seg of segments) bases.push('key' in seg ? `${bases.at(-1)}.${seg.key}` : `${bases.at(-1)}[${seg.index}]`)

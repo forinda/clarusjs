@@ -400,13 +400,17 @@ export function forBlock(
   })
 
   effect(() => {
-    const items = [...((list() ?? []) as Iterable<unknown>)]
+    const l = (list() ?? []) as Iterable<unknown>
+    const items = Array.isArray(l) ? l : [...l] // read, never changed: an array as it is
     untrack(() => batch(() => {
       count.set(items.length) // with the rows' new indices below, in one batch: $last doesn't flip on the way
+      let keys = items.map((item, i) => keyOf(item, i))
+      // The same keys in the same order as the rows (an item changed, as a path write does): unique already, and each
+      // row just gets its item; the keyed diff and the reorder below are skipped.
+      const same = keys.length == rows.length && rows.every((r, i) => r.key === keys[i])
       // Keys, made unique: a repeated key would make two rows share one identity.
       const seen = new Set<unknown>()
-      const keys = items.map((item, i) => {
-        let key = keyOf(item, i)
+      if (!same) keys = keys.map((key, i) => {
         if (seen.has(key)) {
           // Development only: Vite replaces import.meta.env.DEV, so a production build drops it (no ImportMeta
           // declaration needed: consumers of this source typecheck without one).
@@ -437,6 +441,7 @@ export function forBlock(
       // keepSlots: a new row's owner() reuses the counts before it (#908).
       let islands = false
       const update = () => keepSlots(() => {
+        if (same) return rows.forEach((r, i) => r.item.set(items[i]))
         const added: Row[] = []
         const old = new Map(rows.map((r) => [r.key, r]))
         const next = items.map((item, i) => {
