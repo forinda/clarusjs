@@ -233,6 +233,14 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
       if (!first && k === current) return
       if (k !== current) {
         dispose?.()
+        // dev only: attach replacing the server's branch loses a field typed in or focused (#1114)
+        if (first && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) for (let n = b.start.nextSibling; n && n !== b.end; n = n.nextSibling) {
+          for (const f of n instanceof Element ? [n, ...n.querySelectorAll('input,textarea,select')] : []) {
+            const changed = f instanceof HTMLInputElement ? f.value !== f.defaultValue || f.checked !== f.defaultChecked
+              : f instanceof HTMLTextAreaElement ? f.value !== f.defaultValue : f instanceof HTMLSelectElement && [...f.options].some((o) => o.selected !== o.defaultSelected)
+            if (changed || f === document.activeElement) console.warn(`[clarusjs] @if: attach replaced the server's branch, losing ${f.outerHTML.slice(0, 60)}: the browser picked another branch`)
+          }
+        }
         while (b.start.nextSibling && b.start.nextSibling !== b.end) b.start.nextSibling.remove()
         reshaped()
         if (k >= 0) insertHtml(branches[k]!.html(b.end), b.end)
