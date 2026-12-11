@@ -95,3 +95,15 @@ test('#849: quiet for a client route, said for a server route, with fragments on
   await h.fetch(new Request('http://x/s'))
   expect(said().filter((w) => w.includes('aria-current'))).toEqual([expect.stringContaining('/s: aria-current outside')])
 })
+
+// #1346 review: tag-shaped text inside attribute values is neither raw-text start nor a closing tag
+test('#849: a <textarea> inside a title doesn\'t hide the link after it', async () => {
+  const check = await fresh()
+  check('/t/1', '<html><body><div title="<textarea>">note</div><a aria-current="page">A</a><textarea></textarea><main data-cl-swap>x</main></body></html>', { fragments: true })
+  expect(said()).toEqual([expect.stringContaining('/t/1: aria-current outside')])
+})
+test('#849: a </main> inside the region\'s title doesn\'t end it', async () => {
+  const check = await fresh()
+  check('/t/2', '<html><body><main data-cl-swap title="</main>"><a aria-current="page">A</a></main></body></html>', { fragments: true })
+  expect(warn).not.toHaveBeenCalled()
+})

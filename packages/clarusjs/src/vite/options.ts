@@ -93,7 +93,7 @@ export type ClarusOptions = {
    * The build writes them to `_headers` (read as is by Netlify and Cloudflare Pages; applied by `clarusjs serve` and
    * vite preview), after `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
    * immutable caching for hashed assets. A name set by several matching patterns gets their values joined (the build warns about a
-   * Cache-Control set by two patterns when one covers the other; partial overlaps go unwarned). `false`: no
+   * Cache-Control set by two patterns when one covers the other; some partial overlaps go unwarned). `false`: no
    * `_headers` written.
    * @see https://clarusjs.com/guide/deploy#headers
    */

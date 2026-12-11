@@ -2,7 +2,7 @@
 // own, so only islands that use @transition load this: dom.ts's block() stays as it is. Vue's contract (classes
 // `<name>-enter-from/-active/-to`, `-leave-…`, modes, appear, duration, hooks); the end of a transition is read from
 // the element's animations (getAnimations), capped by a timeout.
-import { blocks, detached, forBlock, insertHtml, owner, reshaped, type Ctx } from './dom.ts'
+import { blocks, detached, forBlock, hasIsland, insertHtml, owner, reshaped, type Ctx } from './dom.ts'
 import type { Signal } from './signals.ts'
 import { effect, onDispose, untrack } from './signals.ts'
 
@@ -248,11 +248,14 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
         // The browser's state picks another branch than the server rendered (HMR carrying state over, a state restored
         // in the browser): swapped at once, as block() does, then entered only with appear.
         if (k !== current) {
+          // a child island in the server's branch is released by the loader's hook, whatever comes instead (#1346 review)
+          const held = live.some(hasIsland)
           for (const n of live) n.parentNode?.removeChild(n)
           reshaped()
           live = []
           current = k
           void insert(k, o.appear === true)
+          if (held) reattach(b.end.parentNode)
           return
         }
         if (k >= 0) {

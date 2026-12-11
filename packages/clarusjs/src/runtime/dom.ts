@@ -207,6 +207,12 @@ export function insertHtml(html: string, end: Node, row?: 0 | 1, gone?: unknown)
   return { first, last }
 }
 
+/**
+ * Whether `n` is or holds a <cl-island>: one leaving the page has the loader's hook called, which releases it. Through
+ * Element.prototype: a form's control named querySelector would shadow the method (#1346 review).
+ */
+export const hasIsland = (n: Node): boolean => n instanceof Element && (n.localName == 'cl-island' || !!Element.prototype.querySelector.call(n, 'cl-island'))
+
 /** The nodes from `start` to `end`, both included. */
 function rangeNodes(start: Node, end: Node): Node[] {
   const nodes: Node[] = []
@@ -260,7 +266,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
         }
         // An island leaving still calls the loader's hook, which releases islands no longer on the page (#1346 review)
         let gone: unknown
-        for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= (n as Element).localName == 'cl-island' || (n as Element).querySelector?.('cl-island')
+        for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= hasIsland(n)
         insertHtml(k >= 0 ? branches[k]!.html(b.end) : '', b.end, 0, gone)
         current = k
       }
