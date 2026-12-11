@@ -6,7 +6,7 @@ import markdown from '../src/index.ts'
 const lesson = '---\nsteps: true\n---\n'
 const quiz = '::: quiz What does a `{{ }}` hole print?\n- [ ] Raw HTML\n- [x] The value, **escaped**\n- [ ] Nothing\n\nHoles always escape.\n:::\n'
 const html = (code: string, options = {}) => markdown({ layout: false, ...options }).toTscl(code, '/a/src/pages/learn/x.md', { route: '/learn/x', root: '/a', addDependency: () => {} })
-const server = (out: string) => compile(out.replace(/^@import.*\n/gm, ''), { file: 'x.tscl', target: 'server' })
+const server = (out: string) => compile(out, { file: 'x.tscl', target: 'server' })
 
 test('a quiz is static HTML: the question, radio options, and the answer with its explanation in a <details>', () => {
   const out = html(lesson + quiz)
@@ -46,5 +46,11 @@ test('a quiz component gets its question and options as plain text: <, & and quo
   expect(out).toContain(`[options]="['Every component', 'Only components with a <script>', 'Tom\\'s \\u0022page\\u0022']"`)
   expect(out).toContain(`[question]="'Which components ship \\u0022JS\\u0022 & why?'"`)
   expect(out).not.toContain('&lt;')
+  expect(() => server(out)).not.toThrow()
+})
+
+test('#1190: a quiz component gets its question\'s inline Markdown in a question slot (the plain text stays the prop)', () => {
+  const out = html(lesson + quiz, { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl' } })
+  expect(out).toContain(`[answer]="1">@slot('question') {What does a <code>&#123;&#123; &#125;&#125;</code> hole print?}`)
   expect(() => server(out)).not.toThrow()
 })

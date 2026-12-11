@@ -312,6 +312,24 @@ test('external stores (#884): two islands share a Zustand-shaped store through f
   expect(documents).toEqual(['/guide/external-stores'])
 })
 
+test('#1207: the chrome\'s buttons and inputs use the page\'s font, and the theme toggle shows an icon per mode', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/guide/islands')
+  const fonts = await page.evaluate(() => {
+    const font = (el: Element | null) => el && getComputedStyle(el).fontFamily
+    return { body: font(document.body), toggle: font(document.querySelector('.theme-toggle')), search: font(document.querySelector('.sidebar-search')) }
+  })
+  expect(fonts.toggle).toBe(fonts.body)
+  expect(fonts.search).toBe(fonts.body)
+  const toggle = page.locator('cl-island[c="theme-toggle"] button')
+  await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
+  for (let i = 0; i < 3; i++) {
+    await expect(toggle.locator('svg')).toHaveCount(1)
+    await expect(toggle).not.toContainText(/[◐☾☀]/)
+    await toggle.click()
+  }
+})
+
 test('theme toggle cycles system → light → dark and is remembered across pages', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/guide/islands')
@@ -2513,7 +2531,7 @@ test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its
   await expect(lessons.nth(2)).toContainText(/\+\d+/)
   await expect(lessons.nth(3)).toHaveAttribute('data-status', 'next')
   await expect(lessons.nth(4)).toHaveAttribute('data-status', 'locked')
-  await expect(lessons.nth(4)).toContainText('Finish lesson 4 first')
+  await expect(lessons.nth(4)).not.toContainText(/first/) // #1189: every lesson stays open
   await expect(path.locator('.path-footer')).toContainText(/\d+ XP · \d+ badges?\b/)
   // The steps follow the bar.
   const steps = path.locator('.path-steps li')
@@ -2524,6 +2542,21 @@ test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its
   // Phones: the header's segments, no path.
   await page.setViewportSize({ width: 390, height: 800 })
   await expect(path).toBeHidden()
+})
+
+test('#1190: a quiz question keeps its inline Markdown: code shows as code, braces and tags as text', async ({ page }) => {
+  await page.goto('/learn/templates')
+  const q = page.locator('.quiz-question')
+  await expect(q.locator('code')).toHaveText(['<b>', '{{ post.title }}'])
+  await expect(q).toHaveText('A post title contains <b>. What does {{ post.title }} print?')
+})
+
+test('#1189: with no progress, a later lesson\'s path never says to finish another first (every lesson stays open)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/learn/ship-it')
+  const lessons = page.locator('.learn-path > ol > li')
+  await expect(lessons.last()).toHaveAttribute('data-status', /./) // progress read
+  await expect(page.locator('.learn-path')).not.toContainText(/finish/i)
 })
 
 test('#372: the home is a bento grid: live islands in cards, columns on desktop, one column on phones', async ({ page }) => {
