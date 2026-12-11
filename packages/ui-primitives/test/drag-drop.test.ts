@@ -70,3 +70,25 @@ test('#689 right to left: ← moves to the next zone (it sits to the left), → 
   key(item('a'), 'ArrowRight')
   expect(said.at(-1)).toMatch(/^To do,/)
 })
+
+test('keys pressed in a control inside an item are the control\'s: Enter in a field, Space on a button pick nothing up', () => {
+  document.body.innerHTML = `<div id="board"><ul data-drop="list" aria-label="List"><li data-drag="a" tabindex="0">A <input aria-label="Rank" /><button type="button">Delete</button></li></ul></div>`
+  const onDrop = vi.fn()
+  dragDrop(document.getElementById('board')!, { onDrop, announce: () => {} })
+  const field = document.querySelector('input')!, button = document.querySelector('button')!
+  expect(key(field, 'Enter')).toBe(true) // not prevented: a form's Enter still submits
+  expect(key(button, ' ')).toBe(true) // the button's own press
+  expect(key(button, 'Enter')).toBe(true)
+  expect(item('a').hasAttribute('data-grabbed')).toBe(false)
+  key(item('a'), ' ') // the item itself still picks up
+  expect(item('a').hasAttribute('data-grabbed')).toBe(true)
+})
+
+test('a pointer pressed in a text field inside an item selects text; it never drags the item', () => {
+  document.body.innerHTML = `<div id="board"><ul data-drop="list" aria-label="List"><li data-drag="a" tabindex="0">A <input aria-label="Rank" /></li></ul></div>`
+  dragDrop(document.getElementById('board')!, { onDrop: vi.fn(), announce: () => {} })
+  const field = document.querySelector('input')!
+  field.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, button: 0 }))
+  field.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }))
+  expect(item('a').hasAttribute('data-grabbed')).toBe(false)
+})

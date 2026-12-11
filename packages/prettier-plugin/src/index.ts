@@ -4,7 +4,8 @@
 //
 // The file is parsed first with the clarusjs compiler's own parser, so what is text, a block or a directive is exactly
 // what the compiler reads. What Angular would read differently is set aside by placeholders and restored after:
-// directives (moved to the top), {{-- --}} comments, verbatim contents, { } and @ in text, holes using a bitwise |, and
+// directives (moved to the top), {{-- --}} comments, verbatim contents, { } and @ in text, holes using a bitwise | or
+// holding a tag in a string, and
 // blocks that sit inline in text (formatting them would change the page's whitespace).
 // @see https://clarusjs.com/guide/formatting
 import { parse, type ParsedFile, type TemplateNode } from 'clarusjs/compiler'
@@ -42,7 +43,7 @@ export const printers: Record<string, Printer<Root>> = {
   tscl: {
     // Prettier falls back to print() when embed fails: report that failure rather than print nothing.
     print: (path: AstPath<Root>) => { throw path.node.error ?? new Error('clarusjs: this .tscl file could not be formatted') },
-    embed: (path: AstPath<Root>, options: Options) => async (textToDoc: (text: string, options: Options) => Promise<Doc>) => {
+    embed: (path: AstPath<Root>, options: Options) => async (textToDoc: TextToDoc) => {
       try {
         return await formatFile(path.node.text, options, textToDoc)
       } catch (err) {
@@ -53,7 +54,22 @@ export const printers: Record<string, Printer<Root>> = {
   },
 }
 
-async function formatFile(source: string, options: Options, textToDoc: (text: string, options: Options) => Promise<Doc>): Promise<Doc> {
+type TextToDoc = (text: string, options: Options) => Promise<Doc>
+
+async function formatFile(source: string, options: Options, textToDoc: TextToDoc): Promise<Doc> {
+  // Prettier's Angular formatter isn't idempotent: text with a long {{ }} in it, or a tag glued to what follows it, can
+  // be laid out again by a second run (#1225). Formatted again until nothing changes (a third run at most), so the
+  // first `prettier --write` gives what `--check` accepts.
+  let out = await formatOnce(source, options, textToDoc)
+  for (let run = 1; run < 3; run++) {
+    const again = await formatOnce(out, options, textToDoc)
+    if (again === out) break
+    out = again
+  }
+  return doc.utils.replaceEndOfLine(out)
+}
+
+async function formatOnce(source: string, options: Options, textToDoc: TextToDoc): Promise<string> {
   // The compiler's reading of the file; one it rejects isn't formatted (its error is the reason).
   const parsed = parse(source, options.filepath ?? 'component.tscl')
   const { head, text, restore } = prepare(source, parsed)
@@ -62,7 +78,7 @@ async function formatFile(source: string, options: Options, textToDoc: (text: st
     ? doc.printer.printDocToString(await textToDoc(text, angular), angular as Parameters<typeof doc.printer.printDocToString>[1]).formatted
     : ''
   const out = [head, restore(formatted).trimEnd()].filter(Boolean).join('\n\n')
-  return doc.utils.replaceEndOfLine(out ? `${out}\n` : '')
+  return out ? `${out}\n` : ''
 }
 
 type Edit = { start: number; end: number; text: string }
@@ -218,7 +234,10 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
     }
   }
 
-  /** A hole whose | is JavaScript's bitwise or (Angular would read it as a pipe and drop parentheses): kept as is. */
+  /**
+   * Kept as is: a hole whose | is JavaScript's bitwise or (Angular would read it as a pipe and drop parentheses), and
+   * one with a tag in it (`{{ "a <b> tag" }}`: Angular's lexer reads the tag as markup, #1225).
+   */
   const holeEdit = (start: number) => {
     const end = holeClose(start + 2)
     if (end !== -1) edits.push({ start, end: end + 2, text: `{{ ${HOLE}${save(source.slice(start, end + 2))} }}` })
@@ -260,7 +279,7 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
       } else if (n.type === 'raw') {
         if (n.value && source.slice(n.start, n.start + n.value.length) === n.value) holds.push({ start: n.start, end: n.start + n.value.length, text: `${COMMENT}${save(n.value)}-->` })
       } else if (n.type === 'expr') {
-        if (!rawText && bitwise(n.expr)) holeEdit(n.start)
+        if (!rawText && (bitwise(n.expr) || /<[A-Za-z/!]/.test(n.expr))) holeEdit(n.start)
       } else if (n.type === 'element') {
         for (const a of n.attrs) {
           // Kept as written: a value with an encoded " (Prettier would decode it and switch to single quotes, which

@@ -1,0 +1,73 @@
+{{--
+  Test-only page (not in the nav or the sitemap): a ranking table for e2e/ranking.spec.ts, which measures how quickly
+  a keyed @for answers a rerank (drag, keyboard, a typed rank) and a delete, at 100 to 5,000 rows. The rows are made in
+  the browser (the size buttons), so one built page covers every size.
+--}}
+<cl-head>
+  <title>Ranking test</title>
+  <meta name="sitemap" content="false" />
+  <meta name="robots" content="noindex" />
+</cl-head>
+
+<script lang="ts">
+  import { dragDrop } from '@clarusjs/ui-primitives/drag-drop.js'
+  type Row = { id: number; name: string }
+  let rows = state<Row[]>([])
+  const make = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` }))
+  /** Moves a row to a 0-based place. */
+  function move(id: number, to: number) {
+    const from = rows.findIndex((r) => r.id === id)
+    if (from < 0) return
+    const next = rows.toSpliced(from, 1)
+    next.splice(Math.max(0, Math.min(to, next.length)), 0, rows[from]!)
+    rows = next
+  }
+  function rank(id: number, event: Event) {
+    const n = Number((event.target as HTMLInputElement).value)
+    if (Number.isInteger(n) && n >= 1) move(id, n - 1)
+  }
+  /** Deletes a row; focus goes to the row now in its place (or the last one), as a list's delete should. */
+  function remove(id: number, at: number, table: HTMLElement | null) {
+    rows = rows.filter((r) => r.id !== id)
+    queueMicrotask(() => {
+      const left = table?.querySelectorAll<HTMLElement>('tbody tr') ?? []
+      left[Math.min(at, left.length - 1)]?.querySelector<HTMLElement>('[data-delete]')?.focus()
+    })
+  }
+  function wire(el: HTMLElement): () => void {
+    return dragDrop(el, { onDrop: ({ item, index }) => move(Number(item.dataset.drag), index) })
+  }
+</script>
+
+<main class="ranking">
+  <h1>Ranking</h1>
+  <p>
+    <button type="button" data-size="100" (click)="rows = make(100)">100 rows</button>
+    <button type="button" data-size="1000" (click)="rows = make(1000)">1,000 rows</button>
+    <button type="button" data-size="5000" (click)="rows = make(5000)">5,000 rows</button>
+  </p>
+  <table [use]="wire">
+    <caption>Ranked items</caption>
+    <thead><tr><th scope="col">Rank</th><th scope="col">Item</th><th scope="col">Move to</th><th scope="col"><span class="sr">Delete</span></th></tr></thead>
+    <tbody data-drop="ranking" aria-label="Ranking">
+      @for (r of rows; track r.id) {
+        <tr [data-drag]="r.id" [data-id]="r.id" tabindex="0" [aria-label]="r.name">
+          <td data-rank>{{ $index + 1 }}</td>
+          <td>{{ r.name }}</td>
+          <td><input type="number" min="1" [value]="$index + 1" [aria-label]="'Rank of ' + r.name" (change)="rank(r.id, $event)" /></td>
+          <td><button type="button" data-delete [aria-label]="'Delete ' + r.name" (click)="remove(r.id, $index, $event.currentTarget.closest('table'))">Delete</button></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</main>
+
+<style scoped>
+  :scope { padding: 1rem; font: 14px/1.4 system-ui, sans-serif; }
+  table { table-layout: fixed; width: 40rem; }
+  tbody tr { content-visibility: auto; contain-intrinsic-size: auto 28px; }
+  td, th { padding: 2px 8px; text-align: left; }
+  tr[data-grabbed] { outline: 2px solid; }
+  input { width: 5em; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>

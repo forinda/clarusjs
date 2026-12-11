@@ -16,6 +16,7 @@
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
   import { editor, editorOf } from '@clarusjs/editor/editor'
+  import type { Editor } from '@clarusjs/editor'
   import { composerExtensions } from '@clarusjs/editor/extensions'
   import { plainText } from '@clarusjs/editor/plain-text'
   const props = defProps<{
@@ -46,20 +47,20 @@
   // The editor replaces the textarea once attached (a microtask later, so the loader's replay finds the textarea).
   let ready = state(false)
   const initial = plainText(value, props.format)
-  let draft = { text: initial, caret: undefined, focused: false }
-  let hidden
+  let draft: { text: string; caret: number | undefined; focused: boolean } = { text: initial, caret: undefined, focused: false }
+  let hidden: HTMLInputElement | undefined
   // the format the running editor serializes (fixed when it mounts): what the form says it posts
   let posted = state(props.format)
-  const key = (v) => (typeof v === 'string' ? v : JSON.stringify(v))
+  const key = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
 
-  function takeOver(textarea) {
+  function takeOver(textarea: HTMLTextAreaElement) {
     queueMicrotask(() => {
       draft = { text: textarea.value, caret: textarea.selectionStart, focused: document.activeElement === textarea }
       ready = true
     })
   }
   // (send), then, unless cancelled and with [name] in a form, the form posts it (as it would with no JavaScript).
-  function sent(v) {
+  function sent(v: string | object) {
     // a form that isn't valid yet (another field required): it says so, and nothing is sent or cleared
     if (props.name && hidden?.form && !hidden.form.reportValidity()) return false
     if (!emit('send', { value: v })) return false
@@ -68,7 +69,7 @@
       hidden.form.requestSubmit()
     }
   }
-  function mount(el) {
+  function mount(el: HTMLElement) {
     posted = props.format
     const stop = editor(el, {
       extensions: composerExtensions({ codeBlocks: props.codeBlocks, mentions: props.mentions, placeholder: props.placeholder }),
@@ -81,7 +82,7 @@
       onSend: sent,
       onFiles: (files) => emit('files', { files }),
     })
-    const ed = editorOf(el)
+    const ed = editorOf(el) as Editor // just made by editor() above
     const write = effect(() => {
       value = ed.value.get()
     })

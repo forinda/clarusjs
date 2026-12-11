@@ -16,10 +16,11 @@
   }>(() => ({ label: 'Attach files', accept: '' }))
   const emit = defEvents<{ files: { files: File[] } }>()
 
-  let input
-  function picked(event) {
-    const files = [...event.target.files]
-    event.target.value = ''
+  let input: HTMLInputElement | undefined
+  function picked(event: Event) {
+    const picker = event.target as HTMLInputElement
+    const files = [...(picker.files ?? [])]
+    picker.value = ''
     if (files.length) emit('files', { files })
   }
 </script>

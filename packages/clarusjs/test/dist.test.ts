@@ -219,13 +219,16 @@ test('the clarusjs command is built, with a shebang', () => {
 // 292 KB tarball, 1032 KB unpacked (approved by the maintainer, 2026-12-10): batch 12's branches, merged and built
 // together, measure 296,205 / 1,038,964 B: 1,293 B past 288 KB, 1.4 KB inside 1016 KB. Shipping the compiler's built
 // files without comments would stop these raises; not measured yet.
+// 276 KB tarball, 1,000 KB unpacked (batch 16, approved by the maintainer, 2026-12-11): its branches merged and built together
+// measure 1,018,401 B unpacked, 2.5 KB past 992 KB (the plugin's package-deps and SSR handling, row(), tick(), the
+// offline traverse fix, the @if attach warning). The tarball is unchanged and within 276 KB.
 // 276 KB tarball, 992 KB unpacked (lowered, approved by the maintainer, 2026-12-10): the browser runtime now ships
 // without comments like the rest of dist/ (the build puts /* @vite-ignore */ back on its dynamic imports, see
 // docs/decisions.md), taking main from 296,230 / 1,039,126 B to 267,906 / 966,758 B.
-test('size budget: the published package stays small (tarball 276 KB, unpacked 992 KB)', () => {
+test('size budget: the published package stays small (tarball 276 KB, unpacked 1,000 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(276 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(992 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1000 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
