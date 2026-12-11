@@ -33,3 +33,35 @@ test('clearing a filter over 200 rows (@if per row) scans for islands no time at
   expect(document.querySelectorAll('tr')).toHaveLength(200)
   expect(attach).toHaveBeenCalledTimes(0)
 })
+
+// #1346 review: the scan is also how the loader releases islands taken out of the page (attachAll disposes the
+// disconnected ones). A branch whose island leaves, for an island-free branch or for none, still calls it.
+const kid = `<script>
+  let n = state(0)
+</script>
+<button class="kid" (click)="n++">{{ n }}</button>`
+for (const [name, other] of [['an island-free @else', ' @else {<p class="none">none</p>}'], ['no @else', '']] as const) {
+  test(`an @if branch whose island leaves for ${name} lets the loader release it`, async () => {
+    const page = `<script>
+  let on = state(true)
+</script>
+<button class="flip" (click)="on = !on">flip</button>
+<div>@if (on) {<x-kid />}${other}</div>`
+    const components = { 'x-kid': './kid.tscl' }
+    const deps = { './kid.tscl': compile(kid, { file: 'kid.tscl', target: 'server', clientUrl: '/kid.js' }).code, './kid.tscl?render': compile(kid, { file: 'kid.tscl', target: 'server', clientUrl: '/kid.js' }).code }
+    const key = name.replace(/\W/g, '')
+    const s = await importCode(compile(page, { file: 'p.tscl', target: 'server', clientUrl: '/p.js', components }).code, `ifgone-s-${key}`, deps)
+    const c = await importCode(compile(page, { file: 'p.tscl', target: 'client', components }).code, `ifgone-c-${key}`, deps)
+    const k = await importCode(compile(kid, { file: 'kid.tscl', target: 'client' }).code, `ifgone-k-${key}`)
+    document.body.innerHTML = s.render({})
+    await attachAll(document, async (url) => (url === '/kid.js' ? k : c))
+    expect(document.querySelector('cl-island[c="kid"]')?.hasAttribute('data-cl-ready')).toBe(true)
+    const g = globalThis as { __clAttach?: (root: ParentNode) => unknown }
+    const attach = vi.fn(g.__clAttach)
+    g.__clAttach = attach
+    ;(document.querySelector('.flip') as HTMLElement).click()
+    await Promise.resolve()
+    expect(document.querySelector('.kid')).toBeNull()
+    expect(attach).toHaveBeenCalledTimes(1)
+  })
+}

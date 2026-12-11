@@ -332,7 +332,7 @@ Set response headers in the plugin's [`headers`](/reference/vite-plugin#headers)
 
 Set `Strict-Transport-Security` and the like there. For a Content-Security-Policy, use the `csp` option below.
 
-Every pattern that matches a path applies, and a header that several of them set is joined with `, `: that's how Netlify and Cloudflare read `_headers`. So a `Cache-Control` on `/*` joins the hashed assets' own. Every `/assets/` file then gets `public, max-age=31536000, immutable, no-cache`, and each browser and cache reads that contradiction its own way. A sub-path can't opt out either: `/*` public plus `/account/*` private gives `public, max-age=600, private, no-store`. Give each path one `Cache-Control`, from patterns that don't overlap (`/blog/*`, `/account/*`). `vite build` warns about each pair of patterns that set it on the same path.
+Every pattern that matches a path applies, and a header that several of them set is joined with `, `: that's how Netlify and Cloudflare read `_headers`. So a `Cache-Control` on `/*` joins the hashed assets' own. Every `/assets/` file then gets `public, max-age=31536000, immutable, no-cache`, and each browser and cache reads that contradiction its own way. A sub-path can't opt out either: `/*` public plus `/account/*` private gives `public, max-age=600, private, no-store`. Give each path one `Cache-Control`, from patterns that don't overlap (`/blog/*`, `/account/*`). `vite build` warns when two patterns set it and one covers the other, as `/*` covers everything and `/:lang/*` covers `/en/*`. Patterns that only partly overlap, like `/:lang/docs/*` and `/en/*`, go unwarned, so a quiet build doesn't prove each path gets one `Cache-Control`.
 
 ### Caching files from public/
 

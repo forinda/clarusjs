@@ -268,7 +268,7 @@ function renderer(options: MarkdownOptions): Md {
       }
       if (right !== 1) throw new Error(`${env.file}: a quiz needs exactly one right answer (- [x]) in its list of options`)
       const question = (t[i]!.meta as { title: string }).title
-      t[i]!.meta = { title: plain(question), name: `quiz-${env.quizzes++}`, options, answer, html: md.renderInline(question) }
+      t[i]!.meta = { title: plain(question), name: `quiz-${env.quizzes++}`, options, answer, html: inlineHtml(question, env) }
       const token = new state.Token('cl_quiz', '', 0)
       token.meta = t[i]!.meta
       t.splice(start, end - start + 1, token)
@@ -393,11 +393,18 @@ function renderer(options: MarkdownOptions): Md {
     return '</div>\n'
   }
   // [text](./other.md): relative links to page source files become their routes, so authors link by file.
-  md.core.ruler.push('cl_page_links', (state) => {
-    const { file, root } = state.env as { file?: string; root?: string }
+  md.core.ruler.push('cl_page_links', (state) => pageLinks(state.tokens, state.env))
+  /** Inline Markdown as HTML, its page links made routes like the page's own (a quiz question, #1346 review). */
+  function inlineHtml(text: string, env: Record<string, unknown>): string {
+    const tokens = md.parseInline(text, env)
+    pageLinks(tokens, env)
+    return md.renderer.render(tokens, md.options, env)
+  }
+  function pageLinks(tokens: ReturnType<typeof md.parseInline>, env: Record<string, unknown>): void {
+    const { file, root } = env as { file?: string; root?: string }
     if (!file || !root) return
     const pages = resolve(root, 'src/pages') + sep
-    for (const block of state.tokens) {
+    for (const block of tokens) {
       for (const token of block.children ?? []) {
         if (token.type !== 'link_open') continue
         const m = /^(?![a-z][\w+.-]*:|\/|#)([^?#]+\.(?:md|tscl))([?#].*)?$/i.exec(String(token.attrGet('href') ?? ''))
@@ -408,7 +415,7 @@ function renderer(options: MarkdownOptions): Md {
         token.attrSet('href', (route.length > 1 ? route.replace(/\/$/, '') : route) + (m[2] ?? ''))
       }
     }
-  })
+  }
 
   // {since=0.16.0}, {deprecated=0.17.0 removed=0.18.0}: when a feature came and when it goes, as a badge (in a
   // heading, a table cell or text). Not part of a heading's id or anchor text. Anything else in braces stays text.

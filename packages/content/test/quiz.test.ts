@@ -54,3 +54,14 @@ test('#1190: a quiz component gets its question\'s inline Markdown in a question
   expect(out).toContain(`[answer]="1">@slot('question') {What does a <code>&#123;&#123; &#125;&#125;</code> hole print?}`)
   expect(() => server(out)).not.toThrow()
 })
+
+// #1346 review: a link in the question goes to its page's route, as links in the page's text do
+test('a page link in a quiz question becomes its route, in the static quiz and in the slot', () => {
+  const q = '::: quiz See [the next lesson](./next.md#a) or [MDN](https://developer.mozilla.org/)\n- [ ] No\n- [x] Yes\n:::\n'
+  for (const options of [{}, { quiz: { tag: 'quiz', from: '@clarusjs/theme-docs/quiz.tscl' } }]) {
+    const out = html(lesson + q, options)
+    expect(out).toContain('href="/learn/next#a"')
+    expect(out).not.toContain('./next.md')
+    expect(out).toContain('href="https://developer.mozilla.org/"')
+  }
+})

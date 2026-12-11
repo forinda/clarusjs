@@ -68,3 +68,46 @@ test('a server error on a path no field shows (a parent path) lands in the form 
   expect(box.textContent).toBe('Add at least one line')
   expect(box.hidden).toBe(false)
 })
+
+// #1346 review: a form message in each step. Submit focuses the one the user can see, not one in a hidden step.
+test('with a form message per step, submit focuses the shown step\'s, not a hidden step\'s', async () => {
+  document.body.innerHTML = `<form data-cl-form="0">
+  <section data-cl-step id="s1"><p data-cl-message="form" id="m1"></p><input data-cl-path="a"></section>
+  <section data-cl-step id="s2"><p data-cl-message="form" id="m2"></p><input data-cl-path="b"></section>
+  <button>Send</button>
+</form>`
+  const values = state<Values>({ a: '', b: '' })
+  const f = form(values, { schema: either() })
+  scope(() => connect(document.body, 0, () => f))
+  f.go('s2')
+  await f.submit()
+  expect(document.activeElement?.id).toBe('m2')
+})
+
+test('with the only form message in a hidden step, submit opens that step and focuses it', async () => {
+  document.body.innerHTML = `<form data-cl-form="0">
+  <section data-cl-step id="s1"><p data-cl-message="form" id="m1"></p><input data-cl-path="a"></section>
+  <section data-cl-step id="s2"><input data-cl-path="b"></section>
+  <button>Send</button>
+</form>`
+  const values = state<Values>({ a: '', b: '' })
+  const f = form(values, { schema: either() })
+  scope(() => connect(document.body, 0, () => f))
+  f.go('s2')
+  await f.submit()
+  expect(f.step).toBe('s1')
+  expect(document.activeElement?.id).toBe('m1')
+})
+
+// #1346 review: N fields, a refresh with N errors: a path set, not a search of every field per error
+test('a refresh with many errors looks fields up by path, not by searching the list', async () => {
+  const n = 1000
+  document.body.innerHTML = `<form data-cl-form="0"><p data-cl-message="form"></p>${Array.from({ length: n }, (_, i) => `<input data-cl-path="f${i}" required>`).join('')}</form>`
+  const values = state<Record<string, string>>(Object.fromEntries(Array.from({ length: n }, (_, i) => [`f${i}`, ''])))
+  const f = form(values, {})
+  scope(() => connect(document.body, 0, () => f))
+  const some = vi.spyOn(Array.prototype, 'some')
+  await f.submit()
+  // a search per error would be n calls at least
+  expect(some.mock.calls.length).toBeLessThan(n)
+})

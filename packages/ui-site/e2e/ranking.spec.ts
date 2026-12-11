@@ -4,8 +4,8 @@
 //
 // Budgets (4x CPU, room for a slower CI runner): 100 rows, 150 ms a rerank, 250 ms a delete; 1,000 rows, 250 ms a
 // rerank, 900 ms a delete. Measured locally: 100 rows 24-80 ms; 1,000 rows 24-112 ms reranks, 270-320 ms delete. CI
-// runners measured deletes at 168 ms (100 rows) and 616 ms (1,000), unchanged code: a delete's budget is about 3x the
-// local time, so a real 2x slowdown still fails. A delete costs most
+// runners measured deletes at 168 ms (100 rows) and 616 ms (1,000), unchanged code: a delete's budget is about 1.5x those CI
+// times (3x local), so it catches a large regression, not a small one. A delete costs most
 // because moving focus after it makes Chromium restyle every row then (about 1.1 s at 5,000 rows, whenever it runs);
 // the framework's own work is ~8 us a row. 5,000 rows is checked for correctness only: there the browser's style work
 // dominates, and the answer is a virtual list (#843).

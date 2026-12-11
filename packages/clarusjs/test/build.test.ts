@@ -181,9 +181,11 @@ const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: 
 // 5 KB + 1120 B (was + 1104): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8), with its #1318 review fixes: 6,236 B.
 // 5 KB + 1128 B (was + 1120): batch 17 (approved by the maintainer, 2026-12-11): an @if branch scans for islands only
 // when its HTML has one, so a filter with an @if per row isn't a scan of every row per row (#843 P1): 6,236 B before, 6,245 B after.
-const RUNTIME_BUDGET = 5 * KB + 1128
+// 5 KB + 1152 B (was + 1128): #1346 review (approved by the maintainer, 2026-12-12): an @if branch whose island leaves
+// still calls the loader, which releases it (the scan fix had skipped that): 6,245 B before, 6,270 B after.
+const RUNTIME_BUDGET = 5 * KB + 1152
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 1128 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 1152 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
@@ -223,10 +225,11 @@ test('#885: the browser runtime reports an effect error after the first through 
 // 9,024 B (8 KB + 832, was + 800): batch 14 review (#1311): an effect's and a @for's setup undone when it throws, a model write batched, display() fallbacks: 9,020 B.
 // 9,072 B (8 KB + 880, was + 832): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8): 9,058 B.
 // 9,088 B (8 KB + 896, was + 880): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8), with its #1318 review fixes: 9,074 B.
-test('size budget: all the JavaScript the fixture site ships stays within 9,088 B gzip', () => {
+// 9,112 B (8 KB + 920, was + 896): #1346 review (approved by the maintainer, 2026-12-12), the island release above: 9,109 B.
+test('size budget: all the JavaScript the fixture site ships stays within 9,112 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 896)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 920)
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -261,7 +264,8 @@ test('size budget: all the JavaScript the fixture site ships stays within 9,088 
 // 9,392 B (8.5 KB + 688, was + 672): batch 15 (one raise for the batch, approved with test/budgets-batch-15): a state written back before its readers look runs nothing (#885 C8), with its #1318 review fixes: 9,388 B.
 // 9,400 B (8.5 KB + 696, was + 688): batch 17 (approved by the maintainer, 2026-12-11): the @if island scan (#843 P1, see
 // the runtime's budget): 9,388 B before, 9,399 B after.
-test('size budget: the fixture site under a base (/docs/) stays within 9,400 B gzip', async () => {
+// 9,424 B (8.5 KB + 720, was + 696): #1346 review (approved by the maintainer, 2026-12-12), the island release: 9,422 B.
+test('size budget: the fixture site under a base (/docs/) stays within 9,424 B gzip', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
   cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
   cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
@@ -272,7 +276,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 9,400 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 696)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 720)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {
@@ -458,7 +462,9 @@ test('size budget: clarusjs/interop stays within 320 B gzip on its own, and a si
 // to 4,142 B. Trimming further would cost the code's clarity (passing the AbortController as the context, for one).
 // 4,240 B (was 4,160; batch 17, approved by the maintainer, 2026-12-11): errors no field shows get the form's
 // [data-cl-message="form"] element, announced and focused on submit (#857 V1): 4,127 B before, 4,234 B after.
-test('size budget: clarusjs/forms stays within 4,240 B gzip on its own, and a site without forms ships none of it', async () => {
+// 4,272 B (was 4,240; #1346 review, approved by the maintainer, 2026-12-12): a refresh looks fields up in a path set,
+// and submit focuses the form message in the shown step (or opens the step of the only one): 4,268 B.
+test('size budget: clarusjs/forms stays within 4,272 B gzip on its own, and a site without forms ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -466,7 +472,7 @@ test('size budget: clarusjs/forms stays within 4,240 B gzip on its own, and a si
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4240)
+  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4272)
   // The fixture site has no [engine]: none of the engine is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   // Engine-only text: its message ids, the steps marker, and the schema failure notice.
