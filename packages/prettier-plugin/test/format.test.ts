@@ -331,3 +331,22 @@ test('a blank line between groups of directives is kept (one, however many were 
   expect(out.startsWith("@import card from './card.tscl'\n@import type { T } from './t.ts'\n\n{{-- inputs --}}\n@input title: string = ''\n@input n: number = 1\n\n<div>")).toBe(true)
   expect(await fmt(out)).toBe(out)
 })
+
+test('#1225: a tag inside a string in {{ }} is the expression\'s, not markup', async () => {
+  for (const src of ['<p>{{ "a <b> tag" }}</p>\n', '@if (x) {\n  <p>{{ "prices (dir=\\"ltr\\" / <bdi>)" }}</p>\n}\n']) {
+    expect(await fmt(src)).toBe(src)
+    parse(await fmt(src), 'x.tscl')
+  }
+})
+
+test('#1225: one run settles what Prettier\'s Angular formatter lays out again on a second run', async () => {
+  const src = `<div>
+  <p class="explained-count" role="status">
+    Showing {{ shown.length }} of {{ filtered.length }} ({{ props.rows.length }} pages)
+  </p>
+  <p class="price"><span data-price>{{ price(plan) }}</span>@if (plan.monthly !== null) {<small> a month</small>}</p>
+</div>
+`
+  const once = await fmt(src)
+  expect(await fmt(once)).toBe(once)
+})
