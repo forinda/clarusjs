@@ -10,6 +10,7 @@
 <script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
+  import type { Editor } from '@clarusjs/editor'
   const props = defProps<{
     /** The id of the <editor-field> it sends. */
     field: string
@@ -17,10 +18,10 @@
     label?: string
   }>(() => ({ label: 'Send' }))
   let over = state(false)
-  let current
+  let current: Editor | undefined
   // sends the field [field] names, again whenever a parent changes it
   function wire() {
-    let off
+    let off: (() => void) | undefined
     const stop = effect(() => {
       const id = props.field
       off?.()
@@ -43,7 +44,7 @@
       off?.()
     }
   }
-  function click(event) {
+  function click(event: MouseEvent) {
     if (!current) return // no editor yet: the form posts the textarea, as with no JavaScript
     event.preventDefault()
     current.send()

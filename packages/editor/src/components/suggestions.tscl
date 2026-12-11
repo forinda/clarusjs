@@ -15,7 +15,7 @@
 <script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
-  import { searchEmoji, suggestion } from '@clarusjs/editor/suggestion'
+  import { searchEmoji, suggestion, type SuggestionOptions } from '@clarusjs/editor/suggestion'
   type Item = { id: string; label: string }
   type Command = { id: string; label: string; keywords?: string[] }
   const props = defProps<{
@@ -31,14 +31,15 @@
   const emit = defEvents<{ search: { query: string; signal: AbortSignal; respond: (items: Item[] | Promise<Item[]>) => void }; command: { id: string; editor: any } }>()
   const names = { '@': 'People', '/': 'Commands', ':': 'Emoji' }
   // (search): whoever listens answers with respond().
-  function ask(query, signal) {
-    let answer
+  function ask(query: string, signal: AbortSignal): Item[] | Promise<Item[]> {
+    let answer: Item[] | Promise<Item[]> | undefined
     emit('search', { query, signal, respond: (items) => (answer = items) })
     return answer ?? []
   }
-  const matching = (q) =>
+  const matching = (q: string) =>
     props.commands.filter((c) => [c.label, ...(c.keywords ?? [])].some((w) => w.toLowerCase().includes(q.toLowerCase())))
-  const kinds = {
+  type Kind = Pick<SuggestionOptions, 'search' | 'pick'>
+  const kinds: Record<'@' | '/' | ':', Kind> = {
     '@': { search: ask, pick: (item, range, e) => e.run('mention', item, range) },
     '/': {
       search: matching,
@@ -49,12 +50,12 @@
     },
     ':': {
       search: (q) => searchEmoji(q),
-      pick: (item, range, e) => e.view.dispatch(e.view.state.tr.insertText(item.char, range.from, range.to)),
+      pick: (item, range, e) => e.view.dispatch(e.view.state.tr.insertText(item.char ?? '', range.from, range.to)),
     },
   }
   // a list for the field [field] names and its [char], again whenever a parent changes either
-  function wire(list) {
-    let off
+  function wire(list: HTMLElement) {
+    let off: (() => void) | undefined
     const stop = effect(() => {
       const id = props.field
       const c = props.char
