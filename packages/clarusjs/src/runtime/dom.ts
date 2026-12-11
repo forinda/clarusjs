@@ -200,8 +200,9 @@ export function insertHtml(html: string, end: Node, row?: 1): { first: Node | nu
   ;(end as ChildNode).before(...c.childNodes)
   if (row) return { first, last } // a @for row: its [s and ]s balance, and forBlock attaches islands (#908)
   reshaped()
-  // Child islands in the new HTML attach like the ones on the page (the loader registers this hook).
-  ;(globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p)
+  // Child islands in the new HTML attach like the ones on the page (the loader registers this hook). Only when it has
+  // one: the scan covers the whole parent, so an @if per row (a filter) was a scan of every row per row (#843).
+  if (html.includes('<cl-i')) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p)
   return { first, last }
 }
 
