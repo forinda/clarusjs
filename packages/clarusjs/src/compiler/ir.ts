@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, importedAs, lensesOfState, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -142,6 +142,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // This component's @model inputs: fields bound to them take their path from the parent (see modelPath).
   const modelNames = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
   const signals: Signals = parsed.script ? analyzeScript(split.body, file, source, parsed.script.start) : new Map()
+  // #1299: lens() is for stores; the island's own state is changed by its path, which the compiler writes as a copy.
+  const lens = split.imports.flatMap((imp) => importedAs(imp.text, 'clarusjs/runtime')).find((x) => x.name === 'lens')
+  if (lens && parsed.script) for (const l of lensesOfState(split.body, lens.name, new Set(signals.keys()))) {
+    fail(`lens() takes a store (a signal from a .ts module), and ${l.path.split(/[.[]/)[0]} is this island's own state: read and write the part directly (${l.path} = …)`, parsed.script.start + l.start)
+  }
   // provide() in the script, or in a <script server> (where a session or other server-only value belongs)
   const serverProvides = ss ? providesIn(splitImports(ss.code, file, source, ss.start, true), file, source, ss.start) : false
   if (server && serverProvides) server.body = provideGetters(server.body)

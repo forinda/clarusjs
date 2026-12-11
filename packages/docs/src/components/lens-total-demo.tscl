@@ -1,0 +1,7 @@
+{{-- The stores guide's lens() demo: this island reads the whole cart, as the stepper changes one line of it. --}}
+<script lang="ts">
+  import { lensCart } from '../stores/lens-cart.ts'
+  let cart = shared(lensCart)
+</script>
+
+<p class="lens-total-demo">In the cart: <output class="total">{{ cart.lines.reduce((n, l) => n + l.qty, 0) }}</output> items</p>
