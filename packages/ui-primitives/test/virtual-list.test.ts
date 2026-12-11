@@ -44,3 +44,18 @@ test('↓ and End move focus by row, scrolling the next row into view; focus lan
   expect(el.scrollTop).toBe(20) // row 5 (100–120) is past the 100 px view: scrolled so it's at the bottom
   expect((document.activeElement as HTMLElement).dataset.index).toBe('5')
 })
+
+test('#843: keys in a field inside a row are the field\'s (Home moves its caret, ↓ stays in it); on the row they move', () => {
+  const el = viewport(100)
+  let range: Range = { start: 0, end: 0, before: 0, after: 0 }
+  const render = () => { el.innerHTML = Array.from({ length: range.end - range.start }, (_, k) => `<div data-index="${range.start + k}" tabindex="-1"><input value="row ${range.start + k}"></div>`).join('') }
+  virtualList(el, { count: () => 1000, size: 20, overscan: 0, onRange: (r) => { range = r; render() } })
+  for (const key of ['Home', 'End', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp']) {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    el.querySelector('[data-index="2"] input')!.dispatchEvent(event)
+    expect(event.defaultPrevented, key).toBe(false)
+  }
+  const onRow = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+  el.querySelector('[data-index="2"]')!.dispatchEvent(onRow)
+  expect(onRow.defaultPrevented).toBe(true)
+})
