@@ -69,7 +69,7 @@ for (const { path } of guides) {
 
 test('every header nav link, followed as written, lands on a page', async ({ page }) => {
   await page.goto('/')
-  const hrefs = (await page.locator('header nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
+  const hrefs = (await page.locator('header nav.top-nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
     .filter((href) => href.startsWith('/')) // the site's own pages; external links are not ours to test
   expect(hrefs).toEqual(sections.map((s) => s.href))
   for (const href of hrefs) {
@@ -1665,6 +1665,24 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   expect(await list.evaluate((el) => getComputedStyle(el).position)).toBe('fixed') // a drawer over the page
   await page.getByRole('button', { name: 'Close the menu' }).click()
   await expect(list).toBeHidden()
+})
+
+test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section links as a modal drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  await expect(page.locator('.site-header .top-nav')).toBeHidden()
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await expect(menu).toBeVisible()
+  expect(await menu.evaluate((el) => getComputedStyle(el).position)).toBe('fixed')
+  await expect(menu.getByRole('link', { name: 'Guide' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused() // focus back on ☰
+  // Wider, the section links are in the header and ☰ is gone
+  await page.setViewportSize({ width: 800, height: 800 })
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
+  await expect(page.locator('.site-header .top-nav')).toBeVisible()
 })
 
 test('review: a release page\'s TechArticle points at that release, not the release index', async ({ page }) => {
