@@ -1,0 +1,57 @@
+{{-- The lists guide's example: rows reranked by dragging, by the keyboard and by a typed rank, and deleted. --}}
+<script lang="ts">
+  import { dragDrop } from '@clarusjs/ui-primitives/drag-drop.js'
+  type Row = { id: number; name: string }
+  let rows = state<Row[]>([
+    { id: 1, name: 'Write the docs' },
+    { id: 2, name: 'Fix the build' },
+    { id: 3, name: 'Review the PR' },
+    { id: 4, name: 'Ship it' },
+  ])
+  /** Moves a row to a 0-based place: a copy of the list, so the page follows. */
+  function move(id: number, to: number) {
+    const from = rows.findIndex((r) => r.id === id)
+    const next = rows.toSpliced(from, 1)
+    next.splice(Math.max(0, Math.min(to, next.length)), 0, rows[from]!)
+    rows = next
+  }
+  function rank(id: number, event: Event) {
+    const n = Number((event.target as HTMLInputElement).value)
+    if (Number.isInteger(n) && n >= 1) move(id, n - 1)
+  }
+  function remove(id: number) {
+    rows = rows.filter((r) => r.id !== id)
+  }
+  function wire(el: HTMLElement): () => void {
+    return dragDrop(el, { onDrop: ({ item, index }) => move(Number(item.dataset.drag), index) })
+  }
+</script>
+
+<div class="ranking-demo" [use]="wire">
+  <table>
+    <thead><tr><th scope="col">Rank</th><th scope="col">Task</th><th scope="col">Move to</th><th scope="col"><span class="sr-only">Delete</span></th></tr></thead>
+    <tbody data-drop="tasks" aria-label="Tasks">
+      @for (r of rows; track r.id) {
+        <tr [data-drag]="r.id" [data-id]="r.id" tabindex="0" [aria-label]="r.name">
+          <td>{{ $index + 1 }}</td>
+          <td>{{ r.name }}</td>
+          <td><input type="number" min="1" [max]="$count" [value]="$index + 1" [aria-label]="'Rank of ' + r.name" (change)="rank(r.id, $event)" /></td>
+          <td><button type="button" [aria-label]="'Delete ' + r.name" (click)="remove(r.id)">Delete</button></td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4">Nothing left to do.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<style scoped>
+  :scope { margin: 1rem 0; overflow-x: auto; }
+  table { border-collapse: collapse; min-width: 22rem; }
+  th, td { padding: 0.25rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border, #ddd); }
+  tr[data-drag] { cursor: grab; }
+  tr[data-grabbed] { outline: 2px solid var(--accent, currentColor); outline-offset: -2px; }
+  tr[data-drop-before] { box-shadow: inset 0 2px 0 var(--accent, currentColor); }
+  input { width: 4em; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>

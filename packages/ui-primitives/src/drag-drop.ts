@@ -69,7 +69,8 @@ export function dragDrop(root: HTMLElement, options: DragDropOptions): () => voi
   const on: [EventTarget, string, (event: any) => void][] = [
     [root, 'keydown', (event: KeyboardEvent) => {
       const item = itemOf(event), k = event.key
-      if (!item || !root.contains(item)) return
+      // the item's own keys: one pressed in a field or a button inside it is that control's
+      if (!item || item !== event.target || !root.contains(item)) return
       if (!drag) {
         if (k === ' ' || k === 'Enter') event.preventDefault(), start(item)
         return
@@ -90,7 +91,8 @@ export function dragDrop(root: HTMLElement, options: DragDropOptions): () => voi
     }],
     [root, 'pointerdown', (event: PointerEvent) => {
       const item = itemOf(event)
-      if (item && !drag && !event.button) pending = item, x0 = event.clientX, y0 = event.clientY
+      // a press in a field inside it selects text
+      if (item && !drag && !event.button && !(event.target as Element).closest('input,textarea,select,[contenteditable]')) pending = item, x0 = event.clientX, y0 = event.clientY
     }],
     [root, 'pointermove', (event: PointerEvent) => {
       if (pending && !drag && Math.hypot(event.clientX - x0, event.clientY - y0) > 4) pending.setPointerCapture?.(event.pointerId), start(pending)
