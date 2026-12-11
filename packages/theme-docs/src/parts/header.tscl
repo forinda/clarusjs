@@ -13,7 +13,7 @@
   const props = defProps<{
     config: ThemeConfig
     path?: string
-    /** An app page (a tool) has no sidebar, so no menu button. */
+    /** An app page (a tool) has no sidebar: its menu button opens the section links instead, as on the home page. */
     app?: boolean
   }>(() => ({ path: '/', app: false }))
 </script>
@@ -34,8 +34,8 @@
         <path d="M4 7h16M4 12h16M4 17h16"></path>
       </svg>
     </button>
-  } @else if (!props.app) {
-    {{-- No sidebar (the home page, a page outside every section): on phones, where the section links are hidden, ☰
+  } @else {
+    {{-- No sidebar (the home page, a page outside every section, an app page): on phones, where the section links are hidden, ☰
          opens them as a drawer of their own (#1168). --}}
     <button type="button" class="menu-button site-menu-button" popovertarget="site-menu" aria-label="Open menu">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
@@ -53,7 +53,8 @@
         </button>
       </div>
       @for (s of props.config.sections; track s.key) {<a [href]="s.href">{{ s.title }}</a>}
-      @for (l of [...(props.config.links ?? []), ...(props.config.menuLinks ?? [])]; track l.href) {<a [href]="l.href">{{ l.label }}</a>}
+      {{-- Then the header's and the drawer's other links, each once: not those the sections already list. --}}
+      @for (l of [...(props.config.links ?? []), ...(props.config.menuLinks ?? [])].filter((l, i, all) => !props.config.sections.some((s) => s.href === l.href || s.title === l.label) && all.findIndex((o) => o.href === l.href) === i); track l.href) {<a [href]="l.href">{{ l.label }}</a>}
     </nav>
   }
   <a class="brand" href="/"

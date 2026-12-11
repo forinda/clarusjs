@@ -160,6 +160,7 @@ test('app: the header and a full-height main for a tool (a playground), without 
   expect(tool).not.toContain('class="page-footer"')
   expect(tool).not.toContain('class="site-footer"')
   expect(tool).not.toContain('popovertarget="sidebar"') // no drawer to open
+  expect(tool).toContain('popovertarget="site-menu"') // #1168: the section links, on phones
 })
 
 test('#360: the layout is made of public parts, each usable on its own', () => {
