@@ -1,7 +1,7 @@
 // #368: the theme's stylesheet is written with Tailwind (src/styles/theme.css) and built to the plain src/theme.css the
 // package ships. Sites need no Tailwind; the tokens still restyle everything.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
@@ -49,4 +49,37 @@ test('no Tailwind reset: the theme keeps its own base styles, and a site its own
   expect(css).not.toContain('preflight')
   expect(css).not.toMatch(/@layer base\s*\{[^}]*\*,\s*::after,\s*::before/)
   expect(css).toContain('--accent: var(--ui-accent, #0b6e70)') // the tokens: the --ui- one, or the theme's own
+})
+
+// #1352: a look is a stylesheet in the layer after the theme's. It wins over the theme's rules and utilities whatever
+// their specificity, so it restyles the theme without fighting it, and a site's own CSS still wins over the look.
+const ORDER = '@layer components.theme-docs, components.theme-docs-look;'
+const bare = (file: string) => readFileSync(resolve(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+
+test("the look layer comes after the theme's, whichever stylesheet loads first", () => {
+  for (const file of ['src/theme.css', 'src/lesson.css', ...looks().map((l) => `src/looks/${l}`)]) {
+    const css = bare(file)
+    expect(css, file).toContain(ORDER)
+    expect(css.indexOf(ORDER), file).toBeLessThan(css.search(/@layer components\.theme-docs(-look)? \{/))
+  }
+})
+
+test('headings take --ui-font-display, and inherit the page font without it', () => {
+  expect(bare('src/theme.css')).toMatch(/h1,\s*h2,\s*h3,\s*h4 \{\s*font-family: var\(--ui-font-display, inherit\);/)
+})
+
+const looks = () => readdirSync(resolve(root, 'src/looks')).filter((f) => f.endsWith('.css'))
+
+test('a built-in look is all in the look layer: no rule of it lands in the theme or outside a layer', () => {
+  expect(looks()).toContain('bridge.css')
+  for (const look of looks()) {
+    const css = bare(`src/looks/${look}`).replace(/^@layer [^{;]+;\s*$/gm, '').trim()
+    expect(css, look).toMatch(/^@layer components\.theme-docs-look \{[\s\S]*\}$/)
+    // one block: the only top-level closing brace is the last character
+    let depth = 0
+    for (let i = 0; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      else if (css[i] === '}' && --depth === 0) expect(i, look).toBe(css.length - 1)
+    }
+  }
 })

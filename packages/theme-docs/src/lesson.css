@@ -1,6 +1,7 @@
 /* Lessons: a focused header, the lesson (from 1024px instructions left, code and result right), a fixed action bar. */
 /* In the theme's layer, as theme.css (#915): a site's utilities and own CSS win over it. */
 @layer theme, base, components, utilities;
+@layer components.theme-docs, components.theme-docs-look;
 @layer components.theme-docs {
 .lesson-page { --bar-height: 76px; }
 /* In a lesson, the bar checks quizzes and says how it went: their own button and announcement step aside. */
