@@ -157,7 +157,8 @@ const track = <T>(n: Node, fn: () => T): T => {
   const prev = current
   n.d = new Map()
   current = n
-  try { return fn() } finally {
+  // A run that throws checks as changed next time (#1318 review): what it read isn't what its last value came from.
+  try { return fn() } catch (x) { for (const k of n.d.keys()) n.d.set(k, n); throw x } finally {
     current = prev
     for (const x of old.keys()) if (!n.d.has(x)) x.s!.delete(n)
   }
@@ -168,7 +169,8 @@ const drop = (n: Node) => { n.f = 3; for (const x of n.d.keys()) x.s!.delete(n) 
 
 // A stopped effect (one that stopped itself mid-run) subscribes to nothing more: it would never run to leave again.
 // A state's set of readers is made when it's first read (#1301 P4): a row's $index nothing reads costs no Set.
-const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.set(n, v) } }
+// The first value a run reads is the one it used (#1318 review): read again after a write, it still runs again.
+const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||= new Set()).add(current); current.d.has(n) || current.d.set(n, v) } }
 
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.

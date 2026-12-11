@@ -6,14 +6,14 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   const __cl_attrs = { ...__cl_passed(__cl_props, ["data-cl-persist"]), ...__cl_opts?.marks };
   let todos = ([{ id: 1, text: 'a', done: false, tags: ['new'] }])
   let seen = (new Map())
-  todos = __cl_at(todos, [], (__cl_o) => __cl_o.push({ id: 2, text: 'b', done: false, tags: ['new'] }))[0]
+  void ((__cl_a0) => ((__cl_p) => (todos = __cl_p[0], __cl_p[1]))(__cl_at(todos, [], (__cl_o) => __cl_o.push(__cl_a0))))(({ id: 2, text: 'b', done: false, tags: ['new'] }))
   
   function toggle(i) {
-    todos = __cl_at(todos, [i], (__cl_o) => __cl_o.done = !todos[i].done)[0]
+    void ((__cl_a0, __cl_a1) => ((__cl_p) => (todos = __cl_p[0], __cl_p[1]))(__cl_at(todos, [__cl_a0], (__cl_o) => __cl_o.done = __cl_a1)))((i), (!todos[i].done))
     todos = __cl_at(todos, [i, "tags"], (__cl_o) => __cl_o.push('edited'))[0]
   }
   async function rename(i) {
-    void ((__cl_a0) => ((__cl_p) => (todos = __cl_p[0], __cl_p[1]))(__cl_at(todos, [i], (__cl_o) => __cl_o.text = __cl_a0)))(await Promise.resolve('renamed'))
+    void ((__cl_a0, __cl_a1) => ((__cl_p) => (todos = __cl_p[0], __cl_p[1]))(__cl_at(todos, [__cl_a0], (__cl_o) => __cl_o.text = __cl_a1)))((i), (await Promise.resolve('renamed')))
   }
   function forget(i) {
     const removed = ((__cl_p) => (todos = __cl_p[0], __cl_p[1]))(__cl_at(todos, [], (__cl_o) => __cl_o.splice(i, 1)))

@@ -17,7 +17,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
   __cl_attr(__cl_root, 5, "checked", () => (form.get().agree));
   __cl_on(__cl_root, 0, "input", ($event) => { if (!$event.isComposing) { __cl_write(form, [], (__cl_o) => __cl_o.name = $event.target.value) } });
   __cl_on(__cl_root, 0, "compositionend", ($event) => { __cl_write(form, [], (__cl_o) => __cl_o.name = $event.target.value) });
-  __cl_on(__cl_root, 1, "input", ($event) => { __cl_write(form, [], (__cl_o) => __cl_o.size = ((__cl_v) => (isNaN(parseFloat(__cl_v)) ? __cl_v : parseFloat(__cl_v)))($event.target.value)) });
-  __cl_on(__cl_root, 2, "change", ($event) => { __cl_write(form, [], (__cl_o) => __cl_o.plan = $event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value) });
+  __cl_on(__cl_root, 1, "input", ($event) => { void ((__cl_a0) => __cl_write(form, [], (__cl_o) => __cl_o.size = __cl_a0))((((__cl_v) => (isNaN(parseFloat(__cl_v)) ? __cl_v : parseFloat(__cl_v)))($event.target.value))) });
+  __cl_on(__cl_root, 2, "change", ($event) => { void ((__cl_a0) => __cl_write(form, [], (__cl_o) => __cl_o.plan = __cl_a0))(($event.target.multiple ? Array.from($event.target.selectedOptions, (__cl_o) => __cl_o.value) : $event.target.value)) });
   __cl_on(__cl_root, 3, "change", ($event) => { __cl_write(form, [], (__cl_o) => __cl_o.agree = $event.target.checked) });
 }

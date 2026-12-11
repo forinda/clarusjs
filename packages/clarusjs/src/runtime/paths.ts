@@ -5,9 +5,12 @@ import { derived, untrack, type Signal } from './signals.ts'
 
 // An array, Map, Set or plain object is copied; anything else (a Date, a class instance) is changed in place, as
 // written: copying it would lose what it holds privately. Its parents are still copied, so the state is new.
+// ponytail: an array is copied by its elements (holes and length kept); an own property besides them (Object.assign([],
+// { total })) isn't: finding one means walking every key, on every write to a list. Keep such fields in an object.
 const copy = (v: any): any =>
   Array.isArray(v) ? v.slice() : v instanceof Map ? new Map(v) : v instanceof Set ? new Set(v)
-    : v && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? Object.assign(Object.create(Object.getPrototypeOf(v)), v) : v
+    // A spread defines own fields (an own "__proto__" stays a field); a null-prototype object keeps its null.
+    : v && Object.getPrototypeOf(v) == Object.prototype ? { ...v } : v && Object.getPrototypeOf(v) === null ? Object.assign(Object.create(null), v) : v
 
 /**
  * @internal `root` copied along `keys`, with `f` run on the last copy: [the new root, what `f` gave back].
@@ -38,8 +41,9 @@ export function write(s: Signal<any>, keys: unknown[], f: (o: any) => unknown): 
 /**
  * One part of a writable signal (a store, a shared store, a model, another lens), as a signal of its own. Reading it
  * follows only that part: what reads it runs when the part changes, not when the rest does. Writing it sets a copy of
- * the signal's value along the path, so everything else keeps its identity. In an island's script, change the island's
- * own state's parts directly instead (`cart.items[0].qty = 2`).
+ * the signal's value along the path, so everything else keeps its identity. Arrays, Maps, Sets and plain objects are
+ * copied; a Date or class instance is changed in place, and an array's own properties besides its elements aren't kept.
+ * In an island's script, change the island's own state's parts directly instead (`cart.items[0].qty = 2`).
  * @example
  * ```ts
  * // stores/cart.ts
@@ -53,7 +57,6 @@ export function lens<T, A extends keyof T>(s: Signal<T>, a: A): Signal<T[A]>
 export function lens<T, A extends keyof T, B extends keyof T[A]>(s: Signal<T>, a: A, b: B): Signal<T[A][B]>
 export function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B]>(s: Signal<T>, a: A, b: B, c: C): Signal<T[A][B][C]>
 export function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B], D extends keyof T[A][B][C]>(s: Signal<T>, a: A, b: B, c: C, d: D): Signal<T[A][B][C][D]>
-export function lens(s: Signal<unknown>, ...keys: PropertyKey[]): Signal<unknown>
 export function lens(s: Signal<any>, ...keys: PropertyKey[]): Signal<unknown> {
   // A part that isn't there (a missing item) reads as undefined, as `?.` does.
   const at = (v: any) => keys.reduce((o, k) => o?.[k], v)

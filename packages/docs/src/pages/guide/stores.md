@@ -48,6 +48,10 @@ Server code that reads or writes a store directly (`get()` and `set()` in a `<sc
 `lens(store, ...path)` is a signal for one part of a store. What reads it runs only when that part changes, and writing it sets a copy of the store's value along the path, so everything else keeps its identity. Give an island a local name for it with `shared()`, as for the store itself:
 
 ```tscl
+// stores/cart.ts
+import { state } from 'clarusjs/runtime'
+export const cart = state({ lines: [{ name: 'Tea', qty: 1 }, { name: 'Milk', qty: 2 }] })
+
 // components/tea-stepper.tscl
 <script lang="ts">
   import { lens } from 'clarusjs/runtime'
@@ -60,6 +64,6 @@ Server code that reads or writes a store directly (`get()` and `set()` in a `<sc
 <lensStepperDemo />
 <lensTotalDemo />
 
-The second island reads the whole cart, so it follows the stepper. In an island's own script, change the island's own state's parts directly instead (`cart.lines[0].qty++` on a `state()`): the compiler writes the copy, and `lens()` of the island's own state is a compile error. In a `.ts` module, `lens()` is how to write one part without spelling out the copy.
+The second island reads the whole cart, so it follows the stepper. In an island's own script, change the island's own state's parts directly instead (`cart.lines[0].qty++` on a `state()`): the compiler writes the copy, and `lens()` of the island's own state, or of its `shared()` name for a store, is a compile error. In a `.ts` module, `lens()` is how to write one part without spelling out the copy.
 
 A store from another library (Zustand, Redux, RxJS, nanostores, XState, Preact signals) is shared the same way, through `from()`: see [External stores](/guide/external-stores).
