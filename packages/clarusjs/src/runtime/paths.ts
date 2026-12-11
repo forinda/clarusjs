@@ -1,7 +1,7 @@
 // A change in place to a state (#1299, #839 C1): the compiler turns `form.addr.city = c`, `items.push(x)` and
 // `delete form.a` into a copy along the path, so the state gets a new value (and what reads it updates) while
 // everything off the path keeps its identity (a @for's other rows see the same items and do nothing).
-import { untrack, type Signal } from './signals.ts'
+import { derived, untrack, type Signal } from './signals.ts'
 
 // An array, Map, Set or plain object is copied; anything else (a Date, a class instance) is changed in place, as
 // written: copying it would lose what it holds privately. Its parents are still copied, so the state is new.
@@ -33,4 +33,35 @@ export function write(s: Signal<any>, keys: unknown[], f: (o: any) => unknown): 
   const [v, r] = at(untrack(s.get), keys, f)
   s.set(v)
   return r
+}
+
+/**
+ * One part of a writable signal (a store, a shared store, a model, another lens), as a signal of its own. Reading it
+ * follows only that part: what reads it runs when the part changes, not when the rest does. Writing it sets a copy of
+ * the signal's value along the path, so everything else keeps its identity. In an island's script, change the island's
+ * own state's parts directly instead (`cart.items[0].qty = 2`).
+ * @example
+ * ```ts
+ * // stores/cart.ts
+ * export const cart = state({ items: [{ name: 'Tea', qty: 1 }] })
+ * export const firstQty = lens(cart, 'items', 0, 'qty')
+ * firstQty.set(2) // cart is now { items: [{ name: 'Tea', qty: 2 }] }, a new object along that path
+ * ```
+ * @see https://clarusjs.com/reference/runtime#lens
+ */
+export function lens<T, A extends keyof T>(s: Signal<T>, a: A): Signal<T[A]>
+export function lens<T, A extends keyof T, B extends keyof T[A]>(s: Signal<T>, a: A, b: B): Signal<T[A][B]>
+export function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B]>(s: Signal<T>, a: A, b: B, c: C): Signal<T[A][B][C]>
+export function lens<T, A extends keyof T, B extends keyof T[A], C extends keyof T[A][B], D extends keyof T[A][B][C]>(s: Signal<T>, a: A, b: B, c: C, d: D): Signal<T[A][B][C][D]>
+export function lens(s: Signal<unknown>, ...keys: PropertyKey[]): Signal<unknown>
+export function lens(s: Signal<any>, ...keys: PropertyKey[]): Signal<unknown> {
+  // A part that isn't there (a missing item) reads as undefined, as `?.` does.
+  const at = (v: any) => keys.reduce((o, k) => o?.[k], v)
+  const part = derived(() => at(s.get()))
+  return {
+    get: part.get,
+    // The same value writes nothing: the signal's other readers don't run.
+    set: (v) => { if (!Object.is(at(untrack(s.get)), v)) write(s, keys.slice(0, -1), (o) => { o[keys.at(-1)!] = v }) },
+    get initial() { return at(s.initial) },
+  }
 }

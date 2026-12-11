@@ -341,6 +341,24 @@ export function importedAs(text: string, from: string): { name: string; start: n
     .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
 }
 
+/**
+ * #1299: `lens(x, …)` (the runtime's, named `lens` here) given one of `names` (the island's own signals): in a script
+ * those are read as values, so it would get a value, not a signal. Each with where it starts and the path written
+ * directly (`cart.items[0]`), for the error.
+ */
+export function lensesOfState(code: string, lens: string, names: Set<string>): { start: number; path: string }[] {
+  const found: { start: number; path: string }[] = []
+  walkNames(parseScript(code), code, names, (node, active) => {
+    const [first, ...rest] = (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === lens ? node.arguments : []) as N[]
+    if (first?.type === 'Identifier' && active.has(first.name)) {
+      const part = (a: N) => (a.type === 'Literal' && typeof a.value === 'string' && /^[A-Za-z_$][\w$]*$/.test(a.value) ? `.${a.value}` : `[${code.slice(a.start, a.end)}]`)
+      found.push({ start: node.start, path: first.name + rest.map(part).join('') })
+    }
+    return undefined
+  })
+  return found
+}
+
 const RUNTIME_USE = { state: 'state', derived: 'derived values', shared: 'shared state' } as const
 
 /** The script's own top-level bindings of state, derived or shared, other than the runtime's (imported unaliased). */

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `lens(count, …)` of an island's own state in its script is an error at the call, saying to change the part directly (`count.items[0].qty = …`): there it gets the state's value, not the signal.
 - A state changed in place in a script or handler (`items.push(x)`, `form.name = 'a'`, `todos[i].done = true`, a Map's `set()`) no longer shows the "changes items in place, so the page won't update" warning: the compiler now writes it as a copy, and the page updates. So does a `@for` row's item changed in a handler (`(click)="t.done = true"`), written to its list (`todos[$index].done`). The warning stays for an optional chain (`form.tags?.push(x)`) and a row of a list worked out in the template.
 - A destructuring assignment to states (`[a, b] = [b, a]`, `({ name, age } = profile)`) no longer shows the compiler's "script: Assigning to rvalue" error: it sets each state.
 - A store's signal shown in a `{{ }}` hole (`{{ todos }}`, imported from a `.ts` module) is an error saying to read it with `.get()` (or, for a writable store, bind it with `shared()`): it showed the signal's fields, not its value.
