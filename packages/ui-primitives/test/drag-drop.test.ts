@@ -127,3 +127,12 @@ test('#1331 review: an item marked contenteditable="false" still drags; text it 
   press(item('a'))
   expect(item('a').hasAttribute('data-grabbed')).toBe(true)
 })
+
+test('#1331 review: a board inside an editable region: its items still drag (only editable content in an item is excluded)', () => {
+  document.body.innerHTML = `<div contenteditable="true"><div id="board"><ul data-drop="list" aria-label="List"><li data-drag="a" tabindex="0" contenteditable="false">A</li></ul></div></div>`
+  dragDrop(document.getElementById('board')!, { onDrop: vi.fn(), announce: () => {} })
+  document.elementsFromPoint ??= () => []
+  item('a').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, button: 0 }))
+  item('a').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }))
+  expect(item('a').hasAttribute('data-grabbed')).toBe(true)
+})
