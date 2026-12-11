@@ -73,3 +73,26 @@ test('#1331 review: a form with a control named querySelectorAll is replaced, no
   expect(document.querySelector('p')!.textContent).toBe('gone')
   expect(warn.mock.calls.flat().join(' ')).toMatch(/querySelectorAll/)
 })
+
+test('#1331 review: a file input with a value attribute and an untouched list box (size > 1) are replaced quietly', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await serverThenBrowser(`<script>
+  const ready = derived(() => !!globalThis.onServer)
+  let n = state(0)
+</script>
+<div>@if (ready) {<div><input type="file" name="f" value="x" /><select name="s" size="3"><option>a</option><option>b</option></select></div>} @else {<p>gone</p>}</div>`, () => {})
+  expect(document.querySelector('p')!.textContent).toBe('gone')
+  expect(warn).not.toHaveBeenCalled()
+})
+
+test('#1331 review: a list box (size > 1) where the visitor picked the first option is reported', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await serverThenBrowser(`<script>
+  const ready = derived(() => !!globalThis.onServer)
+  let n = state(0)
+</script>
+<div>@if (ready) {<select name="s" size="3"><option>a</option><option>b</option></select>} @else {<p>gone</p>}</div>`, () => {
+    document.querySelector('select')!.selectedIndex = 0
+  })
+  expect(warn.mock.calls.flat().join(' ')).toMatch(/select name="s"/)
+})

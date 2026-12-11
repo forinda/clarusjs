@@ -25,7 +25,7 @@ beforeAll(async () => {
   codeGroups: 'scroll',
   sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
   social: [{ label: 'GitHub', href: 'https://github.com/acme/x', icon: 'github' }],
-  menuLinks: [{ label: 'Releases', href: '/guide/next' }],
+  menuLinks: [{ label: 'Releases', href: '/guide/next' }, { label: 'Guide', href: 'https://example.com/guide' }],
   editLink: 'https://example.com/edit/:file',
   pages: [{ href: '/guide/start', title: 'Start', file: 'guide/start.tscl', updated: 1700000000 }, { href: '/guide/next', title: 'Next', file: 'guide/next.tscl' }],
   footer: 'Acme footer',
@@ -74,8 +74,12 @@ test('header: brand, section links with the current one marked, social icon link
 test('#1168: a page without a sidebar (the home page) gets ☰ for phones, opening the section links as a drawer', () => {
   const home = unscoped(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8'))
   expect(home).toContain('<button type="button" class="menu-button site-menu-button" popovertarget="site-menu" aria-label="Open menu">')
-  expect(home).toMatch(/<nav id="site-menu" class="site-menu" aria-label="Sections" data-wide="\(min-width: 700px\)" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
+  expect(home).toMatch(/<nav id="site-menu" class="site-menu" aria-label="Sections" data-wide="\(width >= 700px\)" popover>.*<a href="\/guide\/start">Guide<\/a>.*<\/nav>/s)
   expect(home).not.toContain('popovertarget="sidebar"')
+  // #1331 review: a link named like a section but going elsewhere stays; one going where a section goes doesn't
+  const menu = home.match(/<nav id="site-menu".*?<\/nav>/s)![0]
+  expect(menu).toContain('<a href="https://example.com/guide">Guide</a>')
+  expect(menu.match(/href="\/guide\/next"/g)).toHaveLength(1)
   // A page with a sidebar has its drawer for that, with the section links in it
   expect(html).not.toContain('id="site-menu"')
 })

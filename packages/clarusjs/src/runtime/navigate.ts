@@ -37,6 +37,10 @@ export let latest = 0
 let fallback = ''
 // The entry a failed Back or Forward returns to: the page still shown (#1054)
 let restore = ''
+// While navigations run, the entry whose page is shown: a Back still loading when another took over never showed its
+// page (#1331 review). Cleared once one is let in (a failure after that stays on its page), or a task after the
+// latest ends (a newer one has taken over by then; a failed one's way back reads it first)
+let shown: string | undefined
 let swapping = false
 // The URL a held navigation is loading (not committed yet).
 let held = ''
@@ -86,7 +90,6 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   if (!e.canIntercept || e.hashChange || e.downloadRequest != null || e.formData || e.navigationType == 'reload') return
   // The way back from a failed Back or Forward: its URL only, the page is already there
   if (restore && e.destination.key == restore) return (restore = ''), e.intercept({} as never)
-  let from = (globalThis as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key
   // Push and replace (same-document ones too): not a traverse (back/forward), and reloads are left above.
   const hold = e.navigationType != 'traverse'
   if (e.destination.sameDocument && hold && !swapping) {
@@ -98,6 +101,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
   const render = url.href != fallback && pick(url)
   if (!render) return
   const id = ++latest
+  shown ||= (globalThis as { navigation?: { currentEntry?: { key: string } } }).navigation?.currentEntry?.key
   // scroll: false (navigate()'s option): where the visitor is, put back after the swap (replacing the content can
   // briefly shorten the page, and the browser then clamps the position).
   const keep = (e.info as { scroll?: boolean } | undefined)?.scroll === false && [scrollX, scrollY] as const
@@ -142,7 +146,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     if (latest == id) {
       swapping = false
       step()
-      setTimeout(() => latest == id && (held = ''))
+      setTimeout(() => latest == id && (held = shown = ''))
       setTimeout(() => latest == id && ownScroll != null && ((style.scrollBehavior = ownScroll), (ownScroll = null)), 300)
     }
   }
@@ -154,7 +158,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     await step('swapping')
     // Once: the browser doesn't scroll again when the navigation ends. scroll: false keeps the position (restored below).
     // Its page let in: a failure after that (an afterSwap hook) leaves that page, under its own URL (no way back)
-    return isCurrent() && !!(from = '', swapped = () => (swapped = () => {}, keep || e.scroll()))
+    return isCurrent() && !!(shown = '', swapped = () => (swapped = () => {}, keep || e.scroll()))
   }, e.signal).then((): unknown => isCurrent() && (keep && scrollTo(...keep), step('swapped'))).catch((err: unknown) => {
     if (!isCurrent()) return
     // Loaded normally: a reload once the URL changed (assign() would only move within the page with a #hash), else
@@ -164,7 +168,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     if (navigator.onLine) (fallback = url.href), setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
     // offline, a Back or Forward already changed the URL: back to the page shown (#1054), unless a navigation started
     // since (onNavigateError's)
-    else if (!hold && from) setTimeout(() => latest == id && (navigation as { traverseTo(key: string): unknown }).traverseTo(restore = from!))
+    else if (!hold && shown) setTimeout(() => latest == id && (navigation as { traverseTo(key: string): unknown }).traverseTo(restore = shown!))
     throw err // reported as navigateerror (onNavigateError)
   }).finally(end) as Promise<void>)
   e.intercept({
