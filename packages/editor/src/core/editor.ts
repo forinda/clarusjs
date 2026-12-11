@@ -115,16 +115,30 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
   }
   const newLine = chainCommands(newlineInCode, hardBreak)
   let compositionEnd = 0
-  // Enter, with the event in hand: nothing else binds it (baseKeymap's Enter is taken out below).
-  const enter = new Plugin({
+  // an input method confirming a word: no key binding's (Chrome sends keyCode 229; Safari a plain Enter just after)
+  const composing = (view: EditorView, event: KeyboardEvent) => event.isComposing || event.keyCode === 229 || view.composing
+  // First: input-method Enters, before any binding (an extension's keys included)
+  const ime = new Plugin({
     props: {
       handleDOMEvents: { compositionend: () => { compositionEnd = Date.now(); return false } },
       handleKeyDown(view, event) {
         if (event.key !== 'Enter') return false
-        // an input method confirming a word: not ours (Chrome sends keyCode 229; Safari a plain Enter just after)
-        if (event.isComposing || event.keyCode === 229 || view.composing) return false
         // Safari sends a plain Enter right after compositionend; elsewhere (Android) that Enter is the real one
-        if (safari() && Date.now() - compositionEnd < 500) { compositionEnd = 0; return true }
+        if (!composing(view, event) && safari() && Date.now() - compositionEnd < 500) { compositionEnd = 0; return true }
+        return false
+      },
+    },
+  })
+  // An extension's keys, then the built-in Enter: a list's Enter splits its item (#1142); none mid-composition
+  const keys = (bindings: Record<string, Command>) => {
+    const handle = keymap(bindings).props.handleKeyDown!
+    return new Plugin({ props: { handleKeyDown: (view, event) => !composing(view, event) && handle.call(undefined as never, view, event) } })
+  }
+  // Enter, with the event in hand, when no extension took it (baseKeymap's Enter is taken out below).
+  const enter = new Plugin({
+    props: {
+      handleKeyDown(view, event) {
+        if (event.key !== 'Enter' || composing(view, event)) return false
         if (event.shiftKey) return newLine(view.state, view.dispatch)
         if (event.ctrlKey || event.metaKey) return sends && (send(), true)
         if (!sends || !enterSends || view.state.selection.$from.parent.type.spec.code) return baseKeymap.Enter!(view.state, view.dispatch, view)
@@ -136,9 +150,10 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
   const { Enter: _enter, 'Mod-Enter': _modEnter, ...baseKeys } = baseKeymap
   const rules = extensions.flatMap((e) => e.inputRules?.(schema) ?? [])
   const plugins = [
+    ime,
+    ...extensions.map((e) => keys(e.keys?.(schema) ?? {})),
     enter,
     ...(rules.length ? [inputRules({ rules })] : []),
-    ...extensions.map((e) => keymap(e.keys?.(schema) ?? {})),
     keymap(baseKeys),
     ...extensions.flatMap((e) => e.plugins?.(schema) ?? []),
   ]

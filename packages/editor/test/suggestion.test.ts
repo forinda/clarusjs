@@ -221,3 +221,26 @@ test('review #648: moving to another trigger with the same query places the list
   ed.view.dispatch(ed.view.state.tr.setSelection(TextSelection.create(ed.view.state.doc, 4))) // the first paragraph's "@ma"
   expect(positioned).toHaveLength(2)
 })
+
+test('#1230, #1144: a longer trigger ({{) opens on its own, and a pick replaces the whole trigger and query', async () => {
+  const pick = vi.fn((item: SuggestionItem, range: { from: number; to: number }, e: Editor) => { e.view.dispatch(e.view.state.tr.insertText(item.label, range.from, range.to)) })
+  const { ed, list, search } = setup({ char: '{{', pick })
+  type(ed, 'hi {ton')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(search).not.toHaveBeenCalled() // one brace isn't the trigger
+  ed.view.dispatch(ed.view.state.tr.delete(4, ed.view.state.selection.from))
+  type(ed, '{{ma')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(search).toHaveBeenCalledWith('ma', expect.any(AbortSignal))
+  expect(list.hidden).toBe(false)
+  key(ed, 'Enter')
+  expect(pick).toHaveBeenCalledWith(people[0], { from: 4, to: 8 }, ed)
+  expect(ed.view.state.doc.textContent).toBe('hi Mara Okafor')
+})
+
+test('#1144: a trigger with regular-expression characters ($, +) is matched literally', async () => {
+  const { ed, search } = setup({ char: '$' })
+  type(ed, 'pay $ma')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(search).toHaveBeenCalledWith('ma', expect.any(AbortSignal))
+})
