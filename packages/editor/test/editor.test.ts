@@ -257,3 +257,33 @@ test('#1233: a plugin view reads the new value while the view updates', () => {
   type(ed, 'b')
   expect(seen.at(-1)).toEqual(['<p>ba</p>', 'ba'])
 })
+
+test('#1142: an extension\'s Enter, Shift-Enter and Mod-Enter run before the built-in handling, never mid-composition', () => {
+  const ran: string[] = []
+  const mark = (name: string) => () => (ran.push(name), true)
+  const list = { name: 'list', keys: () => ({ Enter: mark('Enter'), 'Shift-Enter': mark('Shift-Enter'), 'Mod-Enter': mark('Mod-Enter') }) }
+  for (const enterSends of [true, false]) {
+    ran.length = 0
+    const onSend = vi.fn()
+    const ed = createEditor({ element: mount(), extensions: [...composerExtensions(), list], format: 'html', onSend, enterSends })
+    type(ed, 'hi')
+    expect(key(ed, 'Enter').defaultPrevented).toBe(true)
+    key(ed, 'Enter', { shiftKey: true })
+    key(ed, 'Enter', mod)
+    expect(ran).toEqual(['Enter', 'Shift-Enter', 'Mod-Enter'])
+    expect(onSend).not.toHaveBeenCalled()
+    // an input method confirming a word: the extension's key doesn't run either
+    expect(key(ed, 'Enter', { isComposing: true }).defaultPrevented).toBe(false)
+    expect(key(ed, 'Enter', { keyCode: 229 } as KeyboardEventInit).defaultPrevented).toBe(false)
+    expect(ran).toHaveLength(3)
+  }
+})
+
+test('#1142: an extension that leaves Enter alone (returns false) keeps Enter to send', () => {
+  const list = { name: 'list', keys: () => ({ Enter: () => false }) }
+  const onSend = vi.fn()
+  const ed = createEditor({ element: mount(), extensions: [...composerExtensions(), list], format: 'html', onSend })
+  type(ed, 'hi')
+  key(ed, 'Enter')
+  expect(onSend).toHaveBeenCalledTimes(1)
+})

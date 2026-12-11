@@ -22,7 +22,8 @@ export type SuggestionItem = { id: string; label: string; char?: string }
 export type SuggestionOptions = {
   /** The element the `editor` behaviour runs on. */
   editor: Element
-  char: '@' | '/' | ':'
+  /** The trigger: '@', '/', ':' or any string ('{{', '#'), matched literally after whitespace or a line's start. */
+  char: string
   /** The items for what's typed after the character; `signal` aborts when a newer query replaces it. */
   search(query: string, signal: AbortSignal): Promise<SuggestionItem[]> | SuggestionItem[]
   /** Called with the chosen item and the range of the trigger and its query, to replace or run. */
@@ -47,8 +48,9 @@ export function suggestion(list: HTMLElement, options: SuggestionOptions): () =>
   const { view } = ed
   const char = options.char
   const min = options.minLength ?? (char === ':' ? 2 : 0)
-  const esc = char.replace(/[/]/g, '\\$&')
-  const pattern = new RegExp(`(?:^|\\s)${esc}([^\\s${esc}]*)$`)
+  const esc = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
+  // the query: no whitespace, and not the trigger's first character (a second trigger starts again)
+  const pattern = new RegExp(`(?:^|\\s)${esc(char)}([^\\s${esc(char[0]!)}]*)$`)
 
   list.id ||= `cl-suggestions-${++uid}`
   list.setAttribute('role', 'listbox')
@@ -138,7 +140,7 @@ export function suggestion(list: HTMLElement, options: SuggestionOptions): () =>
     // a line break counts as whitespace (a trigger may start a line); other leaves (a mention) don't
     const m = pattern.exec($from.parent.textBetween(0, $from.parentOffset, undefined, (leaf) => (leaf.type.name === 'hard_break' ? '\n' : '\ufffc')))
     if (!m || m[1]!.length < min) return null
-    return { from: $from.pos - m[1]!.length - 1, to: $from.pos, query: m[1]! }
+    return { from: $from.pos - m[1]!.length - char.length, to: $from.pos, query: m[1]! } // the whole trigger (#1230)
   }
   function update(state: EditorState) {
     const m = match(state)
