@@ -38,14 +38,9 @@
     earned = s.badges.filter((b) => b.earned).length
     ready = true
   }
-  const note = (lesson: Lesson, i: number) =>
-    ready && statuses[lesson.href] === 'done'
-      ? 'Done'
-      : ready && statuses[lesson.href] === 'locked'
-        ? 'Finish lesson ' + i + ' first'
-        : lesson.minutes
-          ? lesson.minutes + ' min'
-          : ''
+  // A lesson not started is still open: its minutes, never "finish N first" (#1189)
+  const note = (lesson: Lesson) =>
+    ready && statuses[lesson.href] === 'done' ? 'Done' : lesson.minutes ? lesson.minutes + ' min' : ''
   if (browser) {
     refresh()
     window.addEventListener('learn:progress', refresh)
@@ -100,7 +95,7 @@
           </span>
           <span class="min-w-0 flex-1">
             <span class="path-title block text-sm leading-snug font-semibold">{{ lesson.title }}</span>
-            <span class="block text-xs text-muted">{{ note(lesson, $index) }}</span>
+            <span class="block text-xs text-muted">{{ note(lesson) }}</span>
           </span>
           @if (lesson.xp) {
             <span class="path-xp text-xs font-bold">+{{ lesson.xp }}</span>

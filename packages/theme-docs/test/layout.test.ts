@@ -38,7 +38,7 @@ beforeAll(async () => {
   w('src/pages/guide/extra.tscl', page('Extra', '/guide/extra', '<h1>Extra</h1>'))
   w('src/pages/index.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../config.ts'\n<layout [config]=\"config\" [title]=\"'Home'\"><h1>Home</h1></layout>\n")
   const lesson = (path: string, body: string) => `@import lesson from '@clarusjs/theme-docs/lesson.tscl'\n@import { config } from '../../config.ts'\n<lesson [config]="config" [title]="'One'" [path]="'${path}'" [headings]="[{ id: 'read', text: 'Read', level: 2 }, { id: 'sub', text: 'Sub', level: 3 }, { id: 'write', text: 'Write', level: 2 }]">${body}</lesson>\n`
-  w('src/pages/learn/one.tscl', '@import quiz from \'@clarusjs/theme-docs/quiz.tscl\'\n' + lesson('/learn/one', '<h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read"><h2 id="read">Read</h2></section><section class="step" aria-labelledby="write"><h2 id="write">Write</h2><quiz [name]="\'quiz-0\'" [question]="\'Pick b\'" [options]="[\'a\', \'b\']" [answer]="1"><p>Because.</p></quiz></section>'))
+  w('src/pages/learn/one.tscl', '@import quiz from \'@clarusjs/theme-docs/quiz.tscl\'\n' + lesson('/learn/one', '<h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read"><h2 id="read">Read</h2></section><section class="step" aria-labelledby="write"><h2 id="write">Write</h2><quiz [name]="\'quiz-0\'" [question]="\'Pick b\'" [options]="[\'a\', \'b\']" [answer]="1"><p>Because.</p></quiz><quiz [name]="\'quiz-1\'" [question]="\'How many times does for (1..4) run?\'" [options]="[\'3\', \'4\']" [answer]="1">@slot(\'question\') {How many times does <code>for (1..4)</code> run?}<p>Four.</p></quiz></section>'))
   w('src/pages/learn/two.tscl', lesson('/learn/two', '<h1>Two</h1>'))
   w('src/pages/learn/progress.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import learnProgress from '@clarusjs/theme-docs/learn-progress.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Progress'\" [path]=\"'/learn/progress'\"><h1>Progress</h1><learnProgress [config]=\"config\" /></layout>\n")
   w('src/pages/guide/tool.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../../config.ts'\n<layout [config]=\"config\" [title]=\"'Tool'\" [path]=\"'/guide/start'\" [app]=\"true\"><div class=\"tool\">Tool</div></layout>\n")
@@ -138,6 +138,8 @@ test('quiz: an island whose server HTML works without JavaScript (radio options,
   const one = unscoped(readFileSync(resolve(root, 'dist/client/learn/one/index.html'), 'utf8'))
   expect(one).toContain('<div class="quiz" data-quiz="quiz-0">')
   expect(one).toContain('<p class="quiz-question" id="quiz-0-q">Pick b</p>')
+  // #1190: a question slot (content's inline Markdown) in place of the plain text
+  expect(one).toMatch(/<p class="quiz-question" id="quiz-1-q">(<!--\[s-->)?How many times does <code>for \(1\.\.4\)<\/code> run\?(<!--\]s-->)?<\/p>/)
   expect(one).toMatch(/<cl-island c="[^"]*quiz-choices"[^>]*><div class="quiz-choices">/)
   // Markers where the island's inputs are read (inputs are reactive since clarusjs #217).
   expect(one).toMatch(/<div class="quiz-options" role="radiogroup" aria-labelledby="quiz-0-q"( data-cl-a="\d+")?>.*<input type="radio" name="quiz-0" value="1"[^>]*>\s+(<!--\[\d+-->)?b(<!--\]-->)?(<!--\[b\d+:-1--><!--\]-->)?<\/label>/s)
