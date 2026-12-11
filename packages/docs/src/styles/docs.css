@@ -1,4 +1,16 @@
 @import '@clarusjs/ui/ui.css';
+/* The Bridge look (#1352), with this site's own type: JetBrains Mono for headings, the brand and code, IBM Plex Sans
+   for text. Self-hosted (Fontsource, pinned); the site's tokens below win over the look's. */
+@import '@clarusjs/theme-docs/looks/bridge.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+:root {
+  --ui-font-heading: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ui-font: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --ui-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+/* A monospace is wide: headings close up a little. */
+:is(h1, h2) { letter-spacing: -0.02em; }
 /* clarusjs.com: what only this site has (hero, demos, playground, tour). The theme is @clarusjs/theme-docs. */
 .hero { text-align: center; padding: 24px 0 8px; }
 .hero h1 { font-size: clamp(36px, 7vw, 52px); margin: 12px 0 4px; }

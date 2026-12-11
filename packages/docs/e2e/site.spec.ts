@@ -2288,6 +2288,9 @@ test('code blocks have line numbers, except shell commands', async ({ page }) =>
 test('#914: Copy and the language label never cover code, however long the first line, on a phone and a desktop', async ({ page }) => {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 })
+    // At each width some first line is wider than its block, so the check below meets a scrolled line. Per width, not
+    // per page: whether a given sample overflows depends on the font (#1352's monospace fits code-blocks' at 1280px).
+    let longAtWidth = 0
     for (const path of ['/guide/tailwind', '/docs-sites/code-blocks']) {
       await page.goto(path)
       const { long, covered } = await page.evaluate(() => {
@@ -2313,9 +2316,10 @@ test('#914: Copy and the language label never cover code, however long the first
         }
         return { long, covered }
       })
-      expect(long, `${path} at ${width}px has a first line wider than its block`).toBeGreaterThan(0)
+      longAtWidth += long
       expect(covered, `${path} at ${width}px`).toEqual([])
     }
+    expect(longAtWidth, `a first line wider than its block at ${width}px`).toBeGreaterThan(0)
   }
   // Copy is still shown, and reached from the keyboard.
   const copy = page.locator('.code-block .copy').first()
@@ -3480,7 +3484,9 @@ test('#465 menu: the trigger opens the list and focus moves in; arrows, typeahea
 test('#467 components: @clarusjs/ui styles the parts in the site\'s tokens; interactions on a few pages', async ({ page }) => {
   await page.goto('/components/dialog')
   const trigger = page.getByRole('button', { name: 'Delete file…' })
-  expect(await trigger.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('8px') // ui.css's --ui-radius
+  // the site's own radius token (0 under the Bridge look, #1352), not a fixed value
+  const radius = await trigger.evaluate((el) => [getComputedStyle(el).borderRadius, getComputedStyle(el).getPropertyValue('--ui-radius').trim()])
+  expect(radius[0]).toBe(radius[1])
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: 'Delete this file?' })
   await expect(dialog).toBeVisible()

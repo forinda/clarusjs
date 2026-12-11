@@ -8,6 +8,8 @@ import { noInlineStyle } from './src/lint/no-inline-style.ts'
 import pkg from '../clarusjs/package.json' with { type: 'json' }
 
 export default defineConfig({
+  // Fonts stay files: Vite would inline the small subsets as data: URIs, which the site's CSP (font-src 'self') refuses.
+  build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   plugins: [
     // The sidebar from src/pages, search, and llms.txt / llms-full.txt for AI tools (llmstxt.org).
     themeDocs({
