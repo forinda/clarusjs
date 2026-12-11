@@ -18,6 +18,7 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 - **Pointer and touch:** an item drags once the pointer moves 4 px; it follows the pointer, the zone under it gets `data-over` and the item it would land before `data-drop-before`. Escape cancels.
 - **Keyboard:** make items focusable (`tabindex="0"`). Space or Enter picks one up, ↑ and ↓ move its place, ← and → move it to the previous or next zone, Space drops it, Escape puts it back.
 - **Announced:** each step is spoken ("Picked up…", "Doing, position 2 of 3", "Dropped…"), through a status region it adds inside `root`, or your own `announce`. A zone's name is its `aria-label`.
+- **Controls inside an item keep their own keys:** a field, button or link inside an item (a rank box, a delete button) gets its own Enter and Space; only the item itself picks up. A pointer pressed in a text field selects text, and never drags.
 - **Pointer Events,** not the HTML drag-and-drop API, which has no touch or keyboard.
 
 <<< ../../registry/drag-drop-demo.tscl
