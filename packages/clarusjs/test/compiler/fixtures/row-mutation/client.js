@@ -11,7 +11,7 @@ export function attach(__cl_root, __cl_props = {}, __cl_state) {
     wire: (__cl_c1, t, $index) => {
       const __cl_h = __cl_holes(__cl_c1);
       __cl_text(__cl_h[0], () => t.get().done);
-      __cl_on(__cl_c1, 0, "click", ($event) => { __cl_write(todos, [__cl_row(todos.get(), $index.get(), (t) => t.id, t.get())], (__cl_o) => __cl_o.done = true); __cl_write(todos, [__cl_row(todos.get(), $index.get(), (t) => t.id, t.get()), "tags"], (__cl_o) => __cl_o.push(1)) });
+      __cl_on(__cl_c1, 0, "click", ($event) => { __cl_write(todos, [__cl_row(() => [todos.get(), $index.get(), t.get()], (t) => (t.id))], (__cl_o) => __cl_o.done = true); __cl_write(todos, [__cl_row(() => [todos.get(), $index.get(), t.get()], (t) => (t.id)), "tags"], (__cl_o) => __cl_o.push(1)) });
     },
   }, null);
 }
