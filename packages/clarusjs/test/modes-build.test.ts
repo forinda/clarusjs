@@ -114,7 +114,7 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
   expect(manifest.routes['/app/one'].js.files.some((f: string) => f.includes('render/'))).toBe(true)
 })
 
-// 1,904 B (was 1,840; batch 16, for the maintainer to approve): offline, a failed Back or Forward traverses back to
+// 1,904 B (was 1,840; batch 16, approved by the maintainer, 2026-12-11): offline, a failed Back or Forward traverses back to
 // the entry still shown, so the URL and the page agree (#1054): 1,836 B before, 1,896 B after.
 // 1,840 B (was 1,760): the new page's islands that attach right away start loading as soon as its HTML is rendered,
 // before the swap, instead of once it is in: 1,755 B before, 1,840 B after (approved by the maintainer).
@@ -201,7 +201,7 @@ test('#180: clarusjs/navigation ships only with islands that import it', async (
   expect(js.some((code) => code.includes('currententrychange'))).toBe(false) // this site never imports it
 })
 
-// 1,520 B (was 1,464; batch 16, for the maintainer to approve): the failed offline Back or Forward fix (#1054),
+// 1,520 B (was 1,464; batch 16, approved by the maintainer, 2026-12-11): the failed offline Back or Forward fix (#1054),
 // shared with the router: 1,459 B before, 1,514 B after.
 // 1,464 B (was 1,376): the new page's islands that attach right away start loading as soon as its fragment is parsed,
 // before the swap, instead of once it is in: 1,373 B before, 1,459 B after (approved by the maintainer).

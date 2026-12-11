@@ -219,7 +219,7 @@ test('the clarusjs command is built, with a shebang', () => {
 // 292 KB tarball, 1032 KB unpacked (approved by the maintainer, 2026-12-10): batch 12's branches, merged and built
 // together, measure 296,205 / 1,038,964 B: 1,293 B past 288 KB, 1.4 KB inside 1016 KB. Shipping the compiler's built
 // files without comments would stop these raises; not measured yet.
-// 276 KB tarball, 1,000 KB unpacked (batch 16, for the maintainer to approve): its branches merged and built together
+// 276 KB tarball, 1,000 KB unpacked (batch 16, approved by the maintainer, 2026-12-11): its branches merged and built together
 // measure 1,018,401 B unpacked, 2.5 KB past 992 KB (the plugin's package-deps and SSR handling, row(), tick(), the
 // offline traverse fix, the @if attach warning). The tarball is unchanged and within 276 KB.
 // 276 KB tarball, 992 KB unpacked (lowered, approved by the maintainer, 2026-12-10): the browser runtime now ships
