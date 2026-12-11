@@ -197,9 +197,10 @@ export function lessonsOf(config: ThemeConfig): Item[] {
 
 /**
  * A lesson's place in its section (the config section that lists it; with `learn`, its lessons): where "leave" goes
- * (the section's href), the previous and next lessons, and "Learn · Lesson 2 of 6". total 0 outside every section.
+ * (the section's href), the previous and next lessons, "Learn · Lesson 2 of 6", and its course (the title of the group
+ * it is in). total 0, course '' outside every section.
  */
-export function lessonOf(config: ThemeConfig, path: string): { leave: string; prev: string; next: string; label: string; total: number } {
+export function lessonOf(config: ThemeConfig, path: string): { leave: string; prev: string; next: string; label: string; total: number; course: string } {
   const section = config.sections.find((s) => s.key === sectionKey(config.sections, path))
   const items = section ? (section.key === config.learn?.section ? lessonsOf(config) : flat(section)) : []
   const i = items.findIndex((item) => item.href === path)
@@ -212,6 +213,7 @@ export function lessonOf(config: ThemeConfig, path: string): { leave: string; pr
     next: items[i + 1]?.href ?? '',
     label: section ? `${section.title} · Lesson ${i + 1} of ${items.length}` : '',
     total: items.length,
+    course: section?.groups.find((g) => g.items.some((item) => item.href === path))?.title ?? '',
   }
 }
 

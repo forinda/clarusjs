@@ -1454,6 +1454,30 @@ test('home (#1204): the hero pairs the pitch with a console (the island beside i
   await expect(page.locator('main aside.callout')).toHaveCount(0)
 })
 
+test('#1353 lesson: text keeps a readable measure, and the lesson title shows once', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/learn/first-page')
+  await expect(page.locator('.lesson-bar')).toBeVisible()
+  // No visible paragraph is wider than 70 characters of its own font (the measure is 68ch).
+  const widest = await page.locator('main.lesson p:visible').evaluateAll((ps) =>
+    Math.max(...ps.map((p) => {
+      const probe = Object.assign(document.createElement('span'), { textContent: '0'.repeat(70) })
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'
+      p.append(probe)
+      const ratio = p.getBoundingClientRect().width / probe.getBoundingClientRect().width
+      probe.remove()
+      return ratio
+    })),
+  )
+  expect(widest).toBeLessThanOrEqual(1)
+  // The h1 names the lesson; the header names the course (on a desktop the path beside it already does).
+  const h1 = (await page.locator('main.lesson h1').textContent())!.trim()
+  await expect(page.locator('.lesson-header')).not.toContainText(h1)
+  await expect(page.locator('.lesson-header .name')).toBeHidden()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(page.locator('.lesson-header .name')).toHaveText('Your first site')
+})
+
 test('lesson: a #link to something inside a step opens that step and keeps the target', async ({ page }) => {
   await page.goto('/learn/pages-and-data')
   await expect(page.locator('.lesson-bar')).toBeVisible()

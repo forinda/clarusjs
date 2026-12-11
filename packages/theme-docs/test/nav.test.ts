@@ -21,3 +21,9 @@ test('#658: lessonLayoutOf: frontmatter wins, then config, then split', () => {
   expect(lessonLayoutOf(config(), {})).toBe('split')
   expect(lessonLayoutOf({ sections: [] } as unknown as ThemeConfig, { lessonLayout: 'split' })).toBe('split')
 })
+
+test('#1353: course is the title of the group a lesson is in, empty outside every section', () => {
+  const config: ThemeConfig = { brand: { text: 'x' }, sections: [{ key: 'learn', title: 'Learn', href: '/learn', groups: [{ title: 'First site', items: [{ title: 'A', href: '/learn/a' }] }, { title: 'More', items: [{ title: 'B', href: '/learn/b' }] }] }] }
+  expect(lessonOf(config, '/learn/b').course).toBe('More')
+  expect(lessonOf(config, '/elsewhere').course).toBe('')
+})

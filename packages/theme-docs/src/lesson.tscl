@@ -51,7 +51,8 @@
         @if (lessonOf(props.config, props.path).total) {
           <p class="eyebrow">{{ lessonOf(props.config, props.path).label }}</p>
         }
-        <p class="name">{{ props.title }}</p>
+        {{-- The h1 names the lesson (#1353): the header names its course, or the lesson outside one. --}}
+        <p class="name">{{ lessonOf(props.config, props.path).course || props.title }}</p>
       </div>
       {{-- Links to each step: jumps without JavaScript, the progress bar with it. --}}
       <ol class="segments" aria-label="Steps">
@@ -72,11 +73,7 @@
             [lessons]="lessonsOf(props.config)"
             [path]="props.path"
             [eyebrow]="props.config.sections.find((s) => s.key === props.config.learn?.section)?.title ?? 'Learn'"
-            [course]="
-              props.config.sections
-                .find((s) => s.key === props.config.learn?.section)
-                ?.groups.find((g) => g.items.some((i) => i.href === props.path))?.title ?? ''
-            "
+            [course]="lessonOf(props.config, props.path).course"
             [steps]="props.headings.filter((h) => h.level === 2)"
             [progress]="props.config.learn.progress"
           />
