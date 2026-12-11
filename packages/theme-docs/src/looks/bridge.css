@@ -3,19 +3,20 @@
    `@import '@clarusjs/theme-docs/looks/bridge.css'`), and give the fonts below with Fontsource or your own @font-face;
    without them each falls back to the system stack.
 
-   Everything here is in the layer after the theme's, so it wins over the theme's rules and utilities whatever their
-   specificity, and a site's own CSS outside layers still wins over it. Set any token below again to tune the look. */
+   Its rules are in the layer after the theme's, so they win over the theme's rules and utilities whatever their
+   specificity, and a site's own CSS outside layers still wins over them. Set any token below again to tune the look. */
 @layer theme, base, components, utilities;
 @layer components.theme-docs, components.theme-docs-look;
-@layer components.theme-docs-look {
-
+/* The look's tokens, outside the layer: @clarusjs/ui's ui.css sets the same --ui-* tokens outside layers, and an
+   unlayered value beats a layered one. So import the look after ui.css, and set your own tokens after the look. */
 :root {
-  --ui-font-display: 'Chakra Petch', var(--sans);
+  --ui-font-heading: 'Chakra Petch', var(--sans);
   --ui-font: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --ui-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Corners: one cut instead of radii. --ui-cut on panels, --ui-cut-sm on controls. */
   --ui-cut: 10px;
   --ui-cut-sm: 6px;
+  --ui-radius: 0px;
   --ui-radius-sm: 0px;
   --ui-radius-md: 0px;
   --ui-radius-lg: 0px;
@@ -28,6 +29,8 @@
   /* Floating things keep a border and lose the soft shadow. */
   --ui-shadow: 0 0 0 1px var(--rule);
 }
+
+@layer components.theme-docs-look {
 
 /* The cut: top-left and bottom-right corners, so a top-right Copy button is never clipped. */
 :is(.code-block, .content > pre, .callout, details.custom-block, .toc-inline, .quiz, .progress-note, .progress-stats div, .pager a) {

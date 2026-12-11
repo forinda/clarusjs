@@ -64,16 +64,23 @@ test("the look layer comes after the theme's, whichever stylesheet loads first",
   }
 })
 
-test('headings take --ui-font-display, and inherit the page font without it', () => {
-  expect(bare('src/theme.css')).toMatch(/h1,\s*h2,\s*h3,\s*h4 \{\s*font-family: var\(--ui-font-display, inherit\);/)
+test("headings take @clarusjs/ui's --ui-font-heading, and inherit the page font without it", () => {
+  expect(bare('src/theme.css')).toMatch(/h1,\s*h2,\s*h3,\s*h4 \{\s*font-family: var\(--ui-font-heading, inherit\);/)
 })
 
 const looks = () => readdirSync(resolve(root, 'src/looks')).filter((f) => f.endsWith('.css'))
 
-test('a built-in look is all in the look layer: no rule of it lands in the theme or outside a layer', () => {
+// Its tokens are the exception: @clarusjs/ui sets the same --ui-* tokens outside layers, which would beat a layered
+// value, so a look's :root block of tokens sits outside the layer too (import the look after ui.css).
+test('a built-in look: its rules all in the look layer, outside it only a :root block of tokens', () => {
   expect(looks()).toContain('bridge.css')
   for (const look of looks()) {
-    const css = bare(`src/looks/${look}`).replace(/^@layer [^{;]+;\s*$/gm, '').trim()
+    let css = bare(`src/looks/${look}`).replace(/^@layer [^{;]+;\s*$/gm, '').trim()
+    const tokens = css.match(/^:root \{([^}]*)\}\s*/)
+    if (tokens) {
+      for (const decl of tokens[1]!.split(';').map((d) => d.trim()).filter(Boolean)) expect(decl, look).toMatch(/^--[\w-]+:/)
+      css = css.slice(tokens[0].length)
+    }
     expect(css, look).toMatch(/^@layer components\.theme-docs-look \{[\s\S]*\}$/)
     // one block: the only top-level closing brace is the last character
     let depth = 0

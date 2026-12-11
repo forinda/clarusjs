@@ -104,7 +104,7 @@ When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses 
 | `--code-bg`, `--shiki-bg` | `--surface` (`--code-bg`) | inline code, and highlighted code blocks |
 | `--line-highlight`, `--line-add`, `--line-remove` | the theme's own | highlighted and diff lines in code |
 | `--sans`, `--mono` | `--ui-font`, `--ui-font-mono` | fonts |
-| (headings, the brand) | `--ui-font-display` | the heading face; without it headings keep the page's font |
+| (headings, the brand) | `--ui-font-heading` | the heading face; without it headings keep the page's font |
 | `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | the theme's own | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
 
 Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes are the theme's own: one heading ramp on a 1.25 ratio.
@@ -118,33 +118,35 @@ All of the theme's CSS is in one cascade layer, `components.theme-docs`, ordered
 
 ## Looks
 
-A look restyles the whole theme from one stylesheet: its fonts, corners, lines and markers. It sits in the cascade layer after the theme's, `components.theme-docs-look`, so its rules win over the theme's (and the theme's utilities) whatever their specificity, and your own CSS outside layers still wins over the look. Import it after the theme, in your layout:
+A look restyles the whole theme from one stylesheet: its fonts, corners, lines and markers. Its rules sit in the cascade layer after the theme's, `components.theme-docs-look`, so they win over the theme's (and the theme's utilities) whatever their specificity, and your own CSS outside layers still wins over them. Its tokens sit outside layers, like `@clarusjs/ui`'s, so import the look after `ui.css`, and set your own tokens after the look:
 
-```tscl [src/layouts/docs.tscl]
-@import '@clarusjs/theme-docs/looks/bridge.css'
+```css [src/styles/site.css]
+@import '@clarusjs/ui/ui.css';
+@import '@clarusjs/theme-docs/looks/bridge.css';
+:root { --ui-cut: 6px; } /* after the look: yours wins */
 ```
 
 **Bridge**, the built-in look, is an instrument panel drawn in lines: hairline rules, corners cut at 45°, a diamond before each section heading, "On this page" as a rail with a node per heading, and Chakra Petch, IBM Plex Sans and IBM Plex Mono. It loads no fonts: install them (Fontsource, or your own `@font-face`), or each falls back to the system stack. Tune it with its tokens:
 
 | Token | Bridge sets | What |
 |---|---|---|
-| `--ui-font-display`, `--ui-font`, `--ui-font-mono` | Chakra Petch, IBM Plex Sans, IBM Plex Mono | headings, text, code |
+| `--ui-font-heading`, `--ui-font`, `--ui-font-mono` | Chakra Petch, IBM Plex Sans, IBM Plex Mono | headings, text, code |
 | `--ui-cut`, `--ui-cut-sm` | `10px`, `6px` | the corner cut on panels (code, callouts, quizzes) and on buttons |
-| `--ui-radius-*` | `0px` | no rounding beside the cuts |
+| `--ui-radius`, `--ui-radius-*` | `0px` | no rounding beside the cuts |
 | `--ui-shadow` | a 1px ring | floating panels are outlined, not shadowed |
 
 ### Writing your own
 
-A look is any CSS file in that layer. Declare the layer order first, so it holds whichever stylesheet loads first:
+A look is a CSS file: its tokens on `:root`, then its rules in that layer. Declare the layer order first, so it holds whichever stylesheet loads first:
 
 ```css [src/looks/acme.css]
 @layer theme, base, components, utilities;
 @layer components.theme-docs, components.theme-docs-look;
+:root {
+  --ui-font-heading: 'Fraunces', Georgia, serif;
+  --ui-radius: 2px;
+}
 @layer components.theme-docs-look {
-  :root {
-    --ui-font-display: 'Fraunces', Georgia, serif;
-    --ui-radius-md: 2px;
-  }
   .content h2 { border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
 }
 ```
