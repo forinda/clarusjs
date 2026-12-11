@@ -113,3 +113,26 @@ test('#1331 review: a press in a field clears a press on an item that never rele
   field.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }))
   expect(item('a').hasAttribute('data-grabbed')).toBe(false)
 })
+
+test('#1331 review: an item marked contenteditable="false" still drags; text it makes editable doesn\'t', () => {
+  document.body.innerHTML = `<div id="board"><ul data-drop="list" aria-label="List"><li data-drag="a" tabindex="0" contenteditable="false">A <span contenteditable="true">note</span></li></ul></div>`
+  dragDrop(document.getElementById('board')!, { onDrop: vi.fn(), announce: () => {} })
+  document.elementsFromPoint ??= () => [] // happy-dom has none; a drag under way asks what's under the pointer
+  const press = (el: Element) => {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, button: 0 }))
+    el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }))
+  }
+  press(document.querySelector('span')!)
+  expect(item('a').hasAttribute('data-grabbed')).toBe(false)
+  press(item('a'))
+  expect(item('a').hasAttribute('data-grabbed')).toBe(true)
+})
+
+test('#1331 review: a board inside an editable region: its items still drag (only editable content in an item is excluded)', () => {
+  document.body.innerHTML = `<div contenteditable="true"><div id="board"><ul data-drop="list" aria-label="List"><li data-drag="a" tabindex="0" contenteditable="false">A</li></ul></div></div>`
+  dragDrop(document.getElementById('board')!, { onDrop: vi.fn(), announce: () => {} })
+  document.elementsFromPoint ??= () => []
+  item('a').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0, button: 0 }))
+  item('a').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 30, clientY: 0 }))
+  expect(item('a').hasAttribute('data-grabbed')).toBe(true)
+})
