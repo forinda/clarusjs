@@ -116,6 +116,7 @@ A signal for one part of a writable signal: a store, a `shared()` store, a model
 
 - **Not for an island's own signals.** In an island's script, its `state()`s, models and `shared()` names are read as their values, so `lens()` of one is a compile error. Change a state's or a model's part directly (`count.items[0].qty = 2`), which the compiler writes as a copy; for a store, lens the store itself: `let qty = shared(lens(store, 'qty'))`.
 - **A part that isn't there reads as `undefined`,** as `?.` would. Writing under it throws, as JavaScript does.
+- **What's copied along the path:** arrays, Maps, Sets and plain objects. A Date or class instance on the path is changed in place (a copy would lose its private state), and an array keeps only its elements: an extra own property on it (`Object.assign([], { total })`) is dropped from the copy. Keep such a field in an object beside the array.
 - **Each lens is a `derived()`:** cheap for the parts a page binds, but not one per row of a long list. A `@for` row already reads its own item.
 
 ### Usage

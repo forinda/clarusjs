@@ -41,8 +41,9 @@ export function write(s: Signal<any>, keys: unknown[], f: (o: any) => unknown): 
 /**
  * One part of a writable signal (a store, a shared store, a model, another lens), as a signal of its own. Reading it
  * follows only that part: what reads it runs when the part changes, not when the rest does. Writing it sets a copy of
- * the signal's value along the path, so everything else keeps its identity. In an island's script, change the island's
- * own state's parts directly instead (`cart.items[0].qty = 2`).
+ * the signal's value along the path, so everything else keeps its identity. Arrays, Maps, Sets and plain objects are
+ * copied; a Date or class instance is changed in place, and an array's own properties besides its elements aren't kept.
+ * In an island's script, change the island's own state's parts directly instead (`cart.items[0].qty = 2`).
  * @example
  * ```ts
  * // stores/cart.ts
