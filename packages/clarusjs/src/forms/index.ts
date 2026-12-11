@@ -170,7 +170,8 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     for (const { el, path } of list) paint(el, boxOf(el, path, paths), shown(path) ? errorsNow[path] ?? '' : '')
     // Errors no field shows (a whole-object rule, a parent path, a schema that failed): the form's own message
     // element, [data-cl-message="form"], announced when it changes (#857)
-    const loose = Object.keys(next).filter((p) => shown(p) && !list.some((f) => f.path == p)).map((p) => next[p]).join(' ')
+    const have = new Set(list.map((f) => f.path))
+    const loose = Object.keys(next).filter((p) => shown(p) && !have.has(p)).map((p) => next[p]).join(' ')
     for (const box of formBoxes()) {
       box.textContent = loose
       box.hidden = !loose
@@ -365,7 +366,15 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   const toFirstError = () => {
     const first = fields().find((f) => errorsNow[f.path])
     if (first) engine.focus(first.path as never)
-    else formBoxes().find((b) => !b.hidden)?.focus() // only errors no field shows: to the form's message (#857)
+    else {
+      // Only errors no field shows: to the form's message (#857), the one in the shown step, else one in a hidden step
+      // (which opens)
+      const boxes = formBoxes().filter((b) => !b.hidden)
+      const box = boxes.find((b) => !b.closest('[hidden]')) ?? boxes[0]
+      const step = box?.closest<HTMLElement>('[data-cl-step][id]')
+      if (step?.hidden) showStep(step.id, true)
+      box?.focus()
+    }
     return !Object.keys(errorsNow).length // errors with no field count too
   }
   const urlEvents = ['popstate', 'hashchange']

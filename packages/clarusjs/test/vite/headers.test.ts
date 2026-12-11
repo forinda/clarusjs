@@ -26,3 +26,10 @@ test('patterns that never meet, and other headers, are quiet', () => {
   // ponytail: two patterns that only cross (neither's sample path is the other's) go unsaid
   expect(headerConflicts({ '/:lang/docs/*': { 'Cache-Control': 'max-age=60' }, '/en/*': { 'Cache-Control': 'max-age=1' } }, 'assets')).toEqual([])
 })
+
+// #1346 review: the value shown is what the path really gets, every matching rule joined, not only the pair's
+test('the value shown joins every rule that matches the path', () => {
+  expect(headerConflicts({ '/*': { 'Cache-Control': 'no-cache' }, '/assets/:file': { 'Cache-Control': 'no-store' } }, 'assets')).toContainEqual(
+    expect.stringContaining("'/assets/*' (built in) and '/*' both apply to /assets/x, which gets 'public, max-age=31536000, immutable, no-cache, no-store'"),
+  )
+})

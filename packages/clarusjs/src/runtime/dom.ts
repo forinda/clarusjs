@@ -192,7 +192,7 @@ function parse(html: string, p: Node): Node {
 }
 
 /** Turn HTML into nodes and put them before `end`; returns the first and last inserted node. @internal */
-export function insertHtml(html: string, end: Node, row?: 1): { first: Node | null; last: Node | null } {
+export function insertHtml(html: string, end: Node, row?: 0 | 1, gone?: unknown): { first: Node | null; last: Node | null } {
   const p = end.parentNode!
   const c = parse(html, p)
   const first = c.firstChild
@@ -200,9 +200,10 @@ export function insertHtml(html: string, end: Node, row?: 1): { first: Node | nu
   ;(end as ChildNode).before(...c.childNodes)
   if (row) return { first, last } // a @for row: its [s and ]s balance, and forBlock attaches islands (#908)
   reshaped()
-  // Child islands in the new HTML attach like the ones on the page (the loader registers this hook). Only when it has
-  // one: the scan covers the whole parent, so an @if per row (a filter) was a scan of every row per row (#843).
-  if (html.includes('<cl-i')) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p)
+  // Child islands in the new HTML attach like the ones on the page (the loader registers this hook), and ones `gone`
+  // from the page are released. Only then: the scan covers the whole parent, so an @if per row (a filter) was a scan
+  // of every row per row (#843).
+  if (gone || html.includes('<cl-i')) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p)
   return { first, last }
 }
 
@@ -257,9 +258,10 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
             if (changed || f === document.activeElement) console.warn(`[clarusjs] @if: attach replaced the server's branch, losing ${f.outerHTML.slice(0, 60)}: the browser picked another branch`)
           }
         }
-        while (b.start.nextSibling && b.start.nextSibling !== b.end) b.start.nextSibling.remove()
-        reshaped()
-        if (k >= 0) insertHtml(branches[k]!.html(b.end), b.end)
+        // An island leaving still calls the loader's hook, which releases islands no longer on the page (#1346 review)
+        let gone: unknown
+        for (let n; (n = b.start.nextSibling!) != b.end; n.remove()) gone ||= (n as Element).localName == 'cl-island' || (n as Element).querySelector?.('cl-island')
+        insertHtml(k >= 0 ? branches[k]!.html(b.end) : '', b.end, 0, gone)
         current = k
       }
       first = false

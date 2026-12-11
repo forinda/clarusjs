@@ -39,7 +39,7 @@ export function headerConflicts(headers: HeaderRules, assetsDir: string): string
   const out: string[] = []
   rules.forEach(([a, , built], i) => rules.forEach(([b, , both], j) => {
     const at = [sample(b), sample(a)].find((p, k) => parsed[k ? j : i]!.regex.test(p))
-    const joined = j > i && !(built && both) && at ? headersFor([parsed[i]!, parsed[j]!], at).get('cache-control') : ''
+    const joined = j > i && !(built && both) && at ? headersFor(parsed, at).get('cache-control') : ''
     if (joined?.includes(', ') && headersFor([parsed[i]!], at!).get('cache-control') && headersFor([parsed[j]!], at!).get('cache-control')) {
       out.push(`clarusjs: headers: Cache-Control from '${a}'${built ? ' (built in)' : ''} and '${b}' both apply to ${at}, which gets '${joined}': ${built ? `scope the rule to paths that aren't /${assetsDir}/` : "give each path one Cache-Control (patterns that don't overlap)"}`)
     }
