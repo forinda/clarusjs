@@ -116,3 +116,13 @@ test('a logical assignment whose value writes the same state keeps both writes',
   click('.go')
   expect(log()).toBe('1|1|x')
 })
+
+test('#1318: a row written after a function the handler calls reorders the list is the row clicked', async () => {
+  const log = await mount(`<script>
+  let todos = state([{ id: 1, done: false }, { id: 2, done: false }, { id: 3, done: false }])
+  function flip() { todos = todos.toReversed() }
+</script>
+<div><ul>@for (t of todos; track t.id) {<li><button type="button" class="t" (click)="flip(); t.done = true; t.done = !t.done; t.done = true">x</button></li>}</ul><output>{{ todos.map((t) => t.id + (t.done ? '+' : '-')).join() }}</output></div>`)
+  click('.t', 0) // row 1
+  expect(log()).toBe('3-,2-,1+')
+})

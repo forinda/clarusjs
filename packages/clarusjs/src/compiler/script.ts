@@ -723,6 +723,7 @@ function inPlace(node: N, isRoot: (n: N) => boolean, rec: (n: N) => string): InP
   const plain = (n: N): boolean => n.type === 'Literal' || n.type === 'Identifier' || n.type === 'ThisExpression'
     || (n.type === 'TemplateLiteral' && !n.expressions.length)
     || (n.type === 'MemberExpression' && !n.optional && plain(n.object) && (!n.computed || plain(n.property)))
+    || (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === '__cl_row') // a row's place: reads only
   const computed = members.filter((m) => m.computed).map((m) => m.property as N)
   const all = [...computed, ...pieces]
   const lift = all.some((p) => !plain(p.type === 'SpreadElement' ? p.argument : p))

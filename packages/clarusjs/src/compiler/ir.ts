@@ -268,7 +268,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let regionCount = 0
   let loopNames = new Set<string>() // @for item and $index names in scope: they make holes inside rows reactive
   // The @for loops being lowered, outermost first: each row's item, its list as written and its alias of $index.
-  const loops: { item: string; list: string; index?: string; aliases: { name: string; of: string }[] }[] = []
+  const loops: { item: string; list: string; index?: string; track?: string | null; aliases: { name: string; of: string }[] }[] = []
   /**
    * #841 P3: in an island's rows, `rows[$index]` (the loop's list at its own index, or an alias of it) read as the row's
    * item, so what reads it follows that row, not the whole list. Only where no loop inside binds the names again.
@@ -305,28 +305,34 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   }
   /**
    * Row `name`'s path from the script's names, by each loop's own index (#845 N5): groups[i].items[$index]. `added`
-   * collects the `let i = $index` an outer loop on the path needs to name its index.
+   * collects the `let i = $index` an outer loop on the path needs to name its index. `keyed`: the row itself by row().
    */
-  const rowPath = (name: string, added: string[], upTo = loops.length): string | undefined => {
+  const rowPath = (name: string, added: string[], upTo = loops.length, keyed = false): string | undefined => {
     const d = loops.slice(0, upTo).findLastIndex((l) => l.item === name)
     if (d === -1) return undefined
     const list = loops[d]!.list
     const root = pathSegments(list)?.root
     const outer = root === undefined ? undefined : rowPath(root, added, d)
     if (!loops[d]!.index && d < loops.length - 1) added.push(`let ${indexOf(d)} = $index`)
-    return `${outer === undefined ? list : outer + list.slice(root!.length)}[${indexOf(d)}]`
+    const at = outer === undefined ? list : outer + list.slice(root!.length)
+    // by its key where it is now: a function the handler calls may move it (#1318)
+    const { item, track, aliases } = loops[d]!
+    if (keyed && track && !referencesNames(track, new Set(['$index', ...aliases.map((a) => a.name)]))) {
+      return `${at}[__cl_row(${at}, ${indexOf(d)}, (${item}) => ${track}, ${item})]`
+    }
+    return `${at}[${indexOf(d)}]`
   }
   /**
    * #1299: the rows a handler can change in place, by their path from a state the island writes (`todos[$index]`,
    * `groups[i].items[$index]`): not a row of a list worked out in the template (`items.slice(1)`), nor one whose outer
-   * loop has no name for its index yet (the warning says to add one). ponytail: a function the handler calls that
-   * reorders the list isn't seen; the row written is then the one at the old index.
+   * loop has no name for its index yet (the warning says to add one). The innermost row is found by its key where it is
+   * when written (row()). ponytail: an outer loop's row still by its index.
    */
   const rowPaths = (handler: string): Map<string, string> => {
     const out = new Map<string, string>()
     for (const name of ownRowNames(handler)) {
       const added: string[] = []
-      const path = rowPath(name, added)
+      const path = rowPath(name, added, loops.length, true)
       const root = path === undefined ? undefined : pathSegments(path)?.root
       // Not where the handler also changes the list itself (todos.reverse()): the row's $index is the one it had
       // before, until the handler ends, so it would name another row (#1318 review).
@@ -484,7 +490,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         }
       }
       if (block >= 0 && node.track === null) warnings.push(new ClarusError('@for without track: rows are matched by position, so a row\'s state moves to another item when the list changes order; add track item.id (or another unique key)', file, source, node.start))
-      loops.push({ item: node.item.trim(), list: node.list, index: node.aliases.find((a) => a.of === '$index')?.name, aliases: node.aliases })
+      loops.push({ item: node.item.trim(), list: node.list, index: node.aliases.find((a) => a.of === '$index')?.name, track: node.track, aliases: node.aliases })
       const nodes = lowerInto(node.children, `f${block}`, new Set([...parentLoop, node.item, ...FOR_IMPLICIT, ...node.aliases.map((a) => a.name)]))
       loops.pop()
       const empty = node.empty ? lowerInto(node.empty, `f${block}e`, parentLoop) : null

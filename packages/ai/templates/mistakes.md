@@ -76,6 +76,10 @@ These compile, but are wrong:
   `@for` row in a handler update the page (the compiler writes a copy), but a change through another name doesn't:
   `const t = todos[0]; t.done = true`, or a `find()` or `forEach()` callback. Write it through the state:
   `todos[i].done = true`. In development such a change throws a `TypeError`.
+- **Focusing what a handler just showed.** An event's writes reach the page after its handlers return, so in
+  `open = false; trigger.focus()` the trigger is still `inert` (or `hidden`, or not inserted by an `@if` yet) and the
+  call does nothing. Await `tick()` from `clarusjs/runtime` first: `open = false; await tick(); trigger.focus()`. The
+  same goes for `scrollIntoView()`, `showModal()` and `select()`.
 - **`@for` without `track`.** Rows are matched by position, so a row's state moves to another item when the list
   changes order. `clarusjs check` warns; use `track item.id` (or another unique key).
 - **Other frameworks' habits.** There is no `useState`, `ref()`, `this` or `className`: use `state()`, plain
