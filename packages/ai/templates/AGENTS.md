@@ -87,7 +87,8 @@ the template with `{{ }}`. It's server only: not in island scripts, not in an is
   only declares, with no browser work, ships nothing. Keep state to the components that need it.
 - `let x = state(value)` is reactive state; read and write it as a plain variable (`x++`, `x = [...x, y]`).
   `derived(() => …)` computes from it. `shared(store)` gives a local name to a store's state.
-- Update objects and arrays by assigning new ones: `items = [...items, item]`, `form = { ...form, name }`.
+- Change a state's arrays and objects in place in a script or handler (`items.push(item)`, `form.name = name`,
+  `todos[i].done = true`): the compiler writes the copy. In a `.ts` module, assign a new value with `set()`.
 - `attach="visible"` (or `idle`, `interaction`) on an island's tag loads its JavaScript later.
 
 ### Waiting on a promise

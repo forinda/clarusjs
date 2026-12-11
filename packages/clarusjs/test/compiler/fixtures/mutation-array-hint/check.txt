@@ -1,2 +1,0 @@
-4:5 clarus todos[…].done = … changes todos in place, so the page won't update: assign a new value instead (todos = todos.with(i, { ...todos[i], done: … }), or todos.map(…))
-5:5 clarus todos[…].tags.push() changes todos in place, so the page won't update: assign a new value instead (todos = todos.with(i, { ...todos[i], tags: … }), or todos.map(…))

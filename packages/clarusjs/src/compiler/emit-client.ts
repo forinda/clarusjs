@@ -121,6 +121,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   out += '}\n'
   // Accepts its own updates: the new version swaps the island in place, keeping its state (one line, dev only).
   if (hot) out += `\nif (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.cl) __cl_swap(import.meta.url); import.meta.hot.data.cl = 1 }\n`
+  // #1299: a change in place to a state, compiled to a copy along its path (in the script or a handler).
+  if (out.includes('__cl_write(')) out = `import { write as __cl_write } from 'clarusjs/runtime'\n${out}`
   return out
 }
 
@@ -211,8 +213,9 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
       const names = rowNames(n, ir.events)
       const derivedNames = names.filter((x) => x !== '$count')
       const loop = [n.item, '$index', ...(names.length ? ['$count'] : [])]
+      // The row's item is read-only here: a change in place to it isn't compiled to a write (#1299), the list's own is.
       const aliasKind = (of: string) => (of === '$index' || of === '$count' ? 'state' as const : 'derived' as const)
-      const rowSignals: Signals = new Map([...signals, ...loop.map((name) => [name, 'state'] as const), ...derivedNames.map((name) => [name, 'derived'] as const), ...n.aliases.map((a) => [a.name, aliasKind(a.of)] as const)])
+      const rowSignals: Signals = new Map([...signals, ...loop.map((name) => [name, name === n.item ? 'derived' : 'state'] as const), ...derivedNames.map((name) => [name, 'derived'] as const), ...n.aliases.map((a) => [a.name, aliasKind(a.of)] as const)])
       const plain = rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)])
       const key = n.track === null ? '$index' : wrapExpr(plain.expr(n.track))
       const wire = [...rowDerived(n, ir.events), ...wiring(ir, n.nodes, `f${n.block}`, rowCtx, rowSignals, depth + 1)]
