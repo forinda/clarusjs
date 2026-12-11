@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { Plugin, Selection } from 'prosemirror-state'
 import { composerExtensions } from '../src/extensions/composer.ts'
 import { createEditor, type Editor } from '../src/core/editor.ts'
+import { defineExtension } from '../src/core/extension.ts'
 import { editor as editorBehaviour, editorOf } from '../src/behaviours/editor.ts'
 
 afterEach(() => { document.body.innerHTML = '' })
@@ -261,7 +262,7 @@ test('#1233: a plugin view reads the new value while the view updates', () => {
 test('#1142: an extension\'s Enter, Shift-Enter and Mod-Enter run before the built-in handling, never mid-composition', () => {
   const ran: string[] = []
   const mark = (name: string) => () => (ran.push(name), true)
-  const list = { name: 'list', keys: () => ({ Enter: mark('Enter'), 'Shift-Enter': mark('Shift-Enter'), 'Mod-Enter': mark('Mod-Enter') }) }
+  const list = defineExtension({ name: 'list', keys: () => ({ Enter: mark('Enter'), 'Shift-Enter': mark('Shift-Enter'), 'Mod-Enter': mark('Mod-Enter') }) })
   for (const enterSends of [true, false]) {
     ran.length = 0
     const onSend = vi.fn()
@@ -280,7 +281,7 @@ test('#1142: an extension\'s Enter, Shift-Enter and Mod-Enter run before the bui
 })
 
 test('#1142: an extension that leaves Enter alone (returns false) keeps Enter to send', () => {
-  const list = { name: 'list', keys: () => ({ Enter: () => false }) }
+  const list = defineExtension({ name: 'list', keys: () => ({ Enter: () => false }) })
   const onSend = vi.fn()
   const ed = createEditor({ element: mount(), extensions: [...composerExtensions(), list], format: 'html', onSend })
   type(ed, 'hi')
