@@ -2,6 +2,7 @@
 // createEditor and the editor behaviour: the value as a signal in the chosen format, Enter to send (never mid-
 // composition), the empty and over-limit guards, undo, and clean-up.
 import { afterEach, expect, test, vi } from 'vitest'
+import { Plugin, Selection } from 'prosemirror-state'
 import { composerExtensions } from '../src/extensions/composer.ts'
 import { createEditor, type Editor } from '../src/core/editor.ts'
 import { editor as editorBehaviour, editorOf } from '../src/behaviours/editor.ts'
@@ -232,4 +233,27 @@ test('a copy of the current value set from outside (a parent passing [(value)] b
   expect(ed.view.state.doc).toBe(doc) // not replaced: the caret and history stay
   ed.value.set({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'new' }] }] })
   expect(ed.view.state.doc.textContent).toBe('new')
+})
+
+test('#1164: an editor without onSend has no send: Enter is a new line, Mod-Enter is left to other handlers', () => {
+  const ed = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', value: '<p>Hello</p>' })
+  ed.view.dispatch(ed.view.state.tr.setSelection(Selection.atEnd(ed.view.state.doc)))
+  expect(key(ed, 'Enter', mod).defaultPrevented).toBe(false)
+  expect(ed.view.state.doc.textContent).toBe('Hello')
+  key(ed, 'Enter')
+  expect(ed.view.state.doc.childCount).toBe(2) // a new paragraph, not a send
+  expect(ed.view.state.doc.textContent).toBe('Hello')
+  expect(ed.send()).toBe(false)
+  expect(ed.view.state.doc.textContent).toBe('Hello')
+})
+
+test('#1233: a plugin view reads the new value while the view updates', () => {
+  const seen: [string, string][] = []
+  let ed!: Editor
+  ed = createEditor({
+    element: mount(), format: 'html', value: '<p>a</p>',
+    extensions: [...composerExtensions(), { name: 'probe', plugins: () => [new Plugin({ view: () => ({ update: (view) => { seen.push([ed.value.get() as string, view.state.doc.textContent]) } }) })] }],
+  })
+  type(ed, 'b')
+  expect(seen.at(-1)).toEqual(['<p>ba</p>', 'ba'])
 })

@@ -21,8 +21,8 @@
     label?: string
   }>(() => ({ label: 'Formatting' }))
   // wired to the field [field] names, again whenever a parent changes it
-  function wire(el) {
-    let off
+  function wire(el: HTMLElement) {
+    let off: (() => void) | undefined
     const stop = effect(() => {
       const id = props.field
       off?.()
