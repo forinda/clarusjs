@@ -152,6 +152,21 @@ test.describe('/repl', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   })
 
+  test('on a phone the toolbar is one row of 44px targets, and the editor\'s text is 16px (no zoom on focus)', async ({ page }) => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 })
+      await open(page)
+      const select = (await page.getByLabel('Example').boundingBox())!
+      const share = (await page.getByRole('button', { name: 'Share' }).boundingBox())!
+      expect(Math.abs(select.y - share.y), `${width}px`).toBeLessThan(2) // the same row
+      expect(select.width, `${width}px`).toBeGreaterThan(100) // room for an example's name
+      for (const box of [select, share]) expect(box.height).toBeGreaterThanOrEqual(44)
+      expect((await page.getByRole('tab', { name: 'Preview' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      expect(await page.locator('.repl-editor textarea').evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  })
+
   test('the Todo list example adds an item: a form in the preview submits to its handler', async ({ page }) => {
     await open(page)
     await page.getByLabel('Example').selectOption('Todo list')
@@ -285,13 +300,42 @@ test.describe('/repl', () => {
     await expect(page.locator('.repl-errors')).toHaveCount(0)
   })
 
+  test('Share opens the device\'s share sheet with the link, where the browser has one', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { shared: unknown[] }
+      w.shared = []
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: unknown) => { w.shared.push(data) } })
+    })
+    await open(page)
+    await page.getByRole('button', { name: 'Share' }).click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared.length)).toBe(1)
+    expect(page.url()).toContain('#') // the code, in the link
+    expect(await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([{ title: 'clarusjs playground', url: page.url() }])
+    await expect(page.locator('.repl-status')).toHaveText('Shared. The link to this code is in the address bar.')
+  })
+
+  test('Share cancelled in the share sheet says nothing went wrong; without a share sheet, the link is copied', async ({ page, context }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => { throw new DOMException('cancelled', 'AbortError') } }))
+    await open(page)
+    await page.getByRole('button', { name: 'Share' }).click()
+    await expect(page.locator('.repl-status')).toHaveText('The link to this code is in the address bar.')
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const plain = await context.newPage()
+    await plain.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }))
+    await open(plain)
+    await plain.getByRole('button', { name: 'Share' }).click()
+    await expect(plain.locator('.repl-status')).toHaveText('Link copied. It is in the address bar too.')
+    expect(await plain.evaluate(() => navigator.clipboard.readText())).toBe(plain.url())
+  })
+
   test('a share link shows its code but runs it only when the visitor chooses', async ({ page }) => {
     await open(page)
     const marker = '<p id="marker">shared ran</p>\n'
     await type(page, marker)
     await expect(preview(page).locator('#marker')).toHaveText('shared ran')
     await page.getByRole('button', { name: 'Share' }).click()
-    await expect(page.locator('.repl-status')).toContainText('link')
+    await expect(page.locator('.repl-status')).toContainText(/link/i)
     const url = page.url()
     await page.goto('/')
     await open(page, url)
@@ -330,7 +374,7 @@ test.describe('/repl', () => {
     await open(page)
     await type(page, counter.replace('Clicked', 'Shared'))
     await page.getByRole('button', { name: 'Share' }).click()
-    await expect(page.locator('.repl-status')).toContainText('link')
+    await expect(page.locator('.repl-status')).toContainText(/link/i)
     const url = page.url()
     expect(url).toMatch(/#[A-Za-z0-9_-]+$/)
     await page.goto('/')

@@ -175,10 +175,27 @@
 @media (max-width: 899px) {
   .repl-panes { display: flex; flex-direction: column; }
   .repl-divider { display: none; }
-  .repl-editor { flex: none; height: 50vh; }
-  .repl-preview { min-height: 50vh; }
-  .repl-out { max-height: 60vh; }
+  .repl-editor { flex: none; height: 45svh; }
+  .repl-preview { min-height: 50svh; }
+  .repl-out { max-height: 60svh; }
   .repl-help { display: none; }
+  /* One toolbar row: the title, the examples (the select takes the room left) and Share; a status takes a row of its own. */
+  .repl-bar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .repl-examples { flex: 1; min-width: 0; }
+  .repl-examples select { flex: 1; min-width: 0; }
+  .repl-status { flex-basis: 100%; }
+  .repl-status:empty { display: none; }
+  /* Touch targets of 44px; the output tabs scroll sideways rather than wrap. */
+  .repl-examples select, .repl-button { min-height: 44px; }
+  .repl-tabs { overflow-x: auto; }
+  .repl-tabs [role='tab'] { min-height: 44px; flex: none; }
+  /* 16px: iOS zooms into a field with smaller text when it gets focus. The gutter narrows to make room for it. */
+  .repl-editor { --gutter: 2.4em; }
+  .repl-editor pre, .repl-editor textarea { font-size: 16px; }
+}
+/* Narrow phones: "Example" is the select's name only (out of sight), so the select keeps its room. */
+@media (max-width: 419px) {
+  .repl-examples-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Home: its page is wider (the layout's <main>); the bento grid's own styles are in index.tscl, scoped to it. */
