@@ -1,5 +1,131 @@
 # @clarusjs/ui
 
+## 0.7.0
+
+### Minor Changes
+
+- [#1274](https://github.com/forinda/clarusjs/pull/1274) [`ead7f42`](https://github.com/forinda/clarusjs/commit/ead7f42328129747943cb28c75f00d20d19ecb44) Thanks [@forinda](https://github.com/forinda)! - Accordion ([#1243](https://github.com/forinda/clarusjs/issues/1243)): an icon in the `icon` slot replaces the marker, at the header's end, turned when the item opens; a
+  disabled item is dimmed and takes no clicks; a rule for the optional `accordion` root.
+
+- [#1094](https://github.com/forinda/clarusjs/pull/1094) [`ea60087`](https://github.com/forinda/clarusjs/commit/ea60087b5d0d8403e4a4ffe47447669757816482) Thanks [@forinda](https://github.com/forinda)! - Derived colour tokens (D2). The card, popover and sidebar surfaces now alias `--ui-bg` / `--ui-fg` / `--ui-border`,
+  and the accent brings its own `--ui-ring`, a new `--ui-accent-hover` (`color-mix(in oklch, var(--ui-accent), black
+10%)`) and `--ui-accent-soft` (`color-mix(in oklch, var(--ui-accent) 12%, var(--ui-bg))`), which `--ui-secondary`,
+  `--ui-muted-bg` and `--ui-sidebar-accent` follow. They're declared on `:where(:root, [data-theme], [data-ui-theme])`,
+  so setting `--ui-accent` (or `--ui-bg`) on the root, on a `[data-theme]` region or on any element marked
+  `data-ui-theme` recomputes all of them; set any derived token yourself to override it. New: `data-theme="dark"` or
+  `"light"` on any element gives that region the mode's colours. Changes what overriding one token does: overriding
+  `--ui-accent` alone now also moves the ring and tints. Visibly: the soft tint is a hair different (`#e3f2f2` before,
+  the 12% mix now), the default button darkens on hover instead of brightening, and floating surfaces (popovers, menus,
+  listboxes) take their text from `--ui-popover-fg` (an extra `color: var(--ui-fg)` overrode it, [#828](https://github.com/forinda/clarusjs/issues/828)).
+
+- [#1274](https://github.com/forinda/clarusjs/pull/1274) [`6b5a8d6`](https://github.com/forinda/clarusjs/commit/6b5a8d67734dae7becb8d956339ee17c59ec39c5) Thanks [@forinda](https://github.com/forinda)! - New: styles for ui-primitives' `file-drop` ([#1244](https://github.com/forinda/clarusjs/issues/1244)): a dashed drop zone that lights up while files are over it and
+  shows the hidden input's keyboard focus, a danger border after a refusal, a label and hints, and a list of files with a preview (or the file extension when no icon fills the slot), name,
+  size and a 24px remove button (× when no icon fills its slot).
+
+- [#1274](https://github.com/forinda/clarusjs/pull/1274) [`4076d32`](https://github.com/forinda/clarusjs/commit/4076d329711d52c9f0dc573f3ff67a4a8f9bbe06) Thanks [@forinda](https://github.com/forinda)! - New: styles for ui-primitives' `listbox` ([#1213](https://github.com/forinda/clarusjs/issues/1213)): the list on its own in the page, group labels, a list that's a Tab
+  stop scrolling past 320px. For combobox and listbox options: `option-description` (a second line, under a picked
+  option's check) and disabled options in the muted colour ([#1245](https://github.com/forinda/clarusjs/issues/1245)).
+
+- [#1274](https://github.com/forinda/clarusjs/pull/1274) [`caa9fb9`](https://github.com/forinda/clarusjs/commit/caa9fb913a09f609784b334e0c5e3789df1b8d35) Thanks [@forinda](https://github.com/forinda)! - Menu ([#1241](https://github.com/forinda/clarusjs/issues/1241)): styles for checkbox and radio items (a check or a dot while checked, unless their `indicator` slot has an
+  icon), groups and their labels, separators, shortcuts, and submenus (a › chevron unless the `chevron` slot has one,
+  mirrored right to left; the open trigger stays tinted; the list beside it). Items are now flex rows, so an icon sits
+  before the text and a shortcut at the end.
+
+- [#1271](https://github.com/forinda/clarusjs/pull/1271) [`f8bad1a`](https://github.com/forinda/clarusjs/commit/f8bad1ab51e34d570aa5a716cc682b0e00e210bb) Thanks [@forinda](https://github.com/forinda)! - New: styles for ui-primitives' `otp-field` ([#1217](https://github.com/forinda/clarusjs/issues/1217)): the boxes (`otp-cell`, with `data-filled` and `data-active`), the
+  unseen input over them (`otp-input`), the active box in `--ui-ring` (in forced colours, `Highlight`).
+
+- [#1092](https://github.com/forinda/clarusjs/pull/1092) [`bc8ef08`](https://github.com/forinda/clarusjs/commit/bc8ef08e08c17f0c5ce4bc5e48a1c1ab6aa698a3) Thanks [@forinda](https://github.com/forinda)! - New tokens: radius, motion, layer and focus scales. `--ui-radius-sm` (half of `--ui-radius`), `--ui-radius-md`,
+  `--ui-radius-lg` (1.5×) and `--ui-radius-full`; `--ui-duration-fast` (150ms) and `--ui-duration-normal` (200ms) with
+  `--ui-ease-standard` and `--ui-ease-enter` (Material 3's curves); `--ui-z-overlay` (50) and `--ui-z-toast` (60); and
+  `--ui-focus-width` / `--ui-focus-offset` (2px). Every rule reads them instead of literals. Visibly: items inside menus,
+  lists, tabs and toolbars are rounded 4px instead of 6px (half the default radius, so nested corners follow their
+  container), date segments keep 4px, sheets slide in on an ease-out-quint curve, and toasts sit above open popovers
+  and editor suggestions.
+
+- [#1274](https://github.com/forinda/clarusjs/pull/1274) [`c1c8154`](https://github.com/forinda/clarusjs/commit/c1c8154fcf474c4d1344164dcfd81ec6d6a4cae6) Thanks [@forinda](https://github.com/forinda)! - New: a segmented control, `data-variant="segmented"` on a `toggle-group` (one muted track, the pressed item raised on
+  it), and a drawer's handle, `data-part="sheet-handle"` (your own element, a bar atop a sheet) ([#1220](https://github.com/forinda/clarusjs/issues/1220)).
+
+- [#1274](https://github.com/forinda/clarusjs/pull/1274) [`12e8316`](https://github.com/forinda/clarusjs/commit/12e8316ae0a35e3e53c576a1aa7cbcd76dbd586c) Thanks [@forinda](https://github.com/forinda)! - New: styles for ui-primitives' `slider` ([#1216](https://github.com/forinda/clarusjs/issues/1216)): a rail with the fill between `--ui-slider-lo` and `--ui-slider-hi`,
+  round thumbs (`--ui-slider-thumb`, focus ring on the thumb), a range's thumbs taking presses on themselves only, marks
+  under the track, 24px-high targets; in forced colours a bordered rail and a `Highlight` fill.
+
+- [#1274](https://github.com/forinda/clarusjs/pull/1274) [`cc44e71`](https://github.com/forinda/clarusjs/commit/cc44e713e19ccc43ea46d9b451c628ec1aed437a) Thanks [@forinda](https://github.com/forinda)! - Styles for the parts' new slots: a checkbox with an icon in its `indicator` slot draws its own box, the icon on it
+  while checked; the combobox's `chevron` at the end of its control; the listbox's `empty` state; composed rows hidden
+  while filtered out. Empty slots take no room, so nothing changes until you fill one.
+
+- [#1096](https://github.com/forinda/clarusjs/pull/1096) [`5840f05`](https://github.com/forinda/clarusjs/commit/5840f05491aeb90fcc8da36e57e7521c6bee969c) Thanks [@forinda](https://github.com/forinda)! - Status roles (D3). New `--ui-info` / `--ui-info-fg` (blue, hue 250), and for danger, warning, success and info a
+  derived soft container and its text: `--ui-<role>-soft` (`color-mix(in oklab, var(--ui-<role>) 12%, var(--ui-bg))`) and
+  `--ui-<role>-soft-fg`. Light warning moves to amber, hue 75, matching dark (`#8d5e00`, was the red-orange `#b54708`,
+  13° from danger). Toasts of type info take `--ui-info` instead of the accent. `--ui-accent-soft` and `--ui-subtle` now
+  mix in oklab too (in oklch the dark `--ui-subtle` came out with no hue, which renders as a faint red-brown). Visibly:
+  light warnings are amber and info toasts blue. In the ui.clarusjs.com registry, the badge's destructive, success and
+  warning variants are soft (tinted container, coloured text) and a new info variant joins them; alerts keep their text
+  in the body colour, with the status colour on the border and icons, and gain an info variant.
+
+- [#1093](https://github.com/forinda/clarusjs/pull/1093) [`94c2f78`](https://github.com/forinda/clarusjs/commit/94c2f78b4435abcf5c298381550375fa5c3899de) Thanks [@forinda](https://github.com/forinda)! - New type tokens, and `--ui-font-size` in rem. `--ui-font-size` is now `0.875rem` instead of `14px`: the same at the
+  browser's default, larger or smaller for readers who changed theirs. New: `--ui-type-ratio` (1.2), `--ui-text-xs`,
+  `-sm`, `-md`, `-lg`, `-xl`, `-2xl`, `--ui-leading-tight` / `-normal` and `--ui-weight-regular` / `-medium` /
+  `-semibold` / `-bold`; every rule reads them instead of `calc(var(--ui-font-size) ± Npx)` and literal weights.
+  Visibly: fewer sizes. Large controls' text and dialog and sheet titles are 16.8px (was 16 and 18), dialog body text is
+  14px (was 15), and the smallest labels are 12px (was 11 and 12). Labels, descriptions and errors stay 13px.
+
+### Patch Changes
+
+- [#1295](https://github.com/forinda/clarusjs/pull/1295) [`4612490`](https://github.com/forinda/clarusjs/commit/46124909ff69613e5969ec071bb2f981493eee2c) Thanks [@forinda](https://github.com/forinda)! - In forced colours (Windows High Contrast), the selected tab, the highlighted option of a combobox, autocomplete or listbox, and the selected editor suggestion are a Highlight fill with HighlightText. Before, forced colours dropped the colour, accent underline and tint that marked them, so they looked like the others.
+
+- [#1295](https://github.com/forinda/clarusjs/pull/1295) [`3746875`](https://github.com/forinda/clarusjs/commit/37468751007722f36eb7709a488533e71cd8a24d) Thanks [@forinda](https://github.com/forinda)! - Every selector now weighs nothing, as the README promises: a part's state attributes (`[aria-selected]`, `[data-highlighted]`, `[aria-pressed]`, `[data-type]`…) and the elements inside it (the switch's `input`, the sidebar's links) moved inside `:where()`, so a rule of yours at any weight overrides them. Only pseudo-classes (`:hover`, `:focus-visible`, `:checked`…) and pseudo-elements (`::after`) still add their own weight, so the focus ring and other states keep winning over a part's resting look ([#828](https://github.com/forinda/clarusjs/issues/828)).
+
+  The look is unchanged. The hover rules of toggles, editor tools and sidebar links now skip the pressed or current item (which kept its own look on hover before, too), and in forced colours the focus ring is CanvasText on every part, set in the focus rules themselves.
+
+  With the weights equal, two rules now apply as written: a picked option filtered out of a listbox (`[hidden]`) is hidden, and a disabled option in a listbox group keeps its not-allowed cursor.
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`29a82c9`](https://github.com/forinda/clarusjs/commit/29a82c99409f77cdde3cee82afe6dbcb8b495a98) Thanks [@forinda](https://github.com/forinda)! - `--ui-accent-hover` lightens in dark mode instead of darkening (`light-dark()`: 10% black in light, 20% white in dark), so a primary button's text gains contrast on hover (6.91:1 at rest, 8.62:1 hovered; it was 5.30:1).
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`f1cc8f7`](https://github.com/forinda/clarusjs/commit/f1cc8f79eccd1f4fa947125d74cc866da1d86444) Thanks [@forinda](https://github.com/forinda)! - Dark `--ui-chart-1` is the dark accent (`#69a8a9`), as light's series 1 is the light accent; it had stayed the old, more saturated `#4cc9cb`.
+
+- [#1091](https://github.com/forinda/clarusjs/pull/1091) [`8ecc958`](https://github.com/forinda/clarusjs/commit/8ecc9589d8c7f4c9ffcc4fdfb24580fb16dddd8f) Thanks [@forinda](https://github.com/forinda)! - Control boundaries and composite-field focus meet 3:1 (WCAG 1.4.11). `--ui-input` is now its own, darker grey
+  (`#8a939c` light, 3.1:1 on the background; `#5e7173` dark, 3.4:1) instead of a copy of `--ui-border`, which stays the
+  light, decorative line for cards, menus and dividers. Visibly: input, select, combobox, date, time, number and chip
+  fields, the editor and the switch's off track have a darker outline. The combobox, chip input, date and time fields,
+  number field and editor now show focus with the same 2px `--ui-ring` outline (2px offset) as every other control,
+  instead of a 1px border colour change and a faint 3px `--ui-accent-soft` halo.
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`ccb46f8`](https://github.com/forinda/clarusjs/commit/ccb46f8c50ab2677a315beca080165782571df3d) Thanks [@forinda](https://github.com/forinda)! - Checkboxes and radios never go below 18px, and switches below 36×20 (thumb 16px), whatever `--ui-space`: at Compact density (3px) they had shrunk to 13.5px and 27×15.
+
+- [#1097](https://github.com/forinda/clarusjs/pull/1097) [`3e667ff`](https://github.com/forinda/clarusjs/commit/3e667ffd856278c5eab07057fea7a8050329ce60) Thanks [@forinda](https://github.com/forinda)! - Dark mode as a remap, not an inversion. New `--ui-raised` (cards, sidebars) and `--ui-overlay` (popovers, menus,
+  listboxes) surface tokens: the background in light, and in dark 0.04 and 0.08 OKLCH lightness above it (`#1b2424`,
+  `#252d2d`), so floating surfaces stand apart from the page instead of relying on a border and shadow. `--ui-card` and
+  `--ui-sidebar` now alias `--ui-raised`, `--ui-popover` aliases `--ui-overlay`. The dark accent is the light one 0.2
+  lighter with 20% less chroma (`#69a8a9`, was the more saturated `#4cc9cb`; 6.5:1 on the background, 6.9:1 under its
+  text). Dark neutrals share the accent's hue (197), and the dark `--ui-input` is lighter (`#6b7f7f`) so control
+  boundaries keep 3:1 on the overlay surface too. Visibly in dark: popovers, menus and cards are a step lighter than the
+  page, and the primary button and links are a calmer teal.
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`8fec383`](https://github.com/forinda/clarusjs/commit/8fec38391f27d87cd7f88fe6db10e020c3451252) Thanks [@forinda](https://github.com/forinda)! - Forced colours (Windows High Contrast): a pressed toggle, toggle-group item or editor tool (`aria-pressed="true"`) is a `Highlight` fill with `HighlightText`, with `forced-color-adjust: none` so the browser's Canvas backplate doesn't hide the text. Its tint, accent border and bar are all dropped in forced colours, so it had looked like the others.
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`0f16cb5`](https://github.com/forinda/clarusjs/commit/0f16cb5ee1c7590f975b9a6691f127cb4aa99a7d) Thanks [@forinda](https://github.com/forinda)! - Forced colours (Windows High Contrast): a switch keeps its track (a `CanvasText` border, a `CanvasText` thumb; on, a `Highlight` track with a `HighlightText` thumb), and the sidebar's current page is underlined. Both had been drawn by fills and a box-shadow alone, which forced colours drop.
+
+- [#1095](https://github.com/forinda/clarusjs/pull/1095) [`96b2995`](https://github.com/forinda/clarusjs/commit/96b2995b46dbf7b7ed2033927844bd973391e5d4) Thanks [@forinda](https://github.com/forinda)! - Neutral secondary and muted fills, and light neutrals tinted toward the accent (D2). A new derived `--ui-subtle`
+  (`color-mix(in oklch, var(--ui-fg) 6%, var(--ui-bg))`) is what `--ui-secondary`, `--ui-muted-bg` and
+  `--ui-sidebar-accent` now follow, instead of the accent's soft tint, which stays for selection (highlighted options,
+  selected items). Visibly: the secondary button, muted panels, skeletons, toolbar and sidebar hovers are a light
+  neutral grey instead of teal, so the secondary button no longer reads as a weaker primary; ghost and outline buttons
+  hover to the same grey. The light text, muted text, border and input colours move from blue-grey (hue about 250) to the
+  accent's teal hue at the same lightness: `[#112323](https://github.com/forinda/clarusjs/issues/112323)`, `[#576869](https://github.com/forinda/clarusjs/issues/576869)`, `#c6d3d3` and `[#869595](https://github.com/forinda/clarusjs/issues/869595)` (contrast unchanged: 16.3, 5.85,
+  1.54 and 3.11:1 on white).
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`e9ab90b`](https://github.com/forinda/clarusjs/commit/e9ab90b56c571e86dd6adeef69f8b84ca4685fee) Thanks [@forinda](https://github.com/forinda)! - The sidebar's current page is a selection again: `--ui-sidebar-accent` is the soft accent tint (`--ui-accent-soft`), and the current link gets an accent bar at its start edge, so it stays visible in dark mode, where `--ui-subtle` matched the raised surface. The sidebar hover stays the neutral `--ui-muted-bg`.
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`ffaf7d2`](https://github.com/forinda/clarusjs/commit/ffaf7d297cd56e6e94bbf077151b4b62c3b0a6cd) Thanks [@forinda](https://github.com/forinda)! - Sizing on the control scale. `--ui-control-sm|md|lg` are clamped with `max(24px, …)`, so a dense `--ui-space` (the
+  builder's Compact, 3px) no longer makes small controls 22.5px, under the 24px target size (WCAG 2.5.8). Tabs sit on
+  `--ui-control-md` (36px; were about 34px from padding and line-height). Switch (36×20, 16px knob) and checkbox and
+  radio (18px) geometry now follow `--ui-space`: the same sizes at 4px, and they scale with density. In the
+  ui.clarusjs.com registry, the link-variant button keeps a 24px minimum height (was 0).
+
+- [#1098](https://github.com/forinda/clarusjs/pull/1098) [`cb05628`](https://github.com/forinda/clarusjs/commit/cb05628697f29b96947da20f66c09e727a644f0e) Thanks [@forinda](https://github.com/forinda)! - `--ui-subtle` (and so `--ui-secondary`, `--ui-muted-bg` and every neutral hover) mixes the text colour into `--ui-raised` instead of `--ui-bg`. Light is unchanged (raised is the background there). In dark a sidebar link's hover was invisible on the raised sidebar (1.00:1); it is now 1.14:1 there and 1.27:1 on the background.
+- Updated dependencies [[`ead7f42`](https://github.com/forinda/clarusjs/commit/ead7f42328129747943cb28c75f00d20d19ecb44), [`27c7e89`](https://github.com/forinda/clarusjs/commit/27c7e89338cafe1bf884888929399116216849ea), [`99e3bb2`](https://github.com/forinda/clarusjs/commit/99e3bb24e5569d75dc9cd13e45012569cd655c05), [`9253456`](https://github.com/forinda/clarusjs/commit/9253456a6939ac9ad9aa40584d34ec8f56427ca9), [`6b5a8d6`](https://github.com/forinda/clarusjs/commit/6b5a8d67734dae7becb8d956339ee17c59ec39c5), [`4076d32`](https://github.com/forinda/clarusjs/commit/4076d329711d52c9f0dc573f3ff67a4a8f9bbe06), [`caa9fb9`](https://github.com/forinda/clarusjs/commit/caa9fb913a09f609784b334e0c5e3789df1b8d35), [`f8bad1a`](https://github.com/forinda/clarusjs/commit/f8bad1ab51e34d570aa5a716cc682b0e00e210bb), [`0a96cb0`](https://github.com/forinda/clarusjs/commit/0a96cb0b26eaefa33a73a02ed13da9bebc6b8b86), [`12e8316`](https://github.com/forinda/clarusjs/commit/12e8316ae0a35e3e53c576a1aa7cbcd76dbd586c), [`cc44e71`](https://github.com/forinda/clarusjs/commit/cc44e713e19ccc43ea46d9b451c628ec1aed437a)]:
+  - @clarusjs/ui-primitives@0.5.0
+
 ## 0.6.0
 
 ### Minor Changes
