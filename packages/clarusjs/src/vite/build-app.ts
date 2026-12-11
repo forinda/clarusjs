@@ -14,7 +14,7 @@ import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
 import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
-import { checkHeaders, headersFor, readHeaders, writeHeaders } from './headers.ts'
+import { checkHeaders, headerConflicts, headersFor, readHeaders, writeHeaders } from './headers.ts'
 import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
@@ -42,7 +42,11 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     let mark = performance.now()
     const lap = () => { const t = performance.now(); const ms = t - mark; mark = t; return ms }
     // Before anything is built: an old path must not be a page.
-    if (options.headers) checkHeaders(options.headers)
+    if (options.headers) {
+      checkHeaders(options.headers)
+      // Cache-Control from two patterns that meet: joined into a contradiction by every host (#869)
+      for (const warning of headerConflicts(options.headers, builder.config.build.assetsDir)) logger.warn(warning)
+    }
     checkRouteClash(builder.config.root, files)
     checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`)))
     await builder.build(client)
