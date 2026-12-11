@@ -1667,6 +1667,24 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   await expect(list).toBeHidden()
 })
 
+test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section links as a modal drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  await expect(page.locator('.site-header .top-nav')).toBeHidden()
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await expect(menu).toBeVisible()
+  expect(await menu.evaluate((el) => getComputedStyle(el).position)).toBe('fixed')
+  await expect(menu.getByRole('link', { name: 'Guide' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused() // focus back on ☰
+  // Wider, the section links are in the header and ☰ is gone
+  await page.setViewportSize({ width: 800, height: 800 })
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
+  await expect(page.locator('.site-header .top-nav')).toBeVisible()
+})
+
 test('review: a release page\'s TechArticle points at that release, not the release index', async ({ page }) => {
   const { readdirSync } = await import('node:fs')
   const version = readdirSync(new URL('../dist/client/releases/', import.meta.url)).find((d) => /^\d/.test(d))!
