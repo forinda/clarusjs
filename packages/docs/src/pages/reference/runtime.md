@@ -212,6 +212,24 @@ const saved = batch(() => {
 }) // the new length, once the effects have run
 ```
 
+## tick() {since=0.27.0}
+
+```ts
+tick(): Promise<void>
+```
+
+Resolves once the writes made so far are on the page. An island's event handlers update the page after they all return, so a handler that changes state and then calls a method on what that state shows (`focus()`, `scrollIntoView()`, `showModal()`, `select()`) awaits `tick()` first: until then, the element is as it was (still `inert`, `hidden` or `disabled`, or not inserted yet), and the call does nothing.
+
+### Usage
+
+```ts
+async function close() {
+  open = false // takes [inert] off the trigger
+  await tick()
+  trigger.focus()
+}
+```
+
 ## untrack()
 
 ```ts

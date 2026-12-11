@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A `@for` row's item changed in a handler after a function it calls (`sort(); t.done = true`) is written to that row where it is now, found by its `track` key, not to the index it had when the handler started (#1318). Diagnostics are unchanged; the compiled code checks the key first.
 - `lens(count, …)` of an island's own state or model in its script is an error at the call, saying to change the part directly (`count.items[0].qty = …`): there it gets the value, not the signal. Of a `shared()` name, it says to lens the store: `shared(lens(store, 'qty'))`.
 - A state changed in place in a script or handler (`items.push(x)`, `form.name = 'a'`, `todos[i].done = true`, a Map's `set()`) no longer shows the "changes items in place, so the page won't update" warning: the compiler now writes it as a copy, and the page updates. So does a `@for` row's item changed in a handler (`(click)="t.done = true"`), written to its list (`todos[$index].done`). The warning stays for an optional chain (`form.tags?.push(x)`), a row of a list worked out in the template, a row in a handler that also changes its list (`todos.reverse(); t.done = true`), and a logical assignment with a computed key that runs code (`form[next()] ||= await …`); there it suggests the copy to write.
 - A destructuring assignment to states (`[a, b] = [b, a]`, `({ name, age } = profile)`) no longer shows the compiler's "script: Assigning to rvalue" error: it sets each state.

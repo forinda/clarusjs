@@ -4257,6 +4257,27 @@ test('#904: offline, a link stays on the page (no browser error page); back onli
   expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true) // swapped in, not loaded
 })
 
+test('#1054: offline, a Back that fails puts the URL back where the page is; back online, Back works', async ({ page, context }) => {
+  await page.goto('/guide/components')
+  await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => { (window as { __same?: boolean }).__same = true })
+  await page.evaluate(() => (document.querySelector('a[href="/guide/styles"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toContainText('Styles')
+  await page.route('**/guide/components/**', (route) => route.abort('internetdisconnected')) // its fragment, uncached
+  await context.setOffline(true)
+  await page.evaluate(() => history.back())
+  await page.waitForTimeout(500)
+  // The page didn't change, and neither does the URL in the end: they agree.
+  await expect(page.locator('h1')).toContainText('Styles')
+  await expect(page).toHaveURL(/\/guide\/styles$/)
+  expect(await page.evaluate(() => (window as { __same?: boolean }).__same)).toBe(true)
+  await page.unroute('**/guide/components/**')
+  await context.setOffline(false)
+  await page.evaluate(() => history.back())
+  await expect(page.locator('h1')).toContainText('Components')
+  await expect(page).toHaveURL(/\/guide\/components$/)
+})
+
 test('#923: a tab from another build loads the next page normally instead of swapping in its fragment', async ({ page }) => {
   await page.goto('/guide/styles')
   await expect(page.locator('cl-island').first()).toHaveAttribute('data-cl-ready', '')
