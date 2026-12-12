@@ -150,6 +150,36 @@ src/pages/index.tscl:3:13 error TS2339:
     </div>
   </section>
 
+  {{-- The family (#1377): the two sites built on it, then every published package, as a list. --}}
+  <section class="family" aria-labelledby="family-title">
+    <h2 id="family-title">The clarusjs family</h2>
+    <div class="family-sites">
+      <div class="family-site">
+        <p class="bento-kicker"><icon name="lucide:sparkles" /> UI inspiration</p>
+        <h3><a href="https://inspo.clarusjs.com">clarusjs-inspo</a></h3>
+        <p>Researched page sections, components and themes to compose, compare and export, with guides on colour, type, spacing and layout. Agents can use it too: its MCP server is at <code>inspo.clarusjs.com/mcp</code>.</p>
+      </div>
+      <div class="family-site">
+        <p class="bento-kicker"><icon name="lucide:component" /> Components</p>
+        <h3><a href="https://ui.clarusjs.com">ui.clarusjs.com</a></h3>
+        <p>Accessible, server-rendered components for clarusjs: copy a file, own it, and theme it with <code>--ui-</code> tokens.</p>
+      </div>
+    </div>
+    <h3 class="family-sub">Packages</h3>
+    <ul class="packages">
+        <li><a href="https://www.npmjs.com/package/clarusjs"><code>clarusjs</code></a><span>the compiler, runtime and Vite plugin: templates to server HTML, islands for the rest</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/content"><code>@clarusjs/content</code></a><span>Markdown pages: frontmatter, layouts and components in Markdown</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/theme-docs"><code>@clarusjs/theme-docs</code></a><span>this site's theme: header, sidebar, search, dark mode, looks</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/ui-primitives"><code>@clarusjs/ui-primitives</code></a><span>accessible behaviours: roving focus, typeahead, dismiss, positioning</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/ui"><code>@clarusjs/ui</code></a><span>design tokens and thin styles over the primitives, light and dark</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/editor"><code>@clarusjs/editor</code></a><span>a rich-text editor: a composer to drop in, or parts to build your own</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/ai"><code>@clarusjs/ai</code></a><span>an MCP server, AGENTS.md and a skill for coding agents</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/language-server"><code>@clarusjs/language-server</code></a><span>.tscl in any editor: errors, completions, hovers</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/eslint-plugin"><code>@clarusjs/eslint-plugin</code></a><span>ESLint for .tscl: your rules in scripts, clarusjs's in templates</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/prettier-plugin"><code>@clarusjs/prettier-plugin</code></a><span>Prettier for .tscl components</span></li>
+    </ul>
+  </section>
+
   {{-- Two ways in: a path to follow once (Learn), or a reference to come back to (Docs). --}}
   <section class="ways" aria-labelledby="ways-title">
     <h2 id="ways-title">Two ways in</h2>
@@ -242,6 +272,65 @@ src/pages/index.tscl:3:13 error TS2339:
     color: var(--fg);
   }
   .proof dt {
+    color: var(--muted);
+    font-size: var(--text-sm, 0.875rem);
+  }
+  /* The family: two sites side by side split by a hairline, then the packages as a two-column list without frames. */
+  .family h2 {
+    text-align: center;
+    margin: 72px 0 24px;
+    font-size: clamp(24px, 3vw, 30px);
+  }
+  .family-sites {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-block: 1px solid var(--rule);
+  }
+  .family-site {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    padding: 28px 32px 28px 0;
+  }
+  .family-site + .family-site {
+    padding: 28px 0 28px 32px;
+    border-left: 1px solid var(--rule);
+  }
+  .family-site h3 {
+    margin: 0;
+    font-size: var(--text-2xl, 1.5rem);
+  }
+  .family-site p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .family-site code {
+    white-space: nowrap;
+  }
+  .family-sub {
+    margin: 32px 0 8px;
+    font-size: var(--text-lg, 1.1rem);
+  }
+  .packages {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .packages li {
+    display: grid;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+    min-width: 0;
+  }
+  .packages a {
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .packages span {
     color: var(--muted);
     font-size: var(--text-sm, 0.875rem);
   }
@@ -422,6 +511,18 @@ src/pages/index.tscl:3:13 error TS2339:
     }
     .feature-rows {
       gap: 48px;
+    }
+    .family-sites,
+    .packages {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .family-site,
+    .family-site + .family-site {
+      padding: 20px 0;
+      border-left: 0;
+    }
+    .family-site + .family-site {
+      border-top: 1px solid var(--rule);
     }
   }
   @media (max-width: 639px) {
