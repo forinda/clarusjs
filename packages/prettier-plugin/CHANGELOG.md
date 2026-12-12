@@ -1,5 +1,17 @@
 # @clarusjs/prettier-plugin
 
+## 0.3.4
+
+### Patch Changes
+
+- [#1327](https://github.com/forinda/clarusjs/pull/1327) [`7de23d5`](https://github.com/forinda/clarusjs/commit/7de23d58ef39a7d1a3989edaea8f2db2ed7ca35d) Thanks [@forinda](https://github.com/forinda)! - Two fixes for [#1225](https://github.com/forinda/clarusjs/issues/1225):
+
+  - A tag inside a string in `{{ }}` (`{{ "a <b> tag" }}`) no longer fails the whole file with "Unexpected closing block". The hole is kept as written, as the compiler reads it.
+  - Formatting is idempotent: one `prettier --write` gives what `--check` accepts. Prettier's Angular formatter can lay out again, on a second run, text with a long `{{ }}` in it or a tag glued to what follows. The plugin now formats until nothing changes, with a third run at most.
+
+- Updated dependencies [[`e4b7644`](https://github.com/forinda/clarusjs/commit/e4b7644b766aa73ec4826e36c102e0c06dc6a4b8), [`42bf9af`](https://github.com/forinda/clarusjs/commit/42bf9afb4f5d4a0feaf2ee02ce47c2b84271aec1), [`8cfd95a`](https://github.com/forinda/clarusjs/commit/8cfd95a687f4243b366e88bd15535f4ba5eb38f0), [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d), [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`cb67a11`](https://github.com/forinda/clarusjs/commit/cb67a11957d5ea78dfa8b78abab6cb86950096a8), [`2c24063`](https://github.com/forinda/clarusjs/commit/2c24063f524447dd5abcba6e2293bf8cbcc6c87e), [`2ef62a5`](https://github.com/forinda/clarusjs/commit/2ef62a5ebf3de5ae725d25f4e0b0e81072939a4d), [`490a78a`](https://github.com/forinda/clarusjs/commit/490a78a476820f4b9df428f779e3c553d582b1c8), [`48f2896`](https://github.com/forinda/clarusjs/commit/48f2896f6312c3eb9670e6d5c15cbf623a8cb862), [`c5e1812`](https://github.com/forinda/clarusjs/commit/c5e18124908efd86ecf1cd6fbb4ae29baee735c5)]:
+  - clarusjs@0.27.0
+
 ## 0.3.3
 
 ### Patch Changes

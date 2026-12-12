@@ -1,5 +1,24 @@
 # @clarusjs/editor
 
+## 0.2.0
+
+### Minor Changes
+
+- [#1336](https://github.com/forinda/clarusjs/pull/1336) [`90dcf03`](https://github.com/forinda/clarusjs/commit/90dcf033a900dd53c4390eeb643ffe37675fe10e) Thanks [@forinda](https://github.com/forinda)! - Editor fixes:
+
+  - An extension's `Enter`, `Shift-Enter` and `Mod-Enter` bindings run before the built-in Enter handling, so a list's Enter can split its item, in a composer too. A binding that returns `false` leaves the key to the default (send, or a new line). No key binding runs while an input method is composing ([#1142](https://github.com/forinda/clarusjs/issues/1142)).
+  - `suggestion()` takes any trigger string (`'{{'`, `'#'`, `'$'`), matched literally, and its range covers the whole trigger, so picking from `{{` leaves no `{` behind ([#1144](https://github.com/forinda/clarusjs/issues/1144), [#1230](https://github.com/forinda/clarusjs/issues/1230)).
+  - `unlink()` at the caret removes only the link the caret is in, not an adjacent link with another `href`. New `linkRange(state, pos)` returns that range and `href`, for a toolbar or link popover ([#1232](https://github.com/forinda/clarusjs/issues/1232)).
+
+### Patch Changes
+
+- [#1323](https://github.com/forinda/clarusjs/pull/1323) [`b0237ba`](https://github.com/forinda/clarusjs/commit/b0237baaf2509481b3b9d3697c8ed04d424d2f27) Thanks [@forinda](https://github.com/forinda)! - An editor without `onSend` no longer clears its document on Enter or Ctrl/⌘+Enter ([#1164](https://github.com/forinda/clarusjs/issues/1164)): it has no send, so Enter is a new line, Ctrl/⌘+Enter is left to an extension or a plugin, and `send()` returns `false`. The editor's `value` is now published before the view updates ([#1233](https://github.com/forinda/clarusjs/issues/1233)), so a plugin view's `update()` reads the value that goes with its document; effects the value wakes still run after the view is updated.
+
+- [#1323](https://github.com/forinda/clarusjs/pull/1323) [`d4d74f3`](https://github.com/forinda/clarusjs/commit/d4d74f34dab7c64b68372352e5814112b87dd3a4) Thanks [@forinda](https://github.com/forinda)! - The shipped parts (`field.tscl`, `count.tscl`, `send.tscl`, `files.tscl`, `suggestions.tscl`, `toolbar.tscl`) type-check in a strict consumer's `tsc --runExternalCode` ([#1174](https://github.com/forinda/clarusjs/issues/1174)): their scripts' locals and parameters are typed, and a test checks every part under `strict` as a consumer would.
+- Updated dependencies [[`07dbf3b`](https://github.com/forinda/clarusjs/commit/07dbf3b6576f5a4801441440eb7dcea7739ceae1), [`e4b7644`](https://github.com/forinda/clarusjs/commit/e4b7644b766aa73ec4826e36c102e0c06dc6a4b8), [`42bf9af`](https://github.com/forinda/clarusjs/commit/42bf9afb4f5d4a0feaf2ee02ce47c2b84271aec1), [`8cfd95a`](https://github.com/forinda/clarusjs/commit/8cfd95a687f4243b366e88bd15535f4ba5eb38f0), [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d), [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`cb67a11`](https://github.com/forinda/clarusjs/commit/cb67a11957d5ea78dfa8b78abab6cb86950096a8), [`2c24063`](https://github.com/forinda/clarusjs/commit/2c24063f524447dd5abcba6e2293bf8cbcc6c87e), [`2ef62a5`](https://github.com/forinda/clarusjs/commit/2ef62a5ebf3de5ae725d25f4e0b0e81072939a4d), [`490a78a`](https://github.com/forinda/clarusjs/commit/490a78a476820f4b9df428f779e3c553d582b1c8), [`48f2896`](https://github.com/forinda/clarusjs/commit/48f2896f6312c3eb9670e6d5c15cbf623a8cb862), [`c5e1812`](https://github.com/forinda/clarusjs/commit/c5e18124908efd86ecf1cd6fbb4ae29baee735c5), [`7443adb`](https://github.com/forinda/clarusjs/commit/7443adb1616c62f8e44ddc4dd5a69c399f754b53)]:
+  - @clarusjs/ui-primitives@0.5.1
+  - clarusjs@0.27.0
+
 ## 0.1.9
 
 ### Patch Changes

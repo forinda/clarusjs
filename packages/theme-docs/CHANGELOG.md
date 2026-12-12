@@ -1,5 +1,63 @@
 # @clarusjs/theme-docs
 
+## 0.11.0
+
+### Minor Changes
+
+- [#1356](https://github.com/forinda/clarusjs/pull/1356) [`aba432e`](https://github.com/forinda/clarusjs/commit/aba432e7d5c9c037f83f96bbe7810020c9071e85) Thanks [@forinda](https://github.com/forinda)! - Looks: one stylesheet restyles the whole theme. Its rules go in the new `components.theme-docs-look` layer, after the theme's, so they win whatever the theme's specificity; its tokens sit outside layers, like `@clarusjs/ui`'s, so import a look after `ui.css`. Bridge is the first built-in look (`@clarusjs/theme-docs/looks/bridge.css`): cut corners, hairline rules, diamond markers and an "On this page" rail. Headings and the brand read the theme's `--heading-font`, and keep the page's font without it, so sites that don't use a look don't change ([#1352](https://github.com/forinda/clarusjs/issues/1352)).
+
+- [#1364](https://github.com/forinda/clarusjs/pull/1364) [`c5629b7`](https://github.com/forinda/clarusjs/commit/c5629b77c936619658daf9b7abb5259361d03ad8) Thanks [@forinda](https://github.com/forinda)! - Header menus: sections with the same `menu` name share one header entry, a button that opens a popover of their links (closing on Escape and on a click outside, without JavaScript), anchored under the button. `topNav()` returns the header's entries ([#1354](https://github.com/forinda/clarusjs/issues/1354)).
+
+- [#1364](https://github.com/forinda/clarusjs/pull/1364) [`47ac714`](https://github.com/forinda/clarusjs/commit/47ac71484a9b3d80f177ac713dcf8df52c0593e7) Thanks [@forinda](https://github.com/forinda)! - Text sizes come from `@clarusjs/ui`'s scale ([#1205](https://github.com/forinda/clarusjs/issues/1205)): the theme's `--text-xs` … `--text-2xl` read `--ui-text-*`, headings step up by `--ui-type-ratio` (h1 `--text-3xl` to `--text-4xl`, h2 `--text-2xl`, h3 `--text-xl`), prose stays at `--text-body` (1rem), and nothing is under 12px (the 10 and 11px labels are `--text-xs`). Inline code is `--text-md` (0.875em in headings) instead of 0.9em. Headings come out slightly smaller: h1 about 29–35px (was 31–39), h2 24px (was 25).
+
+### Patch Changes
+
+- [#1334](https://github.com/forinda/clarusjs/pull/1334) [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d) Thanks [@forinda](https://github.com/forinda)! - Batch 16 review fixes, third round:
+
+  - **clarusjs:**
+    - Offline, a failed Back that took over from a Back still loading goes back to the page shown, not to the entry whose page never rendered.
+    - The development `@if` attach warning no longer throws on a file input with a `value` attribute, and treats a list box (`size` above 1) without `selected` as starting with nothing selected.
+    - Dev pre-bundling of a package's component imports skips a `<style>` block's `@import`, and reads a script import with a comment in it.
+  - **theme-docs:**
+    - The phone site menu closes at any width where its styles stop applying, fractional widths included.
+    - Header links are deduplicated by destination only, so a link named like a section but going elsewhere stays.
+  - **ui-primitives:** `dragDrop` only treats editable content inside the item as a field, so a board inside an editable region still drags.
+
+- [#1332](https://github.com/forinda/clarusjs/pull/1332) [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1) Thanks [@forinda](https://github.com/forinda)! - Batch 16 review fixes:
+
+  - **clarusjs:**
+    - A keyed row's logical assignment whose value runs code (`t.done ||= check()`) is written to the row.
+    - A row tracked by `t['id']` keeps its compiled write when the handler has a local named `id`.
+    - A keyed row written in an effect no longer makes that effect follow the list it changes.
+    - A comma expression in `track` stays the key.
+    - An offline Back or Forward whose page already swapped in keeps its URL when something after the swap fails, and a failed one no longer interrupts a navigation started after it.
+    - Template `@import`s of modules in a package's components are pre-bundled in dev.
+    - The development `@if` attach warning no longer reports untouched fields the browser fills in (a range, a select without `selected`), and a control named `querySelectorAll` no longer breaks it.
+  - **theme-docs:** the phone site menu closes when the window widens to 700px, instead of leaving the page inert.
+  - **ui-primitives:** in `dragDrop`, Escape in a control inside the held item cancels the drag, and a press in a field forgets an earlier press that was never released. An item marked `contenteditable="false"` drags again.
+
+- [#1329](https://github.com/forinda/clarusjs/pull/1329) [`738439f`](https://github.com/forinda/clarusjs/commit/738439f4df43be9a64e099a4946fa6e06b91c3b2) Thanks [@forinda](https://github.com/forinda)! - On phones, a page without a sidebar (the home page, a page outside every section, an app page such as a playground) has a ☰ menu again ([#1168](https://github.com/forinda/clarusjs/issues/1168)). The section links are hidden below 700px; ☰ now opens them, with the header's other links listed once, in a left-aligned drawer, modal like the sidebar's. The sidebar drawer's bottom links row is left-aligned too, instead of spread across the width.
+
+- [#1337](https://github.com/forinda/clarusjs/pull/1337) [`d1039f9`](https://github.com/forinda/clarusjs/commit/d1039f95379b782a69042bfea85f35c535f14f16) Thanks [@forinda](https://github.com/forinda)! - Docs theme fixes:
+
+  - A quiz question keeps its inline Markdown (code, emphasis, links). `@clarusjs/content` passes it as HTML in the quiz component's `question` slot, and the theme's quiz renders that slot, falling back to the plain `question` text ([#1190](https://github.com/forinda/clarusjs/issues/1190)).
+  - The learn path no longer labels a lesson "Finish lesson N first": every lesson stays open, so a lesson not started shows its minutes ([#1189](https://github.com/forinda/clarusjs/issues/1189)).
+  - The chrome's buttons and inputs use the page's font instead of the browser's control font. The theme toggle shows a moon, sun or monitor icon instead of a text glyph ([#1207](https://github.com/forinda/clarusjs/issues/1207)).
+
+- [#1356](https://github.com/forinda/clarusjs/pull/1356) [`d90fcf7`](https://github.com/forinda/clarusjs/commit/d90fcf74a95b96f3180c9a20a08131f529e4df92) Thanks [@forinda](https://github.com/forinda)! - The breadcrumb names a section and its group once when they have the same name ("Components", not "Components › Components") ([#1354](https://github.com/forinda/clarusjs/issues/1354)).
+
+- [#1356](https://github.com/forinda/clarusjs/pull/1356) [`8722fa9`](https://github.com/forinda/clarusjs/commit/8722fa9572d59c1e452226e4e604fed4aa7488ed) Thanks [@forinda](https://github.com/forinda)! - Lessons: text keeps a readable measure (`--content-measure`, 68ch by default) in the up-to-1200px pane, and the lesson title shows once: the header names the course (`lessonOf().course`), and from 1024px, where the Learn path names it, only "Lesson n of N" ([#1353](https://github.com/forinda/clarusjs/issues/1353)).
+
+- [#1364](https://github.com/forinda/clarusjs/pull/1364) [`b4f84c6`](https://github.com/forinda/clarusjs/commit/b4f84c662aba3d13d4cd076de78f1e10a96ecd7a) Thanks [@forinda](https://github.com/forinda)! - Callouts read a token per kind: `--callout-info`, `--callout-tip`, `--callout-warning` and `--callout-danger` for the edge, each with `-soft` for the background, defaulting to the theme's colours; corners read `--ui-radius-md` ([#1167](https://github.com/forinda/clarusjs/issues/1167)).
+
+- [#1364](https://github.com/forinda/clarusjs/pull/1364) [`2275a36`](https://github.com/forinda/clarusjs/commit/2275a364492399ce61b0c24ebb15b38aa6619029) Thanks [@forinda](https://github.com/forinda)! - Chrome controls and corners follow `@clarusjs/ui`'s tokens: the header's buttons and the sidebar search are `--ui-control-md` high and the theme toggle `--ui-control-sm`; parts round with `--ui-radius-sm/md/lg/full` instead of Tailwind's radius utilities ([#1208](https://github.com/forinda/clarusjs/issues/1208)).
+
+- [#1364](https://github.com/forinda/clarusjs/pull/1364) [`cc374c5`](https://github.com/forinda/clarusjs/commit/cc374c54d7e78eaa209ef1b845c3d0596af67181) Thanks [@forinda](https://github.com/forinda)! - On a phone the header is closer (12px gaps and sides below 700px), so a Learn page's header with its XP chip fits at 375px; at 360px and below a brand with a logo shows only the logo, its name kept for screen readers ([#1369](https://github.com/forinda/clarusjs/issues/1369)).
+
+- [#1364](https://github.com/forinda/clarusjs/pull/1364) [`00be474`](https://github.com/forinda/clarusjs/commit/00be474f784a21e014ba9043b01b8d1fa30551ff) Thanks [@forinda](https://github.com/forinda)! - Tables in `.table-wrap` (Markdown's, from `@clarusjs/content`) stay `display: table`, so `width: 100%` and a frame span the column; the wrapper scrolls them on a small screen. A table without one keeps scrolling itself ([#1169](https://github.com/forinda/clarusjs/issues/1169)).
+- Updated dependencies [[`e4b7644`](https://github.com/forinda/clarusjs/commit/e4b7644b766aa73ec4826e36c102e0c06dc6a4b8), [`42bf9af`](https://github.com/forinda/clarusjs/commit/42bf9afb4f5d4a0feaf2ee02ce47c2b84271aec1), [`8cfd95a`](https://github.com/forinda/clarusjs/commit/8cfd95a687f4243b366e88bd15535f4ba5eb38f0), [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d), [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`cb67a11`](https://github.com/forinda/clarusjs/commit/cb67a11957d5ea78dfa8b78abab6cb86950096a8), [`2c24063`](https://github.com/forinda/clarusjs/commit/2c24063f524447dd5abcba6e2293bf8cbcc6c87e), [`2ef62a5`](https://github.com/forinda/clarusjs/commit/2ef62a5ebf3de5ae725d25f4e0b0e81072939a4d), [`490a78a`](https://github.com/forinda/clarusjs/commit/490a78a476820f4b9df428f779e3c553d582b1c8), [`48f2896`](https://github.com/forinda/clarusjs/commit/48f2896f6312c3eb9670e6d5c15cbf623a8cb862), [`c5e1812`](https://github.com/forinda/clarusjs/commit/c5e18124908efd86ecf1cd6fbb4ae29baee735c5)]:
+  - clarusjs@0.27.0
+
 ## 0.10.0
 
 ### Minor Changes

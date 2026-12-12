@@ -1,5 +1,33 @@
 # @clarusjs/content
 
+## 0.12.0
+
+### Minor Changes
+
+- [#1364](https://github.com/forinda/clarusjs/pull/1364) [`00be474`](https://github.com/forinda/clarusjs/commit/00be474f784a21e014ba9043b01b8d1fa30551ff) Thanks [@forinda](https://github.com/forinda)! - A Markdown table renders inside `<div class="table-wrap" tabindex="0">`: the wrapper scrolls a wide table and takes focus (it was the table's `tabindex`), so the table itself can stay `display: table` ([#1169](https://github.com/forinda/clarusjs/issues/1169)).
+
+### Patch Changes
+
+- [#1349](https://github.com/forinda/clarusjs/pull/1349) [`e44e7fc`](https://github.com/forinda/clarusjs/commit/e44e7fc15967ea8bae2ce3e3c6638e04d565bd8c) Thanks [@forinda](https://github.com/forinda)! - The quiz `question` slot from [#1190](https://github.com/forinda/clarusjs/issues/1190) is opt-in: `markdown({ quiz: { tag, from, slot: true } })`. With it, a question with inline Markdown (code, emphasis, links) fills the component's `question` slot with that HTML; theme-docs' quiz has the slot. Without it, every question is plain text in `[question]`, as before. A quiz component without the slot no longer fails the build.
+
+- [#1348](https://github.com/forinda/clarusjs/pull/1348) [`48f2896`](https://github.com/forinda/clarusjs/commit/48f2896f6312c3eb9670e6d5c15cbf623a8cb862) Thanks [@forinda](https://github.com/forinda)! - Batch 17 review fixes:
+  - The `aria-current` warning for fragment navigation finds the `data-cl-swap` region exactly as the swap does. It ignores commented-out links and attribute names in text, and stays quiet for client routes, whose navigation replaces the whole body ([#849](https://github.com/forinda/clarusjs/issues/849)).
+  - The `headers` warning shows the full value a path gets, every matching rule joined ([#869](https://github.com/forinda/clarusjs/issues/869)).
+  - A link to a page in a quiz question goes to that page's route, as links in the page's own text do ([#1190](https://github.com/forinda/clarusjs/issues/1190)).
+  - An `@if` swap no longer throws when the removed branch holds a `<form>` with a field named `querySelector`.
+  - An animated `@if` that swaps branches at attach releases the server branch's child island.
+  - The swap region and the page check skip tag-shaped text inside attribute values.
+  - A `steps` check that returns or throws an error for no field focuses the form's message.
+
+- [#1337](https://github.com/forinda/clarusjs/pull/1337) [`d1039f9`](https://github.com/forinda/clarusjs/commit/d1039f95379b782a69042bfea85f35c535f14f16) Thanks [@forinda](https://github.com/forinda)! - Docs theme fixes:
+
+  - A quiz question keeps its inline Markdown (code, emphasis, links). `@clarusjs/content` passes it as HTML in the quiz component's `question` slot, and the theme's quiz renders that slot, falling back to the plain `question` text ([#1190](https://github.com/forinda/clarusjs/issues/1190)).
+  - The learn path no longer labels a lesson "Finish lesson N first": every lesson stays open, so a lesson not started shows its minutes ([#1189](https://github.com/forinda/clarusjs/issues/1189)).
+  - The chrome's buttons and inputs use the page's font instead of the browser's control font. The theme toggle shows a moon, sun or monitor icon instead of a text glyph ([#1207](https://github.com/forinda/clarusjs/issues/1207)).
+
+- Updated dependencies [[`e4b7644`](https://github.com/forinda/clarusjs/commit/e4b7644b766aa73ec4826e36c102e0c06dc6a4b8), [`42bf9af`](https://github.com/forinda/clarusjs/commit/42bf9afb4f5d4a0feaf2ee02ce47c2b84271aec1), [`8cfd95a`](https://github.com/forinda/clarusjs/commit/8cfd95a687f4243b366e88bd15535f4ba5eb38f0), [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d), [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`cb67a11`](https://github.com/forinda/clarusjs/commit/cb67a11957d5ea78dfa8b78abab6cb86950096a8), [`2c24063`](https://github.com/forinda/clarusjs/commit/2c24063f524447dd5abcba6e2293bf8cbcc6c87e), [`2ef62a5`](https://github.com/forinda/clarusjs/commit/2ef62a5ebf3de5ae725d25f4e0b0e81072939a4d), [`490a78a`](https://github.com/forinda/clarusjs/commit/490a78a476820f4b9df428f779e3c553d582b1c8), [`48f2896`](https://github.com/forinda/clarusjs/commit/48f2896f6312c3eb9670e6d5c15cbf623a8cb862), [`c5e1812`](https://github.com/forinda/clarusjs/commit/c5e18124908efd86ecf1cd6fbb4ae29baee735c5)]:
+  - clarusjs@0.27.0
+
 ## 0.11.0
 
 ### Minor Changes
