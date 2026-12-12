@@ -162,6 +162,10 @@ test.describe('/repl', () => {
       expect(select.width, `${width}px`).toBeGreaterThan(100) // room for an example's name
       for (const box of [select, share]) expect(box.height).toBeGreaterThanOrEqual(44)
       expect((await page.getByRole('tab', { name: 'Preview' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      expect((await page.getByRole('button', { name: /^Console/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44) // #1389
+      await page.getByRole('tab', { name: 'Debug' }).click() // and Debug's own tabs
+      for (const name of ['Client', 'HTML', 'Server']) expect((await page.getByRole('tab', { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44)
+      await page.getByRole('tab', { name: 'Preview' }).click()
       expect(await page.locator('.repl-editor textarea').evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
@@ -499,31 +503,86 @@ test.describe('/repl', () => {
     expect(holders.every((f) => /worker/i.test(f))).toBe(true)
   })
 
-  test('the output tabs: server code, client code and the rendered HTML', async ({ page }) => {
+  test('#1389: two top-level tabs, Preview and Debug; Debug holds Client, HTML and Server', async ({ page }) => {
     await open(page)
     await type(page, counter)
     await expect(preview(page).locator('button')).toHaveText('Clicked 0')
-    await page.getByRole('tab', { name: 'Server code' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('export function render')
-    await page.getByRole('tab', { name: 'Client code' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('export function attach')
-    await page.getByRole('tab', { name: 'HTML' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('<button')
-    await expect(page.getByRole('tabpanel')).toContainText('Clicked <!--[0-->0<!--]-->')
+    const top = page.getByRole('tablist', { name: 'Output' })
+    await expect(top.getByRole('tab')).toHaveText(['Preview', 'Debug'])
+    await top.getByRole('tab', { name: 'Debug' }).click()
+    const debug = page.getByRole('tablist', { name: 'Debug' })
+    await expect(debug.getByRole('tab')).toHaveText(['Client', 'HTML', 'Server'])
+    await debug.getByRole('tab', { name: 'Server' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Server' })).toContainText('export function render')
+    await debug.getByRole('tab', { name: 'Client' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Client' })).toContainText('export function attach')
+    await debug.getByRole('tab', { name: 'HTML' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'HTML' })).toContainText('<button')
+    await expect(page.getByRole('tabpanel', { name: 'HTML' })).toContainText('Clicked <!--[0-->0<!--]-->')
     // A static component ships no client code, and says so.
     await type(page, '<p>static</p>\n')
-    await page.getByRole('tab', { name: 'Client code' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('ships no JavaScript')
-    await page.getByRole('tab', { name: 'Preview' }).click()
+    await debug.getByRole('tab', { name: 'Client' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Client' })).toContainText('ships no JavaScript')
+    await top.getByRole('tab', { name: 'Preview' }).click()
     await expect(preview(page).locator('p')).toHaveText('static')
   })
 
-  test('the tabs follow the keyboard: arrows move between them', async ({ page }) => {
+  test('#1389: the Console is a toggle beside the tabs: it opens under the preview and shows what it logs as it happens', async ({ page }) => {
+    await open(page)
+    await type(page, `<script>
+  console.log('hello', { n: 1 }, [2, 3])
+  console.warn('careful')
+  function boom() { console.error('bad thing') }
+</script>
+<button (click)="boom()">Boom</button>
+`)
+    await expect(preview(page).locator('button')).toHaveText('Boom')
+    const toggle = page.getByRole('button', { name: /^Console/ })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const drawer = page.getByRole('region', { name: 'Console' })
+    await expect(drawer).toBeHidden()
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    // Open beside the preview, not instead of it
+    await expect(drawer).toBeVisible()
+    await expect(preview(page).locator('button')).toBeVisible()
+    // The script runs to render (as on the server) and again to attach (the island in the browser): both are shown
+    await expect(drawer.locator('.repl-log.log .repl-text')).toHaveText(['hello {"n":1} [2,3]', 'hello {"n":1} [2,3]'])
+    await expect(drawer.locator('.repl-log.log .repl-where')).toHaveText(['server', 'browser'])
+    await expect(drawer.locator('.repl-log.warn .repl-text').first()).toHaveText('careful')
+    await expect(drawer.locator('.repl-log.error')).toHaveCount(0)
+    // Live: a click in the preview logs while the console is open; the toggle counts errors
+    await preview(page).locator('button').click()
+    await expect(drawer.locator('.repl-log.error .repl-text')).toHaveText('bad thing')
+    await expect(drawer.locator('.repl-log.error .repl-where')).toHaveText('browser')
+    await expect(toggle).toHaveAccessibleName('Console, 1 error')
+    // It stays open under Debug too
+    await page.getByRole('tab', { name: 'Debug' }).click()
+    await expect(drawer).toBeVisible()
+    await drawer.getByRole('button', { name: 'Clear' }).click()
+    await expect(drawer.locator('.repl-log')).toHaveCount(0)
+    await expect(drawer).toContainText('Nothing logged')
+    await expect(toggle).toHaveAccessibleName('Console')
+    // A new run: only its own logs
+    await type(page, `<script>console.log('second')</script>\n<p>x</p>\n`)
+    await expect(drawer.locator('.repl-log .repl-text')).toHaveText(['second', 'second'])
+    await toggle.click()
+    await expect(drawer).toBeHidden()
+  })
+
+  test('the tabs follow the keyboard: arrows move between them, in both rows', async ({ page }) => {
     await open(page)
     await page.getByRole('tab', { name: 'Preview' }).focus()
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByRole('tab', { name: 'Server code' })).toBeFocused()
-    await expect(page.getByRole('tab', { name: 'Server code' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Debug' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'Debug' })).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('tab', { name: 'Client' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('tab', { name: 'HTML' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'HTML' })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('End')
+    await expect(page.getByRole('tab', { name: 'Server' })).toBeFocused()
+    await page.getByRole('tab', { name: 'Debug' }).focus()
     await page.keyboard.press('ArrowLeft')
     await expect(page.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'true')
   })

@@ -14,16 +14,24 @@
   import { decode, encode } from '~/repl/share.ts'
   import { starters } from '~/repl/starters.ts'
 
+  // Two views (#1389): the preview, and Debug with what the compiler made. The Console is a toggle beside them: a
+  // drawer under either, live while you use the preview.
+  const VIEWS = ['preview', 'debug']
   const TABS = [
-    { key: 'preview', label: 'Preview' },
-    { key: 'server', label: 'Server code' },
-    { key: 'client', label: 'Client code' },
+    { key: 'client', label: 'Client' },
     { key: 'html', label: 'HTML' },
+    { key: 'server', label: 'Server' },
   ]
 
   let errors = state([])
   let status = state('')
-  let tab = state('preview')
+  let view = state('preview')
+  let tab = state('client')
+  let consoleOpen = state(false)
+  // The visible run's console. An empty list typed by its element (the checker reads this script as untyped JS).
+  const noLogs = () => [{ level: 'log', where: 'server', text: '' }].slice(0, 0)
+  let logs = state(noLogs())
+  const errorCount = derived(() => logs.filter((l) => l.level === 'error').length)
   let output = state({ server: '', client: '', html: '' })
   let split = state(50) // the editor's share of the width, in %
   // Code from a share link is shown but not run until the visitor runs it (or edits it, making it their own): a link
@@ -84,14 +92,28 @@
     )
   }
 
-  // The tabs pattern: arrows (and Home/End) move between tabs, selecting as they go.
-  function arrows(event) {
-    const at = TABS.findIndex((t) => t.key === tab)
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[event.key]
-    if (to === undefined) return
+  // The tabs pattern, in both rows: arrows (and Home/End) move between tabs, selecting as they go.
+  function step(event, keys) {
+    const at = keys.indexOf(event.currentTarget.querySelector('[aria-selected="true"]')?.dataset.key)
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[event.key]
+    if (to === undefined) return undefined
     event.preventDefault()
-    tab = TABS[(to + TABS.length) % TABS.length].key
-    document.getElementById('repl-tab-' + tab)?.focus()
+    return keys[(to + keys.length) % keys.length]
+  }
+  function arrowsTop(event) {
+    const to = step(event, VIEWS)
+    if (to === undefined) return
+    view = to
+    document.getElementById('repl-tab-' + to)?.focus()
+  }
+  function arrowsDebug(event) {
+    const to = step(
+      event,
+      TABS.map((t) => t.key),
+    )
+    if (to === undefined) return
+    tab = to
+    document.getElementById('repl-dtab-' + to)?.focus()
   }
 
   // The divider between the panes: dragged (the pointer is captured, so the preview frame doesn't take the moves) or
@@ -178,21 +200,35 @@
       )
       frame.srcdoc = frameDoc(runtime)
       pending = { frame, id: reply.id }
+      pendingLogs = []
       box.append(frame)
     })
 
+    // The Console's lines: a run still rendering keeps its own until it becomes the preview. At most 500 are kept.
+    let pendingLogs = noLogs()
+    const keep = (list, line) => [...list, line].slice(-500)
     const onMessage = (event) => {
       const data = event.data
       if (event.source === pending.frame.contentWindow && data?.id === pending.id) {
-        // The run has rendered (or failed): it becomes the preview.
+        if (data.log) {
+          pendingLogs = keep(pendingLogs, data.log)
+          return
+        }
+        // The run has rendered (or failed): it becomes the preview, with its console.
         visible.frame.remove()
         visible = pending
         visible.frame.hidden = false
         pending = { frame: document.createElement('iframe'), id: 0 }
         errors = data.error ? [data.error] : []
+        logs = data.error ? keep(pendingLogs, { level: 'error', text: data.error }) : pendingLogs
+        pendingLogs = []
         output = { ...output, html: data.html ?? '' }
-      } else if (event.source === visible.frame.contentWindow && data?.id === visible.id && data.error) {
-        errors = [data.error] // thrown later: an event handler, a timer
+      } else if (event.source === visible.frame.contentWindow && data?.id === visible.id) {
+        if (data.log) logs = keep(logs, data.log)
+        else if (data.error) {
+          errors = [data.error] // thrown later: an event handler, a timer
+          logs = keep(logs, { level: 'error', text: data.error })
+        }
       }
     }
 
@@ -310,27 +346,53 @@
       (keydown)="nudge($event)"
     ></div>
     <div class="repl-output">
-      <div class="repl-tabs" role="tablist" aria-label="Output" (keydown)="arrows($event)">
-        @for (t of TABS; track t.key) {
-          <button
-            type="button"
-            role="tab"
-            [id]="'repl-tab-' + t.key"
-            [aria-selected]="tab === t.key"
-            [aria-controls]="t.key === 'preview' ? 'repl-panel-preview' : 'repl-panel-code'"
-            [tabindex]="tab === t.key ? 0 : -1"
-            (click)="tab = t.key"
-          >
-            {{ t.label }}
-          </button>
+      <div class="repl-top">
+      <div class="repl-tabs" role="tablist" aria-label="Output" (keydown)="arrowsTop($event)">
+        <button
+          type="button"
+          role="tab"
+          id="repl-tab-preview"
+          data-key="preview"
+          [aria-selected]="view === 'preview'"
+          aria-controls="repl-panel-preview"
+          [tabindex]="view === 'preview' ? 0 : -1"
+          (click)="view = 'preview'"
+        >
+          Preview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="repl-tab-debug"
+          data-key="debug"
+          [aria-selected]="view === 'debug'"
+          aria-controls="repl-panel-debug"
+          [tabindex]="view === 'debug' ? 0 : -1"
+          (click)="view = 'debug'"
+        >
+          Debug
+        </button>
+      </div>
+      <button
+        type="button"
+        class="repl-console-toggle"
+        aria-controls="repl-console"
+        [aria-pressed]="consoleOpen"
+        [aria-label]="errorCount ? 'Console, ' + errorCount + (errorCount === 1 ? ' error' : ' errors') : 'Console'"
+        (click)="consoleOpen = !consoleOpen"
+      >
+        Console
+        @if (errorCount) {
+          <span class="repl-count" aria-hidden="true">{{ errorCount }}</span>
         }
+      </button>
       </div>
       <div
         id="repl-panel-preview"
         class="repl-panel"
         role="tabpanel"
         aria-labelledby="repl-tab-preview"
-        [hidden]="tab !== 'preview'"
+        [hidden]="view !== 'preview'"
       >
         @if (held) {
           <div class="repl-held">
@@ -341,14 +403,56 @@
         <div id="repl-preview" class="repl-preview"></div>
       </div>
       <div
-        id="repl-panel-code"
-        class="repl-panel"
+        id="repl-panel-debug"
+        class="repl-panel repl-debug"
         role="tabpanel"
-        [aria-labelledby]="'repl-tab-' + tab"
-        [hidden]="tab === 'preview'"
+        aria-labelledby="repl-tab-debug"
+        [hidden]="view !== 'debug'"
       >
-        <pre class="repl-out" tabindex="0"><code>{{ code }}</code></pre>
+        <div class="repl-tabs repl-subtabs" role="tablist" aria-label="Debug" (keydown)="arrowsDebug($event)">
+          @for (t of TABS; track t.key) {
+            <button
+              type="button"
+              role="tab"
+              [id]="'repl-dtab-' + t.key"
+              [data-key]="t.key"
+              [aria-selected]="tab === t.key"
+              aria-controls="repl-dpanel-code"
+              [tabindex]="tab === t.key ? 0 : -1"
+              (click)="tab = t.key"
+            >
+              {{ t.label }}
+            </button>
+          }
+        </div>
+        <div
+          id="repl-dpanel-code"
+          class="repl-panel"
+          role="tabpanel"
+          [aria-labelledby]="'repl-dtab-' + tab"
+        >
+          <pre class="repl-out" tabindex="0"><code>{{ code }}</code></pre>
+        </div>
       </div>
+      <section id="repl-console" class="repl-console" aria-label="Console" [hidden]="!consoleOpen">
+        <div class="repl-console-bar">
+          <button type="button" class="repl-button" (click)="logs = []" [disabled]="!logs.length">Clear</button>
+        </div>
+        @if (logs.length) {
+          <ol class="repl-logs" tabindex="0" aria-label="Console lines">
+            @for (l of logs; track $index) {
+              <li [class]="'repl-log ' + l.level">
+                @if (l.where) {
+                  <span class="repl-where">{{ l.where }}</span>
+                }
+                <span class="repl-text">{{ l.text }}</span>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="repl-empty">Nothing logged. <code>console.log</code> in your component shows here, marked server (the render) or browser (the island).</p>
+        }
+      </section>
     </div>
   </div>
   <noscript><p>The playground needs JavaScript: it compiles your component in the page.</p></noscript>
