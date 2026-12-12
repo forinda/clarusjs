@@ -30,6 +30,9 @@
   let view = state('preview')
   let tab = state('client')
   let consoleOpen = state(false)
+  // The browser code's gzipped size (#1388): null before the first compile, 0 when there is none.
+  let gzip = state(null)
+  const sizeText = derived(() => (gzip === null ? '' : gzip ? 'JS ' + (gzip / 1024).toFixed(1) + ' KB' : 'No JS'))
   // The editor's settings (#1386), under the cog: theme, font size and family, wrapping. Remembered in this browser.
   let settings = state(defaults)
   let pageDark = state(false) // for "Match site"
@@ -249,9 +252,12 @@
       if (reply.error) {
         errors = [reply.error]
         editor.error(reply.error) // on its line in the editor (#1386)
+        editor.where({}) // the tints are for code that compiled
         return
       }
       editor.error(null)
+      editor.where(reply.where)
+      gzip = reply.gzip
       if (typing.started()) checkTypes()
       output = { server: reply.server, client: reply.client ?? '', html: output.html }
       // A fresh frame, hidden until it has rendered; a run still rendering is dropped for this one.
@@ -402,8 +408,14 @@
           autocapitalize="off"
           autocomplete="off"
         ></textarea>
+        <p class="repl-where-key">
+          Runs:
+          <span class="key-server">Server only</span>
+          <span class="key-both">Server, then the browser</span>
+          <span class="key-live">Updated in the browser</span>
+        </p>
       </div>
-      <div aria-live="polite">
+      <div class="repl-error-region" aria-live="polite">
         @if (errors.length) {
           <ul class="repl-errors">
             @for (e of errors; track $index) {
@@ -453,6 +465,14 @@
           Debug
         </button>
       </div>
+      @if (sizeText) {
+        <p
+          class="repl-js-size"
+          [title]="gzip ? 'The component\'s browser code, gzipped (as compiled, before minifying; the runtime is extra)' : 'Nothing runs in the browser: the page is HTML'"
+        >
+          {{ sizeText }}
+        </p>
+      }
       <button
         type="button"
         class="repl-console-toggle"
