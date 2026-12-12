@@ -113,7 +113,7 @@
             <a
               [href]="item.href"
               [aria-current]="item.href === props.path ? 'page' : false"
-              class="-ml-px flex items-center gap-2 rounded-r-md border-l-2 border-transparent py-[5px] pr-2 pl-3 text-[length:var(--text-md)] text-fg/80 no-underline transition-colors hover:text-fg aria-[current=page]:border-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+              class="-ml-px flex items-center gap-2 rounded-r-[var(--ui-radius-sm,4px)] border-l-2 border-transparent py-[5px] pr-2 pl-3 text-[length:var(--text-md)] text-fg/80 no-underline transition-colors hover:text-fg aria-[current=page]:border-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
             >
               <span class="flex-1">{{ item.title }}</span>
               @if (item.badge) {
