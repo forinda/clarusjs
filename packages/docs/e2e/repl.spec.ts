@@ -516,6 +516,36 @@ test.describe('/repl', () => {
     await expect(source(page)).toHaveValue('<p>mine</p>\n')
   })
 
+  test('the toolbar is minimal: examples on the left, actions in one toolbar (one tab stop, arrows inside), help under the cog', async ({ page }) => {
+    await open(page)
+    const bar = page.getByRole('toolbar', { name: 'Playground actions' })
+    await expect(bar.getByRole('button')).toHaveText(['', '', 'Share']) // Format and settings are icons
+    await expect(bar.getByRole('button', { name: 'Format' })).toBeVisible()
+    // Quiet: no visible page title, label or help line in the bar (the h1 and the select's name stay for screen readers)
+    await expect(page.getByRole('heading', { level: 1, name: 'Playground' })).toBeAttached()
+    expect(await page.locator('.repl-title').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1)
+    await expect(page.getByLabel('Example')).toBeVisible()
+    await expect(page.locator('.repl-bar .repl-help')).toHaveCount(0)
+    // One tab stop: arrows move inside
+    await bar.getByRole('button', { name: 'Format' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByRole('button', { name: 'Editor settings' })).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByRole('button', { name: 'Share' })).toBeFocused()
+    await page.keyboard.press('Home')
+    await expect(bar.getByRole('button', { name: 'Format' })).toBeFocused()
+    // The icon button's tooltip names it and its shortcut (shown on focus)
+    await expect(page.locator('#repl-format-tip')).toBeVisible()
+    await expect(page.locator('#repl-format-tip')).toHaveText('Format · Shift+Alt+F')
+    // The keys are under the cog
+    const cog = bar.getByRole('button', { name: 'Editor settings' })
+    await cog.click()
+    await expect(page.locator('#repl-settings')).toBeVisible()
+    await expect(page.locator('#repl-settings')).toContainText('Esc, then Tab, leaves the editor')
+    await cog.click() // the cog closes it again
+    await expect(page.locator('#repl-settings')).toBeHidden()
+  })
+
   test('#1388: the compile error under the editor is shown whole, on a phone too', async ({ page }) => {
     for (const size of [{ width: 1400, height: 760 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size)
