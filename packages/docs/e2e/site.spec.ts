@@ -1739,6 +1739,37 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   await expect(list).toBeHidden()
 })
 
+test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites, Components, Reference), Playground, UI', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/guide/getting-started')
+  const nav = page.locator('header nav.top-nav')
+  await expect(nav.locator(':scope > a, :scope > .top-menu > button')).toHaveText(['Learn', 'Docs', 'Playground', /^UI/])
+  const docs = nav.getByRole('button', { name: 'Docs' })
+  await expect(docs).toHaveAttribute('data-current', '') // the page is in one of its sections
+  const menu = nav.locator('.top-menu [popover]')
+  await expect(menu).toBeHidden()
+  await docs.click()
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('link')).toHaveText(['Guide', 'Docs sites', 'Components', 'Reference'])
+  await expect(menu.getByRole('link', { name: 'Guide' })).toHaveAttribute('aria-current', 'true')
+  // Below its button, not over it
+  const [button, list] = [(await docs.boundingBox())!, (await menu.boundingBox())!]
+  expect(list.y).toBeGreaterThanOrEqual(button.y + button.height - 1)
+  expect(Math.abs(list.x - button.x)).toBeLessThan(40)
+  // Escape closes it and focus goes back to Docs; a click outside closes it too
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(docs).toBeFocused()
+  await docs.click()
+  await page.locator('main h1').click()
+  await expect(menu).toBeHidden()
+  // A link in it goes to its page
+  await docs.click()
+  await menu.getByRole('link', { name: 'Reference' }).click()
+  await expect(page).toHaveURL(/\/reference\//)
+  await expect(nav.locator('.top-menu [popover]')).toBeHidden()
+})
+
 test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section links as a modal drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/')

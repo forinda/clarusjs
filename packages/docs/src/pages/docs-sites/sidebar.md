@@ -54,6 +54,7 @@ order: 1
 - An empty `href` on a section means its first page.
 - **Icons and collapsing:** a group's `icon` shows beside its title (`info`, `code`, `box`, `shield`, `download`, `book`, `terminal`, `sparkles`, `layers`, `wrench`, `rocket`, `file`, and for a component library's groups `form`, `pointer`, `table`, `panel`, `overlay`, `menu`, `chart`, `message`, `image`, `grid`), and `collapsed: true` keeps it closed until opened. The group holding the current page is always open, and opening and closing needs no JavaScript.
 - **Badges:** a page's frontmatter `badge: "New"` (or an item's `badge`) shows a small label beside it.
+- **Header menus:** sections with the same `menu` (`menu: 'Docs'`) share one header entry: a button that opens a menu of their links, where the first of them is. It closes on Escape and on a click outside, without JavaScript. List a menu's sections next to each other so the drawer and the header keep the same order.
 - **Links to your other sites:** `links: [{ label: 'UI', href: 'https://ui.example.com' }]` puts them in the header after the section links, with ↗, from 700px wide. On phones the header's links move into the drawer, which shows `menuLinks`, so list them there too.
 - **The phone drawer:** "Menu", a switch between the sections (leave one out with `switch: false` on it), the groups, and a row of links at the bottom: the config's `menuLinks` (`[{ label: 'Releases', href: '/releases' }]`), then its `social` links.
 

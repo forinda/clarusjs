@@ -15,8 +15,25 @@ export type GroupIcon = 'info' | 'code' | 'box' | 'shield' | 'download' | 'book'
  */
 export type Group = { title: string; icon?: GroupIcon; collapsed?: boolean; items: readonly Item[] }
 /** A top-level part of the docs (Guide, Reference): its own sidebar groups. */
-/** A top-level section. `switch: false` leaves it out of the phone drawer's switch (#370; link it with `menuLinks`). */
-export type Section = { key: string; title: string; href: string; switch?: boolean; groups: readonly Group[] }
+/**
+ * A top-level section. `switch: false` leaves it out of the phone drawer's switch (#370; link it with `menuLinks`).
+ * `menu`: sections with the same menu name share one header entry, a menu of their links (#1354).
+ */
+export type Section = { key: string; title: string; href: string; switch?: boolean; menu?: string; groups: readonly Group[] }
+
+/** One header entry: a section, or (`menu` set) the sections that share that menu name. */
+export type TopEntry = { menu?: string; sections: Section[] }
+
+/** The header's entries, in section order: a menu stands where the first of its sections is (#1354). */
+export function topNav(sections: readonly Section[]): TopEntry[] {
+  const entries: TopEntry[] = []
+  for (const section of sections) {
+    const menu = section.menu ? entries.find((e) => e.menu === section.menu) : undefined
+    if (menu) menu.sections.push(section)
+    else entries.push(section.menu ? { menu: section.menu, sections: [section] } : { sections: [section] })
+  }
+  return entries
+}
 export type Social = { label: string; href: string; icon: 'github' | 'npm' | 'link' }
 /** A heading on the page, for "On this page". */
 export type Heading = { id: string; text: string; level: number }

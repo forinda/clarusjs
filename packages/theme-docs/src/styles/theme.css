@@ -216,6 +216,23 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 
 /* Header: section links, then (pushed right) social icons, the ⋯ overflow menu and the theme toggle. */
 .top-nav { @apply flex flex-wrap; gap: 4px 18px; }
+.top-nav { align-items: center; }
+/* A section menu (#1354): its button reads as a link with a caret; the list pops over the page, under the button. */
+.top-menu button { @apply inline-flex items-center border-0 bg-transparent text-muted cursor-pointer; gap: 4px; padding: 0; font: inherit; }
+.top-menu button::after { content: '▾'; font-size: 0.75em; }
+.top-menu button:hover, .top-menu button:has(+ :popover-open) { @apply text-fg; }
+.top-menu button[data-current] { @apply text-accent font-semibold; }
+.top-menu [popover] {
+  @apply border border-rule bg-bg text-fg;
+  position: fixed; inset: auto; top: var(--header-height); left: 16px; margin: 0;
+  min-width: 200px; padding: 6px; border-radius: var(--ui-radius-md, 8px); box-shadow: var(--ui-shadow, 0 8px 24px rgba(0, 0, 0, 0.12));
+}
+@supports (position-anchor: --a) {
+  .top-menu [popover] { top: anchor(bottom); left: anchor(left); margin-top: 8px; position-try-fallbacks: flip-inline; }
+}
+.top-menu [popover]:popover-open { display: grid; }
+.top-menu [popover] a { @apply text-fg no-underline; padding: 8px 10px; border-radius: var(--ui-radius-sm, 4px); }
+.top-menu [popover] a:hover { @apply bg-surface; }
 .header-end { @apply ml-auto flex items-center; gap: 6px; }
 .social { @apply flex items-center; gap: 2px; }
 .social a, .more-button, .menu-button {
