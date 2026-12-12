@@ -7,11 +7,12 @@ import { html } from '@codemirror/lang-html'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint'
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
-import { Decoration, type DecorationSet, EditorView, hoverTooltip, type KeyBinding, keymap, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import { Compartment, EditorState, type Extension, RangeSet, StateEffect, StateField } from '@codemirror/state'
+import { Decoration, type DecorationSet, EditorView, gutter, GutterMarker, hoverTooltip, type KeyBinding, keymap, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 import type { TypeCompletion, TypeDiagnostic, TypeHover } from './types.ts'
+import type { Where } from './where.ts'
 
 // The colours come from the chosen theme (editor-themes.ts), as --ed-* custom properties on the editor's box.
 const colours = HighlightStyle.define([
@@ -56,6 +57,11 @@ const theme = EditorView.theme({
   '.cm-tscl-block': { color: 'var(--ed-keyword)', fontWeight: '600' },
   '.cm-tscl-hole': { color: 'var(--ed-bind)' },
   '.cm-tooltip': { background: 'var(--ed-bg)', border: '1px solid var(--ed-gutter)', color: 'var(--ed-fg)' },
+  '.cm-where-gutter .cm-gutterElement': { padding: '0 2px 0 0' },
+  '.cm-where': { display: 'block', width: '3px', height: '100%', borderRadius: '2px' },
+  '.cm-where-server': { background: 'color-mix(in srgb, var(--ed-gutter) 45%, transparent)' },
+  '.cm-where-both': { background: 'var(--ed-keyword)' },
+  '.cm-where-live': { background: 'var(--ed-accent)' },
   '.cm-type-hover': { padding: '6px 10px', maxWidth: 'min(560px, 90vw)', fontFamily: 'var(--ed-font)', fontSize: '13px' },
   '.cm-type-hover code': { display: 'block', whiteSpace: 'pre-wrap', color: 'var(--ed-fg)' },
   '.cm-type-hover p': { margin: '6px 0 0', fontFamily: 'var(--font-sans, system-ui)', color: 'var(--ed-comment)', whiteSpace: 'pre-wrap' },
@@ -70,6 +76,8 @@ export type Editor = {
   edit(source: string): void
   /** Wrap long lines, or scroll them sideways. */
   wrap(on: boolean): void
+  /** Tint each line by where it runs (#1388). */
+  where(lines: Record<number, Where>): void
   /** Mark TypeScript's errors (#1387), with the compile error's marks. */
   typeErrors(list: TypeDiagnostic[]): void
   /** Mark a compile error ("line:col message") on its line, or clear the marks. */
@@ -119,6 +127,42 @@ function completionsFrom(types: Types): Extension {
   return EditorState.languageData.of(() => [{ autocomplete: source }])
 }
 
+// Where each line runs (#1388): a stripe in the gutter, its meaning in its title (and the legend under the editor).
+const WHERE: Record<Where, string> = { server: 'Server only', both: 'Server, then the browser', live: 'Updated in the browser' }
+class WhereMarker extends GutterMarker {
+  constructor(readonly where: Where) {
+    super()
+  }
+  eq(other: WhereMarker) {
+    return other.where === this.where
+  }
+  toDOM() {
+    const el = document.createElement('span')
+    el.className = 'cm-where cm-where-' + this.where
+    el.title = WHERE[this.where]
+    return el
+  }
+}
+const markers = Object.fromEntries(Object.keys(WHERE).map((w) => [w, new WhereMarker(w as Where)])) as Record<Where, WhereMarker>
+const setWhere = StateEffect.define<Record<number, Where>>()
+const whereField = StateField.define<RangeSet<GutterMarker>>({
+  create: () => RangeSet.empty,
+  update(set, tr) {
+    for (const e of tr.effects) {
+      if (!e.is(setWhere)) continue
+      const doc = tr.state.doc
+      return RangeSet.of(
+        Object.entries(e.value)
+          .filter(([line]) => Number(line) <= doc.lines)
+          .map(([line, w]) => markers[w].range(doc.line(Number(line)).from)),
+        true,
+      )
+    }
+    return tr.docChanged ? set.map(tr.changes) : set
+  },
+})
+const whereGutter = [whereField, gutter({ class: 'cm-where-gutter', markers: (view) => view.state.field(whereField) })]
+
 export function createEditor(area: HTMLTextAreaElement, changed: (source: string) => void, keys: KeyBinding[] = [], types?: Types): Editor {
   let quiet = false // a set() from the page: not an edit to report back
   const wrapping = new Compartment()
@@ -130,6 +174,7 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
     tscl(/@(?:if|else if|else|for|empty|switch|case|default|let)\b/g, 'cm-tscl-block'),
     tscl(/\{\{[^]*?\}\}/g, 'cm-tscl-hole'),
     lintGutter(),
+    whereGutter,
     ...(types ? [hoverFrom(types), completionsFrom(types)] : []),
     wrapping.of([]),
     theme,
@@ -165,6 +210,9 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
     },
     wrap(on) {
       view.dispatch({ effects: wrapping.reconfigure(on ? EditorView.lineWrapping : []) })
+    },
+    where(lines) {
+      view.dispatch({ effects: setWhere.of(lines) })
     },
     typeErrors(list) {
       const end = view.state.doc.length

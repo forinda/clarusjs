@@ -516,6 +516,71 @@ test.describe('/repl', () => {
     await expect(source(page)).toHaveValue('<p>mine</p>\n')
   })
 
+  test('the toolbar is minimal: examples on the left, actions in one toolbar (one tab stop, arrows inside), help under the cog', async ({ page }) => {
+    await open(page)
+    const bar = page.getByRole('toolbar', { name: 'Playground actions' })
+    await expect(bar.getByRole('button')).toHaveText(['', '', 'Share']) // Format and settings are icons
+    await expect(bar.getByRole('button', { name: 'Format' })).toBeVisible()
+    // Quiet: no visible page title, label or help line in the bar (the h1 and the select's name stay for screen readers)
+    await expect(page.getByRole('heading', { level: 1, name: 'Playground' })).toBeAttached()
+    expect(await page.locator('.repl-title').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(1)
+    await expect(page.getByLabel('Example')).toBeVisible()
+    await expect(page.locator('.repl-bar .repl-help')).toHaveCount(0)
+    // One tab stop: arrows move inside
+    await bar.getByRole('button', { name: 'Format' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByRole('button', { name: 'Editor settings' })).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(bar.getByRole('button', { name: 'Share' })).toBeFocused()
+    await page.keyboard.press('Home')
+    await expect(bar.getByRole('button', { name: 'Format' })).toBeFocused()
+    // The icon button's tooltip names it and its shortcut (shown on focus)
+    await expect(page.locator('#repl-format-tip')).toBeVisible()
+    await expect(page.locator('#repl-format-tip')).toHaveText('Format · Shift+Alt+F')
+    // The keys are under the cog
+    const cog = bar.getByRole('button', { name: 'Editor settings' })
+    await cog.click()
+    await expect(page.locator('#repl-settings')).toBeVisible()
+    await expect(page.locator('#repl-settings')).toContainText('Esc, then Tab, leaves the editor')
+    await cog.click() // the cog closes it again
+    await expect(page.locator('#repl-settings')).toBeHidden()
+  })
+
+  test('#1388: the compile error under the editor is shown whole, on a phone too', async ({ page }) => {
+    for (const size of [{ width: 1400, height: 760 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size)
+      await open(page)
+      await type(page, '<div>\n  <p>{{ count </p>\n</div>\n')
+      const list = page.locator('.repl-errors')
+      await expect(list).toContainText('unclosed {{')
+      const box = (await list.boundingBox())!
+      const fits = await list.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)
+      expect(fits).toBe(true)
+      expect(box.height).toBeGreaterThanOrEqual(30)
+      // Inside its pane, not cut off by it
+      const pane = (await page.locator('.repl-editor').locator('xpath=..').boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height + 1)
+      await expect(page.locator('.cm-where')).toHaveCount(0) // no tints for code that doesn't compile
+    }
+  })
+
+  test('#1388: each line is tinted by where it runs, and the browser code\'s size is shown', async ({ page }) => {
+    await open(page)
+    await type(page, `<script>\n  let n = state(0)\n</script>\n<div>\n  <h1>Static</h1>\n  <button type="button" (click)="n++">{{ n }}</button>\n</div>\n`)
+    await expect(preview(page).locator('button')).toHaveText('0')
+    const stripe = (line: number) => page.locator('.cm-where-gutter .cm-gutterElement').filter({ has: page.locator('.cm-where') }).nth(line - 1).locator('.cm-where')
+    await expect(stripe(1)).toHaveAttribute('title', 'Server, then the browser') // <script>
+    await expect(stripe(5)).toHaveAttribute('title', 'Server only') // the h1 (line 4 is blank: no stripe)
+    await expect(stripe(6)).toHaveAttribute('title', 'Updated in the browser') // the button
+    await expect(page.locator('.repl-where-key')).toContainText('Updated in the browser')
+    await expect(page.locator('.repl-js-size')).toHaveText(/JS \d+\.\d KB/)
+    // No state: no JavaScript, and nothing updates in the browser
+    await type(page, '<div>\n  <p>Hello</p>\n</div>\n')
+    await expect(page.locator('.repl-js-size')).toHaveText('No JS')
+    await expect(page.locator('.cm-where-live')).toHaveCount(0)
+    await expect(page.locator('.cm-where-server')).toHaveCount(3)
+  })
+
   test('#1387: types: an error in a template expression is marked where it is, hover shows a type, and names complete', async ({ page }) => {
     await open(page)
     // TypeScript loads once the editor is used: not for a visit that only looks
@@ -551,6 +616,7 @@ test.describe('/repl', () => {
     await page.keyboard.press('ControlOrMeta+End')
     await page.keyboard.type('{{ name.toUp', { delay: 20 })
     await expect(page.locator('.cm-tooltip-autocomplete')).toContainText('toUpperCase', { timeout: 15_000 })
+    await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected]')).toHaveText(/toUpperCase/)
     await page.keyboard.press('Enter')
     await expect(source(page)).toHaveValue(/\{\{ name\.toUpperCase/)
   })
