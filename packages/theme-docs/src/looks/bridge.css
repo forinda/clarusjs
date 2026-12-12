@@ -1,0 +1,83 @@
+/* Bridge (#1352): a look for @clarusjs/theme-docs. Hairline rules, cut corners and rails: an instrument panel built
+   from lines, with no glow and no change to how the docs read. Import it after the theme (a layout's
+   `@import '@clarusjs/theme-docs/looks/bridge.css'`), and give the fonts below with Fontsource or your own @font-face;
+   without them each falls back to the system stack.
+
+   Its rules are in the layer after the theme's, so they win over the theme's rules and utilities whatever their
+   specificity, and a site's own CSS outside layers still wins over them. Set any token below again to tune the look. */
+@layer theme, base, components, utilities;
+@layer components.theme-docs, components.theme-docs-look;
+/* The look's tokens, outside the layer: @clarusjs/ui's ui.css sets the same --ui-* tokens outside layers, and an
+   unlayered value beats a layered one. So import the look after ui.css, and set your own tokens after the look. */
+:root {
+  --heading-font: 'Chakra Petch', var(--sans);
+  --ui-font: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --ui-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Corners: one cut instead of radii. --ui-cut on panels, --ui-cut-sm on controls. */
+  --ui-cut: 10px;
+  --ui-cut-sm: 6px;
+  --ui-radius: 0px;
+  --ui-radius-sm: 0px;
+  --ui-radius-md: 0px;
+  --ui-radius-lg: 0px;
+  --ui-radius-full: 0px;
+  /* The theme's own Tailwind radii (its sidebar and parts use rounded-*). */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  /* Floating things keep a border and lose the soft shadow. */
+  --ui-shadow: 0 0 0 1px var(--rule);
+}
+
+@layer components.theme-docs-look {
+
+/* The cut: top-left and bottom-right corners, so a top-right Copy button is never clipped. */
+:is(.code-block, .content > pre, .callout, details.custom-block, .toc-inline, .quiz, .progress-note, .progress-stats div, .pager a) {
+  clip-path: polygon(var(--ui-cut) 0, 100% 0, 100% calc(100% - var(--ui-cut)), calc(100% - var(--ui-cut)) 100%, 0 100%, 0 var(--ui-cut));
+}
+:is(.quiz-check, .progress-reset, .lesson-actions button, .xp-chip, .search-button, .sidebar-search) {
+  clip-path: polygon(var(--ui-cut-sm) 0, 100% 0, 100% calc(100% - var(--ui-cut-sm)), calc(100% - var(--ui-cut-sm)) 100%, 0 100%, 0 var(--ui-cut-sm));
+}
+/* A clip cuts an outside focus ring: those draw theirs inside. */
+:is(.pager a, .toc-inline > summary, .quiz-check, .progress-reset, .lesson-actions button, .xp-chip, .search-button, .sidebar-search):focus-visible {
+  outline-offset: calc(-1 * var(--ui-focus-width, 2px) - 2px);
+}
+
+/* Headings: a diamond node before each h2 in the content. */
+.content h2::before {
+  content: '';
+  display: inline-block;
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0 0.5em 0.12em 0.08em;
+  border: 2px solid var(--accent);
+  transform: rotate(45deg);
+}
+/* The crumb as a readout. */
+.crumb { font: 500 12px/1.4 var(--mono); letter-spacing: 0; color: var(--muted); }
+
+/* On this page: a rail with a node per heading. */
+.toc ul { position: relative; padding-left: 16px; border-left: 1px solid var(--rule); }
+.toc li { position: relative; }
+.toc li::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: -21px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  transform: rotate(45deg);
+}
+.toc li.sub::before { left: -7px; width: 5px; height: 5px; }
+.toc li:has(a:hover)::before, .toc li:has(a:focus-visible)::before { border-color: var(--accent); background: var(--accent); }
+
+/* Sidebar: the current page is marked by its rule, not a filled box. */
+.sidebar a[aria-current='page'] { background: transparent; }
+
+/* Lesson progress: angled segments, like a gauge. */
+.segments a::before { clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
+
+} /* @layer components.theme-docs-look */

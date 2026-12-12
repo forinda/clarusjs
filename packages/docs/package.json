@@ -20,6 +20,8 @@
     "@clarusjs/theme-docs": "workspace:*",
     "@clarusjs/ui": "workspace:*",
     "@clarusjs/ui-primitives": "workspace:*",
+    "@fontsource-variable/ibm-plex-sans": "5.3.0",
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
     "clarusjs": "workspace:*"
   },
   "devDependencies": {
