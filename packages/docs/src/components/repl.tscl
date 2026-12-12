@@ -54,26 +54,34 @@
   }
 
   // Share: the link (the code is in its #) goes to the address bar, then to the device's share sheet where the browser
-  // has one (phones, Safari, Chrome on macOS and Windows), else to the clipboard.
-  async function share() {
-    history.replaceState(null, '', '#' + (await encode(currentSource())))
+  // has one (phones, Safari, Chrome on macOS and Windows), else to the clipboard. The sheet opens only within the click
+  // (Safari and Android refuse it after an await, #1385), so the link is encoded as the code changes, ahead of the click.
+  let linked = { source: '', hash: '' }
+  const link = (source) =>
+    encode(source).then((hash) => {
+      if (source === currentSource()) linked = { source, hash }
+      return hash
+    })
+  function share() {
+    const source = currentSource()
+    if (linked.source === source) offer(linked.hash)
+    else link(source).then(offer) // the code changed a moment ago: the sheet may be refused, the link still lands
+  }
+  function offer(hash) {
+    history.replaceState(null, '', '#' + hash)
     const url = location.href
     const inBar = 'The link to this code is in the address bar.'
     if (navigator.share) {
-      try {
-        await navigator.share({ title: 'clarusjs playground', url })
-        status = 'Shared. ' + inBar
-      } catch {
-        status = inBar // cancelled (or refused): the link is still there to copy
-      }
+      navigator.share({ title: 'clarusjs playground', url }).then(
+        () => (status = 'Shared. ' + inBar),
+        () => (status = inBar), // cancelled (or refused): the link is still there to copy
+      )
       return
     }
-    try {
-      await navigator.clipboard.writeText(url)
-      status = 'Link copied. It is in the address bar too.'
-    } catch {
-      status = inBar
-    }
+    navigator.clipboard.writeText(url).then(
+      () => (status = 'Link copied. It is in the address bar too.'),
+      () => (status = inBar),
+    )
   }
 
   // The tabs pattern: arrows (and Home/End) move between tabs, selecting as they go.
@@ -193,6 +201,7 @@
       area.value = source
       paint()
       run()
+      link(source)
     }
     currentSource = () => area.value
     runHeld = () => setSource(area.value)
@@ -200,6 +209,7 @@
     area.addEventListener('input', () => {
       typed = true
       held = false
+      link(area.value)
       paint()
       clearTimeout(timer)
       timer = setTimeout(run, 250)
@@ -236,6 +246,7 @@
       if (!typed && shared !== undefined) {
         loaded = area.value = shared
         paint()
+        link(shared)
         held = true
       } else if (!typed) {
         loaded = starters[0].source

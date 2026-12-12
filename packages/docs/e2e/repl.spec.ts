@@ -300,14 +300,21 @@ test.describe('/repl', () => {
     await expect(page.locator('.repl-errors')).toHaveCount(0)
   })
 
-  test('Share opens the device\'s share sheet with the link, where the browser has one', async ({ page }) => {
+  test('#1385: Share opens the device\'s share sheet with the link, within the click (as Safari and Android require)', async ({ page }) => {
     await page.addInitScript(() => {
-      const w = window as unknown as { shared: unknown[] }
+      const w = window as unknown as { shared: unknown[]; inClick: boolean[] }
       w.shared = []
-      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: unknown) => { w.shared.push(data) } })
+      w.inClick = []
+      // A real share sheet is refused once the click's dispatch has ended (an await before the call): record whether it's
+      // still on.
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: unknown) => { w.inClick.push(window.event?.type === 'click'); w.shared.push(data) } })
     })
     await open(page)
+    // Straight after an edit, too
+    await page.locator('#repl-code').press('End')
+    await page.locator('#repl-code').type(' ')
     await page.getByRole('button', { name: 'Share' }).click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { inClick: boolean[] }).inClick)).toEqual([true])
     await expect.poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared.length)).toBe(1)
     expect(page.url()).toContain('#') // the code, in the link
     expect(await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([{ title: 'clarusjs playground', url: page.url() }])
