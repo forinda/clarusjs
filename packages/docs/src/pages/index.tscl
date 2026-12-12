@@ -20,7 +20,7 @@
         <a class="button" href="/guide/getting-started">Get started</a>
         <a class="button ghost" href="https://github.com/forinda/clarusjs">GitHub</a>
       </p>
-      <div class="sample install"><code verbatim>pnpm add clarusjs && pnpm add -D vite</code><copyButton attach="interaction" [label]="'install'" /></div>
+      <div class="sample install"><code tabindex="0" verbatim>pnpm add clarusjs && pnpm add -D vite</code><copyButton attach="interaction" [label]="'install'" /></div>
     </div>
     <div class="hero-console">
       <p class="console-bar"><span>src/components/counter.tscl</span><span>island</span></p>

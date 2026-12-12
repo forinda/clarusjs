@@ -2441,11 +2441,13 @@ test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility;
     return {
       h1: style(h1).fontSize,
       h2: style(content.querySelector('h2')!).fontSize,
+      // the theme's h2 step (#1205), measured on an element of that size
+      step: (() => { const probe = document.createElement('span'); probe.style.fontSize = 'var(--text-2xl)'; content.append(probe); const size = style(probe).fontSize; probe.remove(); return size })(),
       mobile: style(document.querySelector('#t-mobile')!).display,
       flex: style(document.querySelector('#t-flex')!).display,
     }
   })
-  expect(css).toEqual({ h1: '60px', h2: '25px', mobile: 'none', flex: 'flex' })
+  expect(css).toEqual({ h1: '60px', h2: css.step, step: css.step, mobile: 'none', flex: 'flex' }) // the utility wins; the rest keep the theme's
 })
 
 test('the theme reads the --ui-* tokens: one accent restyles the header, the sidebar and the UI parts', async ({ page }) => {

@@ -12,7 +12,7 @@
 .leave:hover { color: var(--fg); background: var(--accent-soft); }
 .lesson-name { min-width: 0; }
 .lesson-name p { margin: 0; }
-.lesson-name .eyebrow { font-size: 12px; font-weight: var(--ui-weight-semibold, 600); letter-spacing: 0.02em; color: var(--muted); }
+.lesson-name .eyebrow { font-size: var(--text-xs); font-weight: var(--ui-weight-semibold, 600); letter-spacing: 0.02em; color: var(--muted); }
 .lesson-name .name { font-weight: var(--ui-weight-bold, 700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Segments: one per step; with JavaScript done ones fill in. The names are for screen readers and no-JS jumps. */
@@ -65,7 +65,7 @@
 .feedback { flex: 1; min-width: 0; }
 .feedback p { margin: 0; }
 .feedback-title { font-weight: var(--ui-weight-semibold, 600); }
-.feedback-text { font-size: 14px; color: var(--muted); }
+.feedback-text { font-size: var(--text-md); color: var(--muted); }
 .lesson-bar.ok { background: var(--ok-soft); border-top-color: var(--ok); }
 .lesson-bar.ok .feedback-title { color: var(--ok); }
 .lesson-bar.ok .primary { background: var(--ok); color: var(--bg); }
@@ -78,7 +78,7 @@
   .segments { position: absolute; inset: auto 16px 0 16px; max-width: none; transform: translateY(50%); }
   .lesson-actions { gap: 10px; }
   .lesson-actions button { padding: 0 16px; }
-  .feedback-title { font-size: 14px; }
+  .feedback-title { font-size: var(--text-md); }
 }
 
 /* The Learn path (#371): beside the lesson from 1024px, above the action bar. Below that the header's segments do. */
