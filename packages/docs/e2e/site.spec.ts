@@ -825,6 +825,24 @@ test('#916: inline code wraps at 320px instead of widening the page', async ({ p
   expect(lines.every((n) => n === 1)).toBe(true)
 })
 
+test('#1169: a Markdown table fills the column as a table; its wrapper scrolls it on a phone and takes focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/docs-sites/customizing') // its token tables are Markdown
+  const wrap = page.locator('.content .table-wrap').first()
+  const table = wrap.locator('> table')
+  expect(await table.evaluate((t) => getComputedStyle(t).display)).toBe('table')
+  // width: 100% holds now: a site's frame on the table spans the column, not just its columns
+  expect(await table.evaluate((t) => Math.round(t.getBoundingClientRect().width))).toBe(await wrap.evaluate((w) => w.clientWidth))
+  // On a phone the wide one scrolls inside its wrapper, not the page, and its wrapper takes focus
+  await page.setViewportSize({ width: 375, height: 800 })
+  const wraps = page.locator('.content .table-wrap')
+  const scrolling = await wraps.evaluateAll((ws) => ws.findIndex((w) => w.scrollWidth > w.clientWidth))
+  expect(scrolling).toBeGreaterThanOrEqual(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await wraps.nth(scrolling).focus()
+  await expect(wraps.nth(scrolling)).toBeFocused()
+})
+
 test('#916: a <summary> gets the focus ring, like links and buttons', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/routing')

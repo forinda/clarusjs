@@ -221,7 +221,11 @@ pre code { background: none; padding: 0; font-size: var(--text-md); line-height:
 .pager .next { @apply col-start-2 text-right; }
 table { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: var(--text-md); }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
-.content table { display: block; overflow-x: auto; }
+/* A Markdown table's wrapper scrolls it on a small screen (#1169), so the table stays a table: width: 100% and a frame
+   span the column. A table without one (written as HTML) scrolls itself, as before. */
+.table-wrap { overflow-x: auto; margin: 0 0 16px; }
+.table-wrap > table { margin: 0; }
+.content table:not(.table-wrap > table) { display: block; overflow-x: auto; }
 
 
 .persist { display: contents; }

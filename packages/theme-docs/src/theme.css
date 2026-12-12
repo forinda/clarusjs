@@ -807,7 +807,14 @@
     border-bottom: 1px solid var(--rule);
     vertical-align: top;
   }
-  .content table {
+  .table-wrap {
+    overflow-x: auto;
+    margin: 0 0 16px;
+  }
+  .table-wrap > table {
+    margin: 0;
+  }
+  .content table:not(.table-wrap > table) {
     display: block;
     overflow-x: auto;
   }
