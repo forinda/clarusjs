@@ -192,7 +192,9 @@
    its highlighting, with a line-number gutter: all three share every metric so they line up. */
 .repl { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .repl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 16px; border-bottom: 1px solid var(--rule); }
-.repl-title { font-size: 16px; margin: 0 8px 0 0; letter-spacing: 0; }
+/* Minimal: the examples on the left, the actions on the right. The page's h1 and the select's name stay for screen
+   readers (the header's nav already says Playground; the select's first option says Examples). */
+.repl-title, .repl-examples-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .repl-examples { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .repl-examples select, .repl-button {
   font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid var(--rule);
@@ -201,7 +203,16 @@
 .repl-button:hover, .repl-examples select:hover { border-color: var(--accent); }
 .repl-button:focus-visible, .repl-examples select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .repl-status { margin: 0; color: var(--muted); font-size: 13px; }
-.repl-help { margin: 0 0 0 auto; color: var(--muted); font-size: 13px; }
+.repl-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.repl-actions [data-part='toolbar-separator'] { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--rule); }
+.repl-icon { display: inline-grid; place-items: center; width: 34px; height: 32px; padding: 0; }
+.repl-icon svg { font-size: 17px; }
+.repl-share { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.repl-share:hover { border-color: var(--fg); }
+/* ui-primitives' tooltip is unstyled: a small dark label under its button. */
+.repl-bar [data-part='tooltip'] { margin: 6px; padding: 4px 8px; border: 0; border-radius: 4px; background: var(--fg); color: var(--bg); font-size: 12px; white-space: nowrap; }
+.repl-settings h3 { margin: 2px 0 0; font-size: 13px; }
+.repl-keys { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
 /* Where each line runs (#1388): the gutter's stripes, and their key under the editor; the browser code's size. */
 .repl-where-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 6px 12px; border-top: 1px solid color-mix(in srgb, var(--ed-gutter, var(--muted)) 30%, transparent); font-size: 12px; color: var(--ed-gutter, var(--muted)); }
 .repl-where-key span::before { content: ''; display: inline-block; width: 3px; height: 0.9em; margin-right: 6px; border-radius: 2px; vertical-align: -0.1em; }
@@ -220,8 +231,6 @@
 .repl-editor textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .repl-editor .cm-editor { flex: 1; min-height: 0; }
 /* The editor's settings (#1386): a popover under the toolbar's cog. */
-.repl-cog { display: inline-grid; place-items: center; padding: 0 10px; }
-.repl-cog svg { font-size: 18px; }
 .repl-settings { position: fixed; inset: auto; /* top and left: under the cog, set as it opens */ width: min(300px, calc(100vw - 24px)); margin: 0; padding: 16px; border: 1px solid var(--rule); border-radius: var(--ui-radius-md, 8px); background: var(--bg); color: var(--fg); box-shadow: var(--ui-shadow, 0 8px 24px rgb(0 0 0 / 0.15)); }
 .repl-settings:popover-open { display: grid; gap: 14px; }
 .repl-settings h2 { margin: 0; font-size: var(--text-md, 1rem); }
@@ -286,8 +295,7 @@
   .repl-editor { flex: none; height: 45svh; }
   .repl-preview { min-height: 50svh; }
   .repl-out { max-height: 60svh; }
-  .repl-help { display: none; }
-  /* One toolbar row: the title, the examples (the select takes the room left) and Share; a status takes a row of its own. */
+  /* One toolbar row: the examples (the select takes the room left), then the actions; a status takes a row of its own. */
   .repl-bar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .repl-examples { flex: 1; min-width: 0; }
   .repl-examples select { flex: 1; min-width: 0; }
@@ -295,6 +303,7 @@
   .repl-status:empty { display: none; }
   /* Touch targets of 44px; the output tabs scroll sideways rather than wrap. */
   .repl-examples select, .repl-button { min-height: 44px; }
+  .repl-icon { width: 44px; height: 44px; }
   .repl-tabs { overflow-x: auto; }
   .repl-tabs [role='tab'] { min-height: 44px; flex: none; }
   .repl-console-toggle { min-height: 44px; margin: 0 8px 0 0; }
@@ -302,12 +311,6 @@
   /* 16px: iOS zooms into a field with smaller text when it gets focus. */
   .repl-editor { --ed-size-shown: max(16px, var(--ed-size, 16px)); }
   .repl-size button, .repl-settings select { min-height: 44px; height: 44px; }
-}
-/* Narrow phones: "Example" is the select's name only (out of sight), so the select keeps its room. */
-@media (max-width: 419px) {
-  .repl-examples-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* The page's h1, kept for screen readers; the header's nav already says Playground. */
-  .repl-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Home: its page is wider (the layout's <main>); the bento grid's own styles are in index.tscl, scoped to it. */
