@@ -8,6 +8,12 @@
 <docsLayout [title]="'Clear, compiled views'">
   {{-- The hero (#1204): the pitch, and beside it a console with the page's one island next to its source. --}}
   <section class="hero">
+    {{-- Rockets (#1375): line drawings that rise at their own speeds as the page scrolls. Decoration only. --}}
+    <div class="rockets" aria-hidden="true">
+      <svg class="r1" viewBox="0 0 24 68" width="22"><path d="M12 2c5 6 6 14 6 24v14H6V26C6 16 7 8 12 2Z"/><circle cx="12" cy="20" r="3"/><path d="M6 32l-4 8v4l4-2M18 32l4 8v4l-4-2M9 40v4M15 40v4"/><path class="flame" d="M7.5 41Q12 49 12 60Q12 49 16.5 41Z"/><path d="M12 62v6" stroke-dasharray="2 3"/></svg>
+      <svg class="r2" viewBox="0 0 24 68" width="34"><path d="M12 2c5 6 6 14 6 24v14H6V26C6 16 7 8 12 2Z"/><circle cx="12" cy="20" r="3"/><path d="M6 32l-4 8v4l4-2M18 32l4 8v4l-4-2M9 40v4M15 40v4"/><path class="flame" d="M7.5 41Q12 49 12 60Q12 49 16.5 41Z"/><path d="M12 62v6" stroke-dasharray="2 3"/></svg>
+      <svg class="r3" viewBox="0 0 24 68" width="26"><path d="M12 2c5 6 6 14 6 24v14H6V26C6 16 7 8 12 2Z"/><circle cx="12" cy="20" r="3"/><path d="M6 32l-4 8v4l4-2M18 32l4 8v4l-4-2M9 40v4M15 40v4"/><path class="flame" d="M7.5 41Q12 49 12 60Q12 49 16.5 41Z"/><path d="M12 62v6" stroke-dasharray="2 3"/></svg>
+    </div>
     <div class="hero-pitch">
       <img src="/logo.svg" alt="" width="64" height="64" />
       <h1>clarus<span class="js">.js</span></h1>

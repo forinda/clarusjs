@@ -18,9 +18,17 @@ const docs = items(docSections)
 const pages = [{ path: '/', title: 'clarusjs' }, ...items(sections)]
 // The playground (/repl) ships its compiler on purpose (e2e/repl.spec.ts checks no other page does).
 const guides = docs.filter((d) => d.path !== '/repl')
-// axe reads computed colours: let animations (a lesson step fading in) finish first, or it sees them mid-fade.
+// axe reads computed colours: let animations (a lesson step fading in) finish first, or it sees them mid-fade. Only
+// ones that end: a loop (the home's rockets bobbing) or a scroll-driven one never does.
 const axe = async (page: Page) => {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  )
   return new AxeBuilder({ page })
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -334,30 +342,49 @@ test('#1207: the chrome\'s buttons and inputs use the page\'s font, and the them
   expect(fonts.search).toBe(fonts.body)
   const toggle = page.locator('cl-island[c="theme-toggle"] button')
   await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     await expect(toggle.locator('svg')).toHaveCount(1)
     await expect(toggle).not.toContainText(/[◐☾☀]/)
     await toggle.click()
   }
 })
 
-test('theme toggle cycles system → light → dark and is remembered across pages', async ({ page }) => {
+test('#1380: the theme toggle has two states, light and dark: it starts from the system and a click flips and remembers it', async ({ page }) => {
+  const island = page.locator('cl-island[c="theme-toggle"]')
+  const toggle = island.locator('button')
+  const html = page.locator('html')
+  // No choice yet: it shows the system's scheme and follows it, setting nothing
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/guide/islands')
-  const toggle = page.locator('cl-island[c="theme-toggle"] button')
-  await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAttribute('aria-label', /system/)
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(toggle).toHaveAttribute('aria-label', 'Light theme (switch to dark)')
+  await expect(html).not.toHaveAttribute('data-theme', /.+/)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await page.emulateMedia({ colorScheme: 'light' })
+  // A click flips it, there and back: never a third state
   await toggle.click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await toggle.click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(html).toHaveAttribute('data-theme', 'dark')
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   expect(bg).not.toBe('rgb(251, 252, 252)') // dark tokens apply even though the system is light
-  await page.goto('/guide/build')
-  await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await toggle.click()
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/)
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await toggle.click()
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  // Remembered across pages, and over a system change
+  await page.goto('/guide/build')
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  // A choice saved by the old three-state toggle ("system") counts as no choice
+  await page.evaluate(() => localStorage.setItem('clarusjs-theme', 'system'))
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.reload()
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await toggle.click()
+  await expect(html).toHaveAttribute('data-theme', 'light')
 })
 
 test('copy buttons load on first click and copy their sample', async ({ page, context }) => {
@@ -4558,4 +4585,33 @@ test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the 
     expect((await page.request.get(href)).ok(), href).toBe(true)
   }
   await expect(page.locator('#sidebar a[href="/guide/zen"]').first()).toBeAttached()
+})
+
+test('#1375: the home hero\'s glowing rockets drift with the scroll, at different speeds, and stay still for reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/')
+  const rockets = page.locator('.hero .rockets')
+  await expect(rockets).toHaveAttribute('aria-hidden', 'true')
+  const svgs = rockets.locator('svg')
+  expect(await svgs.count()).toBeGreaterThanOrEqual(3)
+  expect(await rockets.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none')
+  const y = () => svgs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top + scrollY))
+  const before = await y()
+  await page.evaluate(() => scrollTo(0, 400))
+  await page.waitForTimeout(100)
+  const moved = (await y()).map((v, i) => Math.round(before[i] - v))
+  expect(moved.every((d) => d > 0), `rose: ${moved}`).toBe(true) // each rises as the page scrolls
+  expect(new Set(moved).size, `speeds: ${moved}`).toBe(moved.length) // each at its own speed
+  // Decoration never makes the page scroll sideways, on a desktop or a phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  await page.setViewportSize({ width: 390, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.evaluate(() => scrollTo(0, 0))
+  const still = await y()
+  await page.evaluate(() => scrollTo(0, 400))
+  await page.waitForTimeout(100)
+  expect((await y()).map((v, i) => Math.round(v - still[i]))).toEqual(still.map(() => 0))
 })
