@@ -34,3 +34,14 @@ test('settings: run as you type is on unless turned off; anything else saved is 
   store.set('clarusjs-repl-editor', JSON.stringify({ autoRun: 'no' }))
   expect(load().autoRun).toBe(true)
 })
+
+test('settings: a layout and a preview width are kept only when they are known ones', async () => {
+  const { load } = await import('../src/repl/editor-themes.ts')
+  const store = new Map<string, string>()
+  globalThis.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as Storage
+  expect([load().layout, load().device]).toEqual(['side', 'full'])
+  store.set('clarusjs-repl-editor', JSON.stringify({ layout: 'stacked', device: '390' }))
+  expect([load().layout, load().device]).toEqual(['stacked', '390'])
+  store.set('clarusjs-repl-editor', JSON.stringify({ layout: 'diagonal', device: '1' }))
+  expect([load().layout, load().device]).toEqual(['side', 'full'])
+})

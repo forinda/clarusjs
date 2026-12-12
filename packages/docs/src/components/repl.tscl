@@ -12,7 +12,7 @@
   import { typesClient } from '~/repl/types-client.ts'
   import { frameDoc } from '~/repl/frame.ts'
   import { createEditor } from '~/repl/editor.ts'
-  import { FONTS, SIZE, THEMES, cssVars, defaults, load, save } from '~/repl/editor-themes.ts'
+  import { DEVICES, FONTS, LAYOUTS, SIZE, THEMES, cssVars, defaults, load, save } from '~/repl/editor-themes.ts'
   import { decode, encode } from '~/repl/share.ts'
   import { starters } from '~/repl/starters.ts'
 
@@ -27,9 +27,25 @@
 
   let errors = state([])
   let status = state('')
+  // A message in the status line: it goes after a few seconds (an error stays until closed or replaced), or with its ×.
+  let statusTimer
+  function say(text, stay = false) {
+    status = text
+    clearTimeout(statusTimer)
+    if (text && !stay) statusTimer = setTimeout(() => (status = ''), 6000)
+  }
   let view = state('preview')
   let tab = state('client')
   let consoleOpen = state(false)
+  // On phones (#1389): the code and the output (preview and debug) are two tabs.
+  let pane = state('code')
+  function arrowsPane(event) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const next = event.key === 'Home' ? 'code' : event.key === 'End' ? 'output' : pane === 'code' ? 'output' : 'code'
+    pane = next
+    document.getElementById('repl-ptab-' + next)?.focus()
+  }
   // The browser code's gzipped size (#1388): null before the first compile, 0 when there is none.
   let gzip = state(null)
   const sizeText = derived(() => (gzip === null ? '' : gzip ? 'JS ' + (gzip / 1024).toFixed(1) + ' KB' : 'No JS'))
@@ -117,14 +133,14 @@
     const inBar = 'The link to this code is in the address bar.'
     if (navigator.share) {
       navigator.share({ title: 'clarusjs playground', url }).then(
-        () => (status = 'Shared. ' + inBar),
-        () => (status = inBar), // cancelled (or refused): the link is still there to copy
+        () => say('Shared. ' + inBar),
+        () => say(inBar), // cancelled (or refused): the link is still there to copy
       )
       return
     }
     navigator.clipboard.writeText(url).then(
-      () => (status = 'Link copied. It is in the address bar too.'),
-      () => (status = inBar),
+      () => say('Link copied. It is in the address bar too.'),
+      () => say(inBar),
     )
   }
 
@@ -248,7 +264,7 @@
     let formatId = 0
     let formatting = '' // the source sent: typed over meanwhile, the answer is dropped
     tidy = () => {
-      status = 'Formatting…'
+      say('Formatting…', true)
       formatting = editor.get()
       worker.postMessage({ id: --formatId, source: formatting, format: true })
     }
@@ -273,11 +289,11 @@
       const reply = event.data
       if (reply.id < 0) {
         if (reply.id !== formatId) return
-        if (editor.get() !== formatting) return (status = '')
-        if ('formatError' in reply) status = "Can't format: " + reply.formatError.split('\n')[0]
+        if (editor.get() !== formatting) return say('')
+        if ('formatError' in reply) say("Can't format: " + reply.formatError.split('\n')[0], true)
         else {
           if (reply.formatted !== editor.get()) editor.edit(reply.formatted)
-          status = 'Formatted.'
+          say('Formatted.')
         }
         return
       }
@@ -383,7 +399,7 @@
         // The code from the last visit; an example asks before replacing it (it isn't one that was loaded).
         loaded = ''
         setSource(savedDraft())
-        status = 'Your last code is back.'
+        say('Your last code is back.')
       } else if (!typed) {
         loaded = starters[0].source
         setSource(loaded)
@@ -425,7 +441,15 @@
       <button type="button" class="repl-button repl-share" (click)="share()">Share</button>
     </ui-toolbar>
     <div id="repl-settings" class="repl-settings" popover>
-      <h2>Editor</h2>
+      <h2>Settings</h2>
+      <div class="repl-field">
+        <label for="repl-layout">Layout</label>
+        <select id="repl-layout" (change)="change({ layout: $event.target.value })">
+          @for (l of LAYOUTS; track l.key) {
+            <option [value]="l.key" [selected]="settings.layout === l.key">{{ l.label }}</option>
+          }
+        </select>
+      </div>
       <div class="repl-field">
         <label for="repl-theme">Theme</label>
         <select id="repl-theme" (change)="change({ theme: $event.target.value })">
@@ -459,10 +483,41 @@
       <h3>Keyboard</h3>
       <p id="repl-keys" class="repl-keys">Ctrl+Enter runs · Ctrl+S shares · Shift+Alt+F formats · Ctrl+Space completes · Tab indents · Esc, then Tab, leaves the editor</p>
     </div>
-    <p class="repl-status" role="status">{{ status }}</p>
+    <p class="repl-status" role="status">
+      {{ status }}
+      @if (status) {
+        <button type="button" class="repl-status-close" aria-label="Dismiss the message" (click)="say('')">
+          <icon name="lucide:x" />
+        </button>
+      }
+    </p>
   </div>
-  <div class="repl-panes" [style]="'--split: ' + split + '%'">
-    <div class="repl-editor-pane">
+  <div class="repl-switch" role="tablist" aria-label="Show" (keydown)="arrowsPane($event)">
+    <button
+      type="button"
+      role="tab"
+      id="repl-ptab-code"
+      aria-controls="repl-pane-code"
+      [aria-selected]="pane === 'code'"
+      [tabindex]="pane === 'code' ? 0 : -1"
+      (click)="pane = 'code'"
+    >
+      Code
+    </button>
+    <button
+      type="button"
+      role="tab"
+      id="repl-ptab-output"
+      aria-controls="repl-pane-output"
+      [aria-selected]="pane === 'output'"
+      [tabindex]="pane === 'output' ? 0 : -1"
+      (click)="pane = 'output'"
+    >
+      Output
+    </button>
+  </div>
+  <div class="repl-panes" [data-layout]="settings.layout" [style]="'--split: ' + split + '%'">
+    <div id="repl-pane-code" class="repl-editor-pane" [class.repl-off]="pane !== 'code'">
       <div class="repl-editor" [style]="editorStyle">
         <textarea
           id="repl-code"
@@ -501,7 +556,7 @@
       (pointerdown)="drag($event)"
       (keydown)="nudge($event)"
     ></div>
-    <div class="repl-output">
+    <div id="repl-pane-output" class="repl-output" [class.repl-off]="pane !== 'output'">
       <div class="repl-top">
       <div class="repl-tabs" role="tablist" aria-label="Output" (keydown)="arrowsTop($event)">
         <button
@@ -529,6 +584,13 @@
           Debug
         </button>
       </div>
+      @if (view === 'preview') {
+        <select class="repl-device" aria-label="Preview width" (change)="change({ device: $event.target.value })">
+          @for (d of DEVICES; track d.key) {
+            <option [value]="d.key" [selected]="settings.device === d.key">{{ d.label }}</option>
+          }
+        </select>
+      }
       @if (sizeText) {
         <p
           class="repl-js-size"
@@ -564,7 +626,12 @@
             <button type="button" class="repl-button" aria-label="Run the shared code" (click)="runHeld()">Run</button>
           </div>
         }
-        <div id="repl-preview" class="repl-preview"></div>
+        <div
+          id="repl-preview"
+          class="repl-preview"
+          [data-device]="settings.device === 'full' ? null : settings.device"
+          [style]="settings.device === 'full' ? '' : '--device: ' + settings.device + 'px'"
+        ></div>
       </div>
       <div
         id="repl-panel-debug"

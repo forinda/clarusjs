@@ -46,10 +46,24 @@ export const FONTS = [
   { key: 'consolas', label: 'Consolas (if installed)', stack: 'Consolas, ui-monospace, monospace' },
 ]
 
+/** How the panes sit (#1389); on phones the code and the preview are tabs whatever this is. */
+export const LAYOUTS = [
+  { key: 'side', label: 'Side by side' },
+  { key: 'stacked', label: 'Stacked' },
+  { key: 'preview', label: 'Preview only' },
+]
+/** The preview frame's width (#1389): the pane's, or a device's. */
+export const DEVICES = [
+  { key: 'full', label: 'Full width' },
+  { key: '390', label: 'Phone · 390' },
+  { key: '768', label: 'Tablet · 768' },
+  { key: '1280', label: 'Laptop · 1280' },
+]
+
 export const SIZE = { min: 12, max: 24, default: 14 }
 
-export type Settings = { theme: string; size: number; font: string; wrap: boolean; autoRun: boolean }
-export const defaults: Settings = { theme: 'site', size: SIZE.default, font: 'jetbrains', wrap: false, autoRun: true }
+export type Settings = { theme: string; size: number; font: string; wrap: boolean; autoRun: boolean; layout: string; device: string }
+export const defaults: Settings = { theme: 'site', size: SIZE.default, font: 'jetbrains', wrap: false, autoRun: true, layout: 'side', device: 'full' }
 
 const KEY = 'clarusjs-repl-editor'
 
@@ -65,6 +79,8 @@ export function load(): Settings {
     font: FONTS.some((f) => f.key === saved.font) ? saved.font! : defaults.font,
     wrap: typeof saved.wrap === 'boolean' ? saved.wrap : defaults.wrap,
     autoRun: typeof saved.autoRun === 'boolean' ? saved.autoRun : defaults.autoRun,
+    layout: LAYOUTS.some((l) => l.key === saved.layout) ? saved.layout! : defaults.layout,
+    device: DEVICES.some((d) => d.key === saved.device) ? saved.device! : defaults.device,
   }
 }
 

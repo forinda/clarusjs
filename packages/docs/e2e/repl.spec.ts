@@ -151,13 +151,68 @@ test.describe('/repl', () => {
     await expect(divider).toHaveAttribute('aria-valuenow', /\d+/)
   })
 
-  test('on a phone the panes stack', async ({ page }) => {
+  test('#1389: on a phone the code and the output are two tabs, one shown at a time', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await open(page)
-    const editor = (await page.locator('.repl-editor-pane').boundingBox())!
-    const output = (await page.locator('.repl-output').boundingBox())!
-    expect(output.y).toBeGreaterThanOrEqual(editor.y + editor.height - 1)
+    const tabs = page.getByRole('tablist', { name: 'Show' })
+    await expect(tabs.getByRole('tab')).toHaveText(['Code', 'Output'])
+    await expect(tabs.getByRole('tab', { name: 'Code' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.locator('.repl-editor-pane')).toBeVisible()
+    await expect(page.locator('.repl-output')).toBeHidden()
+    await tabs.getByRole('tab', { name: 'Output' }).click()
+    await expect(page.locator('.repl-output')).toBeVisible()
+    await expect(page.locator('.repl-editor-pane')).toBeHidden()
+    await expect(preview(page).locator('button')).toBeVisible()
+    await expect(page.getByLabel('Preview width')).toBeHidden() // a phone's preview is a phone's width already
+    const debugTab = page.getByRole('tab', { name: 'Debug' })
+    expect(await debugTab.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true) // its name isn't cut
+    await tabs.getByRole('tab', { name: 'Output' }).focus()
+    // Arrows move between them, as tabs do
+    await page.keyboard.press('ArrowLeft')
+    await expect(tabs.getByRole('tab', { name: 'Code' })).toBeFocused()
+    await expect(page.locator('.repl-editor-pane')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    // On a wide screen there are no such tabs: both panes show
+    await page.setViewportSize({ width: 1400, height: 800 })
+    await expect(tabs).toBeHidden()
+    await expect(page.locator('.repl-output')).toBeVisible()
+    await expect(page.locator('.repl-editor-pane')).toBeVisible()
+  })
+
+  test('#1389: layouts (side by side, stacked, preview only) and preview widths, remembered', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 })
+    await open(page)
+    const editor = page.locator('.repl-editor-pane')
+    const output = page.locator('.repl-output')
+    await page.getByRole('button', { name: 'Editor settings' }).click()
+    const layout = page.getByLabel('Layout')
+    await layout.selectOption('stacked')
+    let e = (await editor.boundingBox())!
+    let o = (await output.boundingBox())!
+    expect(o.y).toBeGreaterThanOrEqual(e.y + e.height - 1) // one above the other
+    expect(Math.abs(o.width - e.width)).toBeLessThan(2)
+    await layout.selectOption('preview')
+    await expect(editor).toBeHidden()
+    o = (await output.boundingBox())!
+    expect(o.width).toBeGreaterThan(1300)
+    await layout.selectOption('side')
+    e = (await editor.boundingBox())!
+    o = (await output.boundingBox())!
+    expect(o.x).toBeGreaterThan(e.x + e.width - 1) // side by side
+    await layout.selectOption('preview')
+    await page.keyboard.press('Escape')
+    // Preview width: the frame is a phone's width
+    const width = page.getByLabel('Preview width')
+    await width.selectOption('390')
+    await expect.poll(async () => Math.round((await page.locator('#repl-preview iframe:not([hidden])').boundingBox())!.width)).toBe(390)
+    await width.selectOption('full')
+    await expect.poll(async () => (await page.locator('#repl-preview iframe:not([hidden])').boundingBox())!.width).toBeGreaterThan(1000)
+    await width.selectOption('768')
+    // Remembered
+    await page.reload()
+    await expect(page.locator('.repl[data-ready]')).toBeAttached({ timeout: 20_000 })
+    await expect(editor).toBeHidden()
+    await expect(page.getByLabel('Preview width')).toHaveValue('768')
   })
 
   test('on a phone the toolbar is one row of 44px targets, and the editor\'s text is 16px (no zoom on focus)', async ({ page }) => {
@@ -169,11 +224,14 @@ test.describe('/repl', () => {
       expect(Math.abs(select.y - share.y), `${width}px`).toBeLessThan(2) // the same row
       expect(select.width, `${width}px`).toBeGreaterThan(100) // room for an example's name
       for (const box of [select, share]) expect(box.height).toBeGreaterThanOrEqual(44)
+      expect((await page.getByRole('tab', { name: 'Code' }).boundingBox())!.height).toBeGreaterThanOrEqual(44) // #1389
+      await page.getByRole('tab', { name: 'Output' }).click()
       expect((await page.getByRole('tab', { name: 'Preview' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
       expect((await page.getByRole('button', { name: /^Console/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44) // #1389
       await page.getByRole('tab', { name: 'Debug' }).click() // and Debug's own tabs
       for (const name of ['Client', 'HTML', 'Server']) expect((await page.getByRole('tab', { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44)
       await page.getByRole('tab', { name: 'Preview' }).click()
+      await page.getByRole('tab', { name: 'Code' }).click()
       expect(await code(page).evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
@@ -516,6 +574,20 @@ test.describe('/repl', () => {
     await expect(source(page)).toHaveValue('<p>mine</p>\n')
   })
 
+  test('a status message can be closed, and goes by itself after a few seconds', async ({ page }) => {
+    await open(page)
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined })) // the clipboard path
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    const status = page.locator('.repl-status')
+    await page.getByRole('button', { name: 'Share' }).click()
+    await expect(status).toContainText('Link copied')
+    await status.getByRole('button', { name: 'Dismiss the message' }).click()
+    await expect(status).toHaveText('')
+    await page.getByRole('button', { name: 'Share' }).click()
+    await expect(status).toContainText('Link copied')
+    await expect(status).toHaveText('', { timeout: 9_000 })
+  })
+
   test('#1389: your code is kept: back after a reload, a shared link still wins, and an example asks before replacing it', async ({ page }) => {
     await open(page)
     await type(page, '<p>mine, kept</p>\n')
@@ -664,6 +736,7 @@ test.describe('/repl', () => {
     await page.keyboard.type('{{ name.toUp', { delay: 20 })
     await expect(page.locator('.cm-tooltip-autocomplete')).toContainText('toUpperCase', { timeout: 15_000 })
     await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected]')).toHaveText(/toUpperCase/)
+    await page.waitForTimeout(200) // CodeMirror ignores Enter for 75ms after the list opens or updates (interactionDelay)
     await page.keyboard.press('Enter')
     await expect(source(page)).toHaveValue(/\{\{ name\.toUpperCase/)
   })
