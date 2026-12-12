@@ -15,6 +15,9 @@
      plain declarations for sizes: Tailwind's spacing and radii are in rem, the theme's sizes in px. No hover: variant
      either (it adds @media (hover: hover)); :hover rules @apply instead. */
 @layer theme, base, components, utilities;
+/* #1352: looks (src/looks/*.css) go in the layer after the theme's: a look restyles the theme whatever its rules'
+   specificity, and a site's own CSS outside layers still wins over both. */
+@layer components.theme-docs, components.theme-docs-look;
 @import 'tailwindcss/theme.css' layer(theme) source(none);
 @import 'tailwindcss/utilities.css' layer(components.theme-docs) source(none);
 @source '../../node_modules/.cache/theme-docs/classes.txt'; /* the templates' class names: scripts/classes.js */
@@ -125,7 +128,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui
   padding: 0 max(16px, env(safe-area-inset-right, 0px), calc((100% - var(--page-width)) / 2 + 16px)) 0 max(16px, env(safe-area-inset-left, 0px), calc((100% - var(--page-width)) / 2 + 16px));
   border-bottom: 1px solid var(--rule);
 }
-.brand { @apply inline-flex items-center text-fg no-underline; gap: 10px; font-weight: var(--ui-weight-semibold, 600); font-size: 18px; }
+.brand { @apply inline-flex items-center text-fg no-underline; gap: 10px; font-weight: var(--ui-weight-semibold, 600); font-size: 18px; font-family: var(--ui-font-heading, inherit); }
 .js { color: var(--accent); font-weight: var(--ui-weight-medium, 500); }
 .site-header nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .site-header nav a { @apply text-muted no-underline; font-size: 15px; }
@@ -141,6 +144,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui
 .content.app { max-width: none; margin: 0; padding: 0; height: calc(100dvh - var(--header-height)); display: flex; flex-direction: column; }
 @media (max-width: 899px) { .content.app { height: auto; } }
 /* One heading ramp on a 1.25 ratio (16, 20, 25, 31–39), weights 400 to 700 (docs/ui-principles.md). */
+/* --ui-font-heading (a look's heading face); without it headings keep the page's font. */
+h1, h2, h3, h4 { font-family: var(--ui-font-heading, inherit); }
 h1, h2 { line-height: 1.2; text-wrap: balance; }
 h1 { font-size: clamp(31px, 5vw, 39px); margin: 0 0 16px; letter-spacing: -0.01em; }
 h2 { font-size: 25px; margin: 40px 0 12px; }

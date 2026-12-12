@@ -21,7 +21,7 @@ export const sidebar: Section[] = [
       { title: 'Site quality', icon: 'shield', collapsed: true, items: [] },
       { title: 'Build & deploy', icon: 'download', collapsed: true, items: [
         { title: 'This site, explained', href: '/guide/explained', order: 3 },
-        { title: 'Server demo', href: '/playground', order: 4 },
+        { title: 'Server demo', href: '/server-demo', order: 4 },
       ] },
       { title: 'Tooling', icon: 'wrench', collapsed: true, items: [] },
     ],

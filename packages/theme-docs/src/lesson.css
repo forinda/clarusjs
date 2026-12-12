@@ -1,6 +1,7 @@
 /* Lessons: a focused header, the lesson (from 1024px instructions left, code and result right), a fixed action bar. */
 /* In the theme's layer, as theme.css (#915): a site's utilities and own CSS win over it. */
 @layer theme, base, components, utilities;
+@layer components.theme-docs, components.theme-docs-look;
 @layer components.theme-docs {
 .lesson-page { --bar-height: 76px; }
 /* In a lesson, the bar checks quizzes and says how it went: their own button and announcement step aside. */
@@ -26,6 +27,8 @@
 
 .lesson { max-width: 1200px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); }
 .one-step .lesson { padding-bottom: calc(var(--bar-height) + 32px); }
+/* Text keeps a readable measure (#1353): the pane is up to 1200px wide, code and results may use it. */
+.lesson :is(p, ul, ol, blockquote) { max-width: var(--content-measure, 68ch); }
 /* The one-step view hides the others: hidden wins over any display a step gets (grid when split). */
 .lesson .step[hidden] { display: none !important; }
 .lesson .step h2 { margin-top: 24px; }
@@ -86,6 +89,8 @@
   .one-step .lesson-path { height: calc(100vh - var(--header-height) - var(--bar-height)); }
   .lesson-path cl-island, .lesson-path .learn-path { height: 100%; }
   .lesson-body .lesson { width: 100%; }
+  /* The path names the course and the lesson: the header keeps "Lesson n of N". */
+  .lesson-page:has(.lesson-path) .lesson-name .name { display: none; }
 }
 .path-progress { appearance: none; border: 0; border-radius: var(--ui-radius-full, 999px); background: var(--rule); overflow: hidden; }
 .path-progress::-webkit-progress-bar { background: var(--rule); }

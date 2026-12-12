@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pagesNav } from '@clarusjs/theme-docs/nav.ts'
@@ -488,11 +488,11 @@ test('package-manager tabs without JavaScript show the pnpm commands', async ({ 
 
 test('server playground: rendered on every request, reading the request; escaped; not a static file', async ({ page }) => {
   const { existsSync, readFileSync } = await import('node:fs')
-  expect(existsSync(new URL('../dist/client/playground', import.meta.url))).toBe(false)
+  expect(existsSync(new URL('../dist/client/server-demo', import.meta.url))).toBe(false)
   const manifest = JSON.parse(readFileSync(new URL('../dist/clarusjs-manifest.json', import.meta.url), 'utf8'))
-  expect(manifest.routes['/playground']).toMatchObject({ mode: 'server', html: null, loader: 'request' })
+  expect(manifest.routes['/server-demo']).toMatchObject({ mode: 'server', html: null, loader: 'request' })
 
-  await page.goto('/playground')
+  await page.goto('/server-demo')
   const first = await page.locator('#rendered-at time').getAttribute('datetime')
   await page.waitForTimeout(20)
   await page.reload()
@@ -514,7 +514,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/playground","/playground/","/playground/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -607,7 +607,7 @@ test('fragment navigation reaches server routes; client routes and failures load
   const documents: string[] = []
   page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
   await page.goto('/guide/rendering-modes')
-  await page.locator('.content a[href="/playground"]').first().click() // the page's link (the sidebar's sits in a collapsed group)
+  await page.locator('.content a[href="/server-demo"]').first().click() // the page's link (the sidebar's sits in a collapsed group)
   await expect(page.locator('h1')).toHaveText('Server demo')
   await expect(page.locator('#pill-html')).toHaveText(/^<span class="pill cl-c-pill-[a-z0-9]+">guest<\/span>$/) // rendered by the server for this request
   expect(documents).toEqual(['/guide/rendering-modes'])
@@ -994,21 +994,32 @@ test('transitions: beforeSwap holds the page change, the navigating store shows 
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
 })
 
+test('#1354: "Playground" is one page: /playground goes to the playground (/repl); the server demo is /server-demo', async ({ page }) => {
+  await page.goto('/')
+  const links = await page.locator('header nav a', { hasText: 'Playground' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))
+  expect(links.length).toBeGreaterThan(0)
+  expect(new Set(links)).toEqual(new Set(['/repl']))
+  await page.goto('/playground')
+  await expect(page).toHaveURL(/\/repl$/)
+  await page.goto('/server-demo')
+  await expect(page.locator('h1')).toHaveText('Server demo')
+})
+
 test('redirects: a static redirect forwards to its page; a server page\'s load() redirects', async ({ page, request }) => {
   await page.goto('/docs')
   await expect(page).toHaveURL(/\/guide\/getting-started$/)
   await expect(page.locator('h1')).toHaveText(/Getting started/)
   // The playground (a server page) sends a name of only spaces to the plain page.
-  const res = await request.get('/playground?name=%20%20', { maxRedirects: 0 })
-  expect([res.status(), res.headers().location]).toEqual([303, '/playground'])
-  await page.goto('/playground?name=%20%20')
-  await expect(page).toHaveURL(/\/playground$/)
+  const res = await request.get('/server-demo?name=%20%20', { maxRedirects: 0 })
+  expect([res.status(), res.headers().location]).toEqual([303, '/server-demo'])
+  await page.goto('/server-demo?name=%20%20')
+  await expect(page).toHaveURL(/\/server-demo$/)
   // Fragment navigation that hits the redirect loads the page normally, so the address bar shows where it landed.
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
-  await page.evaluate(() => { const a = document.createElement('a'); a.href = '/playground?name=%20'; a.id = 'to-playground'; a.textContent = 'go'; document.querySelector('main')!.append(a) })
+  await page.evaluate(() => { const a = document.createElement('a'); a.href = '/server-demo?name=%20'; a.id = 'to-playground'; a.textContent = 'go'; document.querySelector('main')!.append(a) })
   await page.locator('#to-playground').click()
-  await expect(page).toHaveURL(/\/playground$/)
+  await expect(page).toHaveURL(/\/server-demo$/)
   await expect(page.locator('h1')).toHaveText('Server demo')
 })
 
@@ -1433,6 +1444,49 @@ test('home: two ways in, Learn and Docs', async ({ page }) => {
   await expect(ways.locator('a.way')).toHaveCount(2)
   await expect(ways.locator('a.way').first()).toHaveAttribute('href', '/learn/first-page')
   await expect(ways.locator('a.way').nth(1)).toHaveAttribute('href', '/guide/what-is-clarusjs')
+})
+
+test('home (#1204): the hero pairs the pitch with a console (the island beside its source) and an install line to copy; no closing callout', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/')
+  const hero = page.locator('.hero')
+  await expect(hero.locator('.install code')).toHaveText('pnpm add clarusjs && pnpm add -D vite')
+  await expect(hero.locator('.install button.copy')).toHaveAccessibleName('Copy code: install')
+  const consoleBox = hero.locator('.hero-console')
+  await expect(consoleBox.locator('cl-island[c="counter"]')).toHaveCount(1)
+  await expect(consoleBox.locator('pre code')).toContainText('@input start: number = 0')
+  // Side by side on a desktop, the pitch first; stacked on a phone.
+  const [pitch, panel] = [await hero.locator('.hero-pitch').boundingBox(), await consoleBox.boundingBox()]
+  expect(panel!.x).toBeGreaterThan(pitch!.x + pitch!.width - 1)
+  await page.setViewportSize({ width: 390, height: 900 })
+  const [pitchPhone, panelPhone] = [await hero.locator('.hero-pitch').boundingBox(), await consoleBox.boundingBox()]
+  expect(panelPhone!.y).toBeGreaterThan(pitchPhone!.y + pitchPhone!.height - 1)
+  // The footer already says how the site is built.
+  await expect(page.locator('main aside.callout')).toHaveCount(0)
+})
+
+test('#1353 lesson: text keeps a readable measure, and the lesson title shows once', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/learn/first-page')
+  await expect(page.locator('.lesson-bar')).toBeVisible()
+  // No visible paragraph is wider than 70 characters of its own font (the measure is 68ch).
+  const widest = await page.locator('main.lesson p:visible').evaluateAll((ps) =>
+    Math.max(...ps.map((p) => {
+      const probe = Object.assign(document.createElement('span'), { textContent: '0'.repeat(70) })
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'
+      p.append(probe)
+      const ratio = p.getBoundingClientRect().width / probe.getBoundingClientRect().width
+      probe.remove()
+      return ratio
+    })),
+  )
+  expect(widest).toBeLessThanOrEqual(1)
+  // The h1 names the lesson; the header names the course (on a desktop the path beside it already does).
+  const h1 = (await page.locator('main.lesson h1').textContent())!.trim()
+  await expect(page.locator('.lesson-header')).not.toContainText(h1)
+  await expect(page.locator('.lesson-header .name')).toBeHidden()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(page.locator('.lesson-header .name')).toHaveText('Your first site')
 })
 
 test('lesson: a #link to something inside a step opens that step and keeps the target', async ({ page }) => {
@@ -2128,7 +2182,7 @@ test('#585 lists: a nested @for numbers its rows with the outer index (let s = $
 })
 
 test('#259 h(): the playground builds HTML in load() with h(), and the page shows it as HTML (text stays escaped)', async ({ page }) => {
-  await page.goto('/playground?name=%3Cb%3EAda%3C%2Fb%3E')
+  await page.goto('/server-demo?name=%3Cb%3EAda%3C%2Fb%3E')
   const built = page.locator('#h-built')
   await expect(built.locator('.pill')).toHaveText('<b>Ada</b>') // a real pill; the name inside it is text
   await expect(built.locator('b')).toHaveCount(0)
@@ -2188,16 +2242,16 @@ test('#50: llms.txt lists the docs for AI tools, and llms-full.txt has their tex
 })
 
 test('#93: the server demo remembers your name in a cookie, set by its load()', async ({ page, context }) => {
-  await page.goto('/playground?name=Ada')
+  await page.goto('/server-demo?name=Ada')
   await expect(page.locator('#greeting')).toHaveText('Hello, Ada!')
   const cookie = (await context.cookies()).find((c) => c.name === 'playground-name')
   expect(cookie?.value).toBe('Ada')
   expect(cookie?.httpOnly).toBe(true)
   expect(cookie?.sameSite).toBe('Lax')
-  await page.goto('/playground')
+  await page.goto('/server-demo')
   await expect(page.locator('#greeting')).toHaveText('Hello, Ada!')
   // A blank name forgets it.
-  await page.goto('/playground?name=%20')
+  await page.goto('/server-demo?name=%20')
   await expect(page.locator('#greeting')).toContainText('Type a name')
   expect((await context.cookies()).some((c) => c.name === 'playground-name')).toBe(false)
 })
@@ -2288,6 +2342,9 @@ test('code blocks have line numbers, except shell commands', async ({ page }) =>
 test('#914: Copy and the language label never cover code, however long the first line, on a phone and a desktop', async ({ page }) => {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 })
+    // At each width some first line is wider than its block, so the check below meets a scrolled line. Per width, not
+    // per page: whether a given sample overflows depends on the font (#1352's monospace fits code-blocks' at 1280px).
+    let longAtWidth = 0
     for (const path of ['/guide/tailwind', '/docs-sites/code-blocks']) {
       await page.goto(path)
       const { long, covered } = await page.evaluate(() => {
@@ -2313,9 +2370,10 @@ test('#914: Copy and the language label never cover code, however long the first
         }
         return { long, covered }
       })
-      expect(long, `${path} at ${width}px has a first line wider than its block`).toBeGreaterThan(0)
+      longAtWidth += long
       expect(covered, `${path} at ${width}px`).toEqual([])
     }
+    expect(longAtWidth, `a first line wider than its block at ${width}px`).toBeGreaterThan(0)
   }
   // Copy is still shown, and reached from the keyboard.
   const copy = page.locator('.code-block .copy').first()
@@ -2566,15 +2624,13 @@ test('#372: the home is a bento grid: live islands in cards, columns on desktop,
   const cards = bento.locator('.bento-card')
   expect(await cards.count()).toBeGreaterThanOrEqual(7)
   for (const card of await cards.all()) await expect(card.locator('h3')).toHaveCount(1) // each card is titled
-  // The live demos are cards: the counter (with what ships) and the list.
-  await expect(bento.locator('.bento-card cl-island[c="counter"]')).toHaveCount(1)
-  await expect(bento.locator('.bento-card cl-island[c="what-ships"]')).toHaveCount(1)
+  // The list is a live card (the counter and what ships moved to the hero's console, #1204).
   await expect(bento.locator('.bento-card cl-island[c="todo"]')).toHaveCount(1)
-  // Desktop: cards share rows, and the islands card spans more than the others.
+  // Desktop: cards share rows, and the list's card spans more than the small ones.
   const tops = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
   expect(new Set(tops).size).toBeLessThan(tops.length)
-  const width = (i: number) => cards.nth(i).evaluate((el) => el.getBoundingClientRect().width)
-  expect(await width(0)).toBeGreaterThan(await width(1))
+  const width = (card: Locator) => card.evaluate((el) => el.getBoundingClientRect().width)
+  expect(await width(cards.filter({ has: page.locator('cl-island[c="todo"]') }))).toBeGreaterThan(await width(cards.first()))
   // Phones: one column, nothing wider than the screen.
   await page.setViewportSize({ width: 390, height: 800 })
   const lefts = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
@@ -2728,7 +2784,7 @@ test('this site, explained: one table to filter, sort by any column, sample and 
   await expect(rows).toHaveCount(routes.length) // Rows is still All: only the filters were cleared
   // A server route's JavaScript is decided per request: said so, and never counted as none.
   await page.getByLabel('Show').selectOption('route')
-  await page.getByLabel('Find').fill('/playground')
+  await page.getByLabel('Find').fill('/server-demo')
   await expect(rows.first()).toContainText('per request')
   await page.getByLabel('Show').selectOption('nojs')
   await expect(page.locator('.explained-empty')).toBeVisible()
@@ -3480,7 +3536,9 @@ test('#465 menu: the trigger opens the list and focus moves in; arrows, typeahea
 test('#467 components: @clarusjs/ui styles the parts in the site\'s tokens; interactions on a few pages', async ({ page }) => {
   await page.goto('/components/dialog')
   const trigger = page.getByRole('button', { name: 'Delete file…' })
-  expect(await trigger.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('8px') // ui.css's --ui-radius
+  // the site's own radius token (0 under the Bridge look, #1352), not a fixed value
+  const radius = await trigger.evaluate((el) => [getComputedStyle(el).borderRadius, getComputedStyle(el).getPropertyValue('--ui-radius').trim()])
+  expect(radius[0]).toBe(radius[1])
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: 'Delete this file?' })
   await expect(dialog).toBeVisible()

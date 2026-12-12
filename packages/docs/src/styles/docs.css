@@ -1,14 +1,45 @@
 @import '@clarusjs/ui/ui.css';
+/* The Bridge look (#1352), with this site's own type: JetBrains Mono for headings, the brand and code, IBM Plex Sans
+   for text. Self-hosted (Fontsource, pinned); the site's tokens below win over the look's. */
+@import '@clarusjs/theme-docs/looks/bridge.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+@import '@fontsource-variable/ibm-plex-sans/index.css';
+:root {
+  --ui-font-heading: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ui-font: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --ui-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+/* A monospace is wide: headings close up a little. */
+:is(h1, h2) { letter-spacing: -0.02em; }
+/* Code reads as typed: JetBrains Mono's ligatures would show => and ++ as single glyphs. */
+:is(code, kbd, pre) { font-variant-ligatures: none; }
 /* clarusjs.com: what only this site has (hero, demos, playground, tour). The theme is @clarusjs/theme-docs. */
-.hero { text-align: center; padding: 24px 0 8px; }
-.hero h1 { font-size: clamp(36px, 7vw, 52px); margin: 12px 0 4px; }
+/* Home hero (#1204): the pitch and a console side by side from 960px, stacked below. */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: center; padding: 32px 0 8px; }
+@media (min-width: 960px) { .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; } }
+.hero h1 { font-size: clamp(36px, 6vw, 56px); margin: 12px 0 4px; }
 .tagline { font-size: 20px; color: var(--muted); margin-bottom: 16px; }
-.hero p { max-width: 58ch; margin-inline: auto; }
-.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.hero-pitch > p { max-width: 52ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.install { position: relative; display: flex; align-items: center; margin-top: 16px; padding: 10px 76px 10px 14px; border: 1px solid var(--rule); border-radius: var(--ui-radius-md); background: var(--code-bg); font: 13px/1.5 var(--mono); }
+.install::before { content: '$'; margin-right: 10px; color: var(--muted); }
+.install code { min-width: 0; overflow-x: auto; background: none; padding: 0; white-space: nowrap; }
+.install .copy { top: 50%; translate: 0 -50%; }
+.hero-console { min-width: 0; border: 1px solid var(--rule); border-radius: var(--ui-radius-lg); background: var(--surface); overflow: hidden; }
+/* The home's panels take the look's cut (--ui-cut, none without a look); a clipped link keeps its ring inside. */
+:is(.hero-console, .bento-card, .way) { clip-path: polygon(var(--ui-cut, 0) 0, 100% 0, 100% calc(100% - var(--ui-cut, 0)), calc(100% - var(--ui-cut, 0)) 100%, 0 100%, 0 var(--ui-cut, 0)); }
+.way:focus-visible { outline-offset: calc(-1 * var(--ui-focus-width, 2px) - 2px); }
+.console-bar { display: flex; justify-content: space-between; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--rule); font: 500 12px/1.4 var(--mono); color: var(--muted); }
+.console-bar span:last-child { color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
+/* The sample is the console's body: no frame of its own inside the console's. */
+.hero-console .code-block { margin: 0; border: 0; border-radius: 0; clip-path: none; }
+.console-out { display: grid; gap: 10px; padding: 16px; border-top: 1px dashed var(--rule); }
+.console-out p { margin: 0; color: var(--muted); }
+.console-out .demo { margin: 0; }
 .button {
   display: inline-block;
   padding: 10px 18px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   background: var(--accent);
   color: var(--bg);
   text-decoration: none;
@@ -22,7 +53,7 @@
 .counter {
   font: 600 15px var(--sans);
   padding: 10px 16px;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-md);
   border: 1px solid var(--accent);
   background: var(--accent-soft);
   color: var(--fg);
@@ -61,9 +92,9 @@
 .muted { color: var(--muted); font-size: 14px; }
 
 /* Package-manager tabs: a slim header bar on the code block, the tabs a segmented control, Copy at its right. */
-.pm { margin: 0 0 20px; border: 1px solid var(--rule); border-radius: 10px; background: var(--code-bg); overflow: hidden; }
+.pm { margin: 0 0 20px; border: 1px solid var(--rule); border-radius: var(--ui-radius-md); background: var(--code-bg); overflow: hidden; }
 .pm .pm-tabs { display: flex; align-items: center; gap: 2px; padding: 4px 88px 4px 6px; border-bottom: 1px solid var(--rule); background: color-mix(in srgb, var(--fg) 4%, var(--code-bg)); }
-.pm .pm-tabs button { font: 600 12px/1 var(--mono); padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.pm .pm-tabs button { font: 600 12px/1 var(--mono); padding: 6px 10px; border: 0; border-radius: var(--ui-radius-sm); background: transparent; color: var(--muted); cursor: pointer; }
 .pm .pm-tabs button:hover { color: var(--fg); }
 .pm .pm-tabs button[aria-selected='true'] { background: var(--bg); color: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--rule); }
 .pm pre { margin: 0; border: 0; border-radius: 0; padding-right: 16px; }
@@ -88,7 +119,7 @@
 .ways { margin: 8px 0 40px; }
 .ways h2 { margin-top: 0; }
 .ways-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.way { display: flex; flex-direction: column; gap: 8px; padding: 22px; border: 1px solid var(--rule); border-radius: 16px; background: var(--surface); color: var(--fg); text-decoration: none; }
+.way { display: flex; flex-direction: column; gap: 8px; padding: 22px; border: 1px solid var(--rule); border-radius: var(--ui-radius-lg); background: var(--surface); color: var(--fg); text-decoration: none; }
 .way:hover { border-color: var(--accent); }
 .way strong { font-size: 20px; }
 .way-kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }

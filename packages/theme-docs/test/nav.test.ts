@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { lessonOf, lessonLayoutOf, type Section, type ThemeConfig } from '../src/nav.ts'
+import { crumb, lessonOf, lessonLayoutOf, type Section, type ThemeConfig } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -20,4 +20,19 @@ test('#658: lessonLayoutOf: frontmatter wins, then config, then split', () => {
   expect(lessonLayoutOf(config('stacked'), undefined)).toBe('stacked')
   expect(lessonLayoutOf(config(), {})).toBe('split')
   expect(lessonLayoutOf({ sections: [] } as unknown as ThemeConfig, { lessonLayout: 'split' })).toBe('split')
+})
+
+test('#1353: course is the title of the group a lesson is in, empty outside every section', () => {
+  const config: ThemeConfig = { brand: { text: 'x' }, sections: [{ key: 'learn', title: 'Learn', href: '/learn', groups: [{ title: 'First site', items: [{ title: 'A', href: '/learn/a' }] }, { title: 'More', items: [{ title: 'B', href: '/learn/b' }] }] }] }
+  expect(lessonOf(config, '/learn/b').course).toBe('More')
+  expect(lessonOf(config, '/elsewhere').course).toBe('')
+})
+
+test('#1354: the crumb names the section and the group, once when they have the same name', () => {
+  const sections: Section[] = [
+    { key: 'components', title: 'Components', href: '/components', groups: [{ title: 'Components', items: [{ title: 'Dialog', href: '/components/dialog' }] }] },
+    { key: 'guide', title: 'Guide', href: '/guide', groups: [{ title: 'Templates', items: [{ title: 'Lists', href: '/guide/lists' }] }] },
+  ]
+  expect(crumb(sections, '/components/dialog')).toBe('Components')
+  expect(crumb(sections, '/guide/lists')).toBe('Guide › Templates')
 })

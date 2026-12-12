@@ -62,5 +62,5 @@ clarusjs({
 Anywhere else, serve `dist/client` as static files and send the server routes to `dist/server/index.mjs`: its default export has `fetch(request)`, and `isServerPath(pathname)` says which requests are its own.
 
 ::: tip
-This site's [server playground](/playground) is a server route on a Netlify Function; every other page is a static file.
+This site's [server demo](/server-demo) is a server route on a Netlify Function; every other page is a static file.
 :::

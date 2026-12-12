@@ -8,6 +8,8 @@ import { noInlineStyle } from './src/lint/no-inline-style.ts'
 import pkg from '../clarusjs/package.json' with { type: 'json' }
 
 export default defineConfig({
+  // Fonts stay files: Vite would inline the small subsets as data: URIs, which the site's CSP (font-src 'self') refuses.
+  build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   plugins: [
     // The sidebar from src/pages, search, and llms.txt / llms-full.txt for AI tools (llmstxt.org).
     themeDocs({
@@ -26,8 +28,8 @@ export default defineConfig({
     // Code blocks in .tscl pages highlighted like Markdown's (before clarusjs compiles them).
     highlightTemplates(),
     clarusjs({
-      // Rendered on every request; on Netlify, by a function (see the Server playground page).
-      routes: { '/playground': 'server', '/tour/*': 'client', '/members/*': 'server', '/demos/slow-report': 'server' },
+      // Rendered on every request; on Netlify, by a function (see the Server demo page).
+      routes: { '/server-demo': 'server', '/tour/*': 'client', '/members/*': 'server', '/demos/slow-report': 'server' },
       adapter: 'netlify',
       // Moving between pages swaps the page instead of reloading it (see the Fragment navigation guide).
       fragments: true,
@@ -39,8 +41,10 @@ export default defineConfig({
       // ui-primitives' parts are used by name, without @import (`<ui-tabs>`; see Components from libraries).
       components: { libraries: ['@clarusjs/ui-primitives'] },
       // Paths people type out of habit (see the Routing guide): a 301 on Netlify, a forwarding page anywhere else.
-      // Pages that moved: the Markdown and docs theme guides became the Docs sites section
+      // Pages that moved: the Markdown and docs theme guides became the Docs sites section; /playground, the server
+      // demo until #1354, now names the playground itself.
       redirects: {
+        '/playground': '/repl',
         '/docs': '/guide/getting-started',
         '/guide/markdown': '/docs-sites/markdown-pages',
         '/guide/docs-theme': '/docs-sites/docs-theme',
