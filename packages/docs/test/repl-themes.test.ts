@@ -1,0 +1,25 @@
+// #1386: every editor theme is readable: each colour meets WCAG AA (4.5:1) on its own background.
+import { expect, test } from 'vitest'
+import { cssVars, defaults, palettes, SIZE } from '../src/repl/editor-themes.ts'
+
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+test.each(Object.entries(palettes))('the %s theme: every colour is at least 4.5:1 on its background', (_, { colours }) => {
+  const { bg, ...rest } = colours
+  for (const [name, colour] of Object.entries(rest)) expect(contrast(colour, bg), name).toBeGreaterThanOrEqual(4.5)
+})
+
+test('"Match site" is Light on a light page and Dark on a dark one', () => {
+  expect(cssVars(defaults, false)['--ed-bg']).toBe(palettes.light.colours.bg)
+  expect(cssVars(defaults, true)['--ed-bg']).toBe(palettes.dark.colours.bg)
+  expect(cssVars({ ...defaults, theme: 'hc-dark' }, false)['--ed-bg']).toBe(palettes['hc-dark'].colours.bg)
+  expect(cssVars({ ...defaults, size: 18 }, false)['--ed-size']).toBe('18px')
+  expect(SIZE.min).toBeLessThan(SIZE.max)
+})

@@ -95,10 +95,20 @@ test.describe('the preview frame', () => {
 
 // The page.
 test.describe('/repl', () => {
-  const code = (page: import('@playwright/test').Page) => page.locator('#repl-code')
+  // The editor (CodeMirror, #1386), and the source it keeps in the page's textarea (the editor before it loads).
+  const code = (page: import('@playwright/test').Page) => page.locator('.repl-editor .cm-content')
+  const source = (page: import('@playwright/test').Page) => page.locator('#repl-code')
   // The frame on screen (a run still rendering waits in a hidden one).
   const preview = (page: import('@playwright/test').Page) => page.frameLocator('#repl-preview iframe:not([hidden])')
-  const type = (page: import('@playwright/test').Page, source: string) => code(page).fill(source)
+  // Through CodeMirror's own keymap: its select-all is synchronous (fill's DOM selection reaches it a moment later, so
+  // under load the text could land at the old cursor).
+  const type = async (page: import('@playwright/test').Page, text: string) => {
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    if (text) await page.keyboard.insertText(text)
+    else await page.keyboard.press('Delete')
+    await expect(page.locator('#repl-code')).toHaveValue(text) // the editor holds exactly this
+  }
   /** Open the playground and wait until it's attached (its compiler chunk is large; under load that takes a while). */
   const open = async (page: import('@playwright/test').Page, url = '/repl') => {
     await page.goto(url)
@@ -115,13 +125,11 @@ test.describe('/repl', () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900) // no page scroll
   })
 
-  test('line numbers follow the code, and scroll with it', async ({ page }) => {
+  test('line numbers follow the code', async ({ page }) => {
     await open(page)
     await type(page, 'a\nb\nc\n')
-    await expect(page.locator('#repl-lines')).toHaveText(['1', '2', '3', '4'].join('\n'))
-    await type(page, Array.from({ length: 200 }, (_, i) => `<p>${i}</p>`).join('\n'))
-    await code(page).evaluate((area) => { area.scrollTop = 1000; area.dispatchEvent(new Event('scroll')) })
-    expect(await page.locator('#repl-lines').evaluate((lines) => lines.scrollTop)).toBe(await code(page).evaluate((a) => a.scrollTop))
+    await expect(page.locator('.repl-editor .cm-line')).toHaveCount(4)
+    await expect(page.locator('.repl-editor .cm-lineNumbers .cm-gutterElement').last()).toHaveText('4')
   })
 
   test('the divider resizes the panes, by mouse and by keyboard', async ({ page }) => {
@@ -162,7 +170,11 @@ test.describe('/repl', () => {
       expect(select.width, `${width}px`).toBeGreaterThan(100) // room for an example's name
       for (const box of [select, share]) expect(box.height).toBeGreaterThanOrEqual(44)
       expect((await page.getByRole('tab', { name: 'Preview' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      expect(await page.locator('.repl-editor textarea').evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
+      expect((await page.getByRole('button', { name: /^Console/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44) // #1389
+      await page.getByRole('tab', { name: 'Debug' }).click() // and Debug's own tabs
+      for (const name of ['Client', 'HTML', 'Server']) expect((await page.getByRole('tab', { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44)
+      await page.getByRole('tab', { name: 'Preview' }).click()
+      expect(await code(page).evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
   })
@@ -270,8 +282,9 @@ test.describe('/repl', () => {
     await expect(preview(page).locator('button')).toHaveText('Clicked 0')
     await preview(page).locator('button').click()
     await expect(preview(page).locator('button')).toHaveText('Clicked 1')
-    // The highlighting behind the textarea follows the source.
-    await expect(page.locator('#repl-highlight')).toContainText('let n = state(0)')
+    // The editor highlights the source, clarusjs's blocks too.
+    await expect(code(page)).toContainText('let n = state(0)')
+    await expect(page.locator('.repl-editor .cm-tscl-block').first()).toHaveText('@if')
   })
 
   test('a syntax error shows line:col and keeps the last preview', async ({ page }) => {
@@ -311,8 +324,8 @@ test.describe('/repl', () => {
     })
     await open(page)
     // Straight after an edit, too
-    await page.locator('#repl-code').press('End')
-    await page.locator('#repl-code').type(' ')
+    await code(page).press('ControlOrMeta+End')
+    await code(page).pressSequentially(' ')
     await page.getByRole('button', { name: 'Share' }).click()
     await expect.poll(() => page.evaluate(() => (window as unknown as { inClick: boolean[] }).inClick)).toEqual([true])
     await expect.poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared.length)).toBe(1)
@@ -346,7 +359,7 @@ test.describe('/repl', () => {
     const url = page.url()
     await page.goto('/')
     await open(page, url)
-    await expect(code(page)).toHaveValue(marker)
+    await expect(source(page)).toHaveValue(marker)
     await expect(page.locator('.repl-held')).toContainText('This is shared code. Read it, then run it.')
     const run = page.getByRole('button', { name: 'Run the shared code' })
     await expect(run).toBeVisible()
@@ -386,7 +399,7 @@ test.describe('/repl', () => {
     expect(url).toMatch(/#[A-Za-z0-9_-]+$/)
     await page.goto('/')
     await open(page, url)
-    await expect(code(page)).toHaveValue(counter.replace('Clicked', 'Shared'))
+    await expect(source(page)).toHaveValue(counter.replace('Clicked', 'Shared'))
     await page.getByRole('button', { name: 'Run the shared code' }).click()
     await expect(preview(page).locator('button')).toHaveText('Shared 0')
     await open(page, '/repl#not-a-valid-share-link')
@@ -397,15 +410,16 @@ test.describe('/repl', () => {
   test('the caret and the borders are visible', async ({ page }) => {
     await open(page)
     await expect(preview(page).locator('button')).toBeVisible()
+    await code(page).focus()
+    await expect(page.locator('.repl-editor .cm-cursor').first()).toBeAttached()
     const look = await page.evaluate(() => {
-      const area = getComputedStyle(document.querySelector('#repl-code')!)
+      const caret = getComputedStyle(document.querySelector('.repl-editor .cm-cursor')!)
       const editor = getComputedStyle(document.querySelector('.repl-editor')!)
       const frame = getComputedStyle(document.querySelector('#repl-preview iframe:not([hidden])')!)
-      const layer = getComputedStyle(document.querySelector('#repl-highlight')!)
-      return { caret: area.caretColor, editor: editor.borderTopWidth, frame: frame.borderTopWidth, layer: layer.backgroundColor }
+      return { caret: caret.borderLeftColor, width: caret.borderLeftWidth, editor: editor.borderTopWidth, frame: frame.borderTopWidth }
     })
-    expect(look.layer).toBe('rgba(0, 0, 0, 0)') // the gutter's line numbers show through it
     expect(look.caret).not.toBe('rgba(0, 0, 0, 0)')
+    expect(look.width).not.toBe('0px')
     expect(look.editor).not.toBe('0px')
     expect(look.frame).not.toBe('0px')
   })
@@ -453,33 +467,142 @@ test.describe('/repl', () => {
     await code(page).focus()
     await page.keyboard.press('Tab')
     await page.keyboard.type('x')
-    await expect(code(page)).toHaveValue('  x')
+    await expect(source(page)).toHaveValue('  x')
     await type(page, '')
     await code(page).focus()
     await page.keyboard.press('Tab')
     await page.keyboard.press('ControlOrMeta+z') // the indent is undone (not the edit before it)
-    await expect(code(page)).toHaveValue('')
+    await expect(source(page)).toHaveValue('')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Tab')
     await expect(code(page)).not.toBeFocused()
   })
 
+  test('#1386: a compile error is marked on its line in the editor, with a gutter marker, and goes when fixed', async ({ page }) => {
+    await open(page)
+    await type(page, counter)
+    await expect(preview(page).locator('button')).toHaveText('Clicked 0')
+    await type(page, counter + '<p>\n')
+    await expect(page.locator('.repl-errors')).toContainText(/\d+:\d+ /)
+    const where = (await page.locator('.repl-errors li').first().textContent())!.match(/^(\d+):/)![1]
+    const mark = page.locator('.repl-editor .cm-lintRange-error')
+    await expect(mark).toHaveCount(1)
+    // On the line the error names
+    const line = await mark.evaluate((el) => [...el.closest('.cm-content')!.querySelectorAll('.cm-line')].indexOf(el.closest('.cm-line')!) + 1)
+    expect(String(line)).toBe(where)
+    await expect(page.locator('.repl-editor .cm-lint-marker-error')).toHaveCount(1)
+    await type(page, counter)
+    await expect(mark).toHaveCount(0)
+    await expect(page.locator('.repl-editor .cm-lint-marker-error')).toHaveCount(0)
+  })
+
+  test('#1386: the editor closes brackets and tags, matches brackets, and undoes an example load', async ({ page }) => {
+    await open(page)
+    await type(page, '')
+    await code(page).focus()
+    await page.keyboard.type('{{ n')
+    await expect(source(page)).toHaveValue('{{ n}}')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('<p>')
+    await expect(source(page)).toHaveValue('<p></p>')
+    // Undo history spans an example load: Ctrl+Z brings your code back
+    await type(page, '<p>mine</p>\n')
+    page.once('dialog', (d) => d.accept())
+    await page.getByLabel('Example').selectOption('Todo list')
+    await expect(source(page)).toHaveValue(/@for/)
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(source(page)).toHaveValue('<p>mine</p>\n')
+  })
+
+  test('#1386: Format tidies the code (button or Shift+Alt+F), undo brings it back, and errors are said', async ({ page }) => {
+    await open(page)
+    const messy = '<script>\nlet n=state(1)\n</script>\n<div><p>{{n}}</p></div>\n'
+    await type(page, messy)
+    await page.getByRole('button', { name: 'Format' }).click()
+    await expect(source(page)).toHaveValue(/let n = state\(1\)/, { timeout: 15_000 })
+    await expect(source(page)).toHaveValue(/<p>\{\{ n \}\}<\/p>/)
+    await expect(page.locator('.repl-status')).toHaveText('Formatted.')
+    await expect(preview(page).locator("p")).toHaveText("1") // and it runs
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(source(page)).toHaveValue(messy)
+    await page.keyboard.press('Shift+Alt+F')
+    await expect(source(page)).toHaveValue(/let n = state\(1\)/, { timeout: 15_000 })
+    await type(page, '<div>{{ n </div>\n')
+    await page.getByRole('button', { name: 'Format' }).click()
+    await expect(page.locator('.repl-status')).toContainText("Can't format")
+    await expect(source(page)).toHaveValue('<div>{{ n </div>\n')
+  })
+
+  test('#1386: the cog opens editor settings: theme, size, font and wrapping, remembered across visits', async ({ page }) => {
+    await open(page)
+    const settings = page.locator('#repl-settings')
+    const editor = page.locator('.repl-editor .cm-editor')
+    const style = (prop: string) => editor.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop)
+    await expect(settings).toBeHidden()
+    await page.getByRole('button', { name: 'Editor settings' }).click()
+    await expect(settings).toBeVisible()
+    // Under its cog, not somewhere else on the page
+    const cog = (await page.getByRole('button', { name: 'Editor settings' }).boundingBox())!
+    const box = (await settings.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(cog.y + cog.height)
+    expect(box.y - (cog.y + cog.height)).toBeLessThan(16)
+    expect(box.x).toBeLessThan(cog.x + cog.width)
+    expect(box.x + box.width).toBeGreaterThan(cog.x)
+    await settings.getByLabel('Theme', { exact: true }).selectOption('hc-dark')
+    await expect.poll(() => style('background-color')).toBe('rgb(0, 0, 0)')
+    expect(await style('font-size')).toBe('14px')
+    await settings.getByRole('button', { name: 'Larger text' }).click()
+    await settings.getByRole('button', { name: 'Larger text' }).click()
+    await expect(settings.locator('output')).toHaveText('16px')
+    await expect.poll(() => style('font-size')).toBe('16px')
+    await settings.getByLabel('Font', { exact: true }).selectOption('system')
+    expect(await page.locator('.repl-editor .cm-scroller').evaluate((el) => getComputedStyle(el).fontFamily)).toContain('ui-monospace')
+    await settings.getByLabel('Wrap long lines').check()
+    await expect(page.locator('.repl-editor .cm-content')).toHaveClass(/cm-lineWrapping/)
+    await page.keyboard.press('Escape') // a popover: Escape closes it
+    await expect(settings).toBeHidden()
+    // Remembered
+    await page.reload()
+    await expect(page.locator('.repl[data-ready]')).toBeAttached({ timeout: 20_000 })
+    await expect.poll(() => style('background-color')).toBe('rgb(0, 0, 0)')
+    expect(await style('font-size')).toBe('16px')
+    await expect(page.locator('.repl-editor .cm-content')).toHaveClass(/cm-lineWrapping/)
+  })
+
+  test('#1386: "Match site" follows the system\'s dark scheme when the site has no choice; phones keep text at 16px or more', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await open(page)
+    const editor = page.locator('.repl-editor .cm-editor')
+    expect(await page.locator('html').getAttribute('data-theme')).toBeNull()
+    await expect.poll(() => editor.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(13, 17, 23)') // Dark's background
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect.poll(() => editor.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)')
+    // A phone: a 12px choice shows at 16px (iOS zooms into smaller text)
+    await page.evaluate(() => localStorage.setItem('clarusjs-repl-editor', JSON.stringify({ size: 12 })))
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.reload()
+    await expect(page.locator('.repl[data-ready]')).toBeAttached({ timeout: 20_000 })
+    expect(await editor.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
+  })
+
   test('the starter picker switches examples; over your own code it asks first', async ({ page }) => {
     await open(page)
     await page.getByLabel('Example').selectOption('Todo list')
-    await expect(code(page)).toHaveValue(/@for/)
+    await expect(source(page)).toHaveValue(/@for/)
     await expect(preview(page).locator('li').first()).toBeVisible()
     await type(page, '<p>mine</p>\n')
     page.once('dialog', (d) => d.dismiss())
     await page.getByLabel('Example').selectOption('Counter')
-    await expect(code(page)).toHaveValue('<p>mine</p>\n')
+    await expect(source(page)).toHaveValue('<p>mine</p>\n')
     page.once('dialog', (d) => d.accept())
     await page.getByLabel('Example').selectOption('Counter')
-    await expect(code(page)).toHaveValue(/count/)
+    await expect(source(page)).toHaveValue(/count/)
     // Picking the same example again works too (nothing to confirm: the code is the example's).
     await page.getByLabel('Example').selectOption('Counter')
-    await expect(code(page)).toHaveValue(/count/)
+    await expect(source(page)).toHaveValue(/count/)
   })
 
   test('the compiler runs in a worker: no page, /repl included, has it on its main thread', async () => {
@@ -499,31 +622,86 @@ test.describe('/repl', () => {
     expect(holders.every((f) => /worker/i.test(f))).toBe(true)
   })
 
-  test('the output tabs: server code, client code and the rendered HTML', async ({ page }) => {
+  test('#1389: two top-level tabs, Preview and Debug; Debug holds Client, HTML and Server', async ({ page }) => {
     await open(page)
     await type(page, counter)
     await expect(preview(page).locator('button')).toHaveText('Clicked 0')
-    await page.getByRole('tab', { name: 'Server code' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('export function render')
-    await page.getByRole('tab', { name: 'Client code' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('export function attach')
-    await page.getByRole('tab', { name: 'HTML' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('<button')
-    await expect(page.getByRole('tabpanel')).toContainText('Clicked <!--[0-->0<!--]-->')
+    const top = page.getByRole('tablist', { name: 'Output' })
+    await expect(top.getByRole('tab')).toHaveText(['Preview', 'Debug'])
+    await top.getByRole('tab', { name: 'Debug' }).click()
+    const debug = page.getByRole('tablist', { name: 'Debug' })
+    await expect(debug.getByRole('tab')).toHaveText(['Client', 'HTML', 'Server'])
+    await debug.getByRole('tab', { name: 'Server' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Server' })).toContainText('export function render')
+    await debug.getByRole('tab', { name: 'Client' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Client' })).toContainText('export function attach')
+    await debug.getByRole('tab', { name: 'HTML' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'HTML' })).toContainText('<button')
+    await expect(page.getByRole('tabpanel', { name: 'HTML' })).toContainText('Clicked <!--[0-->0<!--]-->')
     // A static component ships no client code, and says so.
     await type(page, '<p>static</p>\n')
-    await page.getByRole('tab', { name: 'Client code' }).click()
-    await expect(page.getByRole('tabpanel')).toContainText('ships no JavaScript')
-    await page.getByRole('tab', { name: 'Preview' }).click()
+    await debug.getByRole('tab', { name: 'Client' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Client' })).toContainText('ships no JavaScript')
+    await top.getByRole('tab', { name: 'Preview' }).click()
     await expect(preview(page).locator('p')).toHaveText('static')
   })
 
-  test('the tabs follow the keyboard: arrows move between them', async ({ page }) => {
+  test('#1389: the Console is a toggle beside the tabs: it opens under the preview and shows what it logs as it happens', async ({ page }) => {
+    await open(page)
+    await type(page, `<script>
+  console.log('hello', { n: 1 }, [2, 3])
+  console.warn('careful')
+  function boom() { console.error('bad thing') }
+</script>
+<button (click)="boom()">Boom</button>
+`)
+    await expect(preview(page).locator('button')).toHaveText('Boom')
+    const toggle = page.getByRole('button', { name: /^Console/ })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const drawer = page.getByRole('region', { name: 'Console' })
+    await expect(drawer).toBeHidden()
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    // Open beside the preview, not instead of it
+    await expect(drawer).toBeVisible()
+    await expect(preview(page).locator('button')).toBeVisible()
+    // The script runs to render (as on the server) and again to attach (the island in the browser): both are shown
+    await expect(drawer.locator('.repl-log.log .repl-text')).toHaveText(['hello {"n":1} [2,3]', 'hello {"n":1} [2,3]'])
+    await expect(drawer.locator('.repl-log.log .repl-where')).toHaveText(['server', 'browser'])
+    await expect(drawer.locator('.repl-log.warn .repl-text').first()).toHaveText('careful')
+    await expect(drawer.locator('.repl-log.error')).toHaveCount(0)
+    // Live: a click in the preview logs while the console is open; the toggle counts errors
+    await preview(page).locator('button').click()
+    await expect(drawer.locator('.repl-log.error .repl-text')).toHaveText('bad thing')
+    await expect(drawer.locator('.repl-log.error .repl-where')).toHaveText('browser')
+    await expect(toggle).toHaveAccessibleName('Console, 1 error')
+    // It stays open under Debug too
+    await page.getByRole('tab', { name: 'Debug' }).click()
+    await expect(drawer).toBeVisible()
+    await drawer.getByRole('button', { name: 'Clear' }).click()
+    await expect(drawer.locator('.repl-log')).toHaveCount(0)
+    await expect(drawer).toContainText('Nothing logged')
+    await expect(toggle).toHaveAccessibleName('Console')
+    // A new run: only its own logs
+    await type(page, `<script>console.log('second')</script>\n<p>x</p>\n`)
+    await expect(drawer.locator('.repl-log .repl-text')).toHaveText(['second', 'second'])
+    await toggle.click()
+    await expect(drawer).toBeHidden()
+  })
+
+  test('the tabs follow the keyboard: arrows move between them, in both rows', async ({ page }) => {
     await open(page)
     await page.getByRole('tab', { name: 'Preview' }).focus()
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByRole('tab', { name: 'Server code' })).toBeFocused()
-    await expect(page.getByRole('tab', { name: 'Server code' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Debug' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'Debug' })).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('tab', { name: 'Client' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('tab', { name: 'HTML' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'HTML' })).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('End')
+    await expect(page.getByRole('tab', { name: 'Server' })).toBeFocused()
+    await page.getByRole('tab', { name: 'Debug' }).focus()
     await page.keyboard.press('ArrowLeft')
     await expect(page.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'true')
   })
@@ -540,5 +718,6 @@ test('text typed before the playground attaches is kept', async ({ page }) => {
   release()
   await expect(page.locator('.repl[data-ready]')).toBeAttached({ timeout: 20_000 })
   await expect(page.locator('#repl-code')).toHaveValue('<p id="early">typed early</p>\n')
+  await expect(page.locator('.repl-editor .cm-content')).toContainText('typed early') // the editor took it over
   await expect(page.frameLocator('#repl-preview iframe:not([hidden])').locator('#early')).toHaveText('typed early')
 })
