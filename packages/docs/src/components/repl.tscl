@@ -9,6 +9,7 @@
   import { browser, onDispose } from 'clarusjs/runtime'
   import runtime from 'virtual:repl-runtime'
   import CompileWorker from '~/repl/compile.worker.ts?worker'
+  import { typesClient } from '~/repl/types-client.ts'
   import { frameDoc } from '~/repl/frame.ts'
   import { createEditor } from '~/repl/editor.ts'
   import { FONTS, SIZE, THEMES, cssVars, defaults, load, save } from '~/repl/editor-themes.ts'
@@ -29,6 +30,9 @@
   let view = state('preview')
   let tab = state('client')
   let consoleOpen = state(false)
+  // The browser code's gzipped size (#1388): null before the first compile, 0 when there is none.
+  let gzip = state(null)
+  const sizeText = derived(() => (gzip === null ? '' : gzip ? 'JS ' + (gzip / 1024).toFixed(1) + ' KB' : 'No JS'))
   // The editor's settings (#1386), under the cog: theme, font size and family, wrapping. Remembered in this browser.
   let settings = state(defaults)
   let pageDark = state(false) // for "Match site"
@@ -45,6 +49,17 @@
     settings = next
     save(next)
     applyWrap(next.wrap)
+  }
+  // The cog opens the settings popover. ponytail: by hand, as a <ui-tooltip-trigger> can't take popovertarget (#1256).
+  // A pointer press on the cog while it's open has light dismiss close it already: the click then leaves it closed.
+  let settingsWereOpen = false
+  const pressCog = () => (settingsWereOpen = !!document.getElementById('repl-settings')?.matches(':popover-open'))
+  function toggleSettings(event) {
+    const was = settingsWereOpen
+    settingsWereOpen = false
+    const panel = document.getElementById('repl-settings')
+    if (!panel || (was && !panel.matches(':popover-open'))) return
+    panel.togglePopover({ source: event.currentTarget })
   }
   const bump = (by) => change({ size: Math.min(SIZE.max, Math.max(SIZE.min, settings.size + by)) })
   // The visible run's console. An empty list typed by its element (the checker reads this script as untyped JS).
@@ -182,6 +197,17 @@
     const themeWatch = new MutationObserver(readDark)
     themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
     scheme.addEventListener('change', readDark)
+    // Types (#1387): TypeScript in a worker of its own, started the first time someone uses the editor (focus, a
+    // hover or a completion): it is larger than the rest of the page together. Then its errors follow each compile.
+    const typing = typesClient(() => checkTypes())
+    function checkTypes() {
+      const source = editor.get()
+      typing.diagnostics(source).then((list) => {
+        if (editor.get() !== source) return // typed over meanwhile: the next compile asks again
+        editor.typeErrors(list ?? [])
+        box?.closest('.repl')?.setAttribute('data-types', '')
+      })
+    }
     const editor = createEditor(
       area,
       (source) => {
@@ -192,7 +218,9 @@
         timer = setTimeout(run, 250)
       },
       [{ key: 'Shift-Alt-f', run: () => (tidy(), true) }],
+      typing.types,
     )
+    editor.view.contentDOM.addEventListener('focus', () => typing.started() || checkTypes(), { once: true })
     // Formatting runs in the worker too; its answer carries a number of its own, apart from the runs'.
     let formatId = 0
     let formatting = '' // the source sent: typed over meanwhile, the answer is dropped
@@ -235,9 +263,13 @@
       if (reply.error) {
         errors = [reply.error]
         editor.error(reply.error) // on its line in the editor (#1386)
+        editor.where({}) // the tints are for code that compiled
         return
       }
       editor.error(null)
+      editor.where(reply.where)
+      gzip = reply.gzip
+      if (typing.started()) checkTypes()
       output = { server: reply.server, client: reply.client ?? '', html: output.html }
       // A fresh frame, hidden until it has rendered; a run still rendering is dropped for this one.
       pending.frame.remove()
@@ -303,6 +335,7 @@
     onDispose(() => {
       removeEventListener('message', onMessage)
       themeWatch.disconnect()
+      typing.stop()
       removeEventListener('resize', place)
       scheme.removeEventListener('change', readDark)
       clearTimeout(timer)
@@ -332,17 +365,25 @@
     <label class="repl-examples">
       <span class="repl-examples-text">Example</span>
       <select (change)="pick($event.target)">
-        <option value="">Choose…</option>
+        <option value="">Examples…</option>
         @for (s of starters; track s.name) {
           <option [value]="s.name">{{ s.name }}</option>
         }
       </select>
     </label>
-    <button type="button" class="repl-button" (click)="tidy()" title="Format (Shift+Alt+F)" aria-keyshortcuts="Shift+Alt+F">Format</button>
-    <button type="button" class="repl-button" (click)="share()">Share</button>
-    <button type="button" class="repl-button repl-cog" popovertarget="repl-settings" aria-label="Editor settings" title="Editor settings">
-      <icon name="lucide:settings" />
-    </button>
+    {{-- One tab stop, the arrows inside it (ui-primitives' toolbar); the icon buttons are named by their tooltips. --}}
+    <ui-toolbar label="Playground actions" class="repl-actions">
+      <ui-tooltip-trigger target="repl-format-tip" class="repl-button repl-icon" aria-label="Format" aria-keyshortcuts="Shift+Alt+F" (click)="tidy()">
+        <icon name="lucide:wand-sparkles" />
+      </ui-tooltip-trigger>
+      <ui-tooltip id="repl-format-tip" side="bottom">Format · Shift+Alt+F</ui-tooltip>
+      <ui-tooltip-trigger target="repl-settings-tip" class="repl-button repl-icon repl-cog" aria-label="Editor settings" aria-controls="repl-settings" (pointerdown)="pressCog()" (click)="toggleSettings($event)">
+        <icon name="lucide:settings" />
+      </ui-tooltip-trigger>
+      <ui-tooltip id="repl-settings-tip" side="bottom">Editor settings</ui-tooltip>
+      <ui-toolbar-separator />
+      <button type="button" class="repl-button repl-share" (click)="share()">Share</button>
+    </ui-toolbar>
     <div id="repl-settings" class="repl-settings" popover>
       <h2>Editor</h2>
       <div class="repl-field">
@@ -371,9 +412,10 @@
         <input type="checkbox" [checked]="settings.wrap" (change)="change({ wrap: $event.target.checked })" />
         <span>Wrap long lines</span>
       </label>
+      <h3>Keyboard</h3>
+      <p id="repl-keys" class="repl-keys">Tab indents · Shift+Alt+F formats · Ctrl+Space completes · Esc, then Tab, leaves the editor</p>
     </div>
     <p class="repl-status" role="status">{{ status }}</p>
-    <p id="repl-keys" class="repl-help">Tab indents · Shift+Alt+F formats · Esc, then Tab, leaves the editor</p>
   </div>
   <div class="repl-panes" [style]="'--split: ' + split + '%'">
     <div class="repl-editor-pane">
@@ -386,8 +428,14 @@
           autocapitalize="off"
           autocomplete="off"
         ></textarea>
+        <p class="repl-where-key">
+          Runs:
+          <span class="key-server">Server only</span>
+          <span class="key-both">Server, then the browser</span>
+          <span class="key-live">Updated in the browser</span>
+        </p>
       </div>
-      <div aria-live="polite">
+      <div class="repl-error-region" aria-live="polite">
         @if (errors.length) {
           <ul class="repl-errors">
             @for (e of errors; track $index) {
@@ -437,6 +485,14 @@
           Debug
         </button>
       </div>
+      @if (sizeText) {
+        <p
+          class="repl-js-size"
+          [title]="gzip ? 'The component\'s browser code, gzipped (as compiled, before minifying; the runtime is extra)' : 'Nothing runs in the browser: the page is HTML'"
+        >
+          {{ sizeText }}
+        </p>
+      }
       <button
         type="button"
         class="repl-console-toggle"
