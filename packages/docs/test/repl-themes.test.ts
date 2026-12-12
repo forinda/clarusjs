@@ -23,3 +23,14 @@ test('"Match site" is Light on a light page and Dark on a dark one', () => {
   expect(cssVars({ ...defaults, size: 18 }, false)['--ed-size']).toBe('18px')
   expect(SIZE.min).toBeLessThan(SIZE.max)
 })
+
+test('settings: run as you type is on unless turned off; anything else saved is the default', async () => {
+  const { load } = await import('../src/repl/editor-themes.ts')
+  const store = new Map<string, string>()
+  globalThis.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as Storage
+  expect(load().autoRun).toBe(true)
+  store.set('clarusjs-repl-editor', JSON.stringify({ autoRun: false }))
+  expect(load().autoRun).toBe(false)
+  store.set('clarusjs-repl-editor', JSON.stringify({ autoRun: 'no' }))
+  expect(load().autoRun).toBe(true)
+})

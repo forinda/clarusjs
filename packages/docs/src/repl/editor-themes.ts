@@ -48,8 +48,8 @@ export const FONTS = [
 
 export const SIZE = { min: 12, max: 24, default: 14 }
 
-export type Settings = { theme: string; size: number; font: string; wrap: boolean }
-export const defaults: Settings = { theme: 'site', size: SIZE.default, font: 'jetbrains', wrap: false }
+export type Settings = { theme: string; size: number; font: string; wrap: boolean; autoRun: boolean }
+export const defaults: Settings = { theme: 'site', size: SIZE.default, font: 'jetbrains', wrap: false, autoRun: true }
 
 const KEY = 'clarusjs-repl-editor'
 
@@ -64,6 +64,7 @@ export function load(): Settings {
     size: Number.isInteger(saved.size) && saved.size! >= SIZE.min && saved.size! <= SIZE.max ? saved.size! : defaults.size,
     font: FONTS.some((f) => f.key === saved.font) ? saved.font! : defaults.font,
     wrap: typeof saved.wrap === 'boolean' ? saved.wrap : defaults.wrap,
+    autoRun: typeof saved.autoRun === 'boolean' ? saved.autoRun : defaults.autoRun,
   }
 }
 
