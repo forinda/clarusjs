@@ -53,10 +53,32 @@
     </div>
   </section>
 
-  {{-- The bento (#372): what clarusjs gives you, with the live parts as cards. --}}
+  {{-- In numbers (#1376, the proof row of #1204): real figures, a strip without frames. --}}
+  <section class="proof" aria-label="clarusjs in numbers">
+    <dl>
+      <div><dt>runtime in the browser, gzipped</dt><dd>6.1 KB</dd></div>
+      <div><dt>of JavaScript on a page without islands</dt><dd>0 KB</dd></div>
+      <div><dt>rendering modes: static, server, client</dt><dd>3</dd></div>
+      <div><dt>packages on npm, from content to an editor</dt><dd>10</dd></div>
+    </dl>
+  </section>
+
+  {{-- The bento (#372, #1376): four features, sized by importance; the live list is the largest. --}}
   <section class="bento-section" aria-labelledby="bento-title">
     <h2 id="bento-title">What you get</h2>
     <div class="bento">
+      <article class="bento-card bento-lead">
+        <p class="bento-kicker"><icon name="lucide:list" /> Lists</p>
+        <h3>Rows by key</h3>
+        <p>
+          <code>@for</code> renders the list on the server; in the browser, rows are added and removed by key
+          without touching the others.
+        </p>
+        <todoSummary />
+        <todoList />
+        <a class="bento-link" href="/guide/lists">Lists and keys →</a>
+      </article>
+
       <article class="bento-card span-2">
         <p class="bento-kicker"><icon name="lucide:code" /> HTML first</p>
         <h3>No script, no JavaScript</h3>
@@ -75,25 +97,7 @@
         <p>Nothing renders twice, so nothing can mismatch.</p>
       </article>
 
-      <article class="bento-card span-2">
-        <p class="bento-kicker"><icon name="lucide:feather" /> Small</p>
-        <h3>A runtime of about 6 KB</h3>
-        <p class="bento-stat">6.1 KB</p>
-        <p>Gzipped, in the browser. A size test in the repo keeps it there, and another keeps this number true.</p>
-      </article>
-
-      <article class="bento-card span-3">
-        <p class="bento-kicker"><icon name="lucide:list" /> Lists</p>
-        <h3>Rows by key</h3>
-        <p>
-          <code>@for</code> renders the list on the server; in the browser, rows are added and removed by key
-          without touching the others.
-        </p>
-        <todoSummary />
-        <todoList />
-      </article>
-
-      <article class="bento-card span-3">
+      <article class="bento-card span-6">
         <p class="bento-kicker"><icon name="lucide:shield-check" /> Checked</p>
         <h3>Errors at build time</h3>
         <p>
@@ -104,26 +108,76 @@ src/pages/index.tscl:3:13 error TS2339:
   Property 'nmae' does not exist on type 'User'.</code></pre>
         <a class="bento-link" href="/guide/type-checking">Type checking →</a>
       </article>
+    </div>
+  </section>
 
-      <article class="bento-card span-3">
+  {{-- Two features in depth (#1376): text beside its visual, sides alternating, no frame. --}}
+  <section class="feature-rows" aria-label="Rendering and AI agents">
+    <div class="feature-row">
+      <div class="feature-text">
         <p class="bento-kicker"><icon name="lucide:route" /> Rendering</p>
-        <h3>Static, server or client</h3>
+        <h3>Static, server or client, per route</h3>
+        <p>Most pages build to static HTML. Pages that need a request render on the server, and an app's routes can run in the browser. You pick per route, in one project.</p>
+        <a class="bento-link" href="/guide/rendering-modes">Rendering modes →</a>
+      </div>
+      <div class="feature-visual">
         <ul class="bento-routes">
           <li><code>/</code><span>static</span></li>
           <li><code>/account/*</code><span>server</span></li>
           <li><code>/app/*</code><span>client</span></li>
         </ul>
-        <a class="bento-link" href="/guide/rendering-modes">Rendering modes →</a>
-      </article>
-
-      <article class="bento-card span-3">
+      </div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-text">
         <p class="bento-kicker"><icon name="lucide:bot" /> AI agents</p>
         <h3>Checks for agents too</h3>
-        <p>An MCP server to check, compile and search the docs, and the conventions for <code>AGENTS.md</code>.</p>
-        <pre class="bento-code bento-terminal" tabindex="0"><code verbatim>$ npx @clarusjs/ai agents</code></pre>
+        <p>An MCP server to check, compile and search the docs, and the conventions for <code>AGENTS.md</code>, so an agent's templates get the same errors yours do.</p>
         <a class="bento-link" href="/guide/ai-coding">AI coding →</a>
-      </article>
+      </div>
+      <div class="feature-visual">
+        <pre class="bento-code bento-terminal" tabindex="0"><code verbatim>$ npx @clarusjs/ai agents</code></pre>
+        <pre class="bento-code" tabindex="0"><code verbatim>// .mcp.json
+{
+  "mcpServers": {
+    "clarusjs": {
+      "command": "npx",
+      "args": ["-y", "@clarusjs/ai", "mcp"]
+    }
+  }
+}</code></pre>
+      </div>
     </div>
+  </section>
+
+  {{-- The family (#1377): the two sites built on it, then every published package, as a list. --}}
+  <section class="family" aria-labelledby="family-title">
+    <h2 id="family-title">The clarusjs family</h2>
+    <div class="family-sites">
+      <div class="family-site">
+        <p class="bento-kicker"><icon name="lucide:sparkles" /> UI inspiration</p>
+        <h3><a href="https://inspo.clarusjs.com">clarusjs-inspo</a></h3>
+        <p>Researched page sections, components and themes to compose, compare and export, with guides on colour, type, spacing and layout. Agents can use it too: its MCP server is at <code>inspo.clarusjs.com/mcp</code>.</p>
+      </div>
+      <div class="family-site">
+        <p class="bento-kicker"><icon name="lucide:component" /> Components</p>
+        <h3><a href="https://ui.clarusjs.com">ui.clarusjs.com</a></h3>
+        <p>Accessible, server-rendered components for clarusjs: copy a file, own it, and theme it with <code>--ui-</code> tokens.</p>
+      </div>
+    </div>
+    <h3 class="family-sub">Packages</h3>
+    <ul class="packages">
+        <li><a href="https://www.npmjs.com/package/clarusjs"><code>clarusjs</code></a><span>the compiler, runtime and Vite plugin: templates to server HTML, islands for the rest</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/content"><code>@clarusjs/content</code></a><span>Markdown pages: frontmatter, layouts and components in Markdown</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/theme-docs"><code>@clarusjs/theme-docs</code></a><span>this site's theme: header, sidebar, search, dark mode, looks</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/ui-primitives"><code>@clarusjs/ui-primitives</code></a><span>accessible behaviours: roving focus, typeahead, dismiss, positioning</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/ui"><code>@clarusjs/ui</code></a><span>design tokens and thin styles over the primitives, light and dark</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/editor"><code>@clarusjs/editor</code></a><span>a rich-text editor: a composer to drop in, or parts to build your own</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/ai"><code>@clarusjs/ai</code></a><span>an MCP server, AGENTS.md and a skill for coding agents</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/language-server"><code>@clarusjs/language-server</code></a><span>.tscl in any editor: errors, completions, hovers</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/eslint-plugin"><code>@clarusjs/eslint-plugin</code></a><span>ESLint for .tscl: your rules in scripts, clarusjs's in templates</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/prettier-plugin"><code>@clarusjs/prettier-plugin</code></a><span>Prettier for .tscl components</span></li>
+    </ul>
   </section>
 
   {{-- Two ways in: a path to follow once (Learn), or a reference to come back to (Docs). --}}
@@ -182,6 +236,138 @@ src/pages/index.tscl:3:13 error TS2339:
   }
   .bento-card.span-3 {
     grid-column: span 3;
+  }
+  /* #1376: the largest tile is the live one (four columns, two rows); Checked spans the row under them. */
+  .bento-card.bento-lead {
+    grid-column: span 4;
+    grid-row: span 2;
+  }
+  .bento-card.span-6 {
+    grid-column: 1 / -1;
+  }
+  /* In numbers: figures on the page itself, divided by hairlines, no frames. */
+  .proof dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 48px 0 0;
+  }
+  .proof dl > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 4px 24px;
+    border-left: 1px solid var(--rule);
+  }
+  .proof dl > div:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .proof dd {
+    margin: 0;
+    font-family: var(--heading-font, inherit);
+    font-size: var(--text-3xl, 2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--fg);
+  }
+  .proof dt {
+    color: var(--muted);
+    font-size: var(--text-sm, 0.875rem);
+  }
+  /* The family: two sites side by side split by a hairline, then the packages as a two-column list without frames. */
+  .family h2 {
+    text-align: center;
+    margin: 72px 0 24px;
+    font-size: clamp(24px, 3vw, 30px);
+  }
+  .family-sites {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-block: 1px solid var(--rule);
+  }
+  .family-site {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    padding: 28px 32px 28px 0;
+  }
+  .family-site + .family-site {
+    padding: 28px 0 28px 32px;
+    border-left: 1px solid var(--rule);
+  }
+  .family-site h3 {
+    margin: 0;
+    font-size: var(--text-2xl, 1.5rem);
+  }
+  .family-site p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .family-site code {
+    white-space: nowrap;
+  }
+  .family-sub {
+    margin: 32px 0 8px;
+    font-size: var(--text-lg, 1.1rem);
+  }
+  .packages {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .packages li {
+    display: grid;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+    min-width: 0;
+  }
+  .packages a {
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .packages span {
+    color: var(--muted);
+    font-size: var(--text-sm, 0.875rem);
+  }
+  /* Two features in depth: text beside its visual, the second row mirrored. */
+  .feature-rows {
+    display: grid;
+    gap: 64px;
+    margin: 72px 0 24px;
+  }
+  .feature-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: center;
+  }
+  .feature-row:nth-child(even) .feature-text {
+    order: 2;
+  }
+  .feature-text {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+  }
+  .feature-text h3 {
+    margin: 0;
+    font-size: var(--text-2xl, 1.5rem);
+  }
+  .feature-text p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .feature-visual {
+    display: grid;
+    gap: 12px;
+  }
+  .feature-visual .bento-routes {
+    font-size: var(--text-md, 1rem);
   }
   .bento-card h3 {
     margin: 0;
@@ -301,8 +487,42 @@ src/pages/index.tscl:3:13 error TS2339:
     .bento-card.span-2 {
       grid-column: span 1;
     }
-    .bento-card.span-3 {
+    .bento-card.span-3,
+    .bento-card.bento-lead {
       grid-column: span 2;
+    }
+    .bento-card.bento-lead {
+      grid-row: auto;
+    }
+    .proof dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 24px;
+    }
+    .proof dl > div:nth-child(odd) {
+      border-left: 0;
+      padding-left: 0;
+    }
+    .feature-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+    .feature-row:nth-child(even) .feature-text {
+      order: 0;
+    }
+    .feature-rows {
+      gap: 48px;
+    }
+    .family-sites,
+    .packages {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .family-site,
+    .family-site + .family-site {
+      padding: 20px 0;
+      border-left: 0;
+    }
+    .family-site + .family-site {
+      border-top: 1px solid var(--rule);
     }
   }
   @media (max-width: 639px) {
@@ -310,8 +530,15 @@ src/pages/index.tscl:3:13 error TS2339:
       grid-template-columns: minmax(0, 1fr);
     }
     .bento-card.span-2,
-    .bento-card.span-3 {
+    .bento-card.span-3,
+    .bento-card.bento-lead {
       grid-column: auto;
+    }
+    .proof dl > div {
+      padding: 4px 16px;
+    }
+    .proof dd {
+      font-size: var(--text-2xl, 1.5rem);
     }
     .bento-card {
       padding: 20px;
