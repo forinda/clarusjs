@@ -99,8 +99,8 @@ test('parts round with --ui-radius-*, not Tailwind radius utilities; chrome cont
   const parts = readdirSync(resolve(import.meta.dirname, '../src'), { recursive: true })
     .map(String)
     .filter((f) => f.endsWith('.tscl'))
-  for (const f of parts) expect(readFileSync(resolve(import.meta.dirname, '../src', f), 'utf8'), f).not.toMatch(/\brounded(-(sm|md|lg|xl|2xl|full))?(?=[\s"'])/)
-  expect(bare('src/styles/theme.css')).not.toMatch(/@apply[^;]*\brounded(-(sm|md|lg|xl|2xl))?\b/)
+  for (const f of parts) expect(readFileSync(resolve(import.meta.dirname, '../src', f), 'utf8'), f).not.toMatch(/\brounded(-(t|r|b|l|tl|tr|br|bl|s|e|ss|se|es|ee|x|y))?(-(none|sm|md|lg|xl|2xl|3xl|full))?(?=[\s"'])/) // one corner or side too
+  expect(bare('src/styles/theme.css')).not.toMatch(/@apply[^;]*\brounded(-(t|r|b|l|tl|tr|br|bl|s|e|ss|se|es|ee|x|y))?(-(none|sm|md|lg|xl|2xl|3xl|full))?\b/)
   const css = bare('src/styles/theme.css')
   for (const sel of ['.social a, .more-button, .menu-button {', '.theme-toggle {']) {
     const rule = css.slice(css.indexOf(sel), css.indexOf('}', css.indexOf(sel)))
