@@ -14,21 +14,26 @@
 
 <style scoped>
   /* Scoped to this component: :scope is the <aside>; slot content inside it is styled too. */
+  /* Each kind reads a token, so a site retints callouts from its CSS (#1167): --callout-<kind> for the edge,
+     --callout-<kind>-soft for the background. The defaults are the theme's. */
   :scope {
-    border-left: 3px solid var(--accent);
-    background: var(--accent-soft);
+    border-left: 3px solid var(--callout-info, var(--accent));
+    background: var(--callout-info-soft, var(--accent-soft));
     padding: 12px 16px;
-    border-radius: 0 8px 8px 0;
+    border-radius: 0 var(--ui-radius-md, 8px) var(--ui-radius-md, 8px) 0;
     margin: 24px 0;
   }
   .tip {
-    border-left-color: #2f9e6e;
+    border-left-color: var(--callout-tip, #2f9e6e);
+    background: var(--callout-tip-soft, var(--accent-soft));
   }
   .warning {
-    border-left-color: #c98a12;
+    border-left-color: var(--callout-warning, #c98a12);
+    background: var(--callout-warning-soft, var(--accent-soft));
   }
   .danger {
-    border-left-color: #d0453b;
+    border-left-color: var(--callout-danger, #d0453b);
+    background: var(--callout-danger-soft, var(--accent-soft));
   }
   .callout-title {
     margin: 0 0 4px;

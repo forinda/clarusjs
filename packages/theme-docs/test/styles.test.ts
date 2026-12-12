@@ -93,3 +93,30 @@ test('a built-in look: its rules all in the look layer, outside it only a :root 
     }
   }
 })
+
+// #1208: corners and chrome heights from @clarusjs/ui's tokens, so one page has one set (and a look can change them).
+test('parts round with --ui-radius-*, not Tailwind radius utilities; chrome controls take --ui-control-* heights', () => {
+  const parts = readdirSync(resolve(import.meta.dirname, '../src'), { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith('.tscl'))
+  for (const f of parts) expect(readFileSync(resolve(import.meta.dirname, '../src', f), 'utf8'), f).not.toMatch(/\brounded(-(sm|md|lg|xl|2xl|full))?(?=[\s"'])/)
+  expect(bare('src/styles/theme.css')).not.toMatch(/@apply[^;]*\brounded(-(sm|md|lg|xl|2xl))?\b/)
+  const css = bare('src/styles/theme.css')
+  for (const sel of ['.social a, .more-button, .menu-button {', '.theme-toggle {']) {
+    const rule = css.slice(css.indexOf(sel), css.indexOf('}', css.indexOf(sel)))
+    expect(rule, sel).toMatch(/height: var\(--ui-control-(sm|md)/)
+  }
+})
+
+// #1205: one type scale with @clarusjs/ui. Sizes read the theme's --text-* steps (from --ui-text-*); a literal px size
+// only as a var() fallback. Prose keeps 1rem (--text-body), the docs' reading size.
+test('text sizes come from the --text-* steps: no literal px size, no Tailwind text size, nothing under 12px', () => {
+  const src = (f: string) => bare(f).replace(/var\([^()]*(\([^()]*\))?[^()]*\)/g, 'var()') // fallbacks aside
+  for (const f of ['src/styles/theme.css', 'src/lesson.css', ...looks().map((l) => `src/looks/${l}`)]) {
+    expect(src(f), f).not.toMatch(/font-size:\s*[\d.]+px/)
+    expect(src(f), f).not.toMatch(/font:[^;]*\b[\d.]+px/)
+  }
+  const parts = readdirSync(resolve(root, 'src'), { recursive: true }).map(String).filter((f) => f.endsWith('.tscl'))
+  for (const f of parts) expect(readFileSync(resolve(root, 'src', f), 'utf8'), f).not.toMatch(/\btext-(\[[\d.]+px\]|xs|sm|base|lg|xl)(?=[\s"'])/)
+  expect(bare('src/styles/theme.css')).toMatch(/--text-xs: var\(--ui-text-xs, [^)]+\)/)
+})

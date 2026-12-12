@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { crumb, lessonOf, lessonLayoutOf, type Section, type ThemeConfig } from '../src/nav.ts'
+import { crumb, topNav, lessonOf, lessonLayoutOf, type Section, type ThemeConfig } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -35,4 +35,16 @@ test('#1354: the crumb names the section and the group, once when they have the 
   ]
   expect(crumb(sections, '/components/dialog')).toBe('Components')
   expect(crumb(sections, '/guide/lists')).toBe('Guide › Templates')
+})
+
+test("#1354: topNav puts sections that share a menu name in one entry, where the first of them is", () => {
+  const s = (key: string, menu?: string): Section => ({ key, title: key, href: `/${key}`, groups: [], ...(menu ? { menu } : {}) })
+  const sections = [s('learn'), s('guide', 'Docs'), s('sites', 'Docs'), s('repl'), s('api', 'Docs')]
+  expect(topNav(sections).map((e) => [e.menu ?? '', e.sections.map((x) => x.key)])).toEqual([
+    ['', ['learn']],
+    ['Docs', ['guide', 'sites', 'api']],
+    ['', ['repl']],
+  ])
+  // Without menus: one entry a section, as before.
+  expect(topNav([s('a'), s('b')]).map((e) => e.sections[0]!.key)).toEqual(['a', 'b'])
 })

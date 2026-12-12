@@ -339,11 +339,10 @@ function renderer(options: MarkdownOptions): Md {
     return out + '</div>\n'
   }
 
-  // A table can take focus: when it scrolls sideways on a small screen, keyboard users can scroll it (WCAG 2.1.1).
-  md.renderer.rules.table_open = (tokens, i, options, _env, self) => {
-    tokens[i]!.attrSet('tabindex', '0')
-    return self.renderToken(tokens, i, options)
-  }
+  // A table sits in a wrapper that scrolls it sideways on a small screen, so the table keeps display: table (a frame,
+  // width: 100%, #1169). The wrapper takes focus, so keyboard users can scroll it (WCAG 2.1.1).
+  md.renderer.rules.table_open = (tokens, i, options, _env, self) => '<div class="table-wrap" tabindex="0">\n' + self.renderToken(tokens, i, options)
+  md.renderer.rules.table_close = (tokens, i, options, _env, self) => self.renderToken(tokens, i, options) + '</div>\n'
 
   // ```lang {1,3} [title] :line-numbers (or :no-line-numbers, with lineNumbers on)
   md.renderer.rules.fence = (tokens, i, _o, env) => {

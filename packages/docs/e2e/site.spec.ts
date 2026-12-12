@@ -253,6 +253,17 @@ test('a verbatim element in a Markdown page shows its text as written', async ({
   await expect(page.locator('.lead code').first()).toHaveText('{{ }}')
 })
 
+test('#1167: each callout kind reads a token for its edge and background, defaulting to the old colours', async ({ page }) => {
+  await page.goto('/guide/attributes')
+  const tip = page.locator('aside.callout.tip').first()
+  const look = () => tip.evaluate((el) => [getComputedStyle(el).borderLeftColor, getComputedStyle(el).backgroundColor])
+  const [edge, background] = await look()
+  expect(edge).toBe('rgb(47, 158, 110)') // #2f9e6e, as before
+  await page.addStyleTag({ content: ':root { --callout-tip: rgb(1, 2, 3); --callout-tip-soft: rgb(4, 5, 6); }' })
+  expect(await look()).toEqual(['rgb(1, 2, 3)', 'rgb(4, 5, 6)'])
+  expect(background).not.toBe('rgb(4, 5, 6)')
+})
+
 test('named slot: a callout shows its filled title, or the fallback from its type', async ({ page }) => {
   await page.goto('/guide/state')
   await expect(page.locator('.callout.warning .callout-title')).toHaveText('Island props and state are public')
@@ -812,6 +823,24 @@ test('#916: inline code wraps at 320px instead of widening the page', async ({ p
   const lines = await page.locator('.content table code').evaluateAll((codes) => codes.map((c) => c.getClientRects().length))
   expect(lines.length).toBeGreaterThan(0)
   expect(lines.every((n) => n === 1)).toBe(true)
+})
+
+test('#1169: a Markdown table fills the column as a table; its wrapper scrolls it on a phone and takes focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/docs-sites/customizing') // its token tables are Markdown
+  const wrap = page.locator('.content .table-wrap').first()
+  const table = wrap.locator('> table')
+  expect(await table.evaluate((t) => getComputedStyle(t).display)).toBe('table')
+  // width: 100% holds now: a site's frame on the table spans the column, not just its columns
+  expect(await table.evaluate((t) => Math.round(t.getBoundingClientRect().width))).toBe(await wrap.evaluate((w) => w.clientWidth))
+  // On a phone the wide one scrolls inside its wrapper, not the page, and its wrapper takes focus
+  await page.setViewportSize({ width: 375, height: 800 })
+  const wraps = page.locator('.content .table-wrap')
+  const scrolling = await wraps.evaluateAll((ws) => ws.findIndex((w) => w.scrollWidth > w.clientWidth))
+  expect(scrolling).toBeGreaterThanOrEqual(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await wraps.nth(scrolling).focus()
+  await expect(wraps.nth(scrolling)).toBeFocused()
 })
 
 test('#916: a <summary> gets the focus ring, like links and buttons', async ({ page }) => {
@@ -1739,6 +1768,48 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   await expect(list).toBeHidden()
 })
 
+test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites, Components, Reference), Playground, UI', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/guide/getting-started')
+  const nav = page.locator('header nav.top-nav')
+  await expect(nav.locator(':scope > a, :scope > .top-menu > button')).toHaveText(['Learn', 'Docs', 'Playground', /^UI/])
+  const docs = nav.getByRole('button', { name: 'Docs' })
+  await expect(docs).toHaveAttribute('data-current', '') // the page is in one of its sections
+  const menu = nav.locator('.top-menu [popover]')
+  await expect(menu).toBeHidden()
+  await docs.click()
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('link')).toHaveText(['Guide', 'Docs sites', 'Components', 'Reference'])
+  await expect(menu.getByRole('link', { name: 'Guide' })).toHaveAttribute('aria-current', 'true')
+  // Below its button, not over it
+  const [button, list] = [(await docs.boundingBox())!, (await menu.boundingBox())!]
+  expect(list.y).toBeGreaterThanOrEqual(button.y + button.height - 1)
+  expect(Math.abs(list.x - button.x)).toBeLessThan(40)
+  // Escape closes it and focus goes back to Docs; a click outside closes it too
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(docs).toBeFocused()
+  await docs.click()
+  await page.locator('main h1').click()
+  await expect(menu).toBeHidden()
+  // A link in it goes to its page
+  await docs.click()
+  await menu.getByRole('link', { name: 'Reference' }).click()
+  await expect(page).toHaveURL(/\/reference\//)
+  await expect(nav.locator('.top-menu [popover]')).toBeHidden()
+})
+
+test('#1369: a Learn page\'s header, with its XP chip, fits a phone: nothing scrolls sideways, the theme toggle is in view', async ({ page }) => {
+  for (const width of [390, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/learn/progress')
+    await expect(page.locator('.site-header .xp-chip')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBe(0)
+    const toggle = (await page.locator('.site-header .theme-toggle').boundingBox())!
+    expect(toggle.x + toggle.width, `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
 test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section links as a modal drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/')
@@ -2399,11 +2470,13 @@ test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility;
     return {
       h1: style(h1).fontSize,
       h2: style(content.querySelector('h2')!).fontSize,
+      // the theme's h2 step (#1205), measured on an element of that size
+      step: (() => { const probe = document.createElement('span'); probe.style.fontSize = 'var(--text-2xl)'; content.append(probe); const size = style(probe).fontSize; probe.remove(); return size })(),
       mobile: style(document.querySelector('#t-mobile')!).display,
       flex: style(document.querySelector('#t-flex')!).display,
     }
   })
-  expect(css).toEqual({ h1: '60px', h2: '25px', mobile: 'none', flex: 'flex' })
+  expect(css).toEqual({ h1: '60px', h2: css.step, step: css.step, mobile: 'none', flex: 'flex' }) // the utility wins; the rest keep the theme's
 })
 
 test('the theme reads the --ui-* tokens: one accent restyles the header, the sidebar and the UI parts', async ({ page }) => {

@@ -8,7 +8,7 @@
 @import learnStatus from '../learn-status.tscl'
 @import drawerModal from './drawer-modal.tscl'
 <script lang="ts">
-  import { sectionKey, lessonsOf } from '../nav.ts'
+  import { sectionKey, lessonsOf, topNav } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -60,7 +60,9 @@
   <a class="brand" href="/"
     >@if (props.config.brand.logo) {<img [src]="props.config.brand.logo" alt="" width="28" height="28">}<span>{{ props.config.brand.text }}@if (props.config.brand.accent) {<span class="js">{{ props.config.brand.accent }}</span>}</span></a
   >
-  <nav class="top-nav" aria-label="Main">@for (s of props.config.sections; track s.key) {<a [href]="s.href" [aria-current]="sectionKey(props.config.sections, props.path) === s.key ? 'true' : false">{{ s.title }}</a>}@for (l of props.config.links ?? []; track l.href) {<a class="top-link" [href]="l.href">{{ l.label }}<span aria-hidden="true"> ↗</span></a>}</nav>
+  {{-- Sections that share a `menu` are one entry (#1354): a button and a popover, which closes on Escape and on a click
+       outside, without JavaScript. Anchored under its button; without anchor positioning, under the header. --}}
+  <nav class="top-nav" aria-label="Main">@for (e of topNav(props.config.sections); track e.sections[0]!.key) {@if (e.menu) {<span class="top-menu"><button type="button" [popovertarget]="'top-menu-' + e.sections[0]!.key" [style.anchor-name]="'--top-menu-' + e.sections[0]!.key" [data-current]="e.sections.some((s) => sectionKey(props.config.sections, props.path) === s.key) ? '' : false">{{ e.menu }}</button><span popover [id]="'top-menu-' + e.sections[0]!.key" [style.position-anchor]="'--top-menu-' + e.sections[0]!.key">@for (s of e.sections; track s.key) {<a [href]="s.href" [aria-current]="sectionKey(props.config.sections, props.path) === s.key ? 'true' : false">{{ s.title }}</a>}</span></span>} @else {<a [href]="e.sections[0]!.href" [aria-current]="sectionKey(props.config.sections, props.path) === e.sections[0]!.key ? 'true' : false">{{ e.sections[0]!.title }}</a>}}@for (l of props.config.links ?? []; track l.href) {<a class="top-link" [href]="l.href">{{ l.label }}<span aria-hidden="true"> ↗</span></a>}</nav>
   <div class="header-end">
     {{-- On Learn pages: the XP chip, and the sidebar's lessons marked done, current or locked. --}}
     @if (props.config.learn && sectionKey(props.config.sections, props.path) === props.config.learn.section) {<learnStatus [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
