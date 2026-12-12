@@ -73,7 +73,11 @@
             [lessons]="lessonsOf(props.config)"
             [path]="props.path"
             [eyebrow]="props.config.sections.find((s) => s.key === props.config.learn?.section)?.title ?? 'Learn'"
-            [course]="lessonOf(props.config, props.path).course"
+            [course]="
+              props.config.sections
+                .find((s) => s.key === props.config.learn?.section)
+                ?.groups.find((g) => g.items.some((i) => i.href === props.path))?.title ?? ''
+            "
             [steps]="props.headings.filter((h) => h.level === 2)"
             [progress]="props.config.learn.progress"
           />

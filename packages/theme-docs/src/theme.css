@@ -559,7 +559,7 @@
     gap: 10px;
     font-weight: var(--ui-weight-semibold, 600);
     font-size: 18px;
-    font-family: var(--ui-font-heading, inherit);
+    font-family: var(--heading-font, inherit);
   }
   .js {
     color: var(--accent);
@@ -602,7 +602,7 @@
     }
   }
   h1, h2, h3, h4 {
-    font-family: var(--ui-font-heading, inherit);
+    font-family: var(--heading-font, inherit);
   }
   h1, h2 {
     line-height: 1.2;

@@ -64,8 +64,11 @@ test("the look layer comes after the theme's, whichever stylesheet loads first",
   }
 })
 
-test("headings take @clarusjs/ui's --ui-font-heading, and inherit the page font without it", () => {
-  expect(bare('src/theme.css')).toMatch(/h1,\s*h2,\s*h3,\s*h4 \{\s*font-family: var\(--ui-font-heading, inherit\);/)
+// The theme's own token, unset by default: @clarusjs/ui always sets --ui-font-heading (to --ui-font), so reading that
+// would give a site that sets only --sans system-ui headings under its own body font.
+test('headings take --heading-font, and inherit the page font without it', () => {
+  expect(bare('src/theme.css')).toMatch(/h1,\s*h2,\s*h3,\s*h4 \{\s*font-family: var\(--heading-font, inherit\);/)
+  expect(bare('src/theme.css')).not.toContain('--ui-font-heading')
 })
 
 const looks = () => readdirSync(resolve(root, 'src/looks')).filter((f) => f.endsWith('.css'))
