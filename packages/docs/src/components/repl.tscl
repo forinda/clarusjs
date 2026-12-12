@@ -1,5 +1,5 @@
 {{--
-  The playground (#243, #230): a .tscl editor (a textarea over its highlighting), compiled in a Web Worker on each edit
+  The playground (#243, #230): a .tscl editor (CodeMirror over a textarea, #1386), compiled in a Web Worker on each edit
   (typing stays smooth), and a sandboxed preview frame that renders and runs the result. The visitor's code only ever
   runs in a frame, a fresh one per run (so a run's timers and listeners end with it), and its loops are guarded (the
   frame shares this page's thread). Tabs show what the compiler made: the server and client modules and the HTML.
@@ -10,7 +10,8 @@
   import runtime from 'virtual:repl-runtime'
   import CompileWorker from '~/repl/compile.worker.ts?worker'
   import { frameDoc } from '~/repl/frame.ts'
-  import { highlightTscl } from '~/repl/highlight.ts'
+  import { createEditor } from '~/repl/editor.ts'
+  import { FONTS, SIZE, THEMES, cssVars, defaults, load, save } from '~/repl/editor-themes.ts'
   import { decode, encode } from '~/repl/share.ts'
   import { starters } from '~/repl/starters.ts'
 
@@ -28,6 +29,24 @@
   let view = state('preview')
   let tab = state('client')
   let consoleOpen = state(false)
+  // The editor's settings (#1386), under the cog: theme, font size and family, wrapping. Remembered in this browser.
+  let settings = state(defaults)
+  let pageDark = state(false) // for "Match site"
+  const editorStyle = derived(() =>
+    Object.entries(cssVars(settings, pageDark))
+      .map(([k, v]) => k + ': ' + v)
+      .join('; '),
+  )
+  let applyWrap = (_on) => {} // set in the browser below
+  // Format (#1386): Prettier with the clarusjs plugin, loaded on first use. Shift+Alt+F too, as in VS Code.
+  let tidy = () => {} // set in the browser below
+  function change(patch) {
+    const next = { ...settings, ...patch }
+    settings = next
+    save(next)
+    applyWrap(next.wrap)
+  }
+  const bump = (by) => change({ size: Math.min(SIZE.max, Math.max(SIZE.min, settings.size + by)) })
   // The visible run's console. An empty list typed by its element (the checker reads this script as untyped JS).
   const noLogs = () => [{ level: 'log', where: 'server', text: '' }].slice(0, 0)
   let logs = state(noLogs())
@@ -142,44 +161,83 @@
 
   if (browser) {
     const area = document.getElementById('repl-code')
-    const shown = document.getElementById('repl-highlight')
-    const lines = document.getElementById('repl-lines')
     const box = document.getElementById('repl-preview')
-    if (!(area instanceof HTMLTextAreaElement) || !shown || !lines || !box)
-      throw new Error('playground: its markup is missing')
+    if (!(area instanceof HTMLTextAreaElement) || !box) throw new Error('playground: its markup is missing')
 
     const worker = new CompileWorker()
     let seq = 0 // each run's number; only the latest one counts
     let visible = { frame: document.createElement('iframe'), id: 0 } // the preview on screen
     let pending = { frame: document.createElement('iframe'), id: 0 } // a run still rendering, shown once it replies
     let timer = setTimeout(() => {})
-    let escaped = false // Esc pressed: the next Tab leaves the editor instead of indenting
-    let typed = false // the visitor has typed: the initial source (decoded asynchronously) mustn't replace that
-
-    const sync = () => {
-      shown.scrollTop = area.scrollTop
-      shown.scrollLeft = area.scrollLeft
-      lines.scrollTop = area.scrollTop
+    // Text typed in the textarea before this ran (a slow load) is kept: the editor starts from it.
+    let typed = !!area.value // the visitor has typed: the initial source (decoded asynchronously) mustn't replace that
+    settings = load()
+    const root = document.documentElement
+    const scheme = matchMedia('(prefers-color-scheme: dark)')
+    const readDark = () => {
+      const chosen = root.getAttribute('data-theme')
+      pageDark = chosen ? chosen === 'dark' : scheme.matches
     }
-    let count = 0
-    const paint = () => {
-      shown.innerHTML = highlightTscl(area.value)
-      // The gutter: one number per line, rewritten only when the count changes.
-      const n = area.value.split('\n').length
-      if (n !== count) lines.textContent = Array.from({ length: (count = n) }, (_, i) => i + 1).join('\n')
-      sync()
+    readDark()
+    const themeWatch = new MutationObserver(readDark)
+    themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    scheme.addEventListener('change', readDark)
+    const editor = createEditor(
+      area,
+      (source) => {
+        typed = true
+        held = false
+        link(source)
+        clearTimeout(timer)
+        timer = setTimeout(run, 250)
+      },
+      [{ key: 'Shift-Alt-f', run: () => (tidy(), true) }],
+    )
+    // Formatting runs in the worker too; its answer carries a number of its own, apart from the runs'.
+    let formatId = 0
+    let formatting = '' // the source sent: typed over meanwhile, the answer is dropped
+    tidy = () => {
+      status = 'Formatting…'
+      formatting = editor.get()
+      worker.postMessage({ id: --formatId, source: formatting, format: true })
     }
 
-    const run = () => worker.postMessage({ id: ++seq, source: area.value })
+    // The settings popover opens under its cog, right-aligned to it and kept inside the window.
+    const cog = document.querySelector('.repl-cog')
+    const panel = document.getElementById('repl-settings')
+    const place = () => {
+      if (!cog || !panel?.matches(':popover-open')) return
+      const at = cog.getBoundingClientRect()
+      panel.style.top = at.bottom + 6 + 'px'
+      panel.style.left = Math.max(8, Math.min(at.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8)) + 'px'
+    }
+    panel?.addEventListener('toggle', place)
+    addEventListener('resize', place)
+    applyWrap = (on) => editor.wrap(on)
+    editor.wrap(settings.wrap)
+
+    const run = () => worker.postMessage({ id: ++seq, source: editor.get() })
 
     worker.addEventListener('message', (event) => {
       const reply = event.data
+      if (reply.id < 0) {
+        if (reply.id !== formatId) return
+        if (editor.get() !== formatting) return (status = '')
+        if ('formatError' in reply) status = "Can't format: " + reply.formatError.split('\n')[0]
+        else {
+          if (reply.formatted !== editor.get()) editor.edit(reply.formatted)
+          status = 'Formatted.'
+        }
+        return
+      }
       if (reply.id !== seq) return // a newer edit is on its way
       // A compile error keeps the last preview and output.
       if (reply.error) {
         errors = [reply.error]
+        editor.error(reply.error) // on its line in the editor (#1386)
         return
       }
+      editor.error(null)
       output = { server: reply.server, client: reply.client ?? '', html: output.html }
       // A fresh frame, hidden until it has rendered; a run still rendering is dropped for this one.
       pending.frame.remove()
@@ -234,61 +292,36 @@
 
     setSource = (source) => {
       held = false
-      area.value = source
-      paint()
+      editor.set(source) // one undoable change: Ctrl+Z brings the code before it back
       run()
       link(source)
     }
-    currentSource = () => area.value
-    runHeld = () => setSource(area.value)
+    currentSource = () => editor.get()
+    runHeld = () => setSource(editor.get())
 
-    area.addEventListener('input', () => {
-      typed = true
-      held = false
-      link(area.value)
-      paint()
-      clearTimeout(timer)
-      timer = setTimeout(run, 250)
-    })
-    area.addEventListener('scroll', sync)
-    area.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        escaped = true
-        return
-      }
-      if (event.key === 'Tab' && !escaped && !event.shiftKey) {
-        event.preventDefault()
-        // insertText keeps the browser's undo history; setRangeText where it isn't supported.
-        if (!document.execCommand('insertText', false, '  ')) {
-          area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end')
-          area.dispatchEvent(new Event('input'))
-        }
-      }
-      escaped = false
-    })
     addEventListener('message', onMessage)
     onDispose(() => {
       removeEventListener('message', onMessage)
+      themeWatch.disconnect()
+      removeEventListener('resize', place)
+      scheme.removeEventListener('change', readDark)
       clearTimeout(timer)
       worker.terminate()
     })
 
     // Text typed before this ran (a slow load) is kept; otherwise the shared code, or the first example.
-    if (area.value) {
-      typed = true
-      setSource(area.value)
-    }
+    if (typed) setSource(editor.get())
     decode(location.hash.slice(1)).then((shared) => {
       if (!typed && shared !== undefined) {
-        loaded = area.value = shared
-        paint()
+        loaded = shared
+        editor.set(shared)
         link(shared)
         held = true
       } else if (!typed) {
         loaded = starters[0].source
         setSource(loaded)
       }
-      area.closest('.repl')?.setAttribute('data-ready', '')
+      box.closest('.repl')?.setAttribute('data-ready', '')
     })
   }
 </script>
@@ -305,15 +338,46 @@
         }
       </select>
     </label>
+    <button type="button" class="repl-button" (click)="tidy()" title="Format (Shift+Alt+F)" aria-keyshortcuts="Shift+Alt+F">Format</button>
     <button type="button" class="repl-button" (click)="share()">Share</button>
+    <button type="button" class="repl-button repl-cog" popovertarget="repl-settings" aria-label="Editor settings" title="Editor settings">
+      <icon name="lucide:settings" />
+    </button>
+    <div id="repl-settings" class="repl-settings" popover>
+      <h2>Editor</h2>
+      <div class="repl-field">
+        <label for="repl-theme">Theme</label>
+        <select id="repl-theme" (change)="change({ theme: $event.target.value })">
+          @for (t of THEMES; track t.key) {
+            <option [value]="t.key" [selected]="settings.theme === t.key">{{ t.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="repl-size" role="group" aria-labelledby="repl-size-label">
+        <span id="repl-size-label">Font size</span>
+        <button type="button" aria-label="Smaller text" (click)="bump(-1)" [disabled]="settings.size <= SIZE.min">−</button>
+        <output aria-live="polite">{{ settings.size }}px</output>
+        <button type="button" aria-label="Larger text" (click)="bump(1)" [disabled]="settings.size >= SIZE.max">+</button>
+      </div>
+      <div class="repl-field">
+        <label for="repl-font">Font</label>
+        <select id="repl-font" (change)="change({ font: $event.target.value })">
+          @for (f of FONTS; track f.key) {
+            <option [value]="f.key" [selected]="settings.font === f.key">{{ f.label }}</option>
+          }
+        </select>
+      </div>
+      <label class="repl-check">
+        <input type="checkbox" [checked]="settings.wrap" (change)="change({ wrap: $event.target.checked })" />
+        <span>Wrap long lines</span>
+      </label>
+    </div>
     <p class="repl-status" role="status">{{ status }}</p>
-    <p id="repl-keys" class="repl-help">Tab indents · Esc, then Tab, leaves the editor</p>
+    <p id="repl-keys" class="repl-help">Tab indents · Shift+Alt+F formats · Esc, then Tab, leaves the editor</p>
   </div>
   <div class="repl-panes" [style]="'--split: ' + split + '%'">
     <div class="repl-editor-pane">
-      <div class="repl-editor">
-        <pre id="repl-lines" class="repl-lines" aria-hidden="true">1</pre>
-        <pre id="repl-highlight" aria-hidden="true"></pre>
+      <div class="repl-editor" [style]="editorStyle">
         <textarea
           id="repl-code"
           aria-label="Component source"

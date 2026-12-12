@@ -12,8 +12,10 @@ export const starters: Starter[] = [
   const double = derived(() => count * 2)
 </script>
 
-<button type="button" (click)="count++">Clicked {{ count }} times</button>
-<p>Double: {{ double }}</p>
+<div class="counter">
+  <button type="button" (click)="count++">Clicked {{ count }} times</button>
+  <p>Double: {{ double }}</p>
+</div>
 `,
   },
   {
@@ -33,17 +35,19 @@ export const starters: Starter[] = [
   }
 </script>
 
-<form (submit.prevent)="add()">
-  <input aria-label="New item" [(value)]="draft" placeholder="Add an item" />
-  <button type="submit">Add</button>
-</form>
-<ul>
-  @for (item of items; track item.id) {
-    <li>{{ item.text }} <button type="button" (click)="items = items.filter((i) => i !== item)">Remove</button></li>
-  } @empty {
-    <li>Nothing yet.</li>
-  }
-</ul>
+<div class="todo">
+  <form (submit.prevent)="add()">
+    <input aria-label="New item" [(value)]="draft" placeholder="Add an item" />
+    <button type="submit">Add</button>
+  </form>
+  <ul>
+    @for (item of items; track item.id) {
+      <li>{{ item.text }} <button type="button" (click)="items = items.filter((i) => i !== item)">Remove</button></li>
+    } @empty {
+      <li>Nothing yet.</li>
+    }
+  </ul>
+</div>
 `,
   },
   {
@@ -52,16 +56,18 @@ export const starters: Starter[] = [
   let form = state({ name: '', plan: 'free', updates: false })
 </script>
 
-<label>Name <input [(value)]="form.name" /></label>
-<label>
-  Plan
-  <select [(value)]="form.plan">
-    <option value="free">Free</option>
-    <option value="pro">Pro</option>
-  </select>
-</label>
-<label><input type="checkbox" [(checked)]="form.updates" /> Send me updates</label>
-<p>{{ form.name || 'Someone' }} on {{ form.plan }}{{ form.updates ? ', with updates' : '' }}.</p>
+<div class="signup">
+  <label>Name <input [(value)]="form.name" /></label>
+  <label>
+    Plan
+    <select [(value)]="form.plan">
+      <option value="free">Free</option>
+      <option value="pro">Pro</option>
+    </select>
+  </label>
+  <label><input type="checkbox" [(checked)]="form.updates" /> Send me updates</label>
+  <p>{{ form.name || 'Someone' }} on {{ form.plan }}{{ form.updates ? ', with updates' : '' }}.</p>
+</div>
 `,
   },
   {
@@ -196,22 +202,24 @@ export const starters: Starter[] = [
   const link = { href: 'javascript:alert(1)', onclick: 'alert(2)', class: 'unsafe' }
 </script>
 
-<div
-  class="card"
-  [class.selected]="selected"
-  [class]="{ big }"
-  [style.--hue]="hue"
-  [...]="a11y"
->
-  <p class="title" [style]="{ fontSize: big ? '1.5em' : null, color: selected ? 'white' : null }">A card</p>
-  <button type="button" (click)="selected = !selected">{{ selected ? 'Deselect' : 'Select' }}</button>
-</div>
+<div class="attributes">
+  <div
+    class="card"
+    [class.selected]="selected"
+    [class]="{ big }"
+    [style.--hue]="hue"
+    [...]="a11y"
+  >
+    <p class="title" [style]="{ fontSize: big ? '1.5em' : null, color: selected ? 'white' : null }">A card</p>
+    <button type="button" (click)="selected = !selected">{{ selected ? 'Deselect' : 'Select' }}</button>
+  </div>
 
-<p>
-  <label><input type="checkbox" [(checked)]="big" /> Big</label>
-  <label>Hue <input type="range" min="0" max="360" [(value)]="hue" /></label>
-</p>
-<p><a [...]="link">A link from data</a> (look at its href)</p>
+  <p>
+    <label><input type="checkbox" [(checked)]="big" /> Big</label>
+    <label>Hue <input type="range" min="0" max="360" [(value)]="hue" /></label>
+  </p>
+  <p><a [...]="link">A link from data</a> (look at its href)</p>
+</div>
 
 <style scoped>
   .card { padding: 16px; border: 2px solid hsl(var(--hue) 60% 45%); border-radius: 12px; }
@@ -227,14 +235,16 @@ export const starters: Starter[] = [
   let open = state(false)
 </script>
 
-<button type="button" (click)="open = !open" [aria-expanded]="open">
-  {{ open ? 'Hide' : 'Show' }} the details
-</button>
-@if (open) {
-  <p>Rendered on the server when open, added and removed in the browser.</p>
-} @else {
-  <p>Nothing to see yet.</p>
-}
+<div class="details">
+  <button type="button" (click)="open = !open" [aria-expanded]="open">
+    {{ open ? 'Hide' : 'Show' }} the details
+  </button>
+  @if (open) {
+    <p>Rendered on the server when open, added and removed in the browser.</p>
+  } @else {
+    <p>Nothing to see yet.</p>
+  }
+</div>
 `,
   },
 ]
