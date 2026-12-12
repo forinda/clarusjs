@@ -18,9 +18,17 @@ const docs = items(docSections)
 const pages = [{ path: '/', title: 'clarusjs' }, ...items(sections)]
 // The playground (/repl) ships its compiler on purpose (e2e/repl.spec.ts checks no other page does).
 const guides = docs.filter((d) => d.path !== '/repl')
-// axe reads computed colours: let animations (a lesson step fading in) finish first, or it sees them mid-fade.
+// axe reads computed colours: let animations (a lesson step fading in) finish first, or it sees them mid-fade. Only
+// ones that end: a loop (the home's rockets bobbing) or a scroll-driven one never does.
 const axe = async (page: Page) => {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  )
   return new AxeBuilder({ page })
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -4558,4 +4566,33 @@ test('the Zen of Clarus (/guide/zen): 14 principles, each link resolves, in the 
     expect((await page.request.get(href)).ok(), href).toBe(true)
   }
   await expect(page.locator('#sidebar a[href="/guide/zen"]').first()).toBeAttached()
+})
+
+test('#1375: the home hero\'s glowing rockets drift with the scroll, at different speeds, and stay still for reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/')
+  const rockets = page.locator('.hero .rockets')
+  await expect(rockets).toHaveAttribute('aria-hidden', 'true')
+  const svgs = rockets.locator('svg')
+  expect(await svgs.count()).toBeGreaterThanOrEqual(3)
+  expect(await rockets.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none')
+  const y = () => svgs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top + scrollY))
+  const before = await y()
+  await page.evaluate(() => scrollTo(0, 400))
+  await page.waitForTimeout(100)
+  const moved = (await y()).map((v, i) => Math.round(before[i] - v))
+  expect(moved.every((d) => d > 0), `rose: ${moved}`).toBe(true) // each rises as the page scrolls
+  expect(new Set(moved).size, `speeds: ${moved}`).toBe(moved.length) // each at its own speed
+  // Decoration never makes the page scroll sideways, on a desktop or a phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  await page.setViewportSize({ width: 390, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.evaluate(() => scrollTo(0, 0))
+  const still = await y()
+  await page.evaluate(() => scrollTo(0, 400))
+  await page.waitForTimeout(100)
+  expect((await y()).map((v, i) => Math.round(v - still[i]))).toEqual(still.map(() => 0))
 })
