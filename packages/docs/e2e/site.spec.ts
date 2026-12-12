@@ -342,30 +342,49 @@ test('#1207: the chrome\'s buttons and inputs use the page\'s font, and the them
   expect(fonts.search).toBe(fonts.body)
   const toggle = page.locator('cl-island[c="theme-toggle"] button')
   await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     await expect(toggle.locator('svg')).toHaveCount(1)
     await expect(toggle).not.toContainText(/[◐☾☀]/)
     await toggle.click()
   }
 })
 
-test('theme toggle cycles system → light → dark and is remembered across pages', async ({ page }) => {
+test('#1380: the theme toggle has two states, light and dark: it starts from the system and a click flips and remembers it', async ({ page }) => {
+  const island = page.locator('cl-island[c="theme-toggle"]')
+  const toggle = island.locator('button')
+  const html = page.locator('html')
+  // No choice yet: it shows the system's scheme and follows it, setting nothing
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/guide/islands')
-  const toggle = page.locator('cl-island[c="theme-toggle"] button')
-  await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
-  await expect(toggle).toHaveAttribute('aria-label', /system/)
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(toggle).toHaveAttribute('aria-label', 'Light theme (switch to dark)')
+  await expect(html).not.toHaveAttribute('data-theme', /.+/)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await page.emulateMedia({ colorScheme: 'light' })
+  // A click flips it, there and back: never a third state
   await toggle.click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await toggle.click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(html).toHaveAttribute('data-theme', 'dark')
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
   expect(bg).not.toBe('rgb(251, 252, 252)') // dark tokens apply even though the system is light
-  await page.goto('/guide/build')
-  await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await toggle.click()
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/)
+  await expect(html).toHaveAttribute('data-theme', 'light')
+  await toggle.click()
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  // Remembered across pages, and over a system change
+  await page.goto('/guide/build')
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  // A choice saved by the old three-state toggle ("system") counts as no choice
+  await page.evaluate(() => localStorage.setItem('clarusjs-theme', 'system'))
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.reload()
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  await expect(toggle).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+  await toggle.click()
+  await expect(html).toHaveAttribute('data-theme', 'light')
 })
 
 test('copy buttons load on first click and copy their sample', async ({ page, context }) => {
