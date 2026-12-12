@@ -345,6 +345,9 @@ importers:
       '@clarusjs/eslint-plugin':
         specifier: workspace:*
         version: link:../eslint-plugin
+      '@clarusjs/prettier-plugin':
+        specifier: workspace:*
+        version: link:../prettier-plugin
       '@codemirror/commands':
         specifier: ^6.11.2
         version: 6.11.2
@@ -390,6 +393,9 @@ importers:
       mermaid:
         specifier: 12.4.1
         version: 12.4.1
+      prettier:
+        specifier: 3.10.2
+        version: 3.10.2
       typescript:
         specifier: 7.1.0-beta
         version: 7.1.0-beta
