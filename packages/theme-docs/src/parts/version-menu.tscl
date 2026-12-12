@@ -15,19 +15,19 @@
 
 <details class="version-menu group relative mb-3 text-[13px]">
   <summary
-    class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-rule px-2.5 py-1 font-semibold text-muted hover:border-accent hover:text-fg group-open:border-accent group-open:text-fg after:text-[10px] after:content-['▾'] [&::-webkit-details-marker]:hidden"
+    class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-[var(--ui-radius-full,999px)] border border-rule px-2.5 py-1 font-semibold text-muted hover:border-accent hover:text-fg group-open:border-accent group-open:text-fg after:text-[10px] after:content-['▾'] [&::-webkit-details-marker]:hidden"
     >{{ versions.current }}</summary
   >
-  <ul class="m-0 mt-1.5 list-none rounded-lg border border-rule bg-bg p-1">
-    <li><a [href]="path" aria-current="true" class="block rounded-md px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (latest)</a></li>
+  <ul class="m-0 mt-1.5 list-none rounded-[var(--ui-radius-md,8px)] border border-rule bg-bg p-1">
+    <li><a [href]="path" aria-current="true" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (latest)</a></li>
     @for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {
-      <li><a [href]="`/v${v.version}${path === '/' ? '/' : path}`" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">v{{ v.version }}</a></li>
+      <li><a [href]="`/v${v.version}${path === '/' ? '/' : path}`" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface">v{{ v.version }}</a></li>
     }
     @if (versions.all) {
-      <li><a [href]="versions.all" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">All versions</a></li>
+      <li><a [href]="versions.all" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface">All versions</a></li>
     }
     @for (l of versions.links; track l.href) {
-      <li><a [href]="l.href" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">{{ l.label }}</a></li>
+      <li><a [href]="l.href" class="block rounded-[var(--ui-radius-sm,4px)] px-2 py-1.5 text-fg no-underline hover:bg-surface">{{ l.label }}</a></li>
     }
   </ul>
 </details>

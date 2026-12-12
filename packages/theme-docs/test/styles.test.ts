@@ -93,3 +93,17 @@ test('a built-in look: its rules all in the look layer, outside it only a :root 
     }
   }
 })
+
+// #1208: corners and chrome heights from @clarusjs/ui's tokens, so one page has one set (and a look can change them).
+test('parts round with --ui-radius-*, not Tailwind radius utilities; chrome controls take --ui-control-* heights', () => {
+  const parts = readdirSync(resolve(import.meta.dirname, '../src'), { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith('.tscl'))
+  for (const f of parts) expect(readFileSync(resolve(import.meta.dirname, '../src', f), 'utf8'), f).not.toMatch(/\brounded(-(sm|md|lg|xl|2xl|full))?(?=[\s"'])/)
+  expect(bare('src/styles/theme.css')).not.toMatch(/@apply[^;]*\brounded(-(sm|md|lg|xl|2xl))?\b/)
+  const css = bare('src/styles/theme.css')
+  for (const sel of ['.social a, .more-button, .menu-button {', '.theme-toggle {']) {
+    const rule = css.slice(css.indexOf(sel), css.indexOf('}', css.indexOf(sel)))
+    expect(rule, sel).toMatch(/height: var\(--ui-control-(sm|md)/)
+  }
+})
