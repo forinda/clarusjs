@@ -1,5 +1,69 @@
 # clarusjs
 
+## 0.27.0
+
+### Minor Changes
+
+- [#1328](https://github.com/forinda/clarusjs/pull/1328) [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4) Thanks [@forinda](https://github.com/forinda)! - New `tick()` in `clarusjs/runtime` ([#1324](https://github.com/forinda/clarusjs/issues/1324)): resolves once the writes made so far are on the page. Since 0.26 an event's writes reach the page after its handlers return, so a handler that shows or un-hides an element and then calls `focus()`, `scrollIntoView()` or `showModal()` on it did nothing (the element was still `inert`, `hidden` or not inserted). Write `open = false; await tick(); trigger.focus()`. The events guide, the runtime reference and the agent guidance's common mistakes say so.
+
+- [#1339](https://github.com/forinda/clarusjs/pull/1339) [`cb67a11`](https://github.com/forinda/clarusjs/commit/cb67a11957d5ea78dfa8b78abab6cb86950096a8) Thanks [@forinda](https://github.com/forinda)! - `clarusjs/forms`: errors that no field shows now have a place. These are a whole-object rule ("give a or b"), an error on a parent path (`lines`), a server error for a path with no field, and the notice when the schema itself fails. An element marked `data-cl-message="form"` in the form receives them, joined, after a submit, or as soon as a `steps` check returns them. It is announced (`role="alert"`), and focused when a submit finds no field with an error. Before, such an error blocked the submit with nothing shown, focused or announced ([#857](https://github.com/forinda/clarusjs/issues/857)).
+
+  With a form message in each step, submit focuses the one in the shown step, or opens the step of the only one. `clarusjs/forms` grows from 4,127 B to 4,268 B gzip; its budget goes from 4,160 B to 4,272 B. It ships only to pages that use the forms engine.
+
+### Patch Changes
+
+- [#1328](https://github.com/forinda/clarusjs/pull/1328) [`e4b7644`](https://github.com/forinda/clarusjs/commit/e4b7644b766aa73ec4826e36c102e0c06dc6a4b8) Thanks [@forinda](https://github.com/forinda)! - In development, an `@if` whose branch at attach differs from the server's (state the browser sees differently: a store, a derived value) warns when replacing it loses a field the visitor had typed into or focused while the island loaded ([#1114](https://github.com/forinda/clarusjs/issues/1114)). The same branch was already kept as the server rendered it, with what was typed and focus.
+
+- [#1328](https://github.com/forinda/clarusjs/pull/1328) [`42bf9af`](https://github.com/forinda/clarusjs/commit/42bf9afb4f5d4a0feaf2ee02ce47c2b84271aec1) Thanks [@forinda](https://github.com/forinda)! - Offline, a Back or Forward that fails to load its page goes back to the history entry still shown ([#1054](https://github.com/forinda/clarusjs/issues/1054)): the URL and the page agree again, and nothing reloads. A link that fails offline already stayed put ([#904](https://github.com/forinda/clarusjs/issues/904)).
+
+- [#1323](https://github.com/forinda/clarusjs/pull/1323) [`8cfd95a`](https://github.com/forinda/clarusjs/commit/8cfd95a687f4243b366e88bd15535f4ba5eb38f0) Thanks [@forinda](https://github.com/forinda)! - Packages work in a Vite app with no `ssr` or `optimizeDeps` config:
+
+  - `@clarusjs/*` packages are bundled for server rendering, so a page that imports `@clarusjs/editor` no longer fails with "Stripping types is currently unsupported for files under node_modules" ([#1163](https://github.com/forinda/clarusjs/issues/1163)): `@clarusjs/ui-primitives` ships TypeScript sources, which the editor's JavaScript imports.
+  - In dev, the imports of components shipped in packages (`@clarusjs/editor/components/field.tscl`) are pre-bundled with the app's dependencies ([#1166](https://github.com/forinda/clarusjs/issues/1166)). Vite's scan never reads a `.tscl` under `node_modules`, so they loaded raw next to the app's pre-bundled copies: two copies of ProseMirror's model, and "Can not convert <"H"> to a Fragment" on every keystroke.
+
+- [#1334](https://github.com/forinda/clarusjs/pull/1334) [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d) Thanks [@forinda](https://github.com/forinda)! - Batch 16 review fixes, third round:
+
+  - **clarusjs:**
+    - Offline, a failed Back that took over from a Back still loading goes back to the page shown, not to the entry whose page never rendered.
+    - The development `@if` attach warning no longer throws on a file input with a `value` attribute, and treats a list box (`size` above 1) without `selected` as starting with nothing selected.
+    - Dev pre-bundling of a package's component imports skips a `<style>` block's `@import`, and reads a script import with a comment in it.
+  - **theme-docs:**
+    - The phone site menu closes at any width where its styles stop applying, fractional widths included.
+    - Header links are deduplicated by destination only, so a link named like a section but going elsewhere stays.
+  - **ui-primitives:** `dragDrop` only treats editable content inside the item as a field, so a board inside an editable region still drags.
+
+- [#1332](https://github.com/forinda/clarusjs/pull/1332) [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1) Thanks [@forinda](https://github.com/forinda)! - Batch 16 review fixes:
+
+  - **clarusjs:**
+    - A keyed row's logical assignment whose value runs code (`t.done ||= check()`) is written to the row.
+    - A row tracked by `t['id']` keeps its compiled write when the handler has a local named `id`.
+    - A keyed row written in an effect no longer makes that effect follow the list it changes.
+    - A comma expression in `track` stays the key.
+    - An offline Back or Forward whose page already swapped in keeps its URL when something after the swap fails, and a failed one no longer interrupts a navigation started after it.
+    - Template `@import`s of modules in a package's components are pre-bundled in dev.
+    - The development `@if` attach warning no longer reports untouched fields the browser fills in (a range, a select without `selected`), and a control named `querySelectorAll` no longer breaks it.
+  - **theme-docs:** the phone site menu closes when the window widens to 700px, instead of leaving the page inert.
+  - **ui-primitives:** in `dragDrop`, Escape in a control inside the held item cancels the drag, and a press in a field forgets an earlier press that was never released. An item marked `contenteditable="false"` drags again.
+
+- [#1328](https://github.com/forinda/clarusjs/pull/1328) [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4) Thanks [@forinda](https://github.com/forinda)! - A handler's change to a `@for` row (`t.done = true`) is written to the row by its `track` key where it is now, not at its old index ([#1318](https://github.com/forinda/clarusjs/issues/1318)): a function the handler called before it may have reordered the list. Rows tracked by `$index` (or without `track`) are still written by their index.
+
+- [#1344](https://github.com/forinda/clarusjs/pull/1344) [`2c24063`](https://github.com/forinda/clarusjs/commit/2c24063f524447dd5abcba6e2293bf8cbcc6c87e) Thanks [@forinda](https://github.com/forinda)! - `vite build` warns when two `headers` patterns that can match the same path both set `Cache-Control`. That includes a site-wide rule overlapping the built-in immutable rule for hashed assets. Hosts join such values into a contradiction (`immutable, no-cache`). Each warning names the two patterns, a path they share and the joined value it gets. Patterns that only partly overlap, like `/:lang/docs/*` and `/en/*`, aren't caught yet. The deploy guide explains the join ([#869](https://github.com/forinda/clarusjs/issues/869)).
+
+- [#1343](https://github.com/forinda/clarusjs/pull/1343) [`2ef62a5`](https://github.com/forinda/clarusjs/commit/2ef62a5ebf3de5ae725d25f4e0b0e81072939a4d) Thanks [@forinda](https://github.com/forinda)! - An `@if` branch only scans for islands to attach when its HTML has one. Filtering a list with an `@if` per row used to rescan every row for each row that came back: the audit measured over a minute to clear a filter over 10,000 rows at 4x CPU slowdown. Those scans are now gone. An `@if` branch whose island leaves still lets the loader release that island. The browser runtime grows by 61 B; its budget goes from 5 KB + 1,120 B to 5 KB + 1,184 B ([#843](https://github.com/forinda/clarusjs/issues/843)).
+
+- [#1338](https://github.com/forinda/clarusjs/pull/1338) [`490a78a`](https://github.com/forinda/clarusjs/commit/490a78a476820f4b9df428f779e3c553d582b1c8) Thanks [@forinda](https://github.com/forinda)! - A layout that renders the document (`<html>`) inside another layout (a config layout around a folder `+layout.tscl`, say) is now reported when the dev server or a build starts. The warning names both layouts, the first page affected and the fix. Before, that markup landed before `<html>` silently: the first paint was unstyled and view transitions were skipped ([#1125](https://github.com/forinda/clarusjs/issues/1125)).
+
+- [#1348](https://github.com/forinda/clarusjs/pull/1348) [`48f2896`](https://github.com/forinda/clarusjs/commit/48f2896f6312c3eb9670e6d5c15cbf623a8cb862) Thanks [@forinda](https://github.com/forinda)! - Batch 17 review fixes:
+  - The `aria-current` warning for fragment navigation finds the `data-cl-swap` region exactly as the swap does. It ignores commented-out links and attribute names in text, and stays quiet for client routes, whose navigation replaces the whole body ([#849](https://github.com/forinda/clarusjs/issues/849)).
+  - The `headers` warning shows the full value a path gets, every matching rule joined ([#869](https://github.com/forinda/clarusjs/issues/869)).
+  - A link to a page in a quiz question goes to that page's route, as links in the page's own text do ([#1190](https://github.com/forinda/clarusjs/issues/1190)).
+  - An `@if` swap no longer throws when the removed branch holds a `<form>` with a field named `querySelector`.
+  - An animated `@if` that swaps branches at attach releases the server branch's child island.
+  - The swap region and the page check skip tag-shaped text inside attribute values.
+  - A `steps` check that returns or throws an error for no field focuses the form's message.
+
+- [#1340](https://github.com/forinda/clarusjs/pull/1340) [`c5e1812`](https://github.com/forinda/clarusjs/commit/c5e18124908efd86ecf1cd6fbb4ae29baee735c5) Thanks [@forinda](https://github.com/forinda)! - With fragments on, a page whose `data-cl-swap` region leaves `aria-current` outside it (a layout's active link) gets a server warning, once per site. Only the region changes on a navigation, so that link goes on naming the first page. The fragment navigation and layouts guides now say what stays the same outside the region ([#849](https://github.com/forinda/clarusjs/issues/849)).
+
 ## 0.26.0
 
 ### Minor Changes

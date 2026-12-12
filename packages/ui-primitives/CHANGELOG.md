@@ -1,5 +1,39 @@
 # @clarusjs/ui-primitives
 
+## 0.5.1
+
+### Patch Changes
+
+- [#1325](https://github.com/forinda/clarusjs/pull/1325) [`07dbf3b`](https://github.com/forinda/clarusjs/commit/07dbf3b6576f5a4801441440eb7dcea7739ceae1) Thanks [@forinda](https://github.com/forinda)! - `dragDrop()` leaves the keys of controls inside an item alone: Enter in a field, or Enter or Space on a button, inside a draggable item (a rank box, a delete button) did the control's job no longer, but picked the item up. Only the item itself picks up now, and a pointer pressed in a text field selects text instead of dragging the item.
+
+- [#1334](https://github.com/forinda/clarusjs/pull/1334) [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d) Thanks [@forinda](https://github.com/forinda)! - Batch 16 review fixes, third round:
+
+  - **clarusjs:**
+    - Offline, a failed Back that took over from a Back still loading goes back to the page shown, not to the entry whose page never rendered.
+    - The development `@if` attach warning no longer throws on a file input with a `value` attribute, and treats a list box (`size` above 1) without `selected` as starting with nothing selected.
+    - Dev pre-bundling of a package's component imports skips a `<style>` block's `@import`, and reads a script import with a comment in it.
+  - **theme-docs:**
+    - The phone site menu closes at any width where its styles stop applying, fractional widths included.
+    - Header links are deduplicated by destination only, so a link named like a section but going elsewhere stays.
+  - **ui-primitives:** `dragDrop` only treats editable content inside the item as a field, so a board inside an editable region still drags.
+
+- [#1332](https://github.com/forinda/clarusjs/pull/1332) [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1) Thanks [@forinda](https://github.com/forinda)! - Batch 16 review fixes:
+
+  - **clarusjs:**
+    - A keyed row's logical assignment whose value runs code (`t.done ||= check()`) is written to the row.
+    - A row tracked by `t['id']` keeps its compiled write when the handler has a local named `id`.
+    - A keyed row written in an effect no longer makes that effect follow the list it changes.
+    - A comma expression in `track` stays the key.
+    - An offline Back or Forward whose page already swapped in keeps its URL when something after the swap fails, and a failed one no longer interrupts a navigation started after it.
+    - Template `@import`s of modules in a package's components are pre-bundled in dev.
+    - The development `@if` attach warning no longer reports untouched fields the browser fills in (a range, a select without `selected`), and a control named `querySelectorAll` no longer breaks it.
+  - **theme-docs:** the phone site menu closes when the window widens to 700px, instead of leaving the page inert.
+  - **ui-primitives:** in `dragDrop`, Escape in a control inside the held item cancels the drag, and a press in a field forgets an earlier press that was never released. An item marked `contenteditable="false"` drags again.
+
+- [#1341](https://github.com/forinda/clarusjs/pull/1341) [`7443adb`](https://github.com/forinda/clarusjs/commit/7443adb1616c62f8e44ddc4dd5a69c399f754b53) Thanks [@forinda](https://github.com/forinda)! - `virtualList` and `virtualGrid` only move by key when the key is pressed on the list or grid itself, or on a row or cell. A field inside a row or cell keeps its own keys: Home and End move its caret, and the arrows and Page keys stay in it. Before, the primitive took them ([#843](https://github.com/forinda/clarusjs/issues/843)).
+- Updated dependencies [[`e4b7644`](https://github.com/forinda/clarusjs/commit/e4b7644b766aa73ec4826e36c102e0c06dc6a4b8), [`42bf9af`](https://github.com/forinda/clarusjs/commit/42bf9afb4f5d4a0feaf2ee02ce47c2b84271aec1), [`8cfd95a`](https://github.com/forinda/clarusjs/commit/8cfd95a687f4243b366e88bd15535f4ba5eb38f0), [`7c49cac`](https://github.com/forinda/clarusjs/commit/7c49cac04a0a2e822661bab192ca7c9e989dab0d), [`9fc5ef7`](https://github.com/forinda/clarusjs/commit/9fc5ef7a23c300d19991dcdd0e105848656d5db1), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`e558a8e`](https://github.com/forinda/clarusjs/commit/e558a8ea7948089ea6547d978af33daf40b8adc4), [`cb67a11`](https://github.com/forinda/clarusjs/commit/cb67a11957d5ea78dfa8b78abab6cb86950096a8), [`2c24063`](https://github.com/forinda/clarusjs/commit/2c24063f524447dd5abcba6e2293bf8cbcc6c87e), [`2ef62a5`](https://github.com/forinda/clarusjs/commit/2ef62a5ebf3de5ae725d25f4e0b0e81072939a4d), [`490a78a`](https://github.com/forinda/clarusjs/commit/490a78a476820f4b9df428f779e3c553d582b1c8), [`48f2896`](https://github.com/forinda/clarusjs/commit/48f2896f6312c3eb9670e6d5c15cbf623a8cb862), [`c5e1812`](https://github.com/forinda/clarusjs/commit/c5e18124908efd86ecf1cd6fbb4ae29baee735c5)]:
+  - clarusjs@0.27.0
+
 ## 0.5.0
 
 ### Minor Changes
