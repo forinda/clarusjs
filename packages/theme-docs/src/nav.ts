@@ -126,7 +126,8 @@ export function groupsOf(sections: readonly Section[], path: string): readonly G
 export function crumb(sections: readonly Section[], path: string): string {
   const section = sections.find((s) => s.key === sectionKey(sections, path))
   const group = section?.groups.find((g) => g.items.some((i) => i.href === path))
-  return section && group ? `${section.title} › ${group.title}` : ''
+  if (!section || !group) return ''
+  return group.title === section.title ? section.title : `${section.title} › ${group.title}` // once when they match (#1354)
 }
 
 /** Previous and next pages in sidebar order; an empty item (href '') when there is none. */
