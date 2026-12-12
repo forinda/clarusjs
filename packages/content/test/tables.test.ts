@@ -5,6 +5,8 @@ import markdown from '../src/index.ts'
 
 const md = (code: string) => markdown().toTscl(code, '/a/src/pages/x.md', { route: '/x', root: '/a', addDependency: () => {} })
 
-test('a table can take focus, so it can be scrolled from the keyboard', () => {
-  expect(md('| a | b |\n|---|---|\n| 1 | 2 |\n')).toContain('<table tabindex="0">')
+// #1169: the scrolling is a wrapper's, so the table itself keeps display: table (a frame, width: 100%).
+test('a table sits in a .table-wrap that takes focus, so it can be scrolled from the keyboard', () => {
+  const html = md('| a | b |\n|---|---|\n| 1 | 2 |\n')
+  expect(html).toMatch(/<div class="table-wrap" tabindex="0">\s*<table>[\s\S]*<\/table>\s*<\/div>/)
 })

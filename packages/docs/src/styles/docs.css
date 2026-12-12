@@ -23,7 +23,7 @@
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 .install { position: relative; display: flex; align-items: center; margin-top: 16px; padding: 10px 76px 10px 14px; border: 1px solid var(--rule); border-radius: var(--ui-radius-md); background: var(--code-bg); font: 13px/1.5 var(--mono); }
 .install::before { content: '$'; margin-right: 10px; color: var(--muted); }
-.install code { min-width: 0; overflow-x: auto; background: none; padding: 0; white-space: nowrap; }
+.install code { min-width: 0; overflow-x: auto; background: none; padding: 0; font: inherit; white-space: nowrap; } /* focusable: it may scroll */
 .install .copy { top: 50%; translate: 0 -50%; }
 .hero-console { min-width: 0; border: 1px solid var(--rule); border-radius: var(--ui-radius-lg); background: var(--surface); overflow: hidden; }
 /* The home's panels take the look's cut (--ui-cut, none without a look); a clipped link keeps its ring inside. */

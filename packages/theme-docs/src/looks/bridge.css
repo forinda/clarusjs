@@ -55,7 +55,7 @@
   transform: rotate(45deg);
 }
 /* The crumb as a readout. */
-.crumb { font: 500 12px/1.4 var(--mono); letter-spacing: 0; color: var(--muted); }
+.crumb { font: 500 var(--text-xs)/1.4 var(--mono); letter-spacing: 0; color: var(--muted); }
 
 /* On this page: a rail with a node per heading. */
 .toc ul { position: relative; padding-left: 16px; border-left: 1px solid var(--rule); }

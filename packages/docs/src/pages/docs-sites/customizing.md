@@ -105,9 +105,10 @@ When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses 
 | `--line-highlight`, `--line-add`, `--line-remove` | the theme's own | highlighted and diff lines in code |
 | `--sans`, `--mono` | `--ui-font`, `--ui-font-mono` | fonts |
 | `--heading-font` | (none) | headings and the brand; without it they keep the page's font |
+| `--callout-info`, `-tip`, `-warning`, `-danger` (each with `-soft`) | the theme's own (info: `--accent`) | a callout's edge, and with `-soft` its background (default `--accent-soft`) |
 | `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | the theme's own | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
 
-Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes are the theme's own: one heading ramp on a 1.25 ratio.
+Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes read `@clarusjs/ui`'s scale (`--ui-text-xs` to `--ui-text-2xl`, one 1.2 ratio) through the theme's `--text-xs` … `--text-4xl`, so the docs and the ui parts on them share it. Prose reads at `--text-body` (1rem). Set `--ui-font-size` or `--ui-type-ratio` to move the whole scale, or a `--text-*` step for the docs alone.
 
 Dark mode sets the colour tokens again under `prefers-color-scheme: dark` and `[data-theme='dark']` (the toggle); set yours in the same places. The derived ones follow.
 

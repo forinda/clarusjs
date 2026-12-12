@@ -11,6 +11,7 @@ export const sidebar: Section[] = [
   },
   {
     key: 'guide',
+    menu: 'Docs', // one header entry with the others (#1354)
     title: 'Guide',
     href: '/guide/what-is-clarusjs',
     groups: [
@@ -29,6 +30,7 @@ export const sidebar: Section[] = [
   {
     // Building a documentation site from Markdown: @clarusjs/content and the docs theme
     key: 'docs-sites',
+    menu: 'Docs', // one header entry with the others (#1354)
     switch: false,
     title: 'Docs sites',
     href: '/docs-sites/overview',
@@ -41,14 +43,8 @@ export const sidebar: Section[] = [
     ],
   },
   {
-    key: 'repl',
-    switch: false, // the phone drawer's switch is Learn / Guide (Reference is in its links row: nav.ts menuLinks)
-    title: 'Playground',
-    href: '/repl',
-    groups: [{ title: 'Playground', icon: 'terminal', items: [{ title: 'Playground', href: '/repl' }] }],
-  },
-  {
     key: 'components',
+    menu: 'Docs', // one header entry with the others (#1354)
     switch: false,
     title: 'Components',
     href: '/components/dialog',
@@ -57,6 +53,7 @@ export const sidebar: Section[] = [
   },
   {
     key: 'reference',
+    menu: 'Docs', // one header entry with the others (#1354)
     switch: false,
     title: 'Reference',
     href: '/reference/template-syntax',
@@ -65,5 +62,12 @@ export const sidebar: Section[] = [
       { title: 'APIs', icon: 'layers', items: [] },
       { title: 'Project', icon: 'file', items: [{ title: 'Release notes', href: '/releases' }, { title: 'All versions', href: '/versions' }] },
     ],
+  },
+  {
+    key: 'repl',
+    switch: false, // the phone drawer's switch is Learn / Guide (Reference is in its links row: nav.ts menuLinks)
+    title: 'Playground',
+    href: '/repl',
+    groups: [{ title: 'Playground', icon: 'terminal', items: [{ title: 'Playground', href: '/repl' }] }],
   },
 ]
