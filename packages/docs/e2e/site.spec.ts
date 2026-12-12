@@ -253,6 +253,17 @@ test('a verbatim element in a Markdown page shows its text as written', async ({
   await expect(page.locator('.lead code').first()).toHaveText('{{ }}')
 })
 
+test('#1167: each callout kind reads a token for its edge and background, defaulting to the old colours', async ({ page }) => {
+  await page.goto('/guide/attributes')
+  const tip = page.locator('aside.callout.tip').first()
+  const look = () => tip.evaluate((el) => [getComputedStyle(el).borderLeftColor, getComputedStyle(el).backgroundColor])
+  const [edge, background] = await look()
+  expect(edge).toBe('rgb(47, 158, 110)') // #2f9e6e, as before
+  await page.addStyleTag({ content: ':root { --callout-tip: rgb(1, 2, 3); --callout-tip-soft: rgb(4, 5, 6); }' })
+  expect(await look()).toEqual(['rgb(1, 2, 3)', 'rgb(4, 5, 6)'])
+  expect(background).not.toBe('rgb(4, 5, 6)')
+})
+
 test('named slot: a callout shows its filled title, or the fallback from its type', async ({ page }) => {
   await page.goto('/guide/state')
   await expect(page.locator('.callout.warning .callout-title')).toHaveText('Island props and state are public')

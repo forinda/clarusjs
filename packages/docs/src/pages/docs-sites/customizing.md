@@ -105,6 +105,7 @@ When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses 
 | `--line-highlight`, `--line-add`, `--line-remove` | the theme's own | highlighted and diff lines in code |
 | `--sans`, `--mono` | `--ui-font`, `--ui-font-mono` | fonts |
 | `--heading-font` | (none) | headings and the brand; without it they keep the page's font |
+| `--callout-info`, `-tip`, `-warning`, `-danger` (each with `-soft`) | the theme's own (info: `--accent`) | a callout's edge, and with `-soft` its background (default `--accent-soft`) |
 | `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | the theme's own | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
 
 Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes are the theme's own: one heading ramp on a 1.25 ratio.
