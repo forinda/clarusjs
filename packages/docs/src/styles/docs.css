@@ -202,7 +202,10 @@
 }
 .repl-button:hover, .repl-examples select:hover { border-color: var(--accent); }
 .repl-button:focus-visible, .repl-examples select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.repl-status { margin: 0; color: var(--muted); font-size: 13px; }
+.repl-status { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; }
+.repl-status-close { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; }
+.repl-status-close:hover { background: var(--rule); color: var(--fg); }
+.repl-status-close:focus-visible { outline: 2px solid var(--accent); }
 .repl-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 0; border: 0; background: none; box-shadow: none; }
 .repl-actions [data-part='toolbar-separator'] { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--rule); }
 .repl-icon { display: inline-grid; place-items: center; width: 34px; height: 32px; padding: 0; }
@@ -243,6 +246,17 @@
 .repl-size output { text-align: center; color: var(--fg); font-variant-numeric: tabular-nums; }
 .repl-settings .repl-check { display: flex; align-items: center; gap: 8px; color: var(--fg); }
 .repl-settings .repl-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* Layouts (#1389): stacked, or the preview alone; phones use the Code / Preview tabs instead. */
+.repl-panes[data-layout='stacked'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+.repl-panes[data-layout='preview'] { grid-template-columns: minmax(0, 1fr); }
+.repl-panes[data-layout='stacked'] .repl-divider, .repl-panes[data-layout='preview'] .repl-divider, .repl-panes[data-layout='preview'] .repl-editor-pane { display: none; }
+.repl-panes[data-layout='stacked'] .repl-output { border-top: 1px solid var(--rule); }
+.repl-switch { display: none; }
+/* A device's width (#1389): the frame keeps it, centred, and scrolls sideways where the pane is narrower. */
+.repl-preview[data-device] { overflow-x: auto; background: color-mix(in srgb, var(--rule) 35%, var(--bg)); }
+.repl-preview[data-device] iframe { flex: none; width: var(--device); margin-inline: auto; border-inline: 1px solid var(--rule); }
+.repl-device { align-self: center; margin-left: auto; font: inherit; font-size: 12px; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--ui-radius-sm, 4px); padding: 2px 6px; }
+.repl-device + .repl-js-size { margin-left: 8px; }
 .repl-divider { cursor: col-resize; background: var(--rule); border-left: 2px solid var(--bg); border-right: 2px solid var(--bg); touch-action: none; }
 .repl-divider:hover, .repl-divider:focus-visible { background: var(--accent); outline: none; }
 .repl-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -292,8 +306,18 @@
 @media (max-width: 899px) {
   .repl-panes { display: flex; flex-direction: column; }
   .repl-divider { display: none; }
-  .repl-editor { flex: none; height: 45svh; }
-  .repl-preview { min-height: 50svh; }
+  /* The code and the preview are tabs: one shows, at most of the screen's height. */
+  .repl-switch { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
+  .repl-switch [role='tab'] { flex: 1; min-height: 44px; font: inherit; font-size: 14px; font-weight: 600; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+  .repl-switch [aria-selected='true'] { color: var(--fg); border-bottom-color: var(--accent); }
+  .repl-switch [role='tab']:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .repl-panes .repl-off { display: none; }
+  /* A phone's preview is a phone's width already. */
+  .repl-device { display: none; }
+  .repl-js-size { white-space: nowrap; }
+  .repl-panes[data-layout='preview'] .repl-editor-pane:not(.repl-off) { display: flex; }
+  .repl-editor { flex: none; height: 70svh; }
+  .repl-preview { min-height: 70svh; }
   .repl-out { max-height: 60svh; }
   /* One toolbar row: the examples (the select takes the room left), then the actions; a status takes a row of its own. */
   .repl-bar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
