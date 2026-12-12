@@ -15,6 +15,16 @@
 :is(code, kbd, pre) { font-variant-ligatures: none; }
 /* clarusjs.com: what only this site has (hero, demos, playground, tour). The theme is @clarusjs/theme-docs. */
 /* Home hero (#1204): the pitch and a console side by side from 960px, stacked below. */
+/* The home's ground: the look's mesh as a patch behind the pitch, and its web behind "What you get", both fading out
+   (none without a look), inside the column. Behind the content (z-index -1 in their own stacking context), never in
+   the way of a click. */
+.hero, .bento-section { position: relative; isolation: isolate; }
+.hero::before, .bento-section::before { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+.hero::before { inset: -32px 45% -32px 0; background: var(--ui-mesh, none); mask-image: radial-gradient(closest-side, #000 30%, transparent); }
+.bento-section::before { top: -120px; left: 50%; width: min(640px, 100%); height: 380px; translate: -50% 0; background: var(--ui-web, none); mask-image: radial-gradient(closest-side, #000 10%, transparent); }
+@media (max-width: 959px) {
+  .hero::before { inset: -24px 0 50% 0; }
+}
 .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: center; padding: 32px 0 8px; }
 @media (min-width: 960px) { .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; } }
 .hero h1 { font-size: clamp(36px, 6vw, 56px); margin: 12px 0 4px; }

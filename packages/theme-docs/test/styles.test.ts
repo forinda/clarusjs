@@ -120,3 +120,12 @@ test('text sizes come from the --text-* steps: no literal px size, no Tailwind t
   for (const f of parts) expect(readFileSync(resolve(root, 'src', f), 'utf8'), f).not.toMatch(/\btext-(\[[\d.]+px\]|xs|sm|base|lg|xl)(?=[\s"'])/)
   expect(bare('src/styles/theme.css')).toMatch(/--text-xs: var\(--ui-text-xs, [^)]+\)/)
 })
+
+// The Bridge ground (the mockup's hairline grid): two textures a site paints as patches, none without the look.
+test('Bridge defines --ui-mesh (a hairline grid) and --ui-web (spokes and rings) in its tokens', () => {
+  const bridge = bare('src/looks/bridge.css')
+  const root = bridge.slice(bridge.indexOf(':root {'), bridge.indexOf('}', bridge.indexOf(':root {')))
+  expect(root).toMatch(/--ui-mesh:[^;]*linear-gradient[^;]*linear-gradient/)
+  expect(root).toMatch(/--ui-web:[^;]*repeating-conic-gradient[^;]*repeating-radial-gradient/)
+  expect(bare('src/styles/theme.css')).not.toMatch(/--ui-(mesh|web):/) // the theme itself has no ground
+})

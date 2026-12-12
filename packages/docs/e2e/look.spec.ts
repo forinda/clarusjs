@@ -62,3 +62,24 @@ test('Bridge: the corner cut never covers Copy, and a clipped link keeps a visib
   await page.keyboard.press('Tab')
   expect(await summary.evaluate((el) => el.matches(':focus-visible') && parseFloat(getComputedStyle(el).outlineOffset) < 0)).toBe(true)
 })
+
+test('Bridge: the home has a mesh patch behind the hero and a web patch behind "What you get", fading out, behind the content', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/')
+  const layer = (selector: string) => page.locator(selector).evaluate((el) => {
+    const c = getComputedStyle(el, '::before')
+    return { image: c.backgroundImage, mask: c.maskImage, events: c.pointerEvents, z: c.zIndex }
+  })
+  const [mesh, web] = [await layer('.hero'), await layer('.bento-section')]
+  expect(mesh.image).toMatch(/linear-gradient.*linear-gradient/)
+  expect(web.image).toMatch(/repeating-conic-gradient.*repeating-radial-gradient/)
+  for (const patch of [mesh, web]) {
+    expect(patch.mask).toMatch(/radial-gradient/) // a patch: it fades out, not a field
+    expect(patch.events).toBe('none')
+    expect(patch.z).toBe('-1') // behind the text, the console and the cards
+  }
+  // The patches stay in the column: nothing scrolls sideways, on a desktop or a phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  await page.setViewportSize({ width: 390, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+})
