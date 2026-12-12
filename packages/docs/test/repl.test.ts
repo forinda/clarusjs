@@ -108,4 +108,15 @@ describe('starters', () => {
       expect(lint(s.source, 'src/pages/App.tscl'), s.name).toEqual([]) // the playground's App is the page
     }
   })
+
+  // As a component would be: one root element (#810). The playground compiles them as a page, where the rule is
+  // waived, so nothing else would say.
+  test('each has one root element, as a component must', async () => {
+    const { starters } = await import('../src/repl/starters.ts')
+    const { compile } = await import('clarusjs/compiler')
+    const several = starters.filter((s) =>
+      compile(s.source, { file: 'src/components/Example.tscl', target: 'server', clientUrl: '/x.js' }).warnings.some((w) => w.message.includes('one root element')),
+    )
+    expect(several.map((s) => s.name)).toEqual([])
+  })
 })

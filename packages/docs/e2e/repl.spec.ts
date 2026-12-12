@@ -516,6 +516,26 @@ test.describe('/repl', () => {
     await expect(source(page)).toHaveValue('<p>mine</p>\n')
   })
 
+  test('#1386: Format tidies the code (button or Shift+Alt+F), undo brings it back, and errors are said', async ({ page }) => {
+    await open(page)
+    const messy = '<script>\nlet n=state(1)\n</script>\n<div><p>{{n}}</p></div>\n'
+    await type(page, messy)
+    await page.getByRole('button', { name: 'Format' }).click()
+    await expect(source(page)).toHaveValue(/let n = state\(1\)/, { timeout: 15_000 })
+    await expect(source(page)).toHaveValue(/<p>\{\{ n \}\}<\/p>/)
+    await expect(page.locator('.repl-status')).toHaveText('Formatted.')
+    await expect(preview(page).locator("p")).toHaveText("1") // and it runs
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(source(page)).toHaveValue(messy)
+    await page.keyboard.press('Shift+Alt+F')
+    await expect(source(page)).toHaveValue(/let n = state\(1\)/, { timeout: 15_000 })
+    await type(page, '<div>{{ n </div>\n')
+    await page.getByRole('button', { name: 'Format' }).click()
+    await expect(page.locator('.repl-status')).toContainText("Can't format")
+    await expect(source(page)).toHaveValue('<div>{{ n </div>\n')
+  })
+
   test('#1386: the cog opens editor settings: theme, size, font and wrapping, remembered across visits', async ({ page }) => {
     await open(page)
     const settings = page.locator('#repl-settings')

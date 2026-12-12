@@ -7,7 +7,7 @@ import { html } from '@codemirror/lang-html'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
-import { Decoration, type DecorationSet, EditorView, keymap, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import { Decoration, type DecorationSet, EditorView, type KeyBinding, keymap, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 
@@ -61,6 +61,8 @@ export type Editor = {
   get(): string
   /** Replace the whole source, as one undoable change. */
   set(source: string): void
+  /** Replace the whole source as an edit (one undo step, reported to `changed`), keeping the cursor's line. */
+  edit(source: string): void
   /** Wrap long lines, or scroll them sideways. */
   wrap(on: boolean): void
   /** Mark a compile error ("line:col message") on its line, or clear the marks. */
@@ -68,12 +70,12 @@ export type Editor = {
 }
 
 /** Put the editor in place of `area`, starting from its text; `changed` runs after each edit made by typing. */
-export function createEditor(area: HTMLTextAreaElement, changed: (source: string) => void): Editor {
+export function createEditor(area: HTMLTextAreaElement, changed: (source: string) => void, keys: KeyBinding[] = []): Editor {
   let quiet = false // a set() from the page: not an edit to report back
   const wrapping = new Compartment()
   const extensions: Extension[] = [
     basicSetup,
-    keymap.of([indentWithTab]),
+    keymap.of([...keys, indentWithTab]),
     html({ autoCloseTags: true }),
     syntaxHighlighting(colours),
     tscl(/@(?:if|else if|else|for|empty|switch|case|default|let)\b/g, 'cm-tscl-block'),
@@ -99,6 +101,13 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
       // Its own undo step, never merged with an edit just before it
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source }, annotations: isolateHistory.of('full') })
       quiet = false
+    },
+    edit(source) {
+      const line = view.state.doc.lineAt(view.state.selection.main.head).number
+      const changes = { from: 0, to: view.state.doc.length, insert: source }
+      const next = view.state.update({ changes }).state.doc
+      const at = next.line(Math.min(line, next.lines)).from
+      view.dispatch({ changes, selection: { anchor: at }, annotations: isolateHistory.of('full'), userEvent: 'input.format', scrollIntoView: true })
     },
     wrap(on) {
       view.dispatch({ effects: wrapping.reconfigure(on ? EditorView.lineWrapping : []) })

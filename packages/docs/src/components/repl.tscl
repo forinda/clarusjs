@@ -38,6 +38,8 @@
       .join('; '),
   )
   let applyWrap = (_on) => {} // set in the browser below
+  // Format (#1386): Prettier with the clarusjs plugin, loaded on first use. Shift+Alt+F too, as in VS Code.
+  let tidy = () => {} // set in the browser below
   function change(patch) {
     const next = { ...settings, ...patch }
     settings = next
@@ -180,13 +182,25 @@
     const themeWatch = new MutationObserver(readDark)
     themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
     scheme.addEventListener('change', readDark)
-    const editor = createEditor(area, (source) => {
-      typed = true
-      held = false
-      link(source)
-      clearTimeout(timer)
-      timer = setTimeout(run, 250)
-    })
+    const editor = createEditor(
+      area,
+      (source) => {
+        typed = true
+        held = false
+        link(source)
+        clearTimeout(timer)
+        timer = setTimeout(run, 250)
+      },
+      [{ key: 'Shift-Alt-f', run: () => (tidy(), true) }],
+    )
+    // Formatting runs in the worker too; its answer carries a number of its own, apart from the runs'.
+    let formatId = 0
+    let formatting = '' // the source sent: typed over meanwhile, the answer is dropped
+    tidy = () => {
+      status = 'Formatting…'
+      formatting = editor.get()
+      worker.postMessage({ id: --formatId, source: formatting, format: true })
+    }
 
     // The settings popover opens under its cog, right-aligned to it and kept inside the window.
     const cog = document.querySelector('.repl-cog')
@@ -206,6 +220,16 @@
 
     worker.addEventListener('message', (event) => {
       const reply = event.data
+      if (reply.id < 0) {
+        if (reply.id !== formatId) return
+        if (editor.get() !== formatting) return (status = '')
+        if ('formatError' in reply) status = "Can't format: " + reply.formatError.split('\n')[0]
+        else {
+          if (reply.formatted !== editor.get()) editor.edit(reply.formatted)
+          status = 'Formatted.'
+        }
+        return
+      }
       if (reply.id !== seq) return // a newer edit is on its way
       // A compile error keeps the last preview and output.
       if (reply.error) {
@@ -314,6 +338,7 @@
         }
       </select>
     </label>
+    <button type="button" class="repl-button" (click)="tidy()" title="Format (Shift+Alt+F)" aria-keyshortcuts="Shift+Alt+F">Format</button>
     <button type="button" class="repl-button" (click)="share()">Share</button>
     <button type="button" class="repl-button repl-cog" popovertarget="repl-settings" aria-label="Editor settings" title="Editor settings">
       <icon name="lucide:settings" />
@@ -348,7 +373,7 @@
       </label>
     </div>
     <p class="repl-status" role="status">{{ status }}</p>
-    <p id="repl-keys" class="repl-help">Tab indents · Esc, then Tab, leaves the editor</p>
+    <p id="repl-keys" class="repl-help">Tab indents · Shift+Alt+F formats · Esc, then Tab, leaves the editor</p>
   </div>
   <div class="repl-panes" [style]="'--split: ' + split + '%'">
     <div class="repl-editor-pane">
