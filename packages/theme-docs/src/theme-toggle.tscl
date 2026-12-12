@@ -1,51 +1,69 @@
-{{-- Light, dark or the system setting; remembered in localStorage and applied as data-theme on <html>. --}}
+{{-- Light or dark (#1380). With no choice saved it shows the system's scheme and follows it; a click flips to the
+     other and remembers it in localStorage, applied as data-theme on <html>. --}}
 
 <script>
   import { browser, onDispose } from 'clarusjs/runtime'
-  const order = ['system', 'light', 'dark']
-  let mode = state('system')
-  function apply() {
-    if (mode === 'system') document.documentElement.removeAttribute('data-theme')
-    else document.documentElement.setAttribute('data-theme', mode)
+  let mode = state('light')
+  let chosen = state(false)
+  // A saved light or dark wins; anything else (nothing, or "system" from the old three-state toggle) is the system's.
+  const read = () => {
+    const saved = (() => {
+      try {
+        return localStorage.getItem('clarusjs-theme')
+      } catch {
+        return null
+      }
+    })()
+    const picked = saved === 'light' || saved === 'dark'
+    chosen = picked
+    if (picked) {
+      mode = saved
+      document.documentElement.setAttribute('data-theme', saved)
+    } else {
+      mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      document.documentElement.removeAttribute('data-theme')
+    }
   }
-  function cycle() {
-    mode = order[(order.indexOf(mode) + 1) % order.length]
+  function flip() {
+    const next = mode === 'dark' ? 'light' : 'dark'
+    mode = next
+    chosen = true
     try {
-      localStorage.setItem('clarusjs-theme', mode)
+      localStorage.setItem('clarusjs-theme', next)
     } catch {}
-    apply()
+    document.documentElement.setAttribute('data-theme', next)
   }
-  // In the browser, start from the saved choice (the server always renders "system"), and follow it when another
-  // tab (or a page around this one) changes it.
-  const saved = () => {
-    try {
-      mode = localStorage.getItem('clarusjs-theme') || 'system'
-    } catch {}
-    apply()
-  }
+  // In the browser, start from the saved choice or the system (the server renders light), and follow a change in
+  // another tab, or in the system while nothing is chosen.
   if (browser) {
-    saved()
+    read()
     const changed = (e) => {
-      if (!e.key || e.key === 'clarusjs-theme') saved()
+      if (!e.key || e.key === 'clarusjs-theme') read()
+    }
+    const scheme = matchMedia('(prefers-color-scheme: dark)')
+    const system = () => {
+      if (!chosen) read()
     }
     addEventListener('storage', changed)
-    onDispose(() => removeEventListener('storage', changed))
+    scheme.addEventListener('change', system)
+    onDispose(() => {
+      removeEventListener('storage', changed)
+      scheme.removeEventListener('change', system)
+    })
   }
 </script>
 
 <button
   type="button"
   class="theme-toggle"
-  (click)="cycle()"
-  [aria-label]="'Theme: ' + mode + ' (change)'"
-  [title]="'Theme: ' + mode"
+  (click)="flip()"
+  [aria-label]="mode === 'dark' ? 'Dark theme (switch to light)' : 'Light theme (switch to dark)'"
+  [title]="mode === 'dark' ? 'Dark theme' : 'Light theme'"
 >
-  {{-- the mode's icon (lucide's moon, sun, monitor) --}}
+  {{-- the scheme showing (lucide's moon, sun) --}}
   @if (mode === 'dark') {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-  } @else if (mode === 'light') {
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
   } @else {
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
   }
 </button>

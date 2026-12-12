@@ -28,6 +28,14 @@
   --radius-xl: 0px;
   /* Floating things keep a border and lose the soft shadow. */
   --ui-shadow: 0 0 0 1px var(--rule);
+  /* Ground textures, for a site to paint as patches behind a hero or a band (background: var(--ui-mesh); masked to fade
+     out): a hairline grid, and a web of spokes and rings. Unset without a look. */
+  --ui-mesh:
+    linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(to bottom, var(--rule) 1px, transparent 1px) 0 0 / 48px 48px;
+  --ui-web:
+    repeating-conic-gradient(from 0deg at 50% 50%, var(--rule) 0deg 0.4deg, transparent 0.4deg 15deg),
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 47px, var(--rule) 47px 48px);
 }
 
 @layer components.theme-docs-look {

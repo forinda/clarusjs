@@ -15,6 +15,44 @@
 :is(code, kbd, pre) { font-variant-ligatures: none; }
 /* clarusjs.com: what only this site has (hero, demos, playground, tour). The theme is @clarusjs/theme-docs. */
 /* Home hero (#1204): the pitch and a console side by side from 960px, stacked below. */
+/* The home's ground: the look's mesh as a patch behind the pitch, and its web behind "What you get", both fading out
+   (none without a look), inside the column. Behind the content (z-index -1 in their own stacking context), never in
+   the way of a click. */
+.hero, .bento-section { position: relative; isolation: isolate; }
+.hero::before, .bento-section::before { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+.hero::before { inset: -32px 45% -32px 0; background: var(--ui-mesh, none); mask-image: radial-gradient(closest-side, #000 30%, transparent); }
+.bento-section::before { top: -120px; left: 50%; width: min(640px, 100%); height: 380px; translate: -50% 0; background: var(--ui-web, none); mask-image: radial-gradient(closest-side, #000 10%, transparent); }
+@media (max-width: 959px) {
+  .hero::before { inset: -24px 0 50% 0; }
+}
+/* The hero's rockets (#1375): hairlines in the accent, behind the content. Each rises by its own --rise over the first
+   screen of scroll (a scroll-driven animation, no script); still where unsupported or for reduced motion. */
+.rockets { position: absolute; inset: 0; z-index: -1; pointer-events: none; color: var(--accent); }
+.rockets svg {
+  position: absolute; height: auto; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round;
+  /* The glow: the accent, twice, a tight halo and a wide one. */
+  filter: drop-shadow(0 0 3px color-mix(in oklab, var(--accent) 80%, transparent)) drop-shadow(0 0 12px color-mix(in oklab, var(--accent) 45%, transparent));
+}
+.rockets .flame { fill: oklch(0.82 0.16 70); stroke: none; transform-box: fill-box; transform-origin: 50% 0; }
+.rockets .r1 { --bob: 2.2s; top: 2%; left: 30%; --rise: 90px; }
+.rockets .r2 { --bob: 3.1s; top: 60%; left: 45%; --rise: 240px; }
+.rockets .r3 { --bob: 2.6s; bottom: -64px; right: 4%; --rise: 150px; }
+@media (max-width: 959px) { .rockets .r2 { display: none; } }
+@keyframes rocket-rise { to { translate: 0 calc(-1 * var(--rise)); } }
+/* Alive while idle: each bobs and tilts on its own beat (transform, beside the scroll's translate), its flame flickers. */
+@keyframes rocket-bob { to { transform: translateY(-6px) rotate(3deg); } }
+@keyframes rocket-flame { 50% { transform: scaleY(0.6); opacity: 0.7; } }
+@media (prefers-reduced-motion: no-preference) {
+  .rockets svg { animation: rocket-bob var(--bob) ease-in-out infinite alternate; }
+  .rockets .flame { animation: rocket-flame 0.18s steps(2) infinite; }
+  @supports (animation-timeline: scroll()) {
+    .rockets svg {
+      animation: rocket-rise linear both, rocket-bob var(--bob) ease-in-out infinite alternate;
+      animation-timeline: scroll(root), auto;
+      animation-range: 0 100vh, normal;
+    }
+  }
+}
 .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: center; padding: 32px 0 8px; }
 @media (min-width: 960px) { .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; } }
 .hero h1 { font-size: clamp(36px, 6vw, 56px); margin: 12px 0 4px; }

@@ -133,6 +133,7 @@ A look restyles the whole theme from one stylesheet: its fonts, corners, lines a
 |---|---|---|
 | `--heading-font`, `--ui-font`, `--ui-font-mono` | Chakra Petch, IBM Plex Sans, IBM Plex Mono | headings, text, code |
 | `--ui-cut`, `--ui-cut-sm` | `10px`, `6px` | the corner cut on panels (code, callouts, quizzes) and on buttons |
+| `--ui-mesh`, `--ui-web` | a hairline grid; spokes and rings | ground textures for your own patches: `background: var(--ui-mesh)` on a layer behind a hero, masked to fade out (`mask-image: radial-gradient(closest-side, #000 30%, transparent)`). The theme paints neither |
 | `--ui-radius`, `--ui-radius-*` | `0px` | no rounding beside the cuts |
 | `--ui-shadow` | a 1px ring | floating panels are outlined, not shadowed |
 
