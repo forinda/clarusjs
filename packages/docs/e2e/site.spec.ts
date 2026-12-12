@@ -4654,3 +4654,24 @@ test('#1376: the home mixes layouts: a number strip, a bento sized by importance
   const stacked = await rows.first().evaluate((el) => el.querySelector('.feature-text')!.getBoundingClientRect().bottom <= el.querySelector('.feature-visual')!.getBoundingClientRect().top + 1)
   expect(stacked).toBe(true)
 })
+
+test('#1377: the home points to clarusjs-inspo, ui.clarusjs.com and every published package', async ({ page }) => {
+  await page.goto('/')
+  const family = page.getByRole('region', { name: 'The clarusjs family' })
+  await expect(family).toBeVisible()
+  // The two sites, each with what it's for
+  await expect(family.locator('a[href="https://inspo.clarusjs.com"]')).toHaveCount(1)
+  await expect(family.locator('a[href="https://ui.clarusjs.com"]')).toHaveCount(1)
+  await expect(family).toContainText('inspo.clarusjs.com/mcp')
+  // Every published package (not private), by name, each linking to npm
+  const { readdirSync, readFileSync, existsSync } = await import('node:fs')
+  const root = new URL('../../', import.meta.url).pathname
+  const published = readdirSync(root).map((d) => `${root}${d}/package.json`).filter((f) => existsSync(f))
+    .map((f) => JSON.parse(readFileSync(f, 'utf8'))).filter((p) => !p.private).map((p) => p.name as string)
+  expect(published.length).toBeGreaterThanOrEqual(10)
+  for (const name of published) await expect(family.locator(`a[href="https://www.npmjs.com/package/${name}"]`), name).toHaveCount(1)
+  // A list, not cards: rows without frames; on a phone nothing scrolls sideways
+  expect(await family.locator('.packages li').first().evaluate((el) => getComputedStyle(el).borderLeftWidth + getComputedStyle(el).backgroundColor)).toBe('0pxrgba(0, 0, 0, 0)')
+  await page.setViewportSize({ width: 390, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+})
