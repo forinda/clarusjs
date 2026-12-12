@@ -140,6 +140,14 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui
   border-bottom: 1px solid var(--rule);
 }
 .brand { @apply inline-flex items-center text-fg no-underline; gap: 10px; font-weight: var(--ui-weight-semibold, 600); font-size: var(--text-lg); font-family: var(--heading-font, inherit); }
+/* Phones (#1369): a closer header, so ☰, the brand and the end (with a Learn page's XP chip) fit at 375px; at 360px and
+   below a brand with a logo shows the logo, its name kept for screen readers. */
+@media (max-width: 699px) {
+  .site-header { column-gap: 12px; padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)); }
+}
+@media (max-width: 360px) {
+  .brand:has(img) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .js { color: var(--accent); font-weight: var(--ui-weight-medium, 500); }
 .site-header nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .site-header nav a { @apply text-muted no-underline; font-size: var(--text-md); }

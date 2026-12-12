@@ -1799,6 +1799,17 @@ test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites,
   await expect(nav.locator('.top-menu [popover]')).toBeHidden()
 })
 
+test('#1369: a Learn page\'s header, with its XP chip, fits a phone: nothing scrolls sideways, the theme toggle is in view', async ({ page }) => {
+  for (const width of [390, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/learn/progress')
+    await expect(page.locator('.site-header .xp-chip')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBe(0)
+    const toggle = (await page.locator('.site-header .theme-toggle').boundingBox())!
+    expect(toggle.x + toggle.width, `${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
 test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section links as a modal drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/')
