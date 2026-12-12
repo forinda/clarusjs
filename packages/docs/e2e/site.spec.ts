@@ -2722,7 +2722,8 @@ test('#372: the home is a bento grid: live islands in cards, columns on desktop,
   await page.goto('/')
   const bento = page.getByRole('region', { name: 'What you get' })
   const cards = bento.locator('.bento-card')
-  expect(await cards.count()).toBeGreaterThanOrEqual(7)
+  expect(await cards.count()).toBeGreaterThanOrEqual(4) // 4–8 tiles (#1376)
+  expect(await cards.count()).toBeLessThanOrEqual(8)
   for (const card of await cards.all()) await expect(card.locator('h3')).toHaveCount(1) // each card is titled
   // The list is a live card (the counter and what ships moved to the hero's console, #1204).
   await expect(bento.locator('.bento-card cl-island[c="todo"]')).toHaveCount(1)
@@ -2730,7 +2731,7 @@ test('#372: the home is a bento grid: live islands in cards, columns on desktop,
   const tops = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
   expect(new Set(tops).size).toBeLessThan(tops.length)
   const width = (card: Locator) => card.evaluate((el) => el.getBoundingClientRect().width)
-  expect(await width(cards.filter({ has: page.locator('cl-island[c="todo"]') }))).toBeGreaterThan(await width(cards.first()))
+  expect(await width(cards.filter({ has: page.locator('cl-island[c="todo"]') }))).toBeGreaterThan(await width(cards.filter({ hasNot: page.locator('cl-island[c="todo"]') }).first()))
   // Phones: one column, nothing wider than the screen.
   await page.setViewportSize({ width: 390, height: 800 })
   const lefts = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
@@ -4614,4 +4615,42 @@ test('#1375: the home hero\'s glowing rockets drift with the scroll, at differen
   await page.evaluate(() => scrollTo(0, 400))
   await page.waitForTimeout(100)
   expect((await y()).map((v, i) => Math.round(v - still[i]))).toEqual(still.map(() => 0))
+})
+
+test('#1376: the home mixes layouts: a number strip, a bento sized by importance, alternating rows, then two cards', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/')
+  // A borderless number strip right after the hero: real figures, no card frames
+  const strip = page.getByRole('region', { name: 'clarusjs in numbers' })
+  await expect(strip).toBeVisible()
+  expect(await page.evaluate(() => document.querySelector('.hero')!.nextElementSibling!.matches('.proof'))).toBe(true)
+  const figures = strip.locator('dd')
+  expect(await figures.count()).toBeGreaterThanOrEqual(3)
+  await expect(figures.first()).toHaveText('6.1 KB')
+  for (const item of await strip.locator('dl > div').all()) {
+    expect(await item.evaluate((el) => getComputedStyle(el).borderTopWidth + getComputedStyle(el).borderBottomWidth)).toBe('0px0px')
+    expect(await item.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+  }
+  // The bento: tile size carries importance, the live list is the largest by area
+  const area = (el: Element) => { const r = el.getBoundingClientRect(); return Math.round(r.width * r.height) }
+  const areas = await page.locator('.bento .bento-card').evaluateAll((els, f) => els.map((el) => ({ live: !!el.querySelector('cl-island[c="todo"]'), a: new Function('el', `return (${f})(el)`)(el) as number })), area.toString())
+  const live = areas.find((t) => t.live)!.a
+  expect(areas.filter((t) => !t.live).every((t) => t.a < live), JSON.stringify(areas)).toBe(true)
+  expect(new Set(areas.map((t) => Math.round(t.a / 1000))).size).toBeGreaterThan(1) // not all equal
+  // Alternating rows: text beside its visual, sides swapped, no card frame
+  const rows = page.locator('.feature-row')
+  expect(await rows.count()).toBeGreaterThanOrEqual(2)
+  const side = (i: number) => rows.nth(i).evaluate((el) => {
+    const text = el.querySelector('.feature-text')!.getBoundingClientRect(), visual = el.querySelector('.feature-visual')!.getBoundingClientRect()
+    return { textLeft: text.left < visual.left, sameRow: Math.abs(text.top - visual.top) < text.height }
+  })
+  const [first, second] = [await side(0), await side(1)]
+  expect(first.sameRow && second.sameRow).toBe(true)
+  expect(first.textLeft).not.toBe(second.textLeft)
+  for (const row of await rows.all()) expect(await row.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px')
+  // Phones: everything stacks, nothing scrolls sideways
+  await page.setViewportSize({ width: 390, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  const stacked = await rows.first().evaluate((el) => el.querySelector('.feature-text')!.getBoundingClientRect().bottom <= el.querySelector('.feature-visual')!.getBoundingClientRect().top + 1)
+  expect(stacked).toBe(true)
 })

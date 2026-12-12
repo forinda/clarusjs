@@ -53,10 +53,32 @@
     </div>
   </section>
 
-  {{-- The bento (#372): what clarusjs gives you, with the live parts as cards. --}}
+  {{-- In numbers (#1376, the proof row of #1204): real figures, a strip without frames. --}}
+  <section class="proof" aria-label="clarusjs in numbers">
+    <dl>
+      <div><dt>runtime in the browser, gzipped</dt><dd>6.1 KB</dd></div>
+      <div><dt>of JavaScript on a page without islands</dt><dd>0 KB</dd></div>
+      <div><dt>rendering modes: static, server, client</dt><dd>3</dd></div>
+      <div><dt>packages on npm, from content to an editor</dt><dd>10</dd></div>
+    </dl>
+  </section>
+
+  {{-- The bento (#372, #1376): four features, sized by importance; the live list is the largest. --}}
   <section class="bento-section" aria-labelledby="bento-title">
     <h2 id="bento-title">What you get</h2>
     <div class="bento">
+      <article class="bento-card bento-lead">
+        <p class="bento-kicker"><icon name="lucide:list" /> Lists</p>
+        <h3>Rows by key</h3>
+        <p>
+          <code>@for</code> renders the list on the server; in the browser, rows are added and removed by key
+          without touching the others.
+        </p>
+        <todoSummary />
+        <todoList />
+        <a class="bento-link" href="/guide/lists">Lists and keys →</a>
+      </article>
+
       <article class="bento-card span-2">
         <p class="bento-kicker"><icon name="lucide:code" /> HTML first</p>
         <h3>No script, no JavaScript</h3>
@@ -75,25 +97,7 @@
         <p>Nothing renders twice, so nothing can mismatch.</p>
       </article>
 
-      <article class="bento-card span-2">
-        <p class="bento-kicker"><icon name="lucide:feather" /> Small</p>
-        <h3>A runtime of about 6 KB</h3>
-        <p class="bento-stat">6.1 KB</p>
-        <p>Gzipped, in the browser. A size test in the repo keeps it there, and another keeps this number true.</p>
-      </article>
-
-      <article class="bento-card span-3">
-        <p class="bento-kicker"><icon name="lucide:list" /> Lists</p>
-        <h3>Rows by key</h3>
-        <p>
-          <code>@for</code> renders the list on the server; in the browser, rows are added and removed by key
-          without touching the others.
-        </p>
-        <todoSummary />
-        <todoList />
-      </article>
-
-      <article class="bento-card span-3">
+      <article class="bento-card span-6">
         <p class="bento-kicker"><icon name="lucide:shield-check" /> Checked</p>
         <h3>Errors at build time</h3>
         <p>
@@ -104,25 +108,45 @@ src/pages/index.tscl:3:13 error TS2339:
   Property 'nmae' does not exist on type 'User'.</code></pre>
         <a class="bento-link" href="/guide/type-checking">Type checking →</a>
       </article>
+    </div>
+  </section>
 
-      <article class="bento-card span-3">
+  {{-- Two features in depth (#1376): text beside its visual, sides alternating, no frame. --}}
+  <section class="feature-rows" aria-label="Rendering and AI agents">
+    <div class="feature-row">
+      <div class="feature-text">
         <p class="bento-kicker"><icon name="lucide:route" /> Rendering</p>
-        <h3>Static, server or client</h3>
+        <h3>Static, server or client, per route</h3>
+        <p>Most pages build to static HTML. Pages that need a request render on the server, and an app's routes can run in the browser. You pick per route, in one project.</p>
+        <a class="bento-link" href="/guide/rendering-modes">Rendering modes →</a>
+      </div>
+      <div class="feature-visual">
         <ul class="bento-routes">
           <li><code>/</code><span>static</span></li>
           <li><code>/account/*</code><span>server</span></li>
           <li><code>/app/*</code><span>client</span></li>
         </ul>
-        <a class="bento-link" href="/guide/rendering-modes">Rendering modes →</a>
-      </article>
-
-      <article class="bento-card span-3">
+      </div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-text">
         <p class="bento-kicker"><icon name="lucide:bot" /> AI agents</p>
         <h3>Checks for agents too</h3>
-        <p>An MCP server to check, compile and search the docs, and the conventions for <code>AGENTS.md</code>.</p>
-        <pre class="bento-code bento-terminal" tabindex="0"><code verbatim>$ npx @clarusjs/ai agents</code></pre>
+        <p>An MCP server to check, compile and search the docs, and the conventions for <code>AGENTS.md</code>, so an agent's templates get the same errors yours do.</p>
         <a class="bento-link" href="/guide/ai-coding">AI coding →</a>
-      </article>
+      </div>
+      <div class="feature-visual">
+        <pre class="bento-code bento-terminal" tabindex="0"><code verbatim>$ npx @clarusjs/ai agents</code></pre>
+        <pre class="bento-code" tabindex="0"><code verbatim>// .mcp.json
+{
+  "mcpServers": {
+    "clarusjs": {
+      "command": "npx",
+      "args": ["-y", "@clarusjs/ai", "mcp"]
+    }
+  }
+}</code></pre>
+      </div>
     </div>
   </section>
 
@@ -182,6 +206,79 @@ src/pages/index.tscl:3:13 error TS2339:
   }
   .bento-card.span-3 {
     grid-column: span 3;
+  }
+  /* #1376: the largest tile is the live one (four columns, two rows); Checked spans the row under them. */
+  .bento-card.bento-lead {
+    grid-column: span 4;
+    grid-row: span 2;
+  }
+  .bento-card.span-6 {
+    grid-column: 1 / -1;
+  }
+  /* In numbers: figures on the page itself, divided by hairlines, no frames. */
+  .proof dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 48px 0 0;
+  }
+  .proof dl > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 4px 24px;
+    border-left: 1px solid var(--rule);
+  }
+  .proof dl > div:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .proof dd {
+    margin: 0;
+    font-family: var(--heading-font, inherit);
+    font-size: var(--text-3xl, 2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--fg);
+  }
+  .proof dt {
+    color: var(--muted);
+    font-size: var(--text-sm, 0.875rem);
+  }
+  /* Two features in depth: text beside its visual, the second row mirrored. */
+  .feature-rows {
+    display: grid;
+    gap: 64px;
+    margin: 72px 0 24px;
+  }
+  .feature-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: center;
+  }
+  .feature-row:nth-child(even) .feature-text {
+    order: 2;
+  }
+  .feature-text {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+  }
+  .feature-text h3 {
+    margin: 0;
+    font-size: var(--text-2xl, 1.5rem);
+  }
+  .feature-text p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .feature-visual {
+    display: grid;
+    gap: 12px;
+  }
+  .feature-visual .bento-routes {
+    font-size: var(--text-md, 1rem);
   }
   .bento-card h3 {
     margin: 0;
@@ -301,8 +398,30 @@ src/pages/index.tscl:3:13 error TS2339:
     .bento-card.span-2 {
       grid-column: span 1;
     }
-    .bento-card.span-3 {
+    .bento-card.span-3,
+    .bento-card.bento-lead {
       grid-column: span 2;
+    }
+    .bento-card.bento-lead {
+      grid-row: auto;
+    }
+    .proof dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 24px;
+    }
+    .proof dl > div:nth-child(odd) {
+      border-left: 0;
+      padding-left: 0;
+    }
+    .feature-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+    .feature-row:nth-child(even) .feature-text {
+      order: 0;
+    }
+    .feature-rows {
+      gap: 48px;
     }
   }
   @media (max-width: 639px) {
@@ -310,8 +429,15 @@ src/pages/index.tscl:3:13 error TS2339:
       grid-template-columns: minmax(0, 1fr);
     }
     .bento-card.span-2,
-    .bento-card.span-3 {
+    .bento-card.span-3,
+    .bento-card.bento-lead {
       grid-column: auto;
+    }
+    .proof dl > div {
+      padding: 4px 16px;
+    }
+    .proof dd {
+      font-size: var(--text-2xl, 1.5rem);
     }
     .bento-card {
       padding: 20px;
