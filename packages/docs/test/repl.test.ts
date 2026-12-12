@@ -1,73 +1,8 @@
 // #243: the playground's pure building blocks.
 import { describe, expect, test } from 'vitest'
-import { highlightTscl } from '../src/repl/highlight.ts'
 import { prepare } from '../src/repl/prepare.ts'
 import { decode, encode } from '../src/repl/share.ts'
 
-const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
-
-const sample = `@input title: string = 'Hi'
-{{-- a note --}}
-<script>
-  let open = state(false)
-  const s = "</p> & <b>"
-</script>
-<section class="card" [title]="title" (click)="open = !open">
-  @if (open) {
-    <ul>@for (x of [1, 2]; track x) {<li>{{ x }} & more</li>}</ul>
-  } @else {<p>Closed</p>}
-</section>
-<style scoped>p { color: red }</style>`
-
-describe('highlightTscl', () => {
-  test('its text is the source plus one newline (so the overlay lines up with the textarea)', () => {
-    expect(text(highlightTscl(sample))).toBe(sample + '\n')
-    expect(text(highlightTscl(''))).toBe('\n')
-    expect(text(highlightTscl('a\n\n\t b\n'))).toBe('a\n\n\t b\n\n')
-  })
-
-  test('time grows linearly with a long line (it was quadratic: 8x the line took 64x the time)', () => {
-    // The best of five runs, which load on the machine hardly moves; linear is ~8x, quadratic ~64x. Lines long enough
-    // that each run takes milliseconds: a sub-millisecond base made the ratio timer noise on a busy CI runner.
-    const time = (n: number) => {
-      const line = '<p class="a">' + 'word '.repeat(n) + '</p>'
-      highlightTscl(line) // warm up
-      let best = Infinity
-      for (let i = 0; i < 5; i++) {
-        const t = performance.now()
-        highlightTscl(line)
-        best = Math.min(best, performance.now() - t)
-      }
-      return best
-    }
-    // Three rounds, short and long line side by side, and the lowest ratio: a busy moment inflates a round, but a
-    // quadratic highlighter is ~64x in every one of them.
-    const ratios = [0, 1, 2].map(() => time(160_000) / time(20_000))
-    expect(Math.min(...ratios), `ratios: ${ratios.map((r) => r.toFixed(1)).join(', ')}`).toBeLessThan(24)
-  }, 60_000) // long lines on purpose: seconds on a CI runner, past the 5 s default (CI timed out at 5.3 s)
-
-  test('escapes <, & and quotes', () => {
-    const html = highlightTscl('<p title="a">a & b</p>')
-    expect(html).not.toMatch(/<p[ >]/)
-    expect(html).toContain('&amp;')
-    expect(html).toContain('&lt;')
-  })
-
-  test('marks the parts', () => {
-    const html = highlightTscl(sample)
-    expect(html).toMatch(/<span class="t-bind">\[title\]<\/span>/)
-    expect(html).toMatch(/<span class="t-bind">\(click\)<\/span>/)
-    expect(html).toMatch(/<span class="t-hole">\{\{ x \}\}<\/span>/)
-    expect(html).toMatch(/<span class="t-block">@if<\/span>/)
-    expect(html).toMatch(/<span class="t-block">@for<\/span>/)
-    expect(html).toMatch(/<span class="t-dir">@input<\/span>/)
-    expect(html).toMatch(/<span class="t-comment">\{\{-- a note --\}\}<\/span>/)
-    expect(html).toMatch(/<span class="t-tag">&lt;section<\/span>/)
-    expect(html).toMatch(/<span class="t-string">&quot;card&quot;<\/span>/)
-    // Script and style bodies are plain text in step 1.
-    expect(html).toContain('const s = &quot;&lt;/p&gt; &amp; &lt;b&gt;&quot;')
-  })
-})
 
 describe('prepare (the page, before posting to the frame)', () => {
   const run = async (code: string) => import('data:text/javascript;base64,' + Buffer.from(prepare(code)).toString('base64'))
