@@ -10,7 +10,7 @@
 /* The look's tokens, outside the layer: @clarusjs/ui's ui.css sets the same --ui-* tokens outside layers, and an
    unlayered value beats a layered one. So import the look after ui.css, and set your own tokens after the look. */
 :root {
-  --ui-font-heading: 'Chakra Petch', var(--sans);
+  --heading-font: 'Chakra Petch', var(--sans);
   --ui-font: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --ui-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Corners: one cut instead of radii. --ui-cut on panels, --ui-cut-sm on controls. */
@@ -40,7 +40,7 @@
   clip-path: polygon(var(--ui-cut-sm) 0, 100% 0, 100% calc(100% - var(--ui-cut-sm)), calc(100% - var(--ui-cut-sm)) 100%, 0 100%, 0 var(--ui-cut-sm));
 }
 /* A clip cuts an outside focus ring: those draw theirs inside. */
-:is(.pager a, .quiz-check, .progress-reset, .lesson-actions button, .xp-chip, .search-button, .sidebar-search):focus-visible {
+:is(.pager a, .toc-inline > summary, .quiz-check, .progress-reset, .lesson-actions button, .xp-chip, .search-button, .sidebar-search):focus-visible {
   outline-offset: calc(-1 * var(--ui-focus-width, 2px) - 2px);
 }
 

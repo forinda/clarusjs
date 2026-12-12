@@ -104,7 +104,7 @@ When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses 
 | `--code-bg`, `--shiki-bg` | `--surface` (`--code-bg`) | inline code, and highlighted code blocks |
 | `--line-highlight`, `--line-add`, `--line-remove` | the theme's own | highlighted and diff lines in code |
 | `--sans`, `--mono` | `--ui-font`, `--ui-font-mono` | fonts |
-| (headings, the brand) | `--ui-font-heading` | the heading face; without it headings keep the page's font |
+| `--heading-font` | (none) | headings and the brand; without it they keep the page's font |
 | `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | the theme's own | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
 
 Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes are the theme's own: one heading ramp on a 1.25 ratio.
@@ -130,7 +130,7 @@ A look restyles the whole theme from one stylesheet: its fonts, corners, lines a
 
 | Token | Bridge sets | What |
 |---|---|---|
-| `--ui-font-heading`, `--ui-font`, `--ui-font-mono` | Chakra Petch, IBM Plex Sans, IBM Plex Mono | headings, text, code |
+| `--heading-font`, `--ui-font`, `--ui-font-mono` | Chakra Petch, IBM Plex Sans, IBM Plex Mono | headings, text, code |
 | `--ui-cut`, `--ui-cut-sm` | `10px`, `6px` | the corner cut on panels (code, callouts, quizzes) and on buttons |
 | `--ui-radius`, `--ui-radius-*` | `0px` | no rounding beside the cuts |
 | `--ui-shadow` | a 1px ring | floating panels are outlined, not shadowed |
@@ -143,7 +143,7 @@ A look is a CSS file: its tokens on `:root`, then its rules in that layer. Decla
 @layer theme, base, components, utilities;
 @layer components.theme-docs, components.theme-docs-look;
 :root {
-  --ui-font-heading: 'Fraunces', Georgia, serif;
+  --heading-font: 'Fraunces', Georgia, serif;
   --ui-radius: 2px;
 }
 @layer components.theme-docs-look {
