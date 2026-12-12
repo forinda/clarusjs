@@ -516,6 +516,53 @@ test.describe('/repl', () => {
     await expect(source(page)).toHaveValue('<p>mine</p>\n')
   })
 
+  test('#1389: your code is kept: back after a reload, a shared link still wins, and an example asks before replacing it', async ({ page }) => {
+    await open(page)
+    await type(page, '<p>mine, kept</p>\n')
+    await expect(preview(page).locator('p')).toHaveText('mine, kept')
+    await page.waitForTimeout(600) // saved shortly after typing stops
+    await page.reload()
+    await expect(page.locator('.repl[data-ready]')).toBeAttached({ timeout: 20_000 })
+    await expect(source(page)).toHaveValue('<p>mine, kept</p>\n')
+    await expect(preview(page).locator('p')).toHaveText('mine, kept')
+    await expect(page.locator('.repl-status')).toHaveText('Your last code is back.')
+    // An example asks first
+    let asked = ''
+    page.once('dialog', (d) => ((asked = d.message()), d.dismiss()))
+    await page.getByLabel('Example').selectOption('Counter')
+    expect(asked).toContain('Replace your code')
+    await expect(source(page)).toHaveValue('<p>mine, kept</p>\n')
+  })
+
+  test('#1389: Ctrl/Cmd+Enter runs, Ctrl/Cmd+S shares, and run-as-you-type can be turned off (a Run button then)', async ({ page }) => {
+    await open(page)
+    await page.getByRole('button', { name: 'Editor settings' }).click()
+    await page.getByLabel('Run as you type').uncheck()
+    await page.keyboard.press('Escape')
+    const run = page.getByRole('toolbar', { name: 'Playground actions' }).getByRole('button', { name: 'Run' })
+    await expect(run).toBeVisible()
+    await type(page, '<p>one</p>\n')
+    await page.waitForTimeout(700)
+    await expect(preview(page).locator('p')).not.toHaveText('one') // not run yet
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(preview(page).locator('p')).toHaveText('one')
+    await type(page, '<p>two</p>\n')
+    await run.click()
+    await expect(preview(page).locator('p')).toHaveText('two')
+    // Ctrl+S shares (not the browser's Save page)
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(page).toHaveURL(/#./)
+    await expect(page.locator('.repl-status')).not.toBeEmpty()
+    // Remembered: still manual after a reload, and back on, no Run button
+    await page.reload()
+    await expect(page.locator('.repl[data-ready]')).toBeAttached({ timeout: 20_000 })
+    await expect(run).toBeVisible()
+    await page.getByRole('button', { name: 'Editor settings' }).click()
+    await page.getByLabel('Run as you type').check()
+    await expect(run).toHaveCount(0)
+  })
+
   test('the toolbar is minimal: examples on the left, actions in one toolbar (one tab stop, arrows inside), help under the cog', async ({ page }) => {
     await open(page)
     const bar = page.getByRole('toolbar', { name: 'Playground actions' })

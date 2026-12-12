@@ -49,6 +49,7 @@
     settings = next
     save(next)
     applyWrap(next.wrap)
+    if (patch.autoRun === true) runNow() // back on: what's there runs
   }
   // The cog opens the settings popover. ponytail: by hand, as a <ui-tooltip-trigger> can't take popovertarget (#1256).
   // A pointer press on the cog while it's open has light dismiss close it already: the click then leaves it closed.
@@ -82,6 +83,7 @@
   // Set in the browser below.
   let setSource = (_source) => {}
   let runHeld = () => {}
+  let runNow = () => {} // Run, and Ctrl/Cmd+Enter (#1389)
   let currentSource = () => ''
   let loaded = '' // the source last loaded (an example, a shared link): replacing anything else asks first
 
@@ -184,6 +186,20 @@
     let visible = { frame: document.createElement('iframe'), id: 0 } // the preview on screen
     let pending = { frame: document.createElement('iframe'), id: 0 } // a run still rendering, shown once it replies
     let timer = setTimeout(() => {})
+    let saving
+    const DRAFT = 'clarusjs-repl-draft'
+    const saveDraft = (source) => {
+      try {
+        localStorage.setItem(DRAFT, source)
+      } catch {}
+    }
+    const savedDraft = () => {
+      try {
+        return localStorage.getItem(DRAFT)
+      } catch {
+        return null
+      }
+    }
     // Text typed in the textarea before this ran (a slow load) is kept: the editor starts from it.
     let typed = !!area.value // the visitor has typed: the initial source (decoded asynchronously) mustn't replace that
     settings = load()
@@ -215,9 +231,16 @@
         held = false
         link(source)
         clearTimeout(timer)
-        timer = setTimeout(run, 250)
+        if (settings.autoRun) timer = setTimeout(run, 250)
+        // Kept in this browser (#1389): back on the next visit
+        clearTimeout(saving)
+        saving = setTimeout(() => saveDraft(source), 400)
       },
-      [{ key: 'Shift-Alt-f', run: () => (tidy(), true) }],
+      [
+        { key: 'Shift-Alt-f', run: () => (tidy(), true) },
+        { key: 'Mod-Enter', run: () => (runNow(), true) },
+        { key: 'Mod-s', run: () => (share(), true), preventDefault: true },
+      ],
       typing.types,
     )
     editor.view.contentDOM.addEventListener('focus', () => typing.started() || checkTypes(), { once: true })
@@ -330,6 +353,11 @@
     }
     currentSource = () => editor.get()
     runHeld = () => setSource(editor.get())
+    runNow = () => {
+      if (held) return runHeld()
+      clearTimeout(timer)
+      run()
+    }
 
     addEventListener('message', onMessage)
     onDispose(() => {
@@ -339,6 +367,7 @@
       removeEventListener('resize', place)
       scheme.removeEventListener('change', readDark)
       clearTimeout(timer)
+      clearTimeout(saving)
       worker.terminate()
     })
 
@@ -350,6 +379,11 @@
         editor.set(shared)
         link(shared)
         held = true
+      } else if (!typed && savedDraft()) {
+        // The code from the last visit; an example asks before replacing it (it isn't one that was loaded).
+        loaded = ''
+        setSource(savedDraft())
+        status = 'Your last code is back.'
       } else if (!typed) {
         loaded = starters[0].source
         setSource(loaded)
@@ -381,6 +415,12 @@
         <icon name="lucide:settings" />
       </ui-tooltip-trigger>
       <ui-tooltip id="repl-settings-tip" side="bottom">Editor settings</ui-tooltip>
+      @if (!settings.autoRun) {
+        <ui-tooltip-trigger target="repl-run-tip" class="repl-button repl-icon" aria-label="Run" aria-keyshortcuts="Control+Enter Meta+Enter" (click)="runNow()">
+          <icon name="lucide:play" />
+        </ui-tooltip-trigger>
+        <ui-tooltip id="repl-run-tip" side="bottom">Run · Ctrl+Enter</ui-tooltip>
+      }
       <ui-toolbar-separator />
       <button type="button" class="repl-button repl-share" (click)="share()">Share</button>
     </ui-toolbar>
@@ -412,8 +452,12 @@
         <input type="checkbox" [checked]="settings.wrap" (change)="change({ wrap: $event.target.checked })" />
         <span>Wrap long lines</span>
       </label>
+      <label class="repl-check">
+        <input type="checkbox" [checked]="settings.autoRun" (change)="change({ autoRun: $event.target.checked })" />
+        <span>Run as you type</span>
+      </label>
       <h3>Keyboard</h3>
-      <p id="repl-keys" class="repl-keys">Tab indents · Shift+Alt+F formats · Ctrl+Space completes · Esc, then Tab, leaves the editor</p>
+      <p id="repl-keys" class="repl-keys">Ctrl+Enter runs · Ctrl+S shares · Shift+Alt+F formats · Ctrl+Space completes · Tab indents · Esc, then Tab, leaves the editor</p>
     </div>
     <p class="repl-status" role="status">{{ status }}</p>
   </div>

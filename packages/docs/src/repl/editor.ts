@@ -7,7 +7,7 @@ import { html } from '@codemirror/lang-html'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint'
-import { Compartment, EditorState, type Extension, RangeSet, StateEffect, StateField } from '@codemirror/state'
+import { Compartment, EditorState, type Extension, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, gutter, GutterMarker, hoverTooltip, type KeyBinding, keymap, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
@@ -168,7 +168,8 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
   const wrapping = new Compartment()
   const extensions: Extension[] = [
     basicSetup,
-    keymap.of([...keys, indentWithTab]),
+    Prec.highest(keymap.of(keys)), // the page's keys win over basicSetup's (its Mod-Enter inserts a line)
+    keymap.of([indentWithTab]),
     html({ autoCloseTags: true }),
     syntaxHighlighting(colours),
     tscl(/@(?:if|else if|else|for|empty|switch|case|default|let)\b/g, 'cm-tscl-block'),
