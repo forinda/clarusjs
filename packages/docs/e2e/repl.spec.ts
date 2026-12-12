@@ -516,6 +516,45 @@ test.describe('/repl', () => {
     await expect(source(page)).toHaveValue('<p>mine</p>\n')
   })
 
+  test('#1387: types: an error in a template expression is marked where it is, hover shows a type, and names complete', async ({ page }) => {
+    await open(page)
+    // TypeScript loads once the editor is used: not for a visit that only looks
+    expect(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /types\.worker/.test(r.name)))).toBe(false)
+    await type(page, `<script>\n  let name = state('Ada')\n</script>\n<div>\n  <p>{{ name.nope }}</p>\n</div>\n`)
+    await expect(page.locator('.repl[data-types]')).toBeAttached({ timeout: 30_000 })
+    const mark = page.locator('.cm-lintRange-error')
+    await expect(mark).toHaveText('nope')
+    await mark.hover()
+    await expect(page.locator('.cm-tooltip-lint')).toContainText("Property 'nope' does not exist on type 'string'")
+    // Hover a name: its type
+    await page.mouse.move(0, 0)
+    const at = await page.locator('.cm-line', { hasText: 'let name' }).evaluate((line) => {
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const i = node.textContent!.indexOf('name')
+        if (i === -1) continue
+        const range = document.createRange()
+        range.setStart(node, i + 1)
+        range.setEnd(node, i + 2)
+        const r = range.getBoundingClientRect()
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      }
+      return null
+    })
+    await page.mouse.move(at!.x, at!.y)
+    await expect(page.locator('.cm-type-hover')).toContainText('name: string')
+    // Fixed, the mark goes
+    await type(page, `<script>\n  let name = state('Ada')\n</script>\n<div>\n  <p>{{ name.length }}</p>\n</div>\n`)
+    await expect(mark).toHaveCount(0)
+    // Completions after a dot, in a hole
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type('{{ name.toUp', { delay: 20 })
+    await expect(page.locator('.cm-tooltip-autocomplete')).toContainText('toUpperCase', { timeout: 15_000 })
+    await page.keyboard.press('Enter')
+    await expect(source(page)).toHaveValue(/\{\{ name\.toUpperCase/)
+  })
+
   test('#1386: Format tidies the code (button or Shift+Alt+F), undo brings it back, and errors are said', async ({ page }) => {
     await open(page)
     const messy = '<script>\nlet n=state(1)\n</script>\n<div><p>{{n}}</p></div>\n'

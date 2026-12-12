@@ -5,11 +5,13 @@
 import { indentWithTab, isolateHistory } from '@codemirror/commands'
 import { html } from '@codemirror/lang-html'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { lintGutter, setDiagnostics } from '@codemirror/lint'
+import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
+import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
-import { Decoration, type DecorationSet, EditorView, type KeyBinding, keymap, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import { Decoration, type DecorationSet, EditorView, hoverTooltip, type KeyBinding, keymap, MatchDecorator, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
+import type { TypeCompletion, TypeDiagnostic, TypeHover } from './types.ts'
 
 // The colours come from the chosen theme (editor-themes.ts), as --ed-* custom properties on the editor's box.
 const colours = HighlightStyle.define([
@@ -54,6 +56,9 @@ const theme = EditorView.theme({
   '.cm-tscl-block': { color: 'var(--ed-keyword)', fontWeight: '600' },
   '.cm-tscl-hole': { color: 'var(--ed-bind)' },
   '.cm-tooltip': { background: 'var(--ed-bg)', border: '1px solid var(--ed-gutter)', color: 'var(--ed-fg)' },
+  '.cm-type-hover': { padding: '6px 10px', maxWidth: 'min(560px, 90vw)', fontFamily: 'var(--ed-font)', fontSize: '13px' },
+  '.cm-type-hover code': { display: 'block', whiteSpace: 'pre-wrap', color: 'var(--ed-fg)' },
+  '.cm-type-hover p': { margin: '6px 0 0', fontFamily: 'var(--font-sans, system-ui)', color: 'var(--ed-comment)', whiteSpace: 'pre-wrap' },
 })
 
 export type Editor = {
@@ -65,12 +70,56 @@ export type Editor = {
   edit(source: string): void
   /** Wrap long lines, or scroll them sideways. */
   wrap(on: boolean): void
+  /** Mark TypeScript's errors (#1387), with the compile error's marks. */
+  typeErrors(list: TypeDiagnostic[]): void
   /** Mark a compile error ("line:col message") on its line, or clear the marks. */
   error(message: string | null): void
 }
 
 /** Put the editor in place of `area`, starting from its text; `changed` runs after each edit made by typing. */
-export function createEditor(area: HTMLTextAreaElement, changed: (source: string) => void, keys: KeyBinding[] = []): Editor {
+/** Where hover and completions come from (#1387): the types worker. */
+export type Types = {
+  hover(source: string, offset: number): Promise<TypeHover | null>
+  completions(source: string, offset: number): Promise<TypeCompletion[] | null>
+}
+
+// Hover: the type, as code, then its doc.
+const hoverFrom = (types: Types) =>
+  hoverTooltip(async (view, pos) => {
+    const found = await types.hover(view.state.doc.toString(), pos)
+    if (!found) return null
+    return {
+      pos: found.from,
+      end: found.to,
+      above: true,
+      create() {
+        const dom = document.createElement('div')
+        dom.className = 'cm-type-hover'
+        const [signature, ...docs] = found.text.split('\n\n')
+        const code = dom.appendChild(document.createElement('code'))
+        code.textContent = signature
+        if (docs.length) dom.appendChild(document.createElement('p')).textContent = docs.join('\n\n')
+        return { dom }
+      },
+    }
+  })
+
+// Completions: the script's names and members, in the script and in the template's expressions. Asked for while a
+// word is typed, after a dot, or with Ctrl+Space.
+// (One source, made once: CodeMirror knows a source's answers by the function's identity.)
+function completionsFrom(types: Types): Extension {
+  const source = async (context: CompletionContext): Promise<CompletionResult | null> => {
+    const word = context.matchBefore(/[\w$]*/)!
+    const dot = context.state.sliceDoc(word.from - 1, word.from) === '.'
+    if (!context.explicit && word.from === word.to && !dot) return null
+    const items = await types.completions(context.state.doc.toString(), context.pos)
+    if (!items || context.aborted) return null
+    return { from: word.from, options: items.map((i) => ({ label: i.label, type: i.type })), validFor: /^[\w$]*$/ }
+  }
+  return EditorState.languageData.of(() => [{ autocomplete: source }])
+}
+
+export function createEditor(area: HTMLTextAreaElement, changed: (source: string) => void, keys: KeyBinding[] = [], types?: Types): Editor {
   let quiet = false // a set() from the page: not an edit to report back
   const wrapping = new Compartment()
   const extensions: Extension[] = [
@@ -81,6 +130,7 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
     tscl(/@(?:if|else if|else|for|empty|switch|case|default|let)\b/g, 'cm-tscl-block'),
     tscl(/\{\{[^]*?\}\}/g, 'cm-tscl-hole'),
     lintGutter(),
+    ...(types ? [hoverFrom(types), completionsFrom(types)] : []),
     wrapping.of([]),
     theme,
     EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': 'Component source', 'aria-describedby': 'repl-keys', autocapitalize: 'off', spellcheck: 'false' }),
@@ -90,6 +140,10 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
       if (!quiet) changed(area.value)
     }),
   ]
+  // Both kinds of marks, shown together: the compile error, and TypeScript's.
+  let compileMarks: Diagnostic[] = []
+  let typeMarks: Diagnostic[] = []
+  const mark = () => view.dispatch(setDiagnostics(view.state, [...compileMarks, ...typeMarks]))
   const view = new EditorView({ state: EditorState.create({ doc: area.value, extensions }) })
   area.hidden = true
   area.after(view.dom)
@@ -112,10 +166,16 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
     wrap(on) {
       view.dispatch({ effects: wrapping.reconfigure(on ? EditorView.lineWrapping : []) })
     },
+    typeErrors(list) {
+      const end = view.state.doc.length
+      typeMarks = list.filter((d) => d.to <= end).map((d) => ({ from: d.from, to: d.to, severity: 'error', message: d.message, source: 'TypeScript' }))
+      mark()
+    },
     error(message) {
       const at = message?.match(/^(\d+):(\d+) ([^]*)$/)
       if (!message || !at) {
-        view.dispatch(setDiagnostics(view.state, []))
+        compileMarks = []
+        mark()
         return
       }
       const doc = view.state.doc
@@ -123,7 +183,9 @@ export function createEditor(area: HTMLTextAreaElement, changed: (source: string
       const from = Math.min(line.from + Math.max(0, Number(at[2]) - 1), line.to)
       // At least one character, or the whole line where the column is at its end.
       const to = from < line.to ? from + 1 : line.to
-      view.dispatch(setDiagnostics(view.state, [{ from: to === from ? line.from : from, to, severity: 'error', message: at[3] }]))
+      compileMarks = [{ from: to === from ? line.from : from, to, severity: 'error', message: at[3]! }]
+      typeMarks = [] // for code that no longer compiles
+      mark()
     },
   }
 }

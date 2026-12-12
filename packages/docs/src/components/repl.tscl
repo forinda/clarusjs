@@ -9,6 +9,7 @@
   import { browser, onDispose } from 'clarusjs/runtime'
   import runtime from 'virtual:repl-runtime'
   import CompileWorker from '~/repl/compile.worker.ts?worker'
+  import { typesClient } from '~/repl/types-client.ts'
   import { frameDoc } from '~/repl/frame.ts'
   import { createEditor } from '~/repl/editor.ts'
   import { FONTS, SIZE, THEMES, cssVars, defaults, load, save } from '~/repl/editor-themes.ts'
@@ -182,6 +183,17 @@
     const themeWatch = new MutationObserver(readDark)
     themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
     scheme.addEventListener('change', readDark)
+    // Types (#1387): TypeScript in a worker of its own, started the first time someone uses the editor (focus, a
+    // hover or a completion): it is larger than the rest of the page together. Then its errors follow each compile.
+    const typing = typesClient(() => checkTypes())
+    function checkTypes() {
+      const source = editor.get()
+      typing.diagnostics(source).then((list) => {
+        if (editor.get() !== source) return // typed over meanwhile: the next compile asks again
+        editor.typeErrors(list ?? [])
+        box?.closest('.repl')?.setAttribute('data-types', '')
+      })
+    }
     const editor = createEditor(
       area,
       (source) => {
@@ -192,7 +204,9 @@
         timer = setTimeout(run, 250)
       },
       [{ key: 'Shift-Alt-f', run: () => (tidy(), true) }],
+      typing.types,
     )
+    editor.view.contentDOM.addEventListener('focus', () => typing.started() || checkTypes(), { once: true })
     // Formatting runs in the worker too; its answer carries a number of its own, apart from the runs'.
     let formatId = 0
     let formatting = '' // the source sent: typed over meanwhile, the answer is dropped
@@ -238,6 +252,7 @@
         return
       }
       editor.error(null)
+      if (typing.started()) checkTypes()
       output = { server: reply.server, client: reply.client ?? '', html: output.html }
       // A fresh frame, hidden until it has rendered; a run still rendering is dropped for this one.
       pending.frame.remove()
@@ -303,6 +318,7 @@
     onDispose(() => {
       removeEventListener('message', onMessage)
       themeWatch.disconnect()
+      typing.stop()
       removeEventListener('resize', place)
       scheme.removeEventListener('change', readDark)
       clearTimeout(timer)

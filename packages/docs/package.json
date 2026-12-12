@@ -30,6 +30,7 @@
     "@clarusjs/content": "workspace:*",
     "@clarusjs/eslint-plugin": "workspace:*",
     "@clarusjs/prettier-plugin": "workspace:*",
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-html": "^6.4.12",
     "@codemirror/language": "^6.13.1",
@@ -47,6 +48,7 @@
     "mermaid": "12.4.1",
     "prettier": "3.10.2",
     "typescript": "7.1.0-beta",
+    "typescript6": "npm:typescript@6.0.3",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }
