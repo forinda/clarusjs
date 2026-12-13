@@ -251,6 +251,22 @@ $env:ACME_KEY = "sk_test_123"
 - **Why repeat the macOS and Linux tab:** a tab labelled `macOS and Linux` wouldn't match a reader's `macOS` from another group. Repeating the command keeps every group in step.
 - **Variants:** when only Windows differs and repetition gets long, use two tabs, `[macOS and Linux]` and `[Windows]`, under a name of their own (`::: code-group shell`), so they keep in step with each other but not with `os`.
 
+## Runnable examples
+
+Point `playground.href` at an existing editor that reads Clarus share links. Then add `:playground` to the fence info string for each complete example readers can run.
+
+```ts [vite.config.ts]
+clarusjs({ sources: [markdown({ playground: { href: '/repl' } })] })
+```
+
+```tscl :playground
+<p>Hello from the playground.</p>
+```
+
+On this site, **Open in playground** loads the example into the editor. Select **Run the shared code** to see the preview.
+
+Before publishing, open the example from a fresh browser profile and check that the editor shows the same source as the code block. Then run it and check the preview. You can use a [separate Chrome profile in your browser](https://cloudbrowser.tv/browser-in-browser#browser-profiles) to test the link without carrying over a saved draft or site settings.
+
 ## Code in templates
 
 Code in a `.tscl` page (a page that has to stay a template) can be highlighted the same way, at build time. Add `highlightTemplates()` from `@clarusjs/content` before clarusjs:
