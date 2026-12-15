@@ -215,21 +215,49 @@ export type RequestHandler = (context: LoadContext) => Response | Promise<Respon
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
 
-type Route = { path: string; file: string; keys: string[]; regex: RegExp; load: () => Promise<PageModule> }
+type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
 
 /** A whole path segment that is a parameter: [id], [$id]. Anything else, like v[2], is literal text. */
 const PARAM = /^\[([A-Za-z_$][\w$]*)\]$/
+/** A catch-all segment (#1347): [...rest] (group 1: one or more segments) or [[...rest]] (group 2: zero or more). */
+const REST = /^\[(?:\.\.\.([A-Za-z_$][\w$]*)|\[\.\.\.([A-Za-z_$][\w$]*)\])\]$/
+/** One or more non-empty segments: what a catch-all takes. */
+const SEGMENTS = '[^/]+(?:/[^/]+)*'
 
-/** '/users/[id]' → keys ['id'] and a RegExp that captures each segment. */
-function compile(path: string): { keys: string[]; regex: RegExp } {
+/**
+ * '/users/[id]' → keys ['id'] and a RegExp that captures each segment; a last [...rest] captures the rest of the path,
+ * [[...rest]] that or nothing. `rest`: 0 without a catch-all, 1 for [...rest], 2 for [[...rest]].
+ */
+function compile(path: string): { keys: string[]; regex: RegExp; rest: number } {
   const keys: string[] = []
-  const source = path.split('/').map((seg) => {
+  let rest = 0
+  let source = ''
+  for (const seg of path.split('/').slice(1)) {
+    const r = REST.exec(seg)
     const m = PARAM.exec(seg)
-    if (!m) return seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    keys.push(m[1]!)
-    return '([^/]+)'
-  }).join('/')
-  return { keys, regex: new RegExp(`^${source}$`) }
+    if (r) {
+      keys.push((r[1] ?? r[2])!)
+      rest = r[1] ? 1 : 2
+      source += r[1] ? `/(${SEGMENTS})` : `(?:/(${SEGMENTS}))?`
+    } else if (m) {
+      keys.push(m[1]!)
+      source += '/([^/]+)'
+    } else source += `/${seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+  }
+  // '/[[...all]]' also matches '/' itself
+  return { keys, rest, regex: new RegExp(`^${source.startsWith('/') ? source : `/?${source}`}$`) }
+}
+
+/** @internal A route (as its file names it: '/docs/[...slug]') as the RegExp of the paths it answers. */
+export const routeRegex = (route: string): RegExp => compile(route).regex
+
+/**
+ * Route order: routes without a catch-all first, fewer params first, then more segments (/users/new beats /users/[id]);
+ * then catch-alls, more segments before it first, [...rest] before [[...rest]].
+ */
+function byOrder(a: { path: string; keys: string[]; rest: number }, b: { path: string; keys: string[]; rest: number }): number {
+  const depth = (r: { path: string }) => r.path.split('/').length
+  return Math.sign(a.rest) - Math.sign(b.rest) || (a.rest ? depth(b) - depth(a) || a.rest - b.rest : 0) || a.keys.length - b.keys.length || depth(b) - depth(a)
 }
 
 /** '/src/pages/index.tscl' → '/', '/src/pages/blog/index.tscl' → '/blog', '/src/pages/about.md' → '/about' (any page source) */
@@ -304,22 +332,22 @@ export function createHandler(
 ): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
-  // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id].
+  // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
   const routes: Route[] = Object.entries(pages)
     .filter(([file]) => isPageFile(file))
     .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file)) }))
-    .sort((a, b) => a.keys.length - b.keys.length || b.path.split('/').length - a.path.split('/').length)
+    .sort(byOrder)
   // Endpoints (src/pages/api/items.ts → /api/items), matched after pages; most fixed segments first, as for pages.
   const endpointRoutes = Object.entries(options.endpoints ?? {})
     .filter(([file]) => isPageFile(file)) // +guard.ts is a guard, not an endpoint
     .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file)) }))
-    .sort((a, b) => a.keys.length - b.keys.length || b.path.split('/').length - a.path.split('/').length)
+    .sort(byOrder)
   const matchEndpoint = (pathname: string) => {
     for (const route of endpointRoutes) {
       const m = route.regex.exec(pathname)
       if (!m) continue
       // A malformed %-escape in a param names no endpoint: a 404, as for pages, never a crash.
-      try { return { route, params: Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(m[i + 1]!)])) } } catch { return undefined }
+      try { return { route, params: Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(m[i + 1] ?? '')])) } } catch { return undefined }
     }
     return undefined
   }
@@ -376,7 +404,7 @@ export function createHandler(
       if (!m) continue
       const params: Params = {}
       try {
-        route.keys.forEach((key, i) => { params[key] = decodeURIComponent(m[i + 1]!) })
+        route.keys.forEach((key, i) => { params[key] = decodeURIComponent(m[i + 1] ?? '') }) // '' for an empty [[...rest]]
       } catch {
         return null // a malformed %-escape names no page
       }
@@ -466,17 +494,21 @@ export function createHandler(
         if (!list) throw new Error(`${route.path} is a dynamic route: export entries() from ${dataFile} to list the pages to prerender`)
         for (const params of list) {
           add(route.path.split('/').map((seg) => {
-            const key = PARAM.exec(seg)?.[1]
+            const rest = REST.exec(seg)
+            const key = rest ? (rest[1] ?? rest[2])! : PARAM.exec(seg)?.[1]
             if (key === undefined) return seg
             const value = (params as Record<string, unknown>)[key]
-            // Each value fills one path segment and names a folder in the build: never empty, '.' or '..'.
-            // Path separators on any OS ('/', '\\') and NUL could step out of that folder once the segment is decoded.
+            // Each value fills one path segment (a catch-all's, each of its '/'-separated ones) and names a folder in the
+            // build: never empty, '.' or '..'. A backslash or NUL could step out of that folder once decoded.
             // __data.json and index.frag.html are a page's data and fragment files, so they can't also name a page.
-            if (typeof value !== 'string' || value === '' || value === '.' || value === '..' || value === DATA || value === FRAG || /[/\\\0]/.test(value)) {
-              throw new Error(`${dataFile}: entries() gave ${JSON.stringify(value)} for "${key}"; each value must be a non-empty string without "/" or "\\", and not ".", "..", "${DATA}" or "${FRAG}"`)
+            // An empty [[...rest]] is its folder itself.
+            if (rest?.[2] && value === '') return null
+            const parts = typeof value === 'string' ? (rest ? value.split('/') : [value]) : []
+            if (!parts.length || parts.some((v) => v === '' || v === '.' || v === '..' || v === DATA || v === FRAG || /[/\\\0]/.test(v))) {
+              throw new Error(`${dataFile}: entries() gave ${JSON.stringify(value)} for "${key}"; ${rest ? 'each of its "/"-separated segments' : 'each value'} must be a non-empty string without ${rest ? '' : '"/" or '}"\\", and not ".", "..", "${DATA}" or "${FRAG}"${rest?.[2] ? ' (or "" for the folder itself)' : ''}`)
             }
-            return encodeURIComponent(value)
-          }).join('/'))
+            return parts.map(encodeURIComponent).join('/')
+          }).filter((seg) => seg !== null).join('/') || '/')
         }
       }
       return out.sort()
