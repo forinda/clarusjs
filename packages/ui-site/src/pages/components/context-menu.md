@@ -16,7 +16,7 @@ description: "The menu for what's under the pointer: right-click, Shift+F10 or a
 The parts come from `@clarusjs/ui-primitives`; the look is `context-menu.css`, imported once. `<context-menu>` holds its content and a [menu](/components/menu)'s own `<menu-list>` and `<menu-item>`s:
 
 - **It opens** where you right-click; from the keyboard, Shift+F10 or the ContextMenu key open it under the focused element; on touch, a long press (`longPress`, 500 ms; most browsers send their own event for it, and iOS Safari doesn't). Inside the menu the browser's own context menu still works.
-- **It's a menu:** a popover, so Escape and a click outside close it; the arrow keys, Home, End and typeahead move through the items; `(select)` sends the chosen item's value and then it closes (`$info.cancel()` keeps it open). Focus goes back where it was.
+- **It's a menu:** a popover, so Escape and a click outside close it; the arrow keys, Home, End and typeahead move through the items; it closes before `(select)` sends the chosen item's value (`$info.cancel()` reopens it on the item). Focus goes back where it was.
 - **Make the content focusable** (`tabindex="0"`, and a name that says a menu is there) so keyboard users can reach it.
 
 <<< ../../registry/context-menu-demo.tscl
