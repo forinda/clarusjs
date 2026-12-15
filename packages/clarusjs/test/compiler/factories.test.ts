@@ -182,3 +182,12 @@ test('#944: the factories\' messages name the new factories', () => {
   expect(at('<script lang="ts">\n  const go = defEvents<{ a: string }>()\n</script>\n<p></p>')).toMatch(/defEvents\(\): const emit = defEvents</)
   expect(at('<script lang="ts">\n  const a = defProps<{ a: string }>()\n  const b = defProps<{ b: string }>()\n</script>\n<p></p>')).toMatch(/defProps\(\): one per component/)
 })
+
+test('a prop name that is not a JavaScript name is an error at its place (#830)', () => {
+  const at = (src: string) => { try { compile(src, { file: 'a.tscl', target: 'server', clientUrl: '/a.js' }); return 'compiled' } catch (e) { return (e as Error).message } }
+  expect(at(`<script lang="ts">\n  const props = defProps<{ label: string; 'data-x': string }>()\n</script>\n<p></p>`)).toMatch(/^a\.tscl:2:43 "data-x" isn't a variable name: rename it, or pass it as an attribute/)
+  expect(at(`<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p></p>`)).toMatch(/^a\.tscl:2:28 "class" isn't a variable name/)
+  expect(at('@input class: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "class" isn't a variable name/)
+  expect(at(`<script lang="ts">\n  const props = defProps<{ 'label': string }>()\n</script>\n<p>{{ props.label }}</p>`)).toBe('compiled') // quoted, but a name
+  expect(at(`<script lang="ts">\n  const emit = defEvents<{ 'my-ev': [] }>()\n</script>\n<button (click)="emit('my-ev')"></button>`)).toBe('compiled') // events are strings
+})
