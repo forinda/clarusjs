@@ -283,6 +283,10 @@ export function parse(source: string, file: string): ParsedFile {
   const str = (j: number) => { const q = source[j]; while (++j < source.length && source[j] !== q) if (source[j] === '\\') j++; return j }
   const eol = (j: number) => { const n = source.indexOf('\n', j); return n === -1 ? source.length : n }
 
+  // Whether code ending here ends with an operand, so a '/' after it divides (a prefix keyword like typeof isn't one)
+  const operand = (b: string) =>
+    /[\w$)\]'"`]$/.test(b) && !/(?:^|[^\w$.])(?:typeof|void|delete|instanceof|in|of|new|return|case|await|yield)$/.test(b)
+
   /** Where a type ends: the first line end or // outside brackets ((), [], {}), skipping strings and comments. */
   function typeEnd(from: number, what: string, angles = false): number {
     const open: string[] = []
@@ -297,8 +301,9 @@ export function parse(source: string, file: string): ParsedFile {
       } else if (c === '/' && (source[j + 1] === '*' || source[j + 1] === '/')) {
         if (!open.length && source[j + 1] === '/') return j
         j = comment(j)
-      } else if (c === '/' && !/[\w$)\]'"`]/.test(source.slice(from, j).trimEnd().at(-1) ?? '')) {
-        // A regex literal in a default (no operand before it): to its closing '/', past escapes and [classes] (#1512)
+      } else if (c === '/' && !operand(source.slice(from, j).trimEnd())) {
+        // A regex literal in a default (no operand before it; a prefix keyword like typeof isn't one): to its closing '/',
+        // past escapes and [classes] (#1512)
         for (let cls = false; ++j < source.length && source[j] !== '\n' && (cls || source[j] !== '/');) {
           if (source[j] === '\\') j++
           else if (source[j] === '[' || source[j] === ']') cls = source[j] === '['

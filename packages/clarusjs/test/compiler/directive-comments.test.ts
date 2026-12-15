@@ -72,3 +72,9 @@ test("an escaped quote in a @type's or @interface's type parameters doesn't end 
   const src = "@type X<T extends 'a\\'b'> = T\n@interface Y<T extends \"a\\\">\"> { v: T }\n<p></p>\n"
   expect(parse(src, 'x.tscl').types.map((t) => [t.name, t.params])).toEqual([['X', "<T extends 'a\\'b'>"], ['Y', '<T extends "a\\">">']])
 })
+
+test('a regex literal after a prefix keyword (typeof, void, …) is a regex, not division (#1512)', () => {
+  const src = "@input a: boolean = typeof /[/*]/ === 'object'\n@input b: unknown = void /x\\/\\//\n<p>{{ a }}</p>\n"
+  const p = parse(src, 'x.tscl')
+  expect(p.inputs.map((i) => [i.name, i.default])).toEqual([['a', "typeof /[/*]/ === 'object'"], ['b', 'void /x\\/\\//']])
+})
