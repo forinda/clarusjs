@@ -102,3 +102,9 @@ test('a catch-all that is not the last segment stops the handler, naming the fil
   )
   expect(() => createHandler({}, { endpoints: { '/src/pages/api/[...a]/[...b].ts': async () => ({}) } })).toThrow(/src\/pages\/api\/\[\.\.\.a\]\/\[\.\.\.b\]\.ts: \[\.\.\.a\] must be the last segment/)
 })
+
+test('a client catch-all is refused at startup (the client router matches whole [param] segments only)', () => {
+  expect(() => createHandler({ '/src/pages/app/[...view].tscl': echo('x') }, { modes: { '/app/*': 'client' } })).toThrow(
+    "clarusjs: src/pages/app/[...view].tscl: a catch-all route can't be 'client' yet; make it 'static' or 'server' (routes in vite.config.ts)",
+  )
+})
