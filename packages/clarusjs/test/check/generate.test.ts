@@ -544,7 +544,7 @@ test('#1456: a located script error stays one error: recovery blanks the prop, n
   const { generateTolerant } = await import('../../src/check/generate.ts')
   const src = "<script lang=\"ts\">\nconst { label } = defProps<{ 'data-x': string; label: string }>()\n</script>\n<p>{{ label }}</p>\n"
   const { result, errors } = generateTolerant(src, 'x.tscl')
-  expect(errors).toEqual([{ message: expect.stringMatching(/^"data-x" isn't a variable name/), offset: src.indexOf("'data-x'") }])
+  expect(errors).toEqual([{ message: expect.stringMatching(/^"data-x" can't be a variable name: read it as props\['data-x'\]/), offset: src.indexOf("'data-x'") }])
   expect(result!.code).toMatch(/\blabel: string/) // label is still a prop
 })
 
