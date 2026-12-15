@@ -17,9 +17,11 @@ const WHEN: Record<Attach, string> = {
 const kb = (bytes: number) => (bytes ? `${(bytes / 1024).toFixed(1)} KB` : '0 KB')
 const row = (label: string, lines: string[]) => lines.map((l, i) => `  ${(i ? '' : label).padEnd(12)}${l}`)
 
-function describe(path: string, r: RouteInfo): string {
+function describe(path: string, r: RouteInfo, endpoint?: string): string {
   // Layouts and guards (#472), when it has any.
   const parts = [...(r.layouts?.length ? row('Layouts', r.layouts) : []), ...(r.guards?.length ? row('Guards', r.guards) : [])]
+  // An endpoint (#854): its handler answers, nothing is rendered and no island runs.
+  if (endpoint) return [path, ...row('Endpoint', [endpoint]), ...row('Answered', ['on every request, by its handler (dist/server/index.mjs)']), ...parts].join('\n')
   if (r.mode === 'server') {
     return [
       path,
@@ -219,12 +221,14 @@ export function explain(options: { root: string; route?: string; flow?: Flow }):
   // The path alone: a query or #hash doesn't choose the route.
   const path = options.route.replace(/[?#].*$/, '').replace(/(.)\/+$/, '$1') || '/'
   const project = projectFiles(options.root)
-  const key = lookup(manifest, path, project)?.key
+  const found = lookup(manifest, path, project)
+  const key = found?.key
   const route = key && manifest.routes[key]
   if (!route) return { exitCode: 1, text: `No route ${path}. Routes: ${Object.keys(manifest.routes).join(', ')}`, json: '{}' }
   if (options.flow) {
     const trace = flowTrace(manifest, path, options.flow, project)!
     return { exitCode: 0, text: describeFlow(path, key, trace), json: JSON.stringify(trace, null, 2) }
   }
-  return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route), json: JSON.stringify({ route: key, ...route }, null, 2) }
+  const endpoint = found.endpoint ? found.file : undefined
+  return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route, endpoint), json: JSON.stringify({ route: key, ...route, ...(endpoint && { endpoint }) }, null, 2) }
 }

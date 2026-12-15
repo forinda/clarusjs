@@ -317,6 +317,19 @@ describe('--flow', () => {
     expect(steps(root, '/', 'endpoint').map(line)).toEqual(['server handle src/server.ts skipped', 'host file dist/client/index.html answered'])
   })
 
+  // #854 item 1: plain explain on an endpoint describes a handler, not a server page.
+  test('#854: explain on an endpoint says its handler answers every request, with its guards, and nothing about islands', () => {
+    const result = explain({ root: site(), route: '/api/x' })
+    expect(result.exitCode).toBe(0)
+    expect(result.text).toBe([
+      '/api/[...rest] (for /api/x)',
+      '  Endpoint    src/pages/api/[...rest].ts',
+      '  Answered    on every request, by its handler (dist/server/index.mjs)',
+      '  Guards      src/pages/+guard.ts',
+    ].join('\n'))
+    expect(JSON.parse(result.json)).toMatchObject({ route: '/api/[...rest]', endpoint: 'src/pages/api/[...rest].ts' })
+  })
+
   test('an unknown flow is an error naming the flows', () => {
     const result = explain({ root: site(), route: '/', flow: 'nope' as never })
     expect(result.exitCode).toBe(1)
