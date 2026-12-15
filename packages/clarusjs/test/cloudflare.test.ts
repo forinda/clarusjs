@@ -1,10 +1,10 @@
 // #604: adapter 'cloudflare' writes a worker (dist/client/_worker.js/, Pages' advanced mode) calling the same fetch
 // handler for server routes, _routes.json so static files are served first, and .assetsignore so the folder also works
 // as a Worker's static assets. The worker runs under Miniflare (workerd) here, with ASSETS serving dist/client.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { Miniflare } from 'miniflare'
+import { Miniflare, Response as MfResponse, type MiniflareOptions } from 'miniflare'
 import { createBuilder } from 'vite'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import clarusjs from '../src/vite/plugin.ts'
@@ -18,6 +18,20 @@ function site(files: Record<string, string>) {
   return root
 }
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+
+type WorkerConfig = NonNullable<MiniflareOptions['workers']>[number]['config']
+// Miniflare 5 takes a worker as an explicit module manifest: every .js/.mjs file of dist/client/_worker.js, as ES modules.
+function worker(client: string, config: Omit<WorkerConfig, 'name' | 'compatibilityDate'> = {}) {
+  const modulesRoot = resolve(client, '_worker.js')
+  const modules: Record<string, { type: 'esm', contents: string }> = {}
+  for (const file of readdirSync(modulesRoot, { recursive: true, encoding: 'utf8' })) {
+    if (/\.m?js$/.test(file)) modules[file.replaceAll('\\', '/')] = { type: 'esm', contents: readFileSync(resolve(modulesRoot, file), 'utf8') }
+  }
+  return new Miniflare({ workers: [{ config: {
+    name: 'site', compatibilityDate: '2025-09-01', compatibilityFlags: ['nodejs_compat'],
+    manifest: { mainModule: 'index.js', modulesRoot, modules }, ...config,
+  } }] })
+}
 
 let root: string
 let client: string
@@ -35,24 +49,15 @@ beforeAll(async () => {
   })] })).buildApp()
   client = resolve(root, 'dist/client')
   // Static files from dist/client, as Cloudflare serves them (a page at <path>/index.html).
-  const assets = (request: Request) => {
+  const assets = (request: { url: string }) => {
     const path = decodeURIComponent(new URL(request.url).pathname)
     for (const file of [path, `${path.replace(/\/?$/, '/')}index.html`]) {
       const at = resolve(client, `.${file}`)
-      if (existsSync(at) && statSync(at).isFile()) return new Response(readFileSync(at), { headers: { 'content-type': at.endsWith('.html') ? 'text/html' : 'application/octet-stream' } })
+      if (existsSync(at) && statSync(at).isFile()) return new MfResponse(readFileSync(at), { headers: { 'content-type': at.endsWith('.html') ? 'text/html' : 'application/octet-stream' } })
     }
-    return new Response('Not Found', { status: 404 })
+    return new MfResponse('Not Found', { status: 404 })
   }
-  mf = new Miniflare({
-    modules: true,
-    scriptPath: resolve(client, '_worker.js/index.js'),
-    modulesRoot: resolve(client, '_worker.js'),
-    modulesRules: [{ type: 'ESModule', include: ['**/*.js', '**/*.mjs'] }],
-    compatibilityDate: '2025-09-01',
-    compatibilityFlags: ['nodejs_compat'],
-    bindings: { GREETING: 'from-cloudflare' },
-    serviceBindings: { ASSETS: assets },
-  })
+  mf = worker(client, { env: { GREETING: { type: 'text', value: 'from-cloudflare' }, ASSETS: { type: 'fetcher', handler: assets } } })
 }, 120_000)
 afterAll(() => mf?.dispose())
 
@@ -99,20 +104,16 @@ test('under a base: the worker takes the base and hands static requests to ASSET
   const out = resolve(docs, 'dist/client')
   expect(JSON.parse(readFileSync(resolve(out, '_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/docs', '/docs/*'], exclude: [] })
   const asked: string[] = []
-  const worker = new Miniflare({
-    modules: true, scriptPath: resolve(out, '_worker.js/index.js'), modulesRoot: resolve(out, '_worker.js'),
-    modulesRules: [{ type: 'ESModule', include: ['**/*.js', '**/*.mjs'] }], compatibilityDate: '2025-09-01', compatibilityFlags: ['nodejs_compat'],
-    serviceBindings: { ASSETS: (request: Request) => { asked.push(new URL(request.url).pathname); return new Response('asset') } },
-  })
+  const mf = worker(out, { env: { ASSETS: { type: 'fetcher', handler: (request) => { asked.push(new URL(request.url).pathname); return new MfResponse('asset') } } } })
   try {
-    expect(await (await worker.dispatchFetch('https://site.example/docs/api/ping')).text()).toBe('pong')
-    const about = await worker.dispatchFetch('https://site.example/docs/about')
+    expect(await (await mf.dispatchFetch('https://site.example/docs/api/ping')).text()).toBe('pong')
+    const about = await mf.dispatchFetch('https://site.example/docs/about')
     expect(await about.text()).toBe('asset')
     // Cloudflare matches _headers (base-prefixed) against /about here: the worker applies them by the path asked.
     expect(about.headers.get('x-content-type-options')).toBe('nosniff')
     expect(asked).toEqual(['/about'])
   } finally {
-    await worker.dispose()
+    await mf.dispose()
   }
 }, 120_000)
 
@@ -137,13 +138,9 @@ test('Workers serve matching assets first: under a base, run_worker_first on the
   const docs = site({ 'src/pages/about.tscl': '<h1>About</h1>', 'src/pages/docs/about.tscl': '<h1>Docs about</h1>', 'src/pages/index.tscl': '<h1>Home</h1>' })
   await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
   const out = resolve(docs, 'dist/client')
-  const workers = (routerConfig: object) => new Miniflare({
-    modules: true, scriptPath: resolve(out, '_worker.js/index.js'), modulesRoot: resolve(out, '_worker.js'),
-    modulesRules: [{ type: 'ESModule', include: ['**/*.js', '**/*.mjs'] }], compatibilityDate: '2025-09-01', compatibilityFlags: ['nodejs_compat'],
-    assets: { directory: out, binding: 'ASSETS', routerConfig: { has_user_worker: true, ...routerConfig } },
-  })
-  const assetFirst = workers({})
-  const workerFirst = workers({ static_routing: { user_worker: ['/docs', '/docs/*'] } }) // run_worker_first: ["/docs", "/docs/*"]
+  const workers = (runWorkerFirst?: string[]) => worker(out, { env: { ASSETS: { type: 'assets' } }, assets: { directory: out, hasUserWorker: true, runWorkerFirst } })
+  const assetFirst = workers()
+  const workerFirst = workers(['/docs', '/docs/*']) // run_worker_first: ["/docs", "/docs/*"]
   try {
     expect(unscoped(await (await assetFirst.dispatchFetch('https://site.example/docs/about/')).text())).toContain('Docs about')
     expect(unscoped(await (await workerFirst.dispatchFetch('https://site.example/docs/about/')).text())).toContain('<h1>About</h1>')
@@ -170,11 +167,7 @@ test('#917: under a base, a page answers at its canonical URL and a static file 
   const docs = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/install.tscl': '<h1>Install</h1>', 'src/pages/404.tscl': '<h1>Not here</h1>', 'public/_redirects': '/legacy /docs/guide/install/ 301\n', 'public/manual/index.html': '<h1>Manual</h1>' })
   await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
   const out = resolve(docs, 'dist/client')
-  const mf = new Miniflare({
-    modules: true, scriptPath: resolve(out, '_worker.js/index.js'), modulesRoot: resolve(out, '_worker.js'),
-    modulesRules: [{ type: 'ESModule', include: ['**/*.js', '**/*.mjs'] }], compatibilityDate: '2025-09-01', compatibilityFlags: ['nodejs_compat'],
-    assets: { directory: out, binding: 'ASSETS', routerConfig: { has_user_worker: true, static_routing: { user_worker: ['/docs', '/docs/*'] } } },
-  })
+  const mf = worker(out, { env: { ASSETS: { type: 'assets' } }, assets: { directory: out, hasUserWorker: true, runWorkerFirst: ['/docs', '/docs/*'] } })
   try {
     // #1026: the page's canonical URL (no trailing slash) answers with the page, not a redirect (to the slash form,
     // which also answers: guide/install.html and guide/install/index.html are both there).
