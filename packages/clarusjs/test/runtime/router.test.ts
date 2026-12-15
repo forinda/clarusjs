@@ -48,13 +48,14 @@ test('#838: show() awaits an async render (a page with @await outside islands)',
   expect(document.body.innerHTML).toBe('<p>done</p>')
 })
 
-// #1493: a data request the server answered with an error rejects with 0: the navigator loads the page normally and
-// reports nothing (as fragments, #904).
-test('show() leaves other routes alone, and a failed data request loads the page normally (rejects with 0)', async () => {
+// #1493: a data request the server answered with an error rejects with its status: under 500 (a missing page) the
+// navigator loads the page normally and reports nothing (as fragments, #904); a 500 (the page threw) is reported as
+// well (#1512 review).
+test('show() leaves other routes alone, and a failed data request rejects with its status', async () => {
   expect(matchRoute(table, '/elsewhere')).toBeUndefined() // not taken over
   const get = async () => new Response('nope', { status: 500 })
   vi.stubGlobal('fetch', get)
-  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(0)
+  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(500)
 })
 
 test('review: the rendered <html> attributes replace the old ones (lang, dir)', async () => {
@@ -80,10 +81,10 @@ test('review: a navigation that is no longer current never touches the document'
   expect(document.body.textContent).toBe('second')
 })
 
-test('#1493: a missing page (404 data) loads normally (rejects with 0)', async () => {
+test('#1493: a missing page (404 data) loads normally (rejects with 404)', async () => {
   const get = async () => new Response('Not Found', { status: 404 })
   vi.stubGlobal('fetch', get)
-  await expect(show(...at('http://x/app/9'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(0)
+  await expect(show(...at('http://x/app/9'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(404)
 })
 
 // #1493: the first render still tells a missing page (the site's 404 page) from a failure (its 500 page).

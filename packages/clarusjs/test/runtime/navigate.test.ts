@@ -222,6 +222,18 @@ test('#904 item 4: a page to load normally (its render throws 0) isn\'t reported
   online.mockRestore()
 })
 
+test('#1512 review: a render that throws a status under 500 loads the page unreported; a 5xx (the page threw) is reported, then the page loads', async () => {
+  precommit()
+  const quiet = event('http://x/missing')
+  onNavigate(quiet, () => async () => { throw 404 })
+  await expect(quiet.precommit!()).resolves.toBeUndefined()
+  const threw = event('http://x/boom')
+  onNavigate(threw, () => async () => { throw 500 })
+  await expect(threw.precommit!()).rejects.toBe(500) // navigateerror
+  await new Promise((r) => setTimeout(r))
+  expect(assign).toHaveBeenCalledWith('http://x/boom')
+})
+
 test('#904: offline, a failed page change stays on the page (and its URL), reported; back online, the link works', async () => {
   precommit()
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)

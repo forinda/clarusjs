@@ -7,7 +7,7 @@ import { preload, swapped, takeOver } from './navigate.ts'
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
-/** Fetch the page's fragment and swap it in. Throws 0 when there is none to swap in: the caller then loads the page normally (#904). */
+/** Fetch the page's fragment and swap it in. Throws its status when there is none to swap in (under 500: the caller then loads the page normally, unreported, #904). */
 export async function swap(
   url: URL,
   get: (url: string) => Promise<Response>,
@@ -18,16 +18,15 @@ export async function swap(
   // '/guide/lists/' → '/guide/lists/index.frag.html', keeping the query.
   const src = `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
   const res = await get(src)
-  // Redirected: the page moved, and the address bar would keep the old URL. Failing loads the page normally.
-  if (!res.ok || res.redirected) throw 0
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
-  // Another deploy's page: its islands would import that build's modules beside this one's (#923). Loaded normally.
-  if (build(doc) != build(document)) throw 0
   const next = region(doc)
-  preload(next, url)
   const old = region(document)
-  // A body can only replace a body, and a marked region a marked region: otherwise load the page normally.
-  if ((next === doc.body) !== (old === document.body)) throw 0
+  // Loaded normally (its status, under 500: not reported, #904): no fragment, a redirect (the page moved, and the
+  // address bar would keep the old URL), another deploy's page (its islands would import that build's modules beside
+  // this one's, #923), or a body to swap with a marked region (a body only replaces a body). A 5xx, the page threw, is
+  // reported (#1512 review).
+  if (!res.ok || res.redirected || build(doc) != build(document) || (next === doc.body) !== (old === document.body)) throw res.status
+  preload(next, url)
   for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
   // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
