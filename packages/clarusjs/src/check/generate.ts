@@ -11,7 +11,7 @@ import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -93,14 +93,31 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const point = (text: string, sourceStart: number, sourceLength = 1) => { mappings.push([code.length, text.length, sourceStart, false, sourceLength]); code += text }
   // Where a trimmed expression starts in the source, searching from `from`.
   const at = (text: string, from: number) => source.indexOf(text, from)
+  // #1505: a template expression, each call it tests through __cl_guard (declared at the end, when used). `cond`: the
+  // whole expression is tested (an @if's); `statements`: an event handler.
+  let guardsUsed = false
+  const copyExpr = (text: string, start: number, cond = false, statements = false) => {
+    let from = 0
+    for (const [s, e] of guardCallees(text, cond, statements)) {
+      if (s > from) copy(text.slice(from, s), start + from)
+      emit('__cl_guard(')
+      copy(text.slice(s, e), start + s)
+      emit(')')
+      from = e
+      guardsUsed = true
+    }
+    if (from < text.length || !from) copy(text.slice(from), start + from)
+  }
+  // ...and as text, for an @if's condition repeated in a handler (guarded()).
+  const guardedText = (text: string) => guardCallees(text, true).reduceRight((t, [s, e]) => `${t.slice(0, s)}__cl_guard(${t.slice(s, e)})${t.slice(e)}`, text)
   // A handler's statements; one written as a function (`inc`, `(e) => f(e)`) is called with $event, as it runs (#832).
   const handler = (text: string, start: number) => {
     const f = handlerFunction(text)
-    if (!f) return copy(text, start)
+    if (!f) return copyExpr(text, start, false, true)
     // Given to an event-callback type, not called: a function that takes no event (() => n++) is a fine handler, an
     // inline one's parameter takes the event's type, and a non-function is an error at it. obj?.save may be missing.
     emit(`__cl_on${f.chain ? 'Maybe' : ''}<typeof $event>(`)
-    copy(text.slice(...f.typed), start + f.typed[0])
+    copyExpr(text.slice(...f.typed), start + f.typed[0])
     emit(')')
   }
   const components = new Map(parsed.imports.map((imp) => [imp.name, imp]))
@@ -523,7 +540,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
         return
       case 'expr':
         emit('  __cl_show((')
-        copy(node.expr, at(node.expr, node.start + 2))
+        copyExpr(node.expr, at(node.expr, node.start + 2))
         emit('));\n')
         return
       case 'fill': {
@@ -563,12 +580,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
           if (b.cond === null) emit('  else {\n')
           else {
             emit(i === 0 ? '  if ((' : '  else if ((')
-            copy(b.cond, at(b.cond, b.condStart))
+            copyExpr(b.cond, at(b.cond, b.condStart), true)
             emit(')) {\n')
           }
           // This branch runs when every earlier condition is false and its own is true.
-          const earlier = node.branches.slice(0, i).map((x) => `!(${x.cond})`)
-          guards.push([...earlier, ...(b.cond === null ? [] : [`(${b.cond})`])].join(' && ') || 'true')
+          const earlier = node.branches.slice(0, i).map((x) => `!(${guardedText(x.cond!)})`)
+          guards.push([...earlier, ...(b.cond === null ? [] : [`(${guardedText(b.cond)})`])].join(' && ') || 'true')
           b.children.forEach(visit)
           guards.pop()
           emit('  }\n')
@@ -643,7 +660,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
           for (const a of node.attrs) {
             if (a.kind !== 'prop' || a.name !== '...') continue
             emit('...(')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }
           for (const a of node.attrs) {
@@ -668,7 +685,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             copy(a.name, a.start + (a.kind === 'model' ? 2 : 1))
             if (quoted) emit('"')
             emit(': (')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }
           emit('}; __cl_use(__cl_p) }\n')
@@ -682,7 +699,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             // target, and the target must be writable.
             emit('  ;(() => { ') // no parentheses around the path: TypeScript reports the assignment at its left side
             guarded()
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit(` = (undefined as unknown as Exclude<${alias(node.tag)}[${JSON.stringify(a.name)}], undefined>) });\n`)
           }
           for (const a of node.attrs) {
@@ -714,7 +731,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
           for (const a of node.attrs) {
             if (a.kind !== 'prop') continue
             emit(`${JSON.stringify(a.name)}: (`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }
           emit('};\n')
@@ -733,20 +750,20 @@ export function generateTs(source: string, file: string, options: { loader?: str
           } else if (a.kind === 'prop' && a.name === 'use') {
             // [use]="behaviour" (#464): a function of this element (or a list of them), run in the browser.
             emit(`  ;((__cl_u: __cl_Use<__cl_El<${JSON.stringify(node.tag.toLowerCase())}>>) => __cl_use(__cl_u))((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           } else if (a.kind === 'prop' && a.name === 'engine') {
             // [engine]="f": a form from clarusjs/forms.
             emit(`  ;((__cl_f: import('clarusjs/forms').Form<any>) => __cl_use(__cl_f))((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           } else if (a.kind === 'prop' && propertyOf(node.tag, a.name)) {
             emit(`  __cl_prop<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(propertyOf(node.tag, a.name)!.name)}>((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           } else if ((a.kind === 'prop' || a.kind === 'static') && aria(a.name)) {
             emit(`  __cl_aria<${JSON.stringify(a.name.toLowerCase())}>()((`)
-            if (a.kind === 'prop') copy(a.expr, at(a.expr, attrValueStart(a)))
+            if (a.kind === 'prop') copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             else if (a.value === true) point('""', a.start, a.name.length)
             else {
               const v = at(a.value, a.start + a.name.length)
@@ -760,7 +777,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
               emit(');\n')
             }
             emit(`  __cl_attr<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(ENUMERATED.has(a.name.toLowerCase()) ? '' : PROPERTY[a.name.toLowerCase()] ?? a.name.toLowerCase())}>((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           }
           else if (a.kind === 'interp') {
@@ -769,7 +786,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
               if (typeof p === 'string') continue
               if (any) { use(p.expr, p.start + 2); continue }
               emit('  __cl_text((')
-              copy(p.expr, at(p.expr, p.start + 2))
+              copyExpr(p.expr, at(p.expr, p.start + 2))
               emit('));\n')
             }
           } else if (a.kind === 'event') {
@@ -796,6 +813,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit(`  return { __cl_slots: null! as { ${[...byName].map(([k, t]) => `${JSON.stringify(k)}: ${t.join(' | ')}`).join('; ')} } }\n`)
   emit('}\n')
   emit('export type Slots = Awaited<ReturnType<typeof __cl_check>>[\'__cl_slots\']\n')
+  // #1505: a type guard as a template condition calls it. Its predicate is the part of what it's given that fits the
+  // guard's type: TypeScript's false side drops only a member the predicate names as it is, and an input's members are
+  // readonly copies (__cl_Readonly) of the types the guard names. A generic guard, or any other function, stays as it is.
+  if (guardsUsed) emit('declare function __cl_guard<F>(f: F): F extends (x: any, ...rest: infer P) => x is infer B ? unknown extends B ? F : F extends (x: infer A, ...rest: any) => unknown ? <X extends A>(x: X, ...rest: P) => x is [Extract<X, B>] extends [never] ? X & B : Extract<X, B> : F : F\n')
   return { code, mappings, loaderSpan, fills }
 }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A type guard in a template (`@if (isGroup(entry)) { … } @else { {{ entry.href }} }`, or `isGroup(entry) ? … : entry.href`) narrows an input in the `@else` branch and the ternary's false side too, instead of reporting `Property 'href' does not exist` there (#1505).
 - A comment in an `@input`, `@model`, `@context`, `@type` or `@interface` line (`@input label: string /* don't */`, or `// …` after the type) no longer turns into a wrong error far from it, or into part of the type (#1477).
 - A comment after an `@event` or `@import` line (`@event change: string // note`), or several (`/* a */ // b`), is no longer part of the event's type or an error, and a `>` in a comment in `@type Name<…>`'s type parameters no longer closes them (#1480).
 - Moving or renaming a `.tscl` file no longer writes an edit at character -1 for components used by name (no `@import`), which could corrupt files. Find All References on a by-name tag lists its tags in every file using it, and renaming one is refused: its name is its file's (#878, #879). A tag that an explicit import names in kebab case (`@import InfoBox …`, `<info-box>`) is no longer listed as a reference to a by-name `info-box.tscl`.
