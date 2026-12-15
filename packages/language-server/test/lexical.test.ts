@@ -121,3 +121,18 @@ test('#880 the HTML view blanks @event, @context, @layout and @extends lines, an
   expect(htmlView("<ul>\n  @transition ('slide', { mode: 'out-in' }) {\n    @if (open) {<li></li>}\n  }\n</ul>\n"))
     .toBe(`<ul>\n${' '.repeat(45)}\n${' '.repeat(16)}<li></li> \n   \n</ul>\n`)
 })
+
+test('review #1471: a directive-like line inside an element is text, as the compiler reads it', () => {
+  expect(htmlView('<div>\n@context docs <my-card></my-card>\n</div>\n')).toBe('<div>\n@context docs <my-card></my-card>\n</div>\n')
+  expect(htmlView('@if (a) {\n@input x <b></b>\n}\n')).toContain('<b></b>')
+})
+
+test("review #1471: a comment in a directive is skipped (an apostrophe in it doesn't open a string)", () => {
+  expect(htmlView("@event change: string /* don't */\n<p></p>\n")).toBe(`${' '.repeat(33)}\n<p></p>\n`)
+  expect(htmlView("@event change: string // don't\n<p></p>\n")).toBe(`${' '.repeat(30)}\n<p></p>\n`)
+})
+
+test('review #1471: @transition with no arguments, its brace right after or on the line, keeps its body', () => {
+  expect(htmlView('<ul>\n@transition { @if (ok) { <input> } }\n</ul>\n')).toBe(`<ul>\n${' '.repeat(25)}<input>${' '.repeat(4)}\n</ul>\n`)
+  expect(htmlView('<ul>\n@transition{ @if (ok) { <input> } }\n</ul>\n')).toBe(`<ul>\n${' '.repeat(24)}<input>${' '.repeat(4)}\n</ul>\n`)
+})

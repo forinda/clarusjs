@@ -12,8 +12,9 @@ const T = Object.fromEntries(TOKEN_TYPES.map((t, i) => [t, i])) as Record<(typeo
 export function tokensOf(source: string, components: Set<string>): Token[] {
   const spans: [number, number, number][] = [] // [start, end, type]
   // <script> and <style> bodies are JavaScript and CSS: jumped over.
-  const { scripts, styles } = scan(source)
+  const { scripts, styles, blank } = scan(source)
   const bodies = new Map([...scripts, ...styles])
+  const blanked = new Set(blank.map(([start]) => start)) // a directive the HTML view blanks is one (not a line inside an element)
   let atLineStart = true
   for (let i = 0; i < source.length; ) {
     const body = bodies.get(i)
@@ -21,7 +22,7 @@ export function tokensOf(source: string, components: Set<string>): Token[] {
     if (atLineStart) {
       atLineStart = false
       const d = DIRECTIVE.exec(source.slice(i, i + 32))
-      if (d) {
+      if (d && blanked.has(i + d[0].length - d[1]!.length)) {
         const at = i + d[0].length - d[1]!.length
         spans.push([at, at + d[1]!.length, T.keyword])
         const eol = source.indexOf('\n', i)

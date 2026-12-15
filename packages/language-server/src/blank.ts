@@ -10,7 +10,7 @@ export type Scan = { blank: Range[]; styles: Range[]; scripts: Range[] }
 export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|extends|type|interface))(?![\w$-])/
 // As the compiler reads them: @if/@for/@slot need a space or `(` after (an email's @if.com isn't one); @else and
 // @empty only follow a block's closing brace.
-export const OPENER = /^@(if|for|slot|await|transition)(?=[\s(])/
+export const OPENER = /^@(?:(if|for|slot|await)(?=[\s(])|(transition)(?=[\s({]))/ // @transition { … }: no arguments
 export const FOLLOWER = /^@(else\s+if(?=[\s(])|else(?=[\s{])|empty(?=[\s{])|then(?=[\s(])|catch(?=[\s(]))/ // @then / @catch: #430
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
@@ -63,6 +63,9 @@ function directiveEnd(s: string, i: number): number {
   for (let j = i; j < s.length; j++) {
     const c = s[j]!
     if (c === '"' || c === "'" || c === '`') { j = skipString(s, j) - 1; continue }
+    // A comment: its text is no code (an apostrophe in /* don't */ opens no string)
+    if (c === '/' && s[j + 1] === '*') { const e = s.indexOf('*/', j + 2); j = e === -1 ? s.length : e + 1; continue }
+    if (c === '/' && s[j + 1] === '/') { j = lineEnd(s, j) - 1; continue }
     if (c === '=' && s[j + 1] === '>') { j++; continue } // an arrow, in a type or a default
     if (c === '=' && depth === 0 && angle === 0) defaults = true
     else if (c === '<' && !defaults) angle++
@@ -139,7 +142,8 @@ export function scan(s: string): Scan {
   for (let i = 0; i < s.length; ) {
     if (atLineStart) {
       atLineStart = false
-      const d = DIRECTIVE.exec(s.slice(i, i + 32))
+      // Directives are the file's own lines: inside an element or a block such a line is text, as the compiler reads it.
+      const d = !depth && !blocks.length && DIRECTIVE.exec(s.slice(i, i + 32))
       if (d) {
         const at = i + d[0].indexOf('@')
         const end = directiveEnd(s, at)
@@ -159,7 +163,7 @@ export function scan(s: string): Scan {
     if (c === '@') {
       const b = OPENER.exec(s.slice(i, i + 12))
       if (b) {
-        const head = blockHead(s, i, i + b[0].length, true)
+        const head = blockHead(s, i, i + b[0].length, !b[2] || s[skipSpace(s, i + b[0].length)] === '(') // @transition's ( … ) is optional
         if (head.opened) blocks.push(depth)
         out.blank.push([i, head.end])
         i = head.end
