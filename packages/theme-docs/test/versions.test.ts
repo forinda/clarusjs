@@ -9,7 +9,7 @@ test('an archived page says which version it is and links to the same page in th
   const out = markSnapshot(page(''), opts)
   expect(out).toMatch(/<body class="x"><div class="old-version-banner" role="note"/)
   expect(out).toContain("You're reading the docs for clarusjs 0.19.")
-  expect(out).toContain('<a href="/guide/lists">Same page in the latest docs</a>')
+  expect(out).toContain('<a href="/guide/lists" target="_self">Same page in the latest docs</a>')
   expect(markSnapshot(page(''), { ...opts, name: undefined })).toContain("You're reading the docs for version 0.19.")
 })
 
@@ -25,8 +25,25 @@ test('its canonical link is the latest page (its own, without the version), and 
 test('under a base (/docs/): the banner and canonical point at the latest page under it', () => {
   const based = { ...opts, base: '/docs/' }
   const out = markSnapshot(page('<link rel="canonical" href="https://x.dev/docs/v0.19/guide/lists">'), based)
-  expect(out).toContain('<a href="/docs/guide/lists">')
+  expect(out).toContain('<a href="/docs/guide/lists" target="_self">')
   expect(out).toContain('<link rel="canonical" href="https://x.dev/docs/guide/lists">')
+})
+
+test('a page another generator built (VitePress: robots meta, .html paths, an #app root): one robots meta, a clean canonical, a banner its router leaves alone', () => {
+  const vp = (file: string) =>
+    '<!DOCTYPE html><html lang="en-US" dir="ltr"><head><meta charset="utf-8"><title>Adapters | KickJS</title>' +
+    '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">' +
+    `<link rel="canonical" href="https://kickjs.app/v9/${file}"></head><body><div id="app"><a href="/v9/guide/x.html">x</a></div></body></html>`
+  const mark = (file: string) => markSnapshot(vp(file), { version: '9', path: pagePath(file), base: '/', name: 'KickJS' })
+  const out = mark('guide/adapters.html')
+  expect(out.match(/<meta name="robots"/g)).toHaveLength(1)
+  expect(out).toContain('<meta name="robots" content="noindex">')
+  expect(out).toContain('<link rel="canonical" href="https://kickjs.app/guide/adapters">')
+  expect(mark('guide/index.html')).toContain('<link rel="canonical" href="https://kickjs.app/guide">')
+  expect(mark('index.html')).toContain('<link rel="canonical" href="https://kickjs.app/">')
+  // VitePress's router takes over same-origin link clicks anywhere in the window, except links with a target
+  expect(out).toContain('<body><div class="old-version-banner" role="note"')
+  expect(out).toContain('<a href="/guide/adapters" target="_self">Same page in the latest docs</a>')
 })
 
 test('a client-navigation fragment (a <body> without <head>) gets the banner, nothing else; marking twice changes nothing', () => {

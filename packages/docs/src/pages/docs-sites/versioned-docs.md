@@ -158,6 +158,8 @@ clarusjs-docs-versions snapshot v1.4.2 --upload
 
 `snapshot --missing` skips listed versions, so snapshot these one tag at a time. The upload keeps the entry's `build` and `out`.
 
+Their pages are marked like the others: a `robots` meta of their own gives way to `noindex`, a canonical link to `x.html` or `x/index.html` points at the latest docs' `x`, and the banner's link loads the page even where the old site's router handles link clicks (it has `target="_self"`, which VitePress's router leaves alone).
+
 ### 4. Deploying
 
 After the build, add the archives to it:
