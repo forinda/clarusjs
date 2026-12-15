@@ -39,6 +39,63 @@ A `false` attribute value leaves the attribute out.
 
 Every control is a native one: the theme toggle and copy buttons are `<button>` elements with a name, the mobile page list is a checkbox (it works without JavaScript), and code-group tabs are radio buttons. Code blocks that can scroll sideways have `tabindex="0"`, so they can be scrolled from the keyboard.
 
+## Ids for labels and ARIA {since=0.28.0}
+
+A label, a hint or an ARIA relation points at another element by its id: `<label for>`, `aria-describedby`, `aria-labelledby`, `aria-controls`. In a component used more than once on a page, a written id (`id="email"`) is a duplicate, and the second label points at the first input. `useId()` from `clarusjs/runtime` returns an id unique on the page; make more from it with a suffix:
+
+```tscl
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const props = defProps<{ label: string; hint: string }>()
+  const id = useId()
+</script>
+
+<p>
+  <label [for]="id">{{ props.label }}</label>
+  <input [id]="id" [aria-describedby]="id + '-hint'" />
+  <small [id]="id + '-hint'">{{ props.hint }}</small>
+</p>
+```
+
+The same field twice, each label tied to its own input and each hint read out with it:
+
+<div class="id-demo">
+  <idField label="Name" hint="As on your passport." />
+  <idField label="Email" hint="We send the receipt here." />
+</div>
+
+- **On the server** each request counts from `cl-0`, so a page renders the same ids every time and a prerendered page is the same on every build. Requests never share the count.
+- **No state needed.** A script that only makes ids (and declares props) is not an island: the component ships no JavaScript.
+- **In an island** the id the server made goes to the browser with the island's state, and attach uses it, so the ids in the page never change. Ids made in the browser, in an `@if` branch or a `@for` row it renders, count separately (`cl-b0`, `cl-b1`…), so they never clash with the server's.
+- **Call it at the top level of the script**, `const id = useId()`, once per id the component needs. A call elsewhere (in a function, or in the template) makes a new id each time it runs.
+- **With no request in flight** (calling a component's `render()` directly in a test) ids come from the `cl-b` count, which keeps going between renders: render through the handler for reproducible ids.
+
+The button below names the panel it opens with `aria-controls`; the island keeps the server's id:
+
+<idDisclosure />
+
+```tscl
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const id = useId()
+  let open = state(false)
+</script>
+
+<div>
+  <button type="button" [aria-controls]="id" [aria-expanded]="open ? 'true' : 'false'" (click)="open = !open">Shipping details</button>
+  <p [id]="id" [hidden]="!open">Orders leave the warehouse within two working days.</p>
+</div>
+```
+
+SVG references need page-unique ids too: two copies of an icon with its own `<linearGradient id="fade">` share one gradient, and hiding the first breaks the second. Name the gradient with `useId()` and refer to it the same way:
+
+```tscl
+<svg viewBox="0 0 24 24" aria-hidden="true">
+  <defs><linearGradient [id]="id"><stop offset="0" stop-color="gold" /><stop offset="1" stop-color="orange" /></linearGradient></defs>
+  <circle cx="12" cy="12" r="10" [fill]="'url(#' + id + ')'" />
+</svg>
+```
+
 ## After navigation
 
 With [fragment navigation](./fragment-navigation.md) or [client routes](./client-routes.md), the page changes without a reload, so a screen reader hears nothing and focus would stay on the link that was clicked. clarusjs handles it: after each swap or client render, focus moves to the new content (the `#hash` target if the URL has one, else a field marked `autofocus` in the new content, not one in an element kept across the swap, else the page's `<h1>`, else `<main>`), and the new page title is announced in a polite live region. A heading or `<main>` that gets focus this way gets `tabindex="-1"`, so it doesn't become a tab stop; to hide its focus ring after a click but keep it for keyboard users, use `[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }`. Full page loads need none of this: the browser already does it.

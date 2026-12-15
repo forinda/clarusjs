@@ -2,7 +2,7 @@
 title: "Runtime"
 group: "APIs"
 order: 1
-description: "state, derived, shared, effect, batch, untrack, scope, onDispose and browser: the exact contract of each, with usage."
+description: "state, derived, shared, effect, batch, untrack, scope, onDispose, useId and browser: the exact contract of each, with usage."
 ---
 
 # Runtime
@@ -10,7 +10,7 @@ description: "state, derived, shared, effect, batch, untrack, scope, onDispose a
 <p class="lead">The functions you use in island scripts and stores, from <code>clarusjs/runtime</code>. For the how-to, see <a href="/guide/state">State</a> and <a href="/guide/events">Events</a>.</p>
 
 ```ts
-import { state, derived, shared, lens, effect, batch, untrack, scope, onDispose, browser } from 'clarusjs/runtime'
+import { state, derived, shared, lens, effect, batch, untrack, scope, onDispose, useId, browser } from 'clarusjs/runtime'
 ```
 
 In an island's `<script>`, `state`, `derived`, `shared` and `effect` need no import (importing them works too), and the variables of the first three read and write as plain values (`count++`). In a `.ts` module, such as a store, you use `get()` and `set()`. The names `state`, `derived` and `shared` are the runtime's in a component's script: a script that binds one itself (a function, a variable, or an import from another module or under another name) and calls it, or binds `state` in a component with inputs, is a compile error at that name. Rename it, or import it under another name (`import { state as cartState } from './cart.ts'`).
@@ -282,6 +282,35 @@ if (browser) {
   const timer = setInterval(tick, 1000)
   onDispose(() => clearInterval(timer))
 }
+```
+
+## useId() {since=0.28.0}
+
+```ts
+useId(): string
+```
+
+An id unique on the page, to tie elements together: `<label for>` and `<input id>`, `aria-describedby`, `aria-controls`, an SVG `<defs>` reference. See [Ids for labels and ARIA](/guide/accessibility#ids-for-labels-and-aria).
+
+### Returns
+
+On the server, `cl-0`, `cl-1`… counted per request, so the same page renders the same ids. In the browser, and on the server with no request in flight (a direct `render()` in a test), `cl-b0`, `cl-b1`…
+
+### Caveats
+
+- Call it at the top level of a script, `const id = useId()`. An island sends those ids to the browser with its state, and attach reuses them; a call anywhere else makes a new id each time it runs.
+- A script that only makes ids this way (and declares props) is not an island: the component ships nothing.
+
+### Usage
+
+```tscl
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const id = useId()
+</script>
+<label [for]="id">Name</label>
+<input [id]="id" [aria-describedby]="id + '-hint'" />
+<small [id]="id + '-hint'">As on your passport.</small>
 ```
 
 ## When cleanups run
