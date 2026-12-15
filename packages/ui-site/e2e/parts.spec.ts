@@ -318,3 +318,15 @@ test('#910: tabs: the indicator lies under the selected tab and slides to the ne
   expect(Math.round(mid.x)).not.toBe(Math.round(target.x)) // under way, not there in one frame
   expect(await tab('yarn').evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe('rgba(0, 0, 0, 0)') // the list's bar draws it
 })
+
+// #910 item 8: under reduced motion a spinner turns slowly instead of stopping (a still one no longer says "busy"),
+// as the button's spinner already did.
+test('#910: under reduced motion the spinner slows down instead of stopping', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/components/spinner')
+  const mark = page.locator('[data-part="spinner-mark"]').first()
+  await mark.waitFor()
+  const style = await mark.evaluate((el) => { const s = getComputedStyle(el); return { name: s.animationName, duration: s.animationDuration } })
+  expect(style.name).toMatch(/^ui-spin/) // its keyframes, scoped
+  expect(style.duration).toBe('2s')
+})
