@@ -566,6 +566,25 @@ test('#1456: an error repeated past the end of the file, where repairs append, i
   expect(errors.map((e) => e.message)).toEqual(['unclosed <script>', 'script: Unexpected token'])
 })
 
+test('b24: a script syntax error while typing (`let x = {`) is one error; the rest of the script and the template still check', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  for (const broken of ['let x = {', 'let x = foo(', 'const y = [1,']) {
+    const src = `<script>\nlet n = state(0)\n${broken}\nconst b = 2\n</script>\n<p>{{ n + b }}</p>\n</div>\n`
+    const { result, errors } = generateTolerant(src, 'x.tscl')
+    expect(errors).toEqual([
+      { message: 'unexpected closing tag </div>', offset: src.indexOf('</div>') }, // the template's own error still reports
+      { message: expect.stringMatching(/^script: /), offset: expect.any(Number) },
+    ])
+    expect(errors[1]!.offset).toBeLessThan(src.indexOf('</script>'))
+    expect(result!.code).toMatch(/const b = 2/) // the statements after the broken one are still checked
+  }
+  // At the end of the script: still one error, and the template generates.
+  const end = '<script>\nlet n = state(0)\nlet x = {\n</script>\n<p>{{ n }}</p>\n'
+  const { result, errors } = generateTolerant(end, 'x.tscl')
+  expect(errors.map((e) => e.message)).toEqual([expect.stringMatching(/^script: /)])
+  expect(result!.code).toContain('n')
+})
+
 test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
   expect(check({
     'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p>{{ props.class }}</p>\n',
