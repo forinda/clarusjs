@@ -56,3 +56,32 @@ test('other reorders still end in the right order', async () => {
   moves((xs) => [...xs].sort((a, b) => (a % 7) - (b % 7) || a - b))
   moves(swap(5, 6))
 })
+
+// #841 P4: any reorder moves the fewest rows, those outside the longest run already in order (n - LIS).
+const lis = (xs: number[]) => { const m: number[] = []; for (const x of xs) { let lo = 0, hi = m.length; while (lo < hi) { const h = (lo + hi) >> 1; if (m[h]! < x) lo = h + 1; else hi = h } m[lo] = x } return m.length }
+
+test('#841 P4: two rows dragged forward move two rows, not every row they passed', async () => {
+  await mount('lis1')
+  expect(moves((xs) => shift(50, 99)(shift(10, 60)(xs)))).toBe(2)
+})
+
+test('#841 P4: a shuffle moves only the rows outside the longest run in order', async () => {
+  await mount('lis2')
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const order = Array.from({ length: 100 }, (_, i) => i).sort(() => random() - 0.5)
+  const n = moves(() => order)
+  expect(n).toBe(100 - lis(order))
+})
+
+test('#841 P4: new rows and kept rows reordered together end in the right order', async () => {
+  await mount('lis3')
+  moves((xs) => [200, ...xs.slice(50), 201, ...xs.slice(10, 50).reverse(), 202])
+  moves((xs) => xs.filter((n) => n % 3).reverse())
+})
+
+test('#841 P4: rows added at the end, or a row removed, move nothing', async () => {
+  await mount('lis4')
+  expect(moves((xs) => [...xs, 500, 501])).toBe(2) // the two new rows going in, nothing moved
+  expect(moves((xs) => xs.filter((n) => n != 40))).toBe(0)
+})

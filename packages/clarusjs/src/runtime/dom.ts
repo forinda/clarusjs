@@ -506,30 +506,30 @@ export function forBlock(
           else for (const n of rangeNodes(r.start, r.end)) n.parentNode?.removeChild(n)
         }
         reshaped()
-        // Put rows in order, moving only those that are not already right after the previous one. A moved row keeps
-        // focus (#844): moveBefore moves without blurring where the browser has it; elsewhere focus is put back after
-        // (a field's selection with it: focus() restores the one it had).
-        let anchor: Node = f.start
-        const p = anchor.parentNode as Node & { moveBefore?: Node['insertBefore'] }
+        // Put rows in order, moving the fewest (#841 P4): those outside the longest run of kept rows already in order
+        // (patience sorting: m[k] is where in next the run k + 1 long with the smallest last place ends, b links back).
+        // Placed from the last row back, each just before the one after it (a new row already there stays). A moved row keeps focus (#844): moveBefore
+        // moves without blurring where the browser has it; elsewhere focus is put back after (a field's selection with
+        // it: focus() restores the one it had).
+        const p = f.start.parentNode as Node & { moveBefore?: Node['insertBefore'] }
         const move = p.moveBefore ?? p.insertBefore
-        const put = (r: Range, ref: Node | null) => { for (const n of rangeNodes(r.start, r.end)) move.call(p, n, ref) }
         const a = document.activeElement as HTMLElement | null
-        // The same rows in another order, the first one out of place now last of those that changed (#1301 P7: dragged
-        // forward, or one of two trading places): it goes straight there, and the loop below moves at most one more.
-        // ponytail: other reorders move each row that's out of place; moves by longest increasing subsequence are the upgrade.
-        let x = 0, y = next.length - 1
-        while (next[x] == rows[x] && x < y) x++
-        while (next[y] == rows[y] && y > x) y--
-        if (next[y] == rows[x] && x < y && !old.size && !added.length) put(rows[x]!, rows[y]!.end.nextSibling)
-        for (const r of next) {
-          // With @transition, leaving rows (no markers left) sit between live ones: stepped over, they keep their place.
-          let at = anchor.nextSibling
-          if (t) while (at && at.nodeType !== 8) at = at.nextSibling
-          if (at !== r.start) {
-            put(r, anchor.nextSibling)
-            reshaped()
-          }
-          anchor = r.end
+        const was = new Map(rows.map((r, i) => [r, i]))
+        const m: number[] = [], b: number[] = []
+        next.forEach((r, i) => {
+          const o = was.get(r)
+          if (o == null) return
+          let lo = 0, hi = m.length
+          while (lo < hi) { const h = (lo + hi) >> 1; was.get(next[m[h]!]!)! < o ? (lo = h + 1) : (hi = h) }
+          b[i] = m[lo - 1]!
+          m[lo] = i
+        })
+        const stay = new Set<Row>()
+        for (let i = m[m.length - 1]; i != null; i = b[i]) stay.add(next[i]!)
+        let ref: Node = f.end
+        for (let i = next.length; i--; ref = next[i]!.start) if (!stay.has(next[i]!) && next[i]!.end.nextSibling != ref) {
+          for (const n of rangeNodes(next[i]!.start, next[i]!.end)) move.call(p, n, ref)
+          reshaped()
         }
         if (a != document.activeElement) a?.focus()
         rows = next
