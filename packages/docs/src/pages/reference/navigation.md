@@ -276,6 +276,7 @@ A page's URL from its route, as its file names it, with the site's base: `href('
 
 ### Caveats
 
+- **A param is one segment:** an empty value, `.` or `..` throws (an optional catch-all's empty value is its folder). A catch-all's value is a path; each of its segments follows the same rule.
 - **Typed once `clarusjs check` has run:** it writes `.clarusjs/routes.d.ts`. After that, a route that doesn't exist or a missing param is a type error (`Routes`, `RouteName`).
 
 ### Usage

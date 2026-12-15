@@ -45,3 +45,9 @@ test('#1347: href() refuses empty, "." and ".." catch-all segments; the rest sta
   expect(href('/docs/[...slug]', { slug: 'a b/%/?#' })).toBe('/docs/a%20b/%25/%3F%23')
   expect(href('/[...all]', { all: 'evil.com' })).toBe('/evil.com')
 })
+
+test("href() refuses '.' and '..' as a param value", () => {
+  for (const bad of ['.', '..', '']) expect(() => href('/users/[id]', { id: bad }), bad).toThrow(`href('/users/[id]'): "${bad}" for id`)
+  expect(href('/users/[id]', { id: '...' })).toBe('/users/...')
+  expect(href('/users/[id]', { id: '../x' })).toBe('/users/..%2Fx')
+})
