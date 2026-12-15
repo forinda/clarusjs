@@ -3,8 +3,10 @@
 // 2. JavaScript without comments (package size)
 // 3. /* @vite-ignore */ put back on the dynamic imports whose source has it (step 2 drops it, and Vite's dev server
 //    warns about each one it can't analyze in an app that serves the file, such as clarusjs's browser runtime)
+// 4. only the declarations an export reaches: no import can name the rest, as `exports` hides them (package size)
 import { execSync } from 'node:child_process'
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 
 // Run as a package script, so node_modules/.bin (tsc) is on PATH; through the shell, so tsc.cmd works on Windows.
 const tsc = (args) => execSync(`tsc ${args}`, { stdio: 'inherit' })
@@ -29,4 +31,23 @@ for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' })) {
     throw new Error(`build-package: ${out} has ${count(code, DYNAMIC)} ${DYNAMIC}, but src/${file} marks ${marked} import(${IGNORE})`)
   }
   writeFileSync(out, code.replaceAll(DYNAMIC, `${DYNAMIC}${IGNORE} `))
+}
+
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+const reached = new Set()
+const queue = Object.values(pkg.publishConfig?.exports ?? {}).flatMap((e) => (e.types ? [resolve(e.types)] : []))
+while (queue.length) {
+  const file = queue.pop()
+  if (reached.has(file)) continue
+  reached.add(file)
+  // Relative specifiers in `from '…'`, `import '…'` and `import('…')`, as tsc writes them (`.ts` or `.js`).
+  for (const [, spec] of readFileSync(file, 'utf8').matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) {
+    const target = resolve(dirname(file), spec.replace(/\.[jt]s$/, '.d.ts'))
+    if (existsSync(target)) queue.push(target)
+  }
+}
+if (reached.size) {
+  for (const file of readdirSync('dist', { recursive: true, encoding: 'utf8' })) {
+    if (file.endsWith('.d.ts') && !reached.has(resolve('dist', file))) rmSync(join('dist', file))
+  }
 }
