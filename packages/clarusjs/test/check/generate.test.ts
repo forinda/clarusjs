@@ -1044,6 +1044,53 @@ test('b24 review (#1505): a `this is T` method guard called with a flag (box.isR
 ` })).toEqual([])
 })
 
+test('#1567: a `this is T` method guard called with a name (shape.isCircle(force)) narrows its receiver on both sides', () => {
+  const component = (template: string) => `<script lang="ts">
+  import { shape, box } from '../shapes.ts'
+  const { force } = defProps<{ force: boolean }>()
+  const area = shape.isCircle(force) ? shape.r : shape.side
+  function text(): string { if (!box.isReady(force)) return ''; return box.value.toUpperCase() }
+</script>
+${template}
+`
+  const shapes = `interface Circle { kind: 'c'; r: number; isCircle(flag: boolean): this is Circle }
+interface Square { kind: 's'; side: number; isCircle(flag: boolean): this is Circle }
+interface Box { value?: string; isReady(force?: boolean): this is Box & { value: string } }
+export declare const shape: Circle | Square
+export declare const box: Box
+`
+  expect(check({ 'src/shapes.ts': shapes, 'src/components/shape-view.tscl': component(`<p>{{ area }} {{ text() }}</p>
+@if (shape.isCircle(force)) { <p>{{ shape.r }}</p> } @else { <p>{{ shape.side }}</p> }
+<p>{{ !shape.isCircle(force) ? shape.side : shape.r }}</p>
+<button (click)="box.isReady(force) && box.value.toUpperCase()">x</button>`) })).toEqual([])
+  // still an error where the guard doesn't hold
+  expect(check({ 'src/shapes.ts': shapes, 'src/components/shape-view.tscl': component(`<p>{{ area }} {{ text() }}</p>
+@if (shape.isCircle(force)) { <p>{{ shape.side }}</p> }`) })).toEqual([expect.stringMatching(/^src\/components\/shape-view\.tscl:8:43 Property 'side' does not exist on type 'Circle'/)])
+})
+
+test('#1567: an overloaded method that declares `this` keeps its overloads when tested (ops.f(value))', () => {
+  const ops = `class Ops {
+  base = 1
+  f(this: Ops, x: string): boolean
+  f(this: Ops, x: number): boolean
+  f(this: Ops, x: string | number): boolean { return !!x && this.base > 0 }
+}
+export const ops = new Ops()
+`
+  const component = (template: string) => `<script lang="ts">
+  import { ops } from '../ops.ts'
+  const { value, count } = defProps<{ value: string; count: number }>()
+  // tested (an if): the call as written; a value (const x = ops.f(value) || …) goes through __cl_guard, last overload only
+  let any = false
+  if (ops.f(value) || ops.f(count)) any = true
+</script>
+<p>{{ any }}</p>
+${template}
+`
+  expect(check({ 'src/ops.ts': ops, 'src/components/ops-view.tscl': component(`@if (ops.f(value)) { <p>s</p> } @else if (!ops.f(count)) { <p>n</p> }`) })).toEqual([])
+  expect(check({ 'src/ops.ts': ops, 'src/components/ops-view.tscl': component(`@if (ops.f(any)) { <p>b</p> }`) })).toEqual([expect.stringMatching(/^src\/components\/ops-view\.tscl:9:12 No overload matches this call/)])
+})
+
 test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
   expect(check({ 'src/components/nav.tscl': `<script lang="ts">
   type Item = { href: string }
@@ -1071,4 +1118,14 @@ test('#1557 review: a component whose script only makes ids reads a private cont
   expect(check({ ...keys, 'src/components/who.tscl': idOnly })).toEqual([])
   const island = idOnly.replace('const id = useId()', 'const id = useId()\n  let n = state(0)').replace('{{ s }}', '{{ s }} {{ n }}')
   expect(check({ ...keys, 'src/components/who.tscl': island }).join('\n')).toMatch(/public/)
+})
+
+test('#1567: a method call whose value is used (?? or || in a value) keeps its type', () => {
+  const store = "<script lang=\"ts\">\n  const store = { get(k: string): string | null { return k ? null : 'x' } }\n  const KEY = 'k'\n  const v: unknown = JSON.parse(store.get(KEY) ?? '{}')\n  const w: string = store.get(KEY) || 'none'\n</script>\n<p>{{ String(v) }} {{ w }} {{ (store.get(KEY) || 'x').length }} {{ (store.get(KEY) ?? 'y').length }}</p>\n"
+  expect(check({ 'src/components/store.tscl': store })).toEqual([])
+})
+
+test('#1567: a handler statement `a && o.f(x)` tests only `a`: a call on the right keeps its value (a Promise)', () => {
+  const save = "<script lang=\"ts\">\n  const saver = { run(id: string): Promise<void> { return Promise.resolve() } }\n  let id = state<string | null>(null)\n</script>\n<button (click)=\"id && saver.run(id)\">save</button>\n"
+  expect(check({ 'src/components/save.tscl': save })).toEqual([])
 })
