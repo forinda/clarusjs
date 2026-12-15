@@ -135,12 +135,12 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // islands attached before afterSwap). 1.4 KB until then: a client route that fails its first render shows the site's
 // 404 or 500 page (#196). 1.35 KB before, for
 // aborting a navigation (#193); 1.2 KB for the transitions of #182; 1.1 KB before; 1 KB before #167.
-test('size budget: the client router stays within 1,920 B gzip', async () => {
+test('size budget: the client router stays within 1,984 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(1920) // was 1,912: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered to the measured 1,920 B
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(1984) // was 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
 })
 
 test('review: Netlify parameter names never collide', async () => {
