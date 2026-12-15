@@ -872,6 +872,26 @@ test('review #1471: on a short, narrow screen the step segments stay on the less
   expect(Math.abs(segments.y + segments.height / 2 - (header.y + header.height))).toBeLessThanOrEqual(2) // its border: 1px
 })
 
+test('review #1471: without color-mix() an error or warning line keeps a faint tint, not a solid fill', async ({ page }) => {
+  await page.goto('/docs-sites/code-blocks')
+  // A browser without color-mix() skips the @supports blocks: drop them, as it would.
+  await page.evaluate(() => {
+    const walk = (parent: { cssRules: CSSRuleList; deleteRule(index: number): void }) => {
+      for (let k = parent.cssRules.length - 1; k >= 0; k--) {
+        const rule = parent.cssRules[k]!
+        if (rule instanceof CSSSupportsRule && rule.conditionText.includes('color-mix')) parent.deleteRule(k)
+        else if ('cssRules' in rule) walk(rule as CSSGroupingRule)
+      }
+    }
+    for (const sheet of document.styleSheets) walk(sheet)
+  })
+  for (const kind of ['error', 'warning']) {
+    const bg = await page.locator(`.shiki .line.highlighted.${kind}`).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+    const alpha = bg.match(/[\d.]+/g)!.map(Number)[3] ?? 1 // rgb(r, g, b) is opaque
+    expect(alpha, `${kind}: ${bg}`).toBeLessThan(0.2)
+  }
+})
+
 test('#916: inline code wraps at 320px instead of widening the page', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/guide/routing')

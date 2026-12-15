@@ -65,8 +65,13 @@
      AA allows (#914): 6% and 7% on white, 12% and 8% on the dark code background. */
   --line-error-bar: var(--ui-danger, #b42318);
   --line-warning-bar: var(--ui-warning, #8d5e00);
-  --line-error: color-mix(in oklab, var(--line-error-bar) 6%, transparent);
-  --line-warning: color-mix(in oklab, var(--line-warning-bar) 7%, transparent);
+  /* Where color-mix() isn't supported, the same tint of the default colours, not the bar's solid colour */
+  --line-error: rgba(180, 35, 24, 0.06);
+  --line-warning: rgba(141, 94, 0, 0.07);
+  @supports (color: color-mix(in lab, red, red)) {
+    --line-error: color-mix(in oklab, var(--line-error-bar) 6%, transparent);
+    --line-warning: color-mix(in oklab, var(--line-warning-bar) 7%, transparent);
+  }
   --sans: var(--ui-font, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif);
   --mono: var(--ui-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   /* Text sizes (#1205): @clarusjs/ui's scale (one ratio, 1.2), so the docs and the ui parts on them share it; the
@@ -96,8 +101,12 @@
     --line-remove: rgba(208, 69, 59, 0.14);
     --line-error-bar: var(--ui-danger, #ff8a80);
     --line-warning-bar: var(--ui-warning, #fdb022);
-    --line-error: color-mix(in oklab, var(--line-error-bar) 12%, transparent);
-    --line-warning: color-mix(in oklab, var(--line-warning-bar) 8%, transparent);
+    --line-error: rgba(255, 138, 128, 0.12);
+    --line-warning: rgba(253, 176, 34, 0.08);
+    @supports (color: color-mix(in lab, red, red)) {
+      --line-error: color-mix(in oklab, var(--line-error-bar) 12%, transparent);
+      --line-warning: color-mix(in oklab, var(--line-warning-bar) 8%, transparent);
+    }
     color-scheme: dark;
   }
 }
@@ -113,8 +122,12 @@
   --line-remove: rgba(208, 69, 59, 0.14);
   --line-error-bar: var(--ui-danger, #ff8a80);
   --line-warning-bar: var(--ui-warning, #fdb022);
-  --line-error: color-mix(in oklab, var(--line-error-bar) 12%, transparent);
-  --line-warning: color-mix(in oklab, var(--line-warning-bar) 8%, transparent);
+  --line-error: rgba(255, 138, 128, 0.12);
+  --line-warning: rgba(253, 176, 34, 0.08);
+  @supports (color: color-mix(in lab, red, red)) {
+    --line-error: color-mix(in oklab, var(--line-error-bar) 12%, transparent);
+    --line-warning: color-mix(in oklab, var(--line-warning-bar) 8%, transparent);
+  }
   color-scheme: dark;
 }
 :root[data-theme='light'] { color-scheme: light; }
