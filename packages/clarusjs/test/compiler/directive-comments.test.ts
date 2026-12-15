@@ -67,3 +67,8 @@ test('a regex literal default with // or /* in it is the whole default', () => {
   expect([...p.inputs, ...p.contexts].map((i) => [i.name, i.default])).toEqual([['a', '/https?:\\/\\//'], ['b', '/[/*]/'], ['c', '/x*/']])
   expect(p.nodes.length).toBeGreaterThan(0)
 })
+
+test("an escaped quote in a @type's or @interface's type parameters doesn't end the string", () => {
+  const src = "@type X<T extends 'a\\'b'> = T\n@interface Y<T extends \"a\\\">\"> { v: T }\n<p></p>\n"
+  expect(parse(src, 'x.tscl').types.map((t) => [t.name, t.params])).toEqual([['X', "<T extends 'a\\'b'>"], ['Y', '<T extends "a\\">">']])
+})
