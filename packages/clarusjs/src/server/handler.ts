@@ -85,8 +85,9 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
 const ID = 'cl:id' as unknown as object
 const PREFIX = 'cl:prefix' as unknown as object
 /**
- * useId()'s prefix for a page (#1557 review): a hash of its path (as a page, without /index.frag.html, /__data.json or
- * a trailing slash) and query. Each page's ids are then its own: a fragment swap keeps elements from the previous page
+ * useId()'s prefix for a page (#1557 review): a hash of its path (without a trailing slash) and query. answer() gives
+ * it the page's URL once routing has told a fragment or data request (/index.frag.html, /__data.json) from a page whose
+ * param has that name. Each page's ids are then its own: a fragment swap keeps elements from the previous page
  * (data-cl-persist, everything outside the region) beside the new page's, and a shared cl-0 would point a label or
  * ARIA reference at the wrong one. The page and its fragment render the same ids.
  * ponytail: a 53-bit hash (cyrb53), so two pages share ids only if their URLs hash alike: about 1 in 180 million for a
@@ -95,7 +96,7 @@ const PREFIX = 'cl:prefix' as unknown as object
  */
 function idPrefix(url: string): string {
   const u = new URL(url)
-  const key = u.pathname.replace(/\/(index\.frag\.html|__data\.json)$/, '').replace(/\/+$/, '') + u.search
+  const key = u.pathname.replace(/\/+$/, '') + u.search
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
   for (let i = 0; i < key.length; i++) {
@@ -748,6 +749,8 @@ export function createHandler(
       // the page is (#774), nor is a client route's data address (#782). Method, headers and cookies are the visitor's.
       const pageRequest = wantsFrag ? new Request(pageUrl(request.url, FRAG), request) : wantsData ? new Request(pageUrl(request.url, DATA), request) : request
       const url = new URL(pageRequest.url)
+      // useId()'s prefix: the page's, so a page and its fragment make the same ids (a status page keeps the request's).
+      if (!unguarded) stores.getStore()?.set(PREFIX, idPrefix(url.href))
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
