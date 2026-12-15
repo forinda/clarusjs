@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A type guard in a template (`@if (isGroup(entry)) { … } @else { {{ entry.href }} }`, or `isGroup(entry) ? … : entry.href`) narrows an input in the `@else` branch and the ternary's false side too, instead of reporting `Property 'href' does not exist` there (#1505).
+- Find All References and other requests that look at every file no longer read `.clarusjs/components.json` and rebuild the by-name component index once per file; the editor now watches `components.json` and picks up its changes (#1453).
+- Typing `@` in a template now offers `@event`, `@layout`, `@extends` and `@transition` too (#1452).
 - A component that declares a `class` or `style` prop gets a warning at the name: a parent's `class="…"` or `style="…"` goes to the component's root element, never to that prop. Completion no longer offers `[class]` or `[style]` for such a prop (#1475).
 - One error in a `<script>` (a destructured prop whose name can't be a variable, `const { label } = defProps<{ 'data-x': string; label: string }>()`, or a renamed prop, `const { label: l } = defProps<…>()`) is one diagnostic at its name, no longer followed by "script: Unexpected token" and "unclosed <script>" errors (#1456).
 - A comment in an `@input`, `@model`, `@context`, `@type` or `@interface` line (`@input label: string /* don't */`, or `// …` after the type) no longer turns into a wrong error far from it, or into part of the type (#1477).

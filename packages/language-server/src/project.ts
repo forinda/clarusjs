@@ -34,6 +34,8 @@ export class Project {
   private parsed = new Map<string, ParsedFile>()
   private aliases: Alias[] | undefined
   private mapperCache = new Map<string, boolean>()
+  // componentNames(), until a .tscl file is added or removed or the config changes (#1453)
+  private names: ComponentNames | undefined
 
   /** Format Document: the project's Prettier with the plugin (trusted, and both installed), else none. */
   format: Formatter | undefined
@@ -69,6 +71,7 @@ export class Project {
 
   update(path: string, text: string): void {
     if (this.texts.get(path) === text) return // unchanged: nothing to parse again
+    if (!this.texts.has(path)) this.names = undefined
     this.texts.set(path, text)
     // Only real @import lines, blanked (same length) elsewhere: Markdown code samples; a template's {{-- --}}
     // comments and <script>/<style> bodies.
@@ -93,15 +96,19 @@ export class Project {
     else this.remove(path)
   }
 
-  /** A tsconfig.json or jsconfig.json changed: forget cached answers and resolve the indexed imports again. */
+  /**
+   * A tsconfig.json, jsconfig.json or .clarusjs/components.json changed: forget cached answers and resolve the
+   * indexed imports again.
+   */
   forgetConfig(): void {
     this.mapperCache.clear()
+    this.names = undefined
     this.aliases = undefined
     for (const [path, list] of this.imports) for (const i of list) i.target = this.resolve(i.specifier, path)
   }
 
   remove(path: string): void {
-    this.texts.delete(path)
+    if (this.texts.delete(path)) this.names = undefined
     this.imports.delete(path)
     this.parsed.delete(path)
   }
@@ -123,6 +130,10 @@ export class Project {
    * `components.dirs` (src/components and src/layouts by default).
    */
   componentNames(): ComponentNames {
+    return (this.names ??= this.readComponentNames())
+  }
+
+  private readComponentNames(): ComponentNames {
     // From .clarusjs/components.json, which the plugin and `clarusjs check` write (the editor doesn't run the Vite
     // config): the folders, and the libraries' names. The app's own come from its files, so they're never stale.
     let written: { dirs?: unknown; names?: unknown } | undefined
