@@ -124,6 +124,18 @@ test('afterNavigate runs once the new page is in; onNavigateError gets the error
   expect(errors).toEqual(['/arrived 500'])
 })
 
+// #1493: a navigation cancelled by a newer one (a second click while the first loads) or by stop() is no failure.
+test('#1493: onNavigateError skips a cancelled navigation (AbortError)', async () => {
+  const navigation = new FakeNavigation()
+  vi.stubGlobal('navigation', navigation)
+  const { onNavigateError } = await import('../../src/runtime/navigation.ts')
+  const errors: string[] = []
+  onNavigateError((_, error) => errors.push((error as Error).name))
+  navigation.dispatchEvent(Object.assign(new Event('navigateerror'), { error: new DOMException('', 'AbortError') }))
+  navigation.dispatchEvent(Object.assign(new Event('navigateerror'), { error: new TypeError('Failed to fetch') }))
+  expect(errors).toEqual(['TypeError'])
+})
+
 test('hooks registered in an island are released with it', async () => {
   const navigation = new FakeNavigation()
   vi.stubGlobal('navigation', navigation)
