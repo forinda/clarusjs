@@ -2,13 +2,12 @@
 // and names, component tags), so editors without the TextMate grammar colour it. Lexical, like the HTML view: a file
 // being typed still gets them. One token per line segment, as LSP requires.
 
-import { closeHole, FOLLOWER, OPENER, scan, tagEnd } from './blank.ts'
+import { closeHole, DIRECTIVE, FOLLOWER, OPENER, scan, tagEnd } from './blank.ts'
 
 export const TOKEN_TYPES = ['keyword', 'variable', 'operator', 'comment', 'macro', 'type'] as const
 export type Token = { line: number; character: number; length: number; type: number }
 
 const T = Object.fromEntries(TOKEN_TYPES.map((t, i) => [t, i])) as Record<(typeof TOKEN_TYPES)[number], number>
-const DIRECTIVE = /^[ \t]*(@(?:import|input|model|type|interface))(?![\w$-])/
 
 export function tokensOf(source: string, components: Set<string>): Token[] {
   const spans: [number, number, number][] = [] // [start, end, type]
@@ -48,7 +47,7 @@ export function tokensOf(source: string, components: Set<string>): Token[] {
       continue
     }
     if (c === '@') {
-      const b = OPENER.exec(source.slice(i, i + 8)) ?? FOLLOWER.exec(source.slice(i, i + 12))
+      const b = OPENER.exec(source.slice(i, i + 12)) ?? FOLLOWER.exec(source.slice(i, i + 12))
       if (b) { spans.push([i, i + b[0].length, T.keyword]); i += b[0].length; continue }
     }
     if (c === '<') {
