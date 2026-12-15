@@ -1059,3 +1059,16 @@ test('b24 (#1505): a type guard in <script> code narrows a readonly input on its
 <p>{{ href() }} {{ other }}</p>
 ` })).toEqual([])
 })
+
+test('#1557 review: a component whose script only makes ids reads a private context key without an island error', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/index.ts')
+  const keys = {
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/keys.ts': "import { contextKey } from 'clarusjs/runtime'\nexport const session = contextKey<string>('session')\n",
+  }
+  const idOnly = "<script lang=\"ts\">\n  import { useId } from 'clarusjs/runtime'\n  import { session } from '../keys.ts'\n  const s = defContext(session, () => 'none')\n  const id = useId()\n</script>\n<p [id]=\"id\">{{ s }}</p>\n"
+  expect(check({ ...keys, 'src/components/who.tscl': idOnly })).toEqual([])
+  const island = idOnly.replace('const id = useId()', 'const id = useId()\n  let n = state(0)').replace('{{ s }}', '{{ s }} {{ n }}')
+  expect(check({ ...keys, 'src/components/who.tscl': island }).join('\n')).toMatch(/public/)
+})
