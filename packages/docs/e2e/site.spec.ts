@@ -1699,6 +1699,13 @@ test('sitemap.xml lists static pages with dates, but not client routes', async (
   expect(xml).toMatch(/<url><loc>https:\/\/clarusjs\.com\/docs-sites\/markdown-pages<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/)
   expect(xml).toContain('<loc>https://clarusjs.com/</loc>')
   expect(xml).not.toContain('/tour/')
+  expect(xml).not.toContain('/demos/') // #852: thin demo pages are noindex, so they are left out
+})
+
+test('#852: the view-transitions demo pages are noindex, like the swatch demos', async ({ request }) => {
+  for (const path of ['/demos/view-transitions/one', '/demos/view-transitions/two', '/demos/swatch/teal']) {
+    expect(await (await request.get(path)).text(), path).toContain('<meta name="robots" content="noindex">')
+  }
 })
 
 test('an unknown address gets the 404 page with status 404, and its links work at any depth', async ({ page, request }) => {
