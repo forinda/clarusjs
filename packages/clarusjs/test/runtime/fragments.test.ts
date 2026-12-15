@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 // #36: fragment navigation swaps the page's region, keeps persisted elements, and lets islands attach.
 import { afterEach, expect, test, vi } from 'vitest'
-import { swap } from '../../src/runtime/fragments.ts'
+import { swap as swapIn } from '../../src/runtime/fragments.ts'
 import { onNavigate } from '../../src/runtime/navigate.ts'
+
+// Current unless a test says otherwise (the navigator always passes both)
+const swap = (url: URL, get: (url: string) => Promise<Response>, isCurrent: () => Promise<boolean> | boolean = () => true) => swapIn(url, get, isCurrent)
 
 afterEach(() => { document.head.innerHTML = ''; document.body.innerHTML = ''; delete (globalThis as { __clAttach?: unknown }).__clAttach })
 
@@ -154,6 +157,39 @@ test('#903: two persisted elements with one key: the first is kept, not swapped 
   // Arriving on a page with the key twice: the live one fills the first, the second stays the page's own.
   await swap(new URL('http://x/dup'), async () => new Response('<title>Dup</title><main data-cl-swap><input data-cl-persist="search"><input id="fresh" data-cl-persist="search"></main>'))
   expect([...document.querySelectorAll('[data-cl-persist="search"]')].map((e) => e.id)).toEqual(['search', 'fresh'])
+})
+
+test('#903: a persisted element never leaves the document: moveBefore puts it in the new page once that page is in, and the new page\'s own copy never connects', async () => {
+  document.body.innerHTML = '<main data-cl-swap><iframe id="f" data-cl-persist="frame"></iframe><dialog id="d" data-cl-persist="dlg"></dialog></main>'
+  const frame = document.getElementById('f')!, dlg = document.getElementById('d')!
+  const moves: [string, boolean, boolean][] = []
+  const proto = Node.prototype as Node & { moveBefore?: unknown }
+  // happy-dom has no moveBefore: one that notes each move (the element still connected, its new spot already in the page)
+  proto.moveBefore = function (this: Node, node: Element, ref: Node | null) {
+    moves.push([node.id, node.isConnected, this.isConnected])
+    return this.insertBefore(node, ref)
+  }
+  // the new page's copies: an element connecting announces itself (an iframe would load, an input autofocus)
+  const connected: string[] = []
+  customElements.define('x-spot', class extends HTMLElement { connectedCallback() { connected.push(this.id) } })
+  try {
+    await swap(new URL('http://x/p'), async () => new Response('<title>P</title><main data-cl-swap><h1>P</h1><x-spot id="new-f" data-cl-persist="frame"></x-spot><p><x-spot id="new-d" data-cl-persist="dlg"></x-spot></p></main>'))
+  } finally { delete proto.moveBefore }
+  expect(moves).toEqual([['f', true, true], ['d', true, true]])
+  expect(connected).toEqual([])
+  expect(document.querySelector('main')!.innerHTML).toBe('<h1>P</h1><iframe id="f" data-cl-persist="frame"></iframe><p><dialog id="d" data-cl-persist="dlg"></dialog></p>')
+  expect(document.getElementById('f')).toBe(frame)
+  expect(document.getElementById('d')).toBe(dlg)
+  expect(document.querySelectorAll('main')).toHaveLength(1)
+})
+
+test('#903: without moveBefore, a persisted element is moved with insertBefore; a swapped body keeps its kept elements too', async () => {
+  document.body.innerHTML = '<input id="q" data-cl-persist="q" value="typed"><h1>Old</h1>'
+  const q = document.getElementById('q')
+  await swap(new URL('http://x/b'), async () => new Response('<title>B</title><body><h1>B</h1><div><input data-cl-persist="q"></div></body>'))
+  expect(document.body.innerHTML).toBe('<h1>B</h1><div><input id="q" data-cl-persist="q" value="typed"></div>')
+  expect(document.getElementById('q')).toBe(q)
+  expect(document.querySelectorAll('body')).toHaveLength(1)
 })
 
 // A navigation taken over the way the browser does it: handler() runs it; scroll() is the navigation's own scroll (to
