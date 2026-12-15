@@ -88,6 +88,14 @@ test('#122: the light theme\'s comments use an AA colour (#59636e), not #6e7781'
   expect(out.toLowerCase()).not.toContain('#6e7781')
 })
 
+test('#914: in a code group a tab label is no script name: shell commands stay unnumbered; a file title or #! is numbered', () => {
+  const group = (first: string, code = 'pnpm add x') => md(`::: code-group\n\`\`\`sh [${first}]\n${code}\n\`\`\`\n\`\`\`sh [npm]\nnpm add x\n\`\`\`\n:::\n`, { lineNumbers: true })
+  const count = (out: string) => out.match(/line-numbers-column/g)?.length ?? 0
+  expect(count(group('pnpm'))).toBe(0)
+  expect(count(group('deploy.sh'))).toBe(1)
+  expect(count(group('pnpm', '#!/bin/sh\nls'))).toBe(1)
+})
+
 test('lineNumbers: true numbers every code block but shell ones; :no-line-numbers opts one out', () => {
   const numbered = (code: string) => md(code, { lineNumbers: true }).includes('line-numbers-column')
   expect(numbered('```ts\na()\n```\n')).toBe(true)

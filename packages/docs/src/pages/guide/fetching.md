@@ -2,7 +2,7 @@
 title: "Fetching data"
 group: "Interactivity"
 order: 9
-description: "clarusjs/fetch: islands fetch their own data in the browser, in parallel, chained or batched, any response type, with retry, refetch, timeouts, cancelling and error callbacks."
+description: "clarusjs/fetch: islands fetch their own data in the browser, in parallel, chained or batched, any response type, with retry, refetch, timeouts and cancelling."
 ---
 
 # Fetching data

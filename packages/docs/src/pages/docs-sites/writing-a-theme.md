@@ -2,7 +2,7 @@
 title: "Writing a theme"
 group: "Theme"
 order: 6
-description: "A theme for a docs site is a package with a layout.tscl that takes LayoutInputs and its slots. What the docs theme makes public, and a minimal theme to start from."
+description: "A docs site theme is a package with a layout.tscl that takes LayoutInputs and its slots. What the docs theme makes public, and a minimal theme to start from."
 ---
 
 # Writing a theme

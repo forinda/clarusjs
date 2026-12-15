@@ -2,7 +2,7 @@
 title: "Attributes"
 group: "Templates"
 order: 4
-description: "Bind attributes, classes and styles: [name], {{ }} in values, [class.name], object and array classes, [style.prop], style objects, and spreading attributes with [...]. What works, what doesn't, and why."
+description: "Bind attributes, classes and styles: [name], {{ }} in values, [class.name], object and array classes, [style.prop], style objects, and spreading with [...]."
 ---
 
 # Attributes

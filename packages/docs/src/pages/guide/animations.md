@@ -2,7 +2,7 @@
 title: "Animations"
 group: "Templates"
 order: 14
-description: "Animate what @if and @for insert with CSS alone (@starting-style), what @if removes with @transition, page changes with view transitions, and respect reduced motion."
+description: "Animate what @if and @for insert with CSS (@starting-style), what @if removes with @transition, page changes with view transitions, and respect reduced motion."
 ---
 
 # Animations
