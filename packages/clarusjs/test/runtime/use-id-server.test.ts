@@ -1,4 +1,4 @@
-// #1526: useId() on the server: a counter owned by the request, after its page's prefix (cl-ztntfp-0, cl-ztntfp-1… on
+// #1526: useId() on the server: a counter owned by the request, after its page's prefix (cl-wvjl67o803-0, cl-wvjl67o803-1… on
 // '/'), never shared between requests.
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
@@ -7,7 +7,7 @@ import { createHandler } from '../../src/server/handler.ts'
 import { importCode } from '../helpers.ts'
 
 const page = (render: () => string | Promise<string>) => createHandler({ '/src/pages/index.tscl': async () => ({ render }) })
-const P = 'cl-ztntfp-' // '/'s prefix: fixed, so a page renders the same ids on every build
+const P = 'cl-wvjl67o803-' // '/'s prefix: fixed, so a page renders the same ids on every build
 const body = async (res: Response) => /<p>(.*)<\/p>/.exec(await res.text())![1]
 
 test('each request counts from its page\'s prefix and 0, so the same page renders the same ids', async () => {
@@ -70,4 +70,12 @@ test('#1557 review: pages never share ids, so a fragment swap keeps every id in 
   // Still reproducible: the page and its fragment make the same ids.
   expect(await ids('http://x/b/')).toEqual(b)
   expect(await ids('http://x/a/index.frag.html')).toEqual(a)
+})
+
+test('#1557 review: two pages whose paths a 32-bit hash mixes up still get different ids', async () => {
+  // FNV-1a 32 gives both of these 'cl-1uie363-': a fragment swap between them could keep a duplicate id.
+  const h = createHandler({ '/src/pages/[slug].tscl': async () => ({ render: () => `<p>${useId()}</p>` }) })
+  const a = await body(await h.fetch(new Request('http://x/page-997636dff432')))
+  const b = await body(await h.fetch(new Request('http://x/page-990697a90eea')))
+  expect(a).not.toBe(b)
 })
