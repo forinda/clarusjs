@@ -347,3 +347,30 @@ test('#885 B7: a long chain of effects, each writing the next, is not taken for 
   s[0]!.set(7)
   expect(s[500]!.get()).toBe(7)
 })
+
+// #1559: an effect created inside another (an @if's branch wiring) runs after it in a batch, whatever order the writes
+// came in: the outer one removes the inner one first when the condition turns false, so the inner never sees the new
+// state its guard excludes.
+test.each([['the branch state first', true], ['the condition first', false]])('#1559: one batch writing %s: the inner effect never runs with state its outer guard excludes', (_, branchFirst) => {
+  const open = state(true)
+  const cur = state<{ spam: boolean } | undefined>({ spam: true })
+  const seen: string[] = []
+  const stop = effect(() => {
+    if (open.get()) effect(() => { seen.push(cur.get()!.spam ? 'spam' : 'ok') })
+  })
+  expect(() => batch(() => {
+    if (branchFirst) { cur.set(undefined); open.set(false) } else { open.set(false); cur.set(undefined) }
+  })).not.toThrow()
+  expect(seen).toEqual(['spam'])
+  stop()
+})
+
+test('#1559: inner effects still run in the batch when their outer one stays', () => {
+  const open = state(true)
+  const n = state(1)
+  const seen: number[] = []
+  const stop = effect(() => { if (open.get()) effect(() => { seen.push(n.get()) }) })
+  batch(() => { n.set(2); open.set(true) })
+  expect(seen).toEqual([1, 2])
+  stop()
+})

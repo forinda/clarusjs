@@ -18,9 +18,12 @@ export interface ReadSignal<T> { get(): T }
 // f: 0 clean, 1 check (a source two steps up changed: pull to see), 2 dirty (recompute), 3 stopped.
 // r: recompute (derived) or run (effect); an effect has no s. d: each source read, with the value it had then (a
 // state's; v is a state's value now): a state written and written back before its readers look doesn't run them (#885 C8).
-type Node = { s?: Set<Node>; d: Map<Node, unknown>; f: number; r?: () => void; v?: unknown }
+type Node = { s?: Set<Node>; d: Map<Node, unknown>; f: number; r?: () => void; v?: unknown; p?: Node | null }
 
 let current: Node | null = null
+// The effect or derived value whose run is going on (untrack leaves it): an effect made now is that run's (an @if's
+// branch wiring, #1559).
+let running: Node | null = null
 // Cleanups registered while a scope() is running: effect stops, event listener removals, child scopes.
 let currentScope: (() => void)[] | null = null
 
@@ -144,6 +147,9 @@ const mark = (n: Node, f: number) => {
 
 // Bring n up to date: a check pulls its sources in the order it read them, and stops at the first that changed.
 const up = (n: Node) => {
+  // The effect that made n first (#1559): its run may stop n (an @if whose branch goes), so n never runs with state
+  // that run excludes, whatever order the writes came in.
+  if (n.p) up(n.p)
   // A source that throws while pulled still leaves n clean (not stuck at check), so the next write marks it again.
   // A state source changed if its value isn't the one n read (a write undone in the meantime is no change).
   if (n.f == 1) try { for (const [d, seen] of n.d) if (d.r ? (up(d), n.f > 1) : !Object.is(seen, d.v) && (n.f = 2)) break } finally { if (n.f == 1) n.f = 0 }
@@ -155,11 +161,13 @@ const up = (n: Node) => {
 const track = <T>(n: Node, fn: () => T): T => {
   const old = n.d
   const prev = current
+  const o = running
   n.d = new Map()
-  current = n
+  current = running = n
   // A run that throws checks as changed next time (#1318 review): what it read isn't what its last value came from.
   try { return fn() } catch (x) { for (const k of n.d.keys()) n.d.set(k, n); throw x } finally {
     current = prev
+    running = o
     for (const x of old.keys()) if (!n.d.has(x)) x.s!.delete(n)
   }
 }
@@ -317,6 +325,7 @@ export function effect(fn: () => void | (() => void)): () => void {
     // cleanup still lets it run; the error comes after.
     // One that stopped itself while it ran (f 3) has the cleanup it returned run now (#885 C20): nothing would after.
     r: () => track(e, () => { try { clean() } finally { cleanup = within(own, fn); if (e.f > 2) clean() } }),
+    p: running,
   }
   const stop = () => { drop(e); clean() }
   // Its first run is a batch of its own: what it writes runs after it, not inside it. One that throws is stopped, and
