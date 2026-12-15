@@ -38,8 +38,8 @@ test('without a marked region the body is swapped', async () => {
   expect(document.body.className).toBe('b')
 })
 
-test('a failed fragment request is an error (the caller falls back to a normal load); stale swaps do nothing', async () => {
-  await expect(swap(new URL('http://x/nope'), async () => new Response('', { status: 404 }))).rejects.toThrow('404: /nope/index.frag.html')
+test('a missing fragment throws 0 (the caller loads the page normally, unreported); stale swaps do nothing', async () => {
+  await expect(swap(new URL('http://x/nope'), async () => new Response('', { status: 404 }))).rejects.toBe(0)
   document.body.innerHTML = '<h1>Current</h1>'
   await swap(new URL('http://x/old'), async () => new Response('<title>Old</title><body><h1>Old</h1></body>'), () => false)
   expect(document.body.innerHTML).toBe('<h1>Current</h1>')
@@ -47,7 +47,7 @@ test('a failed fragment request is an error (the caller falls back to a normal l
 
 test('review: when one page swaps its body and the other a marked region, swap() refuses (a normal load follows)', async () => {
   document.body.innerHTML = '<h1>Body page</h1>'
-  await expect(swap(new URL('http://x/m'), async () => new Response('<title>M</title><main data-cl-swap>M</main>'))).rejects.toThrow('different swap regions')
+  await expect(swap(new URL('http://x/m'), async () => new Response('<title>M</title><main data-cl-swap>M</main>'))).rejects.toBe(0)
   expect(document.body.innerHTML).toBe('<h1>Body page</h1>')
 })
 
@@ -124,7 +124,7 @@ test('dev: a stylesheet Vite has hot-updated (href?t=…) counts as loaded: no s
 test('#192: a redirected fragment request is an error: the page then loads normally, so the redirect lands on its URL', async () => {
   document.body.innerHTML = '<p>old</p>'
   const redirected = { ok: true, status: 200, redirected: true, text: async () => '<html><body><p>moved</p></body></html>' } as unknown as Response
-  await expect(swap(new URL('http://x/old'), async () => redirected)).rejects.toThrow('200: /old/index.frag.html')
+  await expect(swap(new URL('http://x/old'), async () => redirected)).rejects.toBe(0)
   expect(document.body.innerHTML).toBe('<p>old</p>')
 })
 
@@ -141,7 +141,7 @@ test('review (#186): swap() resolves once the arriving islands that attach right
 test('a fragment from another build is refused (the page then loads normally); the same build swaps', async () => {
   document.head.innerHTML = '<meta name="cl-build" content="v1">'
   document.body.innerHTML = '<h1>Old</h1>'
-  await expect(swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v2"><body><h1>B</h1></body>'))).rejects.toThrow('another build')
+  await expect(swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v2"><body><h1>B</h1></body>'))).rejects.toBe(0)
   expect(document.body.innerHTML).toBe('<h1>Old</h1>')
   await swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v1"><body><h1>B</h1></body>'))
   expect(document.body.innerHTML).toBe('<h1>B</h1>')
@@ -219,6 +219,42 @@ test('the new page scrolls into place as it is swapped in, before its islands lo
     loaded()
     await done
     expect(seen).toEqual(keep ? ['attach'] : ['scroll New', 'attach']) // once
+  }
+})
+
+// #904 item 4: a page with no fragment to swap in (a file, a missing page, a client route, a guard's redirect, another
+// build, another kind of region) loads normally, and that's no failure: the navigation isn't reported as one
+// (navigateerror, onNavigateError). Back/forward (the URL already changed): a reload.
+test('#904: a page that loads normally instead of swapping isn\'t reported as a failed navigation', async () => {
+  const reload = vi.fn()
+  const responses: [string, () => Response][] = [
+    ['/file.txt (no fragment)', () => new Response('', { status: 404 })],
+    ['a missing page', () => new Response('<h1>Page not found</h1>', { status: 404 })],
+    ['a guard redirect', () => Object.defineProperty(new Response('<title>Sign in</title><body></body>'), 'redirected', { value: true })],
+    ['another build', () => new Response('<title>B</title><meta name="cl-build" content="v2"><body></body>')],
+    ['another kind of region', () => new Response('<title>M</title><main data-cl-swap>M</main>')],
+  ]
+  for (const [name, res] of responses) {
+    document.body.innerHTML = '<h1>Old</h1>'
+    const { e, run } = navigateEvent(`http://x/${encodeURIComponent(name)}`, [], undefined)
+    vi.stubGlobal('location', { href: e.destination.url, reload, assign: vi.fn() }) // committed: a traverse, or a held push let in
+    onNavigate(e as never, () => (url, gate) => swap(url, async () => res(), gate))
+    await expect(run(), name).resolves.toBeUndefined()
+    await new Promise((r) => setTimeout(r))
+    expect(reload, name).toHaveBeenCalledOnce()
+    reload.mockClear()
+    vi.unstubAllGlobals()
+  }
+  expect(document.body.innerHTML).toBe('<h1>Old</h1>') // until that load
+})
+
+test('#904: a real failure (the request failed, the page threw) is still reported', async () => {
+  for (const fail of [() => Promise.reject(new TypeError('Failed to fetch')), () => Promise.resolve({ ok: true, text: () => Promise.reject(new Error('cut off')) } as unknown as Response)]) {
+    const { e, run } = navigateEvent(`http://x/fail${Math.random()}`, [], undefined)
+    vi.stubGlobal('location', { href: e.destination.url, reload: vi.fn(), assign: vi.fn() })
+    onNavigate(e as never, () => (url, gate) => swap(url, fail, gate))
+    await expect(run()).rejects.toThrow()
+    vi.unstubAllGlobals()
   }
 })
 
