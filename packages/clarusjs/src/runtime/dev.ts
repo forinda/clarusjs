@@ -5,7 +5,7 @@
 import { latest, pathOf, queue, render, replaceIsland, served } from './hot.ts'
 
 type Data = { t: number; islands: string[] }
-type Attach = ((root: ParentNode, navigated?: 1) => Promise<void>) & { w?: 1 }
+type Attach = ((root: ParentNode, navigated?: 1 | Map<Element, unknown>) => Promise<void>) & { w?: 1 }
 type Field = HTMLInputElement
 
 const attrs = (el: Element) => new Map([...el.attributes].map((a) => [a.name, a.value]))

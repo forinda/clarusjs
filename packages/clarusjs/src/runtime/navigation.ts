@@ -300,7 +300,7 @@ if (browser) {
       // `swapped`, after the islands load: a slow chunk froze the old page and lost clicks (#903).
       const g = globalThis as { __clAttach?: (...a: unknown[]) => unknown }
       const attach = g.__clAttach
-      // Only the navigator's attach (navigated: 1): a list row's or a leaving island's, before the swap, passes through.
+      // Only the navigator's attach (navigated: 1, or the fragments' kept Map): a list row's or a leaving island's, before the swap, passes through.
       if (attach) g.__clAttach = (root, navigated) => { if (navigated) { g.__clAttach = attach; done?.() } return attach(root, navigated) }
       // A newer page change (Back before this one swapped) skips this transition: its ready rejects, as expected.
       await new Promise<void>((snapshot) => start.call(document, () => { snapshot(); return new Promise<void>((r) => (done = r)) }).ready.catch(() => {}))

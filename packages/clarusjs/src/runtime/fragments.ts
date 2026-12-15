@@ -68,7 +68,8 @@ export async function swap(
   old.remove()
   swapped()
   // Attaches the new islands; the loader also releases those that left with the old region.
-  await (globalThis as { __clAttach?: (root: ParentNode, navigated: 1) => Promise<void> }).__clAttach?.(next, 1) // 1: navigated (bytes)
+  // navigated, with the elements kept: an [autofocus] field in one isn't focused, one in a new persisted element is (#1512 review)
+  await (globalThis as { __clAttach?: (root: ParentNode, navigated: Map<Element, Text>) => Promise<void> }).__clAttach?.(next, kept)
 }
 
 // Every navigation the shared guard takes over.
