@@ -59,6 +59,7 @@ test('an id made in a branch the browser renders comes from the browser counter'
 
 test.each([
   ['an aliased import', "import { useId as uid } from 'clarusjs/runtime'\n  const id = uid()"],
+  ['a declaration with other declarators', "import { useId } from 'clarusjs/runtime'\n  const id = useId(), title = 'Name'"],
   ['a let the script never assigns', "import { useId } from 'clarusjs/runtime'\n  let id = useId()"],
 ])("an island's attach keeps the server's id from %s (b24 review)", async (_, decl) => {
   const html = await island(`<script lang="ts">

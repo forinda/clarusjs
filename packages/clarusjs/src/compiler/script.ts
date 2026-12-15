@@ -899,22 +899,31 @@ function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } 
 }
 
 /**
- * #1526: a script's top-level `const id = useId()` declarations (useId imported from clarusjs/runtime, under any name),
- * and `let id = useId()` where the script never assigns `id` again. An island's ids go into its state, so attach
- * reuses the server's; a script with only these (and declarations) is stateless.
+ * #1526: a script's top-level `const id = useId()` declarators (useId imported from clarusjs/runtime, under any name),
+ * and `let id = useId()` where the script never assigns `id` again, each with its statement. An island's ids go into
+ * its state, so attach reuses the server's.
  */
-export function useIds(imports: string[], body: string): N[] {
+function idDeclarators(imports: string[], body: string): { stmt: N; decl: N }[] {
   const names = new Set(imports.flatMap((t) => importedAs(t, 'clarusjs/runtime', true).filter((x) => x.imported === 'useId').map((x) => x.name)))
   if (!names.size) return []
   const made = (d: N) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.type === 'Identifier' && names.has(d.init.callee.name) && !d.init.arguments.length
-  const found = (parseScript(body).body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.kind === 'const' || n.kind === 'let') && (n.declarations as N[]).every(made))
-  const lets = new Set(found.filter((n) => n.kind === 'let').flatMap((n) => (n.declarations as N[]).map((d) => d.id.name as string)))
+  const found = (parseScript(body).body as N[])
+    .filter((n) => n.type === 'VariableDeclaration' && (n.kind === 'const' || n.kind === 'let'))
+    .flatMap((stmt) => (stmt.declarations as N[]).filter(made).map((decl) => ({ stmt, decl })))
+  const lets = new Set(found.filter((x) => x.stmt.kind === 'let').map((x) => x.decl.id.name as string))
   const assigned = lets.size ? new Set(writesTo(body, lets).map((w) => w.name)) : lets
-  return found.filter((n) => n.kind === 'const' || (n.declarations as N[]).every((d) => !assigned.has(d.id.name)))
+  return found.filter((x) => x.stmt.kind === 'const' || !assigned.has(x.decl.id.name))
 }
 
-/** The names useIds() declares. */
-export const useIdNames = (imports: string[], body: string): string[] => useIds(imports, body).flatMap((n) => (n.declarations as N[]).map((d) => d.id.name as string))
+/** The statements that only make ids (idDeclarators): a script with only these (and declarations) is stateless. */
+export function useIds(imports: string[], body: string): N[] {
+  const ids = idDeclarators(imports, body)
+  const decls = new Set(ids.map((x) => x.decl))
+  return [...new Set(ids.map((x) => x.stmt))].filter((n) => (n.declarations as N[]).every((d) => decls.has(d)))
+}
+
+/** The names of the ids an island's state carries (idDeclarators), one per declarator: `const id = useId(), title = 'x'` too. */
+export const useIdNames = (imports: string[], body: string): string[] => idDeclarators(imports, body).map((x) => x.decl.id.name as string)
 
 /** `printed` (a whole script) with `lines` after its last statement, indented as its first one. */
 function addLines(printed: string, code: string, ast: N, lines: string[]): string {
