@@ -1,7 +1,7 @@
 // .tscl → virtual TypeScript for type checking (it never runs). Template expressions are copied verbatim inside
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
-import { fragmentRoot } from '../compiler/parse.ts'
+import { bindable, fragmentRoot } from '../compiler/parse.ts'
 import { ARIA, extendedAttrs, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
@@ -361,8 +361,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const awaits = !!parsed.serverScript && /\bawait\b/.test(parsed.serverScript.code)
   emit(`\nexport default ${awaits ? 'async ' : ''}function __cl_check(__cl_props: __cl_Readonly<Inputs>) {\n`)
   // Inputs are constants; @model inputs may be written (the write goes to the parent), so they are `let`.
-  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own.
-  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && declared.has(x.name)))
+  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own,
+  // and one no variable can have (class) is read only as props.class.
+  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && (declared.has(x.name) || !bindable(x.name))))
   for (const [keyword, list] of [['const', inputs.filter((x) => !x.model)], ['let', inputs.filter((x) => x.model)]] as const) {
     if (!list.length) continue
     emit(`  ${keyword} { `)

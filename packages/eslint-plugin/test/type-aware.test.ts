@@ -86,3 +86,13 @@ test("the Lint guide's config: typescript-eslint's type-checked presets on .tscl
   expect(ids).toContain('8:3 @typescript-eslint/no-floating-promises')
   expect(ids).toContain('9:9 @typescript-eslint/no-unsafe-assignment')
 }, 30_000) // builds a TypeScript program: seconds on CI
+
+test('#1473: a prop named class or let, read as props.class, gets no declaration (it would not parse)', () => {
+  const code = `<script lang="ts">
+  const props = defProps<{ class: string; let: number; label: string }>()
+  const s = props.class + label + props.let
+</script>
+<p>{{ s }}</p>
+`
+  expect(where(run(code, { 'no-undef': 'error', '@typescript-eslint/no-unsafe-assignment': 'error' }))).toEqual([])
+}, 30_000) // builds a TypeScript program: seconds on CI

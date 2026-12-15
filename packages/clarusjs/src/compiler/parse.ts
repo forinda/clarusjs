@@ -904,9 +904,18 @@ export function parse(source: string, file: string): ParsedFile {
   // takes an HTML element's name.
   const kebab = new Map(out.imports.map((imp): [string, string] => [kebabOf(imp.name), imp.name]).filter(([k, name]) => k !== name && k.includes('-')))
   if (kebab.size) renameTags(out.nodes, kebab)
-  // #830: each prop is a local (const { name } = __cl_props), so 'data-x' or class can't be one; nor x=1 or a,b (a pattern)
-  for (const i of out.inputs) try { parseExpressionAt(`({${i.name.replace(/[^$\p{ID_Continue}]/gu, '(')}})=>0`, 0, { ecmaVersion: 'latest', sourceType: 'module' }) } catch { fail(`"${i.name}" isn't a variable name: rename it, or pass it as an attribute`, i.nameStart) }
+  // #830: an @input (or a destructured prop) is a local, so class or 'data-x' can't be one. const props = defProps<T>()
+  // reads props.class: the compiler binds such a prop to a __cl_ local (propLocal).
+  for (const i of out.inputs) {
+    if (bindable(i.name) || (out.props?.keys.includes(i.name) && /^[A-Za-z_$][\w$]*$/.test(i.name))) continue
+    fail(/^[A-Za-z_$][\w$]*$/.test(i.name) ? `"${i.name}" can't be a variable name: declare it in defProps<{ ${i.name}: … }>() and read props.${i.name}` : `"${i.name}" isn't a variable name: rename it, or pass it as an attribute`, i.nameStart)
+  }
   return out
+}
+
+/** A name a variable can have in module code: not class, let or yield, nor 'data-x' (nor x=1 or a,b, a pattern). */
+export function bindable(name: string): boolean {
+  try { return !!parseExpressionAt(`({${name.replace(/[^$\p{ID_Continue}]/gu, '(')}})=>0`, 0, { ecmaVersion: 'latest', sourceType: 'module' }) } catch { return false }
 }
 
 /** Local names an import clause binds: `{ a, b as c, type T }` → a, c; `x` → x. */

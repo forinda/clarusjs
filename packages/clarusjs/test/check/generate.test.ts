@@ -526,6 +526,13 @@ test('#830: check reports a prop name that isn\'t a JavaScript name at the name'
   expect(errors[0]).toEqual({ message: expect.stringMatching(/^"data-x" isn't a variable name/), offset: src.indexOf("'data-x'") })
 })
 
+test('#830: reserved-word props read as props.x type-check, in the component and where it is used (#1473)', () => {
+  expect(check({
+    'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string; default?: string; let?: number }>(() => ({ default: \'d\' }))\n  const n: number = props.let ?? 0\n</script>\n<p [title]="props.class">{{ props.default.toUpperCase() }} {{ n }}</p>\n',
+    'src/pages/index.tscl': "@import badge from '../badge.tscl'\n<badge [default]=\"'x'\" [let]=\"1\" />\n",
+  })).toEqual([expect.stringMatching(/^src\/pages\/index\.tscl:2:1 .*'class' is missing/)])
+})
+
 test('effect() without an import type-checks, as state() and derived() do; its callback\'s cleanup and its stop are typed', () => {
   expect(check({
     'a.tscl': '<script lang="ts">\n  let n = state(0)\n  function wire(el: HTMLElement): () => void {\n    const stop = effect(() => { el.textContent = String(n); return () => {} })\n    return stop\n  }\n</script>\n<p [use]="wire" (click)="n++">x</p>\n',

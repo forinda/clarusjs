@@ -186,8 +186,8 @@ test('#944: the factories\' messages name the new factories', () => {
 test('a prop name that is not a JavaScript name is an error at its place (#830)', () => {
   const at = (src: string) => { try { compile(src, { file: 'a.tscl', target: 'server', clientUrl: '/a.js' }); return 'compiled' } catch (e) { return (e as Error).message } }
   expect(at(`<script lang="ts">\n  const props = defProps<{ label: string; 'data-x': string }>()\n</script>\n<p></p>`)).toMatch(/^a\.tscl:2:43 "data-x" isn't a variable name: rename it, or pass it as an attribute/)
-  expect(at(`<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p></p>`)).toMatch(/^a\.tscl:2:28 "class" isn't a variable name/)
-  expect(at('@input class: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "class" isn't a variable name/)
+  expect(at(`<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p>{{ props.class }}</p>`)).toBe('compiled') // #1473: read as props.class
+  expect(at('@input class: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "class" can't be a variable name/)
   // review #1471: a quoted key that parses as a pattern (a default, two names, a rename) is no name either
   for (const k of ['x=1', 'a,b', 'a:b']) expect(at(`<script lang="ts">\n  const props = defProps<{ '${k}': string }>()\n</script>\n<p></p>`)).toMatch(`"${k}" isn't a variable name`)
   expect(at(`<script lang="ts">\n  const props = defProps<{ 'label': string }>()\n</script>\n<p>{{ props.label }}</p>`)).toBe('compiled') // quoted, but a name
