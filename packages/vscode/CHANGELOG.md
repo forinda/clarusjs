@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An event a component doesn't send, on its tag (`<star-rating (rtae)="…" />`), is reported against the component's own events (`'"close" | "rate" | "value-change"'`) instead of every DOM event's name (#833).
+
 ## 0.8.0
 
 - A `this is T` method guard called with a variable (`@if (shape.isCircle(force)) { {{ shape.r }} } @else { {{ shape.side }} }`) narrows its object on both sides, and a tested method that declares `this` with several overloads (`@if (ops.f(value))`) is checked against all of them, instead of reporting errors the same code in a `.ts` file wouldn't have (#1567).

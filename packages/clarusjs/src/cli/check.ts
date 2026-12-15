@@ -13,7 +13,7 @@ import { checkIcons } from '../compiler/icon.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
-import { generateTs, routesDeclaration, islandInputMessage, toSourceOffset, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
+import { generateTs, routesDeclaration, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
@@ -171,7 +171,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   const diagnostics: Diagnostic[] = []
   const compilerOnly: Diagnostic[] = []
   // `source`: the .tscl text checked; `original`: the file's own text, when a page source converted it.
-  const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills?: Fill[]; fromPackage?: boolean }>()
+  const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills?: Fill[]; events?: Fill[]; fromPackage?: boolean }>()
   const sources = options.sources ?? []
   const aliases = projectAliases(root, options.viteAliases)
   // Every .tscl file, and the page sources' files under src/pages (elsewhere they are plain files, as in the build).
@@ -249,10 +249,10 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     let generatedOk = true
     try {
       const loader = loaderOf(path)
-      const { code, mappings, loaderSpan, fills } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts })
+      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
-      generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, ...(src ? { original } : {}) })
+      generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, events, ...(src ? { original } : {}) })
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
       located(err)
@@ -449,6 +449,9 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // A fill's name that isn't one of the component's slots (#862): the template's error, saying which slots there are.
     const fill = m[4] === 'TS2345' ? g.fills?.find((f) => f.at === offset) : undefined
     if (fill) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: unknownSlotMessage(fill, m[5]!) }); continue }
+    // An event the tag's component doesn't send (#833): named, with the events it does.
+    const event = m[4] === 'TS2322' ? g.events?.find((e) => e.at === offset) : undefined
+    if (event) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: unknownEventMessage(event, m[5]!) }); continue }
     // A function passed to an island (#833): the template's error too.
     const toIsland = islandInputMessage(m[5]!)
     if (toIsland) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: toIsland }); continue }
