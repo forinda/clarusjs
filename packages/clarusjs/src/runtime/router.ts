@@ -46,7 +46,7 @@ export async function show(
   const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
-    fetch(data, { signal }).then((res) => (res.ok ? res.text() : Promise.reject((status = res.status, 0)))),
+    fetch(data, { signal }).then((res) => (res.ok ? res.text() : Promise.reject((status = res.status)))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')

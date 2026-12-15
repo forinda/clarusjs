@@ -260,7 +260,9 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     // No hash: the entry the page loaded on, before any step was pushed: the first step.
     const id = hashStep() ?? (location.hash.length > 1 ? undefined : steps()[0]?.id)
     // Focus in the step being hidden (or already lost to <body>) moves to the new one, as go() does; elsewhere it stays.
-    if (id && id !== now()) showStep(id, false, document.activeElement?.matches('body,[data-cl-step] *'))
+    // This form's steps only (another form's keep their focus), the step itself too (#1512 review).
+    const a = document.activeElement
+    if (id && id !== now()) showStep(id, false, a == document.body || steps().some((s) => s.contains(a)))
   }
   const go = (id: string) => showStep(id, true, 1)
   const errorsIn = (step: Element) => new Set(fields().filter((f) => step.contains(f.el) && shown(f.path) && errorsNow[f.path]).map((f) => f.path)).size

@@ -238,3 +238,29 @@ test('#858: the browser\'s Back leaves focus alone when it is outside the steps'
   expect(document.activeElement).toBe(document.getElementById('out'))
   dispose()
 })
+
+test('#1512 review: the browser\'s Back to one form\'s step leaves focus alone in another form\'s steps; a focused step itself moves it', async () => {
+  document.body.innerHTML = `<form data-cl-form="0">
+    <fieldset id="a1" data-cl-step><legend>A1</legend><input data-cl-path="x"></fieldset>
+    <fieldset id="a2" data-cl-step tabindex="-1"><legend>A2</legend><input data-cl-path="y"></fieldset>
+  </form><form data-cl-form="1">
+    <fieldset id="b1" data-cl-step><legend>B1</legend><input id="b" data-cl-path="x"></fieldset>
+    <fieldset id="b2" data-cl-step><legend>B2</legend><input data-cl-path="y"></fieldset>
+  </form>`
+  const a = form(state({ x: '', y: '' }))
+  const b = form(state({ x: '', y: '' }))
+  const dispose = scope(() => { connect(document.body, 0, () => a); connect(document.body, 1, () => b) })
+  expect(await a.next()).toBe(true)
+  document.getElementById('b')!.focus()
+  history.pushState(null, '', '#a1') // as the browser's Back
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  expect(a.step).toBe('a1')
+  expect(document.activeElement).toBe(document.getElementById('b'))
+  history.pushState(null, '', '#a2') // Forward
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  document.getElementById('a2')!.focus() // the step itself (tabindex="-1") has focus
+  history.pushState(null, '', '#a1')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  expect(document.activeElement).toBe(document.querySelector('#a1 legend'))
+  dispose()
+})
