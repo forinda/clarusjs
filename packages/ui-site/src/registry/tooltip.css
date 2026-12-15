@@ -52,10 +52,26 @@
     font: var(--ui-text-sm)/1.4 var(--ui-font);
     max-width: 240px;
   }
+  /* Opening and closing: as a popover's. */
+  :where([data-part='tooltip']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='tooltip']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='tooltip']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       transition: none !important;
     }
   }

@@ -60,10 +60,23 @@
   :where([data-part='panel']) {
     @apply pt-0 px-[calc(var(--ui-space)_*_0.5)] pb-(--ui-space-3) text-(color:--ui-muted);
   }
+  /* An item opens and closes to its height (#910), with no JavaScript: its content box grows from 0 to auto
+     (interpolate-size). Where the browser can't, it opens at once. */
+  :where([data-part='accordion-item']) {
+    @apply [interpolate-size:allow-keywords];
+  }
+  :where([data-part='accordion-item'])::details-content {
+    @apply [block-size:0] overflow-clip [transition:block-size_var(--ui-duration-normal)_var(--ui-ease-standard),content-visibility_var(--ui-duration-normal)_var(--ui-ease-standard)_allow-discrete];
+  }
+  :where([data-part='accordion-item'][open])::details-content {
+    @apply [block-size:auto];
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       @apply transition-none!;
     }
   }

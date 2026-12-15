@@ -45,10 +45,26 @@
     text-decoration-style: dotted;
     text-underline-offset: 0.2em;
   }
+  /* Opening and closing: as a popover's. */
+  :where([data-part='preview-card']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='preview-card']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='preview-card']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       transition: none !important;
     }
   }
