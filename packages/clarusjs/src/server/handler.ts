@@ -644,6 +644,9 @@ export function createHandler(
         // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
         // resolved Response itself is as private as the answer was.
         if (early instanceof Response) {
+          // Prerendering, handle()'s own answer fails the build: prerender names it, as it does a load() (#848).
+          const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
+          if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url)]
           // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
           const response = jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
@@ -681,6 +684,14 @@ export function createHandler(
     const own = new Set(page.headers.keys())
     for (const [key, value] of response.headers) if (!own.has(key)) page.headers.append(key, value)
     return page
+  }
+
+  /** The route a request is for (a data or fragment address's page's), or its path when no page matches. */
+  function routeOf(href: string): string {
+    let { pathname } = new URL(href)
+    for (const file of [DATA, FRAG]) if (pathname.endsWith(`/${file}`)) pathname = pageUrl(href, file).pathname
+    const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+    return match(path)?.route.path ?? path
   }
 
   /** `unguarded`: the 404 or 500 page for a request already answered (sitePage), rendered without folder guards. */
