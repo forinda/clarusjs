@@ -21,7 +21,7 @@ Every heading gets an id from its text: `## Code groups` is `#code-groups`. Link
 
 ### Choosing an id {#heading-ids}
 
-End a heading with `{#id}` to choose its id: `## Install it {#setup}` is `#setup`, and keeps it when you reword the heading. The `{#id}` isn't shown, in the heading, "On this page" or search. The id is used as written, so it can't hold spaces or `#` (a heading with one keeps the `{…}` as text and gets an id from its text). Only a `{#id}` at the very end counts, never one in `` `code` ``, and an id already on the page gets a number like any other (`setup-1`).
+End a heading with `{#id}` to choose its id: `## Install it {#setup}` is `#setup`, and keeps it when you reword the heading. The `{#id}` isn't shown, in the heading, "On this page" or search. The id is used as written, and holds letters, digits, `_`, `.`, `:` and `-` (a heading with anything else there keeps the `{…}` as text and gets an id from its text). Only a `{#id}` at the very end counts, never one in `` `code` ``, and an id already on the page gets a number like any other (`setup-1`).
 
 ## Checked at build time
 

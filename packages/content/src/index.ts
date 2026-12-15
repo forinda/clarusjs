@@ -470,21 +470,27 @@ function renderer(options: MarkdownOptions): Md {
     }
   })
 
-  // Headings get an id and an anchor link; ids are unique within the page. A trailing `{#id}` (outside code, no
-  // whitespace or `#` in it) is the id as written, and leaves the heading's text (so the outline and search too).
+  // A trailing `{#id}` is the heading's id as written, and leaves its text (so the outline and search too). Read
+  // from the source before inline parsing, so emphasis can't split it (`{#_a_}`), and never inside code (the
+  // source ends in a backtick). Letters, digits, `_`, `.`, `:` and `-` only: they need no escaping in an href,
+  // the search index or the link checker.
+  md.core.ruler.before('inline', 'cl_heading_ids', (state) => {
+    state.tokens.forEach((token, i) => {
+      const own = token.type === 'heading_open' ? /\s*\{#([\p{L}\p{N}_.:-]+)\}$/u.exec(state.tokens[i + 1]!.content) : null
+      if (!own) return
+      state.tokens[i + 1]!.content = state.tokens[i + 1]!.content.slice(0, own.index)
+      token.meta = { id: own[1] }
+    })
+  })
+
+  // Headings get an id and an anchor link; ids are unique within the page.
   md.core.ruler.push('cl_anchors', (state) => {
     const used = new Set<string>()
     state.tokens.forEach((token, i) => {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
-      const last = inline.children?.at(-1)
-      const own = last?.type === 'text' ? /\s*\{#([^\s#{}]+)\}$/.exec(last.content) : null
-      if (own) {
-        last!.content = last!.content.slice(0, own.index)
-        if (!last!.content) inline.children!.pop()
-      }
       const text = (inline.children ?? []).filter((t: Tok) => t.type === 'text' || t.type === 'code_inline').map((t: Tok) => t.content).join('').trim()
-      const base = own?.[1] ?? slugify(text)
+      const base = (token.meta as { id?: string } | null)?.id ?? slugify(text)
       let id = base
       for (let n = 1; used.has(id); n++) id = `${base}-${n}`
       used.add(id)
