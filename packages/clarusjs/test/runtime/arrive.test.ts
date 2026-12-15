@@ -217,6 +217,28 @@ test('#905: an [autofocus] field in the swapped-in content takes focus before th
 
 test('#905: an [autofocus] field outside the swapped region, or in an element kept across the swap, is not focused', () => {
   document.body.innerHTML = '<header><input autofocus></header><div id="swap"><header data-cl-persist="h"><input id="kept" autofocus></header><main><h1>New</h1></main></div>'
+  // the navigator passes the elements it kept (fragments: a Map of them)
+  ;(globalThis as { __clAttach?: (root: ParentNode, kept: Map<Element, unknown>) => void }).__clAttach!(document.getElementById('swap')!, new Map([[document.querySelector('[data-cl-persist]')!, 0]]))
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+})
+
+test('#1512 review: an [autofocus] field in a data-cl-persist element that arrived new (nothing kept: the router, or no live match) takes focus', () => {
+  document.body.innerHTML = '<div id="swap"><header data-cl-persist="h"><input id="fresh" autofocus></header><main><h1>New</h1></main></div>'
   navigated(document.getElementById('swap')!)
+  expect(document.activeElement).toBe(document.getElementById('fresh'))
+  document.body.innerHTML = '<div id="swap"><header data-cl-persist="h"><input id="fresh2" autofocus></header><main><h1>New</h1></main></div>'
+  ;(globalThis as { __clAttach?: (root: ParentNode, kept: Map<Element, unknown>) => void }).__clAttach!(document.getElementById('swap')!, new Map())
+  expect(document.activeElement).toBe(document.getElementById('fresh2'))
+})
+
+test('#1512 review: the swapped region itself marked autofocus takes focus', () => {
+  document.body.innerHTML = '<main data-cl-swap autofocus tabindex="-1"><h1>Page</h1></main>'
+  navigated(document.querySelector('main')!)
+  expect(document.activeElement).toBe(document.querySelector('main'))
+})
+
+test('#1512 review: a disabled [autofocus] field can\'t take focus: the heading does', () => {
+  document.body.innerHTML = '<main><h1>Search</h1><input autofocus disabled></main>'
+  navigated(document.querySelector('main')!)
   expect(document.activeElement).toBe(document.querySelector('h1'))
 })
