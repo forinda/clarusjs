@@ -263,9 +263,9 @@ clarusjs({ sources: [markdown({ playground: { href: '/repl' } })] })
 <p>Hello from the playground.</p>
 ```
 
-On this site, **Open in playground** loads the example into the editor. Select **Run the shared code** to see the preview.
+On this site, **Open in playground** loads the example into the editor. Select **Run** to see the preview.
 
-Before publishing, open the example from a fresh browser profile and check that the editor shows the same source as the code block. Then run it and check the preview. You can use a [separate Chrome profile in your browser](https://cloudbrowser.tv/browser-in-browser#browser-profiles) to test the link without carrying over a saved draft or site settings.
+Check the link in a private window to confirm that the editor shows the shared code without relying on a saved draft.
 
 ## Code in templates
 
