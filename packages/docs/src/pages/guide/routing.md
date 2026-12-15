@@ -68,6 +68,29 @@ When more than one route matches, a literal segment wins over `[param]`, which w
 - [`href()`](/reference/navigation#href) fills it in segment by segment: `href('/docs/[...slug]', { slug: 'guide/install' })` is `/docs/guide/install`. It refuses an empty, `.` or `..` segment.
 - The value is a path the visitor chose: check it before using it to read a file.
 
+### A section's own not-found page
+
+A catch-all is a page of its folder like any other: its folder's `+layout.tscl` (and that layout's `+layout.load.ts`), the layouts above it, config layouts that match the folder (`include: ['/dashboard/*']`) and the folder's `+guard.ts` all apply. So `src/pages/dashboard/[...rest].tscl` can be the dashboard's own not-found page: an unknown `/dashboard/…` URL stays inside the dashboard's layout instead of falling out to the site's 404 page, while the dashboard's other pages still win.
+
+A page can't set its status itself; its `load()` can leave a note in `locals` for [`handle()`](/reference/server#handle) to answer with:
+
+```ts
+// src/pages/dashboard/[...rest].load.ts
+export function load({ locals }) {
+  locals.status = 404
+  return {}
+}
+
+// src/server.ts
+import type { Handle } from 'clarusjs/server'
+export const handle: Handle = async ({ locals, resolve }) => {
+  const response = await resolve()
+  return locals.status ? new Response(response.body, { status: locals.status, headers: response.headers }) : response
+}
+```
+
+Declare `status?: number` on [`Locals`](/reference/server#locals) for TypeScript. Make the section `'server'` in `routes`: an unknown URL can't be built ahead.
+
 On a host, the adapters send a server catch-all's paths to the server:
 
 - **Netlify**: `/docs/:slug+` for `[...slug]`, `/docs/:slug*` for `[[...slug]]` (URLPattern).
