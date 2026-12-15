@@ -7,7 +7,7 @@ import { preload, swapped, takeOver } from './navigate.ts'
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
-/** Fetch the page's fragment and swap it in. Throws when there is none (the caller then loads the page normally). */
+/** Fetch the page's fragment and swap it in. Throws 0 when there is none to swap in: the caller then loads the page normally (#904). */
 export async function swap(
   url: URL,
   get: (url: string) => Promise<Response>,
@@ -19,15 +19,15 @@ export async function swap(
   const src = `${url.pathname.replace(/\/+$/, '')}/index.frag.html${url.search}`
   const res = await get(src)
   // Redirected: the page moved, and the address bar would keep the old URL. Failing loads the page normally.
-  if (!res.ok || res.redirected) throw new Error(`${res.status}: ${src}`)
+  if (!res.ok || res.redirected) throw 0
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
   // Another deploy's page: its islands would import that build's modules beside this one's (#923). Loaded normally.
-  if (build(doc) != build(document)) throw new Error('another build')
+  if (build(doc) != build(document)) throw 0
   const next = region(doc)
   preload(next, url)
   const old = region(document)
   // A body can only replace a body, and a marked region a marked region: otherwise load the page normally.
-  if ((next === doc.body) !== (old === document.body)) throw new Error('different swap regions')
+  if ((next === doc.body) !== (old === document.body)) throw 0
   for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
   // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
