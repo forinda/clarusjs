@@ -19,7 +19,7 @@ clarusjs({ fragments: true })
 1. A small script (about 1.7 KB gzip) handles clicks to other pages on the site: it fetches the fragment, swaps the region, updates the title and attaches the page's islands. The islands that attach right away start loading as soon as the fragment arrives, while its stylesheets load and `beforeSwap` hooks run; the swap never waits for them.
 1. The new page's stylesheets keep its order: one not loaded yet goes before the next one the page links, so the cascade is the same as on a normal load. Stylesheets already loaded stay on, including those the new page doesn't link.
 1. Only the region and the title change: `<html>`'s attributes, such as `lang`, stay the first page's. A `<script inline>` in the region runs when a page is loaded, not when it arrives by a swap (scripts parsed from a fragment never run): put per-page behaviour in an island, which attaches on every arrival.
-1. Back and forward work as usual. If anything fails, the page loads normally. Offline, the visitor stays on the page they were on (with what they typed in it) and the link works again once they are back online.
+1. Back and forward work as usual. A page with no fragment to swap in (a file, a client route, a missing page, a redirect) loads normally, and so does the page when anything fails (reported to [`onNavigateError()`](/reference/navigation#onnavigateerror)). Offline, the visitor stays on the page they were on (with what they typed in it) and the link works again once they are back online.
 1. A tab opened before a deploy loads the next page normally rather than swapping it in: built pages and fragments carry the build's id (`<meta name="cl-build">`), and a fragment from another build would mix that build's code with the old one's.
 
 ## Choosing what's swapped
@@ -37,7 +37,7 @@ Nothing outside the region changes on a navigation: it keeps what the first page
 
 ## Keeping elements
 
-An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are. A kept element crosses sign-in and sign-out too: put who it's for in the key (`data-cl-persist="account-{{ user?.id ?? 'anon' }}"`), or sign out with a full page load. Give each kept element its own key: when a page has a key twice, the element already on the page goes to the first, and the second is the new page's own.
+An element marked `data-cl-persist="key"` is kept across swaps: the one already on the page moves into the new page, in place of the new page's element with the same key. Its state, and any island in it, stay as they are. In browsers with `moveBefore()` (Chromium) it never leaves the page while it moves, so an iframe isn't reloaded and an open modal dialog stays modal; elsewhere it moves the usual way, and both reset. A kept element crosses sign-in and sign-out too: put who it's for in the key (`data-cl-persist="account-{{ user?.id ?? 'anon' }}"`), or sign out with a full page load. Give each kept element its own key: when a page has a key twice, the element already on the page goes to the first, and the second is the new page's own.
 
 ```tscl
 <span data-cl-persist="theme"><themeToggle /></span>

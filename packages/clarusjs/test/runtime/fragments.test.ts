@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 // #36: fragment navigation swaps the page's region, keeps persisted elements, and lets islands attach.
 import { afterEach, expect, test, vi } from 'vitest'
-import { swap } from '../../src/runtime/fragments.ts'
+import { swap as swapIn } from '../../src/runtime/fragments.ts'
 import { onNavigate } from '../../src/runtime/navigate.ts'
+
+// Current unless a test says otherwise (the navigator always passes both)
+const swap = (url: URL, get: (url: string) => Promise<Response>, isCurrent: () => Promise<boolean> | boolean = () => true) => swapIn(url, get, isCurrent)
 
 afterEach(() => { document.head.innerHTML = ''; document.body.innerHTML = ''; delete (globalThis as { __clAttach?: unknown }).__clAttach })
 
@@ -35,8 +38,8 @@ test('without a marked region the body is swapped', async () => {
   expect(document.body.className).toBe('b')
 })
 
-test('a failed fragment request is an error (the caller falls back to a normal load); stale swaps do nothing', async () => {
-  await expect(swap(new URL('http://x/nope'), async () => new Response('', { status: 404 }))).rejects.toThrow('404: /nope/index.frag.html')
+test('a missing fragment throws 0 (the caller loads the page normally, unreported); stale swaps do nothing', async () => {
+  await expect(swap(new URL('http://x/nope'), async () => new Response('', { status: 404 }))).rejects.toBe(0)
   document.body.innerHTML = '<h1>Current</h1>'
   await swap(new URL('http://x/old'), async () => new Response('<title>Old</title><body><h1>Old</h1></body>'), () => false)
   expect(document.body.innerHTML).toBe('<h1>Current</h1>')
@@ -44,7 +47,7 @@ test('a failed fragment request is an error (the caller falls back to a normal l
 
 test('review: when one page swaps its body and the other a marked region, swap() refuses (a normal load follows)', async () => {
   document.body.innerHTML = '<h1>Body page</h1>'
-  await expect(swap(new URL('http://x/m'), async () => new Response('<title>M</title><main data-cl-swap>M</main>'))).rejects.toThrow('different swap regions')
+  await expect(swap(new URL('http://x/m'), async () => new Response('<title>M</title><main data-cl-swap>M</main>'))).rejects.toBe(0)
   expect(document.body.innerHTML).toBe('<h1>Body page</h1>')
 })
 
@@ -121,7 +124,7 @@ test('dev: a stylesheet Vite has hot-updated (href?t=…) counts as loaded: no s
 test('#192: a redirected fragment request is an error: the page then loads normally, so the redirect lands on its URL', async () => {
   document.body.innerHTML = '<p>old</p>'
   const redirected = { ok: true, status: 200, redirected: true, text: async () => '<html><body><p>moved</p></body></html>' } as unknown as Response
-  await expect(swap(new URL('http://x/old'), async () => redirected)).rejects.toThrow('200: /old/index.frag.html')
+  await expect(swap(new URL('http://x/old'), async () => redirected)).rejects.toBe(0)
   expect(document.body.innerHTML).toBe('<p>old</p>')
 })
 
@@ -138,7 +141,7 @@ test('review (#186): swap() resolves once the arriving islands that attach right
 test('a fragment from another build is refused (the page then loads normally); the same build swaps', async () => {
   document.head.innerHTML = '<meta name="cl-build" content="v1">'
   document.body.innerHTML = '<h1>Old</h1>'
-  await expect(swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v2"><body><h1>B</h1></body>'))).rejects.toThrow('another build')
+  await expect(swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v2"><body><h1>B</h1></body>'))).rejects.toBe(0)
   expect(document.body.innerHTML).toBe('<h1>Old</h1>')
   await swap(new URL('http://x/b'), async () => new Response('<title>B</title><meta name="cl-build" content="v1"><body><h1>B</h1></body>'))
   expect(document.body.innerHTML).toBe('<h1>B</h1>')
@@ -154,6 +157,41 @@ test('#903: two persisted elements with one key: the first is kept, not swapped 
   // Arriving on a page with the key twice: the live one fills the first, the second stays the page's own.
   await swap(new URL('http://x/dup'), async () => new Response('<title>Dup</title><main data-cl-swap><input data-cl-persist="search"><input id="fresh" data-cl-persist="search"></main>'))
   expect([...document.querySelectorAll('[data-cl-persist="search"]')].map((e) => e.id)).toEqual(['search', 'fresh'])
+})
+
+test('#903: a persisted element never leaves the document: moveBefore puts it in the new page once that page is in, and the new page\'s own copy never connects', async () => {
+  document.body.innerHTML = '<main data-cl-swap><iframe id="f" data-cl-persist="frame"></iframe><dialog id="d" data-cl-persist="dlg"></dialog></main>'
+  const frame = document.getElementById('f')!, dlg = document.getElementById('d')!
+  const moves: [string, boolean, boolean][] = []
+  const proto = Node.prototype as Node & { moveBefore?: unknown }
+  // happy-dom has no moveBefore: one that notes each move (the element still connected, its new spot already in the page)
+  proto.moveBefore = function (this: Node, node: Element, ref: Node | null) {
+    moves.push([node.id, node.isConnected, this.isConnected])
+    return this.insertBefore(node, ref)
+  }
+  // the new page's copies: an element connecting announces itself (an iframe would load, an input autofocus)
+  const connected: string[] = []
+  customElements.define('x-spot', class extends HTMLElement { connectedCallback() { connected.push(this.id) } })
+  try {
+    await swap(new URL('http://x/p'), async () => new Response('<title>P</title><main data-cl-swap><h1>P</h1><x-spot id="new-f" data-cl-persist="frame"></x-spot><p><x-spot id="new-d" data-cl-persist="dlg"></x-spot></p></main>'))
+  } finally { delete proto.moveBefore }
+  expect(moves).toEqual([['f', true, true], ['d', true, true]])
+  expect(connected).toEqual([])
+  expect(document.querySelector('main')!.innerHTML).toBe('<h1>P</h1><iframe id="f" data-cl-persist="frame"></iframe><p><dialog id="d" data-cl-persist="dlg"></dialog></p>')
+  expect(document.getElementById('f')).toBe(frame)
+  expect(document.getElementById('d')).toBe(dlg)
+  // the spots' stand-ins are gone too
+  expect([...document.querySelectorAll('main, main p')].map((e) => e.childNodes.length)).toEqual([3, 1])
+  expect(document.querySelectorAll('main')).toHaveLength(1)
+})
+
+test('#903: without moveBefore, a persisted element is moved with insertBefore; a swapped body keeps its kept elements too', async () => {
+  document.body.innerHTML = '<input id="q" data-cl-persist="q" value="typed"><h1>Old</h1>'
+  const q = document.getElementById('q')
+  await swap(new URL('http://x/b'), async () => new Response('<title>B</title><body><h1>B</h1><div><input data-cl-persist="q"></div></body>'))
+  expect(document.body.innerHTML).toBe('<h1>B</h1><div><input id="q" data-cl-persist="q" value="typed"></div>')
+  expect(document.getElementById('q')).toBe(q)
+  expect(document.querySelectorAll('body')).toHaveLength(1)
 })
 
 // A navigation taken over the way the browser does it: handler() runs it; scroll() is the navigation's own scroll (to
@@ -183,6 +221,42 @@ test('the new page scrolls into place as it is swapped in, before its islands lo
     loaded()
     await done
     expect(seen).toEqual(keep ? ['attach'] : ['scroll New', 'attach']) // once
+  }
+})
+
+// #904 item 4: a page with no fragment to swap in (a file, a missing page, a client route, a guard's redirect, another
+// build, another kind of region) loads normally, and that's no failure: the navigation isn't reported as one
+// (navigateerror, onNavigateError). Back/forward (the URL already changed): a reload.
+test('#904: a page that loads normally instead of swapping isn\'t reported as a failed navigation', async () => {
+  const reload = vi.fn()
+  const responses: [string, () => Response][] = [
+    ['/file.txt (no fragment)', () => new Response('', { status: 404 })],
+    ['a missing page', () => new Response('<h1>Page not found</h1>', { status: 404 })],
+    ['a guard redirect', () => Object.defineProperty(new Response('<title>Sign in</title><body></body>'), 'redirected', { value: true })],
+    ['another build', () => new Response('<title>B</title><meta name="cl-build" content="v2"><body></body>')],
+    ['another kind of region', () => new Response('<title>M</title><main data-cl-swap>M</main>')],
+  ]
+  for (const [name, res] of responses) {
+    document.body.innerHTML = '<h1>Old</h1>'
+    const { e, run } = navigateEvent(`http://x/${encodeURIComponent(name)}`, [], undefined)
+    vi.stubGlobal('location', { href: e.destination.url, reload, assign: vi.fn() }) // committed: a traverse, or a held push let in
+    onNavigate(e as never, () => (url, gate) => swap(url, async () => res(), gate))
+    await expect(run(), name).resolves.toBeUndefined()
+    await new Promise((r) => setTimeout(r))
+    expect(reload, name).toHaveBeenCalledOnce()
+    reload.mockClear()
+    vi.unstubAllGlobals()
+  }
+  expect(document.body.innerHTML).toBe('<h1>Old</h1>') // until that load
+})
+
+test('#904: a real failure (the request failed, the page threw) is still reported', async () => {
+  for (const fail of [() => Promise.reject(new TypeError('Failed to fetch')), () => Promise.resolve({ ok: true, text: () => Promise.reject(new Error('cut off')) } as unknown as Response)]) {
+    const { e, run } = navigateEvent(`http://x/fail${Math.random()}`, [], undefined)
+    vi.stubGlobal('location', { href: e.destination.url, reload: vi.fn(), assign: vi.fn() })
+    onNavigate(e as never, () => (url, gate) => swap(url, fail, gate))
+    await expect(run()).rejects.toThrow()
+    vi.unstubAllGlobals()
   }
 })
 
