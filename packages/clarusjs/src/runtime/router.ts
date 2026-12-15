@@ -101,7 +101,13 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
     document.head.append(script)
     script.remove()
   }
-  await (globalThis as { __clAttach?: (root: ParentNode, navigated: 1) => Promise<void> }).__clAttach?.(document.body, 1) // 1: navigated (bytes)
+  // The first render (no navigation taken over yet) is the page's load, not a navigation (#905): the loader doesn't
+  // move focus or announce the title, and the #hash, missing when the browser looked for it, is gone to now (a
+  // same-document navigation: scroll and :target as the browser does them).
+  // ponytail: a reload's position isn't restored (the browser gave up before the page was in); keep it in
+  // sessionStorage on pagehide if that matters.
+  if (!latest && location.hash) location.replace(location.hash)
+  await (globalThis as { __clAttach?: (root: ParentNode, navigated: number) => Promise<void> }).__clAttach?.(document.body, latest && 1) // 1: navigated (bytes)
 }
 
 const routes = globalThis.document?.getElementById('cl-routes')
