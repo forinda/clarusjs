@@ -3,17 +3,15 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
+import { parse } from 'yaml'
 
 const root = resolve(import.meta.dirname, '../src/pages')
 const pages = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('.md'))
-const field = (text: string, key: string) => {
-  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ''
-  const raw = new RegExp(`^${key}:\\s*(.*)$`, 'm').exec(front)?.[1]?.trim()
-  return raw?.startsWith('"') ? (JSON.parse(raw) as string) : raw
-}
 const meta = pages.map((file) => {
-  const text = readFileSync(resolve(root, file), 'utf8')
-  return { file, title: field(text, 'title'), description: field(text, 'description') }
+  // as the content pipeline reads it (packages/content/src/index.ts)
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(resolve(root, file), 'utf8'))?.[1]
+  const { title, description } = ((front && parse(front)) ?? {}) as { title?: string; description?: string }
+  return { file, title, description }
 })
 
 test('every page description is at most 160 characters', () => {
@@ -29,4 +27,8 @@ test('no two pages share a title', () => {
     else seen.set(title, file)
   }
   expect(dupes).toEqual([])
+})
+
+test('review #1471: values are read as YAML (a quoted one without its quotes)', () => {
+  expect(meta.find((m) => m.file.endsWith('icons.md'))!.description).toMatch(/^Built-in icons/)
 })
