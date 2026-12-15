@@ -1,5 +1,0 @@
----
-"clarusjs": minor
----
-
-New: catch-all routes (#1347). A page or endpoint file named `[...name]` as the last segment of its path answers that folder's paths at any depth, with `params.name` the decoded rest joined with `/` (`src/pages/docs/[...slug].tscl` answers `/docs/a/b` with `slug: 'a/b'`); `[[...name]]` also answers the folder itself, with `''`. A literal segment beats `[param]`, which beats `[...name]`, which beats `[[...name]]`. `entries()` lists prerendered catch-all pages as `{ slug: 'a/b' }`; `href()` fills a catch-all in segment by segment and refuses empty, `.` and `..` segments; the param is typed `string` in `.clarusjs/routes.d.ts`. The Netlify (`:name+` / `:name*`), Vercel and Cloudflare adapters send a server catch-all's paths to the function. A catch-all that isn't its route's last segment, or two in one folder, fail the build and are reported by `clarusjs check`; a `'client'` catch-all is refused at startup for now. `clarusjs explain <path>` describes the server route that answers a path.

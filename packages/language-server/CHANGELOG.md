@@ -1,5 +1,19 @@
 # @clarusjs/language-server
 
+## 0.8.3
+
+### Patch Changes
+
+- [#1450](https://github.com/forinda/clarusjs/pull/1450) [`52b51f1`](https://github.com/forinda/clarusjs/commit/52b51f15e02a9414486eb142c9bbec41056b6655) Thanks [@forinda](https://github.com/forinda)! - Components used by name (no `@import`) no longer produce ranges at character -1: moving or renaming a `.tscl` file no longer writes an edit at -1 (which could corrupt the file), Find All References on a by-name tag lists its tags in every file that uses it, and a cursor at the start of a file is no longer taken for a by-name component's import name. Renaming a by-name tag is refused, as its name comes from its file. A tag that a file's explicit import names in kebab case (`@import InfoBox …` → `<info-box>`) is that import's, not a by-name component's of the same name, as the compiler resolves it.
+
+- [#1451](https://github.com/forinda/clarusjs/pull/1451) [`38d54b2`](https://github.com/forinda/clarusjs/commit/38d54b2447dcedde48bb01589f3f1fa26ae0d5f3) Thanks [@forinda](https://github.com/forinda)! - `@transition`, `@event`, `@context`, `@layout` and `@extends` get semantic tokens (keywords), so editors without the TextMate grammar colour them. The HTML view now blanks those directive lines and a `@transition` head and its closing brace, as it does for the other directives and blocks. `@transition { … }` without arguments (or `@transition{`) keeps its body in the HTML view. A directive-like line inside an element or block stays text, as the compiler reads it, and a comment in a directive (`@event change: string /* don't */`) no longer hides the rest of the file from HTML features.
+
+- [#1532](https://github.com/forinda/clarusjs/pull/1532) [`fba287c`](https://github.com/forinda/clarusjs/commit/fba287c9bdd8dc1b797564354939a9922b2464da) Thanks [@forinda](https://github.com/forinda)! - A component that declares a `class` or `style` prop now gets a warning at the name (in the build, `clarusjs check` and the editor): a parent's `class="…"` or `style="…"` on the component's tag goes to its root element, never to that prop, so it is set only by page or island props. Name it for what it means (`tone`, `variant`). The editor no longer offers `[class]` or `[style]` completions for such a prop ([#1475](https://github.com/forinda/clarusjs/issues/1475)).
+
+- [#1521](https://github.com/forinda/clarusjs/pull/1521) [`869993e`](https://github.com/forinda/clarusjs/commit/869993ea35fd093152e5e007649d5239a2594c48) Thanks [@forinda](https://github.com/forinda)! - Typing `@` in a template now offers `@event`, `@layout`, `@extends` and `@transition` too ([#1452](https://github.com/forinda/clarusjs/issues/1452)).
+
+- [#1521](https://github.com/forinda/clarusjs/pull/1521) [`e17bd05`](https://github.com/forinda/clarusjs/commit/e17bd05f114654fcfab900c430c435bdc6052879) Thanks [@forinda](https://github.com/forinda)! - The components a template can use by name are worked out once, not on every request for every file: `.clarusjs/components.json` is read and the name index built again only when a `.tscl` file is added or removed, or when `components.json`, a `tsconfig.json` or a `jsconfig.json` changes. Find All References on a component used by name no longer reads `components.json` once per file ([#1453](https://github.com/forinda/clarusjs/issues/1453)).
+
 ## 0.8.2
 
 ### Patch Changes
