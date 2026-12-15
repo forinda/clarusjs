@@ -120,3 +120,11 @@ test("handle() returning resolve()'s error answer: the status page's load() runs
   const res = await call(h, '/admin')
   expect([res.status, await res.text(), runs]).toEqual([403, 'Forbidden', 1])
 })
+
+test('a status page whose load() calls status() with its own status is served', async () => {
+  for (const code of [403, 404]) {
+    const own = { data: { [`/src/pages/${code}.load.ts`]: async () => ({ load: (ctx: any) => { ctx.status(code); return {} } }) } }
+    const res = await call(app(own, { [`/src/pages/${code}.tscl`]: page(`<h1>page ${code}</h1>`) }), code === 403 ? '/admin' : '/nowhere')
+    expect([code, res.status, await res.text()]).toEqual([code, code, expect.stringContaining(`<h1>page ${code}</h1>`)])
+  }
+})
