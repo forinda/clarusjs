@@ -216,3 +216,30 @@ test('#1229: at attach a child\'s bound attributes follow state set in the brows
   expect(b.hasAttribute('data-behaviour')).toBe(true)
   expect(b.getAttribute('tabindex')).toBe('-1') // a behaviour may own it (roving focus): the server's stays
 })
+
+// #1512 review: a form's controls named like Element's attribute methods shadow them on the form: the attach (and the
+// later update) compares and sets the form's attributes through Element.prototype, so the island still attaches.
+test('#1512 review: a child\'s form with fields named getAttribute and setAttribute still attaches and follows state', async () => {
+  const form = `<script lang="ts">\n  const { on } = defProps<{ on: boolean }>()\n</script>\n<form class="f" [data-on]="on ? 'yes' : 'no'"><input name="getAttribute" /><input name="getAttributeNames" /><input name="setAttribute" /><input name="hasAttribute" /><input name="removeAttribute" /></form>`
+  const page = `<script lang="ts">\n  let on = state(false)\n  effect(() => { if ((globalThis as any).__cl_form_on) on = true })\n</script>\n<div><form-c [on]="on" /><button type="button" (click)="on = !on">x</button></div>`
+  const components = { 'form-c': './form.tscl' }
+  const formS = compile(form, { file: 'form.tscl', target: 'server' }).code
+  const deps = { './form.tscl': formS, './form.tscl?render': formS }
+  const s = await importCode(compile(page, { file: 'page.tscl', target: 'server', clientUrl: '/p', components }).code, 'form-attrs-s', deps)
+  document.body.innerHTML = s.render({})
+  const c = await importCode(compile(page, { file: 'page.tscl', target: 'client', components }).code, 'form-attrs-c', deps)
+  const f = document.querySelector('form')!
+  // happy-dom doesn't shadow (browsers do, [LegacyOverrideBuiltIns]): every form's control by name, for this test
+  const names = ['getAttribute', 'getAttributeNames', 'setAttribute', 'hasAttribute', 'removeAttribute']
+  for (const n of names) Object.defineProperty(HTMLFormElement.prototype, n, { configurable: true, value: { name: n } }) // a control, not the method
+  try {
+    expect(typeof (f as any).getAttribute).not.toBe('function')
+    ;(globalThis as any).__cl_form_on = true
+    c.attach(document.querySelector('cl-island')!, {}, undefined)
+    expect(Element.prototype.getAttribute.call(f, 'data-on')).toBe('yes')
+    ;(document.querySelector('button') as HTMLButtonElement).click() // an update: attributes made the render's
+    expect(Element.prototype.getAttribute.call(document.querySelector('form'), 'data-on')).toBe('no')
+  } finally {
+    for (const n of names) delete (HTMLFormElement.prototype as any)[n]
+  }
+})

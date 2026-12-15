@@ -304,8 +304,11 @@ const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: fal
     if (o != end && o!.nodeName == f.nodeName && !(island && u && !u(e, g))) {
       if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
       else if (!island) {
-        for (const n of g.getAttributeNames()) e.getAttribute(n) != g.getAttribute(n) && (u || n != 'tabindex' && n != 'open') && e.setAttribute(n, g.getAttribute(n)!)
-        if (u) for (const n of e.getAttributeNames()) n == 'open' || g.hasAttribute(n) || e.removeAttribute(n)
+        // Through Element.prototype: a form's control named getAttribute (or the rest) shadows the method (#1512 review)
+        const A = Element.prototype
+        const at = (x: Element, n: string) => A.getAttribute.call(x, n)
+        for (const n of A.getAttributeNames.call(g)) at(e, n) != at(g, n) && (u || n != 'tabindex' && n != 'open') && A.setAttribute.call(e, n, at(g, n)!)
+        if (u) for (const n of A.getAttributeNames.call(e)) n == 'open' || at(g, n) != null || A.removeAttribute.call(e, n)
         added = morph(o!, o!.firstChild, null, [...f.childNodes], u) || added
       }
       o = o!.nextSibling
