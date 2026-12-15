@@ -331,14 +331,15 @@ export function scriptDeclarations(code: string): { name: string; start: number;
 
 /**
  * The values an import statement imports from `from` under their own name, with where each is in it (#1129: the
- * compiler doesn't import them again, and check doesn't declare them again).
+ * compiler doesn't import them again, and check doesn't declare them again). `renamed`: those imported under another
+ * name too (`useId as uid`), with the name they're exported as (`imported`).
  */
-export function importedAs(text: string, from: string): { name: string; start: number; end: number }[] {
+export function importedAs(text: string, from: string, renamed = false): { name: string; imported: string; start: number; end: number }[] {
   const stmt = (parseScript(text).body as N[])[0]
   if (stmt?.type !== 'ImportDeclaration' || stmt.source.value !== from || stmt.importKind === 'type') return []
   return (stmt.specifiers as N[])
-    .filter((spec) => spec.type === 'ImportSpecifier' && spec.importKind !== 'type' && spec.imported.name === spec.local.name)
-    .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
+    .filter((spec) => spec.type === 'ImportSpecifier' && spec.importKind !== 'type' && (renamed || spec.imported.name === spec.local.name))
+    .map((spec) => ({ name: spec.local.name, imported: spec.imported.name, start: spec.start, end: spec.end }))
 }
 
 /**
@@ -898,17 +899,31 @@ function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } 
 }
 
 /**
- * #1526: a script's top-level `const id = useId()` declarations (useId imported from clarusjs/runtime). An island's
- * ids go into its state, so attach reuses the server's; a script with only these (and declarations) is stateless.
+ * #1526: a script's top-level `const id = useId()` declarators (useId imported from clarusjs/runtime, under any name),
+ * and `let id = useId()` where the script never assigns `id` again, each with its statement. An island's ids go into
+ * its state, so attach reuses the server's.
  */
-export function useIds(imports: string[], body: string): N[] {
-  if (!imports.some((t) => importedAs(t, 'clarusjs/runtime').some((x) => x.name === 'useId'))) return []
-  const made = (d: N) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.type === 'Identifier' && d.init.callee.name === 'useId' && !d.init.arguments.length
-  return (parseScript(body).body as N[]).filter((n) => n.type === 'VariableDeclaration' && n.kind === 'const' && (n.declarations as N[]).every(made))
+function idDeclarators(imports: string[], body: string): { stmt: N; decl: N }[] {
+  const names = new Set(imports.flatMap((t) => importedAs(t, 'clarusjs/runtime', true).filter((x) => x.imported === 'useId').map((x) => x.name)))
+  if (!names.size) return []
+  const made = (d: N) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.type === 'Identifier' && names.has(d.init.callee.name) && !d.init.arguments.length
+  const found = (parseScript(body).body as N[])
+    .filter((n) => n.type === 'VariableDeclaration' && (n.kind === 'const' || n.kind === 'let'))
+    .flatMap((stmt) => (stmt.declarations as N[]).filter(made).map((decl) => ({ stmt, decl })))
+  const lets = new Set(found.filter((x) => x.stmt.kind === 'let').map((x) => x.decl.id.name as string))
+  const assigned = lets.size ? new Set(writesTo(body, lets).map((w) => w.name)) : lets
+  return found.filter((x) => x.stmt.kind === 'const' || !assigned.has(x.decl.id.name))
 }
 
-/** The names useIds() declares. */
-export const useIdNames = (imports: string[], body: string): string[] => useIds(imports, body).flatMap((n) => (n.declarations as N[]).map((d) => d.id.name as string))
+/** The statements that only make ids (idDeclarators): a script with only these (and declarations) is stateless. */
+export function useIds(imports: string[], body: string): N[] {
+  const ids = idDeclarators(imports, body)
+  const decls = new Set(ids.map((x) => x.decl))
+  return [...new Set(ids.map((x) => x.stmt))].filter((n) => (n.declarations as N[]).every((d) => decls.has(d)))
+}
+
+/** The names of the ids an island's state carries (idDeclarators), one per declarator: `const id = useId(), title = 'x'` too. */
+export const useIdNames = (imports: string[], body: string): string[] => idDeclarators(imports, body).map((x) => x.decl.id.name as string)
 
 /** `printed` (a whole script) with `lines` after its last statement, indented as its first one. */
 function addLines(printed: string, code: string, ast: N, lines: string[]): string {
@@ -1323,10 +1338,13 @@ export function guardCallees(expr: string, cond = false, statements = false): [n
     const js = stripExpr(expr, statements).code
     ast = statements ? acornParse(js, OPTS) as unknown as N : parseExpr(js)
   } catch { return found }
+  const narrowable = (n: N | undefined): boolean => n?.type === 'Identifier' || n?.type === 'ThisExpression' || (n?.type === 'MemberExpression' && narrowable(n.object)) || (n?.type === 'ChainExpression' && narrowable(n.expression))
   const tested = (n: N | null | undefined): void => {
     if (!n) return
-    // o.f(x) too, with an argument (`this is T` guards take none: they narrow o, unwrapped)
-    if (n.type === 'CallExpression' && !n.optional && (n.callee.type === 'Identifier' || (n.callee.type === 'MemberExpression' && !n.callee.optional && n.arguments.length))) found.push([n.callee.start, n.callee.end])
+    // o.f(x) too, when x is something a guard narrows (a name, a.b): __cl_guard narrows only its first argument, and a
+    // `this is T` guard (o.isReady(), o.isReady(true)) narrows o only unwrapped.
+    // ponytail: o.f(x) with a `this is T` guard and a name as x is wrapped and loses o's narrowing; check has no types here.
+    if (n.type === 'CallExpression' && !n.optional && (n.callee.type === 'Identifier' || (n.callee.type === 'MemberExpression' && !n.callee.optional && narrowable(n.arguments[0])))) found.push([n.callee.start, n.callee.end])
     else if (n.type === 'UnaryExpression' && n.operator === '!') tested(n.argument)
     else if (n.type === 'LogicalExpression') { tested(n.left); tested(n.right) }
   }

@@ -597,6 +597,15 @@ test('b24: a script syntax error while typing (`let x = {`) is one error; the re
   expect(result!.code).toContain('n')
 })
 
+test('b24 review: a syntax error that starts a new statement leaves the finished statement before it', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = '<script>\nconst a=1;\n@\nconst b=2\n</script>\n<p>{{ a+b }}</p>\n'
+  const { result, errors } = generateTolerant(src, 'x.tscl')
+  expect(errors).toEqual([{ message: expect.stringMatching(/^script: /), offset: src.indexOf('@') }])
+  expect(result!.code).toMatch(/const a=1;/)
+  expect(result!.code).toMatch(/const b=2/)
+})
+
 test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
   expect(check({
     'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p>{{ props.class }}</p>\n',
@@ -996,6 +1005,35 @@ export const nav = new Nav()
   @if (nav.isGroup(entry)) { <li>x</li> } @else { <li>{{ entry.nope }}</li> }
   <li>{{ util.isGroup(entry) ? 1 : 0 }}</li>
 }</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:9:64 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
+})
+
+test('b24 review (#1505): a guard inside a guarded callee ((isA(x) ? a : b).has(x)) is wrapped once each, as valid TypeScript', () => {
+  expect(check({ 'src/components/nav.tscl': `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const props = defProps<{ entry: Item | Group }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  const seen = new Set<Item | Group>()
+  const done = new Set<Item | Group>()
+  const other = (isGroup(props.entry) ? seen : done).has(props.entry) ? 1 : 0
+</script>
+<p>{{ other }}</p>
+@if ((isGroup(props.entry) ? seen : done).has(props.entry)) { <p>{{ (isGroup(props.entry) ? seen : done).has(props.entry) ? 'a' : 'b' }}</p> }
+<button (click)="(isGroup(props.entry) ? seen : done).has(props.entry) && seen.clear()">x</button>
+` })).toEqual([])
+})
+
+test('b24 review (#1505): a `this is T` method guard called with a flag (box.isReady(true)) still narrows its receiver', () => {
+  expect(check({ 'src/components/box.tscl': `<script lang="ts">
+  interface Box { value?: string; isReady(force?: boolean): this is Box & { value: string } }
+  const box = { value: 'x', isReady: () => true } as Box
+  const shout = box.isReady(true) ? box.value.toUpperCase() : ''
+  function text(): string { if (box.isReady(true)) return box.value.toUpperCase(); return '' }
+</script>
+<p>{{ shout }} {{ text() }}</p>
+@if (box.isReady(true)) { <p>{{ box.value.toUpperCase() }}</p> }
+<button (click)="box.isReady(false) && box.value.toUpperCase()">x</button>
+` })).toEqual([])
 })
 
 test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
