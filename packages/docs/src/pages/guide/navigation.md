@@ -25,6 +25,7 @@ Three things describe the current page, and each has a store an island reads wit
 
 - **Both follow every move**: links, Back and Forward, `navigate()`, `setSearch()`, and the page's own `history.pushState()` and `history.replaceState()`, in browsers with or without the Navigation API.
 - **Both are `null` on the server**, which renders the page before any visitor's URL exists for a prerendered page. Write templates so `null` renders a sensible default (as above), or pass what the server knows as a prop.
+- **The hash never reaches the server.** A tab picked from `here?.hash` renders the default on the server; when the island attaches, its text, `@if` branches and child components show the hash's tab, children's attributes included (`aria-selected`, `class`). Only `tabindex` and `open` stay as the server wrote them, since a behaviour may have set them first.
 - **Route params** (`/blog/[slug]`) belong to the page: its `load()` gets `params` and returns them as inputs (see [Routing](/guide/routing#loading-data)). Pass the ones an island needs as props: `<likeButton [slug]="slug" />`.
 
 ## Moving

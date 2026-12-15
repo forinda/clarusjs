@@ -190,3 +190,29 @@ test('a child component in <svg> keeps its namespace and its nodes at attach', a
   expect(document.querySelector('circle')).toBe(circle)
   for (const el of document.querySelectorAll('svg *')) expect(el.namespaceURI).toBe('http://www.w3.org/2000/svg')
 })
+
+// #1229: state set in the browser at attach (from location.hash, in an effect) updated a stateless child's text but
+// left its bound attributes the server's. At attach an attribute the browser's render sets differently is set; none is
+// removed, and tabindex and open (a behaviour may have set them first) stay.
+test('#1229: at attach a child\'s bound attributes follow state set in the browser', async () => {
+  const tab = `<script lang="ts">\n  const { on } = defProps<{ on: boolean }>()\n</script>\n<button type="button" class="tab" role="tab" [aria-selected]="on ? 'true' : 'false'" [class.on]="on" [tabindex]="on ? 0 : -1">tab {{ on }}</button>`
+  const page = `<script lang="ts">\n  let on = state(false)\n  effect(() => { if ((globalThis as any).__cl_hash_on) on = true }) // location.hash, say\n</script>\n<div><tab-c [on]="on" /></div>`
+  const components = { 'tab-c': './tab.tscl' }
+  const tabS = compile(tab, { file: 'tab.tscl', target: 'server' }).code
+  const deps = { './tab.tscl': tabS, './tab.tscl?render': tabS }
+  const s = await importCode(compile(page, { file: 'page.tscl', target: 'server', clientUrl: '/p', components }).code, 'attrs-s', deps)
+  document.body.innerHTML = s.render({})
+  const c = await importCode(compile(page, { file: 'page.tscl', target: 'client', components }).code, 'attrs-c', deps)
+  const b = document.querySelector('.tab')!
+  expect(b.getAttribute('aria-selected')).toBe('false')
+  b.setAttribute('data-behaviour', '') // a behaviour's own attribute: not removed
+  ;(globalThis as any).__cl_hash_on = true // in the browser
+  const island = document.querySelector('cl-island')!
+  c.attach(island, {}, undefined)
+  expect(document.querySelector('.tab')).toBe(b)
+  expect(b.textContent).toBe('tab true')
+  expect(b.getAttribute('aria-selected')).toBe('true')
+  expect(b.classList.contains('on')).toBe(true)
+  expect(b.hasAttribute('data-behaviour')).toBe(true)
+  expect(b.getAttribute('tabindex')).toBe('-1') // a behaviour may own it (roving focus): the server's stays
+})

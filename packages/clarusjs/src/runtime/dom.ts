@@ -287,8 +287,8 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * DOM is its own); a text node or marker the render doesn't have is removed, one it has is inserted, and an element of
  * another tag is replaced. So a field typed into before attach, the element the loader replays a click on, and nested
  * islands stay. True if it put an element in (its islands need attaching) or took an island out (it needs releasing).
- * ponytail: attributes stay the server's, as behaviours ([use]: roving tabindex) may have set some already; a prop that
- * changes only an attribute shows at the next change. Comparing per attribute needs the server's HTML.
+ * An attribute the render sets differently is set (#1229: a tab selected from location.hash); none is removed, and
+ * tabindex and open stay, as behaviours ([use]: roving tabindex) may have set them already.
  * Later, when the island updates a child (#844), `u` is given: attributes are made the render's too (but `open`, which
  * the user toggles, is only added: comparing with the last render would keep a closed one closed), and a nested island
  * takes its new props through `u`, or is replaced when it can't.
@@ -304,10 +304,8 @@ const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: fal
     if (o != end && o!.nodeName == f.nodeName && !(island && u && !u(e, g))) {
       if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
       else if (!island) {
-        if (u) {
-          for (const n of g.getAttributeNames()) e.getAttribute(n) != g.getAttribute(n) && e.setAttribute(n, g.getAttribute(n)!)
-          for (const n of e.getAttributeNames()) n == 'open' || g.hasAttribute(n) || e.removeAttribute(n)
-        }
+        for (const n of g.getAttributeNames()) e.getAttribute(n) != g.getAttribute(n) && (u || n != 'tabindex' && n != 'open') && e.setAttribute(n, g.getAttribute(n)!)
+        if (u) for (const n of e.getAttributeNames()) n == 'open' || g.hasAttribute(n) || e.removeAttribute(n)
         added = morph(o!, o!.firstChild, null, [...f.childNodes], u) || added
       }
       o = o!.nextSibling
