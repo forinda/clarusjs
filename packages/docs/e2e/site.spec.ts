@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { pagesNav } from '@clarusjs/theme-docs/nav.ts'
+import { pagesIn, pagesNav } from '@clarusjs/theme-docs/nav.ts'
 import { readPages } from '@clarusjs/theme-docs/vite.js'
 import { sidebar } from '../src/sidebar.ts'
 import AxeBuilder from '@axe-core/playwright'
@@ -12,7 +12,7 @@ const sections = pagesNav(sidebar, readPages(resolve(import.meta.dirname, '../sr
 // Docs (Guide, Reference) have the sidebar, edit links and pager; Learn's lessons use the lesson layout, and the
 // playground is an app (the theme's `app` layout: no sidebar). Both are still among `pages` below.
 const docSections = sections.filter((s) => s.key !== 'learn' && s.key !== 'repl')
-const items = (list: typeof sections) => list.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => ({ path: i.href, title: i.title, section: s.key }))))
+const items = (list: typeof sections) => list.flatMap((s) => s.groups.flatMap((g) => pagesIn(g.items).map((i) => ({ path: i.href, title: i.title, section: s.key }))))
 // Every docs page in the sidebar, in sidebar order; every page there is, plus the home page.
 const docs = items(docSections)
 const pages = [{ path: '/', title: 'clarusjs' }, ...items(sections)]
@@ -158,7 +158,7 @@ test('every sidebar link lands on a page, and the edit link points at its source
   for (const section of docSections) {
     await page.goto(section.href)
     const hrefs = await page.locator('.sidebar details[data-group] ul a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
-    expect(hrefs).toEqual(section.groups.flatMap((g) => g.items.map((i) => i.href)))
+    expect(hrefs).toEqual(section.groups.flatMap((g) => pagesIn(g.items).map((i) => i.href)))
   }
   await page.goto('/guide/lists')
   await expect(page.locator('a.edit')).toHaveAttribute('href', /\/packages\/docs\/src\/pages\/guide\/lists\.md$/) // a Markdown page
@@ -227,7 +227,7 @@ test('home: the list island adds and removes rows by key, with @empty', async ({
 test('previous and next follow sidebar order within each section', async ({ page }) => {
   test.setTimeout(90_000) // every page in order (~30 s since the Docs sites section)
   for (const section of docSections) {
-    const items = section.groups.flatMap((g) => g.items)
+    const items = section.groups.flatMap((g) => pagesIn(g.items))
     for (const [i, item] of items.entries()) {
       await page.goto(item.href)
       const prev = page.locator('.pager a.prev')
@@ -1549,7 +1549,7 @@ test('progress with storage blocked: the page says so, lessons still work; witho
 })
 
 test('the learning path: six lessons in order, each with steps, a quiz and links to the docs, chained by Next lesson', async ({ page }) => {
-  const lessons = sections.find((s) => s.key === 'learn')!.groups.flatMap((g) => g.items).filter((i) => i.href !== '/learn/progress')
+  const lessons = sections.find((s) => s.key === 'learn')!.groups.flatMap((g) => pagesIn(g.items)).filter((i) => i.href !== '/learn/progress')
   expect(lessons.map((l) => l.href)).toEqual(['/learn/first-page', '/learn/templates', '/learn/first-island', '/learn/pages-and-data', '/learn/markdown-and-head', '/learn/ship-it'])
   for (const [i, lesson] of lessons.entries()) {
     await page.goto(lesson.href + '#done')
@@ -1668,6 +1668,15 @@ test('a Markdown page renders in the layout, with anchors, a component and the r
   await expect(page.locator('aside.callout.info').filter({ hasText: 'built with clarusjs' })).toContainText('This page is written in Markdown.')
   await expect(page.locator('main li code').first()).toHaveText('<script>')
   await expect(page.locator('a.edit')).toHaveAttribute('href', /\/src\/pages\/guide\/what-is-clarusjs\.md$/)
+})
+
+test('#1497: a heading ending in {#id} has that id, without the suffix in its text or "On this page"', async ({ page }) => {
+  await page.goto('/docs-sites/links#heading-ids')
+  const heading = page.locator('h3#heading-ids')
+  await expect(heading).toBeInViewport()
+  await expect(heading).toHaveText(/^Choosing an id\s*#$/)
+  await expect(heading.locator('a.header-anchor')).toHaveAttribute('href', '#heading-ids')
+  await expect(page.locator('aside.toc a[href="#heading-ids"]')).toHaveText('Choosing an id')
 })
 
 test('Markdown containers and alerts render as the site callouts; details is native', async ({ page }) => {
@@ -2502,6 +2511,57 @@ test('#369: a page in a collapsed group opens it', async ({ page }) => {
   await page.goto('/guide/deploy')
   await expect(page.locator('#sidebar details[data-group="Build & deploy"]')).toHaveAttribute('open', '')
 })
+
+for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
+  test(`#1498: a group inside a group: a nested list with its own disclosure, open on its pages (${label})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/docs-sites/sidebar')
+    if (width < 1024) {
+      await page.locator('.menu-button').focus()
+      await page.keyboard.press('Enter') // by keyboard, so focus stays visible
+    }
+    // Theme › Lessons: an item of Theme's list holding a <details> and its own list, closed until opened.
+    const lessons = page.locator('#sidebar details[data-group="Theme"] > ul > li > details[data-group="Lessons"]')
+    const summary = lessons.locator('> summary')
+    await expect(lessons).not.toHaveAttribute('open')
+    await expect(lessons.locator('a').first()).toBeHidden()
+    // A disclosure by keyboard: Enter on the focused summary opens it, and the browser exposes it as expanded.
+    await summary.focus()
+    await expect(summary).toBeFocused()
+    // The summary is the disclosure button: the browser exposes its expanded state (no aria-expanded attribute needed).
+    const expanded = async () => {
+      const cdp = await page.context().newCDPSession(page)
+      const { root } = await cdp.send('DOM.getDocument')
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#sidebar details[data-group="Lessons"] > summary' })
+      const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })
+      await cdp.detach()
+      return nodes[0]!.properties?.find((p) => p.name === 'expanded')?.value.value
+    }
+    expect(await expanded()).toBe(false)
+    expect(await summary.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid') // focus visible
+    await page.keyboard.press('Enter')
+    await expect(lessons).toHaveAttribute('open', '')
+    expect(await expanded()).toBe(true)
+    await expect(lessons.getByRole('link', { name: 'Quizzes' })).toBeVisible()
+    // Nested one step further in than its parent's pages.
+    const [outer, inner] = await Promise.all([
+      page.locator('#sidebar details[data-group="Theme"] a[href="/docs-sites/sidebar"]').evaluate((a) => a.getBoundingClientRect().left),
+      lessons.getByRole('link', { name: 'Quizzes' }).evaluate((a) => a.getBoundingClientRect().left),
+    ])
+    expect(inner).toBeGreaterThan(outer)
+    await page.keyboard.press('Enter')
+    await expect(lessons).not.toHaveAttribute('open')
+    // On one of its pages the chain is open and the page marked; prev/next walk into and out of it.
+    await page.goto('/docs-sites/quizzes')
+    if (width < 1024) await page.locator('.menu-button').click()
+    await expect(page.locator('#sidebar details[data-group="Theme"]')).toHaveAttribute('open', '')
+    await expect(lessons).toHaveAttribute('open', '')
+    await expect(lessons.locator('a[aria-current="page"]')).toHaveText('Quizzes')
+    await expect(page.locator('.pager a.prev')).toHaveAttribute('href', '/docs-sites/lessons')
+    await expect(page.locator('.pager a.next')).toHaveAttribute('href', '/docs-sites/writing-a-theme')
+    await expect(page.locator('.crumb')).toHaveText('Docs sites › Theme')
+  })
+}
 
 test('code blocks have line numbers, except shell commands', async ({ page }) => {
   await page.goto('/docs-sites/code-blocks')
@@ -4457,7 +4517,7 @@ test('Docs sites: the old Markdown and docs theme guides send readers to their n
   await expect(page).toHaveURL(/\/docs-sites\/markdown-pages#a-page$/)
   // The section is in the header's menu, with its five groups in the sidebar
   await page.goto('/docs-sites/overview')
-  const groups = await page.getByRole('navigation', { name: 'Pages' }).locator('details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))
+  const groups = await page.getByRole('navigation', { name: 'Pages' }).locator(':scope > details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))
   expect(groups).toEqual(['Getting started', 'Writing', 'Theme', 'Versions', 'Deploying'])
 })
 

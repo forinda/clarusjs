@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A comment in an `@input`, `@model`, `@context`, `@type` or `@interface` line (`@input label: string /* don't */`, or `// …` after the type) no longer turns into a wrong error far from it, or into part of the type (#1477).
+- A comment after an `@event` or `@import` line (`@event change: string // note`) is no longer part of the event's type or an error, and a `>` in a comment in `@type Name<…>`'s type parameters no longer closes them (#1480).
 - Moving or renaming a `.tscl` file no longer writes an edit at character -1 for components used by name (no `@import`), which could corrupt files. Find All References on a by-name tag lists its tags in every file using it, and renaming one is refused: its name is its file's (#878, #879). A tag that an explicit import names in kebab case (`@import InfoBox …`, `<info-box>`) is no longer listed as a reference to a by-name `info-box.tscl`.
 - `@transition`, `@event`, `@context`, `@layout` and `@extends` are coloured as keywords by the language server's semantic tokens too, as in other directives (#880). A line inside an element that starts like a directive (`@context docs <my-card>`) stays template text, and a comment in a directive with an apostrophe in it (`@event change: string /* don't */`) no longer hides the rest of the file from HTML completions and component links.
 - A prop named with something that isn't a JavaScript name (`defProps<{ 'data-x': string }>()` or `'x=1'`, or `class`, in `defProps<T>()` or `@input`) is one error at the name, saying to rename it or pass it as an attribute, instead of TypeScript syntax errors in generated code.

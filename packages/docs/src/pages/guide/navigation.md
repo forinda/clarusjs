@@ -90,6 +90,7 @@ To stay put on any other change, pass `scroll: false`:
 
 ```ts
 navigate('/inbox?selected=42', { scroll: false })  // the list stays where it was
+navigate('#comments', { scroll: false })            // the #hash changes, the page doesn't move
 ```
 
 ## Focus {since=0.25.0}

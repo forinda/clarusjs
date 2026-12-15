@@ -10,10 +10,25 @@ export type Item = { title: string; href: string; order?: number; badge?: string
 /** The icons a sidebar group can show (#369). */
 export type GroupIcon = 'info' | 'code' | 'box' | 'shield' | 'download' | 'book' | 'terminal' | 'sparkles' | 'layers' | 'wrench' | 'rocket' | 'file' | 'form' | 'pointer' | 'table' | 'panel' | 'overlay' | 'menu' | 'chart' | 'message' | 'image' | 'grid'
 /**
- * A sidebar group. `icon`: shown beside its title. `collapsed`: closed until opened (the group of the current page is
- * always open).
+ * A sidebar group. `icon`: shown beside its title (top-level groups only). `collapsed`: closed until opened (the groups
+ * holding the current page are always open). `items`: pages, and groups inside it, to any depth (#1498).
  */
-export type Group = { title: string; icon?: GroupIcon; collapsed?: boolean; items: readonly Item[] }
+export type Group = { title: string; icon?: GroupIcon; collapsed?: boolean; items: readonly (Item | Group)[] }
+
+/** A group inside a group's items, rather than a page. */
+export function isGroup(entry: Item | Group): entry is Group {
+  return 'items' in entry
+}
+
+/** A group's pages at every depth, in sidebar order. */
+export function pagesIn(items: readonly (Item | Group)[]): Item[] {
+  return items.flatMap((i) => (isGroup(i) ? pagesIn(i.items) : [i]))
+}
+
+/** Whether the page is in the group, at any depth (the groups shown open). */
+export function holds(group: Group, path: string): boolean {
+  return pagesIn(group.items).some((i) => i.href === path)
+}
 /** A top-level part of the docs (Guide, Reference): its own sidebar groups. */
 /**
  * A top-level section. `switch: false` leaves it out of the phone drawer's switch (#370; link it with `menuLinks`).
@@ -127,7 +142,7 @@ export type Versions = {
 }
 
 const none: Item = { title: '', href: '' }
-const flat = (section: Section) => section.groups.flatMap((g) => g.items)
+const flat = (section: Section) => section.groups.flatMap((g) => pagesIn(g.items))
 
 /** The section a page belongs to ('' for pages outside every section, like a home page). */
 export function sectionKey(sections: readonly Section[], path: string): string {
@@ -142,7 +157,7 @@ export function groupsOf(sections: readonly Section[], path: string): readonly G
 /** "Guide › Templates" */
 export function crumb(sections: readonly Section[], path: string): string {
   const section = sections.find((s) => s.key === sectionKey(sections, path))
-  const group = section?.groups.find((g) => g.items.some((i) => i.href === path))
+  const group = section?.groups.find((g) => holds(g, path))
   if (!section || !group) return ''
   return group.title === section.title ? section.title : `${section.title} › ${group.title}` // once when they match (#1354)
 }
@@ -168,14 +183,25 @@ export type PageInfo = { href: string; title: string; file: string; group?: stri
  */
 export function pagesNav(sections: readonly Section[], pages: readonly PageInfo[]): Section[] {
   return sections.map((section) => {
-    const groups: { title: string; icon?: GroupIcon; collapsed?: boolean; items: Item[] }[] = section.groups.map((g) => ({ ...g, items: [...g.items] }))
-    const listed = new Set(groups.flatMap((g) => g.items.map((i) => i.href)))
+    // Copies to fill (the config's own lists stay as they are); `all` holds every group, nested ones too, by title.
+    type Filling = { title: string; icon?: GroupIcon; collapsed?: boolean; items: (Item | Filling)[] }
+    const all: Filling[] = []
+    const copy = (g: Group): Filling => {
+      const c: Filling = { ...g, items: g.items.map((i) => (isGroup(i) ? copy(i) : i)) }
+      all.push(c)
+      return c
+    }
+    const groups = section.groups.map(copy)
+    const listed = new Set(groups.flatMap((g) => pagesIn(g.items).map((i) => i.href)))
     for (const page of pages) {
       const inSection = page.href === `/${section.key}` || page.href.startsWith(`/${section.key}/`)
       if (page.hidden || !inSection || listed.has(page.href)) continue
       const title = page.group ?? section.title
-      let group = groups.find((g) => g.title === title)
-      if (!group) groups.push(group = { title, items: [] })
+      let group = groups.find((g) => g.title === title) ?? all.find((g) => g.title === title)
+      if (!group) {
+        groups.push(group = { title, items: [] })
+        all.push(group)
+      }
       const item: Item = { title: page.title, href: page.href }
       if (page.order !== undefined) item.order = page.order
       if (page.badge) item.badge = page.badge
@@ -183,12 +209,13 @@ export function pagesNav(sections: readonly Section[], pages: readonly PageInfo[
       if (page.minutes) item.minutes = page.minutes
       group.items.push(item)
     }
-    const rank = (i: Item) => i.order ?? Infinity
-    for (const g of groups) g.items.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
+    // A nested group ranks as its first page (sorted innermost first: `all` lists a group after the groups inside it).
+    const rank = (i: Item | Filling): number => (isGroup(i) ? (i.items[0] ? rank(i.items[0]) : Infinity) : i.order ?? Infinity)
+    for (const g of all) g.items.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
     // New groups (after the config's) in the order of their first item.
     const added = groups.slice(section.groups.length).sort((a, b) => rank(a.items[0]!) - rank(b.items[0]!))
-    const all = [...groups.slice(0, section.groups.length), ...added]
-    return { ...section, href: section.href || all.find((g) => g.items.length)?.items[0]?.href || '', groups: all }
+    const ordered = [...groups.slice(0, section.groups.length), ...added]
+    return { ...section, href: section.href || pagesIn(ordered.flatMap((g) => g.items))[0]?.href || '', groups: ordered }
   })
 }
 
@@ -231,7 +258,7 @@ export function lessonOf(config: ThemeConfig, path: string): { leave: string; pr
     next: items[i + 1]?.href ?? '',
     label: section ? `${section.title} · Lesson ${i + 1} of ${items.length}` : '',
     total: items.length,
-    course: section?.groups.find((g) => g.items.some((item) => item.href === path))?.title ?? '',
+    course: section?.groups.find((g) => holds(g, path))?.title ?? '',
   }
 }
 
