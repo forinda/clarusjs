@@ -53,6 +53,8 @@ test('without a page for the status, error() answers with plain text; HEAD witho
   expect([res.status, await res.text()]).toEqual([410, 'Gone'])
   const head = await call(app(), '/admin', { method: 'HEAD' })
   expect([head.status, await head.text()]).toEqual([403, ''])
+  const plainHead = await call(app(), '/gone', { method: 'HEAD' })
+  expect([plainHead.status, await plainHead.text()]).toEqual([410, ''])
 })
 
 test("a load()'s error(status) renders the page for it too", async () => {
@@ -109,4 +111,40 @@ test('ctx.status() is refused in a component or layout loader: the page sets its
   const layout = (dev: boolean) => app({ dev, componentLoaders: { '/missing': ['/src/pages/+layout.load.ts'] }, componentData: { '/src/pages/+layout.load.ts': async () => ({ load: (ctx: any) => { ctx.status(404); return {} } }) } })
   await expect(call(layout(true), '/missing')).rejects.toThrow("src/pages/+layout.load.ts: load() failed: status() sets a page's status: call it in the page's own load()")
   await quiet(async () => expect((await call(layout(false), '/missing')).status).toBe(500))
+})
+
+test("handle() returning resolve()'s error answer: the status page's load() runs once", async () => {
+  let runs = 0
+  const h = app({
+    hooks: { handle: async ({ resolve }) => await resolve() },
+    data: { '/src/pages/403.load.ts': async () => ({ load: () => { runs++; return error(403) } }) },
+  })
+  const res = await call(h, '/admin')
+  expect([res.status, await res.text(), runs]).toEqual([403, 'Forbidden', 1])
+})
+
+test('a status page whose load() calls status() with its own status is served', async () => {
+  for (const code of [403, 404]) {
+    const own = { data: { [`/src/pages/${code}.load.ts`]: async () => ({ load: (ctx: any) => { ctx.status(code); return {} } }) } }
+    const res = await call(app(own, { [`/src/pages/${code}.tscl`]: page(`<h1>page ${code}</h1>`) }), code === 403 ? '/admin' : '/nowhere')
+    expect([code, res.status, await res.text()]).toEqual([code, code, expect.stringContaining(`<h1>page ${code}</h1>`)])
+  }
+})
+
+test("the status page keeps the error answer's own headers (WWW-Authenticate); the page's content type wins", async () => {
+  const h = app({
+    guards: { '/src/pages/admin/+guard.ts': async () => ({ guard: () => { const r = error(401); r.headers.set('www-authenticate', 'Basic realm="admin"'); return r } }) },
+  }, { '/src/pages/401.tscl': page('<h1>sign in</h1>') })
+  const res = await call(h, '/admin')
+  expect([res.status, await res.text()]).toEqual([401, expect.stringContaining('<h1>sign in</h1>')])
+  expect(res.headers.get('www-authenticate')).toBe('Basic realm="admin"')
+  expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8')
+})
+
+test("an endpoint's error() stays plain when handle() returns it or resolve()'s", async () => {
+  const endpoints = { '/src/pages/admin/api.ts': async () => ({ GET: () => Response.json({}) }) }
+  for (const handle of [() => error(403), async ({ resolve }: any) => await resolve()]) {
+    const res = await call(app({ endpoints, hooks: { handle } }), '/admin/api')
+    expect([res.status, await res.text()]).toEqual([403, 'Forbidden'])
+  }
 })
