@@ -93,7 +93,8 @@
   :where([data-swipe='y']) {
     @apply touch-pan-x;
   }
-  :where([data-swipe]:not([data-swiping])) {
+  /* (A sheet's own rules slide it back, with its opening and closing.) */
+  :where([data-swipe]:not([data-swiping], dialog[data-side])) {
     @apply [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
   }
   :where([data-swiping]) {
@@ -102,7 +103,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       @apply transition-none!;
     }
   }
