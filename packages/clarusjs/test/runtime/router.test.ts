@@ -87,6 +87,17 @@ test('#1493: a missing page (404 data) loads normally (rejects with 404)', async
   await expect(show(...at('http://x/app/9'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(404)
 })
 
+// #1496: a guard that redirects the data request: the target's data isn't this route's, so the page loads normally
+// (rejects with the redirected response's status, 200: under 500, nothing reported) and the browser follows the redirect.
+test('#1496: a redirected data request loads normally and renders nothing', async () => {
+  const res = new Response(stringify({ other: 1 }))
+  Object.defineProperty(res, 'redirected', { value: true })
+  vi.stubGlobal('fetch', async () => res)
+  const render = vi.fn(() => '<p>wrong</p>')
+  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render }))).rejects.toBe(200)
+  expect(render).not.toHaveBeenCalled()
+})
+
 // #1493: the first render still tells a missing page (the site's 404 page) from a failure (its 500 page).
 for (const [status, page] of [[404, '404'], [500, '500']] as const) {
   test(`#1493: a first render whose data is a ${status} shows the site's ${page} page`, async () => {
