@@ -1,0 +1,247 @@
+{{--
+  Rich text editor: a document with headings, lists, quotes, code and links. A toolbar that folds into More when
+  narrow, a bubble on selection, / for blocks, Markdown as you type, and the document as HTML or Markdown. Made of
+  @clarusjs/editor's behaviours on the extensions named below. Copy it into src/components/ and editor.css (under
+  Code) into src/components/ui/; give each its own [id] to put several on a page.
+--}}
+@import '~/components/ui/editor.css'
+
+<script lang="ts">
+  import { effect } from 'clarusjs/runtime'
+  import {
+    base, blockquote, bold, bubble, bulletList, code, codeBlock, editor, editorOf, heading, history, horizontalRule, italic,
+    link, listItem, markdownShortcuts, onEditor, orderedList, placeholder, strike, suggestion, toolbar,
+    type Editor, type LinkRequest, type SuggestionItem,
+  } from '@clarusjs/editor'
+  import { toMarkdown } from '@clarusjs/editor/markdown'
+  const props = defProps<{
+    /** The editor's id, unique on the page: its toolbar, bubble and menu name it. */
+    id?: string
+  }>(() => ({ id: 'document' }))
+
+  // The extensions this editor mounts, by name: render a saved document, and validate() it on the server, with the
+  // same list.
+  const extensions = [
+    base, bold, italic, strike, code, link, heading({ levels: [1, 2, 3] }), blockquote, listItem, bulletList, orderedList,
+    codeBlock, horizontalRule, markdownShortcuts, history, placeholder('Write, or type / for blocks…'),
+  ]
+  // Replace with your own document.
+  const initial = '<h1>Release notes</h1><p>Select text for the <strong>bubble</strong>, type <code>/</code> for blocks, or write Markdown as you go: <code>## </code>, <code>- </code>, <code>&gt; </code>.</p><ul><li><p>Enter adds an item</p></li><li><p>Tab nests it</p></li></ul>'
+  // The / menu: a command (with its arguments) for each kind of block.
+  const blocks: (SuggestionItem & { command: string; args?: unknown[] })[] = [
+    { id: 'p', label: 'Text', hint: 'Plain paragraph', group: 'Basic', command: 'paragraph' },
+    { id: 'h1', label: 'Heading 1', hint: '# then space', group: 'Basic', command: 'heading', args: [1] },
+    { id: 'h2', label: 'Heading 2', hint: '## then space', group: 'Basic', command: 'heading', args: [2] },
+    { id: 'h3', label: 'Heading 3', hint: '### then space', group: 'Basic', command: 'heading', args: [3] },
+    { id: 'ul', label: 'Bulleted list', hint: '- then space', group: 'Lists', command: 'bulletList' },
+    { id: 'ol', label: 'Numbered list', hint: '1. then space', group: 'Lists', command: 'orderedList' },
+    { id: 'quote', label: 'Quote', hint: '> then space', group: 'More', command: 'blockquote' },
+    { id: 'code', label: 'Code block', hint: '``` then space', group: 'More', command: 'codeBlock' },
+    { id: 'hr', label: 'Divider', hint: '---', group: 'More', command: 'horizontalRule' },
+  ]
+
+  let output = state('html')
+  let html = state(initial)
+  let markdown = state('')
+  let linking = state(false)
+  let address = state('')
+  let refused = state(false)
+  let request: LinkRequest | undefined
+
+  function mount(el: HTMLElement) {
+    const stop = editor(el, { extensions, format: 'html', value: initial, label: 'Document' })
+    const ed = editorOf(el)!
+    const watch = effect(() => {
+      html = ed.value.get() as string
+      markdown = toMarkdown(ed.state.get().doc, extensions)
+    })
+    return () => {
+      watch()
+      stop()
+    }
+  }
+  // The link button and Ctrl/⌘+K ask for an address here, not in the browser's prompt.
+  function askLink(r: LinkRequest) {
+    request = r
+    address = r.href
+    refused = false
+    linking = true
+  }
+  function applyLink(event: Event) {
+    event.preventDefault()
+    if (!request) return
+    if (!address.trim()) request.remove()
+    else if (!request.apply(address)) return void (refused = true) // not a safe address (javascript:), or no text
+    linking = false
+  }
+  function cancelLink() {
+    request?.cancel()
+    linking = false
+  }
+  const wireToolbar = (el: HTMLElement) => onEditor(props.id, (_e, f) => toolbar(el, { editor: f, onLink: askLink, overflow: { label: 'More' } }))
+  const wireBubble = (el: HTMLElement) => onEditor(props.id, (_e, f) => bubble(el, { editor: f }))
+  const wireBubbleBar = (el: HTMLElement) => onEditor(props.id, (_e, f) => toolbar(el, { editor: f, onLink: askLink }))
+  const wireMenu = (el: HTMLElement) =>
+    onEditor(props.id, (_e, f) =>
+      suggestion(el, {
+        editor: f,
+        char: '/',
+        search: (q) => blocks.filter((b) => b.label.toLowerCase().includes(q.toLowerCase())),
+        pick: (item, range, e: Editor) => {
+          const block = item as (typeof blocks)[number]
+          e.view.dispatch(e.view.state.tr.delete(range.from, range.to))
+          e.run(block.command, ...(block.args ?? []))
+          e.focus()
+        },
+      }),
+    )
+</script>
+
+<section class="rich" aria-label="Rich text editor">
+  <div class="bar" data-part="toolbar" aria-label="Formatting" [use]="wireToolbar">
+    <button type="button" data-part="tool" data-command="undo" aria-label="Undo">↶</button>
+    <button type="button" data-part="tool" data-command="redo" aria-label="Redo">↷</button>
+    <span role="separator"></span>
+    <button type="button" data-part="tool" data-command="heading" data-args="[1]" aria-label="H1, heading 1">H1</button>
+    <button type="button" data-part="tool" data-command="heading" data-args="[2]" aria-label="H2, heading 2">H2</button>
+    <button type="button" data-part="tool" data-command="heading" data-args="[3]" aria-label="H3, heading 3">H3</button>
+    <span role="separator"></span>
+    <button type="button" data-part="tool" data-command="bold" aria-label="Bold"><b>B</b></button>
+    <button type="button" data-part="tool" data-command="italic" aria-label="Italic"><i>I</i></button>
+    <button type="button" data-part="tool" data-command="strike" aria-label="Strikethrough"><s>S</s></button>
+    <button type="button" data-part="tool" data-command="code" aria-label="Code">&lt;/&gt;</button>
+    <button type="button" data-part="tool" data-command="link" aria-label="Link">🔗</button>
+    <span role="separator"></span>
+    <button type="button" data-part="tool" data-command="bulletList" aria-label="Bulleted list">•</button>
+    <button type="button" data-part="tool" data-command="orderedList" aria-label="Numbered list">1.</button>
+    <button type="button" data-part="tool" data-command="blockquote" aria-label="Quote">❝</button>
+    <button type="button" data-part="tool" data-command="codeBlock" aria-label="Code block">{ }</button>
+    <button type="button" data-part="tool" data-command="horizontalRule" aria-label="Divider">―</button>
+  </div>
+  @if (linking) {
+    <form class="link" (submit)="applyLink($event)" (keydown)="$event.key === 'Escape' && cancelLink()">
+      <label>Link address <input type="url" [(value)]="address" placeholder="https://" autofocus [aria-invalid]="refused ? 'true' : false" /></label>
+      <button type="submit">Apply</button>
+      <button type="button" (click)="cancelLink()">Cancel</button>
+      @if (refused) { <span class="refused" role="alert">That address can't be a link.</span> }
+    </form>
+  }
+  <div [id]="props.id" data-part="editor" class="doc" [use]="mount"></div>
+  <div [use]="wireBubble">
+    <div data-part="toolbar" aria-label="Format selection" [use]="wireBubbleBar">
+      <button type="button" data-part="tool" data-command="bold" aria-label="Bold"><b>B</b></button>
+      <button type="button" data-part="tool" data-command="italic" aria-label="Italic"><i>I</i></button>
+      <button type="button" data-part="tool" data-command="code" aria-label="Code">&lt;/&gt;</button>
+      <button type="button" data-part="tool" data-command="link" aria-label="Link">🔗</button>
+    </div>
+  </div>
+  <ul data-part="suggestions" aria-label="Blocks" [use]="wireMenu"></ul>
+  <div class="out">
+    <div class="tabs" role="group" aria-label="Show the document as">
+      <button type="button" [aria-pressed]="String(output === 'html')" (click)="output = 'html'">HTML</button>
+      <button type="button" [aria-pressed]="String(output === 'markdown')" (click)="output = 'markdown'">Markdown</button>
+    </div>
+    <pre class="code" tabindex="0" [aria-label]="output === 'html' ? 'HTML' : 'Markdown'">{{ output === 'html' ? html : markdown }}</pre>
+  </div>
+</section>
+
+<style scoped>
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(:scope) {
+      display: grid;
+      gap: var(--ui-space-2);
+      max-width: 760px;
+      min-width: 0;
+      padding: var(--ui-space-4);
+      background: var(--ui-bg);
+      color: var(--ui-fg);
+      font-family: var(--ui-font);
+    }
+    :where(.bar) {
+      min-width: 0;
+      padding: var(--ui-space-1);
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+    }
+    :where(.bar [role='separator']) {
+      width: 1px;
+      margin: var(--ui-space-1) 0;
+      background: var(--ui-border);
+    }
+    :where(.doc > [role='textbox']) {
+      min-height: calc(var(--ui-space) * 48);
+    }
+    :where(.doc h1), :where(.doc h2), :where(.doc h3) {
+      margin: var(--ui-space-2) 0 var(--ui-space-1);
+      font-family: var(--ui-font-heading);
+      line-height: var(--ui-leading-tight);
+    }
+    :where(.doc ul), :where(.doc ol), :where(.doc blockquote) {
+      margin: var(--ui-space-1) 0;
+      padding-inline-start: calc(var(--ui-space) * 6);
+    }
+    :where(.doc blockquote) {
+      border-inline-start: 3px solid var(--ui-border);
+      color: var(--ui-muted);
+    }
+    :where(.link) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--ui-space-2);
+    }
+    :where(.link input) {
+      min-width: 0;
+      margin-inline-start: var(--ui-space-2);
+      padding: var(--ui-space-1) var(--ui-space-2);
+      border: 1px solid var(--ui-input);
+      border-radius: var(--ui-radius-sm);
+      background: var(--ui-bg);
+      color: var(--ui-fg);
+      font: inherit;
+    }
+    :where(.link button),
+    :where(.tabs button) {
+      height: var(--ui-control-sm);
+      padding: 0 var(--ui-space-3);
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius-sm);
+      background: var(--ui-bg);
+      color: var(--ui-fg);
+      font: inherit;
+      cursor: pointer;
+    }
+    :where(.tabs button[aria-pressed='true']) {
+      background: var(--ui-accent-soft);
+      color: var(--ui-accent-soft-fg);
+      border-color: var(--ui-accent);
+    }
+    :where(.refused) {
+      color: var(--ui-danger);
+      font-size: var(--ui-text-sm);
+    }
+    :where(.out) {
+      display: grid;
+      gap: var(--ui-space-2);
+      min-width: 0;
+    }
+    :where(.tabs) {
+      display: flex;
+      gap: var(--ui-space-1);
+    }
+    :where(.code) {
+      max-height: 240px;
+      margin: 0;
+      padding: var(--ui-space-3);
+      overflow: auto;
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+      background: var(--ui-muted-bg);
+      font-family: var(--ui-font-mono);
+      font-size: var(--ui-text-sm);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+</style>

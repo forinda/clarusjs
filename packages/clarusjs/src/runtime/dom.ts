@@ -286,16 +286,16 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * Text and markers are set; an element of the same tag is kept and matched inside (a nested island is kept whole: its
  * DOM is its own); a text node or marker the render doesn't have is removed, one it has is inserted, and an element of
  * another tag is replaced. So a field typed into before attach, the element the loader replays a click on, and nested
- * islands stay. True if it put an element in (its islands need attaching).
- * ponytail: attributes stay the server's, as behaviours ([use]: roving tabindex) may have set some already; a prop that
- * changes only an attribute shows at the next change. Comparing per attribute needs the server's HTML.
+ * islands stay. True if it put an element in (its islands need attaching) or took an island out (it needs releasing).
+ * An attribute the render sets differently is set (#1229: a tab selected from location.hash); none is removed, and
+ * tabindex and open stay, as behaviours ([use]: roving tabindex) may have set them already.
  * Later, when the island updates a child (#844), `u` is given: attributes are made the render's too (but `open`, which
  * the user toggles, is only added: comparing with the last render would keep a closed one closed), and a nested island
  * takes its new props through `u`, or is replaced when it can't.
  */
 const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: false | ((el: Element, next: Element) => boolean)): boolean => {
   let added = false
-  const drop = () => { const n = o!.nextSibling; (o as ChildNode).remove(); o = n }
+  const drop = () => { const n = o!.nextSibling; added ||= hasIsland(o!); (o as ChildNode).remove(); o = n }
   for (const f of fresh) {
     while (o != end && o!.nodeType != 1 && o!.nodeName != f.nodeName) drop()
     const e = o as Element
@@ -304,10 +304,11 @@ const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: fal
     if (o != end && o!.nodeName == f.nodeName && !(island && u && !u(e, g))) {
       if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
       else if (!island) {
-        if (u) {
-          for (const n of g.getAttributeNames()) e.getAttribute(n) != g.getAttribute(n) && e.setAttribute(n, g.getAttribute(n)!)
-          for (const n of e.getAttributeNames()) n == 'open' || g.hasAttribute(n) || e.removeAttribute(n)
-        }
+        // Through Element.prototype: a form's control named getAttribute (or the rest) shadows the method (#1512 review)
+        const A = Element.prototype
+        const at = (x: Element, n: string) => A.getAttribute.call(x, n)
+        for (const n of A.getAttributeNames.call(g)) at(e, n) != at(g, n) && (u || n != 'tabindex' && n != 'open') && A.setAttribute.call(e, n, at(g, n)!)
+        if (u) for (const n of A.getAttributeNames.call(e)) n == 'open' || at(g, n) != null || A.removeAttribute.call(e, n)
         added = morph(o!, o!.firstChild, null, [...f.childNodes], u) || added
       }
       o = o!.nextSibling
@@ -374,9 +375,10 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
       // island with new props is updated in place (DOM and state kept), not replaced.
       if (!first) dispose?.()
       if (!first || !old) {
-        const added = morph(p, r.start.nextSibling, r.end, fresh, !first && update)
+        // islands put in attach, ones dropped are released
+        const changed = morph(p, r.start.nextSibling, r.end, fresh, !first && update)
         reshaped()
-        if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
+        if (changed) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
       first = false
       dispose = detached(wire)
@@ -447,7 +449,11 @@ export function forBlock(
         if (seen.has(key)) {
           // Development only: Vite replaces import.meta.env.DEV, so a production build drops it (no ImportMeta
           // declaration needed: consumers of this source typecheck without one).
-          if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) console.warn(`[clarusjs] @for: duplicate key ${String(key)}; rows with repeated keys are matched by position`)
+          if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+            let s: string | undefined
+            try { s = JSON.stringify(key) } catch {} // a cycle or a bigint: String() below
+            console.warn(`[clarusjs] @for: duplicate key ${s ?? String(key)}; rows with repeated keys are matched by position`)
+          }
           key = `${String(key)}\u0000${i}`
         }
         seen.add(key)

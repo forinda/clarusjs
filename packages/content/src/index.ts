@@ -41,6 +41,8 @@ export type MarkdownOptions = {
    * A block marked `:playground` (```tscl :playground) gets an "Open in playground" link: `href#<code>`, the code
    * deflate-raw compressed and base64url encoded, as the clarusjs playground reads its share links. Plain HTML, no
    * script; style it with `.open-playground`.
+   * A block marked `:embed` is the playground itself in its place: an `<iframe class="playground-embed">` at
+   * `href/embed#<code>`, titled "Playground" (or "Playground: " and the block's `[title]`).
    */
   playground?: { href: string; label?: string }
   /**
@@ -171,7 +173,12 @@ export { highlightTemplates } from './templates.ts'
  * @see https://clarusjs.com/reference/content#slugify
  */
 export function slugify(text: string): string {
-  return text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-') || 'section'
+  // A run of another script's letters (Script_Extensions, so ー and Arabic vowel marks count), with the marks after
+  // them, keeps its letters, marks and digits, recomposed (й, Hangul syllables). The rest (Latin, Common, Inherited)
+  // slugs as before #914: accents off, ø, ß, µ and symbols dropped.
+  return text.toLowerCase().replace(/((?:[^\p{scx=Latin}\p{scx=Zyyy}\p{scx=Zinh}\p{M}]\p{M}*)+)|[^]/gu, (s, other?: string) => (other
+    ? s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')
+    : s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, ''))).trim().replace(/[\s_-]+/g, '-') || 'section'
 }
 
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
@@ -218,7 +225,7 @@ function renderer(options: MarkdownOptions): Md {
     state.push(m[2] === 'code-group' ? 'cl_group_close' : 'cl_container_close', 'div', -1).info = m[2]!
     state.line = Math.min(close + 1, endLine)
     return true
-  })
+  }, { alt: ['paragraph', 'reference', 'blockquote', 'list'] }) // like a fence: it can interrupt a paragraph or end a list
 
   // > [!NOTE] … becomes the same block as ::: info, titled with the alert's name.
   md.core.ruler.after('block', 'cl_alerts', (state) => {
@@ -363,8 +370,14 @@ function renderer(options: MarkdownOptions): Md {
     }
     const title = /\[([^\]]+)\]/.exec(info)?.[1]
     const code = tokens[i]!.content
-    // Shell commands aren't numbered; a shell script (a file title, or a #! line) is.
-    const command = SHELL.has(lang.toLowerCase()) && !title && !code.startsWith('#!')
+    // :embed: the playground itself, with the sample, in place of the block (to read, edit and run on the page).
+    if (options.playground && !e.group && /(^|\s):embed\b/.test(info)) {
+      const src = `${options.playground.href.replace(/\/$/, '')}/embed#${deflateRawSync(code).toString('base64url')}`
+      return `<iframe class="playground-embed" src="${escapeHtml(src)}" title="${escapeHtml(title ? `Playground: ${title}` : 'Playground')}" loading="lazy"></iframe>\n`
+    }
+    // Shell commands aren't numbered; a shell script (a file title, or a #! line) is. In a code group a title is the
+    // tab's label: a script's only if it is a file name ([deploy.sh], not [pnpm]).
+    const command = SHELL.has(lang.toLowerCase()) && !(title && (!e.group || /\.\w+$/.test(title))) && !code.startsWith('#!')
     const lineNumbers =
       /(^|\s):line-numbers\b/.test(info) ||
       (!!options.lineNumbers && !command && !/(^|\s):no-line-numbers\b/.test(info))
@@ -457,6 +470,19 @@ function renderer(options: MarkdownOptions): Md {
     }
   })
 
+  // A trailing `{#id}` is the heading's id as written, and leaves its text (so the outline and search too). Read
+  // from the source before inline parsing, so emphasis can't split it (`{#_a_}`), and never inside code (the
+  // source ends in a backtick). Letters, digits, `_`, `.`, `:` and `-` only: they need no escaping in an href,
+  // the search index or the link checker.
+  md.core.ruler.before('inline', 'cl_heading_ids', (state) => {
+    state.tokens.forEach((token, i) => {
+      const own = token.type === 'heading_open' ? /\s*\{#([\p{L}\p{N}_.:-]+)\}$/u.exec(state.tokens[i + 1]!.content) : null
+      if (!own) return
+      state.tokens[i + 1]!.content = state.tokens[i + 1]!.content.slice(0, own.index)
+      token.meta = { id: own[1] }
+    })
+  })
+
   // Headings get an id and an anchor link; ids are unique within the page.
   md.core.ruler.push('cl_anchors', (state) => {
     const used = new Set<string>()
@@ -464,7 +490,7 @@ function renderer(options: MarkdownOptions): Md {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
       const text = (inline.children ?? []).filter((t: Tok) => t.type === 'text' || t.type === 'code_inline').map((t: Tok) => t.content).join('').trim()
-      const base = slugify(text)
+      const base = (token.meta as { id?: string } | null)?.id ?? slugify(text)
       let id = base
       for (let n = 1; used.has(id); n++) id = `${base}-${n}`
       used.add(id)
@@ -473,7 +499,7 @@ function renderer(options: MarkdownOptions): Md {
       // The page title keeps its id, but no anchor link: it would only repeat the heading for screen readers.
       if (token.tag === 'h1') return
       const anchor = new state.Token('html_inline', '', 0)
-      anchor.content = ` <a class="header-anchor" href="#${id}" aria-label="Permalink to ${escapeHtml(text)}">#</a>`
+      anchor.content = ` <a class="header-anchor" href="#${escapeHtml(id)}" aria-label="Permalink to ${escapeHtml(text)}">#</a>`
       inline.children = [...(inline.children ?? []), anchor]
     })
   })
@@ -677,17 +703,17 @@ export default function markdown(options: MarkdownOptions = {}): Source {
       // and config layouts wrap it, as they do a .tscl page.
       if (data.layout === false) return ['@layout none', ...imports, html].join('\n')
       if (!layout) return [...imports, html].join('\n')
+      // A spread (#658, #1172): a layout that doesn't declare a key drops it, and `clarusjs check` doesn't report a
+      // spread's extra keys; a layout that declares one gets it typed. frontmatter is all of it, for layouts that read
+      // their own keys (theme-docs' lessonLayout); headings are the page's h2 and h3, for "On this page".
       const props = [
-        title !== undefined ? `[title]="${quote(title)}"` : '',
-        typeof data.description === 'string' ? `[description]="${quote(data.description)}"` : '',
-        `[path]="${quote(route)}"`,
-        // The page's h2 and h3, for the layout's "On this page" (ids as the heading anchors have them).
-        headings.length ? `[headings]="[${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]"` : '',
-        // All of it, for layouts that read their own keys (theme-docs' lessonLayout, #658). As a spread: a layout that
-        // doesn't declare frontmatter drops it, and `clarusjs check` doesn't report a spread's extra keys.
-        Object.keys(data).length ? `[...]="{ frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))}) }"` : '',
-      ].filter(Boolean).join(' ')
-      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout ${props}>${html}</cl-layout>`, ''].join('\n')
+        title !== undefined ? `title: ${quote(title)}` : '',
+        typeof data.description === 'string' ? `description: ${quote(data.description)}` : '',
+        `path: ${quote(route)}`,
+        headings.length ? `headings: [${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]` : '',
+        Object.keys(data).length ? `frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))})` : '',
+      ].filter(Boolean).join(', ')
+      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout [...]="{ ${props} }">${html}</cl-layout>`, ''].join('\n')
     },
   }
 }

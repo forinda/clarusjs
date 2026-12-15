@@ -1,7 +1,7 @@
 ---
 title: "Quizzes"
-group: "Writing"
-order: 10
+group: "Lessons"
+order: 6
 description: "Quick checks inside Markdown lessons: questions with choices and explanations."
 ---
 

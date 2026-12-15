@@ -61,6 +61,17 @@
   --line-highlight: rgba(11, 110, 112, 0.07);
   --line-add: rgba(47, 158, 110, 0.1);
   --line-remove: rgba(208, 69, 59, 0.08);
+  /* [!code error] / [!code warning]: a bar in the danger or warning colour, on a tint of it as light as every token's
+     AA allows (#914): 6% and 7% on white, 12% and 8% on the dark code background. */
+  --line-error-bar: var(--ui-danger, #b42318);
+  --line-warning-bar: var(--ui-warning, #8d5e00);
+  /* Where color-mix() isn't supported, the same tint of the default colours, not the bar's solid colour */
+  --line-error: rgba(180, 35, 24, 0.06);
+  --line-warning: rgba(141, 94, 0, 0.07);
+  @supports (color: color-mix(in lab, red, red)) {
+    --line-error: color-mix(in oklab, var(--line-error-bar) 6%, transparent);
+    --line-warning: color-mix(in oklab, var(--line-warning-bar) 7%, transparent);
+  }
   --sans: var(--ui-font, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif);
   --mono: var(--ui-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   /* Text sizes (#1205): @clarusjs/ui's scale (one ratio, 1.2), so the docs and the ui parts on them share it; the
@@ -88,6 +99,14 @@
     --line-highlight: rgba(76, 201, 203, 0.12);
     --line-add: rgba(47, 158, 110, 0.14);
     --line-remove: rgba(208, 69, 59, 0.14);
+    --line-error-bar: var(--ui-danger, #ff8a80);
+    --line-warning-bar: var(--ui-warning, #fdb022);
+    --line-error: rgba(255, 138, 128, 0.12);
+    --line-warning: rgba(253, 176, 34, 0.08);
+    @supports (color: color-mix(in lab, red, red)) {
+      --line-error: color-mix(in oklab, var(--line-error-bar) 12%, transparent);
+      --line-warning: color-mix(in oklab, var(--line-warning-bar) 8%, transparent);
+    }
     color-scheme: dark;
   }
 }
@@ -101,6 +120,14 @@
   --line-highlight: rgba(76, 201, 203, 0.12);
   --line-add: rgba(47, 158, 110, 0.14);
   --line-remove: rgba(208, 69, 59, 0.14);
+  --line-error-bar: var(--ui-danger, #ff8a80);
+  --line-warning-bar: var(--ui-warning, #fdb022);
+  --line-error: rgba(255, 138, 128, 0.12);
+  --line-warning: rgba(253, 176, 34, 0.08);
+  @supports (color: color-mix(in lab, red, red)) {
+    --line-error: color-mix(in oklab, var(--line-error-bar) 12%, transparent);
+    --line-warning: color-mix(in oklab, var(--line-warning-bar) 8%, transparent);
+  }
   color-scheme: dark;
 }
 :root[data-theme='light'] { color-scheme: light; }
@@ -298,8 +325,14 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 .search-page { @apply text-accent; font-size: var(--text-sm); }
 .search-text { @apply text-muted line-clamp-2; font-size: var(--text-sm); }
 
-/* Where the sidebar is shown in place (from 1024px) it has the search box: the header's button would repeat it. */
-@media (min-width: 1024px) { body:has(.sidebar) .site-header .search-button { display: none; } }
+/* The version menu is in the header; the sidebar's copy is for the phone drawer only. */
+@media (min-width: 1024px) { .sidebar .version-menu { display: none; } }
+.version-top button { font-weight: var(--ui-weight-semibold, 600); font-size: var(--text-sm); padding: 4px 10px; border: 1px solid var(--rule); border-radius: var(--ui-radius-full, 999px); }
+.version-top button:hover, .version-top button:has(+ :popover-open) { border-color: var(--accent); }
+.version-top [popover] { left: auto; right: 16px; }
+@supports (position-anchor: --a) { .version-top [popover] { left: auto; right: anchor(right); } }
+/* Phones: the header has no room; the drawer has the menu. */
+@media (max-width: 699px) { .version-top { display: none; } }
 /* The sidebar is a popover (so it can be a drawer on small screens): shown in place from 1024px. */
 /* inset first: it would reset top. */
 .sidebar[popover] { display: block; position: sticky; inset: auto; top: var(--header-height); width: auto; height: auto; max-height: calc(100vh - var(--header-height)); margin: 0; border: 0; border-right: 1px solid var(--rule); background: transparent; color: inherit; overflow-y: auto; }
@@ -307,6 +340,13 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 
 /* On this page */
 .toc { position: sticky; top: var(--header-height); align-self: start; max-height: calc(100vh - var(--header-height)); overflow-y: auto; padding: 36px 16px; font-size: var(--text-md); }
+/* Short screens (a landscape phone, 400% zoom): a sticky header would take a fifth of the height or more, so it
+   scrolls with the page, and the columns beside the content stick to the top instead (#916). */
+@media (max-height: 500px) {
+  html { scroll-padding-top: 16px; }
+  .site-header { position: static; }
+  :is(.sidebar[popover], .toc) { top: 0; max-height: 100vh; }
+}
 .toc p { margin: 0 0 8px; font-weight: var(--ui-weight-semibold, 600); }
 .toc ul, .toc-inline ul { @apply list-none m-0 p-0; }
 .toc li, .toc-inline li { margin: 0 0 6px; }
@@ -341,7 +381,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
   .sidebar-links { display: flex; flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -12px -16px; padding: 12px 16px 16px; background: var(--bg); }
   .sidebar-switch { display: grid; }
   /* The drawer (#370): no search box (the header's button is there) or icons; taller rows, the same 14px text. */
-  .sidebar .sidebar-search, .sidebar .group-icon { display: none; }
+  .sidebar .group-icon { display: none; }
   .sidebar summary { padding-block: 10px; }
   .sidebar details a { padding-block: 6px; }
   .more-button, .social { display: none; }
@@ -391,20 +431,31 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 /* content's playground option: a sample's "Open in playground" link, beside Copy. */
 .code-block .open-playground { grid-area: 1 / 3; margin: 3px 6px 3px 0; padding: 4px 10px; border: 1px solid var(--rule); border-radius: var(--ui-radius-sm, 4px); background: var(--bg); color: var(--muted); font: 600 var(--text-xs) var(--sans); text-decoration: none; }
 .code-block .open-playground:hover { border-color: var(--accent); color: var(--accent); }
+/* A sample marked :embed: the playground itself, in the page. */
+.playground-embed { display: block; width: 100%; height: 640px; margin: 1.25rem 0; border: 1px solid var(--rule); border-radius: var(--ui-radius, 6px); background: var(--bg); }
 .shiki span { color: var(--shiki-light); }
 .shiki { background: var(--shiki-bg); border: 1px solid var(--rule); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .shiki span { color: var(--shiki-dark); } }
 :root[data-theme='dark'] .shiki span { color: var(--shiki-dark); }
-.shiki code { display: block; }
-.shiki .line { display: inline-block; width: 100%; }
+/* Each line is a band as wide as the widest line, and at least as wide as the box, so highlight, diff and focus bands
+   run to the end of the scrolled code (#914). The pre has no side padding: the lines carry it, so a band meets both edges. */
+.shiki { --line-pad: 16px; padding-inline: 0; }
+.shiki code { display: block; width: max-content; min-width: 100%; }
+.shiki .line { display: inline-block; width: 100%; padding: 0 16px 0 var(--line-pad); }
 .shiki .line.highlighted { background: var(--line-highlight); }
 .shiki .line.diff.add { background: var(--line-add); }
 .shiki .line.diff.remove { background: var(--line-remove); }
-.shiki .line.diff.add::before { content: '+ '; }
-.shiki .line.diff.remove::before { content: '- '; }
+/* Diff blocks: a marker column on every line, so added, removed and unchanged lines start at the same place. */
+.shiki.has-diff .line::before { content: ''; display: inline-block; width: 2ch; }
+.shiki .line.diff.add::before { content: '+'; }
+.shiki .line.diff.remove::before { content: '-'; }
+/* Error and warning lines: their tint and a bar at the start (solid for an error, dashed for a warning), which forced
+   colours keep when they drop the tint. The bar takes its width from the padding, so the text doesn't move. */
+.shiki .line.highlighted:is(.error, .warning) { padding-left: calc(var(--line-pad) - 3px); border-left: 3px solid var(--line-error-bar); background: var(--line-error); }
+.shiki .line.highlighted.warning { border-left: 3px dashed var(--line-warning-bar); background: var(--line-warning); }
 .shiki.has-focused .line:not(.focused) { opacity: 0.45; filter: blur(0.5px); }
 .shiki.has-focused:hover .line { opacity: 1; filter: none; }
-.code-block.line-numbers pre { padding-left: 44px; }
+.code-block.line-numbers pre { --line-pad: 8px; padding-left: 36px; } /* bands clear of the 32px number column; text at 44px as before */
 .line-numbers-column { position: absolute; grid-area: 2 / 1; top: 14px; left: 0; width: 32px; display: flex; flex-direction: column; text-align: right; font: var(--text-md)/1.55 var(--mono); color: var(--muted); }
 
 /* ::: code-group: radio tabs, no JavaScript. The checked tab's label is followed by its block. */

@@ -28,7 +28,7 @@ test("only class attributes are read: a class in a component is built on the the
   expect(classes(dir)).toEqual(['bg-accent-soft', 'text-muted'])
   const css = readFileSync(resolve(root, 'src/theme.css'), 'utf8')
   expect(css).toMatch(/\.bg-accent-soft \{\s*background-color: var\(--accent-soft\);/)
-  expect(css).toMatch(/\.font-sans \{\s*font-family: var\(--sans\);/) // the sidebar's ⌘K
+  expect(css).toMatch(/\.text-accent \{\s*color: var\(--accent\);/) // the version menu's current version
   expect(css).not.toContain('tw\\:')
 })
 

@@ -56,7 +56,7 @@ test('/components/button: eight examples, each with its code; loading blocks a s
   await expect(busy).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Click to save' })).toBeEnabled({ timeout: 5000 })
   for (const label of ['Add', 'Search']) {
-    const box = (await page.getByRole('button', { name: label, exact: true }).first().boundingBox())!
+    const box = (await page.locator('main').getByRole('button', { name: label, exact: true }).first().boundingBox())! // the examples', not the header's Search
     expect(Math.round(box.width)).toBe(Math.round(box.height))
   }
   const block = (await page.getByRole('button', { name: 'Create account' }).boundingBox())!

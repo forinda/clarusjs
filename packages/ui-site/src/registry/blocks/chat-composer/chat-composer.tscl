@@ -40,11 +40,16 @@
   function upload(files) {
     attached = [...attached, ...files.map((f) => f.name)]
   }
+  // The extensions this block's text uses, by name: what <editorField> mounts here (its codeBlocks and mentions on, a
+  // placeholder of its own), and what the server's validate(body, extensions) checks a post with. A field of other
+  // extensions is editorField() from @clarusjs/editor on a textarea (the guide's "Your own field").
+  const extensions = ({ base, bold, italic, code, link, codeBlock, mention, markdownShortcuts, history }) =>
+    [base, bold, italic, code, link, codeBlock, mention, markdownShortcuts, history]
   // A message as it was typed. Imported once one is sent: the field has loaded the editor's code by then.
   function show(el, value) {
     let stop
-    import('@clarusjs/editor').then(({ content, composerExtensions }) => {
-      stop = content(el, { value, format: 'json', extensions: composerExtensions() })
+    import('@clarusjs/editor').then((editor) => {
+      stop = editor.content(el, { value, format: 'json', extensions: extensions(editor) })
     })
     return () => stop?.()
   }
@@ -58,7 +63,7 @@
       <li class="none">No messages yet. Type one, @ to mention, / for commands, : for emoji.</li>
     }
   </ul>
-  <form class="composer" (submit)="$event.preventDefault()">
+  <form class="composer" data-focus-box (submit)="$event.preventDefault()">
     <editorField
       class="field"
       attach="interaction"
@@ -127,7 +132,8 @@
       border-radius: var(--ui-radius);
       background: var(--ui-bg);
     }
-    :where(.composer:focus-within) {
+    /* The message's focus (data-focus-box: one ring, the box's; a button below it rings itself, and the box doesn't). */
+    :where(.composer:has([role='textbox']:focus-visible)) {
       outline: var(--ui-focus-width) solid var(--ui-ring);
       outline-offset: var(--ui-focus-offset);
     }

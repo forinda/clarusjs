@@ -2,6 +2,7 @@
 // createEditor and the editor behaviour: the value as a signal in the chosen format, Enter to send (never mid-
 // composition), the empty and over-limit guards, undo, and clean-up.
 import { afterEach, expect, test, vi } from 'vitest'
+import { state } from 'clarusjs/runtime'
 import { Plugin, Selection } from 'prosemirror-state'
 import { composerExtensions } from '../src/extensions/composer.ts'
 import { createEditor, type Editor } from '../src/core/editor.ts'
@@ -287,4 +288,121 @@ test('#1142: an extension that leaves Enter alone (returns false) keeps Enter to
   type(ed, 'hi')
   key(ed, 'Enter')
   expect(onSend).toHaveBeenCalledTimes(1)
+})
+
+test('#1140: active() asks an extension first (with arguments), looks at ancestors for a node, and matches attributes', () => {
+  const lists = defineExtension({
+    name: 'lists',
+    nodes: {
+      bullet_list: { group: 'block', content: 'list_item+', parseDOM: [{ tag: 'ul' }], render: () => ['ul', 0] },
+      list_item: { content: 'paragraph block*', parseDOM: [{ tag: 'li' }], render: () => ['li', 0] },
+      heading: { group: 'block', content: 'inline*', attrs: { level: { default: 1 } }, parseDOM: [1, 2].map((level) => ({ tag: `h${level}`, attrs: { level } })), render: (n) => [`h${n.attrs.level}`, 0] },
+    },
+    active: () => ({ heading: (state, level?: number) => state.selection.$from.parent.type.name === 'heading' && (level === undefined || state.selection.$from.parent.attrs.level === level) }),
+  })
+  const ed = createEditor({ element: mount(), extensions: [...composerExtensions(), lists], format: 'html', value: '<h2>Title</h2><ul><li><p>item</p></li></ul>' })
+  const at = (text: string) => {
+    let pos = 0
+    ed.view.state.doc.descendants((n, p) => { if (n.isText && n.text === text) pos = p + 1 })
+    ed.view.dispatch(ed.view.state.tr.setSelection(Selection.near(ed.view.state.doc.resolve(pos))))
+  }
+  at('Title')
+  expect(ed.active('heading')).toBe(true)
+  expect(ed.active('heading', 2)).toBe(true)
+  expect(ed.active('heading', 1)).toBe(false)
+  expect(ed.active('bulletList')).toBe(false)
+  at('item')
+  expect(ed.active('heading')).toBe(false)
+  expect(ed.active('bulletList')).toBe(true) // an ancestor, by command-style name
+  expect(ed.active('bullet_list')).toBe(true)
+  expect(ed.active('list_item')).toBe(true)
+  expect(ed.active('paragraph')).toBe(true)
+  // without an extension's own: attributes match a node's, any ancestor's
+  ed.view.dispatch(ed.view.state.tr.setSelection(Selection.atStart(ed.view.state.doc)))
+  const plain = createEditor({ element: mount(), extensions: [...composerExtensions(), defineExtension({ ...lists, active: undefined })], format: 'html', value: '<h2>Title</h2>' })
+  plain.view.dispatch(plain.view.state.tr.setSelection(Selection.atStart(plain.view.state.doc)))
+  expect(plain.active('heading', { level: 2 })).toBe(true)
+  expect(plain.active('heading', { level: 1 })).toBe(false)
+})
+
+test('select(from, to) selects text (kept inside the document) and focuses', async () => {
+  const el = document.createElement('div')
+  document.body.append(el)
+  const ed = createEditor({ element: el, extensions: composerExtensions(), format: 'html', value: '<p>hello</p>' })
+  ed.select(2, 4)
+  expect([ed.view.state.selection.from, ed.view.state.selection.to]).toEqual([2, 4])
+  ed.select(99)
+  expect(ed.view.state.selection.empty && ed.view.state.selection.from).toBe(6)
+  expect(document.activeElement).toBe(ed.view.dom)
+})
+test('#1141: editable is a signal: off, the field is read-only (contenteditable, aria-readonly) and commands refuse; on again, it edits', () => {
+  const ed = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', value: '<p>hi</p>' })
+  expect(ed.editable.get()).toBe(true)
+  expect(ed.view.dom.getAttribute('contenteditable')).toBe('true')
+  expect(ed.view.dom.hasAttribute('aria-readonly')).toBe(false)
+  ed.editable.set(false)
+  expect(ed.view.editable).toBe(false)
+  expect(ed.view.dom.getAttribute('contenteditable')).toBe('false')
+  expect(ed.view.dom.getAttribute('aria-readonly')).toBe('true')
+  ed.view.dispatch(ed.view.state.tr.setSelection(Selection.atStart(ed.view.state.doc)))
+  expect(ed.can('bold')).toBe(false)
+  expect(ed.run('undo')).toBe(false)
+  // a transaction of the app's own (a reply streaming in) still applies
+  ed.view.dispatch(ed.view.state.tr.insertText('!', ed.view.state.doc.content.size - 1))
+  expect(ed.value.get()).toBe('<p>hi!</p>')
+  ed.editable.set(true)
+  expect(ed.view.dom.getAttribute('contenteditable')).toBe('true')
+  expect(ed.view.dom.hasAttribute('aria-readonly')).toBe(false)
+  expect(ed.can('bold')).toBe(true)
+  const fixed = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html', editable: false })
+  expect(fixed.editable.get()).toBe(false)
+  expect(fixed.view.dom.getAttribute('aria-readonly')).toBe('true')
+})
+test('#1231: canSend decides what Enter and send() send: attachments and no text, here; the default is unchanged', () => {
+  const onSend = vi.fn()
+  const files: string[] = []
+  const ed = createEditor({
+    element: mount(), extensions: composerExtensions(), format: 'html', onSend,
+    canSend: ({ blank, over }) => !over && (!blank || files.length > 0),
+  })
+  key(ed, 'Enter')
+  expect(onSend).not.toHaveBeenCalled() // blank, nothing attached
+  files.push('photo.png')
+  expect(key(ed, 'Enter').defaultPrevented).toBe(true)
+  expect(onSend).toHaveBeenCalledTimes(1)
+  // what canSend is given
+  let seen: { text: string; blank: boolean; over: boolean; editor: Editor } | undefined
+  const other = createEditor({
+    element: mount(), extensions: composerExtensions(), format: 'json', onSend, maxLength: 2,
+    canSend: ({ doc, blank, over, editor }) => { seen = { text: doc.textContent, blank, over, editor }; return false },
+  })
+  type(other, 'abc')
+  expect(other.send()).toBe(false)
+  expect(seen).toEqual({ text: 'abc', blank: false, over: true, editor: other })
+  expect(other.view.state.doc.textContent).toBe('abc') // not sent, not cleared
+})
+
+test('#1155: sendable follows the document through the same check as send(): blank, over the limit, or canSend', () => {
+  let files = 0
+  const flag = state(0)
+  const ed = createEditor({
+    element: mount(), extensions: composerExtensions(), format: 'json', onSend: () => {}, maxLength: 3,
+    canSend: ({ blank, over }) => !over && (!blank || flag.get() + files > 0),
+  })
+  expect(ed.sendable.get()).toBe(false)
+  type(ed, 'ab')
+  expect(ed.sendable.get()).toBe(true)
+  type(ed, 'cd')
+  expect(ed.sendable.get()).toBe(false) // over
+  ed.clear()
+  expect(ed.sendable.get()).toBe(false)
+  flag.set(1) // a signal canSend reads (an upload list): sendable follows it too
+  expect(ed.sendable.get()).toBe(true)
+  const plain = createEditor({ element: mount(), extensions: composerExtensions(), format: 'json' })
+  type(plain, 'x')
+  expect(plain.sendable.get()).toBe(false) // no onSend: nothing to send
+})
+test('#1415: the field keeps white-space: pre-wrap itself, so a space typed after a mark is stored as typed', () => {
+  const { view } = createEditor({ element: mount(), extensions: composerExtensions(), format: 'html' })
+  expect(view.dom.style.whiteSpace).toBe('pre-wrap')
 })

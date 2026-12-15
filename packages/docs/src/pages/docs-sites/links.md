@@ -19,6 +19,10 @@ Or link by route, from the site's root: `[Setup](/guide/getting-started)`. Under
 
 Every heading gets an id from its text: `## Code groups` is `#code-groups`. Link to it from the same page with `[groups](#code-groups)`, or from another with `/guide/x#code-groups`. "On this page" lists a page's `##` and `###` headings.
 
+### Choosing an id {#heading-ids}
+
+End a heading with `{#id}` to choose its id: `## Install it {#setup}` is `#setup`, and keeps it when you reword the heading. The `{#id}` isn't shown, in the heading, "On this page" or search. The id is used as written, and holds letters, digits, `_`, `.`, `:` and `-` (a heading with anything else there keeps the `{…}` as text and gets an id from its text). Only a `{#id}` at the very end counts, never one in `` `code` ``, and an id already on the page gets a number like any other (`setup-1`).
+
 ## Checked at build time
 
 Every build checks links once all pages are written, each problem with its file, line and a "did you mean" suggestion:

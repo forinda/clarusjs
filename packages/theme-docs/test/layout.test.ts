@@ -23,7 +23,7 @@ beforeAll(async () => {
   brand: { text: 'acme', accent: '.dev' },
   learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' },
   codeGroups: 'scroll',
-  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
+  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
   social: [{ label: 'GitHub', href: 'https://github.com/acme/x', icon: 'github' }],
   menuLinks: [{ label: 'Releases', href: '/guide/next' }, { label: 'Guide', href: 'https://example.com/guide' }],
   editLink: 'https://example.com/edit/:file',
@@ -36,6 +36,7 @@ beforeAll(async () => {
   w('src/pages/guide/start.tscl', page('Start', '/guide/start', "<h1>Start</h1><h2 id=\"one\">One</h2>@slot('sidebar-top') {<p class=\"promo\">Promo</p>}@slot('footer') {<p>Custom footer</p>}@slot('header-end') {<button class=\"tune\">Tune</button>}"))
   w('src/pages/guide/next.tscl', page('Next', '/guide/next', '<h1>Next</h1>'))
   w('src/pages/guide/extra.tscl', page('Extra', '/guide/extra', '<h1>Extra</h1>'))
+  w('src/pages/guide/inner.tscl', page('Inner', '/guide/inner', '<h1>Inner</h1>'))
   w('src/pages/index.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../config.ts'\n<layout [config]=\"config\" [title]=\"'Home'\"><h1>Home</h1></layout>\n")
   const lesson = (path: string, body: string) => `@import lesson from '@clarusjs/theme-docs/lesson.tscl'\n@import { config } from '../../config.ts'\n<lesson [config]="config" [title]="'One'" [path]="'${path}'" [headings]="[{ id: 'read', text: 'Read', level: 2 }, { id: 'sub', text: 'Sub', level: 3 }, { id: 'write', text: 'Write', level: 2 }]">${body}</lesson>\n`
   w('src/pages/learn/one.tscl', '@import quiz from \'@clarusjs/theme-docs/quiz.tscl\'\n' + lesson('/learn/one', '<h1>One</h1><p>Intro</p><section class="step" aria-labelledby="read"><h2 id="read">Read</h2></section><section class="step" aria-labelledby="write"><h2 id="write">Write</h2><quiz [name]="\'quiz-0\'" [question]="\'Pick b\'" [options]="[\'a\', \'b\']" [answer]="1"><p>Because.</p></quiz><quiz [name]="\'quiz-1\'" [question]="\'How many times does for (1..4) run?\'" [options]="[\'3\', \'4\']" [answer]="1">@slot(\'question\') {How many times does <code>for (1..4)</code> run?}<p>Four.</p></quiz></section>'))
@@ -62,6 +63,13 @@ beforeAll(async () => {
   await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [themeDocs(), clarusjs()] })).buildApp()
   html = unscoped(readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8'))
 }, 120_000)
+
+test('#852: <meta charset> is the first thing in <head>, before the theme\'s inline scripts, on pages and lessons', () => {
+  for (const page of ['guide/start', 'learn/one']) {
+    const built = readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8')
+    expect(built, page).toMatch(/<head>\s*<meta charset="utf-8">/)
+  }
+})
 
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {
   expect(html).toMatch(/<a class="brand" href="\/"><span>acme<span class="js">\.dev<\/span><\/span><\/a>/)
@@ -180,10 +188,10 @@ test('#360: the layout is made of public parts, each usable on its own', () => {
   for (const part of ['header', 'sidebar', 'contents', 'page-footer', 'footer']) expect(layout).toContain(`from './parts/${part}.tscl'`)
 })
 
-test('#369: the docs sidebar as designed: search, groups with an icon and a chevron that collapse, a guide line, the current page marked, badges', () => {
+test('#369: the docs sidebar as designed: groups with an icon and a chevron that collapse, a guide line, the current page marked, badges', () => {
   const sidebar = /<div id="sidebar"[\s\S]*?(?=<main)/.exec(html)![0]
-  // Search at the top, opening the same dialog as the header's button (and Ctrl/⌘K).
-  expect(sidebar).toMatch(/<button type="button" [^>]*data-search-open[^>]*>[\s\S]*Search[\s\S]*<kbd[^>]*>⌘K<\/kbd>/)
+  // No search box: search is the header's, on every page and at every width.
+  expect(sidebar).not.toContain('data-search-open')
   // Groups are <details>: the current page's group open, a collapsed one closed, each with its icon.
   expect(sidebar).toMatch(/<details [^>]*data-group="Basics"[^>]*open[^>]*>\s*<summary[^>]*>[\s\S]*?<svg[^>]*data-icon="book"[\s\S]*?Basics[\s\S]*?<\/summary>/)
   expect(sidebar).toMatch(/<details [^>]*data-group="Tools"(?![^>]*open)[^>]*>/)
@@ -194,6 +202,18 @@ test('#369: the docs sidebar as designed: search, groups with an icon and a chev
 test('#369: a collapsed group holding the current page is open', () => {
   const extra = unscoped(readFileSync(resolve(root, 'dist/client/guide/extra/index.html'), 'utf8'))
   expect(extra).toMatch(/<details [^>]*data-group="Tools"[^>]*open/)
+})
+
+test('#1498: a group inside a group is a nested list item with its own <details>; the current page\'s chain is open', () => {
+  const page = (path: string) => /<div id="sidebar"[\s\S]*?(?=<main)/.exec(unscoped(readFileSync(resolve(root, `dist/client${path}/index.html`), 'utf8')))![0]
+  const inner = page('/guide/inner')
+  // Tools > Deep > Deeper > Inner: each a <details> in an <li> of its parent's list, all open, the page marked.
+  expect(inner).toMatch(/<details [^>]*data-group="Tools"[^>]*open[\s\S]*?<li[^>]*>\s*<details [^>]*data-group="Deep"[^>]*open[^>]*>\s*<summary[^>]*>[\s\S]*?Deep[\s\S]*?<\/summary>\s*<ul[^>]*>\s*<li[^>]*>\s*<details [^>]*data-group="Deeper"[^>]*open[\s\S]*?<a [^>]*href="\/guide\/inner" aria-current="page"/)
+  // Elsewhere the collapsed nested groups stay closed.
+  expect(page('/guide/extra')).toMatch(/<details [^>]*data-group="Deep"(?![^>]*open)[^>]*>/)
+  // prev/next walk into the nested group: the pager's Next link, not the sidebar's.
+  const pager = /<footer class="page-footer">[\s\S]*?<\/footer>/.exec(unscoped(readFileSync(resolve(root, 'dist/client/guide/extra/index.html'), 'utf8')))![0]
+  expect(pager).toMatch(/<a class="next" href="\/guide\/inner"[^>]*>[\s\S]{0,200}Inner/)
 })
 
 test('#370: the phone drawer as designed: "Menu", a switch between sections, and a links row (menuLinks, then social)', () => {

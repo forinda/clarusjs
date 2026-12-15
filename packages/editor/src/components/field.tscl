@@ -10,13 +10,14 @@
   makes Enter a new line and Ctrl/⌘+Enter send. Files pasted or dropped go to (files). With [name] in a form it posts
   the value under that name, and <name>-format: 'text' (posted with no JavaScript), 'json' or 'html'. Pass that to
   validate() from @clarusjs/editor/server.
+  It's the editorField() behaviour on its textarea: for extensions of your own (an island's props can't carry them),
+  use that behaviour in an island of yours.
   Headless: data-part="editor" (the textarea, then the editor's box, whose editable is [role='textbox']).
 --}}
 
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
-  import { editor, editorOf } from '@clarusjs/editor/editor'
-  import type { Editor } from '@clarusjs/editor'
+  import { editorField } from '@clarusjs/editor/field'
   import { composerExtensions } from '@clarusjs/editor/extensions'
   import { plainText } from '@clarusjs/editor/plain-text'
   const props = defProps<{
@@ -44,85 +45,59 @@
   /** The text, bound two ways with [(value)]. */
   let value = defModel<any>(() => '')
   const emit = defEvents<{ send: { value: any }; files: { files: File[] } }>()
-  // The editor replaces the textarea once attached (a microtask later, so the loader's replay finds the textarea).
-  let ready = state(false)
   const initial = plainText(value, props.format)
-  let draft: { text: string; caret: number | undefined; focused: boolean } = { text: initial, caret: undefined, focused: false }
-  let hidden: HTMLInputElement | undefined
-  // the format the running editor serializes (fixed when it mounts): what the form says it posts
-  let posted = state(props.format)
   const key = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
 
-  function takeOver(textarea: HTMLTextAreaElement) {
+  // The editor takes over the textarea a microtask after attaching, so the loader's replay finds the textarea.
+  function mount(textarea: HTMLTextAreaElement) {
+    let stop: (() => void) | undefined
+    let gone = false
     queueMicrotask(() => {
-      draft = { text: textarea.value, caret: textarea.selectionStart, focused: document.activeElement === textarea }
-      ready = true
+      if (gone) return
+      stop = editorField(textarea, {
+        extensions: composerExtensions({ codeBlocks: props.codeBlocks, mentions: props.mentions, placeholder: props.placeholder }),
+        format: props.format,
+        label: props.label,
+        enterSends: props.enterSends,
+        maxLength: props.maxLength || undefined,
+        value,
+        // (send), then, unless cancelled, the form posts it (as it would with no JavaScript)
+        onSend: (v) => emit('send', { value: v }),
+        onChange: (v) => {
+          value = v
+        },
+        onFiles: (files) => emit('files', { files }),
+        ready(ed) {
+          // A new value from the parent ([(value)]) replaces the document. Only a change: onChange reaches value
+          // through the parent, so until it does value is the old one, which must not undo what was typed.
+          let seen = value
+          return effect(() => {
+            const v = value
+            if (v === seen) return
+            seen = v
+            // a parent passes back a copy of what was written: the same document is no change (or the two would loop)
+            if (key(v) !== key(ed.value.get())) ed.value.set(v)
+          })
+        },
+      })
     })
-  }
-  // (send), then, unless cancelled and with [name] in a form, the form posts it (as it would with no JavaScript).
-  function sent(v: string | object) {
-    // a form that isn't valid yet (another field required): it says so, and nothing is sent or cleared
-    if (props.name && hidden?.form && !hidden.form.reportValidity()) return false
-    if (!emit('send', { value: v })) return false
-    if (props.name && hidden?.form) {
-      hidden.value = typeof v === 'string' ? v : JSON.stringify(v)
-      hidden.form.requestSubmit()
-    }
-  }
-  function mount(el: HTMLElement) {
-    posted = props.format
-    const stop = editor(el, {
-      extensions: composerExtensions({ codeBlocks: props.codeBlocks, mentions: props.mentions, placeholder: props.placeholder }),
-      format: props.format,
-      label: props.label,
-      enterSends: props.enterSends,
-      maxLength: props.maxLength || undefined,
-      // untouched: the rich value, the caret where it was; typed in: what was typed
-      ...(draft.text === initial ? { value, caret: draft.caret } : { text: { value: draft.text, caret: draft.caret } }),
-      onSend: sent,
-      onFiles: (files) => emit('files', { files }),
-    })
-    const ed = editorOf(el) as Editor // just made by editor() above
-    const write = effect(() => {
-      value = ed.value.get()
-    })
-    // A new value from the parent ([(value)]) replaces the document. Only a change: the write above reaches value
-    // through the parent, so until it does value is the old one, which must not undo what was typed.
-    let seen = value
-    const read = effect(() => {
-      const v = value
-      if (v === seen) return
-      seen = v
-      // a parent passes back a copy of what was written: the same document is no change (or the two would loop)
-      if (key(v) !== key(ed.value.get())) ed.value.set(v)
-    })
-    if (draft.focused) ed.focus()
     return () => {
-      read()
-      write()
-      stop()
+      gone = true
+      stop?.()
     }
   }
 </script>
 
-@if (ready) {
-  <div [id]="props.id" data-part="editor" [use]="mount"></div>
-  @if (props.name) {
-    <input type="hidden" [name]="props.name" [value]="typeof value === 'string' ? value : JSON.stringify(value)" [use]="(el) => { hidden = el }" />
-    <input type="hidden" [name]="props.name + '-format'" [value]="posted" />
-  }
-} @else {
-  <textarea
-    [id]="props.id"
-    data-part="editor"
-    [name]="props.name || false"
-    [placeholder]="props.placeholder || false"
-    [aria-label]="props.label"
-    [rows]="props.rows"
-    [value]="initial"
-    [use]="takeOver"
-  ></textarea>
-  @if (props.name) {
-    <input type="hidden" [name]="props.name + '-format'" value="text" />
-  }
+<textarea
+  [id]="props.id"
+  data-part="editor"
+  [name]="props.name || false"
+  [placeholder]="props.placeholder || false"
+  [aria-label]="props.label"
+  [rows]="props.rows"
+  [value]="initial"
+  [use]="mount"
+></textarea>
+@if (props.name) {
+  <input type="hidden" [name]="props.name + '-format'" value="text" />
 }

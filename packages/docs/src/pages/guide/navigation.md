@@ -25,6 +25,7 @@ Three things describe the current page, and each has a store an island reads wit
 
 - **Both follow every move**: links, Back and Forward, `navigate()`, `setSearch()`, and the page's own `history.pushState()` and `history.replaceState()`, in browsers with or without the Navigation API.
 - **Both are `null` on the server**, which renders the page before any visitor's URL exists for a prerendered page. Write templates so `null` renders a sensible default (as above), or pass what the server knows as a prop.
+- **The hash never reaches the server.** A tab picked from `here?.hash` renders the default on the server; when the island attaches, its text, `@if` branches and child components show the hash's tab, children's attributes included (`aria-selected`, `class`). Two limits: `tabindex` and `open` stay as the server wrote them, since a behaviour may have set them first, and an attribute the browser's render leaves out is kept, not removed. So give a child's attribute a value in every case (`aria-current="false"`, not `null`) when the hash can change it.
 - **Route params** (`/blog/[slug]`) belong to the page: its `load()` gets `params` and returns them as inputs (see [Routing](/guide/routing#loading-data)). Pass the ones an island needs as props: `<likeButton [slug]="slug" />`.
 
 ## Moving
@@ -90,11 +91,12 @@ To stay put on any other change, pass `scroll: false`:
 
 ```ts
 navigate('/inbox?selected=42', { scroll: false })  // the list stays where it was
+navigate('#comments', { scroll: false })            // the #hash changes, the page doesn't move
 ```
 
 ## Focus {since=0.25.0}
 
-After a page change, focus moves to the new page's heading (`main h1`, or the `#hash` target) and its title is announced, so keyboard and screen reader users know where they are. A navigation that keeps the scroll position keeps focus too: `setSearch()` from a search field leaves the field focused while the results change, and the title isn't announced on each keystroke. `focus` says otherwise, either way:
+After a page change, focus moves to the new page's heading (`main h1`; the `#hash` target, or an `autofocus` field in the new content, comes first) and its title is announced, so keyboard and screen reader users know where they are. A navigation that keeps the scroll position keeps focus too: `setSearch()` from a search field leaves the field focused while the results change, and the title isn't announced on each keystroke. `focus` says otherwise, either way:
 
 ```ts
 setSearch({ q }, { focus: true })              // a search page that does want to move to its heading

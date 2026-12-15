@@ -103,14 +103,14 @@
   },
   "devDependencies": {
     "@clarusjs/language-server": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/vscode": "~1.91.0",
-    "@volar/test-utils": "~2.4.32",
+    "@volar/test-utils": "~2.4.33",
     "@vscode/vsce": "^4.1.1",
     "clarusjs": "workspace:*",
-    "shiki": "^4.6.0",
+    "shiki": "^4.6.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2",
     "vscode-languageclient": "^11.0.0",
     "vscode-uri": "^3.2.0"

@@ -6,7 +6,7 @@ import * as server from 'clarusjs/runtime/server'
 import * as forms from 'clarusjs/forms'
 import * as fetching from 'clarusjs/fetch'
 
-type Message = { id: number; server: string; client: string | null; css?: string; styles?: string }
+type Message = { id: number; server: string; client: string | null; css?: string; styles?: string; editor?: string }
 
 ;(globalThis as { __cl_repl?: object }).__cl_repl = { 'clarusjs/runtime': runtime, 'clarusjs/runtime/server': server, 'clarusjs/forms': forms, 'clarusjs/fetch': fetching }
 
@@ -79,7 +79,7 @@ addEventListener('unhandledrejection', (event) => report(event.reason))
 addEventListener('message', async (event: MessageEvent<Message>) => {
   // Only the page that made this frame: never a sibling frame or a window that got hold of this one.
   if (event.source !== parent) return
-  const { id, server: serverCode, client, css, styles } = event.data ?? ({} as Message)
+  const { id, server: serverCode, client, css, styles, editor } = event.data ?? ({} as Message)
   // The playground's styles.css (#1389): with each run, and on its own as it's edited (a text node, never HTML).
   if (typeof styles === 'string') document.getElementById('repl-styles')!.textContent = styles
   if (typeof id !== 'number' || typeof serverCode !== 'string' || current) return // one run per frame
@@ -88,6 +88,8 @@ addEventListener('message', async (event: MessageEvent<Message>) => {
   // The component's <style> (scoped by the compiler, as in a build), as a text node: never parsed as HTML.
   if (typeof css === 'string' && css) document.head.append(Object.assign(document.createElement('style'), { textContent: css }))
   try {
+    // The editor's modules (bundle.ts), sent only with code that imports them: in place before that code runs.
+    if (typeof editor === 'string') Object.assign((globalThis as { __cl_repl?: object }).__cl_repl!, (await load(editor)).default)
     const html = await (await load(serverCode)).render({})
     out.innerHTML = html
     where = 'browser'

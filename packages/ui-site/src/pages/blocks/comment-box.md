@@ -20,6 +20,15 @@ layout: "/src/layouts/wide.tscl"
 
 ## Use it
 
-Copy `comment-box.tscl` into `src/components/` and `editor.css` into `src/components/ui/`, and install `@clarusjs/editor`. Replace `post` and `find` with your own. Here Enter is a new line (`[enterSends]="false"`) and Ctrl/⌘+Enter, or Comment, posts. Preview shows the draft as it will look, through the `content` behaviour. Check what's sent on the server with `validate()` from `@clarusjs/editor/server` before you store it.
+Copy `comment-box.tscl` into `src/components/` and `editor.css` into `src/components/ui/`, and install `@clarusjs/editor`. Replace `post` and `find` with your own. Here Enter is a new line (`[enterSends]="false"`) and Ctrl/⌘+Enter, or Comment, posts. Preview shows the draft as it will look, through the `content` behaviour. Check what's sent on the server with `validate()` from `@clarusjs/editor/server` before you store it, with the same extensions the block names:
+
+```ts
+import { base, bold, code, codeBlock, history, italic, link, markdownShortcuts, mention } from '@clarusjs/editor'
+import { validate } from '@clarusjs/editor/server'
+
+const extensions = [base, bold, italic, code, link, codeBlock, mention, markdownShortcuts, history] // the block's own list
+const result = validate(body, extensions, { format: 'json' })
+if (!result.ok) return new Response(result.error, { status: 422 })
+```
 
 <needs name="comment-box" />

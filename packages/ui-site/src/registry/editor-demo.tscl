@@ -3,13 +3,14 @@
 @import editorToolbar from '@clarusjs/editor/components/toolbar.tscl'
 @import editorTool from '@clarusjs/editor/components/tool.tscl'
 @import editorCount from '@clarusjs/editor/components/count.tscl'
+@import editorBubble from '@clarusjs/editor/components/bubble.tscl'
 
 <script>
   let notes = state('')
 </script>
 
 <div class="demo">
-  <editorToolbar [field]="'demo-notes'">
+  <editorToolbar [field]="'demo-notes'" overflow="More">
     <editorTool command="bold" label="Bold"><b>B</b></editorTool>
     <editorTool command="italic" label="Italic"><i>I</i></editorTool>
     <editorTool command="code" label="Code">&lt;/&gt;</editorTool>
@@ -18,6 +19,13 @@
   </editorToolbar>
   <editorField attach="interaction" [id]="'demo-notes'" [label]="'Notes'" [placeholder]="'Write, or type **bold**…'" [enterSends]="false" [maxLength]="1000" [(value)]="notes" />
   <editorCount [field]="'demo-notes'" />
+  <editorBubble [field]="'demo-notes'">
+    <editorToolbar [field]="'demo-notes'" label="Format selection">
+      <editorTool command="bold" label="Bold"><b>B</b></editorTool>
+      <editorTool command="italic" label="Italic"><i>I</i></editorTool>
+      <editorTool command="code" label="Code">&lt;/&gt;</editorTool>
+    </editorToolbar>
+  </editorBubble>
 </div>
 
 <style scoped>

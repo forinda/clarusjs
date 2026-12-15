@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { pagesNav } from '@clarusjs/theme-docs/nav.ts'
+import { pagesIn, pagesNav } from '@clarusjs/theme-docs/nav.ts'
 import { readPages } from '@clarusjs/theme-docs/vite.js'
 import { sidebar } from '../src/sidebar.ts'
 import AxeBuilder from '@axe-core/playwright'
@@ -12,7 +12,7 @@ const sections = pagesNav(sidebar, readPages(resolve(import.meta.dirname, '../sr
 // Docs (Guide, Reference) have the sidebar, edit links and pager; Learn's lessons use the lesson layout, and the
 // playground is an app (the theme's `app` layout: no sidebar). Both are still among `pages` below.
 const docSections = sections.filter((s) => s.key !== 'learn' && s.key !== 'repl')
-const items = (list: typeof sections) => list.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => ({ path: i.href, title: i.title, section: s.key }))))
+const items = (list: typeof sections) => list.flatMap((s) => s.groups.flatMap((g) => pagesIn(g.items).map((i) => ({ path: i.href, title: i.title, section: s.key }))))
 // Every docs page in the sidebar, in sidebar order; every page there is, plus the home page.
 const docs = items(docSections)
 const pages = [{ path: '/', title: 'clarusjs' }, ...items(sections)]
@@ -158,7 +158,7 @@ test('every sidebar link lands on a page, and the edit link points at its source
   for (const section of docSections) {
     await page.goto(section.href)
     const hrefs = await page.locator('.sidebar details[data-group] ul a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
-    expect(hrefs).toEqual(section.groups.flatMap((g) => g.items.map((i) => i.href)))
+    expect(hrefs).toEqual(section.groups.flatMap((g) => pagesIn(g.items).map((i) => i.href)))
   }
   await page.goto('/guide/lists')
   await expect(page.locator('a.edit')).toHaveAttribute('href', /\/packages\/docs\/src\/pages\/guide\/lists\.md$/) // a Markdown page
@@ -227,7 +227,7 @@ test('home: the list island adds and removes rows by key, with @empty', async ({
 test('previous and next follow sidebar order within each section', async ({ page }) => {
   test.setTimeout(90_000) // every page in order (~30 s since the Docs sites section)
   for (const section of docSections) {
-    const items = section.groups.flatMap((g) => g.items)
+    const items = section.groups.flatMap((g) => pagesIn(g.items))
     for (const [i, item] of items.entries()) {
       await page.goto(item.href)
       const prev = page.locator('.pager a.prev')
@@ -336,7 +336,7 @@ test('#1207: the chrome\'s buttons and inputs use the page\'s font, and the them
   await page.goto('/guide/islands')
   const fonts = await page.evaluate(() => {
     const font = (el: Element | null) => el && getComputedStyle(el).fontFamily
-    return { body: font(document.body), toggle: font(document.querySelector('.theme-toggle')), search: font(document.querySelector('.sidebar-search')) }
+    return { body: font(document.body), toggle: font(document.querySelector('.theme-toggle')), search: font(document.querySelector('.site-header .search-button')) }
   })
   expect(fonts.toggle).toBe(fonts.body)
   expect(fonts.search).toBe(fonts.body)
@@ -409,8 +409,9 @@ test('the route manifest matches what the browser loads', async ({ page }) => {
   // Every sidebar page, plus the pages dynamic routes generate (release notes per version, the client tour), 404 and 500.
   const routes = Object.keys(manifest.routes)
   // /api/demo-stats and /api/demo-records are the Fetching guide's endpoints (server routes), not sidebar pages.
-  // /members is the Auth guide's guarded page (#457); /demos/ pages are linked from the guides, not the sidebar.
-  const generated = (r: string) => r.startsWith('/releases/') || r.startsWith('/tour/') || r === '/404' || r === '/500' || r.startsWith('/api/') || r === '/members' || r.startsWith('/demos/')
+  // /members is the Auth guide's guarded page (#457); /demos/ pages are linked from the guides, not the sidebar;
+  // /repl/embed is the playground for other pages' iframes (#1390).
+  const generated = (r: string) => r.startsWith('/releases/') || r.startsWith('/tour/') || r === '/404' || r === '/500' || r.startsWith('/api/') || r === '/members' || r.startsWith('/demos/') || r === '/repl/embed'
   expect(routes.filter((r) => !generated(r)).sort()).toEqual(pages.map((p) => p.path).sort())
   for (const path of ['/', '/guide/state']) {
     const route = manifest.routes[path]
@@ -813,9 +814,9 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   await expect(dialog.getByRole('status')).toHaveText('No results for "zzqqxx"')
   await page.keyboard.press('Escape')
   await expect(dialog).not.toBeVisible()
-  // The sidebar's search box opens the same dialog (#369: the header button hides where the sidebar shows); while it's
-  // open, the page behind is inert (focus stays inside).
-  await page.locator('#sidebar [data-search-open]').click()
+  // The header's button opens the same dialog (at every width); while it's open, the page behind is inert
+  // (focus stays inside).
+  await page.locator('.site-header .search-button').click()
   await expect(dialog).toBeVisible()
   for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
   expect(await page.evaluate(() => !!document.activeElement?.closest('dialog'))).toBe(true)
@@ -839,6 +840,56 @@ test('#916: an in-page jump puts its heading below the sticky header, not under 
   const heading = (await page.locator('#cleaning-up').boundingBox())!
   expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
   expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
+})
+
+test('#916: on a short screen (a landscape phone) the headers and the lesson bar scroll with the page', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  // A docs page: scrolled, its header has gone; a jump still lands its heading at the top, in view.
+  await page.goto('/guide/islands#cleaning-up')
+  expect((await page.locator('header.site-header').boundingBox())!.y).toBeLessThan(0)
+  const heading = (await page.locator('#cleaning-up').boundingBox())!
+  expect(heading.y).toBeGreaterThanOrEqual(0)
+  expect(heading.y + heading.height).toBeLessThanOrEqual(390 / 2)
+  // A lesson: the bar is after the lesson, not over it, and the lesson header scrolls away.
+  await page.goto('/learn/first-page')
+  const bar = page.locator('.lesson-bar')
+  await expect(bar).toBeVisible()
+  expect((await bar.boundingBox())!.y).toBeGreaterThanOrEqual(390)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  expect((await page.locator('.lesson-header').boundingBox())!.y).toBeLessThan(0)
+  await expect(bar).toBeInViewport()
+  // A taller screen keeps them in place.
+  await page.setViewportSize({ width: 844, height: 800 })
+  await expect(page.locator('.lesson-header')).toBeInViewport()
+  expect((await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeCloseTo(800, 0)
+})
+
+test('review #1471: on a short, narrow screen the step segments stay on the lesson header\'s bottom edge', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 400 })
+  await page.goto('/learn/first-page')
+  const header = (await page.locator('.lesson-header').boundingBox())!
+  const segments = (await page.locator('.lesson-header .segments').boundingBox())!
+  expect(Math.abs(segments.y + segments.height / 2 - (header.y + header.height))).toBeLessThanOrEqual(2) // its border: 1px
+})
+
+test('review #1471: without color-mix() an error or warning line keeps a faint tint, not a solid fill', async ({ page }) => {
+  await page.goto('/docs-sites/code-blocks')
+  // A browser without color-mix() skips the @supports blocks: drop them, as it would.
+  await page.evaluate(() => {
+    const walk = (parent: { cssRules: CSSRuleList; deleteRule(index: number): void }) => {
+      for (let k = parent.cssRules.length - 1; k >= 0; k--) {
+        const rule = parent.cssRules[k]!
+        if (rule instanceof CSSSupportsRule && rule.conditionText.includes('color-mix')) parent.deleteRule(k)
+        else if ('cssRules' in rule) walk(rule as CSSGroupingRule)
+      }
+    }
+    for (const sheet of document.styleSheets) walk(sheet)
+  })
+  for (const kind of ['error', 'warning']) {
+    const bg = await page.locator(`.shiki .line.highlighted.${kind}`).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+    const alpha = bg.match(/[\d.]+/g)!.map(Number)[3] ?? 1 // rgb(r, g, b) is opaque
+    expect(alpha, `${kind}: ${bg}`).toBeLessThan(0.2)
+  }
 })
 
 test('#916: inline code wraps at 320px instead of widening the page', async ({ page }) => {
@@ -1297,6 +1348,25 @@ test('large forms: a section, lines bound by index, derived total and validation
   await expect(order.getByRole('alert')).toHaveCount(0) // reset clears what was shown
 })
 
+test('large forms: removing a line keeps touched state with its line (rows keyed by id, #841)', async ({ page }) => {
+  await page.goto('/guide/forms')
+  const order = page.locator('cl-island[c="order-form"]')
+  await expect(order).toHaveAttribute('data-cl-ready', '')
+  await order.getByRole('button', { name: 'Add a line' }).click()
+  await order.getByLabel('Quantity 1').fill('2') // line 1: touched, valid
+  await order.getByLabel('Price 1').focus()
+  // line 2: a bad quantity, never focused, so never touched
+  await order.getByLabel('Quantity 2').evaluate((el: HTMLInputElement) => {
+    el.value = '1.5'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await expect(order.getByRole('alert')).toHaveCount(0)
+  await order.getByRole('button', { name: 'Remove line 1' }).click()
+  await expect(order.getByLabel('Quantity 1')).toHaveValue('1.5')
+  await expect(order.getByLabel('Quantity 1')).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(order.locator('.order-line').getByRole('alert')).toHaveCount(0)
+})
+
 test('client routes: pushState and replaceState from the page are not page loads', async ({ page }) => {
   await page.goto('/tour/1')
   await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
@@ -1479,7 +1549,7 @@ test('progress with storage blocked: the page says so, lessons still work; witho
 })
 
 test('the learning path: six lessons in order, each with steps, a quiz and links to the docs, chained by Next lesson', async ({ page }) => {
-  const lessons = sections.find((s) => s.key === 'learn')!.groups.flatMap((g) => g.items).filter((i) => i.href !== '/learn/progress')
+  const lessons = sections.find((s) => s.key === 'learn')!.groups.flatMap((g) => pagesIn(g.items)).filter((i) => i.href !== '/learn/progress')
   expect(lessons.map((l) => l.href)).toEqual(['/learn/first-page', '/learn/templates', '/learn/first-island', '/learn/pages-and-data', '/learn/markdown-and-head', '/learn/ship-it'])
   for (const [i, lesson] of lessons.entries()) {
     await page.goto(lesson.href + '#done')
@@ -1600,6 +1670,15 @@ test('a Markdown page renders in the layout, with anchors, a component and the r
   await expect(page.locator('a.edit')).toHaveAttribute('href', /\/src\/pages\/guide\/what-is-clarusjs\.md$/)
 })
 
+test('#1497: a heading ending in {#id} has that id, without the suffix in its text or "On this page"', async ({ page }) => {
+  await page.goto('/docs-sites/links#heading-ids')
+  const heading = page.locator('h3#heading-ids')
+  await expect(heading).toBeInViewport()
+  await expect(heading).toHaveText(/^Choosing an id\s*#$/)
+  await expect(heading.locator('a.header-anchor')).toHaveAttribute('href', '#heading-ids')
+  await expect(page.locator('aside.toc a[href="#heading-ids"]')).toHaveText('Choosing an id')
+})
+
 test('Markdown containers and alerts render as the site callouts; details is native', async ({ page }) => {
   await page.goto('/docs-sites/containers')
   const warning = page.locator('aside.callout.warning').filter({ hasText: 'This block was written as' })
@@ -1628,12 +1707,12 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
   const light = await colour()
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
   expect(await colour()).not.toBe(light)
-  await expect(page.locator('.code-block.language-ts .line.highlighted')).toHaveCount(1)
+  await expect(page.locator('.code-block.language-ts .line.highlighted:not(.error, .warning)')).toHaveCount(1)
   // Copy: the diff block without its removed line.
   const diffBlock = page.locator('.code-block').filter({ has: page.locator('.diff.remove') })
   await diffBlock.locator('button.copy').click()
   await expect(diffBlock.locator('button.copy')).toHaveText('Copied')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('const site = clarusjs({ sources: [markdown()] }) ')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("import clarusjs from 'clarusjs/vite'\nconst site = clarusjs({ sources: [markdown({ lineNumbers: true, codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' } })] }) ")
 
   const noJs = await browser.newContext({ javaScriptEnabled: false })
   const p2 = await noJs.newPage()
@@ -1698,6 +1777,13 @@ test('sitemap.xml lists static pages with dates, but not client routes', async (
   expect(xml).toMatch(/<url><loc>https:\/\/clarusjs\.com\/docs-sites\/markdown-pages<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/)
   expect(xml).toContain('<loc>https://clarusjs.com/</loc>')
   expect(xml).not.toContain('/tour/')
+  expect(xml).not.toContain('/demos/') // #852: thin demo pages are noindex, so they are left out
+})
+
+test('#852: the view-transitions demo pages are noindex, like the swatch demos', async ({ request }) => {
+  for (const path of ['/demos/view-transitions/one', '/demos/view-transitions/two', '/demos/swatch/teal']) {
+    expect(await (await request.get(path)).text(), path).toContain('<meta name="robots" content="noindex">')
+  }
 })
 
 test('an unknown address gets the 404 page with status 404, and its links work at any depth', async ({ page, request }) => {
@@ -1753,6 +1839,21 @@ test('a11y: after fragment navigation, focus is on the new heading and the title
   await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
   await page.evaluate(() => { (globalThis as { navigation?: { navigate(u: string): unknown } }).navigation!.navigate('/docs-sites/code-blocks#code-in-templates') })
   await expect(page.locator('h2#code-in-templates')).toBeFocused()
+})
+
+test('#905: after fragment navigation, an autofocus field in the new page takes focus; one in a kept element does not', async ({ page }) => {
+  // The new page's fragment gets a search field marked autofocus (no docs page has one).
+  await page.route('**/guide/lists/index.frag.html', async (route) => {
+    const body = (await (await route.fetch()).text()).replace(/(<h1[^>]*>.*?<\/h1>)/, '$1<input id="af" aria-label="Search" autofocus>')
+    await route.fulfill({ body, contentType: 'text/html' })
+  })
+  await page.goto('/guide/holes')
+  await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
+  // An element kept across the swap: its autofocus is not the new page's.
+  await page.locator('[data-cl-persist="theme"] button').first().evaluate((b) => b.setAttribute('autofocus', ''))
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Lists' }).click()
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('#af')).toBeFocused()
 })
 
 test('a11y: after a client route render, focus is on the new heading and the title is announced', async ({ page }) => {
@@ -1967,6 +2068,17 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   await expect(page).toHaveURL(/#signup-account$/)
   const { violations } = await (await axe(page)).disableRules(['color-contrast']).analyze() // contrast: #122
   expect(violations).toEqual([])
+})
+
+test('multistep forms (#858): the browser\'s Back from a field in a step focuses the step it lands on, not <body>', async ({ page }) => {
+  const demo = await stepsDemo(page, '/guide/multistep-forms')
+  await demo.getByLabel('Name', { exact: true }).fill('Ada')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).first().click()
+  await demo.getByLabel('Username', { exact: true }).focus()
+  await page.goBack()
+  await expect(demo.locator('#signup-details')).toBeVisible()
+  await expect(demo.locator('#signup-details legend')).toBeFocused()
 })
 
 test('multistep forms: steps as components in one island; each binds its part with [(value)], data-cl-step on the tag makes it a step; addresses: 1 to 5, one default', async ({ page }) => {
@@ -2403,7 +2515,7 @@ test("#361: the site's own footer, in place of the theme's, on every kind of pag
   }
 })
 
-test('#369: the sidebar as designed: groups collapse, the current one is open, search opens from the sidebar', async ({ page }) => {
+test('#369: the sidebar as designed: groups collapse, the current one is open; search is the header\'s', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guide/islands')
   const group = (title: string) => page.locator(`#sidebar details[data-group="${title}"]`)
@@ -2414,9 +2526,9 @@ test('#369: the sidebar as designed: groups collapse, the current one is open, s
   await expect(group('Site quality').locator('a').first()).toBeVisible()
   await expect(page.locator('#sidebar a[aria-current="page"]')).toHaveText('Islands')
   await expect(page.locator('#sidebar a[href="/guide/tailwind"] .badge')).toHaveText('New')
-  // Search: the sidebar's box, not the header's button, which hides where the sidebar shows.
-  await expect(page.locator('.site-header .search-button')).toBeHidden()
-  await page.locator('#sidebar [data-search-open]').click()
+  // Search: the header's button, beside the sidebar too.
+  await expect(page.locator('#sidebar [data-search-open]')).toHaveCount(0)
+  await page.locator('.site-header .search-button').click()
   await expect(page.locator('dialog.search-dialog')).toBeVisible()
   await expect(page.locator('dialog.search-dialog input')).toBeFocused()
 })
@@ -2425,6 +2537,57 @@ test('#369: a page in a collapsed group opens it', async ({ page }) => {
   await page.goto('/guide/deploy')
   await expect(page.locator('#sidebar details[data-group="Build & deploy"]')).toHaveAttribute('open', '')
 })
+
+for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
+  test(`#1498: a group inside a group: a nested list with its own disclosure, open on its pages (${label})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/docs-sites/sidebar')
+    if (width < 1024) {
+      await page.locator('.menu-button').focus()
+      await page.keyboard.press('Enter') // by keyboard, so focus stays visible
+    }
+    // Theme › Lessons: an item of Theme's list holding a <details> and its own list, closed until opened.
+    const lessons = page.locator('#sidebar details[data-group="Theme"] > ul > li > details[data-group="Lessons"]')
+    const summary = lessons.locator('> summary')
+    await expect(lessons).not.toHaveAttribute('open')
+    await expect(lessons.locator('a').first()).toBeHidden()
+    // A disclosure by keyboard: Enter on the focused summary opens it, and the browser exposes it as expanded.
+    await summary.focus()
+    await expect(summary).toBeFocused()
+    // The summary is the disclosure button: the browser exposes its expanded state (no aria-expanded attribute needed).
+    const expanded = async () => {
+      const cdp = await page.context().newCDPSession(page)
+      const { root } = await cdp.send('DOM.getDocument')
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#sidebar details[data-group="Lessons"] > summary' })
+      const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false })
+      await cdp.detach()
+      return nodes[0]!.properties?.find((p) => p.name === 'expanded')?.value.value
+    }
+    expect(await expanded()).toBe(false)
+    expect(await summary.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid') // focus visible
+    await page.keyboard.press('Enter')
+    await expect(lessons).toHaveAttribute('open', '')
+    expect(await expanded()).toBe(true)
+    await expect(lessons.getByRole('link', { name: 'Quizzes' })).toBeVisible()
+    // Nested one step further in than its parent's pages.
+    const [outer, inner] = await Promise.all([
+      page.locator('#sidebar details[data-group="Theme"] a[href="/docs-sites/sidebar"]').evaluate((a) => a.getBoundingClientRect().left),
+      lessons.getByRole('link', { name: 'Quizzes' }).evaluate((a) => a.getBoundingClientRect().left),
+    ])
+    expect(inner).toBeGreaterThan(outer)
+    await page.keyboard.press('Enter')
+    await expect(lessons).not.toHaveAttribute('open')
+    // On one of its pages the chain is open and the page marked; prev/next walk into and out of it.
+    await page.goto('/docs-sites/quizzes')
+    if (width < 1024) await page.locator('.menu-button').click()
+    await expect(page.locator('#sidebar details[data-group="Theme"]')).toHaveAttribute('open', '')
+    await expect(lessons).toHaveAttribute('open', '')
+    await expect(lessons.locator('a[aria-current="page"]')).toHaveText('Quizzes')
+    await expect(page.locator('.pager a.prev')).toHaveAttribute('href', '/docs-sites/lessons')
+    await expect(page.locator('.pager a.next')).toHaveAttribute('href', '/docs-sites/writing-a-theme')
+    await expect(page.locator('.crumb')).toHaveText('Docs sites › Theme')
+  })
+}
 
 test('code blocks have line numbers, except shell commands', async ({ page }) => {
   await page.goto('/docs-sites/code-blocks')
@@ -2478,6 +2641,61 @@ test('#914: Copy and the language label never cover code, however long the first
   await copy.focus()
   await expect(copy).toBeFocused()
   await expect(copy).toBeInViewport()
+})
+
+test('#914: line bands span the scrolled code, diff lines align, error and warning lines stand apart', async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/docs-sites/code-blocks')
+    const report = await page.evaluate(() => {
+      const problems: string[] = []
+      let scrolled = 0
+      for (const pre of document.querySelectorAll<HTMLElement>('.code-block pre.shiki')) {
+        if (!pre.checkVisibility()) continue
+        const code = pre.querySelector('code')!
+        const lines = [...pre.querySelectorAll<HTMLElement>('.line')]
+        if (pre.scrollWidth > pre.clientWidth) scrolled++
+        // A band runs from the pre's left edge (or the line-number gutter) to the end of the scrolled content.
+        for (const line of lines) {
+          if (line.scrollWidth > line.clientWidth + 1) problems.push(`text overflows its band: "${line.textContent!.slice(0, 30)}"`)
+          if (Math.abs(line.offsetWidth - code.offsetWidth) > 1) problems.push(`band narrower than the code: "${line.textContent!.slice(0, 30)}"`)
+        }
+        const pad = parseFloat(getComputedStyle(pre).paddingLeft) + parseFloat(getComputedStyle(pre).paddingRight)
+        if (Math.abs(code.offsetWidth + pad - pre.scrollWidth) > 1) {
+          problems.push(`code ${code.offsetWidth}px in a scroller ${pre.scrollWidth}px: "${code.textContent!.slice(0, 30)}"`)
+        }
+        // Diff blocks: every line's text starts at the same x, whether added, removed or context.
+        if (pre.classList.contains('has-diff')) {
+          const starts = lines.map((line) => {
+            const range = document.createRange()
+            const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode()!
+            range.setStart(text, 0)
+            range.setEnd(text, 1)
+            return Math.round(range.getBoundingClientRect().left)
+          })
+          if (new Set(starts).size !== 1) problems.push(`diff lines start at ${starts.join(', ')}`)
+        }
+      }
+      const style = (sel: string) => {
+        const s = getComputedStyle(document.querySelector(sel)!)
+        return { bg: s.backgroundColor, bar: s.borderLeftWidth !== '0px' ? s.borderLeftColor : 'none' }
+      }
+      return { problems, scrolled, plain: style('.line.highlighted:not(.error):not(.warning)'), error: style('.line.error'), warning: style('.line.warning') }
+    })
+    expect(report.problems, `at ${width}px`).toEqual([])
+    expect(report.scrolled, `a block that scrolls at ${width}px`).toBeGreaterThan(0)
+    // Red and amber, each with a bar at its start; a plain highlight has neither.
+    expect(report.error.bar).not.toBe('none')
+    expect(report.warning.bar).not.toBe('none')
+    expect(report.plain.bar).toBe('none')
+    expect(new Set([report.plain.bg, report.error.bg, report.warning.bg]).size).toBe(3)
+  }
+  // Their text stays readable on the bands, light and dark.
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    const results = await new AxeBuilder({ page }).include('.code-block:has(.line.error)').withRules(['color-contrast']).analyze()
+    expect(results.violations, scheme).toEqual([])
+  }
 })
 
 test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility; its reset does not', async ({ page }) => {
@@ -3677,10 +3895,13 @@ test('#373: the version menu (a slot of the theme): the current version, release
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/guide/lists')
-  const menu = page.locator('.sidebar .version-menu')
-  await expect(menu.locator('summary')).toHaveText(`v${version}`)
+  // In the header, with search: where readers look for them, not at the foot of the sidebar.
+  const header = page.locator('.site-header')
+  const button = header.getByRole('button', { name: `Version: v${version}` })
+  await expect(button).toBeVisible()
+  const menu = header.locator('#version-menu')
   await expect(menu.getByRole('link', { name: 'Release notes' })).toBeHidden()
-  await menu.locator('summary').click()
+  await button.click()
   await expect(menu.getByRole('link', { name: `v${version} (latest)` })).toHaveAttribute('aria-current', 'true')
   // #129: each archived version, at the same page
   // The served ones only: a retired version leaves the menu. The menu holds the newest five (menu: 5 in
@@ -3695,11 +3916,27 @@ test('#373: the version menu (a slot of the theme): the current version, release
   await context.close()
 })
 
+test('search and the version menu are in the header at every width; the wide sidebar repeats neither', async ({ page }) => {
+  for (const width of [1440, 1024, 800]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/guide/lists')
+    const header = page.locator('.site-header')
+    await expect(header.getByRole('button', { name: /Search/ }), `${width}`).toBeVisible()
+    await expect(header.getByRole('button', { name: /^Version: / }), `${width}`).toBeVisible()
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('.sidebar .sidebar-search')).toHaveCount(0)
+  await expect(page.locator('.sidebar .version-menu')).toBeHidden()
+  // Ctrl/⌘K and the header's button still open search.
+  await page.locator('.site-header').getByRole('button', { name: /Search/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
 test('#129: All versions: the menu links a page listing the latest docs and each archived version, with its release', async ({ page }) => {
   const { versions } = JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8'))
   await page.goto('/guide/lists')
-  await page.locator('.sidebar .version-menu summary').click()
-  await page.locator('.sidebar .version-menu').getByRole('link', { name: 'All versions' }).click()
+  await page.locator('.site-header').getByRole('button', { name: /^Version: / }).click()
+  await page.locator('#version-menu').getByRole('link', { name: 'All versions' }).click()
   await expect(page).toHaveURL(/\/versions$/)
   const table = page.locator('table.version-list')
   await expect(table.getByRole('link', { name: /\(latest\)/ }).or(table.locator('a[href="/"]'))).toHaveCount(1)
@@ -4306,7 +4543,7 @@ test('Docs sites: the old Markdown and docs theme guides send readers to their n
   await expect(page).toHaveURL(/\/docs-sites\/markdown-pages#a-page$/)
   // The section is in the header's menu, with its five groups in the sidebar
   await page.goto('/docs-sites/overview')
-  const groups = await page.getByRole('navigation', { name: 'Pages' }).locator('details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))
+  const groups = await page.getByRole('navigation', { name: 'Pages' }).locator(':scope > details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))
   expect(groups).toEqual(['Getting started', 'Writing', 'Theme', 'Versions', 'Deploying'])
 })
 
@@ -4352,7 +4589,7 @@ test('attributes guide: an iframe shows a page of the site whose path comes from
   // A value that tries to leave the path is text inside it: this site's 404, not another site
   await page.locator('.frame-demo').getByLabel('Color').selectOption({ label: '//example.com' })
   await expect(frame).toHaveAttribute('src', '/demos/swatch/%2F%2Fexample.com')
-  await expect.poll(() => page.frames().map((f) => f.url())).toContain('http://localhost:4321/demos/swatch/%2F%2Fexample.com')
+  await expect.poll(() => page.frames().map((f) => f.url())).toContain(new URL('/demos/swatch/%2F%2Fexample.com', page.url()).href)
 })
 
 test('navigation guide: a search started elsewhere leaves focus on a control the swap keeps (data-cl-persist) (#802)', async ({ page }) => {
@@ -4626,7 +4863,7 @@ test('#1376: the home mixes layouts: a number strip, a bento sized by importance
   expect(await page.evaluate(() => document.querySelector('.hero')!.nextElementSibling!.matches('.proof'))).toBe(true)
   const figures = strip.locator('dd')
   expect(await figures.count()).toBeGreaterThanOrEqual(3)
-  await expect(figures.first()).toHaveText('6.1 KB')
+  await expect(figures.first()).toHaveText('6.3 KB')
   for (const item of await strip.locator('dl > div').all()) {
     expect(await item.evaluate((el) => getComputedStyle(el).borderTopWidth + getComputedStyle(el).borderBottomWidth)).toBe('0px0px')
     expect(await item.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')

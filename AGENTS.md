@@ -28,6 +28,8 @@ pnpm ui:dev         # ui.clarusjs.com (packages/ui-site); ui:build, ui:test, ui:
 pnpm changeset      # describe a change to a published package (commit the generated file)
 ```
 
+The docs e2e serves on port 4321 and its base suite (`pnpm --filter @clarusjs/docs test:e2e:base`) on 4331; ui-site's on 4322. Set `DOCS_PORT`, `DOCS_BASE_PORT` or `UI_PORT` to use another port, for example while another checkout's run holds the default (both suites build into the same `dist/`, so run them one after the other).
+
 Run both `pnpm test` and `pnpm typecheck` before calling work done. Any change to a published package needs a changeset.
 Releases are automated from `main` (see RELEASE.md): never run `npm publish` or `changeset publish` yourself.
 `pnpm build` compiles each package to `dist/`; the published `exports` come from `publishConfig.exports`.
@@ -49,7 +51,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 | `packages/docs/` | the docs site, built with clarusjs; private. Its Playwright tests (`e2e/`) run against the built site and are the end-to-end proof of each framework feature |
 | `examples/counter/` | the POC app (private workspace package, depends on `clarusjs: workspace:*`) |
 | `.changeset/` | pending changesets and config |
-| `.claude/agents/` | specialised agents for Claude Code, one per area (compiler, runtime, build, server, forms and fetch, UI and themes, UI audits, security review, tooling, docs, review fixes, CI failures, batch planning): each carries its area's rules from this file |
+| `.claude/agents/` | specialised agents for Claude Code, one per area (compiler, runtime, build, server, forms and fetch, UI and themes, UI audits, security review, tooling, docs, review fixes, CI failures, batch planning, social posts): each carries its area's rules from this file |
 | `test/` | mirrors `src/`; `test/fixtures/` (components and small apps built by the build tests); `test/helpers.ts` (`importCode`) |
 | `docs/` | architecture, decisions and `ui-principles.md` (what every UI must get right, with the audit checklist) (committed); `docs/superpowers/` holds local specs and plans (gitignored, never commit) |
 | `.scratch/` | local notes and research (gitignored, never commit) |
@@ -73,7 +75,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
   compiler feature adds a fixture folder.
 - **The public API is pinned.** `test/api/*.d.ts.txt` hold each entry point's declarations (no JSDoc, no `@internal`); after a deliberate API change run `UPDATE=1 pnpm --filter clarusjs exec vitest run test/api/api.test.ts` and review the diff.
 - **Tests first.** Write the failing test, watch it fail, then implement. Bug fixes start with a reproducing test.
-- **Size budgets are tests.** Browser runtime ≤ 5 KB + 1184 B gzip, a fixture site's JavaScript ≤ 8 KB + 952 B gzip (≤ 8.5 KB + 752 B under a base), published tarball ≤ 278 KB (unpacked ≤ 1,008 KB), dependencies exactly `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
+- **Size budgets are tests.** Browser runtime ≤ 5 KB + 1328 B gzip, a fixture site's JavaScript ≤ 8 KB + 1096 B gzip (≤ 8.5 KB + 896 B under a base), published tarball ≤ 278 KB (unpacked ≤ 1,008 KB), dependencies exactly `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
 - **Read [docs/decisions.md](docs/decisions.md) first** before changing size budgets, bundling, module resolution,
   formatting or the docs playground: it lists approaches already measured and rejected, and why. Add to it when you
   measure and reject one.

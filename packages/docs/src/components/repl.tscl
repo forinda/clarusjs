@@ -7,6 +7,10 @@
 
 <script>
   import { browser, onDispose } from 'clarusjs/runtime'
+  // embed (#1390): the playground alone, in another page's iframe (/repl/embed): no examples, no Share (the address
+  // isn't the reader's), an "Open in playground" link instead, and a reader's edits never become their draft.
+  const { embed = false } = defProps()
+  let openHref = state('')
   import runtime from 'virtual:repl-runtime'
   import CompileWorker from '~/repl/compile.worker.ts?worker'
   import { typesClient } from '~/repl/types-client.ts'
@@ -15,6 +19,8 @@
   import { DEVICES, FONTS, LAYOUTS, SIZE, THEMES, cssVars, defaults, load, save } from '~/repl/editor-themes.ts'
   import { decode, encode, pack, unpack } from '~/repl/share.ts'
   import { BASE_CSS } from '~/repl/base-css.ts'
+  import { projectFiles, zip } from '~/repl/export.ts'
+  import { versionHref, versions } from '~/repl/versions.ts'
   import { starters } from '~/repl/starters.ts'
 
   // Two views (#1389): the preview, and Debug with what the compiler made. The Console is a toggle beside them: a
@@ -49,7 +55,7 @@
     document.getElementById('repl-ftab-' + next)?.focus()
   }
   // On phones (#1389): the code and the output (preview and debug) are two tabs.
-  let pane = state('code')
+  let pane = state(embed ? 'output' : 'code') // an embed shows what the code does first
   function arrowsPane(event) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
@@ -113,6 +119,18 @@
   let runNow = () => {} // Run, and Ctrl/Cmd+Enter (#1389)
   let currentSource = () => ''
   let currentStyles = () => BASE_CSS
+  // Download (#1390): the code as a Vite project, a .zip that installs and runs as it stands.
+  // Another clarusjs version (#1391): its own playground (archived docs), with this component.
+  function switchVersion(select) {
+    const version = select.value
+    if (!version) return
+    encode(currentSource()).then((hash) => location.assign(versionHref(location.pathname.replace(/repl\/?$/, ''), version, hash)))
+  }
+  function download() {
+    const url = URL.createObjectURL(new Blob([zip(projectFiles(currentSource(), currentStyles()))], { type: 'application/zip' }))
+    Object.assign(document.createElement('a'), { href: url, download: 'clarusjs-playground.zip' }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   let loaded = '' // the source last loaded (an example, a shared link): replacing anything else asks first
 
   function pick(select) {
@@ -133,7 +151,10 @@
   const link = (source) => {
     const files = pack(source, currentStyles())
     return encode(files).then((hash) => {
-      if (files === pack(currentSource(), currentStyles())) linked = { source: files, hash }
+      if (files === pack(currentSource(), currentStyles())) {
+        linked = { source: files, hash }
+        if (embed) openHref = location.pathname.replace(/\/embed\/?$/, '') + '#' + hash
+      }
       return hash
     })
   }
@@ -253,11 +274,13 @@
     }
     const DRAFT = 'clarusjs-repl-draft'
     const saveDraft = (source) => {
+      if (embed) return
       try {
         localStorage.setItem(DRAFT, source)
       } catch {}
     }
     const savedDraft = () => {
+      if (embed) return null
       try {
         return localStorage.getItem(DRAFT)
       } catch {
@@ -324,6 +347,7 @@
       if (!cog || !panel?.matches(':popover-open')) return
       const at = cog.getBoundingClientRect()
       panel.style.top = at.bottom + 6 + 'px'
+      panel.style.maxHeight = innerHeight - at.bottom - 14 + 'px' // a short window: it scrolls, its last controls still reachable
       panel.style.left = Math.max(8, Math.min(at.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8)) + 'px'
     }
     panel?.addEventListener('toggle', place)
@@ -376,12 +400,17 @@
       frame.setAttribute('sandbox', 'allow-scripts allow-forms')
       frame.title = 'Component preview'
       frame.hidden = true
+      // Code that imports the editor gets its modules too, loaded (a chunk of their own) the first time one does.
+      const needsEditor = /__cl_repl\['(@clarusjs\/editor|prosemirror-[a-z]+)'\]/.test(reply.preparedServer + (reply.preparedClient ?? ''))
+      const editorCode = needsEditor ? import('virtual:repl-editor').then((m) => m.default) : Promise.resolve(undefined)
       frame.addEventListener(
         'load',
         () =>
-          frame.contentWindow?.postMessage(
-            { id: reply.id, server: reply.preparedServer, client: reply.preparedClient, css: reply.css, styles },
-            '*',
+          editorCode.then((editor) =>
+            frame.contentWindow?.postMessage(
+              { id: reply.id, server: reply.preparedServer, client: reply.preparedClient, css: reply.css, styles, editor },
+              '*',
+            ),
           ),
         { once: true },
       )
@@ -426,6 +455,14 @@
       link(source)
     }
     currentSource = () => editor.get()
+    // Framed by a page of this origin: reading its location throws for any other.
+    const onOwnPage = () => {
+      try {
+        return embed && parent !== window && parent.location.origin === location.origin
+      } catch {
+        return false
+      }
+    }
     runHeld = () => setSource(editor.get())
     runNow = () => {
       if (held) return runHeld()
@@ -452,9 +489,13 @@
         const files = unpack(shared)
         loaded = files.app
         setStyles(files.styles)
-        editor.set(files.app)
-        link(files.app)
-        held = true
+        // Code from a link waits for Run; an embed on one of this site's own pages (a guide's :embed) runs at once.
+        if (onOwnPage()) setSource(files.app)
+        else {
+          editor.set(files.app)
+          link(files.app)
+          held = true
+        }
       } else if (!typed && savedDraft()) {
         // The code from the last visit; an example asks before replacing it (it isn't one that was loaded).
         const files = unpack(savedDraft() ?? '')
@@ -474,15 +515,17 @@
 <div class="repl">
   <div class="repl-bar">
     <h1 class="repl-title">Playground</h1>
-    <label class="repl-examples">
-      <span class="repl-examples-text">Example</span>
-      <select (change)="pick($event.target)">
-        <option value="">Examples…</option>
-        @for (s of starters; track s.name) {
-          <option [value]="s.name">{{ s.name }}</option>
-        }
-      </select>
-    </label>
+    @if (!embed) {
+      <label class="repl-examples">
+        <span class="repl-examples-text">Example</span>
+        <select (change)="pick($event.target)">
+          <option value="">Examples…</option>
+          @for (s of starters; track s.name) {
+            <option [value]="s.name">{{ s.name }}</option>
+          }
+        </select>
+      </label>
+    }
     {{-- One tab stop, the arrows inside it (ui-primitives' toolbar); the icon buttons are named by their tooltips. --}}
     <ui-toolbar label="Playground actions" class="repl-actions">
       <ui-tooltip-trigger
@@ -519,7 +562,11 @@
         <ui-tooltip id="repl-run-tip" side="bottom">Run · Ctrl+Enter</ui-tooltip>
       }
       <ui-toolbar-separator />
-      <button type="button" class="repl-button repl-share" (click)="share()">Share</button>
+      @if (embed) {
+        <a class="repl-button repl-share" [href]="openHref" target="_blank" rel="noopener">Open in playground ↗</a>
+      } @else {
+        <button type="button" class="repl-button repl-share" (click)="share()">Share</button>
+      }
     </ui-toolbar>
     <div id="repl-settings" class="repl-settings" popover>
       <h2>Settings</h2>
@@ -570,6 +617,21 @@
         Ctrl+Enter runs · Ctrl+S shares · Shift+Alt+F formats · Ctrl+Space completes · Tab indents · Esc, then Tab,
         leaves the editor
       </p>
+      @if (!embed) {
+        <h3>Project</h3>
+        <div class="repl-field">
+          <label for="repl-version">clarusjs version</label>
+          <select id="repl-version" aria-describedby="repl-version-note" (change)="switchVersion($event.target)">
+            @for (v of versions(); track v.key) {
+              <option [value]="v.key">{{ v.label }}</option>
+            }
+          </select>
+        </div>
+        <p id="repl-version-note" class="repl-keys">Opens that version's playground with this component (styles.css stays here).</p>
+        <button type="button" class="repl-download" (click)="download()">
+          <icon name="lucide:download" /> Download as a Vite project
+        </button>
+      }
     </div>
     <p class="repl-status" role="status">
       {{ status }}

@@ -9,6 +9,8 @@
 // because moving focus after it makes Chromium restyle every row then (about 1.1 s at 5,000 rows, whenever it runs);
 // the framework's own work is ~8 us a row. 5,000 rows is checked for correctness only: there the browser's style work
 // dominates, and the answer is a virtual list (#843).
+// Reranks (keyboard, typed rank, drag) are measured more than once and the fastest kept: on a shared runner one
+// sample now and then took 272 ms where the same code measures 24-112 ms, failing a run that changed nothing here.
 import { expect, test, type Page } from '@playwright/test'
 
 type Took = { ms: number; longTasks: number; longest: number }
@@ -33,6 +35,10 @@ async function measure(page: Page, act: () => Promise<void>): Promise<Took> {
   }, 50)))))
 }
 
+/** The faster of two measurements of the same action: a shared CI runner's noise makes one sample slow now and then;
+ * a regression makes both slow. */
+const best = (a: Took, b: Took): Took => (a.ms <= b.ms ? a : b)
+
 const ranks = (page: Page) => page.locator('tbody tr').evaluateAll((trs) => trs.slice(0, 6).map((tr) => `${tr.querySelector('[data-rank]')!.textContent}:${tr.getAttribute('data-id')}`))
 const results: Record<string, Record<string, Took>> = {}
 const budgets: Record<number, { rerank: number; delete: number } | undefined> = { 100: { rerank: 150, delete: 250 }, 1000: { rerank: 250, delete: 900 } }
@@ -49,29 +55,53 @@ for (const n of [100, 1000, 5000]) {
     r.render = await measure(page, () => page.locator(`[data-size="${n}"]`).click())
     await expect(page.locator('tbody tr')).toHaveCount(n)
 
-    // Keyboard: pick up row 1, three places down, drop. It ends 4th, keeps focus, and every rank follows.
+    // Keyboard: pick up row 1, three places down, drop. It ends 4th, keeps focus, and every rank follows. Measured
+    // three times (down, back up, down again), the fastest kept: one slow sample on a busy runner isn't a regression.
+    const keyboardMove = async (key: 'ArrowDown' | 'ArrowUp') => {
+      const pickUp = await measure(page, () => page.keyboard.press('Space'))
+      const keyMove = await measure(page, async () => { for (let i = 0; i < 3; i++) await page.keyboard.press(key) })
+      const keyDrop = await measure(page, () => page.keyboard.press('Space'))
+      return { pickUp, keyMove, keyDrop }
+    }
     await page.locator('tr[data-id="1"]').focus()
-    r.pickUp = await measure(page, () => page.keyboard.press('Space'))
-    r.keyMove = await measure(page, async () => { for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown') })
-    r.keyDrop = await measure(page, () => page.keyboard.press('Space'))
+    const down = await keyboardMove('ArrowDown')
     expect(await ranks(page)).toEqual(['1:2', '2:3', '3:4', '4:1', '5:5', '6:6'])
     await expect(page.locator('tr[data-id="1"]')).toBeFocused()
+    const up = await keyboardMove('ArrowUp')
+    expect(await ranks(page)).toEqual(['1:1', '2:2', '3:3', '4:4', '5:5', '6:6'])
+    const again = await keyboardMove('ArrowDown')
+    expect(await ranks(page)).toEqual(['1:2', '2:3', '3:4', '4:1', '5:5', '6:6'])
+    await expect(page.locator('tr[data-id="1"]')).toBeFocused()
+    for (const k of ['pickUp', 'keyMove', 'keyDrop'] as const) r[k] = best(best(down[k], up[k]), again[k])
 
     // A typed rank: item 6 to rank 1.
+    // Twice: to rank 1, back to 6, to 1 again (the faster kept).
     const box = page.locator('tr[data-id="6"] input')
-    await box.fill('1')
-    r.typedRank = await measure(page, () => box.press('Enter'))
+    const typeRank = async (rank: string) => {
+      await box.fill(rank)
+      return measure(page, () => box.press('Enter'))
+    }
+    const first = await typeRank('1')
+    expect(await ranks(page)).toEqual(['1:6', '2:2', '3:3', '4:4', '5:1', '6:5'])
+    await typeRank('6')
+    expect(await ranks(page)).toEqual(['1:2', '2:3', '3:4', '4:1', '5:5', '6:6'])
+    r.typedRank = best(first, await typeRank('1'))
     expect(await ranks(page)).toEqual(['1:6', '2:2', '3:3', '4:4', '5:1', '6:5'])
 
-    // Pointer drag: item 5 (rank 6) up above the first row.
-    const from = (await page.locator('tr[data-id="5"]').boundingBox())!
-    const to = (await page.locator('tbody tr').first().boundingBox())!
-    await page.mouse.move(from.x + 40, from.y + from.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(from.x + 40, from.y + from.height / 2 - 10, { steps: 3 })
-    await page.mouse.move(to.x + 40, to.y + 2, { steps: 8 })
-    r.dragDrop = await measure(page, () => page.mouse.up())
+    // Pointer drag: item 5 (rank 6) up above the first row, then item 2 (rank 3 by then) the same way; the faster kept.
+    const dragToTop = async (id: string) => {
+      const from = (await page.locator(`tr[data-id="${id}"]`).boundingBox())!
+      const to = (await page.locator('tbody tr').first().boundingBox())!
+      await page.mouse.move(from.x + 40, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(from.x + 40, from.y + from.height / 2 - 10, { steps: 3 })
+      await page.mouse.move(to.x + 40, to.y + 2, { steps: 8 })
+      return measure(page, () => page.mouse.up())
+    }
+    const drag1 = await dragToTop('5')
     expect((await ranks(page))[0]).toBe('1:5')
+    r.dragDrop = best(drag1, await dragToTop('2'))
+    expect((await ranks(page)).slice(0, 3)).toEqual(['1:2', '2:5', '3:6'])
 
     // Delete the row at rank 3: ranks close up, focus goes to the row now 3rd.
     const third = await page.locator('tbody tr').nth(2).getAttribute('data-id')

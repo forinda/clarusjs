@@ -7,7 +7,9 @@ import { parse } from 'acorn'
 
 type Node = { type: string; start: number; end: number; [key: string]: any }
 
-const RUNTIME = new Set(['clarusjs/runtime', 'clarusjs/runtime/server', 'clarusjs/forms', 'clarusjs/fetch'])
+/** Modules the editor bundle carries (bundle.ts): the frame loads it only for code that imports one of them. */
+export const EDITOR_MODULES = ['@clarusjs/editor', '@clarusjs/editor/pm', 'prosemirror-commands', 'prosemirror-inputrules', 'prosemirror-state', 'prosemirror-model']
+const RUNTIME = new Set(['clarusjs/runtime', 'clarusjs/runtime/server', 'clarusjs/forms', 'clarusjs/fetch', ...EDITOR_MODULES])
 const LOOPS = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement'])
 const LIMIT_MS = 1000
 
@@ -22,7 +24,7 @@ export function prepare(code: string): string {
   for (const node of ast.body as Node[]) {
     if (node.type !== 'ImportDeclaration') continue
     const from = node.source.value as string
-    if (!RUNTIME.has(from)) throw new Error(`the playground supports imports from clarusjs/runtime, clarusjs/forms and clarusjs/fetch only, not '${from}'`)
+    if (!RUNTIME.has(from)) throw new Error(`the playground supports imports from clarusjs/runtime, clarusjs/forms, clarusjs/fetch, @clarusjs/editor, @clarusjs/editor/pm and ProseMirror's prosemirror-commands, -inputrules, -state and -model only, not '${from}'`)
     const names = (node.specifiers as Node[]).map((s) => {
       if (s.type !== 'ImportSpecifier') throw new Error(`in the playground, import runtime functions by name: import { … } from '${from}'`)
       const imported = s.imported.type === 'Identifier' ? s.imported.name : s.imported.value

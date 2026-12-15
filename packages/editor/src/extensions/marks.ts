@@ -22,6 +22,7 @@ export const bold = defineExtension({
         { style: 'font-weight', getAttrs: (v) => /^(bold(er)?|[5-9]\d{2,})$/.test(v as string) && null },
       ],
       render: () => ['strong', 0],
+      markdown: { open: '**', close: '**' },
     },
   },
   commands: (schema) => ({ bold: () => toggleMark(schema.marks.strong!) }),
@@ -38,6 +39,7 @@ export const italic = defineExtension({
     em: {
       parseDOM: [{ tag: 'em' }, { tag: 'i' }, { style: 'font-style=italic' }, { style: 'font-style=normal', clearMark: (m) => m.type.name === 'em' }],
       render: () => ['em', 0],
+      markdown: { open: '_', close: '_' },
     },
   },
   commands: (schema) => ({ italic: () => toggleMark(schema.marks.em!) }),
@@ -50,7 +52,7 @@ export const italic = defineExtension({
  */
 export const code = defineExtension({
   name: 'code',
-  marks: { code: { code: true, parseDOM: [{ tag: 'code' }], render: () => ['code', 0] } },
+  marks: { code: { code: true, parseDOM: [{ tag: 'code' }], render: () => ['code', 0], markdown: { open: '`', close: '`' } } },
   commands: (schema) => ({ code: () => toggleMark(schema.marks.code!) }),
   keys: (schema) => ({ 'Mod-e': toggleMark(schema.marks.code!) }),
 })

@@ -36,6 +36,18 @@ layout: "/src/layouts/wide.tscl"
   <iframe src="/view/comment-box" title="Comment box preview" loading="lazy" style="width: 100%; height: 560px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
 </blockRow>
 
+<blockRow name="rich-text-editor">
+  <iframe src="/view/rich-text-editor" title="Rich text editor preview" loading="lazy" style="width: 100%; height: 720px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
+</blockRow>
+
+<blockRow name="ai-editor">
+  <iframe src="/view/ai-editor" title="AI editor preview" loading="lazy" style="width: 100%; height: 560px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
+</blockRow>
+
+<blockRow name="block-editor">
+  <iframe src="/view/block-editor" title="Block editor preview" loading="lazy" style="width: 100%; height: 720px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
+</blockRow>
+
 <blockRow name="hero-grid">
   <iframe src="/view/hero-grid" title="Hero preview" loading="lazy" style="width: 100%; height: 640px; border: 1px solid var(--rule); border-radius: 12px"></iframe>
 </blockRow>

@@ -1,0 +1,13 @@
+{{-- The rich-text-editor block alone (the frame on /blocks/rich-text-editor shows it). Out of the nav, search and the sitemap. --}}
+@import '~/theme.css'
+@import '~/view.css'
+@import richTextEditorBlock from '~/registry/blocks/rich-text-editor/rich-text-editor.tscl'
+
+<cl-head>
+  <meta name="sitemap" content="false" />
+  <meta name="robots" content="noindex" />
+</cl-head>
+
+<div data-ui-preview>
+  <richTextEditorBlock />
+</div>

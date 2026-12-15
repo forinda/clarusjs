@@ -244,3 +244,49 @@ test('#1144: a trigger with regular-expression characters ($, +) is matched lite
   await vi.advanceTimersByTimeAsync(200)
   expect(search).toHaveBeenCalledWith('ma', expect.any(AbortSignal))
 })
+
+// #1145: options hold any content; hints and group headings by default; ids and ARIA unchanged
+test('render fills each option, the behaviour keeping its id, role and aria-selected', async () => {
+  const { ed, list, dom } = setup({ render: (item, li) => { const b = document.createElement('b'); b.textContent = item.label[0]!; li.append(b, ` ${item.label}`) } })
+  type(ed, '@ma')
+  await vi.advanceTimersByTimeAsync(200)
+  const options = [...list.querySelectorAll('[role=option]')]
+  expect(options.map((o) => o.innerHTML)).toEqual(['<b>M</b> Mara Okafor', '<b>M</b> Marcus Lee'])
+  expect(options.map((o) => [o.id, o.getAttribute('aria-selected'), (o as HTMLElement).dataset.part])).toEqual([[`${list.id}-0`, 'true', 'suggestion'], [`${list.id}-1`, 'false', 'suggestion']])
+  expect(dom.getAttribute('aria-activedescendant')).toBe(`${list.id}-0`)
+})
+
+test('by default an item\'s hint is a suggestion-hint, and a new group starts with a heading the options skip', async () => {
+  const commands: SuggestionItem[] = [
+    { id: 'h1', label: 'Heading 1', hint: '# then space', group: 'Basic' },
+    { id: 'h2', label: 'Heading 2', hint: '## then space', group: 'Basic' },
+    { id: 'img', label: 'Image', group: 'Media' },
+  ]
+  const { ed, list, dom } = setup({ search: () => commands })
+  type(ed, '@')
+  await vi.advanceTimersByTimeAsync(200)
+  expect([...list.children].map((li) => [li.getAttribute('role'), (li as HTMLElement).dataset.part, li.textContent])).toEqual([
+    ['presentation', 'suggestion-group', 'Basic'],
+    ['option', 'suggestion', 'Heading 1# then space'],
+    ['option', 'suggestion', 'Heading 2## then space'],
+    ['presentation', 'suggestion-group', 'Media'],
+    ['option', 'suggestion', 'Image'],
+  ])
+  expect(list.querySelector('[data-part=suggestion-hint]')!.textContent).toBe('# then space')
+  key(ed, 'ArrowDown')
+  key(ed, 'ArrowDown')
+  expect(dom.getAttribute('aria-activedescendant')).toBe(`${list.id}-2`)
+  expect(list.querySelector('[aria-selected=true]')!.textContent).toBe('Image')
+})
+
+test('#1141: a read-only editor closes its list and opens none', async () => {
+  const { ed, list } = setup()
+  type(ed, '@ma')
+  await vi.advanceTimersByTimeAsync(200)
+  expect(list.hidden).toBe(false)
+  ed.editable.set(false)
+  expect(list.hidden).toBe(true)
+  ed.view.dispatch(ed.view.state.tr.insertText('r')) // the app's own change, under a trigger
+  await vi.advanceTimersByTimeAsync(200)
+  expect(list.hidden).toBe(true)
+})

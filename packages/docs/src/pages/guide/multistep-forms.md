@@ -2,7 +2,7 @@
 title: "Multistep forms"
 group: "Interactivity"
 order: 8
-description: "One form over several steps with clarusjs/forms: steps in the URL, Next and Back that check, a review before submit, errors that take you to their step, and what screen readers hear."
+description: "One form over several steps with clarusjs/forms: steps in the URL, Next and Back that check, a review before submit, and errors that take you to their step."
 ---
 
 # Multistep forms
@@ -15,7 +15,7 @@ Try it: press Next with the fields empty, fill them in, go back with the browser
 
 ## Steps
 
-A step is a section of the form marked `data-cl-step`, with an `id`. Make each a `<fieldset>` with a `<legend>` naming it: the legend is the step's name for screen readers, and the engine focuses it when the step shows.
+A step is a section of the form marked `data-cl-step`, with an `id`. Make each a `<fieldset>` with a `<legend>` naming it: the legend is the step's name for screen readers, and the engine focuses it when the step shows, the browser's Back and Forward included.
 
 ```tscl
 <script>

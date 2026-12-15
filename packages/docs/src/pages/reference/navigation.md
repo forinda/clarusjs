@@ -2,7 +2,7 @@
 title: "clarusjs/navigation"
 group: "APIs"
 order: 5
-description: "currentUrl, searchParams, navigate, setSearch, navigationState, the navigation hooks, navigating, view transitions and href: the exact contract of each, with usage."
+description: "currentUrl, searchParams, navigate, setSearch, navigationState, the navigation hooks, navigating, view transitions and href: the exact contract of each."
 ---
 
 # clarusjs/navigation
@@ -201,7 +201,7 @@ afterNavigate((to) => analytics.page(to.pathname))
 onNavigateError(fn: (to: URL, error: unknown) => void): void
 ```
 
-Runs when a navigation fails: a fragment or a client page couldn't be loaded. The page then loads normally, except offline: the visitor stays on the page, and the link works again once they are back online.
+Runs when a navigation fails: a fragment or a client page couldn't be loaded. The page then loads normally, except offline: the visitor stays on the page, and the link works again once they are back online. A link from a fragment page to a page with no fragment to swap in (a file, a missing page, a client route, a redirect, a page from a newer deploy) isn't a failure: that page loads normally, and this doesn't run. Nor is a client route whose data the server answers with a missing page (a 404): it loads normally too. A page whose render throws on the server (its fragment or data answered with a 5xx) is reported, with the status as `error` (`500`), then loads normally. A navigation that is cancelled (a newer one replaces it, or `stop()`) isn't reported either.
 
 ```ts
 onNavigateError((to, error) => report(error, { url: to.href }))

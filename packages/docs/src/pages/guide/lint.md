@@ -2,7 +2,7 @@
 title: "Lint"
 group: "Tooling"
 order: 4
-description: "Template rules clarusjs check reports as warnings: unused inputs and imports, images without alt, labels and buttons without names. Turn rules off, ignore one place, write your own, or run them in ESLint with your script rules."
+description: "Template rules clarusjs check reports as warnings: unused inputs and imports, images without alt, unnamed buttons. Turn them off, add your own, use ESLint."
 ---
 
 # Lint

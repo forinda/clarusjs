@@ -5,9 +5,13 @@
 
 @layer theme, base, components, utilities;
 @layer components {
-  /* Focus is always visible, on every part and what's inside it. */
-  :where([data-part]):focus-visible,
-  :where([data-part]) :focus-visible {
+  /* Focus is always visible, on every part and what's inside it: one ring per focus. A box that holds a text entry
+     (a combobox's or chip input's control, a number field's group, a date's segments, the editor, or an element marked data-focus-box, as an input group is)
+     rings for it, so the entry draws none; a button inside such a box rings itself, and the box doesn't. The
+     entries are left out here, in the rule itself, so another copy of it loaded later can't bring their ring back
+     (~=: another part's name, not this one's). */
+  :where([data-part]:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible,
+  :where([data-part]) :where(:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible {
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
@@ -18,8 +22,8 @@
       outline-color: CanvasText;
     }
   }
-  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
-  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+  /* The entries themselves: no ring of their own (the browser's either); their box has it. */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea)):focus-visible {
     outline: none;
   }
 

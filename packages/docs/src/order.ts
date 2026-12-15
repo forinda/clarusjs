@@ -2,7 +2,7 @@
 // few lines; the docs site keeps no dependency for it). The engine puts each issue on the field with its path.
 import type { StandardSchema } from 'clarusjs/forms'
 
-export type Order = { customer: { name: string; email: string }; lines: { item: string; qty: string; price: string }[] }
+export type Order = { customer: { name: string; email: string }; lines: { id: number; item: string; qty: string; price: string }[] }
 
 export const orderSchema: StandardSchema<Order> = {
   '~standard': {

@@ -7,6 +7,7 @@
 @import siteSearch from '../search.tscl'
 @import learnStatus from '../learn-status.tscl'
 @import drawerModal from './drawer-modal.tscl'
+@import versionMenu from './version-menu.tscl'
 <script lang="ts">
   import { sectionKey, lessonsOf, topNav } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
@@ -67,6 +68,8 @@
     {{-- On Learn pages: the XP chip, and the sidebar's lessons marked done, current or locked. --}}
     @if (props.config.learn && sectionKey(props.config.sections, props.path) === props.config.learn.section) {<learnStatus [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
     {{-- Kept across fragment navigations, like the theme toggle: its shortcut listener is added once. --}}
+    {{-- The version menu, then search: in the header on every page, where readers look for them. --}}
+    @if (props.config.versions) {<versionMenu [versions]="props.config.versions" [path]="props.path" [header]="true" />}
     @if (props.config.search) {<span class="persist" data-cl-persist="search"><siteSearch /></span>}
     @if ((props.config.social ?? []).length) {
       <span class="social">

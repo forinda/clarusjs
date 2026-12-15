@@ -39,6 +39,27 @@ test('review: islands no longer in the document are released the next time islan
   expect(runs).toEqual(['/b.js:1']) // the removed island no longer reacts; the other one does
 })
 
+test('#1512 review: an island whose cleanup throws as it leaves doesn\'t keep the next one from being released; the error is reported', async () => {
+  const { state, effect, onDispose } = await import('../../src/runtime/signals.ts')
+  const store = state(0)
+  const runs: string[] = []
+  document.body.innerHTML = '<div id="gone"><cl-island c="a" src="/a.js" p="{}"></cl-island><cl-island c="b" src="/b.js" p="{}"></cl-island></div>'
+  const load = async (src: string) => ({ attach: () => {
+    effect(() => { runs.push(`${src}:${store.get()}`) })
+    if (src == '/a.js') onDispose(() => { throw new Error('cleanup') })
+  } })
+  await attachAll(document, load)
+  runs.length = 0
+  const reported = vi.fn()
+  vi.stubGlobal('reportError', reported)
+  document.getElementById('gone')!.remove()
+  await attachAll(document, load) // resolves: the sweep goes on
+  vi.unstubAllGlobals()
+  store.set(1)
+  expect(runs).toEqual([]) // both released
+  expect(reported).toHaveBeenCalledWith(new Error('cleanup'))
+})
+
 test('an island module loads only from this origin or the loader own: never another site or a data: URL', async () => {
   document.body.innerHTML =
     '<cl-island c="a" src="https://elsewhere.example/a.js" p="{}"></cl-island>' +
@@ -89,4 +110,23 @@ test('an island holding a parent\'s content that is refused its module fails the
   expect(attach).not.toHaveBeenCalled()
   expect(document.querySelector('cl-island')!.hasAttribute('data-cl-ready')).toBe(false)
   error.mockRestore()
+})
+
+test('#834: an island removed while its chunk loads is not attached, and attaches if it is put back', async () => {
+  document.body.innerHTML = '<div id="box"><cl-island c="a" src="/a.js" p="{}"><button>a</button></cl-island></div>'
+  const island = document.querySelector('cl-island')!
+  const attach = vi.fn(() => () => {})
+  let release!: () => void
+  const gate = new Promise<void>((r) => { release = r })
+  const load = vi.fn(async () => { await gate; return { attach } })
+  const done = attachAll(document, load)
+  island.remove() // a swap, an @if or a row took it out while it loads
+  release()
+  await done
+  expect(attach).not.toHaveBeenCalled()
+  expect(island.hasAttribute('data-cl-ready')).toBe(false)
+  document.getElementById('box')!.append(island) // put back (a kept node moved in again): it retries
+  await attachAll(document, load)
+  expect(attach).toHaveBeenCalledTimes(1)
+  expect(island.hasAttribute('data-cl-ready')).toBe(true)
 })

@@ -27,10 +27,14 @@
     "./plain-text": "./src/core/plain-text.ts",
     "./registry": "./src/core/registry.ts",
     "./toolbar": "./src/behaviours/toolbar.ts",
+    "./bubble": "./src/behaviours/bubble.ts",
     "./suggestion": "./src/behaviours/suggestion.ts",
     "./content": "./src/behaviours/content.ts",
     "./editor": "./src/behaviours/editor.ts",
-    "./extensions": "./src/extensions/composer.ts"
+    "./field": "./src/behaviours/field.ts",
+    "./extensions": "./src/extensions/composer.ts",
+    "./markdown": "./src/markdown.ts",
+    "./pm": "./src/pm.ts"
   },
   "clarusjs": {
     "components": "./src/components",
@@ -66,6 +70,10 @@
         "types": "./dist/behaviours/toolbar.d.ts",
         "default": "./dist/behaviours/toolbar.js"
       },
+      "./bubble": {
+        "types": "./dist/behaviours/bubble.d.ts",
+        "default": "./dist/behaviours/bubble.js"
+      },
       "./suggestion": {
         "types": "./dist/behaviours/suggestion.d.ts",
         "default": "./dist/behaviours/suggestion.js"
@@ -78,9 +86,21 @@
         "types": "./dist/behaviours/editor.d.ts",
         "default": "./dist/behaviours/editor.js"
       },
+      "./field": {
+        "types": "./dist/behaviours/field.d.ts",
+        "default": "./dist/behaviours/field.js"
+      },
       "./extensions": {
         "types": "./dist/extensions/composer.d.ts",
         "default": "./dist/extensions/composer.js"
+      },
+      "./markdown": {
+        "types": "./dist/markdown.d.ts",
+        "default": "./dist/markdown.js"
+      },
+      "./pm": {
+        "types": "./dist/pm.d.ts",
+        "default": "./dist/pm.js"
       }
     }
   },
@@ -101,16 +121,17 @@
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.8",
-    "prosemirror-view": "^1.44.1"
+    "prosemirror-view": "^1.44.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "clarusjs": "workspace:^",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "sideEffects": false

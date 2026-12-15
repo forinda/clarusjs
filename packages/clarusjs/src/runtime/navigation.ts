@@ -159,8 +159,16 @@ function refocus(): (() => void) | null {
 export async function navigate(to: string | URL, options: { replace?: boolean; state?: unknown; scroll?: boolean; focus?: boolean } = {}): Promise<void> {
   if (!browser) return
   if (typeof to === 'string') to = addBase(siteBase(), to) // a path without the site's base, as everywhere
-  if (!navigation) return options.replace ? location.replace(String(to)) : location.assign(String(to))
   const scroll = options.scroll ?? true
+  // A #hash in this page scrolls to its target as the URL changes, and no navigator sees it (never a page load):
+  // scroll: false makes that scroll a jump (a smooth one can't be cancelled) and puts the position back at once,
+  // before a frame is drawn (#1228). ponytail: the page's scroll only; a #hash in a smooth scroll container moves it.
+  const [x, y] = [scrollX, scrollY]
+  const { style } = document.documentElement
+  const smooth = style.scrollBehavior
+  if (!scroll) style.scrollBehavior = 'auto'
+  const stayPut = () => scroll || (scrollTo(x, y), (style.scrollBehavior = smooth))
+  if (!navigation) return void (options.replace ? location.replace(String(to)) : location.assign(String(to)), stayPut())
   const keep = (options.focus ?? scroll) === false
   // focus: false (#802): the loader leaves focus where it is and announces nothing after this navigation's swap. Set
   // here, not in the navigator, whose script every page with fragments loads (its size budget): a link click never
@@ -171,7 +179,9 @@ export async function navigate(to: string | URL, options: { replace?: boolean; s
   const back = keep ? refocus() : null
   try {
     // scroll: false reaches the navigator (navigate.ts) as info: it keeps the scroll position for this navigation.
-    await navigation.navigate(String(to), { history: options.replace ? 'replace' : 'auto', state: options.state, info: { scroll } }).finished
+    const { finished } = navigation.navigate(String(to), { history: options.replace ? 'replace' : 'auto', state: options.state, info: { scroll } })
+    stayPut()
+    await finished
     back?.()
   } catch (err) {
     if ((err as Error).name != 'AbortError') throw err
@@ -252,7 +262,8 @@ export function onNavigateError(fn: (to: URL, error: unknown) => void): void {
   // Where it was going: a navigation that failed before its URL changed (held while loading) never became current.
   let to = ''
   hook('navigate', (e) => { to = e.destination!.url })
-  hook('navigateerror', (e) => fn(new URL(to || location.href), e.error))
+  // A navigation cancelled (by a newer one, or stop()) is no failure (#1493)
+  hook('navigateerror', (e) => (e.error as Error)?.name != 'AbortError' && fn(new URL(to || location.href), e.error))
 }
 
 /**
@@ -289,7 +300,7 @@ if (browser) {
       // `swapped`, after the islands load: a slow chunk froze the old page and lost clicks (#903).
       const g = globalThis as { __clAttach?: (...a: unknown[]) => unknown }
       const attach = g.__clAttach
-      // Only the navigator's attach (navigated: 1): a list row's or a leaving island's, before the swap, passes through.
+      // Only the navigator's attach (navigated: 1, or the fragments' kept Map): a list row's or a leaving island's, before the swap, passes through.
       if (attach) g.__clAttach = (root, navigated) => { if (navigated) { g.__clAttach = attach; done?.() } return attach(root, navigated) }
       // A newer page change (Back before this one swapped) skips this transition: its ready rejects, as expected.
       await new Promise<void>((snapshot) => start.call(document, () => { snapshot(); return new Promise<void>((r) => (done = r)) }).ready.catch(() => {}))

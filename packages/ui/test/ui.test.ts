@@ -216,11 +216,12 @@ test('R2: the switch track and the composite fields\' boxes draw with --ui-input
   expect(blockOf(":where([data-part='switch'] input)")).toMatch(/background: var\(--ui-input\)/)
   expect(css).not.toContain('0 0 0 3px var(--ui-accent-soft)')
   for (const sel of [
-    ":where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within",
-    ":where([data-part='combobox']) > :where([data-part='control']):focus-within",
-    ":where([data-part='chip-input']) > :where([data-part='control']):focus-within",
-    ":where([data-part='number-field']) > :where([data-part='group']):focus-within",
-    ":where(textarea[data-part='editor']):focus-visible,\n  :where(div[data-part='editor']):focus-within",
+    // The box rings when its entry has focus (not :focus-within: a button inside it rings itself, one ring per focus).
+    ":where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']:has([data-part='segment']:focus-visible))",
+    ":where([data-part='combobox']) > :where([data-part='control']:has([data-part~='input']:focus-visible))",
+    ":where([data-part='chip-input']) > :where([data-part='control']:has([data-part~='input']:focus-visible))",
+    ":where([data-part='number-field']) > :where([data-part='group']:has([data-part='input']:focus-visible))",
+    ":where(textarea[data-part='editor']:not([data-focus-box] *)):focus-visible,\n  :where(div[data-part='editor']:not([data-focus-box] *):has(> [role='textbox']:focus-visible))",
   ]) {
     expect(blockOf(sel), sel).toMatch(/outline: var\(--ui-focus-width\) solid var\(--ui-ring\);\s*outline-offset: var\(--ui-focus-offset\);/)
   }
@@ -448,4 +449,12 @@ test('forced colours (#828-1): a selected tab, a highlighted option and a select
   // The selected tab keeps its underline, in Highlight; the picked option's check takes HighlightText on the fill.
   expect(forced).toMatch(/:where\(\[data-part='tab'\]\[aria-selected='true'\]\) \{[^}]*border-bottom-color: Highlight;/)
   expect(forced).toMatch(/:where\(\[data-part='option'\]\[data-highlighted\]\)::after \{[^}]*border-color: HighlightText;/)
+})
+
+test('select: its own chevron, muted and inset like the text, in place of the browser\'s arrow', () => {
+  const block = blockOf(":where(select[data-part='control'])")
+  expect(block).toMatch(/appearance: none;/)
+  expect(block).toMatch(/padding-inline-end: calc\(var\(--ui-space\) \* 8\);/)
+  expect(block).toMatch(/linear-gradient\(45deg, transparent 50%, var\(--ui-muted\) 50%\)/)
+  expect(block).toMatch(/background-repeat: no-repeat;/)
 })

@@ -14,7 +14,7 @@ test('@clarusjs/editor/server imports no prosemirror-view and no behaviours', as
 }, 60_000)
 
 test('the parts\' behaviours (registry, toolbar, suggestion) import no ProseMirror: it loads with the field alone', async () => {
-  for (const entry of ['core/registry.ts', 'behaviours/toolbar.ts', 'behaviours/suggestion.ts']) {
+  for (const entry of ['core/registry.ts', 'behaviours/toolbar.ts', 'behaviours/suggestion.ts', 'behaviours/bubble.ts']) {
     const out = (await build({
       configFile: false, logLevel: 'silent',
       build: { write: false, lib: { entry: resolve(import.meta.dirname, '../src', entry), formats: ['es'], fileName: 'x' }, rollupOptions: { external: [/^clarusjs/, /^@clarusjs\/ui-primitives/] } },

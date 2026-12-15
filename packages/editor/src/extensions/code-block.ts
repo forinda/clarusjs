@@ -16,6 +16,10 @@ export const codeBlock = defineExtension({
       content: 'text*', marks: '', group: 'block', code: true, defining: true,
       parseDOM: [{ tag: 'pre', preserveWhitespace: 'full' }],
       render: () => ['pre', ['code', 0]],
+      markdown: (node) => {
+        const fence = '`'.repeat(Math.max(3, ...(node.textContent.match(/`+/g) ?? []).map((r) => r.length + 1)))
+        return `${fence}\n${node.textContent}\n${fence}`
+      },
     },
   },
   commands: (schema) => ({

@@ -41,7 +41,7 @@ Each part is its own small island. The field is the editor; the others name it w
       <tr><td><code>&lt;editor-tool&gt;</code></td><td><code>command</code> (<code>bold</code>, <code>italic</code>, <code>code</code>, <code>link</code>, <code>codeBlock</code>, <code>undo</code>, <code>redo</code>), <code>label</code></td><td>none</td></tr>
       <tr><td><code>&lt;editor-suggestions&gt;</code></td><td><code>field</code>, <code>char</code> (<code>@</code>, <code>/</code> or <code>:</code>), <code>label</code>, <code>commands</code> (for <code>/</code>)</td><td><code>(search)</code> (for <code>@</code>: answer with <code>$event.respond(items)</code>), <code>(command)</code> (for <code>/</code>: its <code>id</code> and the <code>editor</code>)</td></tr>
       <tr><td><code>&lt;editor-count&gt;</code></td><td><code>field</code></td><td>none</td></tr>
-      <tr><td><code>&lt;editor-send&gt;</code></td><td><code>field</code>, <code>label</code></td><td>none (the field's <code>(send)</code> fires)</td></tr>
+      <tr><td><code>&lt;editor-send&gt;</code></td><td><code>field</code>, <code>label</code>, <code>busy</code>, <code>stopLabel</code></td><td><code>(stop)</code> while busy, from the button or Esc in the field (the field's <code>(send)</code> fires on a send)</td></tr>
       <tr><td><code>&lt;editor-files&gt;</code></td><td><code>label</code>, <code>accept</code></td><td><code>(files)</code> (picked)</td></tr>
     </tbody>
 </table>

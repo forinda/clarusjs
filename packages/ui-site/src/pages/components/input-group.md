@@ -35,6 +35,7 @@ Copy it into `src/components/ui/` as `input-group.tscl`: in plain CSS, or in Tai
 
 - **On the root:** `class`, `style`, `id`, `aria-*` and `data-*` written on the tag land on its root element; `class` and `style` merge with its own.
 - **Selectors:** `data-part` names `input-group`, `input-group-start`, `input-group-end`; state attribute `data-variant` (`filled`, `borderless`, `underlined`).
+- **One focus ring:** the group rings while its input has focus, and the input draws none (`data-focus-box` on the root: ui.css leaves the ring of an input or textarea inside such a box to the box). A button in the group rings itself, and the group doesn't. Mark your own box `data-focus-box` for the same.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

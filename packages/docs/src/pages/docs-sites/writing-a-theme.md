@@ -2,7 +2,7 @@
 title: "Writing a theme"
 group: "Theme"
 order: 6
-description: "A theme for a docs site is a package with a layout.tscl that takes LayoutInputs and its slots. What the docs theme makes public, and a minimal theme to start from."
+description: "A docs site theme is a package with a layout.tscl that takes LayoutInputs and its slots. What the docs theme makes public, and a minimal theme to start from."
 ---
 
 # Writing a theme
@@ -23,7 +23,7 @@ The inputs are `LayoutInputs`, exported from `@clarusjs/theme-docs/nav.ts`:
 
 And the slots: the default one (the page), `header-end`, `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer`. A theme has them all, even empty: a site that fills one would otherwise fail to render.
 
-`nav.ts` has what a theme needs to read `config`: `sectionKey()` (the current section), `groupsOf()` (its sidebar groups), `crumb()`, `pager()`, `editHref()`, `updatedOf()`. A theme imports them from the docs theme rather than copying them.
+`nav.ts` has what a theme needs to read `config`: `sectionKey()` (the current section), `groupsOf()` (its sidebar groups; a group's items can be groups, and `pagesIn()` lists a group's pages at every depth), `crumb()`, `pager()`, `editHref()`, `updatedOf()`. A theme imports them from the docs theme rather than copying them.
 
 ## What's public
 
@@ -45,7 +45,7 @@ A layout with a header, the sidebar, the page with "On this page", and a footer,
 {{-- acme-theme/layout.tscl --}}
 <script lang="ts">
   import type { ThemeConfig, Heading } from '@clarusjs/theme-docs/nav.ts'
-  import { groupsOf } from '@clarusjs/theme-docs/nav.ts'
+  import { groupsOf, pagesIn } from '@clarusjs/theme-docs/nav.ts'
   const {
     config,
     title,
@@ -80,7 +80,7 @@ A layout with a header, the sidebar, the page with "On this page", and a footer,
         @for (group of groupsOf(config.sections, path); track group.title) {
           <p>{{ group.title }}</p>
           <ul>
-            @for (item of group.items; track item.href) {
+            @for (item of pagesIn(group.items); track item.href) {
               <li><a [href]="item.href" [aria-current]="item.href === path ? 'page' : false">{{ item.title }}</a></li>
             }
           </ul>

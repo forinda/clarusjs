@@ -10,13 +10,17 @@
 
 @layer theme, base, components, utilities;
 @layer components {
-  /* Focus is always visible, on every part and what's inside it. */
-  :where([data-part]):focus-visible,
-  :where([data-part]) :focus-visible {
+  /* Focus is always visible, on every part and what's inside it: one ring per focus. A box that holds a text entry
+     (a combobox's or chip input's control, a number field's group, a date's segments, the editor, or an element marked data-focus-box, as an input group is)
+     rings for it, so the entry draws none; a button inside such a box rings itself, and the box doesn't. The
+     entries are left out here, in the rule itself, so another copy of it loaded later can't bring their ring back
+     (~=: another part's name, not this one's). */
+  :where([data-part]:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible,
+  :where([data-part]) :where(:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible {
     @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset) forced-colors:outline-[CanvasText];
   }
-  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
-  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+  /* The entries themselves: no ring of their own (the browser's either); their box has it. */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea)):focus-visible {
     @apply outline-none;
   }
 
@@ -29,6 +33,12 @@
   }
   :where([data-part='control']) {
     @apply min-h-[var(--ui-control-h,_var(--ui-control-md))] py-(--ui-space-1) px-[calc(var(--ui-space)_*_2.5)] border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-[length:var(--ui-control-font,_var(--ui-font-size))] leading-[normal] font-(family-name:--ui-font);
+  }
+  /* A select draws its own arrow: the browser's is a heavy black triangle against the right edge, out of step with
+     the text. A small caret in the muted colour instead, inset from the right as the text is from the left, with room
+     kept for it. Two gradient halves, so it takes no image and follows the theme. */
+  :where(select[data-part='control']) {
+    @apply appearance-none pe-[calc(var(--ui-space)_*_8)] bg-no-repeat [background-image:linear-gradient(45deg,transparent_50%,var(--ui-muted)_50%),linear-gradient(135deg,var(--ui-muted)_50%,transparent_50%)] [background-position:right_calc(var(--ui-space)_*_2.5_+_5px)_center,right_calc(var(--ui-space)_*_2.5)_center] bg-size-[5px_5px] forced-colors:appearance-auto forced-colors:bg-none;
   }
   /* Sizes: the nearest data-size (on the control, or on anything around it) sets these, and they inherit, so a
      control's own size wins over its row's. */
@@ -77,7 +87,7 @@
   :where([data-part='number-field']) > :where([data-part='group']) {
     @apply flex min-h-[var(--ui-control-h,_var(--ui-control-md))] border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) overflow-hidden;
   }
-  :where([data-part='number-field']) > :where([data-part='group']):focus-within {
+  :where([data-part='number-field']) > :where([data-part='group']:has([data-part='input']:focus-visible)) {
     @apply outline-(length:--ui-focus-width) outline-solid outline-(color:--ui-ring) outline-offset-(--ui-focus-offset);
   }
   :where([data-part='number-field']) :where([data-part='input']) {

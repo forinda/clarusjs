@@ -2,7 +2,7 @@
 title: "Testing"
 group: "Site quality"
 order: 3
-description: "Test what your components render, how their islands behave, and what your pages and endpoints answer with Vitest, whole pages in a real browser with Playwright, and run both in CI with clarusjs check."
+description: "Test what components render and how islands behave with Vitest, whole pages in a real browser with Playwright, and run both in CI with clarusjs check."
 ---
 
 # Testing

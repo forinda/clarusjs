@@ -1,6 +1,6 @@
 // createEditor: a ProseMirror view built from extensions, its value a clarusjs signal in the chosen format, with
 // Enter to send (never while an input method is composing), a length limit, and commands by name.
-import { batch, derived, effect, state, type ReadSignal, type Signal } from 'clarusjs/runtime'
+import { batch, derived, effect, state, untrack, type ReadSignal, type Signal } from 'clarusjs/runtime'
 import { baseKeymap, chainCommands, newlineInCode } from 'prosemirror-commands'
 import { inputRules } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
@@ -36,6 +36,11 @@ export type EditorOptions = {
   /** Enter sends and Shift+Enter is a new line (the default), or Enter is a new line and Mod-Enter sends. */
   enterSends?: boolean
   maxLength?: number
+  /**
+   * Whether the document can be sent now, for Enter, Mod-Enter and send(). The default: not blank and within the
+   * limit. A composer with attachments can send them with no text: `({ blank, over }) => !over && (!blank || files.length > 0)`.
+   */
+  canSend?(info: { doc: Node; blank: boolean; over: boolean; editor: Editor }): boolean
   /** Called with files pasted or dropped in; they don't go into the document. */
   onFiles?(files: File[]): void
 }
@@ -52,18 +57,28 @@ export type Editor = {
   /** The limit (maxLength), if any, and whether the length is past it. */
   maxLength: number | undefined
   over: ReadSignal<boolean>
+  /**
+   * Whether the person can edit, to change at any time (`editable.set(false)` while a reply streams in). Off, the field
+   * is read-only (`contenteditable="false"`, `aria-readonly`), commands don't run, the toolbar disables and suggestions
+   * close; the app's own transactions still apply.
+   */
+  editable: Signal<boolean>
+  /** Whether send() would send now: the same check (`canSend`, or not blank and within the limit), for a Send button. */
+  sendable: ReadSignal<boolean>
   /** The ProseMirror state, after every change (the selection's too): for toolbars. */
   state: ReadSignal<EditorState>
   /** Runs a command by name (`bold`, `link`, `undo`…), with its arguments: false when it can't run. */
   run(name: string, ...args: unknown[]): boolean
   can(name: string, ...args: unknown[]): boolean
   /** Whether a mark or block is active at the selection, by command name (`bold`) or mark or node name (`strong`). */
-  active(name: string): boolean
+  active(name: string, ...args: unknown[]): boolean
   /** Adds a ProseMirror plugin, before the editor's own (its keys come first); returns how to remove it. */
   addPlugin(spec: PluginSpec<any>): () => void
   focus(): void
+  /** Selects text from `from` to `to` (a caret at `from` without it), kept inside the document, and focuses. */
+  select(from: number, to?: number): void
   clear(): void
-  /** Sends unless empty or over the limit: calls `onSend`, clears (unless it returned false), and returns true. */
+  /** Sends if it can (`canSend`; by default, not empty and within the limit): calls `onSend`, clears (unless it returned false), and returns true. */
   send(): boolean
   destroy(): void
   view: EditorView
@@ -87,10 +102,11 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
   // #1164: an editor without onSend (a document, not a composer) has no send: Enter is a new line, Mod-Enter is left
   // to an extension or a plugin, and send() does nothing.
   const sends = !!options.onSend
-  const editable = options.editable !== false
+  const editable = state(options.editable !== false)
   const schema = buildSchema(extensions)
   // no prototype: run('toString') is no command
   const commands: Record<string, (...args: any[]) => Command> = Object.assign(Object.create(null), ...extensions.map((e) => e.commands?.(schema) ?? {}))
+  const actives: Record<string, (state: EditorState, ...args: any[]) => boolean> = Object.assign(Object.create(null), ...extensions.map((e) => e.active?.(schema) ?? {}))
 
   const parse = (value: string | object | undefined): Node => {
     if (value === undefined || value === '') return schema.topNodeType.createAndFill()!
@@ -156,6 +172,7 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
     ...(rules.length ? [inputRules({ rules })] : []),
     keymap(baseKeys),
     ...extensions.flatMap((e) => e.plugins?.(schema) ?? []),
+    ...extensions.flatMap((e) => (e.nodeViews ? [new Plugin({ props: { nodeViews: e.nodeViews(schema) } })] : [])),
   ]
 
   const start = options.text ? fromText(schema, options.text.value, options.text.caret) : (() => {
@@ -179,8 +196,10 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
 
   const view = new EditorView(options.element, {
     state: initial,
-    editable: () => editable,
-    attributes: { role: 'textbox', 'aria-multiline': 'true', ...(options.label ? { 'aria-label': options.label } : {}), ...(editable ? {} : { 'aria-readonly': 'true' }) },
+    editable: () => editable.get(),
+    // white-space: pre-wrap, which ProseMirror needs, on the field itself: without it (a page without ui.css),
+    // Chromium types a no-break space at a text node's edge, after a mark ends, and it's stored as typed (#1415)
+    attributes: () => ({ style: 'white-space: pre-wrap', role: 'textbox', 'aria-multiline': 'true', ...(options.label ? { 'aria-label': options.label } : {}), ...(editable.get() ? {} : { 'aria-readonly': 'true' }) }),
     handlePaste: (_view, event) => files(event.clipboardData?.files),
     handleDrop: (_view, event) => files((event as DragEvent).dataTransfer?.files),
     dispatchTransaction(tr) {
@@ -212,31 +231,61 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
   })
 
   const clear = () => replace(schema.topNodeType.createAndFill()!)
+  const can = (doc: Node) => {
+    if (!sends) return false
+    const blank = isBlank(doc)
+    const over = maxLength !== undefined && docLength(doc) > maxLength
+    return options.canSend ? options.canSend({ doc, blank, over, editor }) : !blank && !over
+  }
   const send = () => {
-    const doc = view.state.doc
-    if (!sends || isBlank(doc) || (maxLength !== undefined && docLength(doc) > maxLength)) return false
+    if (!can(view.state.doc)) return false
     if (options.onSend?.(value.get()) === false) return false
     clear()
     return true
   }
-  const command = (name: string, args: unknown[]) => commands[name]?.(...args)
+  // read-only: no command runs (the toolbar's buttons disable, as can() says)
+  const command = (name: string, args: unknown[]) => (editable.get() ? commands[name]?.(...args) : undefined)
+  // the view reads editable and its attributes again; current too, so what follows the state (a toolbar) updates
+  let wasEditable = editable.get()
+  const stopEditable = effect(() => {
+    const on = editable.get()
+    if (on === wasEditable) return
+    wasEditable = on
+    untrack(() => {
+      view.setProps({})
+      current.set(view.state)
+    })
+  })
 
-  return {
+  const editor: Editor = {
     value,
     length,
     maxLength,
     over: derived(() => maxLength !== undefined && length.get() > maxLength),
+    editable,
+    sendable: derived(() => can(current.get().doc)),
     state: current,
     view,
     schema,
     run: (name, ...args) => command(name, args)?.(view.state, view.dispatch, view) ?? false,
     can: (name, ...args) => command(name, args)?.(view.state) ?? false,
-    active(name) {
-      const n = ALIASES[name] ?? name
+    active(name, ...args) {
+      // an extension's own state first (#1140)
+      if (actives[name]) return actives[name]!(view.state, ...args)
+      // a command's name (bold, bulletList) or a type's (strong, bullet_list)
+      const n = ALIASES[name] ?? (schema.marks[name] || schema.nodes[name] ? name : name.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()))
       const { $from, from, to, empty } = view.state.selection
       const mark = schema.marks[n]
       if (mark) return empty ? !!mark.isInSet(view.state.storedMarks ?? $from.marks()) : view.state.doc.rangeHasMark(from, to, mark)
-      return schema.nodes[n] ? $from.parent.type === schema.nodes[n] : false
+      const type = schema.nodes[n]
+      if (!type) return false
+      // a node around the selection, at any depth (a list around a list item's paragraph), with the attributes asked
+      const attrs = args[0] && typeof args[0] === 'object' ? (args[0] as Record<string, unknown>) : {}
+      for (let d = $from.depth; d >= 0; d--) {
+        const node = $from.node(d)
+        if (node.type === type && Object.entries(attrs).every(([k, v]) => node.attrs[k] === v)) return true
+      }
+      return false
     },
     addPlugin(spec) {
       const plugin = new Plugin(spec)
@@ -249,8 +298,15 @@ export function createEditor(options: EditorOptions & { element: HTMLElement }):
       }
     },
     focus: () => view.focus(),
+    select: (from, to = from) => {
+      const size = view.state.doc.content.size
+      const at = (n: number) => Math.max(0, Math.min(n, size))
+      view.dispatch(view.state.tr.setSelection(TextSelection.between(view.state.doc.resolve(at(from)), view.state.doc.resolve(at(to)))))
+      view.focus()
+    },
     clear,
     send,
-    destroy() { stop(); view.destroy() },
+    destroy() { stop(); stopEditable(); view.destroy() },
   }
+  return editor
 }

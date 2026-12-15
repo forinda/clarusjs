@@ -1,0 +1,14 @@
+@import docsLayout from '~/layouts/docs.tscl'
+@import codeRepl from '~/components/repl.tscl'
+{{-- The playground alone, for another page's iframe (#1390): <iframe src="https://clarusjs.com/repl/embed#…">, the
+     code in the # as in a share link. No site header; kept out of search engines. --}}
+
+<docsLayout
+  [title]="'Playground'"
+  [path]="'/repl/embed'"
+  [description]="'The clarusjs playground, embedded.'"
+  [app]="true"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <div class="repl-embed"><codeRepl [embed]="true" /></div>
+</docsLayout>

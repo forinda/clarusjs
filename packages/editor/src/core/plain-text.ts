@@ -10,11 +10,24 @@ export type Format = 'json' | 'html' | 'text'
 
 type JSONNode = { type: string; text?: string; attrs?: Record<string, unknown>; content?: JSONNode[] }
 
-const inline = (node: JSONNode): string =>
-  node.type === 'text' ? node.text ?? ''
-    : node.type === 'hard_break' ? '\n'
-      : node.type === 'mention' ? `@${node.attrs?.label ?? ''}`
-        : (node.content ?? []).map(inline).join('')
+/** An extension's node by name: what gives a leaf's text (a chip's), read from its attributes alone. */
+type Leaves = { nodes?: Record<string, { leafText?: (node: never) => string }> }[]
+const leafOf = (type: string, extensions: Leaves | undefined) => extensions?.find((e) => e.nodes?.[type]?.leafText)?.nodes![type]!.leafText
+
+const inline = (node: JSONNode, extensions?: Leaves): string => {
+  if (node.type === 'text') return node.text ?? ''
+  if (node.type === 'hard_break') return '\n'
+  if (node.type === 'mention') return `@${node.attrs?.label ?? ''}`
+  const leaf = leafOf(node.type, extensions)
+  if (leaf) {
+    try {
+      return leaf({ attrs: node.attrs ?? {} } as never)
+    } catch {
+      return ''
+    }
+  }
+  return (node.content ?? []).map((n) => inline(n, extensions)).join('')
+}
 
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 /** A numeric reference's character: U+FFFD for one that isn't a character (too large, a surrogate), as browsers do. */
@@ -25,12 +38,13 @@ const decode = (s: string) =>
       : e.toLowerCase() === 'amp' ? '&' : ENTITIES[e.toLowerCase()] ?? m)
 
 /**
- * The plain text of a value in `format`: 'text' as it is (line endings as LF); an unknown format gives ''.
+ * The plain text of a value in `format`: 'text' as it is (line endings as LF); an unknown format gives ''. With the
+ * editor's `extensions`, a JSON value's own inline nodes (a chip) give their `leafText`, from their attributes.
  * @example
  * plainText('<p>Hi</p><p>there</p>', 'html') // 'Hi\n\nthere'
  * @see https://clarusjs.com/guide/editor-composer#loading
  */
-export function plainText(value: unknown, format: Format): string {
+export function plainText(value: unknown, format: Format, extensions?: Leaves): string {
   if (value == null || value === '') return ''
   if (format === 'text') return typeof value === 'string' ? value.replace(/\r\n?/g, '\n') : ''
   if (format !== 'json' && format !== 'html') return ''
@@ -38,7 +52,7 @@ export function plainText(value: unknown, format: Format): string {
     // It runs while a page renders: a value that isn't a document gives no text, never an error.
     try {
       const doc = (typeof value === 'string' ? JSON.parse(value) : value) as JSONNode
-      return Array.isArray(doc.content) ? doc.content.map(inline).join('\n\n') : ''
+      return Array.isArray(doc.content) ? doc.content.map((n) => inline(n, extensions)).join('\n\n') : ''
     } catch {
       return ''
     }

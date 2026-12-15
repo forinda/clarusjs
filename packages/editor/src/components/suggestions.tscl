@@ -9,15 +9,16 @@
   <editor-suggestions [field]="'msg'" char="/" [commands]="commands" (command)="run($event)" />
   <editor-suggestions [field]="'msg'" char=":" />
 
-  Headless: data-part="suggestions" (the list) and "suggestion" (each option).
+  Headless: data-part="suggestions" (the list), "suggestion" (each option), "suggestion-hint" and "suggestion-group"
+  (a heading, role=presentation).
 --}}
 
 <script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
   import { searchEmoji, suggestion, type SuggestionOptions } from '@clarusjs/editor/suggestion'
-  type Item = { id: string; label: string }
-  type Command = { id: string; label: string; keywords?: string[] }
+  type Item = { id: string; label: string; hint?: string; group?: string }
+  type Command = { id: string; label: string; keywords?: string[]; hint?: string; group?: string }
   const props = defProps<{
     /** The id of the <editor-field> it opens in. */
     field: string
@@ -25,7 +26,7 @@
     char?: '@' | '/' | ':'
     /** Names the list for screen readers. */
     label?: string
-    /** The / list's commands: an id, a label and optional keywords to match. */
+    /** The / list's commands: an id, a label and optional keywords to match, hint (a second line) and group (a heading). */
     commands?: Command[]
   }>(() => ({ char: '@', label: '', commands: [] }))
   const emit = defEvents<{ search: { query: string; signal: AbortSignal; respond: (items: Item[] | Promise<Item[]>) => void }; command: { id: string; editor: any } }>()

@@ -88,6 +88,14 @@ test('#122: the light theme\'s comments use an AA colour (#59636e), not #6e7781'
   expect(out.toLowerCase()).not.toContain('#6e7781')
 })
 
+test('#914: in a code group a tab label is no script name: shell commands stay unnumbered; a file title or #! is numbered', () => {
+  const group = (first: string, code = 'pnpm add x') => md(`::: code-group\n\`\`\`sh [${first}]\n${code}\n\`\`\`\n\`\`\`sh [npm]\nnpm add x\n\`\`\`\n:::\n`, { lineNumbers: true })
+  const count = (out: string) => out.match(/line-numbers-column/g)?.length ?? 0
+  expect(count(group('pnpm'))).toBe(0)
+  expect(count(group('deploy.sh'))).toBe(1)
+  expect(count(group('pnpm', '#!/bin/sh\nls'))).toBe(1)
+})
+
 test('lineNumbers: true numbers every code block but shell ones; :no-line-numbers opts one out', () => {
   const numbered = (code: string) => md(code, { lineNumbers: true }).includes('line-numbers-column')
   expect(numbered('```ts\na()\n```\n')).toBe(true)
@@ -220,4 +228,20 @@ test(':playground links the block to the playground, its code in the link', asyn
   expect(md('```tscl\n' + code + '```\n', { playground: { href: '/repl' } })).not.toContain('open-playground')
   expect(md('```tscl :playground\n' + code + '```\n')).not.toContain('open-playground')
   expect(out.replace(/<[^>]+>/g, '')).not.toContain(':playground')
+})
+
+// A sample marked :embed is the playground itself, in an iframe at `href/embed`: the code to read, edit and run there.
+test(':embed puts the playground in the page with the sample, in place of the block', async () => {
+  const { inflateRawSync } = await import('node:zlib')
+  const code = '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n'
+  const out = md('```tscl :embed\n' + code + '```\n', { playground: { href: '/repl' } })
+  const frame = /<iframe class="playground-embed" src="([^"]+)" title="([^"]+)" loading="lazy"><\/iframe>/.exec(out)
+  expect(frame?.[1]).toMatch(/^\/repl\/embed#[A-Za-z0-9_-]+$/)
+  expect(frame?.[2]).toBe('Playground')
+  expect(inflateRawSync(Buffer.from(frame![1]!.split('#')[1]!, 'base64url')).toString()).toBe(code)
+  expect(out).not.toContain('code-block')
+  expect(() => compile(out, { file: 'x.tscl', target: 'server' })).not.toThrow()
+  // A titled block names its frame; with no playground option it stays a code block.
+  expect(md('```tscl :embed [Notes]\n' + code + '```\n', { playground: { href: '/repl' } })).toContain('title="Playground: Notes"')
+  expect(md('```tscl :embed\n' + code + '```\n')).toContain('code-block')
 })

@@ -627,6 +627,133 @@ test.describe('/repl', () => {
     await expect(preview(page).locator('body')).not.toBeEmpty()
   })
 
+  test('#1390: /repl/embed is the playground alone, for a lesson or a blog\'s iframe', async ({ page }) => {
+    const { deflateRawSync } = await import('node:zlib')
+    const sample = '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">Clicked {{ n }}</button>\n'
+    const hash = deflateRawSync(sample).toString('base64url')
+    // In a page's iframe, as a blog would have it.
+    await page.goto('/')
+    await page.evaluate((src) => {
+      const frame = Object.assign(document.createElement('iframe'), { src, title: 'Playground' })
+      frame.style.cssText = 'width: 1100px; height: 600px'
+      document.body.prepend(frame)
+    }, '/repl/embed#' + hash)
+    const embed = page.frameLocator('iframe[title="Playground"]')
+    await expect(embed.locator('.repl[data-ready]')).toBeAttached()
+    // No site around it: no header, no examples, no Share (the page's address isn't the reader's).
+    await expect(embed.locator('.site-header')).toBeHidden()
+    await expect(embed.getByLabel('Example')).toHaveCount(0)
+    await expect(embed.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
+    await expect(embed.locator('#repl-code')).toHaveValue(sample)
+    // On one of this site's own pages its code runs at once: no Run to press.
+    await expect(embed.getByRole('button', { name: 'Run the shared code' })).toHaveCount(0)
+    await expect(embed.frameLocator('#repl-preview iframe:not([hidden])').getByRole('button')).toHaveText('Clicked 0')
+    // "Open in playground" takes the code as it is now, in a new tab.
+    const openLink = embed.getByRole('link', { name: /Open in playground/ })
+    await expect(openLink).toHaveAttribute('target', '_blank')
+    await expect(openLink).toHaveAttribute('href', '/repl#' + hash)
+    await embed.locator('#repl-file-app .cm-content').focus()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.insertText('<p>more</p>\n')
+    await expect(openLink).not.toHaveAttribute('href', '/repl#' + hash)
+    // A reader's edits in an embed don't become their playground draft.
+    await page.waitForTimeout(600)
+    expect(await page.evaluate(() => localStorage.getItem('clarusjs-repl-draft'))).toBeNull()
+  })
+
+  test('the rich text editor guide: a working editor with an extension of its own, in the playground on the page', async ({ page }) => {
+    await page.goto('/guide/editor-composer')
+    const embed = page.frameLocator('iframe.playground-embed')
+    await page.locator('iframe.playground-embed').scrollIntoViewIfNeeded()
+    await expect(page.locator('iframe.playground-embed')).toHaveAttribute('title', 'Playground: A highlight extension')
+    // It runs at once (one of the site's own pages): the editor's modules load into the preview with it.
+    const preview = embed.frameLocator('#repl-preview iframe:not([hidden])')
+    const text = preview.locator('[contenteditable=true]')
+    await expect(text).toContainText('Select some text')
+    await expect(preview.locator('mark')).toHaveText('Highlight')
+    // The extension's input rule, then its toolbar command.
+    await text.click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type(' Then ==this== and a == b.')
+    // (&nbsp;: a space typed after a mark is stored as one, #1415)
+    await expect(preview.locator('pre')).toContainText(/<mark>this<\/mark>(?: |&nbsp;)and a == b\./)
+    await page.keyboard.press('ControlOrMeta+a')
+    // A selection with some highlight in it: the first press takes it off (as ProseMirror's toggleMark does), the next
+    // puts it on all of it.
+    const highlightButton = preview.getByRole('button', { name: 'Highlight' })
+    await highlightButton.click()
+    await expect(preview.locator('pre')).not.toContainText('<mark>')
+    await highlightButton.click()
+    await expect(highlightButton).toHaveAttribute('aria-pressed', 'true')
+    await expect(preview.locator('pre')).toHaveText(/^<p><mark>Select some text/)
+    // Open in playground carries the code there.
+    await expect(embed.getByRole('link', { name: /Open in playground/ })).toHaveAttribute('href', /^\/repl#/)
+  })
+
+  test('an embed on another site\'s page waits for Run, as a link\'s code does', async ({ page, baseURL }) => {
+    const { deflateRawSync } = await import('node:zlib')
+    const hash = deflateRawSync('<p id="ran">ran</p>\n').toString('base64url')
+    // A page on another origin (another port), as a blog's would be, with the embed from the site.
+    const { createServer } = await import('node:http')
+    const blog = createServer((_, res) => {
+      res.setHeader('content-type', 'text/html')
+      res.end(`<iframe src="${baseURL}/repl/embed#${hash}" title="Playground" style="width:1100px;height:600px"></iframe>`)
+    })
+    await new Promise<void>((done) => blog.listen(0, 'localhost', done))
+    const { port } = blog.address() as import('node:net').AddressInfo
+    await page.goto(`http://localhost:${port}/`)
+    const embed = page.frameLocator('iframe[title="Playground"]')
+    await expect(embed.locator('.repl[data-ready]')).toBeAttached()
+    await expect(embed.getByRole('button', { name: 'Run the shared code' })).toBeVisible()
+    await embed.getByRole('button', { name: 'Run the shared code' }).click()
+    await expect(embed.frameLocator('#repl-preview iframe:not([hidden])').locator('#ran')).toHaveText('ran')
+    blog.close()
+  })
+
+  test('#1390: the embed page is kept out of search engines', async ({ page }) => {
+    await page.goto('/repl/embed')
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  })
+
+  test('#1390: Download gives the code as a Vite project, both files in it', async ({ page }) => {
+    await open(page)
+    await type(page, '<script>\n  let n = state(1)\n</script>\n<p>{{ n }}</p>\n')
+    await page.getByRole('button', { name: 'Editor settings' }).click() // under the cog: the toolbar stays minimal
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download as a Vite project' }).click()])
+    expect(file.suggestedFilename()).toBe('clarusjs-playground.zip')
+    const { spawnSync } = await import('node:child_process')
+    const read = spawnSync('python3', ['-c', 'import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps({n: z.read(n).decode() for n in z.namelist()}))', await file.path()], { encoding: 'utf8' })
+    const files = JSON.parse(read.stdout)
+    expect(files['src/pages/index.tscl']).toBe("@import '../styles.css'\n<script>\n  let n = state(1)\n</script>\n<p>{{ n }}</p>\n")
+    expect(files['src/styles.css']).toContain(':where(button)')
+    expect(JSON.parse(files['package.json']).scripts.dev).toBe('vite')
+  })
+
+  test('the settings popover fits a short window: it scrolls, so its last control is reachable', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 })
+    await open(page)
+    await page.getByRole('button', { name: 'Editor settings' }).click()
+    const box = (await page.locator('#repl-settings').boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(600)
+    const last = page.getByRole('button', { name: 'Download as a Vite project' })
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
+  })
+
+  test('#1391: another clarusjs version opens its own playground with the component', async ({ page }) => {
+    await page.route('**/v0.26/repl/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>v0.26</title>' }))
+    await open(page)
+    const source = '<script>\n  let n = state(2)\n</script>\n<p>{{ n }}</p>\n'
+    await type(page, source)
+    await page.getByRole('button', { name: 'Editor settings' }).click()
+    const version = page.getByLabel('clarusjs version')
+    await expect(version.locator('option').first()).toHaveText(/\(this one\)$/)
+    await version.selectOption('0.26')
+    await expect(page).toHaveURL(/\/v0\.26\/repl\/#[A-Za-z0-9_-]+$/)
+    const { inflateRawSync } = await import('node:zlib')
+    expect(inflateRawSync(Buffer.from(new URL(page.url()).hash.slice(1), 'base64url')).toString()).toBe(source)
+  })
+
   test('a status message can be closed, and goes by itself after a few seconds', async ({ page }) => {
     await open(page)
     await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined })) // the clipboard path

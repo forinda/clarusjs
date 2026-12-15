@@ -1,6 +1,6 @@
 // #243: the playground's pure building blocks.
 import { describe, expect, test } from 'vitest'
-import { prepare } from '../src/repl/prepare.ts'
+import { EDITOR_MODULES, prepare } from '../src/repl/prepare.ts'
 import { decode, encode } from '../src/repl/share.ts'
 
 
@@ -32,8 +32,16 @@ describe('prepare (the page, before posting to the frame)', () => {
     expect(prepare("import { form } from 'clarusjs/forms'\n")).toBe("const { form } = globalThis.__cl_repl['clarusjs/forms']\n")
   })
 
+  test('@clarusjs/editor and the ProseMirror modules an extension needs are supported, loaded only by code that imports them', () => {
+    expect(prepare("import { editor } from '@clarusjs/editor'\n")).toBe("const { editor } = globalThis.__cl_repl['@clarusjs/editor']\n")
+    expect(prepare("import { toggleMark } from 'prosemirror-commands'\n")).toBe("const { toggleMark } = globalThis.__cl_repl['prosemirror-commands']\n")
+    expect(prepare("import { InputRule } from 'prosemirror-inputrules'\n")).toContain("globalThis.__cl_repl['prosemirror-inputrules']")
+    expect(prepare("import { Plugin, toggleMark } from '@clarusjs/editor/pm'\n")).toBe("const { Plugin, toggleMark } = globalThis.__cl_repl['@clarusjs/editor/pm']\n") // #1139
+    expect(EDITOR_MODULES).toEqual(['@clarusjs/editor', '@clarusjs/editor/pm', 'prosemirror-commands', 'prosemirror-inputrules', 'prosemirror-state', 'prosemirror-model'])
+  })
+
   test('other imports are refused, naming the module', () => {
-    expect(() => prepare("import x from 'lodash'\n")).toThrow("the playground supports imports from clarusjs/runtime, clarusjs/forms and clarusjs/fetch only, not 'lodash'")
+    expect(() => prepare("import x from 'lodash'\n")).toThrow("the playground supports imports from clarusjs/runtime, clarusjs/forms, clarusjs/fetch, @clarusjs/editor, @clarusjs/editor/pm and ProseMirror's prosemirror-commands, -inputrules, -state and -model only, not 'lodash'")
     expect(() => prepare("import { render } from 'clarusjs/views'\n")).toThrow("not 'clarusjs/views'") // server code
     expect(() => prepare("import * as r from 'clarusjs/runtime'\n")).toThrow('import { … } from')
   })
@@ -142,12 +150,13 @@ describe('pack / unpack', () => {
   })
 })
 
-// #1390: docs samples marked :playground open in the playground: each must run there, as its App, as it stands.
+// #1390: docs samples marked :playground open in the playground (:embed, in it on the page): each must run there, as
+// its App, as it stands.
 test('every :playground sample in the docs compiles as the playground compiles it, without warnings', async () => {
   const { globSync, readFileSync } = await import('node:fs')
   const { compile } = await import('clarusjs/compiler')
   const samples = globSync('src/pages/**/*.md').flatMap((file) =>
-    [...readFileSync(file, 'utf8').matchAll(/```tscl[^\n]*:playground[^\n]*\n([\s\S]*?)```/g)].map((m, i) => ({ name: `${file} #${i + 1}`, source: m[1]! })),
+    [...readFileSync(file, 'utf8').matchAll(/```tscl[^\n]*:(?:playground|embed)\b[^\n]*\n([\s\S]*?)```/g)].map((m, i) => ({ name: `${file} #${i + 1}`, source: m[1]! })),
   )
   expect(samples.length).toBeGreaterThanOrEqual(8)
   const bad = samples.filter((s) => {

@@ -5,9 +5,13 @@
 
 @layer theme, base, components, utilities;
 @layer components {
-  /* Focus is always visible, on every part and what's inside it. */
-  :where([data-part]):focus-visible,
-  :where([data-part]) :focus-visible {
+  /* Focus is always visible, on every part and what's inside it: one ring per focus. A box that holds a text entry
+     (a combobox's or chip input's control, a number field's group, a date's segments, the editor, or an element marked data-focus-box, as an input group is)
+     rings for it, so the entry draws none; a button inside such a box rings itself, and the box doesn't. The
+     entries are left out here, in the rule itself, so another copy of it loaded later can't bring their ring back
+     (~=: another part's name, not this one's). */
+  :where([data-part]:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible,
+  :where([data-part]) :where(:not([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea))):focus-visible {
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }
@@ -18,8 +22,8 @@
       outline-color: CanvasText;
     }
   }
-  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
-  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+  /* The entries themselves: no ring of their own (the browser's either); their box has it. */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input'], [data-part~='number-field'] [data-part~='input'], [data-part~='segment'], [data-part~='editor'] > [role='textbox'], [data-focus-box] :is(input, textarea)):focus-visible {
     outline: none;
   }
 
@@ -44,6 +48,28 @@
     background: var(--ui-bg);
     color: var(--ui-fg);
     font: var(--ui-control-font, var(--ui-font-size)) var(--ui-font);
+  }
+  /* A select draws its own arrow: the browser's is a heavy black triangle against the right edge, out of step with
+     the text. A small caret in the muted colour instead, inset from the right as the text is from the left, with room
+     kept for it. Two gradient halves, so it takes no image and follows the theme. */
+  :where(select[data-part='control']) {
+    appearance: none;
+    padding-inline-end: calc(var(--ui-space) * 8);
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--ui-muted) 50%),
+      linear-gradient(135deg, var(--ui-muted) 50%, transparent 50%);
+    background-position:
+      right calc(var(--ui-space) * 2.5 + 5px) center,
+      right calc(var(--ui-space) * 2.5) center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  /* Forced colours: the system's own arrow (a gradient's colour isn't replaced). */
+  @media (forced-colors: active) {
+    :where(select[data-part='control']) {
+      appearance: auto;
+      background-image: none;
+    }
   }
   /* Sizes: the nearest data-size (on the control, or on anything around it) sets these, and they inherit, so a
      control's own size wins over its row's. */
@@ -124,7 +150,7 @@
     background: var(--ui-bg);
     font-variant-numeric: tabular-nums;
   }
-  :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
+  :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']:has([data-part='segment']:focus-visible)) {
     outline: var(--ui-focus-width) solid var(--ui-ring);
     outline-offset: var(--ui-focus-offset);
   }

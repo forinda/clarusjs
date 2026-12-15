@@ -57,6 +57,14 @@
 /* The action bar: fixed to the bottom; its status turns green (.ok) or red (.bad) after a check. */
 .lesson-bar { position: fixed; inset: auto 0 0 0; z-index: 10; border-top: 1px solid var(--rule); background: var(--bg); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.06); }
 .lesson-bar[hidden] { display: none; }
+/* Short screens (#916): the header and the bar together would cover a third of a landscape phone; both scroll with the
+   lesson, the bar after it. */
+@media (max-height: 500px) {
+  .lesson-header { position: relative; } /* not static: below 700px wide it places the segments */
+  .lesson-bar { position: static; }
+  .one-step .lesson { padding-bottom: 32px; }
+  .step.split:not(.stacked) > .step-side { top: 16px; }
+}
 .lesson-actions { display: flex; align-items: center; gap: 16px; max-width: 1200px; min-height: var(--bar-height); margin: 0 auto; padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .lesson-actions button { min-height: 48px; padding: 0 22px; border-radius: var(--ui-radius-lg, 12px); font: inherit; font-weight: var(--ui-weight-bold, 700); cursor: pointer; }
 .lesson-actions .back { border: 1px solid var(--rule); background: var(--bg); color: var(--fg); }

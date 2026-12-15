@@ -1,12 +1,12 @@
-{{-- A larger form: one state object with a section, repeating lines bound by index, a derived total, and the forms
-     engine for validation. Each field's error shows once you've left it, or after Send; then it follows what you
+{{-- A larger form: one state object with a section, repeating lines keyed by id and bound by index, a derived total,
+     and the forms engine for validation. Each field's error shows once you've left it, or after Send; then it follows what you
      type. The name and email are components that show their own error: f.shown(path) tells them when. --}}
 @import textField from './text-field.tscl'
 
 <script>
   import { form } from 'clarusjs/forms'
   import { orderSchema } from '~/order.ts'
-  let order = state({ customer: { name: '', email: '' }, lines: [{ item: 'Notebook', qty: '1', price: '4' }] })
+  let order = state({ customer: { name: '', email: '' }, lines: [{ id: 1, item: 'Notebook', qty: '1', price: '4' }] })
   const total = derived(() => order.lines.reduce((sum, line) => sum + Number(line.qty) * Number(line.price), 0))
   let sent = state('')
   const f = form(order, {
@@ -21,7 +21,10 @@
     return e ? (e.path.endsWith('.qty') ? 'Quantity: ' : 'Price: ') + e.message : ''
   }
   function addLine() {
-    order = { ...order, lines: [...order.lines, { item: '', qty: '1', price: '0' }] }
+    // each line's key, so rows follow their line when one above is removed; worked out from the lines, which an edit
+    // in development keeps (a plain counter would start again)
+    const id = Math.max(0, ...order.lines.map((l) => l.id)) + 1
+    order = { ...order, lines: [...order.lines, { id, item: '', qty: '1', price: '0' }] }
   }
   function removeLine(index) {
     order = { ...order, lines: order.lines.filter((_, i) => i !== index) }
@@ -49,7 +52,7 @@
   </fieldset>
   <fieldset>
     <legend>Lines</legend>
-    @for (line of order.lines; track $index) {
+    @for (line of order.lines; track line.id) {
       <div class="order-line">
         <input [aria-label]="'Item ' + ($index + 1)" placeholder="Item" [(value)]="order.lines[$index].item" />
         <input type="number" min="0" [aria-label]="'Quantity ' + ($index + 1)" [(value)]="order.lines[$index].qty" />

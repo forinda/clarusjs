@@ -177,12 +177,18 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
     }
     const errors: string[] = []
+    const report = (level: string, text: string) => (level === 'error' || options.links?.strict ? errors.push(text) : builder.config.logger.warn(`clarusjs: ${text}`))
+    // An outside link once per href, with its pages (a shared footer's link): page → where, as one line serves many
+    const outside = new Map<string, Map<string, string>>()
     for (const issue of issues) {
-      const level = levels[issue.kind]
-      if (level === 'off') continue
-      const text = `${locate(issue.page, issue.href)}: ${issue.message}`
-      if (level === 'error' || options.links?.strict) errors.push(text)
-      else builder.config.logger.warn(`clarusjs: ${text}`)
+      if (levels[issue.kind] === 'off') continue
+      const at = locate(issue.page, issue.href)
+      if (issue.kind !== 'outside') report(levels[issue.kind], `${at}: ${issue.message}`)
+      else outside.set(issue.message, (outside.get(issue.message) ?? new Map()).set(issue.page, at))
+    }
+    for (const [message, pages] of outside) {
+      const at = [...new Set(pages.values())]
+      report(levels.outside, pages.size > 1 ? `${message} in ${pages.size} pages: ${at.slice(0, 3).join(', ')}${at.length > 3 ? ', …' : ''}` : `${at[0]}: ${message}`)
     }
     if (errors.length) throw new Error(`clarusjs: broken links:\n  ${errors.join('\n  ')}`)
     // sitemap.xml: static pages (not client shells, not noindex), dated by their source file's last commit.

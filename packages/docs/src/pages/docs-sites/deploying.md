@@ -1,11 +1,11 @@
 ---
-title: "Deploying"
+title: "Deploying a docs site"
 group: "Deploying"
 order: 1
 description: "Deploy a docs site: build to static files, pick a host, set a base path, and add archived versions to the build."
 ---
 
-# Deploying
+# Deploying a docs site
 
 <p class="lead">A docs site builds to static files in <code>dist/client</code>: upload that folder to any static host.</p>
 

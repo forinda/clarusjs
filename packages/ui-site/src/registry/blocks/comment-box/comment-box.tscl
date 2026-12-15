@@ -47,10 +47,15 @@
     preview = false
   }
   const empty = (value) => !value || JSON.stringify(value) === '{"type":"doc","content":[{"type":"paragraph"}]}'
+  // The extensions this block's text uses, by name: what <editorField> mounts here (its codeBlocks and mentions on, a
+  // placeholder of its own), and what the server's validate(body, extensions) checks a post with. A field of other
+  // extensions is editorField() from @clarusjs/editor on a textarea (the guide's "Your own field").
+  const extensions = ({ base, bold, italic, code, link, codeBlock, mention, markdownShortcuts, history }) =>
+    [base, bold, italic, code, link, codeBlock, mention, markdownShortcuts, history]
   function show(el, value) {
     let stop
-    import('@clarusjs/editor').then(({ content, composerExtensions }) => {
-      stop = content(el, { value, format: 'json', extensions: composerExtensions() })
+    import('@clarusjs/editor').then((editor) => {
+      stop = editor.content(el, { value, format: 'json', extensions: extensions(editor) })
     })
     return () => stop?.()
   }

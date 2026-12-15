@@ -9,8 +9,8 @@ export const base = defineExtension({
   name: 'base',
   nodes: {
     doc: { content: 'block+', render: () => ['div', 0] },
-    paragraph: { content: 'inline*', group: 'block', parseDOM: [{ tag: 'p' }], render: () => ['p', 0] },
+    paragraph: { content: 'inline*', group: 'block', parseDOM: [{ tag: 'p' }], render: () => ['p', 0], markdown: (n, out) => out.inline(n) },
     text: { group: 'inline' },
-    hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], render: () => ['br'] },
+    hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], render: () => ['br'], markdown: () => '\\\n' },
   },
 })

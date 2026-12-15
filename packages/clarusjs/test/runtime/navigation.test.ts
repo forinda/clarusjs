@@ -124,6 +124,18 @@ test('afterNavigate runs once the new page is in; onNavigateError gets the error
   expect(errors).toEqual(['/arrived 500'])
 })
 
+// #1493: a navigation cancelled by a newer one (a second click while the first loads) or by stop() is no failure.
+test('#1493: onNavigateError skips a cancelled navigation (AbortError)', async () => {
+  const navigation = new FakeNavigation()
+  vi.stubGlobal('navigation', navigation)
+  const { onNavigateError } = await import('../../src/runtime/navigation.ts')
+  const errors: string[] = []
+  onNavigateError((_, error) => errors.push((error as Error).name))
+  navigation.dispatchEvent(Object.assign(new Event('navigateerror'), { error: new DOMException('', 'AbortError') }))
+  navigation.dispatchEvent(Object.assign(new Event('navigateerror'), { error: new TypeError('Failed to fetch') }))
+  expect(errors).toEqual(['TypeError'])
+})
+
 test('hooks registered in an island are released with it', async () => {
   const navigation = new FakeNavigation()
   vi.stubGlobal('navigation', navigation)
@@ -377,4 +389,35 @@ test('#903 review: an attach that isn\'t the navigation\'s (a list row, a leavin
   expect(ended).toBe(true)
   delete g.__clAttach
   delete (document as { startViewTransition?: unknown }).startViewTransition
+})
+
+// #1228: a #hash in the page scrolls as its URL changes, and no navigator sees it (never a page load). The scroll is
+// made a jump (a smooth one can't be cancelled) and put back right away; the page's own scroll-behavior returns.
+test('navigate(…, { scroll: false }) puts the position back as soon as the URL changed, with or without the Navigation API', async () => {
+  for (const api of [true, false]) {
+    vi.resetModules()
+    const at: unknown[] = []
+    const jump = () => { at.push(document.documentElement.style.scrollBehavior) }
+    if (api) {
+      const navigation = new FakeNavigation()
+      navigation.navigate = () => (jump(), { finished: Promise.resolve() })
+      vi.stubGlobal('navigation', navigation)
+    } else {
+      vi.stubGlobal('navigation', undefined)
+      vi.stubGlobal('location', { href: 'http://localhost:3000/', assign: jump, replace: jump })
+    }
+    vi.stubGlobal('scrollY', 120)
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    document.documentElement.style.scrollBehavior = 'smooth'
+    const { navigate } = await import('../../src/runtime/navigation.ts')
+    await navigate('#later', { scroll: false })
+    expect(at).toEqual(['auto'])
+    expect(scrollTo).toHaveBeenCalledWith(0, 120)
+    expect(document.documentElement.style.scrollBehavior).toBe('smooth')
+    scrollTo.mockClear()
+    await navigate('#later')
+    expect(scrollTo).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  }
 })

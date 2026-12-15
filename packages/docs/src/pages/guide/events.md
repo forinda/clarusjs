@@ -2,7 +2,7 @@
 title: "Events"
 group: "Interactivity"
 order: 6
-description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with defEvents() and emit(), and listen to the window or document."
+description: "Handle DOM events in islands with (event) and $event, send events from a component to its parent with defEvents() and emit(), and listen to the window."
 ---
 
 # Events
@@ -43,7 +43,7 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 <div class="backdrop" (click.self)="close()">…</div>
 ```
 
-An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Once the island loader is running (a module script: it starts when the page has been read), a submit or click on an island that hasn't attached yet is held and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)); one before that happens the usual way, as without JavaScript. If the island's code fails to load (a deploy removed its file, the visitor went offline), the held submit or click happens without it: the form posts and the link goes, as without JavaScript. A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so are `.capture`, `.passive` and `.exact`, which clarusjs doesn't have.
+An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Once the island loader is running (a module script: it starts when the page has been read), a submit on an island that hasn't attached yet, or a click on an element in it with a handler or a `[use]` or inside a form, is held (a plain link goes at once) and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)); one before that happens the usual way, as without JavaScript. If the island's code fails to load (a deploy removed its file, the visitor went offline), the held submit or click happens without it: the form posts and the link goes, as without JavaScript. A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so are `.capture`, `.passive` and `.exact`, which clarusjs doesn't have.
 
 ## $values {since=0.17.0}
 
@@ -171,6 +171,7 @@ Inputs go down; events go up. A component declares what it sends in its script w
 - The parent must be an island (its handler runs in the browser), and the child too (it emits from its script).
 - On the server, `emit()` does nothing and returns `true`: a script that sends an event as it runs still renders.
 - Modifiers are for DOM events on elements: `(rate.prevent)` is an error. Use `$info.cancel()` to say no.
+- **Passing one on:** an event stops at its parent, so a component in the middle sends it again with its own `emit()`, with its reason and DOM event, and passes the veto back: `<star-rating (rate)="if (!emit('rate', $event, { reason: $info.reason, event: $info.event })) $info.cancel()" />`, with `rate` in its own `defEvents<T>()`.
 
 The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the languages combobox sends `(change)`, which the form cancels past three languages.
 

@@ -7,7 +7,9 @@
     <editor-tool command="italic" label="Italic">I</editor-tool>
   </editor-toolbar>
 
-  Headless: data-part="toolbar".
+  overflow="More": the tools that don't fit hide, last first, into a More menu.
+
+  Headless: data-part="toolbar", "tool-more" and "tool-menu" (the overflow's button and menu).
 --}}
 
 <script lang="ts">
@@ -19,14 +21,16 @@
     field: string
     /** Names the toolbar for screen readers. */
     label?: string
-  }>(() => ({ label: 'Formatting' }))
+    /** The More menu's name: with it, the tools past the toolbar's width move into that menu. */
+    overflow?: string
+  }>(() => ({ label: 'Formatting', overflow: '' }))
   // wired to the field [field] names, again whenever a parent changes it
   function wire(el: HTMLElement) {
     let off: (() => void) | undefined
     const stop = effect(() => {
       const id = props.field
       off?.()
-      off = untrack(() => onEditor(id, (_editor, fieldEl) => toolbar(el, { editor: fieldEl })))
+      off = untrack(() => onEditor(id, (_editor, fieldEl) => toolbar(el, { editor: fieldEl, ...(props.overflow ? { overflow: { label: props.overflow } } : {}) })))
     })
     return () => {
       stop()

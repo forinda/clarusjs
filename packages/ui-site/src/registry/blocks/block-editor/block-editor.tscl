@@ -1,0 +1,306 @@
+{{--
+  Block editor: a Notion-style page, a cover, an icon and a title over blocks. / inserts a block, the ⋮⋮ handle drags
+  one (or, clicked, turns it into another kind), Alt+Shift+↑/↓ move the block with the caret. To-dos, toggles,
+  callouts, dividers, and the page as Markdown. Made of @clarusjs/editor's extensions, named below. Copy it into
+  src/components/ and editor.css (under Code) into src/components/ui/.
+--}}
+@import '~/components/ui/editor.css'
+
+<script lang="ts">
+  import { effect } from 'clarusjs/runtime'
+  import {
+    base, blockquote, bold, bulletList, callout, code, codeBlock, defineExtension, editor, editorOf, heading, history,
+    horizontalRule, italic, link, listItem, markdownShortcuts, moveBlocks, onEditor, orderedList, placeholder, strike,
+    suggestion, taskList, toggle, type Editor, type SuggestionItem,
+  } from '@clarusjs/editor'
+  import { toMarkdown } from '@clarusjs/editor/markdown'
+  const props = defProps<{
+    /** The editor's id, unique on the page. */
+    id?: string
+  }>(() => ({ id: 'page' }))
+
+  // A to-do's checkbox: a node view drawing one beside the item's text (the HTML keeps data-checked).
+  const checkboxes = defineExtension({
+    name: 'checkboxes',
+    requires: ['taskList'],
+    nodeViews: () => ({
+      task_item: (node, view, getPos) => {
+        const dom = document.createElement('li')
+        const box = document.createElement('input')
+        box.type = 'checkbox'
+        box.contentEditable = 'false'
+        box.setAttribute('aria-label', 'Done')
+        const content = document.createElement('div')
+        const sync = (n: typeof node) => {
+          box.checked = n.attrs.checked
+          dom.dataset.checked = String(n.attrs.checked)
+        }
+        box.addEventListener('mousedown', (e) => e.preventDefault())
+        box.addEventListener('click', (e) => {
+          e.preventDefault()
+          const pos = getPos()
+          if (pos !== undefined) view.dispatch(view.state.tr.setNodeAttribute(pos, 'checked', !view.state.doc.nodeAt(pos)!.attrs.checked))
+        })
+        sync(node)
+        dom.append(box, content)
+        return {
+          dom, contentDOM: content,
+          update: (n) => n.type === node.type && (sync(n), true),
+          stopEvent: (e) => e.target === box,
+          ignoreMutation: (m) => m.target === box || (m.type === 'attributes' && m.target === dom),
+        }
+      },
+    }),
+  })
+  let turning = state(false)
+  let turnTop = state(0)
+  let turnAt = -1
+  // The extensions this page mounts, by name: render and validate() a saved page with the same list (moveBlocks,
+  // the checkboxes and the placeholder only draw in the browser).
+  const extensions = [
+    base, bold, italic, strike, code, link, heading({ levels: [1, 2, 3] }), blockquote, listItem, bulletList, orderedList,
+    taskList, toggle, callout({ emoji: '💡' }), codeBlock, horizontalRule, markdownShortcuts, history,
+    placeholder("Type '/' for blocks"), checkboxes,
+    moveBlocks({ handle: true, onHandle: (pos, view) => openTurn(pos, view) }),
+  ]
+  // Replace with your own page.
+  const initial = '<p>Type <code>/</code> for blocks, <code>[] </code> for a to-do, <code>! </code> for a callout, <code>---</code> for a divider.</p><ul data-type="task-list"><li data-checked="true"><p>Draft the outline</p></li><li data-checked="false"><p>Review with the team</p></li></ul><div data-toggle="closed"><p>Notes from the kickoff</p><p>Ship the first version by Friday.</p></div><aside data-callout="💡">Hover a block for its ⋮⋮ handle: drag it, or click it to turn the block into another kind.</aside>'
+
+  type Kind = SuggestionItem & { command: string; args?: unknown[] }
+  const KINDS: Kind[] = [
+    { id: 'text', label: 'Text', hint: 'Plain paragraph', group: 'Basic', command: 'paragraph' },
+    { id: 'h1', label: 'Heading 1', hint: '# then space', group: 'Basic', command: 'heading', args: [1] },
+    { id: 'h2', label: 'Heading 2', hint: '## then space', group: 'Basic', command: 'heading', args: [2] },
+    { id: 'h3', label: 'Heading 3', hint: '### then space', group: 'Basic', command: 'heading', args: [3] },
+    { id: 'todo', label: 'To-do', hint: '[] then space', group: 'Lists', command: 'taskList' },
+    { id: 'bullet', label: 'Bulleted list', hint: '- then space', group: 'Lists', command: 'bulletList' },
+    { id: 'number', label: 'Numbered list', hint: '1. then space', group: 'Lists', command: 'orderedList' },
+    { id: 'toggle', label: 'Toggle', hint: 'Folds what follows its first line', group: 'More', command: 'toggle' },
+    { id: 'callout', label: 'Callout', hint: '! then space', group: 'More', command: 'callout', args: [{ emoji: '💡' }] },
+    { id: 'quote', label: 'Quote', hint: '> then space', group: 'More', command: 'blockquote' },
+    { id: 'code', label: 'Code', hint: '``` then space', group: 'More', command: 'codeBlock' },
+    { id: 'divider', label: 'Divider', hint: '---', group: 'More', command: 'horizontalRule' },
+  ]
+
+  let title = state('Project kickoff')
+  let showMarkdown = state(false)
+  let markdown = state('')
+  let ed: Editor | undefined
+  let page: HTMLElement | undefined
+
+  function mount(el: HTMLElement) {
+    const stop = editor(el, { extensions, format: 'html', value: initial, label: 'Page' })
+    ed = editorOf(el)!
+    const watch = effect(() => { markdown = toMarkdown(ed!.state.get().doc, extensions) })
+    return () => {
+      watch()
+      stop()
+      ed = undefined
+    }
+  }
+  const kindRun = (e: Editor, kind: Kind) => { e.run(kind.command, ...(kind.args ?? [])); e.focus() }
+  // The handle, clicked: a menu of kinds beside it; a pick turns that block into one.
+  function openTurn(pos: number, view: { nodeDOM(pos: number): unknown }) {
+    const dom = view.nodeDOM(pos) as HTMLElement | null
+    if (!dom || !page) return
+    turnAt = pos
+    turnTop = dom.getBoundingClientRect().top - page.getBoundingClientRect().top
+    turning = true
+    requestAnimationFrame(() => page?.querySelector<HTMLElement>('.turn [role=menuitem]')?.focus())
+  }
+  function turn(kind: Kind) {
+    turning = false
+    if (!ed || turnAt < 0) return
+    ed.select(turnAt + 1)
+    kindRun(ed, kind)
+  }
+  function turnKey(event: KeyboardEvent) {
+    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=menuitem]')]
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    if (event.key === 'Escape') { turning = false; ed?.focus() }
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+    }
+  }
+  const wireMenu = (el: HTMLElement) =>
+    onEditor(props.id, (_e, f) =>
+      suggestion(el, {
+        editor: f,
+        char: '/',
+        search: (q) => KINDS.filter((k) => k.label.toLowerCase().includes(q.toLowerCase())),
+        pick: (item, range, e) => {
+          e.view.dispatch(e.view.state.tr.delete(range.from, range.to))
+          kindRun(e, item as Kind)
+        },
+      }),
+    )
+</script>
+
+<section class="page" aria-label="Block editor" [use]="(el) => { page = el }">
+  <div class="cover" aria-hidden="true"></div>
+  <div class="head">
+    <span class="icon" role="img" aria-label="Page icon">🚀</span>
+    <input class="title" aria-label="Page title" placeholder="Untitled" [(value)]="title" />
+  </div>
+  <div [id]="props.id" data-part="editor" class="doc" [use]="mount"></div>
+  <ul data-part="suggestions" aria-label="Blocks" [use]="wireMenu"></ul>
+  @if (turning) {
+    <div class="turn" role="menu" aria-label="Turn into" [style.top]="turnTop + 'px'" (keydown)="turnKey($event)">
+      @for (k of KINDS; track k.id) {
+        <button type="button" role="menuitem" tabindex="-1" (click)="turn(k)">{{ k.label }}</button>
+      }
+    </div>
+  }
+  <div class="foot">
+    <button type="button" [aria-pressed]="String(showMarkdown)" (click)="showMarkdown = !showMarkdown">Markdown</button>
+  </div>
+  @if (showMarkdown) {
+    <pre class="md" tabindex="0" aria-label="The page as Markdown">{{ '# ' + title + '\n\n' + markdown }}</pre>
+  }
+</section>
+
+<style scoped>
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(:scope) {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--ui-space-2);
+      max-width: 760px;
+      min-width: 0;
+      padding-bottom: var(--ui-space-4);
+      background: var(--ui-bg);
+      color: var(--ui-fg);
+      font-family: var(--ui-font);
+    }
+    :where(.cover) {
+      height: 96px;
+      border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+      background: linear-gradient(120deg, var(--ui-accent-soft), var(--ui-muted-bg));
+    }
+    :where(.head) {
+      display: grid;
+      gap: var(--ui-space-1);
+      padding: 0 var(--ui-space-6);
+      margin-top: calc(var(--ui-space) * -7);
+    }
+    :where(.icon) {
+      font-size: calc(var(--ui-font-size) * 2.5);
+      line-height: 1;
+    }
+    :where(.title) {
+      min-width: 0;
+      padding: var(--ui-space-1) 0;
+      border: 0;
+      background: transparent;
+      color: var(--ui-fg);
+      font-family: var(--ui-font-heading);
+      font-size: var(--ui-text-2xl);
+      font-weight: var(--ui-weight-bold);
+    }
+    :where(.doc) {
+      border-color: transparent;
+    }
+    :where(.doc > [role='textbox']) {
+      min-height: calc(var(--ui-space) * 40);
+    }
+    :where(.doc h1), :where(.doc h2), :where(.doc h3) {
+      margin: var(--ui-space-2) 0 var(--ui-space-1);
+      font-family: var(--ui-font-heading);
+      line-height: var(--ui-leading-tight);
+    }
+    :where(.doc ul), :where(.doc ol), :where(.doc blockquote) {
+      margin: var(--ui-space-1) 0;
+      padding-inline-start: calc(var(--ui-space) * 6);
+    }
+    :where(.doc ul[data-type='task-list']) {
+      padding-inline-start: 0;
+      list-style: none;
+    }
+    :where(.doc ul[data-type='task-list'] > li) {
+      display: flex;
+      gap: var(--ui-space-2);
+      align-items: baseline;
+      margin-block: var(--ui-space-1); /* checkboxes a finger apart */
+    }
+    :where(.doc ul[data-type='task-list'] input[type='checkbox']) {
+      width: 1.125em;
+      height: 1.125em;
+      margin: 0;
+      accent-color: var(--ui-accent);
+    }
+    :where(.doc ul[data-type='task-list'] > li[data-checked='true'] > div) {
+      color: var(--ui-muted);
+      text-decoration: line-through;
+    }
+    :where(.doc blockquote) {
+      border-inline-start: 3px solid var(--ui-border);
+      color: var(--ui-muted);
+    }
+    :where(.doc hr) {
+      border: 0;
+      border-top: 1px solid var(--ui-border);
+    }
+    :where(.turn) {
+      position: absolute;
+      left: var(--ui-space-6);
+      z-index: var(--ui-z-overlay);
+      display: grid;
+      min-width: 180px;
+      padding: var(--ui-space-1);
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+      background: var(--ui-popover);
+      color: var(--ui-popover-fg);
+      box-shadow: var(--ui-shadow);
+    }
+    :where(.turn button) {
+      padding: var(--ui-space-1) var(--ui-space-2);
+      border: 0;
+      border-radius: var(--ui-radius-sm);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+    :where(.turn button:hover), :where(.turn button:focus-visible) {
+      background: var(--ui-accent-soft);
+      color: var(--ui-accent-soft-fg);
+    }
+    :where(.foot) {
+      display: flex;
+      justify-content: flex-end;
+      padding: 0 var(--ui-space-6);
+    }
+    :where(.foot button) {
+      height: var(--ui-control-sm);
+      padding: 0 var(--ui-space-3);
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius-sm);
+      background: var(--ui-bg);
+      color: var(--ui-fg);
+      font: inherit;
+      cursor: pointer;
+    }
+    :where(.foot button[aria-pressed='true']) {
+      background: var(--ui-accent-soft);
+      color: var(--ui-accent-soft-fg);
+      border-color: var(--ui-accent);
+    }
+    :where(.md) {
+      margin: 0 var(--ui-space-6);
+      max-height: 260px;
+      padding: var(--ui-space-3);
+      overflow: auto;
+      border: 1px solid var(--ui-border);
+      border-radius: var(--ui-radius);
+      background: var(--ui-muted-bg);
+      font-family: var(--ui-font-mono);
+      font-size: var(--ui-text-sm);
+      white-space: pre-wrap;
+    }
+  }
+</style>

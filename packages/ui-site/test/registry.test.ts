@@ -264,8 +264,10 @@ test('#review: a no-JavaScript component\'s data-part names are its own, never o
   const primitiveMarkup: Record<string, string[]> = { 'navbar.tscl': ['dialog', 'title'] }
   for (const { entry, file } of files) {
     if (entry.sections || !file.endsWith('.tscl')) continue
+    // a block on a package's headless parts (partsFrom) writes them itself: that package's css, copied beside it, styles them
+    const headless = entry.partsFrom ? new Set([...readFileSync(resolve(registryDir, `${entry.uses[0]}.css`), 'utf8').matchAll(/data-part='([\w-]+)'/g)].map((m) => m[1]!)) : undefined
     for (const [, part] of source(file).matchAll(/data-part="([\w-]+)"/g)) {
-      if (primitiveMarkup[file]?.includes(part!)) continue
+      if (primitiveMarkup[file]?.includes(part!) || headless?.has(part!)) continue
       expect(styled.has(part!), `${file}: data-part="${part}"`).toBe(false)
     }
   }
@@ -485,7 +487,7 @@ test('button group: role="group" named by label, joining what it holds', async (
 
 test('input group: start and end addons around the field', async () => {
   expect(await render('input-group.tscl', {}, { start: 'https://', default: '<input id="u">', end: '.com' }))
-    .toBe('<div data-part="input-group"><span data-part="input-group-start">https://</span><input id="u"><span data-part="input-group-end">.com</span></div>')
+    .toBe('<div data-part="input-group" data-focus-box><span data-part="input-group-start">https://</span><input id="u"><span data-part="input-group-end">.com</span></div>')
 })
 
 test('aspect ratio: a box that keeps [ratio], 16/9 by default', async () => {

@@ -88,3 +88,8 @@ test('review: words named like object properties (constructor, __proto__, toStri
   for (const word of ['constructor', '__proto__', 'tostring']) expect((await search(word, load)).map((r) => r.u)).toEqual(['/c'])
   expect(await search('valueof', load)).toEqual([]) // inherited, but not in any page
 })
+
+test('#914: sections follow non-Latin heading ids (one per heading, not section, section-1)', () => {
+  const html = page('<h2 id="安装" tabindex="-1">安装 <a class="header-anchor" href="#安装">#</a></h2><p>Text.</p><h2 id="настройка" tabindex="-1">Настройка</h2><p>More.</p>')
+  expect(sectionsOf(html, '/x').map((s) => s.u)).toEqual(['/x#安装', '/x#настройка'])
+})

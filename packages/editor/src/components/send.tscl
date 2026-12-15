@@ -1,8 +1,13 @@
 {{--
   Editor send (@clarusjs/editor): a submit button that sends the field named by [field] (its (send) fires), disabled
-  past the field's limit. Before the field's editor runs it's a plain submit: the form posts the textarea.
+  while the field can't send (blank, past its limit, or its canSend says no). Before the field's editor runs it's a
+  plain submit: the form posts the textarea.
 
-  <editor-send [field]="'msg'" label="Send" />
+  [busy] (a reply streaming): the same button becomes Stop, a plain button that emits (stop), and Esc in the field
+  emits (stop) too. data-state is idle or busy.
+
+  <editor-send [field]="'msg'" label="Send" [busy]="streaming" (stop)="abort()" />
+  <editor-send [field]="'msg'" label="Send" iconOnly><svg …/></editor-send>   (content of your own; the label names it)
 
   Headless: data-part="send".
 --}}
@@ -16,8 +21,15 @@
     field: string
     /** The button's text. */
     label?: string
-  }>(() => ({ label: 'Send' }))
-  let over = state(false)
+    /** Busy (a reply streaming): the button is Stop and emits (stop), and so does Esc in the field. */
+    busy?: boolean
+    /** The button's text while busy. */
+    stopLabel?: string
+    /** Only the content (an icon): the label, or stopLabel, names the button for screen readers instead. */
+    iconOnly?: boolean
+  }>(() => ({ label: 'Send', busy: false, stopLabel: 'Stop', iconOnly: false }))
+  const emit = defEvents<{ stop: {} }>()
+  let blocked = state(false)
   let current: Editor | undefined
   // sends the field [field] names, again whenever a parent changes it
   function wire() {
@@ -29,12 +41,18 @@
         onEditor(id, (editor) => {
           current = editor
           const watch = effect(() => {
-            over = editor.over.get()
+            blocked = !editor.sendable.get()
           })
+          // Esc in the field stops a busy reply, unless something in the field took it (a suggestion list closing)
+          const esc = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && props.busy && !event.defaultPrevented) emit('stop', {})
+          }
+          editor.view.dom.addEventListener('keydown', esc)
           return () => {
             watch()
+            editor.view.dom.removeEventListener('keydown', esc)
             current = undefined
-            over = false
+            blocked = false
           }
         }),
       )
@@ -45,10 +63,13 @@
     }
   }
   function click(event: MouseEvent) {
+    if (props.busy) return void emit('stop', {})
     if (!current) return // no editor yet: the form posts the textarea, as with no JavaScript
     event.preventDefault()
     current.send()
   }
 </script>
 
-<button type="submit" data-part="send" [disabled]="over" [use]="wire" (click)="click($event)">{{ props.label }}</button>
+<button [type]="props.busy ? 'button' : 'submit'" data-part="send" [data-state]="props.busy ? 'busy' : 'idle'"
+  [disabled]="!props.busy && blocked" [aria-label]="props.iconOnly ? (props.busy ? props.stopLabel : props.label) : false" [use]="wire"
+  (click)="click($event)"><slot />{{ props.iconOnly ? '' : props.busy ? props.stopLabel : props.label }}</button>

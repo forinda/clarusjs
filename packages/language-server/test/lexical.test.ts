@@ -113,3 +113,26 @@ test('moving a file: importers in every workspace project are updated', async ()
   const edit = fileRenameEdits([a.project, b], [[a.at('card.tscl'), a.at('ui/card.tscl')]])
   expect(Object.keys(edit.changes!)).toContain(URI.file(page).toString())
 })
+
+test('#880 the HTML view blanks @event, @context, @layout and @extends lines, and a @transition head and its brace', () => {
+  const blanks = (s: string) => s.replace(/[^\n]/g, ' ')
+  const directives = "@event change: string\n@context theme: { tone: string } = { tone: 'light' }\n@layout none\n@extends button\n"
+  expect(htmlView(`${directives}<p></p>\n`)).toBe(`${blanks(directives)}<p></p>\n`)
+  expect(htmlView("<ul>\n  @transition ('slide', { mode: 'out-in' }) {\n    @if (open) {<li></li>}\n  }\n</ul>\n"))
+    .toBe(`<ul>\n${' '.repeat(45)}\n${' '.repeat(16)}<li></li> \n   \n</ul>\n`)
+})
+
+test('review #1471: a directive-like line inside an element is text, as the compiler reads it', () => {
+  expect(htmlView('<div>\n@context docs <my-card></my-card>\n</div>\n')).toBe('<div>\n@context docs <my-card></my-card>\n</div>\n')
+  expect(htmlView('@if (a) {\n@input x <b></b>\n}\n')).toContain('<b></b>')
+})
+
+test("review #1471: a comment in a directive is skipped (an apostrophe in it doesn't open a string)", () => {
+  expect(htmlView("@event change: string /* don't */\n<p></p>\n")).toBe(`${' '.repeat(33)}\n<p></p>\n`)
+  expect(htmlView("@event change: string // don't\n<p></p>\n")).toBe(`${' '.repeat(30)}\n<p></p>\n`)
+})
+
+test('review #1471: @transition with no arguments, its brace right after or on the line, keeps its body', () => {
+  expect(htmlView('<ul>\n@transition { @if (ok) { <input> } }\n</ul>\n')).toBe(`<ul>\n${' '.repeat(25)}<input>${' '.repeat(4)}\n</ul>\n`)
+  expect(htmlView('<ul>\n@transition{ @if (ok) { <input> } }\n</ul>\n')).toBe(`<ul>\n${' '.repeat(24)}<input>${' '.repeat(4)}\n</ul>\n`)
+})

@@ -2,7 +2,7 @@
 title: "Versioned docs"
 group: "Versions"
 order: 1
-description: "Keep the docs of every released version online under /v1/ or /v0.19/, built from release tags: version menu, banner, releasing, retiring, and hosting on Netlify, Cloudflare, Vercel, GitHub Pages, nginx, Caddy, Apache and Node."
+description: "Keep every released version's docs online under /v1/ or /v0.19/, built from release tags: version menu, banner, releasing, retiring, and hosting them."
 ---
 
 # Versioned docs {since=0.21.0}
@@ -70,8 +70,8 @@ Next to the docs site's `vite.config.ts`, add `versions.json`. It holds the sett
 | `download` | Where archives download from, with `{tag}` and `{asset}` | your repository's GitHub releases, from `package.json`'s `repository` |
 | `out` | The built site, from the docs folder | `dist/client` |
 | `install` | The install command, run at the repository's root | from your lockfile: `pnpm install --frozen-lockfile`, `npm ci`, `yarn install --immutable`, `bun install --frozen-lockfile` |
-| `build` | The build command, run in the docs folder; `{base}` is the version's path | `pnpm run build --base {base}` (or `npm run build -- --base {base}`, …) |
-| `versions` | The archived versions, newest first: `{ "version": "1", "tag": "v1.4.2" }`, and `"retired": true` for one taken down | `[]` |
+| `build` | The build command, run in the docs folder; each `{base}` is the version's path | `pnpm run build --base {base}` (or `npm run build -- --base {base}`, …) |
+| `versions` | The archived versions, newest first: `{ "version": "1", "tag": "v1.4.2" }`, `"retired": true` for one taken down, and `build` and `out` for one built differently (see [Releases built by another tool](#releases-built-by-another-tool)) | `[]` |
 | `latest` | The newest release. `snapshot --missing --upload` writes it, so deploys can apply `minors` and `keep` without git tags | written for you |
 
 Which versions get archived: one per **line**, its latest patch. By default, before 1.0 a line is a minor (`0.19`), from 1.0 a major (`1`). The newest release's line is the live docs, so it isn't archived until the next line comes out. [Choosing versions](#choosing-versions) changes that.
@@ -139,6 +139,26 @@ clarusjs-docs-versions: v0.9.0: 214 links leave /v0.9/, so its docs don't build 
 ```
 
 Set `from` to the first release that builds under a base, or fix those links in a patch release of that line and archive that.
+
+### Releases built by another tool
+
+If older releases' docs were built differently (with another generator, say), give their entries their own `build` and `out`; the others use the file's. List the entry, then snapshot its tag:
+
+```json [versions.json]
+{
+  "versions": [
+    { "version": "1", "tag": "v1.4.2", "build": "npx vitepress build --base {base}", "out": ".vitepress/dist" }
+  ]
+}
+```
+
+```sh
+clarusjs-docs-versions snapshot v1.4.2 --upload
+```
+
+`snapshot --missing` skips listed versions, so snapshot these one tag at a time. The upload keeps the entry's `build` and `out`.
+
+Their pages are marked like the others: a `robots` meta of their own gives way to `noindex`, a canonical link to `x.html` or `x/index.html` points at the latest docs' `x`, and the banner's link loads the page even where the old site's router handles link clicks (it has `target="_self"`, which VitePress's router leaves alone).
 
 ### 4. Deploying
 

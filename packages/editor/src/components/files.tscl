@@ -3,17 +3,20 @@
   dropped into the field go to the field's (files). Uploading and showing them is yours.
 
   <editor-files (files)="upload($event.files)" />
+  <editor-files icon="" (files)="upload($event.files)"><svg …/></editor-files>   (an icon of your own)
 
   Headless: data-part="attach" (the button) and "files" (its hidden input).
 --}}
 
 <script lang="ts">
   const props = defProps<{
-    /** Names the 📎 button for screen readers. */
+    /** Names the button for screen readers. */
     label?: string
+    /** The button's text before its content: 📎. Set '' when the content is an icon of your own. */
+    icon?: string
     /** The file types the picker offers (as the accept attribute: 'image/*', '.pdf'). */
     accept?: string
-  }>(() => ({ label: 'Attach files', accept: '' }))
+  }>(() => ({ label: 'Attach files', icon: '📎', accept: '' }))
   const emit = defEvents<{ files: { files: File[] } }>()
 
   let input: HTMLInputElement | undefined
@@ -25,5 +28,5 @@
   }
 </script>
 
-<button type="button" data-part="attach" [aria-label]="props.label" (click)="input?.click()">📎</button>
+<button type="button" data-part="attach" [aria-label]="props.label" (click)="input?.click()">{{ props.icon }}<slot /></button>
 <input type="file" multiple hidden data-part="files" [accept]="props.accept || false" [use]="(el) => { input = el }" (change)="picked($event)" />

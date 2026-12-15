@@ -1,4 +1,4 @@
-// The cost of a composer: everything a page with one loads, the clarusjs runtime included, is at most 85 KB gzip.
+// The cost of a composer: everything a page with one loads, the clarusjs runtime included, is at most 88 KB gzip.
 // The emoji list is its own chunk, loaded on the first ":" (outside that figure), and nothing imports it up front.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,9 +11,12 @@ import clarusjs from 'clarusjs/vite'
 // 85 KB (was 80, set in #647): the parts as separate islands (about 2.5 KB more than one component), then #647's
 // review fixes (a guard on every render spec against handlers and script tags, stale suggestions, a Tab stop) took a
 // full chat composer to 82,083 B. ProseMirror is about 65 KB of it.
-const BUDGET = 85 * 1024
+// 88 KB (was 85): batch 20's editor issues (#1140 active with arguments, #1148 toolbar arguments, #1149 the link hook,
+// #1150 the toolbar overflow, #1155 sendable, #1141 editable, #1145 suggestion content, #1154 part content) took a full
+// chat composer to 88,318 B, from 84,984 B; the toolbar stack is 1.7 KB of that.
+const BUDGET = 88 * 1024
 
-test('a page with a composer ships at most 85 KB gzip of JavaScript; emoji load apart, on first use', async () => {
+test('a page with a composer ships at most 88 KB gzip of JavaScript; emoji load apart, on first use', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarusjs-editor-'))
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   // a chat composer made of the parts
