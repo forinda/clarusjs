@@ -1465,6 +1465,8 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   await primary.click()
   await expect(bar.getByRole('status')).toContainText('Not quite')
   await expect(bar.getByRole('status')).toContainText('The answer is: src/pages/about.tscl.')
+  // #916 item 9: said once, by the bar: the quiz's own status is out of the accessibility tree in a lesson.
+  await expect(page.getByRole('status').filter({ hasText: 'Not quite' })).toHaveCount(1)
   await expect(page.locator('.lesson-bar')).toHaveClass(/\bbad\b/)
   // Right and wrong are said in words, not only in colour.
   await expect(page.locator('.quiz-options label.wrong')).toHaveText(/src\/about\.html\s*✗ Your pick/)
