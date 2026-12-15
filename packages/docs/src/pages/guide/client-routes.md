@@ -19,7 +19,7 @@ clarusjs({ routes: { '/app/*': 'client' } })
 1. The router loads the page's render module and its data, `<path>/__data.json`, and renders the page. This first render is the page's load, not a navigation: focus stays at the start of the page, the title isn't announced again, and a link's `#hash` is scrolled to once the page is in.
 1. Clicks to other client routes are handled by the router through the Navigation API, without a reload. Browsers without it load each page normally.
 
-Islands on a client page attach as usual. The router sets each page's title, `<html>` attributes and viewport (its own, from its `<cl-head>` or layout, else the site's). Moving between client routes replaces the whole body: `data-cl-persist` keeps elements across [fragment](/guide/fragment-navigation) swaps only, so state that has to outlive a client page change belongs in a [store](/guide/state) or the URL. A client route's data comes from its `load()`, run at build time like a static route's, so client routes work on any static host.
+Islands on a client page attach as usual. The router sets each page's title, `<html>` attributes and viewport (its own, from its `<cl-head>` or layout, else the site's). Moving between client routes replaces the whole body: `data-cl-persist` keeps elements across [fragment](/guide/fragment-navigation) swaps only, so state that has to outlive a client page change belongs in a [store](/guide/state) or the URL. A client route's data comes from its `load()`, run at build time like a static route's, so client routes work on any static host. A client route under a [guard](/guide/auth#guarding-a-folder) is the exception: its data is answered per request by the server, after the guard.
 
 ## What ships
 

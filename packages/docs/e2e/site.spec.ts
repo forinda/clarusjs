@@ -4942,3 +4942,19 @@ test('#1377: the home points to clarusjs-inspo, ui.clarusjs.com and every publis
   await page.setViewportSize({ width: 390, height: 800 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
 })
+
+// #1547: the auth guide's session store: one store for the page's islands, kept in step across the visitor's tabs.
+test('#1547: signing in or out in one tab updates the session store in another', async ({ page, context }) => {
+  const other = await context.newPage()
+  await page.goto('/guide/auth')
+  await other.goto('/guide/auth')
+  const here = page.locator('.sign-in-demo')
+  const there = other.locator('.sign-in-demo')
+  await expect(there.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await here.getByLabel('Name').fill('Ada')
+  await here.getByRole('button', { name: 'Sign in' }).click()
+  await expect(there.locator('.signed-in')).toHaveText('Signed in as Ada.')
+  await there.getByRole('button', { name: 'Sign out' }).click()
+  await expect(here.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await other.close()
+})

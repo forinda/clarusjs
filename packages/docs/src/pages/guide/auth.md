@@ -139,3 +139,98 @@ An island can't read an HttpOnly cookie, and shouldn't hold a token. It calls an
 The demo's endpoint is the one above, and `handle()` turns the cookie into `locals.user`, so the endpoint just reads `locals.user`. (In the demo, the "session" is your name itself, which is not something to copy: a real session cookie holds a random id.)
 
 Endpoints refuse writes from other sites: a `POST` whose `Origin` isn't your site gets a 403. This blocks cross-site request forgery, where another page makes the visitor's browser send its cookie for you. See [endpoints](/reference/server#endpoints).
+
+## Client routes and open pages
+
+A static page or a [client route](/guide/client-routes) is a file everyone gets, so nothing in the browser can keep a secret there: a check in the browser only decides what to show. Protect the data instead. An endpoint answers from `locals.user` (a `401` when there is none), and a client route under a [guard](#guarding-a-folder) gets its data per request, after the guard. The page then asks the server who is signed in.
+
+### A session store
+
+One [store](/guide/stores) says who is signed in, for every island on the page: `undefined` until the server has said, `null` when signed out. The demo above runs on this one:
+
+```ts
+// src/stores/session.ts
+import { browser, state } from 'clarusjs/runtime'
+
+export type User = { name: string }
+export const session = state<User | null | undefined>(undefined)
+
+const channel = browser && 'BroadcastChannel' in globalThis ? new BroadcastChannel('session') : undefined
+
+/** Sets who is signed in here and in the visitor's other tabs (after signing in or out). */
+export function setSession(user: User | null) {
+  session.set(user)
+  channel?.postMessage(user)
+}
+
+/** Asks the server who is signed in. */
+export async function refresh() {
+  const response = await fetch('/api/session')
+  if (response.ok) session.set((await response.json()).user)
+}
+
+if (browser) {
+  channel?.addEventListener('message', (event) => session.set(event.data))
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh())
+  refresh()
+}
+```
+
+- **Keep it current:** on load, when the tab comes back (the session may have ended meanwhile), after any `401` from an endpoint (call `refresh()`), and from the visitor's other tabs. Sign in here and open this page in another tab: both demos follow.
+- **On a server route the page already knows.** Pass `locals.user` from `load()` as a prop and render it, so the first paint is right; the store takes over in the browser.
+- **Leave a protected page when the session ends,** from an island on it:
+
+  ```tscl
+  <script lang="ts">
+    import { browser } from 'clarusjs/runtime'
+    import { session } from '../stores/session.ts'
+    let user = shared(session)
+    effect(() => {
+      if (browser && user === null) location.assign('/sign-in?next=' + encodeURIComponent(location.pathname))
+    })
+  </script>
+  ```
+
+- **Sign out with a full load** (`location.assign('/')`), or key what stays across pages by the user: a store, and a [`data-cl-persist`](/guide/fragment-navigation) island, keep their values across navigations, so they would show the old user's data to the next one.
+
+### Auth SDKs
+
+A provider's SDK (Firebase, Supabase, Clerk, Auth.js) already keeps the session in the browser and tells you when it changes. Make that a signal with [`from()`](/guide/external-stores):
+
+```ts
+// src/stores/session.ts, with Firebase
+import { from } from 'clarusjs/interop'
+import { getAuth, onAuthStateChanged } from 'firebase/auth'
+
+const auth = getAuth(app)
+export const session = from((set) => onAuthStateChanged(auth, (user) => set(user && { name: user.displayName ?? '' })), { initial: undefined })
+```
+
+```ts
+// with Supabase
+export const session = from((set) => supabase.auth.onAuthStateChange((_, s) => set(s && { name: s.user.email ?? '' })).data.subscription, { initial: undefined })
+```
+
+The server's user, from `locals`, paints first as a prop; the SDK takes over in the browser. A module's store is one object for every request on the server, so never write a visitor's user into it there.
+
+### Pending UI without a flash
+
+While a page is on its way, show that something is coming only once the wait is long enough to notice, and in CSS alone:
+
+```css
+/* Shown after 200 ms (a faster page never flashes it); once shown, it stays 300 ms after the page is in, so it never blinks. */
+.pending { opacity: 0; transition: opacity 0s 200ms }
+html[data-cl-navigating] .pending { opacity: 1; transition-delay: 200ms }
+html:not([data-cl-navigating]) .pending { transition-delay: 300ms }
+/* Not in a view transition's snapshot. */
+html[data-cl-navigating="swapping"] .pending { visibility: hidden }
+/* An island that hasn't attached yet (a lazy one), and a client route's first load (the shell's body is its <noscript>). */
+cl-island:not([data-cl-ready]) { cursor: progress }
+body:has(> noscript:only-child)::before { content: "Loading…" }
+```
+
+### Caveats
+
+- **`beforeNavigate` needs the Navigation API.** Where the browser has none, navigations are normal page loads and hooks don't run: only the server's guards apply. See [cancelling](/guide/navigation#cancelling).
+- **`handle()` runs for every page in development, but in production only on server routes and endpoints.** A static page or client route is a file the host serves: anything `handle()` adds to it in dev isn't there once built.
+- **A guard at the root covers every page,** so every page under it must be `'server'` or `'client'`; a static page under it fails the build. Put guards in the folders they protect.
