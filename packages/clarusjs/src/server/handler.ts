@@ -89,9 +89,9 @@ const PREFIX = 'cl:prefix' as unknown as object
  * a trailing slash) and query. Each page's ids are then its own: a fragment swap keeps elements from the previous page
  * (data-cl-persist, everything outside the region) beside the new page's, and a shared cl-0 would point a label or
  * ARIA reference at the wrong one. The page and its fragment render the same ids.
- * ponytail: a 53-bit hash (cyrb53), so two pages share ids only if their URLs hash alike: about 1 in 10^10 for a
- * 10,000-page site, and it matters only when both make ids and one's elements outlive the swap. Only the URL itself
- * as the prefix would rule it out, at the cost of long, escaped ids.
+ * ponytail: a 53-bit hash (cyrb53), so two pages share ids only if their URLs hash alike: about 1 in 180 million for a
+ * 10,000-page site (birthday bound n²/2^54), and it matters only when both make ids and one's elements outlive the
+ * swap. Only the URL itself as the prefix would rule it out, at the cost of long, escaped ids.
  */
 function idPrefix(url: string): string {
   const u = new URL(url)
