@@ -2,14 +2,18 @@
 // Static routes stay files; preferStatic makes Netlify serve those first.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
+import { segmentParam } from '../server/handler.ts'
 import { headersCode } from './headers.ts'
 
 const FUNCTION = '.netlify/v1/functions/clarusjs-server.mjs'
 
-/** '/account/[id]' → ['/account/:id', '/account/:id/'] (Netlify paths use URLPattern syntax). */
+/**
+ * '/account/[id]' → ['/account/:id', '/account/:id/'] (Netlify paths use URLPattern syntax); a catch-all [...rest] is
+ * :rest+ (one or more segments), [[...rest]] :rest* (zero or more: the folder too).
+ */
 export function netlifyPaths(route: string, fragments = false): string[] {
   const segments = route.split('/')
-  const keyOf = (seg: string) => /^\[([A-Za-z_$][\w$]*)\]$/.exec(seg)?.[1]
+  const keyOf = (seg: string) => segmentParam(seg)?.key
   const valid = (key: string) => /^[A-Za-z_]\w*$/.test(key)
   // Names already valid in URLPattern are kept; others get p0, p1, … that aren't taken (URLPattern rejects duplicates).
   const taken = new Set(segments.map(keyOf).filter((k): k is string => k !== undefined && valid(k)))
@@ -21,7 +25,7 @@ export function netlifyPaths(route: string, fragments = false): string[] {
   }
   const path = segments.map((seg) => {
     const key = keyOf(seg)
-    if (key !== undefined) return `:${valid(key) ? key : fresh()}`
+    if (key !== undefined) return `:${valid(key) ? key : fresh()}${['', '+', '*'][segmentParam(seg)!.rest]}`
     return seg.replace(/[:*?+(){}\\]/g, '\\$&') // literal text, not pattern syntax
   }).join('/')
   const paths = path === '/' || path === '' ? ['/'] : [path, `${path}/`]

@@ -5,6 +5,7 @@
 // @see https://developers.cloudflare.com/pages/functions/advanced-mode/
 import { cpSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { segmentParam } from '../server/handler.ts'
 import { headersCode } from './headers.ts'
 
 const WORKER = '_worker.js'
@@ -12,10 +13,12 @@ const WORKER = '_worker.js'
 /** '/account/[id]' → ['/account/*']; '/api/hello' → ['/api/hello', '/api/hello/'] (Pages routes: * only). */
 export function cloudflareRoutes(route: string, prefix: string, fragments = false): string[] {
   const segments = route.split('/')
-  const at = segments.findIndex((seg) => /^\[[^\]]+\]$/.test(seg))
+  const at = segments.findIndex((seg) => segmentParam(seg))
   // ponytail: a [param] becomes * for everything after it (Pages has no one-segment wildcard); the handler 404s the
   // rest. Pages allows 100 include rules: a site with more server routes should group them under a folder.
-  if (at !== -1) return [`${prefix}${segments.slice(0, at).join('/')}/*`]
+  // A [[...rest]] answers its folder too (/docs/* doesn't match /docs).
+  const folder = segments.slice(0, at).join('/')
+  if (at !== -1) return [...(segmentParam(segments[at]!)!.rest === 2 && folder ? [`${prefix}${folder}`] : []), `${prefix}${folder}/*`]
   const path = route === '/' ? '' : route
   return [...(path ? [`${prefix}${path}`] : []), `${prefix}${path}/`, ...(fragments ? [`${prefix}${path}/index.frag.html`] : [])]
 }
