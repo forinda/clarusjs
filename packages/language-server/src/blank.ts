@@ -6,10 +6,11 @@
 export type Range = [number, number]
 export type Scan = { blank: Range[]; styles: Range[]; scripts: Range[] }
 
-const DIRECTIVE = /^[ \t]*@(import|input|model|type|interface)(?![\w$-])/
+/** A line-start directive; group 1 is its keyword, `@` included (semantic tokens colour it). */
+export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|extends|type|interface))(?![\w$-])/
 // As the compiler reads them: @if/@for/@slot need a space or `(` after (an email's @if.com isn't one); @else and
 // @empty only follow a block's closing brace.
-export const OPENER = /^@(if|for|slot|await)(?=[\s(])/
+export const OPENER = /^@(if|for|slot|await|transition)(?=[\s(])/
 export const FOLLOWER = /^@(else\s+if(?=[\s(])|else(?=[\s{])|empty(?=[\s{])|then(?=[\s(])|catch(?=[\s(]))/ // @then / @catch: #430
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
@@ -156,7 +157,7 @@ export function scan(s: string): Scan {
       continue
     }
     if (c === '@') {
-      const b = OPENER.exec(s.slice(i, i + 8))
+      const b = OPENER.exec(s.slice(i, i + 12))
       if (b) {
         const head = blockHead(s, i, i + b[0].length, true)
         if (head.opened) blocks.push(depth)

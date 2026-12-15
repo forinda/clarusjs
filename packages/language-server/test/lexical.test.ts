@@ -113,3 +113,11 @@ test('moving a file: importers in every workspace project are updated', async ()
   const edit = fileRenameEdits([a.project, b], [[a.at('card.tscl'), a.at('ui/card.tscl')]])
   expect(Object.keys(edit.changes!)).toContain(URI.file(page).toString())
 })
+
+test('#880 the HTML view blanks @event, @context, @layout and @extends lines, and a @transition head and its brace', () => {
+  const blanks = (s: string) => s.replace(/[^\n]/g, ' ')
+  const directives = "@event change: string\n@context theme: { tone: string } = { tone: 'light' }\n@layout none\n@extends button\n"
+  expect(htmlView(`${directives}<p></p>\n`)).toBe(`${blanks(directives)}<p></p>\n`)
+  expect(htmlView("<ul>\n  @transition ('slide', { mode: 'out-in' }) {\n    @if (open) {<li></li>}\n  }\n</ul>\n"))
+    .toBe(`<ul>\n${' '.repeat(45)}\n${' '.repeat(16)}<li></li> \n   \n</ul>\n`)
+})

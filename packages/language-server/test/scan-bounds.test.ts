@@ -8,6 +8,8 @@ const timed = (s: string) => { const t = performance.now(); scan(s); return perf
 test.each([
   ['unclosed {{ in attribute values', '<a title="{{ x">\n'.repeat(20_000)],
   ['unclosed @if (', '@if (x\n'.repeat(20_000)],
+  ['unclosed @transition (', '@transition (x\n'.repeat(20_000)],
+  ['an unclosed { in a @context type', '@context a: {\n'.repeat(20_000)],
   ['an unclosed ( in an @input type', '@input a: (\n'.repeat(20_000)],
   ['an unclosed string in an @if condition', '@if ("x\n'.repeat(20_000)],
   ['an unclosed string in an attribute hole', '<a title="{{ \'x">\n'.repeat(20_000)],

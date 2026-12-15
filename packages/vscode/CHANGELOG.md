@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `@transition`, `@event`, `@context`, `@layout` and `@extends` are coloured as keywords by the language server's semantic tokens too, as in other directives (#880).
 - A prop named with something that isn't a JavaScript name (`defProps<{ 'data-x': string }>()`, or `class`, in `defProps<T>()` or `@input`) is one error at the name, saying to rename it or pass it as an attribute, instead of TypeScript syntax errors in generated code.
 - A `@for` row's item changed in a handler after a function it calls (`sort(); t.done = true`) is written to that row where it is now, found by its `track` key, not to the index it had when the handler started (#1318). This holds for a row tracked by a key of its item (`track t.id`); a row tracked by `$index` or without `track` is still written by its index, and so are the loops around a row on its way there (`groups[i].items[…]`). Diagnostics are unchanged.
 - `lens(count, …)` of an island's own state or model in its script is an error at the call, saying to change the part directly (`count.items[0].qty = …`): there it gets the value, not the signal. Of a `shared()` name, it says to lens the store: `shared(lens(store, 'qty'))`.
