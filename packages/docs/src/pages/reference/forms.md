@@ -116,7 +116,7 @@ What the engine reads in the form's markup, and what it sets:
 | `aria-invalid`, `aria-describedby` | a field (set by the engine) | the field has an error, and which element says it |
 | `novalidate` | the form (set by the engine) | the engine checks the native constraints itself |
 
-The current step is also in the URL hash (`#plan`): Back and Forward move between steps, and a reload stays on the step.
+The current step is also in the URL hash (`#plan`): Back and Forward move between steps, and a reload stays on the step. When Back or Forward hides the step holding focus (or focus was on no element), the step it lands on is focused as `go()` does; focus elsewhere on the page stays.
 
 ## Rules
 

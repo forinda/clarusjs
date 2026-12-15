@@ -2070,6 +2070,17 @@ test('multistep forms (#722): each step legend takes focus as it shows; the revi
   expect(violations).toEqual([])
 })
 
+test('multistep forms (#858): the browser\'s Back from a field in a step focuses the step it lands on, not <body>', async ({ page }) => {
+  const demo = await stepsDemo(page, '/guide/multistep-forms')
+  await demo.getByLabel('Name', { exact: true }).fill('Ada')
+  await demo.getByLabel('Email', { exact: true }).fill('ada@example.com')
+  await demo.getByRole('button', { name: 'Next' }).first().click()
+  await demo.getByLabel('Username', { exact: true }).focus()
+  await page.goBack()
+  await expect(demo.locator('#signup-details')).toBeVisible()
+  await expect(demo.locator('#signup-details legend')).toBeFocused()
+})
+
 test('multistep forms: steps as components in one island; each binds its part with [(value)], data-cl-step on the tag makes it a step; addresses: 1 to 5, one default', async ({ page }) => {
   await page.goto('/guide/multistep-forms')
   const demo = page.locator('cl-island[c="apply-form"]')
