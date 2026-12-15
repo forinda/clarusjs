@@ -1670,6 +1670,15 @@ test('a Markdown page renders in the layout, with anchors, a component and the r
   await expect(page.locator('a.edit')).toHaveAttribute('href', /\/src\/pages\/guide\/what-is-clarusjs\.md$/)
 })
 
+test('#1497: a heading ending in {#id} has that id, without the suffix in its text or "On this page"', async ({ page }) => {
+  await page.goto('/docs-sites/links#heading-ids')
+  const heading = page.locator('h3#heading-ids')
+  await expect(heading).toBeInViewport()
+  await expect(heading).toHaveText(/^Choosing an id\s*#$/)
+  await expect(heading.locator('a.header-anchor')).toHaveAttribute('href', '#heading-ids')
+  await expect(page.locator('aside.toc a[href="#heading-ids"]')).toHaveText('Choosing an id')
+})
+
 test('Markdown containers and alerts render as the site callouts; details is native', async ({ page }) => {
   await page.goto('/docs-sites/containers')
   const warning = page.locator('aside.callout.warning').filter({ hasText: 'This block was written as' })

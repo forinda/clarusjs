@@ -78,6 +78,27 @@ test('heading ids never collide, even with a heading that looks like a numbered 
   expect(ids).toEqual(['same', 'same-1', 'same-1-1'])
 })
 
+test('#1497: a trailing {#id} sets the heading id, and leaves the text, anchor label and On this page', () => {
+  const out = page('# Title {#top}\n\n## Install it {#setup}\n\n### Then {#setup}\n')
+  expect(out).toContain('<h1 id="top" tabindex="-1">Title</h1>')
+  expect(out).toContain('<h2 id="setup" tabindex="-1">Install it <a class="header-anchor" href="#setup" aria-label="Permalink to Install it">#</a></h2>')
+  expect(out).toContain('<h3 id="setup-1"') // a duplicate explicit id is numbered like a generated one
+  expect(out).toContain(`title: 'Title'`)
+  expect(out).toContain(`headings: [{ id: 'setup', text: 'Install it', level: 2 }, { id: 'setup-1', text: 'Then', level: 3 }]`)
+})
+
+test('#1497: {#id} counts only at the end, outside code, and only as a valid fragment', () => {
+  const ids = (src: string) => [...page(src).matchAll(/<h2 id="([^"]*)"[^>]*>(.*?) <a/g)].map((m) => [m[1], m[2]])
+  expect(ids('## Use `{#x}`\n\n## A {#b} c\n\n## Bad {#a b}\n\n## Bad {#a#b}\n\n## Ver {since=0.1.0} {#ver}\n')).toEqual([
+    ['use-x', 'Use <code>{#x}</code>'],
+    ['a-b-c', 'A {#b} c'],
+    ['bad-a-b', 'Bad {#a b}'],
+    ['bad-ab', 'Bad {#a#b}'],
+    ['ver', 'Ver <span class="version" data-version="since">Since 0.1.0</span>'],
+  ])
+  expect(page('## Odd {#a"&lt;b}\n')).toContain('<h2 id="a&quot;&lt;b" tabindex="-1">Odd <a class="header-anchor" href="#a&quot;&lt;b"')
+})
+
 test('component tags inside code spans and fences stay literal text', () => {
   const out = page("@import note from '../../components/note.tscl'\n\nUse `<note>` like this:\n\n```html\n<note [kind]=\"'tip'\">Hi</note>\n```\n\n<note>Real</note>\n")
   expect(out).toContain('<code>&lt;note&gt;</code>')

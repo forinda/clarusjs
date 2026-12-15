@@ -470,14 +470,21 @@ function renderer(options: MarkdownOptions): Md {
     }
   })
 
-  // Headings get an id and an anchor link; ids are unique within the page.
+  // Headings get an id and an anchor link; ids are unique within the page. A trailing `{#id}` (outside code, no
+  // whitespace or `#` in it) is the id as written, and leaves the heading's text (so the outline and search too).
   md.core.ruler.push('cl_anchors', (state) => {
     const used = new Set<string>()
     state.tokens.forEach((token, i) => {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
+      const last = inline.children?.at(-1)
+      const own = last?.type === 'text' ? /\s*\{#([^\s#{}]+)\}$/.exec(last.content) : null
+      if (own) {
+        last!.content = last!.content.slice(0, own.index)
+        if (!last!.content) inline.children!.pop()
+      }
       const text = (inline.children ?? []).filter((t: Tok) => t.type === 'text' || t.type === 'code_inline').map((t: Tok) => t.content).join('').trim()
-      const base = slugify(text)
+      const base = own?.[1] ?? slugify(text)
       let id = base
       for (let n = 1; used.has(id); n++) id = `${base}-${n}`
       used.add(id)
@@ -486,7 +493,7 @@ function renderer(options: MarkdownOptions): Md {
       // The page title keeps its id, but no anchor link: it would only repeat the heading for screen readers.
       if (token.tag === 'h1') return
       const anchor = new state.Token('html_inline', '', 0)
-      anchor.content = ` <a class="header-anchor" href="#${id}" aria-label="Permalink to ${escapeHtml(text)}">#</a>`
+      anchor.content = ` <a class="header-anchor" href="#${escapeHtml(id)}" aria-label="Permalink to ${escapeHtml(text)}">#</a>`
       inline.children = [...(inline.children ?? []), anchor]
     })
   })
