@@ -597,6 +597,15 @@ test('b24: a script syntax error while typing (`let x = {`) is one error; the re
   expect(result!.code).toContain('n')
 })
 
+test('b24 review: a syntax error that starts a new statement leaves the finished statement before it', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = '<script>\nconst a=1;\n@\nconst b=2\n</script>\n<p>{{ a+b }}</p>\n'
+  const { result, errors } = generateTolerant(src, 'x.tscl')
+  expect(errors).toEqual([{ message: expect.stringMatching(/^script: /), offset: src.indexOf('@') }])
+  expect(result!.code).toMatch(/const a=1;/)
+  expect(result!.code).toMatch(/const b=2/)
+})
+
 test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
   expect(check({
     'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p>{{ props.class }}</p>\n',

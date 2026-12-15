@@ -1052,6 +1052,8 @@ function syntaxSpan(text: string, offset: number): [number, number] | undefined 
         prevEnd = t.end
       }
     } catch { /* a token that doesn't scan: the statement so far */ }
+    // The error token starts a statement itself (`const a = 1;` then `@`): that one goes, the finished one before stays.
+    if (depth === 0 && (prev === ';' || m[2].slice(prevEnd, at).includes('\n'))) from = at
     const lineStart = m[2].lastIndexOf('\n', at - 1) + 1
     const lineEnd = m[2].indexOf('\n', at) === -1 ? m[2].length : m[2].indexOf('\n', at)
     return [start + from, start + (from < lineStart ? lineStart : lineEnd)]
