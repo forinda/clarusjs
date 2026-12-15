@@ -173,7 +173,10 @@ export { highlightTemplates } from './templates.ts'
  * @see https://clarusjs.com/reference/content#slugify
  */
 export function slugify(text: string): string {
-  return text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-') || 'section'
+  // Latin as before (accents off ASCII letters; ø, ß, symbols dropped); letters, marks and digits of other scripts
+  // kept, recomposed first (й, Hangul syllables).
+  return text.toLowerCase().normalize('NFKD').replace(/(?<=[\0-\x7f])[\u0300-\u036f]+/g, '').normalize('NFC')
+    .replace(/(?![\w\s-])(?:[^\p{L}\p{M}\p{N}]|\p{sc=Latin}|\p{sc=Common}|\p{sc=Inherited})/gu, '').trim().replace(/[\s_-]+/g, '-') || 'section'
 }
 
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
@@ -220,7 +223,7 @@ function renderer(options: MarkdownOptions): Md {
     state.push(m[2] === 'code-group' ? 'cl_group_close' : 'cl_container_close', 'div', -1).info = m[2]!
     state.line = Math.min(close + 1, endLine)
     return true
-  })
+  }, { alt: ['paragraph', 'reference', 'blockquote', 'list'] }) // like a fence: it can interrupt a paragraph or end a list
 
   // > [!NOTE] … becomes the same block as ::: info, titled with the alert's name.
   md.core.ruler.after('block', 'cl_alerts', (state) => {
@@ -370,8 +373,9 @@ function renderer(options: MarkdownOptions): Md {
       const src = `${options.playground.href.replace(/\/$/, '')}/embed#${deflateRawSync(code).toString('base64url')}`
       return `<iframe class="playground-embed" src="${escapeHtml(src)}" title="${escapeHtml(title ? `Playground: ${title}` : 'Playground')}" loading="lazy"></iframe>\n`
     }
-    // Shell commands aren't numbered; a shell script (a file title, or a #! line) is.
-    const command = SHELL.has(lang.toLowerCase()) && !title && !code.startsWith('#!')
+    // Shell commands aren't numbered; a shell script (a file title, or a #! line) is. In a code group a title is the
+    // tab's label: a script's only if it is a file name ([deploy.sh], not [pnpm]).
+    const command = SHELL.has(lang.toLowerCase()) && !(title && (!e.group || /\.\w+$/.test(title))) && !code.startsWith('#!')
     const lineNumbers =
       /(^|\s):line-numbers\b/.test(info) ||
       (!!options.lineNumbers && !command && !/(^|\s):no-line-numbers\b/.test(info))
@@ -684,17 +688,17 @@ export default function markdown(options: MarkdownOptions = {}): Source {
       // and config layouts wrap it, as they do a .tscl page.
       if (data.layout === false) return ['@layout none', ...imports, html].join('\n')
       if (!layout) return [...imports, html].join('\n')
+      // A spread (#658, #1172): a layout that doesn't declare a key drops it, and `clarusjs check` doesn't report a
+      // spread's extra keys; a layout that declares one gets it typed. frontmatter is all of it, for layouts that read
+      // their own keys (theme-docs' lessonLayout); headings are the page's h2 and h3, for "On this page".
       const props = [
-        title !== undefined ? `[title]="${quote(title)}"` : '',
-        typeof data.description === 'string' ? `[description]="${quote(data.description)}"` : '',
-        `[path]="${quote(route)}"`,
-        // The page's h2 and h3, for the layout's "On this page" (ids as the heading anchors have them).
-        headings.length ? `[headings]="[${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]"` : '',
-        // All of it, for layouts that read their own keys (theme-docs' lessonLayout, #658). As a spread: a layout that
-        // doesn't declare frontmatter drops it, and `clarusjs check` doesn't report a spread's extra keys.
-        Object.keys(data).length ? `[...]="{ frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))}) }"` : '',
-      ].filter(Boolean).join(' ')
-      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout ${props}>${html}</cl-layout>`, ''].join('\n')
+        title !== undefined ? `title: ${quote(title)}` : '',
+        typeof data.description === 'string' ? `description: ${quote(data.description)}` : '',
+        `path: ${quote(route)}`,
+        headings.length ? `headings: [${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]` : '',
+        Object.keys(data).length ? `frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))})` : '',
+      ].filter(Boolean).join(', ')
+      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout [...]="{ ${props} }">${html}</cl-layout>`, ''].join('\n')
     },
   }
 }
