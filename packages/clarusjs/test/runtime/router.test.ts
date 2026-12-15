@@ -39,7 +39,7 @@ test('show() loads the render module and the data, swaps the document, and attac
   expect(get).toHaveBeenCalledWith('/app/7/__data.json', { signal: undefined })
   expect(document.title).toBe('Item 7')
   expect(document.body.querySelector('h1')!.textContent).toBe('7 1970')
-  expect(attach).toHaveBeenCalledWith(document.body, 1) // navigated: focus and announce (loader)
+  expect(attach).toHaveBeenCalledWith(document.body, 0) // the first render: not a navigation (see #905 below)
 })
 
 test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
@@ -122,7 +122,36 @@ test('#196: swapIn() puts a whole page in: body, <html> attributes, title, islan
   expect(document.title).toBe('Page not found · Site') // as written; show() passes the title template
   expect(document.documentElement.lang).toBe('en')
   expect(document.body.innerHTML).toBe('<h1>Gone</h1>')
-  expect(attach).toHaveBeenCalledWith(document.body, 1)
+  expect(attach).toHaveBeenCalledWith(document.body, 0)
+})
+
+// #905: the first render is the page's load: the loader doesn't move focus or announce the title (navigated: 0), and
+// the #hash the browser looked for before the page was in is gone to now. Once a navigation is taken over, each swap is
+// one (navigated: 1) and the navigation does its own scroll.
+test('#905: the first render is no navigation and goes to its #hash; later swaps are navigations', async () => {
+  const attach = vi.fn()
+  ;(globalThis as { __clAttach?: unknown }).__clAttach = attach
+  const replace = vi.fn()
+  vi.stubGlobal('location', { href: 'http://x/app#part', hash: '#part', replace })
+  const page = () => doc('<html><head><title>App</title></head><body><h1 id="part">App</h1></body></html>')
+  await swapIn(page())
+  expect(attach).toHaveBeenLastCalledWith(document.body, 0)
+  expect(replace).toHaveBeenCalledWith('#part')
+  vi.stubGlobal('location', { href: 'http://x/app', hash: '', replace })
+  await swapIn(page())
+  expect(replace).toHaveBeenCalledTimes(1) // no #hash, nothing to go to
+  // A navigation taken over (a link to /app#part): its swap is one, and its scroll the navigation's own.
+  vi.stubGlobal('location', { href: 'http://x/app#part', hash: '#part', replace })
+  let handler!: () => Promise<void>
+  const e = {
+    canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push',
+    destination: { url: 'http://x/app#part', sameDocument: false }, signal: new AbortController().signal,
+    scroll: () => {}, intercept: (options: { handler(): Promise<void> }) => { handler = options.handler },
+  }
+  onNavigate(e as never, () => () => swapIn(page()))
+  await handler()
+  expect(attach).toHaveBeenLastCalledWith(document.body, 1)
+  expect(replace).toHaveBeenCalledTimes(1)
 })
 
 // #1063 review: the viewport followed the first page across client navigation. The shell has the site's viewport, then
