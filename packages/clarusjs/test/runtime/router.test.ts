@@ -48,11 +48,13 @@ test('#838: show() awaits an async render (a page with @await outside islands)',
   expect(document.body.innerHTML).toBe('<p>done</p>')
 })
 
-test('show() leaves other routes alone, and a failed data request is an error', async () => {
+// #1493: a data request the server answered with an error rejects with 0: the navigator loads the page normally and
+// reports nothing (as fragments, #904).
+test('show() leaves other routes alone, and a failed data request loads the page normally (rejects with 0)', async () => {
   expect(matchRoute(table, '/elsewhere')).toBeUndefined() // not taken over
   const get = async () => new Response('nope', { status: 500 })
   vi.stubGlobal('fetch', get)
-  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render: () => '' }))).rejects.toThrow('500 /app/__data.json')
+  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(0)
 })
 
 test('review: the rendered <html> attributes replace the old ones (lang, dir)', async () => {
@@ -78,11 +80,37 @@ test('review: a navigation that is no longer current never touches the document'
   expect(document.body.textContent).toBe('second')
 })
 
-test('review: a missing page (404 data) is reported as not found', async () => {
+test('#1493: a missing page (404 data) loads normally (rejects with 0)', async () => {
   const get = async () => new Response('Not Found', { status: 404 })
   vi.stubGlobal('fetch', get)
-  await expect(show(...at('http://x/app/9'), now, undefined, async () => ({ render: () => '' }))).rejects.toThrow(/^404 \/app\/9\/__data\.json$/)
+  await expect(show(...at('http://x/app/9'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(0)
 })
+
+// #1493: the first render still tells a missing page (the site's 404 page) from a failure (its 500 page).
+for (const [status, page] of [[404, '404'], [500, '500']] as const) {
+  test(`#1493: a first render whose data is a ${status} shows the site's ${page} page`, async () => {
+    vi.resetModules()
+    history.replaceState(null, '', '/app/9')
+    const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
+    routes.dataset.title = '%s'
+    routes.dataset.base = '/'
+    shell.remove()
+    document.head.append(routes)
+    const got: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      got.push(url)
+      return url.endsWith('__data.json') ? new Response('', { status }) : new Response(`<html><body><h1>page ${url}</h1></body></html>`)
+    })
+    try {
+      await import('../../src/runtime/router.ts?first=' + status)
+      await vi.waitFor(() => expect(document.body.textContent).toBe(`page /${page}`))
+      expect(got).toEqual(['/app/9/__data.json', `/${page}`])
+    } finally {
+      routes.remove()
+      history.replaceState(null, '', '/')
+    }
+  })
+}
 
 test('review: under a base, the route table holds browser paths and data stays under the base', async () => {
   const based = [{ p: '/docs/app/[id]', r: '/docs/r.js' }]
