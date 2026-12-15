@@ -684,17 +684,17 @@ export default function markdown(options: MarkdownOptions = {}): Source {
       // and config layouts wrap it, as they do a .tscl page.
       if (data.layout === false) return ['@layout none', ...imports, html].join('\n')
       if (!layout) return [...imports, html].join('\n')
+      // A spread (#658, #1172): a layout that doesn't declare a key drops it, and `clarusjs check` doesn't report a
+      // spread's extra keys; a layout that declares one gets it typed. frontmatter is all of it, for layouts that read
+      // their own keys (theme-docs' lessonLayout); headings are the page's h2 and h3, for "On this page".
       const props = [
-        title !== undefined ? `[title]="${quote(title)}"` : '',
-        typeof data.description === 'string' ? `[description]="${quote(data.description)}"` : '',
-        `[path]="${quote(route)}"`,
-        // The page's h2 and h3, for the layout's "On this page" (ids as the heading anchors have them).
-        headings.length ? `[headings]="[${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]"` : '',
-        // All of it, for layouts that read their own keys (theme-docs' lessonLayout, #658). As a spread: a layout that
-        // doesn't declare frontmatter drops it, and `clarusjs check` doesn't report a spread's extra keys.
-        Object.keys(data).length ? `[...]="{ frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))}) }"` : '',
-      ].filter(Boolean).join(' ')
-      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout ${props}>${html}</cl-layout>`, ''].join('\n')
+        title !== undefined ? `title: ${quote(title)}` : '',
+        typeof data.description === 'string' ? `description: ${quote(data.description)}` : '',
+        `path: ${quote(route)}`,
+        headings.length ? `headings: [${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]` : '',
+        Object.keys(data).length ? `frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))})` : '',
+      ].filter(Boolean).join(', ')
+      return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout [...]="{ ${props} }">${html}</cl-layout>`, ''].join('\n')
     },
   }
 }

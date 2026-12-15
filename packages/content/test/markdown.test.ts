@@ -10,7 +10,7 @@ test('frontmatter title and description go to the layout, with the route as path
   const out = page('---\ntitle: Intro\ndescription: "What it is, and why"\n---\n\nHello *world*.\n')
   expect(out).toBe([
     "@import cl-layout from '/src/layouts/docs.tscl'",
-    '<cl-layout [title]="\'Intro\'" [description]="\'What it is, and why\'" [path]="\'/guide/intro\'" [...]="{ frontmatter: JSON.parse(\'{\\u0022title\\u0022:\\u0022Intro\\u0022,\\u0022description\\u0022:\\u0022What it is, and why\\u0022}\') }"><p>Hello <em>world</em>.</p>',
+    '<cl-layout [...]="{ title: \'Intro\', description: \'What it is, and why\', path: \'/guide/intro\', frontmatter: JSON.parse(\'{\\u0022title\\u0022:\\u0022Intro\\u0022,\\u0022description\\u0022:\\u0022What it is, and why\\u0022}\') }"><p>Hello <em>world</em>.</p>',
     '</cl-layout>',
     '',
   ].join('\n'))
@@ -18,7 +18,7 @@ test('frontmatter title and description go to the layout, with the route as path
 
 test('without a title in frontmatter, the first heading is the title; headings get ids and anchor links', () => {
   const out = page('# Getting started\n\n## Install it\n')
-  expect(out).toContain('[title]="\'Getting started\'"')
+  expect(out).toContain('[...]="{ title: \'Getting started\', ')
   expect(out).toContain('<h1 id="getting-started" tabindex="-1">Getting started</h1>') // the title has no anchor link
   expect(out).toContain('<h2 id="install-it" tabindex="-1">Install it <a class="header-anchor" href="#install-it" aria-label="Permalink to Install it">#</a></h2>')
 })
@@ -43,7 +43,7 @@ test('no layout renders the bare HTML (folder layouts still wrap it); layout: fa
   expect(markdown().toTscl('Plain.\n', '/a/src/pages/x.md', { route: '/x', root: '/a', addDependency: () => {} })).toBe('<p>Plain.</p>\n')
   expect(page('---\nlayout: false\n---\nPlain.\n')).toBe('@layout none\n<p>Plain.</p>\n')
   const tricky = page('---\ntitle: "It\'s a \\"quote\\" \\\\ here"\n---\nx\n')
-  expect(tricky).toContain('[title]="\'It\\\'s a \\u0022quote\\u0022 \\\\ here\'"')
+  expect(tricky).toContain('{ title: \'It\\\'s a \\u0022quote\\u0022 \\\\ here\', ')
 })
 
 test('slugify: lowercase words joined with dashes; duplicates numbered', () => {
@@ -130,7 +130,7 @@ test('review: a frontmatter title with {{ }} and @ stays text in <cl-head>', () 
 
 test('#124: the layout gets the page headings (h2, h3) for its "On this page"', () => {
   const out = page("# Title\n\n## First part\n\n### A detail\n\n## Second 'part'\n\n#### Too deep\n")
-  expect(out).toContain(`[headings]="[{ id: 'first-part', text: 'First part', level: 2 }, { id: 'a-detail', text: 'A detail', level: 3 }, { id: 'second-part', text: 'Second \\'part\\'', level: 2 }]"`)
+  expect(out).toContain(`headings: [{ id: 'first-part', text: 'First part', level: 2 }, { id: 'a-detail', text: 'A detail', level: 3 }, { id: 'second-part', text: 'Second \\'part\\'', level: 2 }]`)
 })
 
 test('#157: steps: true wraps each h2 and what follows it in a <section class="step">, the intro stays outside', () => {
@@ -146,7 +146,7 @@ test('#157: steps: true wraps each h2 and what follows it in a <section class="s
 
 test('#168: headings (On this page, lesson steps) are top-level only: a ## inside a blockquote is neither', () => {
   const out = page('---\nsteps: true\n---\n# L\n\n## Read\n\n> ## Note\n> quoted\n\n## Write\n\nx\n')
-  expect(out).toContain(`[headings]="[{ id: 'read', text: 'Read', level: 2 }, { id: 'write', text: 'Write', level: 2 }]"`)
+  expect(out).toContain(`headings: [{ id: 'read', text: 'Read', level: 2 }, { id: 'write', text: 'Write', level: 2 }]`)
   expect(out.match(/<section class="step"/g)).toHaveLength(2)
 })
 
@@ -188,7 +188,7 @@ test('#658: the layout gets the page\'s frontmatter as one prop', () => {
   const out = page('---\ntitle: It\'s "x"\nlessonLayout: split-reverse\ndate: 2026-01-01\ntags: [a, b]\n---\n# T\n')
   // A spread, so `clarusjs check` doesn't call it an unknown prop on layouts that don't declare it.
   const expr = out.match(/\[\.\.\.\]="([^"]*)"/)?.[1]
-  expect(expr).toMatch(/^\{ frontmatter: JSON\.parse\(/)
+  expect(expr).toMatch(/^\{ title: .*, frontmatter: JSON\.parse\(/)
   expect(new Function(`return ${expr}`)().frontmatter).toEqual({ title: 'It\'s "x"', lessonLayout: 'split-reverse', date: '2026-01-01', tags: ['a', 'b'] })
   // No frontmatter, no prop.
   expect(page('# T\n')).not.toContain('frontmatter')
