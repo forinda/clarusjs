@@ -207,7 +207,7 @@ export function markSnapshot(html, { version, path, base, name }) {
     return `<link rel="canonical" href="${url.replace(/\/$/, path === '/' ? '/' : '')}">`
   })
   // Replaces a robots meta of its own (index, follow), rather than adding a second; text in scripts and comments is kept
-  out = out.replace(/<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<meta\s+name=["']?robots["']?[^>]*>/gi, (m) =>
+  out = out.replace(/<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<meta\b[^>]*\bname=["']?robots\b["']?[^>]*>/gi, (m) =>
     /^<m/i.test(m) ? '' : m,
   )
   return out.replace('</head>', '<meta name="robots" content="noindex"></head>')

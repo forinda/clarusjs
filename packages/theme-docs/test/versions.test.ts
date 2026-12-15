@@ -313,3 +313,9 @@ test('snapshot: every {base} in the build command is replaced, and an entry\'s o
   // Listing it after the upload keeps its own build and out
   expect(JSON.parse(readFileSync(join(site, 'versions.json'), 'utf8')).versions[0]).toEqual(old)
 })
+
+test('a robots meta with content before name is replaced too (#1512)', () => {
+  const out = markSnapshot(page('<meta content="index,follow" name="robots">'), opts)
+  expect(out).not.toContain('index,follow')
+  expect(out.match(/name="robots"/g)).toHaveLength(1)
+})
