@@ -370,8 +370,9 @@ function renderer(options: MarkdownOptions): Md {
       const src = `${options.playground.href.replace(/\/$/, '')}/embed#${deflateRawSync(code).toString('base64url')}`
       return `<iframe class="playground-embed" src="${escapeHtml(src)}" title="${escapeHtml(title ? `Playground: ${title}` : 'Playground')}" loading="lazy"></iframe>\n`
     }
-    // Shell commands aren't numbered; a shell script (a file title, or a #! line) is.
-    const command = SHELL.has(lang.toLowerCase()) && !title && !code.startsWith('#!')
+    // Shell commands aren't numbered; a shell script (a file title, or a #! line) is. In a code group a title is the
+    // tab's label: a script's only if it is a file name ([deploy.sh], not [pnpm]).
+    const command = SHELL.has(lang.toLowerCase()) && !(title && (!e.group || /\.\w+$/.test(title))) && !code.startsWith('#!')
     const lineNumbers =
       /(^|\s):line-numbers\b/.test(info) ||
       (!!options.lineNumbers && !command && !/(^|\s):no-line-numbers\b/.test(info))
