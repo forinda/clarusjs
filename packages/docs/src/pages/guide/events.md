@@ -2,7 +2,7 @@
 title: "Events"
 group: "Interactivity"
 order: 6
-description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with defEvents() and emit(), and listen to the window or document."
+description: "Handle DOM events in islands with (event) and $event, send events from a component to its parent with defEvents() and emit(), and listen to the window."
 ---
 
 # Events
@@ -171,6 +171,7 @@ Inputs go down; events go up. A component declares what it sends in its script w
 - The parent must be an island (its handler runs in the browser), and the child too (it emits from its script).
 - On the server, `emit()` does nothing and returns `true`: a script that sends an event as it runs still renders.
 - Modifiers are for DOM events on elements: `(rate.prevent)` is an error. Use `$info.cancel()` to say no.
+- **Passing one on:** an event stops at its parent, so a component in the middle sends it again with its own `emit()` and passes the veto back: `<star-rating (rate)="if (!emit('rate', $event)) $info.cancel()" />`, with `rate` in its own `defEvents<T>()`.
 
 The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the languages combobox sends `(change)`, which the form cancels past three languages.
 

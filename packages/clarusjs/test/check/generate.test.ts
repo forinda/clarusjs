@@ -519,6 +519,13 @@ test('#594 review: a script error that mentions @input doesn\'t make tolerant re
   expect(result!.code).toMatch(/\bn: number/) // the input is still there
 })
 
+test('#830: check reports a prop name that isn\'t a JavaScript name at the name', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = "<script lang=\"ts\">\n  const props = defProps<{ label: string; 'data-x': string }>()\n</script>\n<p>{{ props.label }}</p>\n"
+  const { errors } = generateTolerant(src, 'x.tscl')
+  expect(errors[0]).toEqual({ message: expect.stringMatching(/^"data-x" isn't a variable name/), offset: src.indexOf("'data-x'") })
+})
+
 test('effect() without an import type-checks, as state() and derived() do; its callback\'s cleanup and its stop are typed', () => {
   expect(check({
     'a.tscl': '<script lang="ts">\n  let n = state(0)\n  function wire(el: HTMLElement): () => void {\n    const stop = effect(() => { el.textContent = String(n); return () => {} })\n    return stop\n  }\n</script>\n<p [use]="wire" (click)="n++">x</p>\n',

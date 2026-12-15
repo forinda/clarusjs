@@ -2,7 +2,7 @@
 title: "Versioned docs"
 group: "Versions"
 order: 1
-description: "Keep the docs of every released version online under /v1/ or /v0.19/, built from release tags: version menu, banner, releasing, retiring, and hosting on Netlify, Cloudflare, Vercel, GitHub Pages, nginx, Caddy, Apache and Node."
+description: "Keep every released version's docs online under /v1/ or /v0.19/, built from release tags: version menu, banner, releasing, retiring, and hosting them."
 ---
 
 # Versioned docs {since=0.21.0}

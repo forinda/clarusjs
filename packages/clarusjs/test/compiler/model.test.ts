@@ -257,3 +257,31 @@ test('#833: a one-way object model keeps its edit when the parent changes anothe
   click('.set') // a new value: the child follows it
   expect(text()).toBe('L19')
 })
+
+// #833: a parent passing undefined to a model with a default: the child shows the default, the parent stays undefined
+test('a model with a default, bound to undefined: the child shows the default and the parent keeps undefined', async () => {
+  const child = `<script lang="ts">
+  let value = defModel<string>(() => 'fallback')
+</script>
+<input [value]="value" (input)="value = $event.target.value">
+`
+  const parent = `@import field from './field.tscl'
+<script>
+  let form = state({ name: undefined })
+</script>
+<div><field [(value)]="form.name" /><p class="out">{{ String(form.name) }}</p></div>
+`
+  const childServer = compile(child, { file: 'field.tscl', target: 'server', clientUrl: '/field.js' }).code
+  const deps = { './field.tscl': childServer, './field.tscl?render': childServer }
+  const s = await importCode(compile(parent, { file: 'p.tscl', target: 'server', clientUrl: '/p.js' }).code, 'undef-s', deps)
+  const pc = await importCode(compile(parent, { file: 'p.tscl', target: 'client' }).code, 'undef-pc', deps)
+  const fc = await importCode(compile(child, { file: 'field.tscl', target: 'client' }).code, 'undef-fc')
+  document.body.innerHTML = s.render({})
+  expect(document.querySelector('input')!.getAttribute('value')).toBe('fallback') // server
+  expect(document.querySelector('.out')!.textContent).toBe('undefined')
+  await attachAll(document, async (src) => (src === '/p.js' ? pc : fc))
+  expect(document.querySelector('input')!.value).toBe('fallback') // browser
+  expect(document.querySelector('.out')!.textContent).toBe('undefined') // not written back
+  type(document.querySelector('input')!, 'Ada')
+  expect(document.querySelector('.out')!.textContent).toBe('Ada') // a write from the child does reach it
+})

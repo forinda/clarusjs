@@ -2,7 +2,7 @@
 title: "Multistep forms"
 group: "Interactivity"
 order: 8
-description: "One form over several steps with clarusjs/forms: steps in the URL, Next and Back that check, a review before submit, errors that take you to their step, and what screen readers hear."
+description: "One form over several steps with clarusjs/forms: steps in the URL, Next and Back that check, a review before submit, and errors that take you to their step."
 ---
 
 # Multistep forms
