@@ -38,8 +38,17 @@ export default defineConfig({ plugins: [clarusjs()] })
 Mark lines with comments: `// [!code ++]`, `// [!code --]`, `// [!code focus]`, `// [!code highlight]`, `// [!code error]`. Add `:line-numbers` after the language for line numbers, and `{1,3-5}` to highlight lines. To number every block, pass `markdown({ lineNumbers: true })`: shell commands (`sh`, `bash`, `console`…) stay without, since they're copied rather than referred to by line, but a shell script is numbered: give it a file title (` ```bash [deploy.sh] `) or start it with `#!`. `:no-line-numbers` turns one block off.
 
 ```ts
+import clarusjs from 'clarusjs/vite'
 const site = clarusjs() // [!code --]
-const site = clarusjs({ sources: [markdown()] }) // [!code ++]
+const site = clarusjs({ sources: [markdown({ lineNumbers: true, codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' } })] }) // [!code ++]
+```
+
+`[!code error]` and `[!code warning]` mark a line red or amber, with a bar at its start:
+
+```ts
+const items = [{ price: 3, quantity: 2 }]
+const count: number = '3' // [!code error]
+const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0) / items.length // NaN for an empty list [!code warning]
 ```
 
 Group blocks as tabs with `::: code-group`; the tabs work without JavaScript:
