@@ -70,12 +70,10 @@ When more than one route matches, a literal segment wins over `[param]`, which w
 
 On a host, the adapters send a server catch-all's paths to the server:
 
-| Adapter | `/docs/[...slug]` | `/docs/[[...slug]]` |
-|---|---|---|
-| Netlify | `/docs/:slug+` | `/docs/:slug*` |
-| Vercel | `^/docs/[^/]+(?:/[^/]+)*/?$` | `^/docs(?:/[^/]+(?:/[^/]+)*)?/?$` |
-| Cloudflare | `/docs/*` | `/docs`, `/docs/*` |
-| Node (`clarusjs serve`) | the router | the router |
+- **Netlify**: `/docs/:slug+` for `[...slug]`, `/docs/:slug*` for `[[...slug]]` (URLPattern).
+- **Vercel**: one or more segments after `/docs` in the route's regular expression, or none for `[[...slug]]`.
+- **Cloudflare**: `/docs/*`, and `/docs` too for `[[...slug]]`.
+- **Node** (`clarusjs serve`): the router itself.
 
 ::: tip
 This site has a catch-all endpoint: [/api/demo-rest/a/b](/api/demo-rest/a/b) answers `{"path":"a/b"}`, from `src/pages/api/demo-rest/[...path].ts`.
