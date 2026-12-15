@@ -1,6 +1,7 @@
 // `clarusjs explain [route]`: where each part of a built route runs, in plain words, from dist/clarusjs-manifest.json.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { routeRegex } from '../server/handler.ts'
 import type { Attach, Manifest, RouteInfo } from '../vite/manifest.ts'
 
 export type ExplainResult = { exitCode: 0 | 1; text: string; json: string }
@@ -58,7 +59,9 @@ export function explain(options: { root: string; route?: string }): ExplainResul
   }
   if (options.route === undefined) return { exitCode: 0, text: table(manifest.routes), json: JSON.stringify(manifest.routes, null, 2) }
   const path = options.route.replace(/(.)\/+$/, '$1')
-  const route = manifest.routes[path]
+  // A path a server route answers ([id], [...rest]) explains that route.
+  const key = manifest.routes[path] ? path : Object.keys(manifest.routes).find((r) => r.includes('[') && routeRegex(r).test(path))
+  const route = key && manifest.routes[key]
   if (!route) return { exitCode: 1, text: `No route ${path}. Routes: ${Object.keys(manifest.routes).join(', ')}`, json: '{}' }
-  return { exitCode: 0, text: describe(path, route), json: JSON.stringify({ route: path, ...route }, null, 2) }
+  return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route), json: JSON.stringify({ route: key, ...route }, null, 2) }
 }

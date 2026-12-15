@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { relative, sep } from 'node:path'
 import { normalizePath } from 'vite'
-import { routeFromFile } from '../server/handler.ts'
+import { routeError, routeFromFile } from '../server/handler.ts'
 import type { ModeTable } from '../server/modes.ts'
 import type { Alias } from './aliases.ts'
 import { clientPages, componentLoaderOf, pageGraph, type Files } from './graph.ts'
@@ -26,19 +26,34 @@ export type EntryContext = {
 
 /**
  * Two page files that are one route (admin.tscl and admin/index.tscl, a page and a Markdown page, [id] and [slug] in one
- * folder): the error naming both, or undefined. Files relative to the root, with forward slashes.
+ * folder, two catch-alls of one folder), or a catch-all that isn't its route's last segment: each problem, on the file
+ * it is reported at (`text`: the build's error). Files relative to the root, with forward slashes.
  */
-export function routeClash(pages: string[]): string | undefined {
+export function routeProblems(pages: string[]): { file: string; message: string; text: string }[] {
+  const out: { file: string; message: string; text: string }[] = []
   const seen = new Map<string, string>()
   for (const file of pages) {
-    // Parameters by position: /blog/[id] and /blog/[slug] match the same addresses.
-    const shape = routeFromFile(`/${file}`).replace(/\/\[[^/\]]+\](?=\/|$)/g, '/[]')
+    const route = routeFromFile(`/${file}`)
+    const error = routeError(route)
+    if (error) {
+      out.push({ file, message: error, text: `clarusjs: ${file}: ${error}` })
+      continue
+    }
+    // Parameters by position: /blog/[id] and /blog/[slug] match the same addresses; so do [...a] and [[...b]].
+    const shape = route.replace(/\/\[\[?\.\.\.[^/\]]+\]\]?$/, '/*').replace(/\/\[[^/\]]+\](?=\/|$)/g, '/[]')
     const other = seen.get(shape)
-    if (other !== undefined) return `clarusjs: ${other} and ${file} are both the page ${routeFromFile(`/${other}`)}: rename or remove one`
-    seen.set(shape, file)
+    if (other !== undefined) {
+      const message = shape.endsWith('/*')
+        ? `${other} and ${file} are both catch-alls of ${shape.slice(0, -2) || '/'}: remove one`
+        : `${other} and ${file} are both the page ${routeFromFile(`/${other}`)}: rename or remove one`
+      out.push({ file, message, text: `clarusjs: ${message}` })
+    } else seen.set(shape, file)
   }
-  return undefined
+  return out
 }
+
+/** The build's error for the first of routeProblems, or undefined. */
+export const routeClash = (pages: string[]): string | undefined => routeProblems(pages)[0]?.text
 
 /** Throws when two page files are one route (routeClash). */
 export function checkRouteClash(root: string, files: Files): void {
