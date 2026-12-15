@@ -447,7 +447,11 @@ export function forBlock(
         if (seen.has(key)) {
           // Development only: Vite replaces import.meta.env.DEV, so a production build drops it (no ImportMeta
           // declaration needed: consumers of this source typecheck without one).
-          if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) console.warn(`[clarusjs] @for: duplicate key ${String(key)}; rows with repeated keys are matched by position`)
+          if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+            let s: string | undefined
+            try { s = JSON.stringify(key) } catch {} // a cycle or a bigint: String() below
+            console.warn(`[clarusjs] @for: duplicate key ${s ?? String(key)}; rows with repeated keys are matched by position`)
+          }
           key = `${String(key)}\u0000${i}`
         }
         seen.add(key)

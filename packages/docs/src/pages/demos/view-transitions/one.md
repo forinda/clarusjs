@@ -1,6 +1,8 @@
 ---
 title: "View transitions demo"
 description: "A card that moves and grows between two pages: one view-transition-name, no JavaScript of its own."
+head:
+  - [meta, { name: robots, content: noindex }]
 ---
 
 # View transitions demo

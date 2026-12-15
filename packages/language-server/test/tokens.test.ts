@@ -36,3 +36,16 @@ test('a file that doesn\'t parse still gets tokens', () => {
   expect(() => tokensOf('<div>\n  @if (x {\n  <p>{{ a.', new Set())).not.toThrow()
   expect(show('<div>\n  @if (x {\n  <p>{{ a.')).toEqual(['1:2 @if keyword', '2:5 {{ macro'])
 })
+
+test('#880 @transition, @event, @context, @layout and @extends are keywords', () => {
+  const source = "@event change: string\n@context theme: { tone: string }\n@layout none\n@extends button\n@transition ('fade') {\n  @if (ok) {<i></i>}\n}\n"
+  expect(show(source)).toEqual(['0:0 @event keyword', '1:0 @context keyword', '2:0 @layout keyword', '3:0 @extends keyword', '4:0 @transition keyword', '5:2 @if keyword'])
+})
+
+test('review #1471: @transition{ is a keyword too', () => {
+  expect(show('@transition{\n  @if (ok) {<i></i>}\n}\n')).toEqual(['0:0 @transition keyword', '1:2 @if keyword'])
+})
+
+test('review #1471: a directive-like line inside an element is no keyword', () => {
+  expect(show('<div>\n@context docs\n</div>\n')).toEqual([])
+})

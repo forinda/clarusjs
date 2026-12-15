@@ -1,6 +1,8 @@
 ---
 title: "View transitions demo, page two"
 description: "The second page of the view transitions demo: the same card, wide."
+head:
+  - [meta, { name: robots, content: noindex }]
 ---
 
 # View transitions demo, page two

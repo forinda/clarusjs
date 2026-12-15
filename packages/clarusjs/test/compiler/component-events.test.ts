@@ -114,3 +114,40 @@ test('#1165: defEvents() and events() with no members still define emit, on the 
     expect(document.querySelector('button')!.textContent).toBe('true:true')
   }
 })
+
+// #833: a middle component forwards a child's event by sending its own, and passes the veto back down
+test('forwarding: a middle component re-emits a child event; the outer cancel() reaches the child', async () => {
+  const middle = `@import stepper from './stepper.tscl'
+<script lang="ts">
+  const emit = defEvents<{ change: number }>()
+</script>
+<div class="middle"><stepper [value]="1" (change)="if (!emit('change', $event)) $info.cancel()" /></div>
+`
+  const outer = `@import middle from './middle.tscl'
+<script>
+  let log = state([])
+  let locked = state(false)
+</script>
+<section>
+  <middle (change)="log = [...log, $event]; if (locked) $info.cancel()" />
+  <label><input class="lock" type="checkbox" (change)="locked = $event.target.checked"> lock</label>
+  <p class="log">{{ log.join(', ') }}</p>
+</section>
+`
+  const childServer = compile(stepper, { file: 'stepper.tscl', target: 'server', clientUrl: '/stepper.js' }).code
+  const middleServer = compile(middle, { file: 'middle.tscl', target: 'server', clientUrl: '/middle.js' }).code
+  const deps = { './stepper.tscl': childServer, './stepper.tscl?render': childServer, './middle.tscl': middleServer, './middle.tscl?render': middleServer }
+  const s = await importCode(compile(outer, { file: 'outer.tscl', target: 'server', clientUrl: '/outer.js' }).code, 'fw-s', deps)
+  const oc = await importCode(compile(outer, { file: 'outer.tscl', target: 'client' }).code, 'fw-oc', deps)
+  const mc = await importCode(compile(middle, { file: 'middle.tscl', target: 'client' }).code, 'fw-mc', deps)
+  const cc = await importCode(compile(stepper, { file: 'stepper.tscl', target: 'client' }).code, 'fw-cc')
+  document.body.innerHTML = s.render({})
+  await attachAll(document, async (src) => (src === '/outer.js' ? oc : src === '/middle.js' ? mc : cc))
+  click('.up')
+  expect(log()).toBe('2')
+  expect(document.querySelector('.n')!.textContent).toBe('2')
+  click('.lock')
+  click('.up')
+  expect(log()).toBe('2, 3') // heard, then vetoed
+  expect(document.querySelector('.n')!.textContent).toBe('2') // the veto reached the child
+})

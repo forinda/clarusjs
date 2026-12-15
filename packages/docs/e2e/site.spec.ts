@@ -842,6 +842,56 @@ test('#916: an in-page jump puts its heading below the sticky header, not under 
   expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
 })
 
+test('#916: on a short screen (a landscape phone) the headers and the lesson bar scroll with the page', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  // A docs page: scrolled, its header has gone; a jump still lands its heading at the top, in view.
+  await page.goto('/guide/islands#cleaning-up')
+  expect((await page.locator('header.site-header').boundingBox())!.y).toBeLessThan(0)
+  const heading = (await page.locator('#cleaning-up').boundingBox())!
+  expect(heading.y).toBeGreaterThanOrEqual(0)
+  expect(heading.y + heading.height).toBeLessThanOrEqual(390 / 2)
+  // A lesson: the bar is after the lesson, not over it, and the lesson header scrolls away.
+  await page.goto('/learn/first-page')
+  const bar = page.locator('.lesson-bar')
+  await expect(bar).toBeVisible()
+  expect((await bar.boundingBox())!.y).toBeGreaterThanOrEqual(390)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  expect((await page.locator('.lesson-header').boundingBox())!.y).toBeLessThan(0)
+  await expect(bar).toBeInViewport()
+  // A taller screen keeps them in place.
+  await page.setViewportSize({ width: 844, height: 800 })
+  await expect(page.locator('.lesson-header')).toBeInViewport()
+  expect((await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeCloseTo(800, 0)
+})
+
+test('review #1471: on a short, narrow screen the step segments stay on the lesson header\'s bottom edge', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 400 })
+  await page.goto('/learn/first-page')
+  const header = (await page.locator('.lesson-header').boundingBox())!
+  const segments = (await page.locator('.lesson-header .segments').boundingBox())!
+  expect(Math.abs(segments.y + segments.height / 2 - (header.y + header.height))).toBeLessThanOrEqual(2) // its border: 1px
+})
+
+test('review #1471: without color-mix() an error or warning line keeps a faint tint, not a solid fill', async ({ page }) => {
+  await page.goto('/docs-sites/code-blocks')
+  // A browser without color-mix() skips the @supports blocks: drop them, as it would.
+  await page.evaluate(() => {
+    const walk = (parent: { cssRules: CSSRuleList; deleteRule(index: number): void }) => {
+      for (let k = parent.cssRules.length - 1; k >= 0; k--) {
+        const rule = parent.cssRules[k]!
+        if (rule instanceof CSSSupportsRule && rule.conditionText.includes('color-mix')) parent.deleteRule(k)
+        else if ('cssRules' in rule) walk(rule as CSSGroupingRule)
+      }
+    }
+    for (const sheet of document.styleSheets) walk(sheet)
+  })
+  for (const kind of ['error', 'warning']) {
+    const bg = await page.locator(`.shiki .line.highlighted.${kind}`).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+    const alpha = bg.match(/[\d.]+/g)!.map(Number)[3] ?? 1 // rgb(r, g, b) is opaque
+    expect(alpha, `${kind}: ${bg}`).toBeLessThan(0.2)
+  }
+})
+
 test('#916: inline code wraps at 320px instead of widening the page', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/guide/routing')
@@ -1298,6 +1348,25 @@ test('large forms: a section, lines bound by index, derived total and validation
   await expect(order.getByRole('alert')).toHaveCount(0) // reset clears what was shown
 })
 
+test('large forms: removing a line keeps touched state with its line (rows keyed by id, #841)', async ({ page }) => {
+  await page.goto('/guide/forms')
+  const order = page.locator('cl-island[c="order-form"]')
+  await expect(order).toHaveAttribute('data-cl-ready', '')
+  await order.getByRole('button', { name: 'Add a line' }).click()
+  await order.getByLabel('Quantity 1').fill('2') // line 1: touched, valid
+  await order.getByLabel('Price 1').focus()
+  // line 2: a bad quantity, never focused, so never touched
+  await order.getByLabel('Quantity 2').evaluate((el: HTMLInputElement) => {
+    el.value = '1.5'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await expect(order.getByRole('alert')).toHaveCount(0)
+  await order.getByRole('button', { name: 'Remove line 1' }).click()
+  await expect(order.getByLabel('Quantity 1')).toHaveValue('1.5')
+  await expect(order.getByLabel('Quantity 1')).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(order.locator('.order-line').getByRole('alert')).toHaveCount(0)
+})
+
 test('client routes: pushState and replaceState from the page are not page loads', async ({ page }) => {
   await page.goto('/tour/1')
   await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
@@ -1629,12 +1698,12 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
   const light = await colour()
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
   expect(await colour()).not.toBe(light)
-  await expect(page.locator('.code-block.language-ts .line.highlighted')).toHaveCount(1)
+  await expect(page.locator('.code-block.language-ts .line.highlighted:not(.error, .warning)')).toHaveCount(1)
   // Copy: the diff block without its removed line.
   const diffBlock = page.locator('.code-block').filter({ has: page.locator('.diff.remove') })
   await diffBlock.locator('button.copy').click()
   await expect(diffBlock.locator('button.copy')).toHaveText('Copied')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('const site = clarusjs({ sources: [markdown()] }) ')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("import clarusjs from 'clarusjs/vite'\nconst site = clarusjs({ sources: [markdown({ lineNumbers: true, codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' } })] }) ")
 
   const noJs = await browser.newContext({ javaScriptEnabled: false })
   const p2 = await noJs.newPage()
@@ -1699,6 +1768,13 @@ test('sitemap.xml lists static pages with dates, but not client routes', async (
   expect(xml).toMatch(/<url><loc>https:\/\/clarusjs\.com\/docs-sites\/markdown-pages<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/)
   expect(xml).toContain('<loc>https://clarusjs.com/</loc>')
   expect(xml).not.toContain('/tour/')
+  expect(xml).not.toContain('/demos/') // #852: thin demo pages are noindex, so they are left out
+})
+
+test('#852: the view-transitions demo pages are noindex, like the swatch demos', async ({ request }) => {
+  for (const path of ['/demos/view-transitions/one', '/demos/view-transitions/two', '/demos/swatch/teal']) {
+    expect(await (await request.get(path)).text(), path).toContain('<meta name="robots" content="noindex">')
+  }
 })
 
 test('an unknown address gets the 404 page with status 404, and its links work at any depth', async ({ page, request }) => {
@@ -2479,6 +2555,61 @@ test('#914: Copy and the language label never cover code, however long the first
   await copy.focus()
   await expect(copy).toBeFocused()
   await expect(copy).toBeInViewport()
+})
+
+test('#914: line bands span the scrolled code, diff lines align, error and warning lines stand apart', async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/docs-sites/code-blocks')
+    const report = await page.evaluate(() => {
+      const problems: string[] = []
+      let scrolled = 0
+      for (const pre of document.querySelectorAll<HTMLElement>('.code-block pre.shiki')) {
+        if (!pre.checkVisibility()) continue
+        const code = pre.querySelector('code')!
+        const lines = [...pre.querySelectorAll<HTMLElement>('.line')]
+        if (pre.scrollWidth > pre.clientWidth) scrolled++
+        // A band runs from the pre's left edge (or the line-number gutter) to the end of the scrolled content.
+        for (const line of lines) {
+          if (line.scrollWidth > line.clientWidth + 1) problems.push(`text overflows its band: "${line.textContent!.slice(0, 30)}"`)
+          if (Math.abs(line.offsetWidth - code.offsetWidth) > 1) problems.push(`band narrower than the code: "${line.textContent!.slice(0, 30)}"`)
+        }
+        const pad = parseFloat(getComputedStyle(pre).paddingLeft) + parseFloat(getComputedStyle(pre).paddingRight)
+        if (Math.abs(code.offsetWidth + pad - pre.scrollWidth) > 1) {
+          problems.push(`code ${code.offsetWidth}px in a scroller ${pre.scrollWidth}px: "${code.textContent!.slice(0, 30)}"`)
+        }
+        // Diff blocks: every line's text starts at the same x, whether added, removed or context.
+        if (pre.classList.contains('has-diff')) {
+          const starts = lines.map((line) => {
+            const range = document.createRange()
+            const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode()!
+            range.setStart(text, 0)
+            range.setEnd(text, 1)
+            return Math.round(range.getBoundingClientRect().left)
+          })
+          if (new Set(starts).size !== 1) problems.push(`diff lines start at ${starts.join(', ')}`)
+        }
+      }
+      const style = (sel: string) => {
+        const s = getComputedStyle(document.querySelector(sel)!)
+        return { bg: s.backgroundColor, bar: s.borderLeftWidth !== '0px' ? s.borderLeftColor : 'none' }
+      }
+      return { problems, scrolled, plain: style('.line.highlighted:not(.error):not(.warning)'), error: style('.line.error'), warning: style('.line.warning') }
+    })
+    expect(report.problems, `at ${width}px`).toEqual([])
+    expect(report.scrolled, `a block that scrolls at ${width}px`).toBeGreaterThan(0)
+    // Red and amber, each with a bar at its start; a plain highlight has neither.
+    expect(report.error.bar).not.toBe('none')
+    expect(report.warning.bar).not.toBe('none')
+    expect(report.plain.bar).toBe('none')
+    expect(new Set([report.plain.bg, report.error.bg, report.warning.bg]).size).toBe(3)
+  }
+  // Their text stays readable on the bands, light and dark.
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    const results = await new AxeBuilder({ page }).include('.code-block:has(.line.error)').withRules(['color-contrast']).analyze()
+    expect(results.violations, scheme).toEqual([])
+  }
 })
 
 test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility; its reset does not', async ({ page }) => {

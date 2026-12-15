@@ -22,7 +22,7 @@ const page = (options: Parameters<typeof markdown>[0], file: string, code: strin
 
 test('valid frontmatter passes; the schema\'s output (defaults, coercions) is what the page gets', () => {
   const out = page({ schema: guide, layout: '/src/layouts/docs.tscl' }, 'guide/a.md', '---\ntitle: Hello\norder: "3"\n---\n\nBody\n')
-  expect(out).toContain('[title]="\'Hello\'"')
+  expect(out).toContain('{ title: \'Hello\', ')
 })
 
 test('invalid frontmatter fails with the file and each issue\'s path', () => {

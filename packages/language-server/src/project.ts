@@ -7,6 +7,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { componentIndex, type ComponentNames, type ParsedFile } from 'clarusjs/compiler'
 import { projectAliases, resolveAlias, type Alias } from '../../clarusjs/src/vite/aliases.ts' // the build's own rules, bundled
 import { blankFences, blankOut, scan } from './blank.ts'
+import { kebabOf } from './tag-names.ts'
 import type { Compiler } from './compiler.ts'
 import type { Formatter } from './format.ts'
 
@@ -109,7 +110,8 @@ export class Project {
   importsOf(path: string): Import[] {
     const own = this.imports.get(path) ?? []
     if (!path.endsWith('.tscl')) return own
-    const named = new Set(own.map((i) => i.name))
+    // An explicit import takes its kebab-case tag too (InfoBox → <info-box>), before by-name components, as in the compiler
+    const named = new Set(own.flatMap((i) => [i.name, kebabOf(i.name)]))
     const auto = Object.entries(this.componentNames())
       .filter((e): e is [string, string] => typeof e[1] === 'string' && !named.has(e[0]))
       .map(([name, specifier]): Import => ({ name, nameStart: -1, specifier, target: specifier.startsWith('/') ? resolve(this.root, specifier.slice(1)) : this.resolve(specifier, path), start: -1, end: -1 }))

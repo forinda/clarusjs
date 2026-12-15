@@ -1,11 +1,11 @@
 ---
-title: "Project structure"
+title: "Docs site structure"
 group: "Getting started"
 order: 3
 description: "The files of a clarusjs docs site and what each does: pages, layouts, components, settings, public files and versions.json."
 ---
 
-# Project structure
+# Docs site structure
 
 <p class="lead">A docs site is a clarusjs site whose pages are mostly Markdown. Everything has a place.</p>
 

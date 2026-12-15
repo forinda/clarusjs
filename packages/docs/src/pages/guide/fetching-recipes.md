@@ -2,7 +2,7 @@
 title: "Fetching recipes"
 group: "Interactivity"
 order: 10
-description: "Complete fetching patterns to copy: search as you type, load more, polling, optimistic updates, chains, token refresh, retry, prefetch on hover, uploads, and external APIs."
+description: "Fetching patterns to copy: search as you type, load more, polling, optimistic updates, chains, token refresh, retry, prefetch on hover and uploads."
 ---
 
 # Fetching recipes

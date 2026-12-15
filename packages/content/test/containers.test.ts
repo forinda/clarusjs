@@ -41,3 +41,9 @@ test('with a container component, blocks render through it; a title fills its ti
 test('a ::: inside a fenced example does not close the container', () => {
   expect(html('::: tip\n```text\n:::\n```\n\nStill inside.\n:::\n')).toMatch(/<div class="custom-block tip">[\s\S]*<p>Still inside\.<\/p>\n<\/div>\n$/)
 })
+
+test('#914: a ::: container interrupts a paragraph and sits in a list item', () => {
+  expect(html('Intro:\n::: tip\nUse it.\n:::\n')).toBe('<p>Intro:</p>\n<div class="custom-block tip"><p class="custom-block-title">Tip</p>\n<p>Use it.</p>\n</div>\n')
+  const list = html('- Step one\n  ::: tip\n  Inside.\n  :::\n- Step two\n')
+  expect(list).toMatch(/<li>Step one<div class="custom-block tip"><p class="custom-block-title">Tip<\/p>\n<p>Inside\.<\/p>\n<\/div>\n<\/li>\n<li>Step two<\/li>/)
+})

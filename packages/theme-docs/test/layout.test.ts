@@ -63,6 +63,13 @@ beforeAll(async () => {
   html = unscoped(readFileSync(resolve(root, 'dist/client/guide/start/index.html'), 'utf8'))
 }, 120_000)
 
+test('#852: <meta charset> is the first thing in <head>, before the theme\'s inline scripts, on pages and lessons', () => {
+  for (const page of ['guide/start', 'learn/one']) {
+    const built = readFileSync(resolve(root, `dist/client/${page}/index.html`), 'utf8')
+    expect(built, page).toMatch(/<head>\s*<meta charset="utf-8">/)
+  }
+})
+
 test('header: brand, section links with the current one marked, social icon links, ⋯ menu, ☰ for the drawer', () => {
   expect(html).toMatch(/<a class="brand" href="\/"><span>acme<span class="js">\.dev<\/span><\/span><\/a>/)
   expect(html).toContain('<a href="/guide/start" aria-current="true">Guide</a>')

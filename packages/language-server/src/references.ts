@@ -18,7 +18,7 @@ const tagsNamed = (text: string, name: string, path: string) => tagsIn(text, pat
 /** The import a cursor names: on its import name, or on one of its tags. */
 function importAt(project: Project, path: string, text: string, offset: number): Import | undefined {
   const imports = project.importsOf(path)
-  const onName = imports.find((i) => offset >= i.nameStart && offset <= i.nameStart + i.name.length)
+  const onName = imports.find((i) => i.nameStart >= 0 && offset >= i.nameStart && offset <= i.nameStart + i.name.length)
   if (onName) return onName
   const tag = tagsIn(text, path.endsWith('.md')).find((t) => offset >= t.start && offset <= t.end)
   return tag && imports.find((i) => namesImport(tag.name, i.name))
@@ -28,11 +28,15 @@ export function references(project: Project, path: string, text: string, offset:
   const imp = importAt(project, path, text, offset)
   if (!imp?.target) return []
   const out: Location[] = []
-  for (const file of project.importersOf(imp.target)) {
+  // A component used by name (#458) has no @import line: any .tscl file may use it.
+  // ponytail: reads every file's imports, so a by-name component's references cost O(files); index them if it's slow.
+  const byName = project.files().some((f) => f.endsWith('.tscl') && project.importsOf(f).some((i) => i.nameStart < 0 && i.target === imp.target))
+  const files = byName ? new Set([...project.importersOf(imp.target), ...project.files().filter((f) => f.endsWith('.tscl'))]) : project.importersOf(imp.target)
+  for (const file of files) {
     const fileText = file === path ? text : project.textOf(file) ?? ''
     const uri = URI.file(file).toString()
     for (const i of project.importsOf(file).filter((x) => x.target === imp.target)) {
-      out.push({ uri, range: rangeOf(fileText, i.nameStart, i.nameStart + i.name.length) })
+      if (i.nameStart >= 0) out.push({ uri, range: rangeOf(fileText, i.nameStart, i.nameStart + i.name.length) })
       for (const t of tagsNamed(fileText, i.name, file)) out.push({ uri, range: rangeOf(fileText, t.at, t.at + t.length) })
     }
   }
@@ -42,14 +46,14 @@ export function references(project: Project, path: string, text: string, offset:
 /** The range renaming would change (the name under the cursor), for prepareRename. */
 export function renameRange(project: Project, path: string, text: string, offset: number): Range | undefined {
   const imp = importAt(project, path, text, offset)
-  if (!imp) return undefined
+  if (!imp || imp.nameStart < 0) return undefined // used by name: its name is its file's
   const at = [{ at: imp.nameStart, length: imp.name.length }, ...tagsNamed(text, imp.name, path)].find((s) => offset >= s.at && offset <= s.at + s.length)
   return at === undefined ? undefined : rangeOf(text, at.at, at.at + at.length)
 }
 
 export function renameEdits(project: Project, path: string, text: string, offset: number, newName: string): WorkspaceEdit | undefined {
   const imp = importAt(project, path, text, offset)
-  if (!imp) return undefined
+  if (!imp || imp.nameStart < 0) return undefined // used by name: renaming its tags here would leave them unresolved
   // A tag written in kebab case keeps that form (<my-card> → <my-tile> when MyCard becomes MyTile).
   const named = [{ at: imp.nameStart, length: imp.name.length }, ...tagsNamed(text, imp.name, path)]
   const edits = named.map((t) => ({ range: rangeOf(text, t.at, t.at + t.length), newText: t.length !== imp.name.length || text.slice(t.at, t.at + t.length) !== imp.name ? kebabOf(newName) : newName }))
@@ -80,7 +84,7 @@ export function fileRenameEdits(projects: Project[], renames: [string, string][]
       const text = project.textOf(file) ?? ''
       const from = moved.get(file) ?? file
       for (const i of project.importsOf(file)) {
-        if (!i.target || (!moved.has(file) && !moved.has(i.target))) continue
+        if (!i.target || i.start < 0 || (!moved.has(file) && !moved.has(i.target))) continue
         const to = moved.get(i.target) ?? i.target
         // A package or tsconfig-paths specifier that still reaches the target stays.
         const ours = i.specifier.startsWith('.') || i.specifier.startsWith('~/') || i.specifier.startsWith('/')

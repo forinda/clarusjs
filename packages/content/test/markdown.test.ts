@@ -10,7 +10,7 @@ test('frontmatter title and description go to the layout, with the route as path
   const out = page('---\ntitle: Intro\ndescription: "What it is, and why"\n---\n\nHello *world*.\n')
   expect(out).toBe([
     "@import cl-layout from '/src/layouts/docs.tscl'",
-    '<cl-layout [title]="\'Intro\'" [description]="\'What it is, and why\'" [path]="\'/guide/intro\'" [...]="{ frontmatter: JSON.parse(\'{\\u0022title\\u0022:\\u0022Intro\\u0022,\\u0022description\\u0022:\\u0022What it is, and why\\u0022}\') }"><p>Hello <em>world</em>.</p>',
+    '<cl-layout [...]="{ title: \'Intro\', description: \'What it is, and why\', path: \'/guide/intro\', frontmatter: JSON.parse(\'{\\u0022title\\u0022:\\u0022Intro\\u0022,\\u0022description\\u0022:\\u0022What it is, and why\\u0022}\') }"><p>Hello <em>world</em>.</p>',
     '</cl-layout>',
     '',
   ].join('\n'))
@@ -18,7 +18,7 @@ test('frontmatter title and description go to the layout, with the route as path
 
 test('without a title in frontmatter, the first heading is the title; headings get ids and anchor links', () => {
   const out = page('# Getting started\n\n## Install it\n')
-  expect(out).toContain('[title]="\'Getting started\'"')
+  expect(out).toContain('[...]="{ title: \'Getting started\', ')
   expect(out).toContain('<h1 id="getting-started" tabindex="-1">Getting started</h1>') // the title has no anchor link
   expect(out).toContain('<h2 id="install-it" tabindex="-1">Install it <a class="header-anchor" href="#install-it" aria-label="Permalink to Install it">#</a></h2>')
 })
@@ -43,7 +43,26 @@ test('no layout renders the bare HTML (folder layouts still wrap it); layout: fa
   expect(markdown().toTscl('Plain.\n', '/a/src/pages/x.md', { route: '/x', root: '/a', addDependency: () => {} })).toBe('<p>Plain.</p>\n')
   expect(page('---\nlayout: false\n---\nPlain.\n')).toBe('@layout none\n<p>Plain.</p>\n')
   const tricky = page('---\ntitle: "It\'s a \\"quote\\" \\\\ here"\n---\nx\n')
-  expect(tricky).toContain('[title]="\'It\\\'s a \\u0022quote\\u0022 \\\\ here\'"')
+  expect(tricky).toContain('{ title: \'It\\\'s a \\u0022quote\\u0022 \\\\ here\', ')
+})
+
+test('#914: slugify keeps letters and digits of any script; Latin accents are still stripped', () => {
+  expect(slugify('快速开始')).toBe('快速开始')
+  expect(slugify('Начало работы 2')).toBe('начало-работы-2')
+  expect(slugify('Café déjà vu')).toBe('cafe-deja-vu')
+  expect(slugify('시작하기')).toBe('시작하기') // whole syllables, not decomposed jamo
+  expect(slugify('हिन्दी पाठ')).toBe('हिन्दी-पाठ') // vowel signs are marks: kept
+  // review #1471: letters and marks of other scripts that Unicode files as Common or Inherited (by their main script)
+  expect(slugify('ユーザー')).toBe('ユーザー') // ー: Common, used by Hiragana and Katakana
+  expect(slugify('كِتاب')).toBe('كِتاب') // kasra: Inherited, an Arabic mark
+  expect(slugify('и\u0306мя')).toBe('имя'.replace('и', 'й')) // decomposed й recomposes
+  // ...and Latin text slugs exactly as before #914: a whole run of marks off a Latin letter, µ (Greek once decomposed) dropped
+  expect(slugify('a\u1ab5\u0301')).toBe('a')
+  expect(slugify('µs timing')).toBe('s-timing')
+  // Heading ids keep the script; theme-docs' search.test.ts checks its sections follow them.
+  const out = page('## 安装\n\nText.\n\n## Настройка\n\nMore.\n')
+  expect(out).toContain('id="安装"')
+  expect(out).toContain('id="настройка"')
 })
 
 test('slugify: lowercase words joined with dashes; duplicates numbered', () => {
@@ -130,7 +149,7 @@ test('review: a frontmatter title with {{ }} and @ stays text in <cl-head>', () 
 
 test('#124: the layout gets the page headings (h2, h3) for its "On this page"', () => {
   const out = page("# Title\n\n## First part\n\n### A detail\n\n## Second 'part'\n\n#### Too deep\n")
-  expect(out).toContain(`[headings]="[{ id: 'first-part', text: 'First part', level: 2 }, { id: 'a-detail', text: 'A detail', level: 3 }, { id: 'second-part', text: 'Second \\'part\\'', level: 2 }]"`)
+  expect(out).toContain(`headings: [{ id: 'first-part', text: 'First part', level: 2 }, { id: 'a-detail', text: 'A detail', level: 3 }, { id: 'second-part', text: 'Second \\'part\\'', level: 2 }]`)
 })
 
 test('#157: steps: true wraps each h2 and what follows it in a <section class="step">, the intro stays outside', () => {
@@ -146,7 +165,7 @@ test('#157: steps: true wraps each h2 and what follows it in a <section class="s
 
 test('#168: headings (On this page, lesson steps) are top-level only: a ## inside a blockquote is neither', () => {
   const out = page('---\nsteps: true\n---\n# L\n\n## Read\n\n> ## Note\n> quoted\n\n## Write\n\nx\n')
-  expect(out).toContain(`[headings]="[{ id: 'read', text: 'Read', level: 2 }, { id: 'write', text: 'Write', level: 2 }]"`)
+  expect(out).toContain(`headings: [{ id: 'read', text: 'Read', level: 2 }, { id: 'write', text: 'Write', level: 2 }]`)
   expect(out.match(/<section class="step"/g)).toHaveLength(2)
 })
 
@@ -188,7 +207,7 @@ test('#658: the layout gets the page\'s frontmatter as one prop', () => {
   const out = page('---\ntitle: It\'s "x"\nlessonLayout: split-reverse\ndate: 2026-01-01\ntags: [a, b]\n---\n# T\n')
   // A spread, so `clarusjs check` doesn't call it an unknown prop on layouts that don't declare it.
   const expr = out.match(/\[\.\.\.\]="([^"]*)"/)?.[1]
-  expect(expr).toMatch(/^\{ frontmatter: JSON\.parse\(/)
+  expect(expr).toMatch(/^\{ title: .*, frontmatter: JSON\.parse\(/)
   expect(new Function(`return ${expr}`)().frontmatter).toEqual({ title: 'It\'s "x"', lessonLayout: 'split-reverse', date: '2026-01-01', tags: ['a', 'b'] })
   // No frontmatter, no prop.
   expect(page('# T\n')).not.toContain('frontmatter')
