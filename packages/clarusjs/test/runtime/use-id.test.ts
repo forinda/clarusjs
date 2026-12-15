@@ -56,3 +56,31 @@ test('an id made in a branch the browser renders comes from the browser counter'
   expect(document.querySelector('p')!.id).not.toBe(made)
 })
 
+
+test.each([
+  ['an aliased import', "import { useId as uid } from 'clarusjs/runtime'\n  const id = uid()"],
+  ['a let the script never assigns', "import { useId } from 'clarusjs/runtime'\n  let id = useId()"],
+])("an island's attach keeps the server's id from %s (b24 review)", async (_, decl) => {
+  const html = await island(`<script lang="ts">
+  ${decl}
+  let shown = state('')
+</script>
+<div><label [for]="id">Name</label><button (click)="shown = id">show</button><output>{{ shown }}</output></div>`)
+  const made = / for="([^"]+)"/.exec(html)![1]
+  document.querySelector('button')!.click()
+  await Promise.resolve()
+  expect(document.querySelector('output')!.textContent).toBe(made)
+})
+
+test.each([
+  ["import { useId as uid } from 'clarusjs/runtime'\n  const id = uid()"],
+  ["import { useId } from 'clarusjs/runtime'\n  let id = useId()"],
+])('a script that only makes ids is stateless: %s (b24 review)', (decl) => {
+  const src = `<script lang="ts">\n  ${decl}\n</script>\n<label [for]="id">Name</label>\n`
+  expect(compile(src, { file: 'x.tscl', target: 'client' }).code.trim()).toBe('export {}')
+})
+
+test("a let id the script assigns again isn't the server's: attach runs its script as written (b24 review)", () => {
+  const src = `<script lang="ts">\n  import { useId } from 'clarusjs/runtime'\n  let id = useId()\n  id = id + '-x'\n</script>\n<label [for]="id">Name</label>\n`
+  expect(compile(src, { file: 'x.tscl', target: 'client' }).code).not.toContain('__cl_state.id')
+})

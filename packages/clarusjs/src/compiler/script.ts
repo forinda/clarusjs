@@ -331,14 +331,15 @@ export function scriptDeclarations(code: string): { name: string; start: number;
 
 /**
  * The values an import statement imports from `from` under their own name, with where each is in it (#1129: the
- * compiler doesn't import them again, and check doesn't declare them again).
+ * compiler doesn't import them again, and check doesn't declare them again). `renamed`: those imported under another
+ * name too (`useId as uid`), with the name they're exported as (`imported`).
  */
-export function importedAs(text: string, from: string): { name: string; start: number; end: number }[] {
+export function importedAs(text: string, from: string, renamed = false): { name: string; imported: string; start: number; end: number }[] {
   const stmt = (parseScript(text).body as N[])[0]
   if (stmt?.type !== 'ImportDeclaration' || stmt.source.value !== from || stmt.importKind === 'type') return []
   return (stmt.specifiers as N[])
-    .filter((spec) => spec.type === 'ImportSpecifier' && spec.importKind !== 'type' && spec.imported.name === spec.local.name)
-    .map((spec) => ({ name: spec.local.name, start: spec.start, end: spec.end }))
+    .filter((spec) => spec.type === 'ImportSpecifier' && spec.importKind !== 'type' && (renamed || spec.imported.name === spec.local.name))
+    .map((spec) => ({ name: spec.local.name, imported: spec.imported.name, start: spec.start, end: spec.end }))
 }
 
 /**
@@ -898,13 +899,18 @@ function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } 
 }
 
 /**
- * #1526: a script's top-level `const id = useId()` declarations (useId imported from clarusjs/runtime). An island's
- * ids go into its state, so attach reuses the server's; a script with only these (and declarations) is stateless.
+ * #1526: a script's top-level `const id = useId()` declarations (useId imported from clarusjs/runtime, under any name),
+ * and `let id = useId()` where the script never assigns `id` again. An island's ids go into its state, so attach
+ * reuses the server's; a script with only these (and declarations) is stateless.
  */
 export function useIds(imports: string[], body: string): N[] {
-  if (!imports.some((t) => importedAs(t, 'clarusjs/runtime').some((x) => x.name === 'useId'))) return []
-  const made = (d: N) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.type === 'Identifier' && d.init.callee.name === 'useId' && !d.init.arguments.length
-  return (parseScript(body).body as N[]).filter((n) => n.type === 'VariableDeclaration' && n.kind === 'const' && (n.declarations as N[]).every(made))
+  const names = new Set(imports.flatMap((t) => importedAs(t, 'clarusjs/runtime', true).filter((x) => x.imported === 'useId').map((x) => x.name)))
+  if (!names.size) return []
+  const made = (d: N) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.type === 'Identifier' && names.has(d.init.callee.name) && !d.init.arguments.length
+  const found = (parseScript(body).body as N[]).filter((n) => n.type === 'VariableDeclaration' && (n.kind === 'const' || n.kind === 'let') && (n.declarations as N[]).every(made))
+  const lets = new Set(found.filter((n) => n.kind === 'let').flatMap((n) => (n.declarations as N[]).map((d) => d.id.name as string)))
+  const assigned = lets.size ? new Set(writesTo(body, lets).map((w) => w.name)) : lets
+  return found.filter((n) => n.kind === 'const' || (n.declarations as N[]).every((d) => !assigned.has(d.id.name)))
 }
 
 /** The names useIds() declares. */

@@ -3,3 +3,5 @@
 ---
 
 Editor recovery: a syntax error that starts a new statement in a `<script>` (`const a = 1;` then a stray `@` line) leaves out only its own line, no longer the finished statement before it, so `a` stays declared.
+
+`useId()` imported under another name (`import { useId as uid }`), and a top-level `let id = useId()` the script never assigns again, now go to the browser with the island's state, so attach reuses the server's id instead of making a new one; a script that only makes ids this way is not an island.

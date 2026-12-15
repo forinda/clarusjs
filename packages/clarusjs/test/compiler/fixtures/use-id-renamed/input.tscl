@@ -1,0 +1,13 @@
+{{-- b24 review: useId imported under another name, and a let the script never assigns again: both ids travel in the island's state --}}
+<script lang="ts">
+  import { useId as uid } from 'clarusjs/runtime'
+  const id = uid()
+  let hint = uid()
+  let open = state(false)
+</script>
+
+<div>
+  <button [aria-controls]="id" [aria-describedby]="hint" (click)="open = !open">Details</button>
+  <p [id]="hint">More below</p>
+  <div [id]="id" [hidden]="!open">Panel</div>
+</div>
