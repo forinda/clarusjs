@@ -3,7 +3,7 @@
 import { Command } from 'commander'
 import { check } from './check.ts'
 import { loadProject } from './project.ts'
-import { explain } from './explain.ts'
+import { explain, type Flow } from './explain.ts'
 import { migrateFiles } from './migrate-files.ts'
 import { serve as mapper } from './mapper.ts'
 import { serve } from '../node/serve.ts'
@@ -41,9 +41,10 @@ program
   .description('explain where each part of a built route runs: rendering, data, islands, JavaScript and CSS')
   .argument('[route]', 'a route such as /guide/intro; without one, every route is listed')
   .option('--root <dir>', 'project folder', '.')
-  .option('--json', 'print the route manifest entry as JSON')
-  .action((route: string | undefined, options: { root: string; json?: boolean }) => {
-    const result = explain({ root: options.root, route })
+  .option('--json', 'print the route manifest entry (or, with --flow, the trace) as JSON')
+  .option('--flow <kind>', 'trace one navigation to the route, step by step: full, fragment, back, client or endpoint')
+  .action((route: string | undefined, options: { root: string; json?: boolean; flow?: Flow }) => {
+    const result = explain({ root: options.root, route, flow: options.flow })
     if (result.exitCode) console.error(result.text)
     else console.log(options.json ? result.json : result.text)
     process.exitCode = result.exitCode

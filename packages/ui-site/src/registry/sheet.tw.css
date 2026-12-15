@@ -63,8 +63,30 @@
   :where([data-part='title']) {
     @apply mt-0 mx-0 mb-(--ui-space-2) text-(length:--ui-text-lg);
   }
+  /* Opening and closing (#863): a fade and a slight scale, the same from any side, the exit as short as the entry;
+     display and overlay (allow-discrete) keep it shown in the top layer while it fades out. Under reduced motion: none. */
+  :where([data-part='dialog']:not([data-side])),
+  :where([data-part='dialog'])::backdrop {
+    @apply [transition:opacity_var(--ui-duration-fast)_var(--ui-ease-standard),scale_var(--ui-duration-fast)_var(--ui-ease-standard),display_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete,overlay_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete];
+  }
+  :where([data-part='dialog']:not([data-side], [open])) {
+    @apply opacity-0 [scale:0.96];
+  }
+  @starting-style {
+    :where([data-part='dialog'][open]:not([data-side])) {
+      @apply opacity-0 [scale:0.96];
+    }
+  }
+  :where([data-part='dialog']:not([open]))::backdrop {
+    @apply opacity-0;
+  }
+  @starting-style {
+    :where([data-part='dialog'][open])::backdrop {
+      @apply opacity-0;
+    }
+  }
 
-  /* Sheet: a dialog against one side of the screen (data-side), sliding in; still under reduced motion. */
+  /* Sheet: a dialog against one side of the screen (data-side), sliding in and out; still under reduced motion. */
   :where([data-part='dialog'][data-side]) {
     @apply box-border max-w-none max-h-none m-0 rounded-none overflow-auto;
   }
@@ -77,26 +99,56 @@
     @apply w-auto max-h-[80dvh];
   }
   :where([data-part='dialog'][data-side='left']) {
-    @apply top-0 right-auto bottom-0 left-0 animate-[ui-sheet-left_var(--ui-duration-normal)_var(--ui-ease-enter)];
+    @apply top-0 right-auto bottom-0 left-0;
   }
   :where([data-part='dialog'][data-side='right']) {
-    @apply top-0 right-0 bottom-0 left-auto animate-[ui-sheet-right_var(--ui-duration-normal)_var(--ui-ease-enter)];
+    @apply top-0 right-0 bottom-0 left-auto;
   }
   :where([data-part='dialog'][data-side='top']) {
-    @apply top-0 right-0 bottom-auto left-0 animate-[ui-sheet-top_var(--ui-duration-normal)_var(--ui-ease-enter)];
+    @apply top-0 right-0 bottom-auto left-0;
   }
   :where([data-part='dialog'][data-side='bottom']) {
-    @apply top-auto right-0 bottom-[var(--ui-keyboard-inset,0px)] left-0 animate-[ui-sheet-bottom_var(--ui-duration-normal)_var(--ui-ease-enter)];
+    @apply top-auto right-0 bottom-[var(--ui-keyboard-inset,0px)] left-0;
   }
   /* A drawer's handle (data-part="sheet-handle", your own markup, so any element or icon): a bar atop the sheet that
      shows it can be dragged. */
   :where([data-part='sheet-handle']) {
     @apply w-[40px] h-[4px] mt-0 mx-auto mb-(--ui-space-2) rounded-[50%] bg-(color:--ui-input);
   }
-  @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
-  @keyframes ui-sheet-right { from { transform: translateX(100%); } }
-  @keyframes ui-sheet-top { from { transform: translateY(-100%); } }
-  @keyframes ui-sheet-bottom { from { transform: translateY(100%); } }
+  /* It slides from its side, in and out (in place of the dialog's fade and scale), and, swiped (swipe.js), back to its
+     place when let go short. */
+  :where([data-part='dialog'][data-side]) {
+    @apply [transition:translate_var(--ui-duration-fast)_var(--ui-ease-standard),display_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete,overlay_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete];
+  }
+  :where([data-part='dialog'][data-side][data-swipe]:not([data-swiping])) {
+    @apply [transition:translate_var(--ui-duration-fast)_var(--ui-ease-standard),transform_var(--ui-duration-normal)_var(--ui-ease-standard),display_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete,overlay_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete];
+  }
+  :where([data-part='dialog'][data-side='left']:not([open])) {
+    @apply [translate:-100%_0];
+  }
+  :where([data-part='dialog'][data-side='right']:not([open])) {
+    @apply [translate:100%_0];
+  }
+  :where([data-part='dialog'][data-side='top']:not([open])) {
+    @apply [translate:0_-100%];
+  }
+  :where([data-part='dialog'][data-side='bottom']:not([open])) {
+    @apply [translate:0_100%];
+  }
+  @starting-style {
+    :where([data-part='dialog'][data-side='left'][open]) {
+      @apply [translate:-100%_0];
+    }
+    :where([data-part='dialog'][data-side='right'][open]) {
+      @apply [translate:100%_0];
+    }
+    :where([data-part='dialog'][data-side='top'][open]) {
+      @apply [translate:0_-100%];
+    }
+    :where([data-part='dialog'][data-side='bottom'][open]) {
+      @apply [translate:0_100%];
+    }
+  }
 
   /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
      swiped, and slides back when let go short. */
@@ -106,22 +158,20 @@
   :where([data-swipe='y']) {
     @apply touch-pan-x;
   }
-  :where([data-swipe]:not([data-swiping])) {
+  /* (A sheet's own rules slide it back, with its opening and closing.) */
+  :where([data-swipe]:not([data-swiping], dialog[data-side])) {
     @apply [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
   }
   :where([data-swiping]) {
     @apply cursor-grabbing select-none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    :where([data-part='dialog'][data-side]) {
-      @apply animate-none;
-    }
-  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       @apply transition-none!;
     }
   }

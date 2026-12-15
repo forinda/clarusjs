@@ -149,9 +149,9 @@ For an island's own requests while it stays on the page, see [Fetching](/guide/f
 
 ## Loading states
 
-Every page change goes through `loading` (the next page is fetched), then `swapping` (it replaces this one). Show it two ways:
+Every page change goes through `guarding` (`beforeNavigate` hooks still deciding, usually a moment), `loading` (the next page is fetched), then `swapping` (it replaces this one). Show it two ways:
 
-- **In CSS alone**: while one runs, `<html>` carries `data-cl-navigating="loading"` or `"swapping"`. This site's thin bar at the top is only that:
+- **In CSS alone**: while one runs, `<html>` carries `data-cl-navigating="guarding"`, `"loading"` or `"swapping"`. This site's thin bar at the top is only that:
 
 ```css
 html[data-cl-navigating] .progress { opacity: 1 }

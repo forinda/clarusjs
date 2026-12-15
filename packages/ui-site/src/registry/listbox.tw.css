@@ -102,6 +102,19 @@
   :where([data-part='listbox']) > :where([data-part='option']) {
     @apply cursor-pointer;
   }
+  /* A combobox's list (shown by [hidden], not the top layer) opens and closes as a popover does: display
+     (allow-discrete) keeps it shown while it fades out. */
+  :where([data-part='combobox']) > :where([data-part='listbox']) {
+    @apply [transition:opacity_var(--ui-duration-fast)_var(--ui-ease-standard),scale_var(--ui-duration-fast)_var(--ui-ease-standard),display_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete];
+  }
+  :where([data-part='combobox']) > :where([data-part='listbox'][hidden]) {
+    @apply opacity-0 [scale:0.96];
+  }
+  @starting-style {
+    :where([data-part='combobox']) > :where([data-part='listbox']:not([hidden])) {
+      @apply opacity-0 [scale:0.96];
+    }
+  }
   :where([data-part='option'][data-highlighted]) {
     @apply bg-(color:--ui-accent-soft) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-inherit;
   }
@@ -161,7 +174,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       @apply transition-none!;
     }
   }

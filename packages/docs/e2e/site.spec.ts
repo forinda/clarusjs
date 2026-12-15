@@ -559,7 +559,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -2604,6 +2604,30 @@ test('code blocks have line numbers, except shell commands', async ({ page }) =>
   const sh = page.locator('.code-block.language-sh').first()
   await expect(sh).toBeVisible()
   await expect(sh).not.toHaveClass(/line-numbers/)
+})
+
+test('#914 item 2: line numbers keep scrolled code out from under them, on a background of their own, each beside its line', async ({ page }) => {
+  for (const scheme of ['light', 'dark'] as const) for (const width of [375, 1280]) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/docs-sites/code-blocks')
+    const blocks = page.locator('.code-block.line-numbers')
+    expect(await blocks.count()).toBeGreaterThan(0)
+    const bad = await blocks.evaluateAll((all) => all.flatMap((block, i) => {
+      const pre = block.querySelector('pre')!, column = block.querySelector<HTMLElement>('.line-numbers-column')!
+      const out: string[] = []
+      // The code scrolls inside the pre's padding box: it starts where the column ends
+      const scrollport = pre.getBoundingClientRect().left + pre.clientLeft
+      const col = column.getBoundingClientRect()
+      if (scrollport < col.right - 0.5) out.push(`${i}: code scrolls from ${scrollport}, under the column to ${col.right}`)
+      const [bg, codeBg] = [getComputedStyle(column).backgroundColor, getComputedStyle(pre).backgroundColor]
+      if (bg !== codeBg) out.push(`${i}: column background ${bg}, the code's ${codeBg}`)
+      const first = pre.querySelector('.line')!.getBoundingClientRect(), one = column.querySelector('span')!.getBoundingClientRect()
+      if (Math.abs(first.top - one.top) > 1) out.push(`${i}: number 1 at ${one.top}, its line at ${first.top}`)
+      return out
+    }))
+    expect(bad, `${scheme} ${width}`).toEqual([])
+  }
 })
 
 test('#914: Copy and the language label never cover code, however long the first line, on a phone and a desktop', async ({ page }) => {

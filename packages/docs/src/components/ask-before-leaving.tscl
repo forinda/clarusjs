@@ -1,0 +1,32 @@
+{{-- An async beforeNavigate, live (#1544): a link waits while the visitor answers, then goes on, stays or goes elsewhere. --}}
+
+<script>
+  import { beforeNavigate } from 'clarusjs/navigation'
+  let leaving = state('')
+  // Answers the navigation waiting on this hook (set while one waits).
+  let answer = (_value) => {}
+  beforeNavigate((to) => {
+    // A #hash or the query: stay unasked. A redirect is a navigation too, and hooks run for it: the one chosen goes on.
+    if (to.pathname === location.pathname || to.pathname === '/guide/state') return
+    leaving = to.pathname
+    return new Promise((resolve) => {
+      answer = (value) => {
+        leaving = ''
+        resolve(value)
+      }
+    })
+  })
+</script>
+
+<div class="ask-before-leaving">
+  @if (leaving) {
+    <p role="alert">
+      Leave for <code>{{ leaving }}</code>?
+      <button type="button" (click)="answer(undefined)">Go on</button>
+      <button type="button" (click)="answer(false)">Stay</button>
+      <button type="button" (click)="answer('/guide/state')">Read the State guide instead</button>
+    </p>
+  } @else {
+    <p>Links ask first: this island's <code>beforeNavigate</code> returns a promise, and the navigation waits for it.</p>
+  }
+</div>

@@ -100,6 +100,18 @@ test('explain: without a build, says to build first', async () => {
   expect(text(r)).toMatch(/vite build/)
 }, 30_000)
 
+test('explain: --flow traces a navigation, and json gives the trace to read (#1546)', async () => {
+  const route = { mode: 'server', html: null, loader: null, islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [], guards: ['src/pages/admin/+guard.ts'] }
+  const root = project({ 'src/pages/admin/index.tscl': '<h1>Admin</h1>\n', 'src/pages/admin/+guard.ts': '', 'dist/clarusjs-manifest.json': JSON.stringify({ version: 1, routes: { '/admin': route } }), 'package.json': '{"dependencies":{"clarusjs":"*"}}' })
+  const r = await call(mcp(root), 'explain', { route: '/admin', flow: 'client', json: true })
+  expect(r.result.isError).toBeFalsy()
+  expect(JSON.parse(text(r)).steps.map((s: { kind: string; outcome: string }) => `${s.kind} ${s.outcome}`)).toEqual(['hook continued', 'swap skipped', 'guard continued', 'render answered'])
+  expect(text(await call(mcp(root), 'explain', { route: '/admin', flow: 'full' }))).toContain('/admin, full load')
+  const bad = await call(mcp(root), 'explain', { route: '/admin', flow: '--root' })
+  expect(bad.result.isError).toBe(true)
+  expect(text(bad)).toMatch(/flow/)
+}, 30_000)
+
 test('docs_search: the best sections of the docs, with their URLs, fetched once and cached', async () => {
   fetches = 0
   const server = mcp()

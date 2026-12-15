@@ -71,10 +71,12 @@ test('a replaceState while a render is in flight is taken over (it aborts that r
   const slow = event('http://x/slow')
   onNavigate(slow, slowPick)
   const first = slow.handler!()
+  await new Promise((r) => setTimeout(r)) // past its guarding step (#1544): rendering
   const replace = event('http://x/slow#top', { navigationType: 'replace', destination: { url: 'http://x/slow#top', sameDocument: true } })
   onNavigate(replace, slowPick)
   expect(replace.handler).toBeDefined()
   const second = replace.handler!()
+  await new Promise((r) => setTimeout(r))
   expect(await currents[0]!()).toBe(false)
   expect(await currents[1]!()).toBe(true)
   for (const done of finishes) done()
@@ -91,7 +93,7 @@ const g = globalThis as { __clNav?: (step: string | undefined, t: T) => unknown 
 const attr = () => document.documentElement.dataset.clNavigating
 afterEach(() => { delete g.__clNav })
 
-test('steps: loading while fetching, swapping before the DOM change (awaited), swapped after, then idle', async () => {
+test('steps: guarding while beforeNavigate hooks run (#1544), loading while fetching, swapping before the DOM change (awaited), swapped after, then idle', async () => {
   const seen: string[] = []
   g.__clNav = async (step, t) => {
     seen.push(`${step} ${attr()} ${t.phase} ${t.from.pathname}>${t.to.pathname} ${t.type}`)
@@ -106,9 +108,37 @@ test('steps: loading while fetching, swapping before the DOM change (awaited), s
   onNavigate(e, pick)
   await e.handler!()
   expect(seen).toEqual([
-    'loading loading loading /from>/to push', 'render loading', 'swapping swapping swapping /from>/to push', 'waited',
+    'guarding guarding guarding /from>/to push', 'loading loading loading /from>/to push', 'render loading', 'swapping swapping swapping /from>/to push', 'waited',
     'swap swapping', 'swapped swapping swapping /from>/to push', 'undefined undefined swapping /from>/to push',
   ])
+  expect(attr()).toBeUndefined()
+})
+
+// #1544: the guarding step (the hub awaits async beforeNavigate hooks there) comes before any request; a navigation
+// cancelled or superseded meanwhile never fetches, and leaves no phase.
+test('#1544: the navigator waits for the guarding step before it renders; one aborted meanwhile never renders', async () => {
+  let pass = () => {}
+  g.__clNav = (step) => (step == 'guarding' ? new Promise<void>((r) => (pass = r)) : undefined)
+  const renders: string[] = []
+  const pick = () => async (url: URL) => { renders.push(url.pathname) }
+  const e = event('http://x/guarded')
+  onNavigate(e, pick)
+  const done = e.handler!()
+  await new Promise((r) => setTimeout(r))
+  expect(attr()).toBe('guarding')
+  expect(renders).toEqual([])
+  pass()
+  await done
+  expect(renders).toEqual(['/guarded'])
+  const cancel = new AbortController()
+  const stopped = event('http://x/stopped', { signal: cancel.signal })
+  onNavigate(stopped, pick)
+  const run = stopped.handler!()
+  await new Promise((r) => setTimeout(r))
+  cancel.abort() // a hook returned false: stop()
+  pass()
+  await run
+  expect(renders).toEqual(['/guarded'])
   expect(attr()).toBeUndefined()
 })
 
@@ -289,7 +319,6 @@ test('review (#186): a navigation cancelled before its handlers run (beforeNavig
   const cancel = new AbortController()
   const e = event('http://x/cancelled', { signal: cancel.signal })
   onNavigate(e, () => render)
-  expect(document.documentElement.dataset.clNavigating).toBe('loading')
   cancel.abort() // the browser aborts it; neither precommitHandler nor handler ever runs
   await new Promise((r) => setTimeout(r))
   expect(document.documentElement.dataset.clNavigating).toBeUndefined()

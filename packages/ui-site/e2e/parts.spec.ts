@@ -103,6 +103,24 @@ test('menu: opens, arrow keys move, Escape closes and returns focus', async ({ p
   await expect(trigger).toBeFocused()
 })
 
+// A second Enter before the browser's toggle event (which moves focus into the list) landed on the trigger and closed it
+test('menu: a fast double Enter on the trigger leaves it open, on its first item', async ({ page }) => {
+  await page.goto('/components/menu')
+  await page.locator('.demo:not(.example) cl-island[data-cl-ready]').first().waitFor()
+  const trigger = page.locator('.demo:not(.example) [data-part="trigger"]')
+  await trigger.focus()
+  // Both key presses in one task, as fast as a keyboard can repeat: no toggle event between them
+  await trigger.evaluate((el) => {
+    for (let i = 0; i < 2; i++) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      ;(el as HTMLButtonElement).click() // Enter's activation
+    }
+  })
+  await expect(page.locator('.demo:not(.example) [data-part="menu-list"]')).toBeVisible()
+  await expect(page.getByRole('menuitem').first()).toBeFocused()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('tabs: select by click and arrow keys; the panel follows', async ({ page }) => {
   await page.goto('/components/tabs')
   await page.locator('.demo:not(.example) cl-island[data-cl-ready]').first().waitFor()

@@ -52,10 +52,27 @@
     box-shadow: var(--ui-shadow);
     font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
+  /* Opening and closing (#863): a fade and a slight scale, the same whichever side it lands on (a flip can't make it
+     wrong); it stays shown in the top layer while it fades out. */
+  :where([data-part='popover']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='popover']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='popover']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       transition: none !important;
     }
   }

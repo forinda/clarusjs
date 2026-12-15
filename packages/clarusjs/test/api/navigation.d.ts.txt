@@ -14,7 +14,7 @@ export declare function back(): void;
 export declare function beforeNavigate(fn: (to: URL, nav: {
     type: string;
     cancel(): void;
-}) => void): void;
+}) => boolean | string | URL | void | Promise<boolean | string | URL | void>): void;
 
 // beforeSwap
 export declare function beforeSwap(fn: (t: Transition) => unknown): void;
@@ -78,7 +78,7 @@ export type Transition = {
     from: URL;
     to: URL;
     type: string;
-    phase: 'loading' | 'swapping';
+    phase: 'guarding' | 'loading' | 'swapping';
     signal: AbortSignal;
 };
 

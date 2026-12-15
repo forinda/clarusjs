@@ -224,18 +224,36 @@ function hook(type: string, listener: (e: Event & { navigationType?: string; des
 }
 
 /**
- * Before any navigation (links, forms, back/forward, `navigate()`): `nav.cancel()` stops it, for example to keep
- * unsaved work. Back/forward can only be cancelled where the browser allows it.
+ * Before any navigation (links, forms, back/forward, `navigate()`). Return `false` to cancel it, a URL (a path, as
+ * `navigate()` takes it, or a `URL`) to go there instead, or nothing (or `true`) to go on; or a promise of one of these, which a
+ * navigation clarusjs takes over (fragments, client routes) waits for before it fetches the page, in the `guarding`
+ * phase. `nav.cancel()` cancels too, while the hook runs. A browser hook is for the visitor (unsaved work, a sign-in
+ * prompt), never protection: the server's guard decides what a request gets. Back/forward can only be cancelled where
+ * the browser allows it. Without the Navigation API, navigations are page loads and hooks don't run.
  * @example
  * ```ts
- * beforeNavigate((to, nav) => {
- *   if (dirty && !confirm('Leave without saving?')) nav.cancel()
+ * beforeNavigate(async (to) => {
+ *   if (!signedIn()) return `/sign-in?next=${encodeURIComponent(to.pathname)}`
+ *   if (dirty() && !(await confirmLeave())) return false
  * })
  * ```
  * @see https://clarusjs.com/reference/navigation#beforenavigate
  */
-export function beforeNavigate(fn: (to: URL, nav: { type: string; cancel(): void }) => void): void {
-  hook('navigate', (e) => fn(new URL(e.destination!.url), { type: e.navigationType!, cancel: () => e.preventDefault() }))
+export function beforeNavigate(fn: (to: URL, nav: { type: string; cancel(): void }) => boolean | string | URL | void | Promise<boolean | string | URL | void>): void {
+  hook('navigate', (e) => {
+    const r = fn(new URL(e.destination!.url), { type: e.navigationType!, cancel: () => e.preventDefault() })
+    // A promise: the navigator's guarding step waits for it. Otherwise it applies at once, to any navigation.
+    r instanceof Promise ? guards.push(r) : answer(r, () => e.preventDefault(), e.navigationType == 'replace')
+  })
+}
+
+// A hook's answer: false cancels; a URL cancels and goes there (pushed, unless this navigation replaces its entry or
+// its URL is already in); anything else goes on.
+function answer(r: unknown, cancel: () => void, replace: boolean): void {
+  if (r === false || typeof r == 'string' || r instanceof URL) {
+    cancel()
+    if (r) navigate(r, { replace }).catch(() => {}) // a failure is reported as the new navigation's (onNavigateError)
+  }
 }
 
 /**
@@ -268,8 +286,8 @@ export function onNavigateError(fn: (to: URL, error: unknown) => void): void {
 
 /**
  * The navigation in progress, as a store (`let nav = shared(navigating)`): `null` when idle, else where it goes and
- * its phase, `'loading'` (the next page is fetched) or `'swapping'` (it replaces this one). For CSS alone,
- * `<html data-cl-navigating>` carries the phase.
+ * its phase, `'guarding'` (beforeNavigate hooks still deciding), `'loading'` (the next page is fetched) or
+ * `'swapping'` (it replaces this one). For CSS alone, `<html data-cl-navigating>` carries the phase.
  * @example
  * ```tscl
  * <script>
@@ -283,13 +301,22 @@ export function onNavigateError(fn: (to: URL, error: unknown) => void): void {
 export const navigating: Signal<Transition | null> = state(null)
 const before: ((t: Transition) => unknown)[] = []
 const after: ((t: Transition) => unknown)[] = []
+// The current navigation's async beforeNavigate answers, awaited at its guarding step (#1544).
+let guards: unknown[] = []
 // The page's navigator (the router or fragments, a separate script) reports each step here and waits for it.
 if (browser) {
   // The browser already animated this navigation (a swipe back on iOS or Android): no view transition on top of it.
-  navigation?.addEventListener('navigate', (e) => (animated = (e as Event & { hasUAVisualTransition?: boolean }).hasUAVisualTransition))
+  // A new navigation: its own hooks' answers (this listener comes before any hook's).
+  navigation?.addEventListener('navigate', (e) => {
+    animated = (e as Event & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
+    guards = []
+  })
   ;(globalThis as { __clNav?: unknown }).__clNav = async (step: string | undefined, t: Transition) => {
     navigating.set(step ? { ...t } : null)
     if (step != 'swapping') done?.() // the new page is in (or the navigation ended): the transition animates
+    // false stops it (held URL: page and URL stay); a URL supersedes it, replacing its entry once its URL is in. Not
+    // once a newer navigation (or the visitor's stop) took over meanwhile.
+    if (step == 'guarding') for (const r of await Promise.all(guards)) t.signal.aborted || answer(r, stop, t.type == 'replace' || location.href != t.from.href)
     const hooks = step == 'swapping' ? before : step == 'swapped' ? after : []
     // Each hook is awaited in turn; one whose island was released meanwhile (by an earlier hook) is skipped.
     for (const hook of [...hooks]) if (hooks.includes(hook)) await hook(t)

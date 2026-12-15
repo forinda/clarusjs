@@ -13,6 +13,8 @@ import { runClarus } from './clarus.ts'
 import { loadDocs, search } from './docs.ts'
 
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] // newest first
+// The navigations `clarusjs explain --flow` traces (#1546).
+const FLOWS = ['full', 'fragment', 'back', 'client', 'endpoint']
 const INSTRUCTIONS = `Tools for clarusjs (.tscl components compiled to server HTML plus small islands). After writing or changing .tscl files, run check and fix what it reports before calling the work done: it type-checks templates and scripts and runs the template lint rules. Use compile to see what a component turns into (and whether it ships JavaScript), explain for where a built route's parts run, and docs_search to look up syntax and APIs.`
 
 type Message = { jsonrpc: '2.0'; id?: number | string; method: string; params?: Record<string, unknown> }
@@ -99,10 +101,20 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
     },
     {
       name: 'explain',
-      description: "Where each part of a built route runs: rendering (build, server, browser), data, islands with their size and attach mode, JavaScript and CSS. Needs `vite build` first. Without a route, lists the routes.",
-      inputSchema: { type: 'object', properties: { route: { type: 'string', description: 'A route such as /guide/intro' }, root: { type: 'string', description: "The project's folder, inside the server's folder" } } },
+      description: "Where each part of a built route runs: rendering (build, server, browser), data, islands with their size and attach mode, JavaScript and CSS. With flow, one navigation to the route step by step (full load, fragment, back, client route, or a request as fetch() makes it): where each step runs (browser, host, server), what it is (hook, handle, guard, load, layout-load, render, swap, attach, file, endpoint), its file, and whether it went on or answered; for questions like \"is this page guarded on client navigation?\". Needs `vite build` first. Without a route, lists the routes.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          route: { type: 'string', description: 'A route such as /guide/intro' },
+          flow: { type: 'string', enum: FLOWS, description: 'Trace one navigation of this kind to the route' },
+          json: { type: 'boolean', description: 'The answer as JSON (the manifest entry, or with flow the trace: { route, flow, steps: [{ where, kind, file, outcome }] })' },
+          root: { type: 'string', description: "The project's folder, inside the server's folder" },
+        },
+      },
       async run(args) {
-        const run = await runClarus(['explain', ...(str(args.route) ? [str(args.route)!] : []), '--root', rootOf(args)], options.cwd)
+        const flow = str(args.flow)
+        if (flow !== undefined && !FLOWS.includes(flow)) throw new Refused(`flow must be one of ${FLOWS.join(', ')}`)
+        const run = await runClarus(['explain', ...(str(args.route) ? [str(args.route)!] : []), ...(flow ? ['--flow', flow] : []), ...(args.json === true ? ['--json'] : []), '--root', rootOf(args)], options.cwd)
         if (run.stopped) return reply(run.stderr, true)
         return run.status ? reply(run.stderr.trim() || run.stdout.trim(), true) : reply(run.stdout.trim())
       },

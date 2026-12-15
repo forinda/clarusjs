@@ -4,7 +4,8 @@ import { axeViolations, modes, pageIn } from './helpers.ts'
 test('introduction (/components): renders, offers theme.css to copy', async ({ page }) => {
   const response = await page.goto('/components')
   expect(response?.status()).toBe(200)
-  await expect(page).toHaveTitle(/clarusjs ui/)
+  await expect(page).toHaveTitle(/^Components\b.*clarusjs ui/) // #1199: says where you are
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Components')
   await page.locator('summary', { hasText: 'Show theme.css' }).click() // folded away until asked for
   const theme = page.locator('pre', { hasText: '--ui-accent:' })
   await expect(theme).toHaveCount(1)

@@ -27,5 +27,22 @@
       padding: var(--ui-space-2) 0 0;
       color: var(--ui-fg);
     }
+    /* It opens and closes to its height, as an accordion item does (where the browser can; at once elsewhere). */
+    :where([data-part='collapsible']) {
+      interpolate-size: allow-keywords;
+    }
+    :where([data-part='collapsible'])::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size var(--ui-duration-normal) var(--ui-ease-standard), content-visibility var(--ui-duration-normal) var(--ui-ease-standard) allow-discrete;
+    }
+    :where([data-part='collapsible'][open])::details-content {
+      block-size: auto;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :where([data-part='collapsible'])::details-content {
+        transition: none;
+      }
+    }
   }
 </style>

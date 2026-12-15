@@ -455,8 +455,12 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .shiki .line.highlighted.warning { border-left: 3px dashed var(--line-warning-bar); background: var(--line-warning); }
 .shiki.has-focused .line:not(.focused) { opacity: 0.45; filter: blur(0.5px); }
 .shiki.has-focused:hover .line { opacity: 1; filter: none; }
-.code-block.line-numbers pre { --line-pad: 8px; padding-left: 36px; } /* bands clear of the 32px number column; text at 44px as before */
-.line-numbers-column { position: absolute; grid-area: 2 / 1; top: 14px; left: 0; width: 32px; display: flex; flex-direction: column; text-align: right; font: var(--text-md)/1.55 var(--mono); color: var(--muted); }
+/* The numbers sit over the pre's left border, which is as wide as they are: the code scrolls inside the padding box, so it
+   never runs under them (#914). The column draws that side's edge, on the code's background, and lines up with the pre's
+   own border and padding (one --code-pad-y for both); text at 44px as before. */
+.code-block.line-numbers { --line-numbers-width: 36px; --code-pad-y: 14px; }
+.code-block.line-numbers pre { --line-pad: 8px; padding-block: var(--code-pad-y); border-left-width: var(--line-numbers-width); }
+.line-numbers-column { position: absolute; grid-area: 2 / 1; top: 0; bottom: 0; left: 0; box-sizing: border-box; width: var(--line-numbers-width); padding: var(--code-pad-y) 4px var(--code-pad-y) 0; border: 1px solid var(--rule); border-right: 0; border-bottom-left-radius: var(--ui-radius-md, 8px); background: var(--shiki-bg); display: flex; flex-direction: column; text-align: right; font: var(--text-md)/1.55 var(--mono); color: var(--muted); }
 
 /* ::: code-group: radio tabs, no JavaScript. The checked tab's label is followed by its block. */
 .code-group { display: flex; flex-wrap: wrap; margin: 0 0 20px; }

@@ -3,7 +3,7 @@ import './script-css-import.css'
 
 export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <script-css-import> has no <slot /> for the content passed to it" : "[clarusjs] <script-css-import> has no slot \"" + __cl_k + '"');
-  if (__cl_opts?.attach) throw new Error("[clarusjs] <script-css-import> has no <script>, so attach=\"" + __cl_opts.attach + '" does nothing');
+  if (__cl_opts?.attach) throw new Error("[clarusjs] <script-css-import> only declares, so attach=\"" + __cl_opts.attach + '" does nothing');
   const { title } = __cl_props;
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
   const __cl_attrs = { ...__cl_passed(__cl_props, ["title"]), ...__cl_opts?.marks };

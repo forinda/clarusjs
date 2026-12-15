@@ -13,7 +13,7 @@ import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { propKey } from '../compiler/shared.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, type GuardCall, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -109,7 +109,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     if (from < text.length || !from) copy(text.slice(from), start + from)
   }
   // ...and as text, for an @if's condition repeated in a handler (guarded()).
-  const guardedText = (text: string) => guardMarks(guardCallees(text, true)).reduceRight((t, [at, mark]) => t.slice(0, at) + mark + t.slice(at), text)
+  const guardedText = (text: string) => guardMarks(guardCallees(text, true), true).reduceRight((t, [at, mark]) => t.slice(0, at) + mark + t.slice(at), text)
   // A handler's statements; one written as a function (`inc`, `(e) => f(e)`) is called with $event, as it runs (#832).
   const handler = (text: string, start: number) => {
     const f = handlerFunction(text)
@@ -830,6 +830,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // guard's type: TypeScript's false side drops only a member the predicate names as it is, and an input's members are
   // readonly copies (__cl_Readonly) of the types the guard names. A generic guard, or any other function, stays as it is.
   if (guardsUsed) emit('declare function __cl_guard<F>(f: F): F extends (x: any, ...rest: infer P) => x is infer B ? unknown extends B ? OmitThisParameter<F> : F extends (x: infer A, ...rest: any) => unknown ? <X extends A>(x: X, ...rest: P) => x is [Extract<X, B>] extends [never] ? X & B : Extract<X, B> : OmitThisParameter<F> : OmitThisParameter<F>\n')
+  // #1567: a method's: a `this is T` guard (narrowed by the call as written), a generic guard (the same) or any other
+  // method narrows nothing here, `self is never` or `x is never` when `t` is false (an || adds no case) and `self is S`
+  // or `x is X` when true (an && takes none away); an `x is B` guard narrows x as __cl_guard does.
+  if (guardsUsed) emit('type __cl_Narrow<X, B> = Extract<[Extract<X, B>] extends [never] ? X & B : Extract<X, B>, X>\ndeclare function __cl_method<F, T extends boolean>(f: F, t: T): F extends (...a: any) => this is any ? <S>(self: S, x?: unknown) => self is (T extends true ? S : never) : F extends (x: any, ...rest: any) => x is infer B ? unknown extends B ? <X>(self: unknown, x: X) => x is (T extends true ? X : never) : <X>(self: unknown, x: X) => x is __cl_Narrow<X, B> : <X>(self: unknown, x: X) => x is (T extends true ? X : never)\n')
   return { code, mappings, loaderSpan, fills }
 }
 
@@ -993,13 +997,22 @@ const CLOSERS: [RegExp, (m: RegExpExecArray) => string][] = [
 type Node = { type: string; start: number; end: number }
 
 /**
- * guardCallees' ranges as the text to insert where: `__cl_guard(` at each start, `)` at each end, in order. A range may
- * hold another (`(isA(x) ? a : b).has(x)`): the inner one is wrapped inside the outer, so both still narrow.
+ * guardCallees' ranges as the text to insert where, in order: a function's callee goes in `__cl_guard(`…`)`. A method
+ * call (#1567) stays as written, its `this is T` guard narrowing its receiver, and is joined with two __cl_method calls
+ * that narrow its first argument when it is an `x is T` guard (each does nothing to the narrowing otherwise):
+ * `((o.f(x) || __cl_method(o.f, false)(o, x)) && __cl_method(o.f, true)(o, x))`. Those repeat names the call already
+ * has, so they go on a line of their own under `// @ts-ignore` (an error there is the call's, reported on it); `inline`
+ * (a line that is all ignored already) keeps them on it. A range may hold another (`(isA(x) ? a : b).has(x)`): the
+ * inner one is wrapped inside the outer, so both still narrow.
  */
-function guardMarks(ranges: [number, number][]): [number, string][] {
-  const marks = ranges.flatMap(([s, e]): [number, string, number][] => [[s, '__cl_guard(', -e], [e, ')', -s]])
+function guardMarks(ranges: GuardCall[], inline = false): [number, string][] {
+  const marks = ranges.flatMap(([s, e, m]): [number, string, number, boolean][] => {
+    if (!m) return [[s, '__cl_guard(', -e, false], [e, ')', -s, true]]
+    const w = (t: boolean) => `__cl_method(${m.callee}, ${t})(${m.self}, ${m.x})`
+    return [[s, '(((', -e, false], [e, `)${inline ? ' ' : '\n// @ts-ignore\n'}|| ${w(false)}) && ${w(true)})${inline ? '' : '\n'}`, -s, true]]
+  })
   // At one offset, ends before starts; the longer range opens first and closes last.
-  return marks.sort((x, y) => x[0] - y[0] || (x[1] === ')' ? 0 : 1) - (y[1] === ')' ? 0 : 1) || x[2] - y[2]).map(([at, mark]) => [at, mark])
+  return marks.sort((x, y) => x[0] - y[0] || (x[3] ? 0 : 1) - (y[3] ? 0 : 1) || x[2] - y[2]).map(([at, mark]) => [at, mark])
 }
 
 /**

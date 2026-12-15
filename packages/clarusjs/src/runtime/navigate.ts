@@ -11,9 +11,9 @@ export type Render = (url: URL, gate: () => Promise<boolean> | boolean, signal?:
  * type (push, replace, reload, traverse), its phase, and a signal that aborts when a newer navigation takes over.
  * @see https://clarusjs.com/reference/navigation#navigating
  */
-export type Transition = { from: URL; to: URL; type: string; phase: 'loading' | 'swapping'; signal: AbortSignal }
-// Set by clarusjs/navigation, which islands bundle separately: told each step of a navigation (loading, swapping,
-// swapped, then undefined when it ends), it runs the in-between hooks and updates the navigating store. The
+export type Transition = { from: URL; to: URL; type: string; phase: 'guarding' | 'loading' | 'swapping'; signal: AbortSignal }
+// Set by clarusjs/navigation, which islands bundle separately: told each step of a navigation (guarding, loading,
+// swapping, swapped, then undefined when it ends), it runs the in-between hooks and updates the navigating store. The
 // navigation waits for the promise it returns.
 type Step = Transition['phase'] | 'swapped' | undefined
 type Hub = (step: Step, t: Transition) => unknown
@@ -115,7 +115,6 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     if (s != 'swapped') s ? (data.clNavigating = t.phase = s) : delete data.clNavigating
     await (globalThis as { __clNav?: Hub }).__clNav?.(s, t)
   }
-  step('loading')
   // Push and replace hold the URL while the page loads, where the browser can (precommitHandler; others ignore it and
   // only run handler): it changes once the page is ready to swap in, so an abort before that leaves page and URL as
   // they were. Back/forward and reloads change it at once. Until its URL changes, a held navigation leaves the page's
@@ -152,7 +151,9 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     }
   }
   e.signal.onabort = end
-  const work = () => (running = render(url, async () => {
+  // Guarding first: beforeNavigate hooks may still cancel or redirect (#1544). From the handlers, once every navigate
+  // listener (each hook) has run; stopped or superseded meanwhile, nothing is fetched.
+  const work = () => (running = step('guarding').then(() => isCurrent() && (step('loading'), render(url, async () => {
     if (!isCurrent()) return false
     ready()
     await onCommit
@@ -160,7 +161,7 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     // Once: the browser doesn't scroll again when the navigation ends. scroll: false keeps the position (restored below).
     // Its page let in: a failure after that (an afterSwap hook) leaves that page, under its own URL (no way back)
     return isCurrent() && !!(shown = '', swapped = () => (swapped = () => {}, keep || e.scroll()))
-  }, e.signal).then((): unknown => isCurrent() && (keep && scrollTo(...keep), step('swapped'))).catch((err: unknown) => {
+  }, e.signal))).then((): unknown => isCurrent() && (keep && scrollTo(...keep), step('swapped'))).catch((err: unknown) => {
     if (!isCurrent()) return
     // Loaded normally: a reload once the URL changed (assign() would only move within the page with a #hash), else
     // the new URL. After the failure is reported, so starting that load doesn't turn it into a cancellation.
