@@ -1022,7 +1022,7 @@ export const registry: Entry[] = [
     example: ['button'],
     island: true,
     since: '0.2.0',
-    sections: ['focus', 'toast', 'swipe', 'motion'],
+    sections: ['focus', 'swipe', 'toast', 'motion'], // ui.css's order: the toast's transition, swipe's included, comes last
   },
   {
     name: 'sidebar',

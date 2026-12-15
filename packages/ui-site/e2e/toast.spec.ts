@@ -128,3 +128,36 @@ test('#863 review: with nested modals open before the region attaches, the list 
   await dialog.getByRole('button', { name: 'Delete project' }).click()
   await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(1)
 })
+
+// #910 item 3: a dismissed toast fades and collapses before it goes, so the toasts above it slide into its place instead
+// of jumping; a new one fades in. Under reduced motion it goes at once.
+test('#910: a dismissed toast leaves over time and the one above slides down into its place; reduced motion removes it at once', async ({ page }) => {
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  const demo = page.locator('.demo')
+  await demo.getByRole('button', { name: 'Save', exact: true }).click()
+  await demo.getByRole('button', { name: 'Fail', exact: true }).click()
+  const toasts = page.locator('[data-part="toast"]')
+  await expect(toasts).toHaveCount(2)
+  await page.waitForTimeout(400) // the second has finished coming in
+  // The list is anchored at the bottom: the one above the dismissed (last) one slides down into its place.
+  const above = toasts.first()
+  const before = (await above.boundingBox())!.y
+  await toasts.last().locator('[data-part="toast-close"]').click()
+  // Still there, leaving (data-ending-style), not focusable, and the other hasn't jumped in one frame
+  await expect(toasts.last()).toHaveAttribute('data-ending-style', '')
+  expect(await toasts.last().evaluate((el) => (el as HTMLElement).inert)).toBe(true)
+  const soon = (await above.boundingBox())!.y
+  await expect(toasts).toHaveCount(1)
+  const after = (await page.locator('[data-part="toast"]').first().boundingBox())!.y
+  expect(Math.abs(after - before)).toBeGreaterThan(20) // it moved into the gap
+  expect(Math.abs(soon - before)).toBeLessThan(Math.abs(after - before)) // over time, not at once
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await demo.getByRole('button', { name: 'Info', exact: true }).click()
+  await expect(toasts).toHaveCount(2)
+  const t0 = Date.now()
+  await toasts.last().locator('[data-part="toast-close"]').click()
+  await expect(toasts).toHaveCount(1)
+  expect(Date.now() - t0).toBeLessThan(150)
+})
