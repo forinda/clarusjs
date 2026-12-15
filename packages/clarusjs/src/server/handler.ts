@@ -631,7 +631,11 @@ export function createHandler(
       // resolve(): this request's answer, made once however often handle() asks (and used when it returns nothing).
       let resolved: Promise<Response> | undefined
       let answered: Response | undefined // what resolve() gave: only that object keeps the answer's caching
-      const resolve = () => (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
+      const resolve = () => {
+        // What handle() put in locals before the page loads; a route built once wouldn't have it in production.
+        if (!resolved && options.dev && options.hooks?.handle && Object.keys(locals).length) builtOnceWarning(request.url, 'sets locals for')
+        return (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
+      }
       if (options.hooks?.handle) {
         let early: void | Response
         try {
@@ -646,7 +650,8 @@ export function createHandler(
         if (early instanceof Response) {
           // Prerendering, handle()'s own answer fails the build: prerender names it, as it does a load() (#848).
           const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
-          if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url)]
+          if (options.dev && early !== answered) builtOnceWarning(request.url, 'answers')
+          if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url).path]
           // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
           const response = jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
@@ -686,12 +691,25 @@ export function createHandler(
     return page
   }
 
-  /** The route a request is for (a data or fragment address's page's), or its path when no page matches. */
-  function routeOf(href: string): string {
+  /** The page route a request is for (a data or fragment address's page's), or its path when no page matches. */
+  function routeOf(href: string): { path: string; page: boolean } {
     let { pathname } = new URL(href)
     for (const file of [DATA, FRAG]) if (pathname.endsWith(`/${file}`)) pathname = pageUrl(href, file).pathname
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
-    return match(path)?.route.path ?? path
+    const route = match(path)?.route.path
+    return { path: route ?? path, page: route !== undefined }
+  }
+  /**
+   * In development, handle() runs for every request; a static or client route runs it only when the build prerenders
+   * it, without a visitor. What it did for one (answered, set locals) warns, once per route.
+   */
+  const warned = new Set<string>()
+  function builtOnceWarning(href: string, did: string): void {
+    const { path, page } = routeOf(href)
+    const mode = page && modeFor(path, modes)
+    if (!mode || mode === 'server' || warned.has(path)) return
+    warned.add(path)
+    console.warn(`[clarusjs] src/server.ts: handle() ${did} ${path}, but ${path} is '${mode}': built once, it runs handle() only at build time, without a visitor. Make it 'server' (routes: { '${path}': 'server' }) or move the logic to an endpoint.`)
   }
 
   /** `unguarded`: the 404 or 500 page for a request already answered (sitePage), rendered without folder guards. */
