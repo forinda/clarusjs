@@ -39,6 +39,27 @@ test('review: islands no longer in the document are released the next time islan
   expect(runs).toEqual(['/b.js:1']) // the removed island no longer reacts; the other one does
 })
 
+test('#1512 review: an island whose cleanup throws as it leaves doesn\'t keep the next one from being released; the error is reported', async () => {
+  const { state, effect, onDispose } = await import('../../src/runtime/signals.ts')
+  const store = state(0)
+  const runs: string[] = []
+  document.body.innerHTML = '<div id="gone"><cl-island c="a" src="/a.js" p="{}"></cl-island><cl-island c="b" src="/b.js" p="{}"></cl-island></div>'
+  const load = async (src: string) => ({ attach: () => {
+    effect(() => { runs.push(`${src}:${store.get()}`) })
+    if (src == '/a.js') onDispose(() => { throw new Error('cleanup') })
+  } })
+  await attachAll(document, load)
+  runs.length = 0
+  const reported = vi.fn()
+  vi.stubGlobal('reportError', reported)
+  document.getElementById('gone')!.remove()
+  await attachAll(document, load) // resolves: the sweep goes on
+  vi.unstubAllGlobals()
+  store.set(1)
+  expect(runs).toEqual([]) // both released
+  expect(reported).toHaveBeenCalledWith(new Error('cleanup'))
+})
+
 test('an island module loads only from this origin or the loader own: never another site or a data: URL', async () => {
   document.body.innerHTML =
     '<cl-island c="a" src="https://elsewhere.example/a.js" p="{}"></cl-island>' +
