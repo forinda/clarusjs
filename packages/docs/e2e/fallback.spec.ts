@@ -30,3 +30,27 @@ for (const [to, landed, heading] of [
     expect(await page.evaluate(() => sessionStorage.getItem('errors'))).toBeNull()
   })
 }
+
+// #1493: the client router does the same: a client route whose data the server answers with an error (here a step
+// that doesn't exist) loads normally, the site's 404 page, with no navigateerror.
+test('#1493: a client-route link to a missing page loads it normally, with no navigateerror', async ({ page }) => {
+  await page.goto('/tour/1')
+  await expect(page.locator('h1')).toContainText('A shell arrives')
+  await page.evaluate(() => {
+    sessionStorage.removeItem('errors')
+    ;(globalThis as unknown as { navigation: EventTarget }).navigation.addEventListener('navigateerror', (e) => {
+      sessionStorage.setItem('errors', (sessionStorage.getItem('errors') ?? '') + String((e as ErrorEvent).message) + ';')
+    })
+  })
+  const data = page.waitForResponse('**/tour/99/__data.json') // the router tried it first
+  await page.evaluate(() => {
+    const a = document.createElement('a')
+    a.href = '/tour/99'
+    document.body.append(a)
+    a.click()
+  })
+  expect((await data).status()).toBe(404)
+  await expect(page).toHaveURL(/\/tour\/99$/)
+  await expect(page.locator('h1')).toContainText('Page not found')
+  expect(await page.evaluate(() => sessionStorage.getItem('errors'))).toBeNull()
+})
