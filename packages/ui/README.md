@@ -42,6 +42,8 @@ pnpm add @clarusjs/ui @clarusjs/ui-primitives
   keeps winning over a part's resting look.
 - **Accessible defaults:** a visible focus ring on every part, an invalid field marked by its border (not colour
   alone), and no transitions with reduced motion.
+- **Motion with CSS only:** dialogs, popovers, menus and tooltips fade and scale in and out, sheets slide both ways,
+  and accordions open to their height; no JavaScript, and none of it with reduced motion.
 
 Styled modal dialogs and sheets prevent background page scrolling while open. Their own content remains scrollable.
 
