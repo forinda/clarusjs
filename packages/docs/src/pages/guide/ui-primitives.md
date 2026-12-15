@@ -2,7 +2,7 @@
 title: "UI primitives"
 group: "Interactivity"
 order: 11
-description: "Accessible behaviours and headless parts from @clarusjs/ui-primitives: roving focus, typeahead, dismiss, transitions and positioning with [use]; dialog, popover, accordion, tabs, radio group, tooltip, menu, switch, checkbox and field."
+description: "Accessible behaviours and headless parts from @clarusjs/ui-primitives with [use]: roving focus, typeahead, dismiss, positioning; dialog, tabs, menu and more."
 ---
 
 # UI primitives

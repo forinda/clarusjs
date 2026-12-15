@@ -2,7 +2,7 @@
 title: "Dialog"
 group: "Components"
 order: 1
-description: "A modal dialog on the native <dialog>, opened and closed by command invokers: focus kept in it, the page inert, Escape and a click outside close it. No JavaScript."
+description: "A modal on the native <dialog>, opened and closed by command invokers: focus kept in it, the page inert, Escape and a click outside close it. No JavaScript."
 ---
 
 # Dialog

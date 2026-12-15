@@ -2,7 +2,7 @@
 title: "Server"
 group: "APIs"
 order: 3
-description: "Server code: load()'s context (cookies, locals), handle() and handleError() in src/server.ts, redirect(), render() a view to HTML, readManifest(), and the built handler."
+description: "Server code: load()'s context (cookies, locals), handle() and handleError() in src/server.ts, redirect(), render() a view to HTML, readManifest(), the handler."
 ---
 
 # Server

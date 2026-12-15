@@ -2,7 +2,7 @@
 title: "Events"
 group: "Interactivity"
 order: 6
-description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with defEvents() and emit(), and listen to the window or document."
+description: "Handle DOM events in islands with (event) and $event, send events from a component to its parent with defEvents() and emit(), and listen to the window."
 ---
 
 # Events

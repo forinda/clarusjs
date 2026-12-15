@@ -2,7 +2,7 @@
 title: "Rich text editor"
 group: "Interactivity"
 order: 12
-description: "@clarusjs/editor: parts you put together (a field that's a textarea with no JavaScript, then the editor; a toolbar, suggestions for @ / and :, a count, Send), behaviours to build your own with [use], and validate and renderHTML on the server."
+description: "@clarusjs/editor: parts to put together (a field, a toolbar, suggestions for @ / and :, a count, Send), behaviours of your own with [use], and the server side."
 ---
 
 # Rich text editor
