@@ -166,22 +166,33 @@ Back one entry, like the browser's back button.
 ## beforeNavigate()
 
 ```ts
-beforeNavigate(fn: (to: URL, nav: { type: string; cancel(): void }) => void): void
+beforeNavigate(fn: (to: URL, nav: { type: string; cancel(): void }) => boolean | string | URL | void | Promise<boolean | string | URL | void>): void
 ```
 
-Runs before any navigation: links, forms, back and forward, and `navigate()`. `nav.cancel()` stops it.
+Runs before any navigation: links, forms, back and forward, and `navigate()`. What it returns decides:
+
+- **`false`** cancels the navigation (as `nav.cancel()` does).
+- **A URL** (a path, which gets the site's base as in `navigate()`, or a `URL`) goes there instead: a new navigation that replaces this one, and the hooks run for it too (so let the URL a hook redirects to go on). It adds a history entry, unless this one was a replace or its URL is already in the address bar (Back and Forward), then it replaces that entry.
+- **Nothing** (or `true`) lets it go on.
+- **A promise** of one of these is awaited. A navigation clarusjs takes over (fragment navigation, client routes) waits for it before it fetches the next page: meanwhile its phase is `guarding` ([`navigating`](#navigating), `<html data-cl-navigating="guarding">`).
+
+```ts
+beforeNavigate(async (to) => {
+  if (!signedIn()) return `/sign-in?next=${encodeURIComponent(to.pathname)}`
+  if (dirty() && !(await confirmLeave())) return false
+})
+```
+
+Try it on [Ask before leaving](/demos/before-navigate): its links wait for your answer.
 
 ### Caveats
 
-- **Back and forward** can only be cancelled where the browser allows it.
-
-### Usage
-
-```ts
-beforeNavigate((to, nav) => {
-  if (dirty && !confirm('Leave without saving?')) nav.cancel()
-})
-```
+- **A hook is for the visitor, never protection.** It runs in the browser, where anyone can skip it. The server decides what a request gets: protect pages and endpoints with a [guard](/guide/auth#guarding-a-folder).
+- **Only a value returned as it is applies to every navigation.** A promise holds only navigations clarusjs takes over: a full page load (a link to a page without a fragment, another site) can't wait, so it goes on. Answer at once when it must stop those too.
+- **Back and forward** can only be cancelled where the browser allows it, and only by an answer returned as it is: an async `false` on them stops the page loading, but the address already shows the entry they went to.
+- **`nav.cancel()`** works only while the hook runs: after an `await`, return `false` instead.
+- **Without the Navigation API**, navigations are normal page loads and hooks don't run: the server's guards still apply.
+- **A hook's promise that rejects** makes the navigation fall back to a full page load, and the error is reported (as a throwing `beforeSwap` is), so a broken hook never leaves the visitor stuck.
 
 ## afterNavigate()
 
@@ -217,7 +228,7 @@ The navigation in progress, as a store. It's `null` when idle. Otherwise it's a 
 
 - **`from`** and **`to`**: where it comes from and where it goes;
 - **`type`**: `push`, `replace`, `reload` or `traverse`;
-- **`phase`**: `'loading'` while the next page is fetched, `'swapping'` while it replaces this one;
+- **`phase`**: `'guarding'` while [`beforeNavigate`](#beforenavigate) hooks are still deciding, `'loading'` while the next page is fetched, `'swapping'` while it replaces this one;
 - **`signal`**: aborts when a newer navigation takes over.
 
 For CSS alone, `<html data-cl-navigating>` carries the phase.
