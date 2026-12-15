@@ -34,3 +34,14 @@ test('#1347: a catch-all param is a string in routes.d.ts; href() fills it segme
   expect(href('/blog/[[...path]]', { path: '' })).toBe('/blog')
   expect(href('/[[...all]]', { all: '' })).toBe('/')
 })
+
+test('#1347: href() refuses empty, "." and ".." catch-all segments; the rest stays inside its route', () => {
+  for (const bad of ['a/../b', '../x', '/evil.com', 'a//b', '.', '..', 'a/']) {
+    expect(() => href('/docs/[...slug]', { slug: bad }), bad).toThrow(`href('/docs/[...slug]'): "${bad}" for slug`)
+    expect(() => href('/docs/[[...slug]]', { slug: bad }), bad).toThrow(/for slug/)
+  }
+  expect(() => href('/docs/[...slug]', { slug: '' })).toThrow(/for slug/) // [...slug] needs a segment
+  expect(href('/docs/[...slug]', { slug: 'a/b/c' })).toBe('/docs/a/b/c')
+  expect(href('/docs/[...slug]', { slug: 'a b/%/?#' })).toBe('/docs/a%20b/%25/%3F%23')
+  expect(href('/[...all]', { all: 'evil.com' })).toBe('/evil.com')
+})
