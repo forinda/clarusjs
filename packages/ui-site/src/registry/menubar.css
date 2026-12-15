@@ -60,6 +60,20 @@
   :where([data-part='menu-sub']) > :where([data-part='menu-list']) {
     margin: calc(var(--ui-space-1) * -1) var(--ui-space-1);
   }
+  /* Opening and closing: as a popover's. */
+  :where([data-part='menu-list']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='menu-list']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='menu-list']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
   :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']) {
     display: flex;
     align-items: center;
@@ -148,7 +162,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       transition: none !important;
     }
   }

@@ -55,7 +55,13 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // A <script server> that awaits makes render async (#430): its parents join what it returns.
   out += `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
   out += unknownSlotCheck(ir)
-  if (!ir.stateful) out += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}> has no <script>, so attach="`)} + __cl_opts.attach + '" does nothing');\n`
+  if (!ir.stateful) {
+    // A script that only declares (no state, no browser work) still leaves the component stateless: say so, not "no script".
+    // Short: a component an island re-renders ships this in its render module (the fixture site's budget: a longer
+    // "its script only declares" cost 6 to 42 B gzip).
+    const why = ir.script !== undefined ? ' only declares' : ' has no <script>'
+    out += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}>${why}, so attach="`)} + __cl_opts.attach + '" does nothing');\n`
+  }
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
   if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
   out += inputsLine(ir)

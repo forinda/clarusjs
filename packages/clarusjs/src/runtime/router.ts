@@ -36,7 +36,7 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
 /**
  * Render the client route at `url` (`found`: its match in the route table) into the document. False when a newer
  * navigation won. Rejects with the status when the server answers its data with an error (#1493) or a redirect (a guard's,
- * #1496: its data is another page's; status 200): under 500 the page loads normally.
+ * #1496: not followed, #1543, status 0): under 500 the page loads normally.
  */
 export async function show(
   url: URL,
@@ -49,8 +49,8 @@ export async function show(
 ): Promise<boolean> {
   const [page, props] = await Promise.all([
     load(found.r),
-    // ok > redirected: ok and not redirected (bytes). <path>/ and <path> both ask for <path>/__data.json.
-    fetch(url.pathname.replace(/[/]*$/, '/__data.json'), { signal }).then((res) => (res.ok > res.redirected ? res.text() : Promise.reject(res.status))),
+    // <path>/ and <path> both ask for <path>/__data.json. A redirect isn't followed (#1543): it's another page's data.
+    fetch(url.pathname.replace(/[/]*$/, '/__data.json'), { signal, redirect: 'manual' }).then((res) => (res.ok ? res.text() : Promise.reject(res.status))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')

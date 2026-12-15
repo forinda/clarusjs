@@ -1,0 +1,15 @@
+{{-- The navigation reference's async beforeNavigate, live (#1544). --}}
+@import docsLayout from '~/layouts/docs.tscl'
+@import askBeforeLeaving from '~/components/ask-before-leaving.tscl'
+
+<docsLayout
+  [title]="'Ask before leaving'"
+  [path]="'/reference/navigation'"
+  [source]="'/demos/before-navigate'"
+  [description]="'An async beforeNavigate: a link waits while the visitor answers.'"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <h1>Ask before leaving</h1>
+  <askBeforeLeaving />
+  <p>Try a link: <a href="/guide/holes">Holes</a>, or back to <a href="/reference/navigation#beforenavigate">beforeNavigate</a>.</p>
+</docsLayout>
