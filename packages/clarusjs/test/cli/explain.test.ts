@@ -132,3 +132,15 @@ test('#472: a route\'s layouts (outermost first) and guards (outer first) are li
     '  Guards      src/pages/admin/+guard.ts',
   ].join('\n'))
 })
+
+test('#1347: a server catch-all is listed by its route, and explains any path it answers', () => {
+  const server = { mode: 'server' as const, html: null, loader: null, islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] }
+  const root = project({ version: 1, routes: { ...manifest.routes, '/api/auth/[...auth]': server, '/docs/[[...slug]]': server } })
+  expect(explain({ root }).text).toContain('/api/auth/[...auth]  -        per request')
+  for (const [path, route] of [['/api/auth/signin/github', '/api/auth/[...auth]'], ['/docs', '/docs/[[...slug]]'], ['/docs/a/b/', '/docs/[[...slug]]']]) {
+    const result = explain({ root, route: path })
+    expect(result.exitCode, path).toBe(0)
+    expect(result.text.split('\n')[0], path).toBe(`${route} (for ${path.replace(/(.)\/$/, '$1')})`)
+  }
+  expect(explain({ root, route: '/api/auth' }).exitCode).toBe(1)
+})
