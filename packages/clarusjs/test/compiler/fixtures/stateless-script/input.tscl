@@ -1,0 +1,10 @@
+{{-- A script that only declares (imports, types, defProps(), useId()) leaves the component stateless: nothing shipped, and attach says why --}}
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  type Props = { label: string; hint?: string }
+  interface Unused { id: string }
+  const { label, hint = '' } = defProps<Props>()
+  const id = useId()
+</script>
+
+<p [id]="id" [title]="hint">{{ label }}</p>

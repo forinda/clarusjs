@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler's error for `attach="…"` on a component whose script only declares now says `<x> only declares` instead of the wrong "has no <script>". Diagnostics are unchanged.
 - The bundled compiler gives `useId()` ids made inside a `data-cl-persist` element, or inside the `data-cl-swap` region, their own id space in server output, so content a fragment swap keeps never shares an id with the new page (#1570). Diagnostics and completions are unchanged.
 - A `this is T` method guard called with a flag (`@if (box.isReady(true)) { {{ box.value.length }} }`) narrows `box` again, instead of reporting `'box.value' is possibly 'undefined'`.
 - A type guard inside a tested method call's receiver (`@if ((isGroup(entry) ? seen : done).has(entry))`) no longer shows a run of "';' expected" errors.
