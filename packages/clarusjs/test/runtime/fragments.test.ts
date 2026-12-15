@@ -180,6 +180,8 @@ test('#903: a persisted element never leaves the document: moveBefore puts it in
   expect(document.querySelector('main')!.innerHTML).toBe('<h1>P</h1><iframe id="f" data-cl-persist="frame"></iframe><p><dialog id="d" data-cl-persist="dlg"></dialog></p>')
   expect(document.getElementById('f')).toBe(frame)
   expect(document.getElementById('d')).toBe(dlg)
+  // the spots' stand-ins are gone too
+  expect([...document.querySelectorAll('main, main p')].map((e) => e.childNodes.length)).toEqual([3, 1])
   expect(document.querySelectorAll('main')).toHaveLength(1)
 })
 

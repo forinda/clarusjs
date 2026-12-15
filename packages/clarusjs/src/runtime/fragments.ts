@@ -53,7 +53,6 @@ export async function swap(
   // the element just moved in (#903). The spot becomes an empty text node (the page's own copy never connects: its
   // iframe would load), and once the new page is in, the live element moves before it without leaving the document:
   // with moveBefore, an iframe isn't reloaded, a modal dialog stays modal and focus stays; elsewhere insertBefore.
-  // ponytail: the empty text node stays (renders nothing, leaves with its page); removing it costs 3 B the budget lacks.
   const kept = new Map<Element, Text>()
   for (const spot of next.querySelectorAll('[data-cl-persist]')) {
     const at = new Text()
@@ -65,6 +64,7 @@ export async function swap(
   kept.forEach((at, live) => {
     const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }
     p.moveBefore ? p.moveBefore(live, at) : at.before(live)
+    at.remove()
   })
   old.remove()
   swapped()
