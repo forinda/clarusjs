@@ -1023,6 +1023,19 @@ test('b24 review (#1505): a guard inside a guarded callee ((isA(x) ? a : b).has(
 ` })).toEqual([])
 })
 
+test('b24 review (#1505): a `this is T` method guard called with a flag (box.isReady(true)) still narrows its receiver', () => {
+  expect(check({ 'src/components/box.tscl': `<script lang="ts">
+  interface Box { value?: string; isReady(force?: boolean): this is Box & { value: string } }
+  const box = { value: 'x', isReady: () => true } as Box
+  const shout = box.isReady(true) ? box.value.toUpperCase() : ''
+  function text(): string { if (box.isReady(true)) return box.value.toUpperCase(); return '' }
+</script>
+<p>{{ shout }} {{ text() }}</p>
+@if (box.isReady(true)) { <p>{{ box.value.toUpperCase() }}</p> }
+<button (click)="box.isReady(false) && box.value.toUpperCase()">x</button>
+` })).toEqual([])
+})
+
 test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
   expect(check({ 'src/components/nav.tscl': `<script lang="ts">
   type Item = { href: string }

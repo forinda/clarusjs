@@ -1338,10 +1338,13 @@ export function guardCallees(expr: string, cond = false, statements = false): [n
     const js = stripExpr(expr, statements).code
     ast = statements ? acornParse(js, OPTS) as unknown as N : parseExpr(js)
   } catch { return found }
+  const narrowable = (n: N | undefined): boolean => n?.type === 'Identifier' || n?.type === 'ThisExpression' || (n?.type === 'MemberExpression' && narrowable(n.object)) || (n?.type === 'ChainExpression' && narrowable(n.expression))
   const tested = (n: N | null | undefined): void => {
     if (!n) return
-    // o.f(x) too, with an argument (`this is T` guards take none: they narrow o, unwrapped)
-    if (n.type === 'CallExpression' && !n.optional && (n.callee.type === 'Identifier' || (n.callee.type === 'MemberExpression' && !n.callee.optional && n.arguments.length))) found.push([n.callee.start, n.callee.end])
+    // o.f(x) too, when x is something a guard narrows (a name, a.b): __cl_guard narrows only its first argument, and a
+    // `this is T` guard (o.isReady(), o.isReady(true)) narrows o only unwrapped.
+    // ponytail: o.f(x) with a `this is T` guard and a name as x is wrapped and loses o's narrowing; check has no types here.
+    if (n.type === 'CallExpression' && !n.optional && (n.callee.type === 'Identifier' || (n.callee.type === 'MemberExpression' && !n.callee.optional && narrowable(n.arguments[0])))) found.push([n.callee.start, n.callee.end])
     else if (n.type === 'UnaryExpression' && n.operator === '!') tested(n.argument)
     else if (n.type === 'LogicalExpression') { tested(n.left); tested(n.right) }
   }

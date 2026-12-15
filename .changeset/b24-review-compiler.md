@@ -9,3 +9,5 @@ Editor recovery: a syntax error that starts a new statement in a `<script>` (`co
 An id declared beside other names (`const id = useId(), title = 'Name'`) goes to the browser with the island's state too, as it does in a declaration of its own.
 
 `clarusjs check`: a type guard inside a method call's receiver that is tested (`@if ((isGroup(entry) ? seen : done).has(entry))`, or the same in `<script>` code or a handler) no longer produces broken TypeScript and a run of "';' expected" errors.
+
+`clarusjs check`: a `this is T` method guard called with an argument that isn't a name (`@if (box.isReady(true))`) narrows `box` again, as it did before method guards narrowed their argument.
