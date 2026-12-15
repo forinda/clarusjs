@@ -386,6 +386,18 @@ test('#463 attributes on a component: attribute-like names pass (static or bound
   ])
 })
 
+
+test('b24: a quoted static attribute on a component is located: an unknown name at its name, a wrong type too', () => {
+  const card = '@input count: number\n<p>{{ count }}</p>\n'
+  const page = `@import card from '../components/card.tscl'
+<card count="3" />
+<card [count]="1" my-thing="d" />
+`
+  expect(check({ 'src/components/card.tscl': card, 'src/pages/index.tscl': page })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:2:7 Type 'string' is not assignable to type 'number'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:3:19 .*'"my-thing"' does not exist/),
+  ])
+})
 test('#464 [use]: a function of the element (typed by its tag), or a list of them; anything else is an error', () => {
   const c = `<script>
   const focus = (el) => el.focus()
@@ -564,6 +576,25 @@ test('#1456: an error repeated past the end of the file, where repairs append, i
   const { generateTolerant } = await import('../../src/check/generate.ts')
   const { errors } = generateTolerant('<script>\nlet a = (\n', 'x.tscl')
   expect(errors.map((e) => e.message)).toEqual(['unclosed <script>', 'script: Unexpected token'])
+})
+
+test('b24: a script syntax error while typing (`let x = {`) is one error; the rest of the script and the template still check', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  for (const broken of ['let x = {', 'let x = foo(', 'const y = [1,']) {
+    const src = `<script>\nlet n = state(0)\n${broken}\nconst b = 2\n</script>\n<p>{{ n + b }}</p>\n</div>\n`
+    const { result, errors } = generateTolerant(src, 'x.tscl')
+    expect(errors).toEqual([
+      { message: 'unexpected closing tag </div>', offset: src.indexOf('</div>') }, // the template's own error still reports
+      { message: expect.stringMatching(/^script: /), offset: expect.any(Number) },
+    ])
+    expect(errors[1]!.offset).toBeLessThan(src.indexOf('</script>'))
+    expect(result!.code).toMatch(/const b = 2/) // the statements after the broken one are still checked
+  }
+  // At the end of the script: still one error, and the template generates.
+  const end = '<script>\nlet n = state(0)\nlet x = {\n</script>\n<p>{{ n }}</p>\n'
+  const { result, errors } = generateTolerant(end, 'x.tscl')
+  expect(errors.map((e) => e.message)).toEqual([expect.stringMatching(/^script: /)])
+  expect(result!.code).toContain('n')
 })
 
 test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
