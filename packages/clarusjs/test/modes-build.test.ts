@@ -152,13 +152,15 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // 404 or 500 page (#196). 1.35 KB before, for
 // aborting a navigation (#193); 1.2 KB for the transitions of #182; 1.1 KB before; 1 KB before #167.
 // 2,000 B (was 1,984): async beforeNavigate (#1544): the navigator waits for a guarding step before it fetches,
+// 2,016 B (was 2,000): on a first load, a guarded client route's data redirect goes to its target (#1545): 1,986 B before,
+// 2,008 B after, approved by the maintainer, 2026-12-16.
 // 1,976 → 1,986 B, approved by the maintainer, 2026-12-15 (cap 2,000 B).
-test('size budget: the client router stays within 2,000 B gzip', async () => {
+test('size budget: the client router stays within 2,016 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2000) // was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2016) // was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
 })
 
 test('review: Netlify parameter names never collide', async () => {
