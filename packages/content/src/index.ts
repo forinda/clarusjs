@@ -220,7 +220,7 @@ function renderer(options: MarkdownOptions): Md {
     state.push(m[2] === 'code-group' ? 'cl_group_close' : 'cl_container_close', 'div', -1).info = m[2]!
     state.line = Math.min(close + 1, endLine)
     return true
-  })
+  }, { alt: ['paragraph', 'reference', 'blockquote', 'list'] }) // like a fence: it can interrupt a paragraph or end a list
 
   // > [!NOTE] … becomes the same block as ::: info, titled with the alert's name.
   md.core.ruler.after('block', 'cl_alerts', (state) => {
