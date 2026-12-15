@@ -160,11 +160,10 @@ export async function attachAll(root: ParentNode = document, load: Load = lastLo
   lastLoad = load
   // Islands a navigation swap (or a re-render) took out of the document stop running: their effects and listeners
   // are released. Islands kept across a swap stay connected, so they keep running.
-  for (const [el, dispose] of attached) {
-    if (!el.isConnected) {
-      dispose()
-      attached.delete(el)
-    }
+  // One whose cleanup throws doesn't stop the sweep: its error is reported (#1512 review).
+  for (const [el, dispose] of attached) if (!el.isConnected) {
+    attached.delete(el)
+    try { dispose() } catch (x) { reportError(x) }
   }
   const islands = [...root.querySelectorAll('cl-island:not([data-cl-ready]):not([data-cl-error])')].filter((el) => !loading.has(el))
   const now: Promise<unknown>[] = []
