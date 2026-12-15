@@ -60,7 +60,7 @@
 /* Short screens (#916): the header and the bar together would cover a third of a landscape phone; both scroll with the
    lesson, the bar after it. */
 @media (max-height: 500px) {
-  .lesson-header { position: static; }
+  .lesson-header { position: relative; } /* not static: below 700px wide it places the segments */
   .lesson-bar { position: static; }
   .one-step .lesson { padding-bottom: 32px; }
   .step.split:not(.stacked) > .step-side { top: 16px; }

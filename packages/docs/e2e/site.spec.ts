@@ -864,6 +864,14 @@ test('#916: on a short screen (a landscape phone) the headers and the lesson bar
   expect((await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeCloseTo(800, 0)
 })
 
+test('review #1471: on a short, narrow screen the step segments stay on the lesson header\'s bottom edge', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 400 })
+  await page.goto('/learn/first-page')
+  const header = (await page.locator('.lesson-header').boundingBox())!
+  const segments = (await page.locator('.lesson-header .segments').boundingBox())!
+  expect(Math.abs(segments.y + segments.height / 2 - (header.y + header.height))).toBeLessThanOrEqual(2) // its border: 1px
+})
+
 test('#916: inline code wraps at 320px instead of widening the page', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/guide/routing')
