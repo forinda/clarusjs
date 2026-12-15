@@ -7,6 +7,7 @@ import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
 import { routeFromFile } from '../server/handler.ts'
 import { ClarusError } from '../compiler/errors.ts'
+import { TS as tsParser } from '../compiler/strip-types.ts'
 import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
@@ -977,9 +978,40 @@ const CLOSERS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^unclosed @?[\w-]+ block$/, () => '\n}'],
 ]
 
+type Node = { type: string; start: number; end: number }
+
+/**
+ * #1456: what to blank for an error at `offset` inside a <script> that parses (a script error that isn't about its
+ * syntax): the list item that starts there (a prop, a destructured name) with its `,` or `;`, else its whole top-level
+ * statement, so the rest of the script still parses. Undefined outside a script or if the script doesn't parse.
+ */
+function scriptSpan(text: string, offset: number): [number, number] | undefined {
+  for (const m of text.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/g)) {
+    const start = m.index + m[1].length
+    if (offset < start || offset >= start + m[2].length) continue
+    const at = offset - start
+    let ast: { body: Node[] }
+    try { ast = tsParser.parse(m[2], { ecmaVersion: 'latest', sourceType: 'module' }) as never } catch { return undefined }
+    let span = ast.body.map((n): [number, number] => [n.start, n.end]).find(([s, e]) => s <= at && at < e)
+    const walk = (node: Node): void => {
+      for (const v of Object.values(node)) {
+        for (const c of Array.isArray(v) ? v : [v]) {
+          if (!c || typeof c.type !== 'string' || !(c.start <= at && at < c.end)) continue
+          if (Array.isArray(v) && c.start === at) span = [c.start, c.end + (/^\s*[,;]/.exec(m[2].slice(c.end))?.[0].length ?? 0)]
+          walk(c)
+        }
+      }
+    }
+    walk(ast as never)
+    return span && [start + span[0], start + span[1]]
+  }
+  return undefined
+}
+
 /**
  * generateTs for a template that may not parse, as an editor has it while someone types: each error is collected and
- * the text repaired (what's open at the end is closed; any other error blanks its line, from the error on, then whole)
+ * the text repaired (what's open at the end is closed; an error in a script that parses blanks the name or statement it
+ * is about (scriptSpan); any other error blanks its line, from the error on, then whole)
  * until it parses, so TypeScript still covers the rest. Repairs only append or replace with spaces, so every offset
  * in `source` stays where it was. `result` is null if it still doesn't parse after a few repairs.
  */
@@ -996,7 +1028,8 @@ export function generateTolerant(source: string, file: string, options: Paramete
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
       const { text: message, offset } = located(err, text)
-      if (!errors.some((e) => e.message === message && e.offset === offset)) errors.push({ message, offset: Math.min(offset, source.length) })
+      const at = Math.min(offset, source.length)
+      if (!errors.some((e) => e.message === message && e.offset === at)) errors.push({ message, offset: at })
       const closer = CLOSERS.map(([re, close]) => { const m = re.exec(message); return m && close(m) }).find((c) => c)
       if (closer && text.slice(offset).indexOf('\n', 1) === -1 || closer && /^unclosed (<[\w:-]+|@?[\w-]+ block)/.test(message)) {
         text += closer
@@ -1004,7 +1037,14 @@ export function generateTolerant(source: string, file: string, options: Paramete
       }
       // A broken @-construct (@if, @for, @slot, a block) goes from its @, which may be on an earlier line than the error.
       // (A script's error isn't about a directive, even if its text names one: #594 review.)
-      const directive = !/^(script:|TypeScript syntax)/.test(message) && /@|block|\( after|\(\s*$/.test(message)
+      const syntax = /^(script:|TypeScript syntax)/.test(message)
+      const span = syntax ? undefined : scriptSpan(text, offset)
+      const blanked = span && text.slice(0, span[0]) + text.slice(span[0], span[1]).replace(/[^\n]/g, ' ') + text.slice(span[1])
+      if (blanked && blanked !== text) {
+        text = blanked
+        continue
+      }
+      const directive = !syntax && /@|block|\( after|\(\s*$/.test(message)
       const from = directive && text.lastIndexOf('@', offset) !== -1 ? text.lastIndexOf('@', offset) : offset
       const lineStart = text.lastIndexOf('\n', from - 1) + 1
       const lineEnd = text.indexOf('\n', from) === -1 ? text.length : text.indexOf('\n', from)

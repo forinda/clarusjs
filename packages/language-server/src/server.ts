@@ -59,7 +59,7 @@ export function startServer(): void {
   })
   connection.onInitialized(async () => {
     server.initialized()
-    void server.fileWatcher.watchFiles(['**/*.tscl', '**/src/pages/**/*.md', '**/tsconfig.json', '**/jsconfig.json'])
+    void server.fileWatcher.watchFiles(['**/*.tscl', '**/src/pages/**/*.md', '**/tsconfig.json', '**/jsconfig.json', '**/.clarusjs/components.json'])
     for (const root of folders) await addFolder(root, true)
     await server.languageFeatures.requestRefresh(false)
     // Folders added later are indexed too; removed ones dropped.
@@ -76,7 +76,7 @@ export function startServer(): void {
   server.fileWatcher.onDidChangeWatchedFiles(({ changes }) => {
     for (const change of changes) {
       const path = URI.parse(change.uri).fsPath
-      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json')) { for (const p of projects) p.forgetConfig(); continue }
+      if (path.endsWith('tsconfig.json') || path.endsWith('jsconfig.json') || /[\\/]\.clarusjs[\\/]components\.json$/.test(path)) { for (const p of projects) p.forgetConfig(); continue }
       if (change.type === 3) projectFor(path).remove(path) // deleted
       else {
         // An open buffer is what counts (its unsaved edits); disk only for closed files.
