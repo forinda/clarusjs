@@ -37,3 +37,14 @@ test('1,000 routes over 1,000 patterns take a few seconds at most', () => {
   expect(manifest.routes['/s999/x']!.layouts).toEqual(['l999'])
   expect(ms).toBeLessThan(3000) // about 0.4 s on a loaded machine; 84 s before
 })
+
+test('#1557 review: a catch-all comes after routes with more params, as in the server order', () => {
+  const parts: RouteParts[] = [
+    { route: '/docs/[...slug]', layouts: ['catch-all'], guards: [] },
+    { route: '/docs/[id]/[x]', layouts: ['two params'], guards: ['g'] },
+  ]
+  const { routes } = writeManifest(dist(), [], '/', [], server(['/docs/a/b', '/docs/a/b/c']), parts)
+  expect(routes['/docs/a/b']!.layouts).toEqual(['two params'])
+  expect(routes['/docs/a/b']!.guards).toEqual(['g'])
+  expect(routes['/docs/a/b/c']!.layouts).toEqual(['catch-all'])
+})

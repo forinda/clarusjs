@@ -158,10 +158,10 @@ export const handleError: HandleError = ({ error, request, locals }) => {
 ## Endpoints
 
 ```ts
-type RequestHandler = (context: LoadContext) => Response | Promise<Response>
+type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>
 ```
 
-A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)) and returns a `Response`.
+A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)), without `status()`: it sets its status on the `Response` it returns.
 
 ```ts
 // src/pages/api/items.ts

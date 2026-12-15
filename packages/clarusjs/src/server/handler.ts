@@ -329,6 +329,9 @@ function byOrder(a: { path: string; keys: string[]; rest: number }, b: { path: s
   return Math.sign(a.rest) - Math.sign(b.rest) || (a.rest ? depth(b) - depth(a) || a.rest - b.rest : 0) || a.keys.length - b.keys.length || depth(b) - depth(a)
 }
 
+/** @internal The server's matching order for two routes as their files name them: for anything listing routes as the server picks them (the build manifest). */
+export const routeOrder = (a: string, b: string): number => byOrder({ path: a, ...compile(a) }, { path: b, ...compile(b) })
+
 /** '/src/pages/index.tscl' → '/', '/src/pages/blog/index.tscl' → '/blog', '/src/pages/about.md' → '/about' (any page source) */
 /**
  * A redirect for a server page's `load()` to return: `return redirect('/login')`. 302 by default; 301 or 308 for
