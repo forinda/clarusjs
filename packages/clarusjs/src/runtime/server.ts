@@ -25,6 +25,17 @@ export function island(name: string, src: string, props: Record<string, unknown>
   return `<cl-island c="${escape(name)}" src="${escape(src)}" p="${escape(toBrowser(props))}"${s}${a}${d}${k}>${html}</cl-island>`
 }
 
+type Spaces = { space?<T>(key: string | null, html: () => T): T }
+/** #1570: `html` with useId() ids from a data-cl-persist element's own space, by its key (see server/handler.ts). @internal */
+export function persistIds<T>(key: unknown, html: () => T): T {
+  // not persisted: island() writes no data-cl-persist
+  return key == null || key === false ? html() : ((globalThis as { __clScope?: Spaces }).__clScope?.space?.(String(key), html) ?? html())
+}
+/** #1570: `html` with useId() ids from the page's data-cl-swap region space. @internal */
+export function regionIds<T>(html: () => T): T {
+  return (globalThis as { __clScope?: Spaces }).__clScope?.space?.(null, html) ?? html()
+}
+
 const DEPTH = 256
 /**
  * A component's depth in the render, from its parent's (`opts.d`). Past the limit, an error naming the component: data

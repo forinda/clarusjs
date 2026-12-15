@@ -73,30 +73,49 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
   busy: () => !!stores.getStore(),
-  // useId(): the request's counter, after its page's prefix (see handler.fetch)
+  // useId(): the next id of the space it's made in: a persisted element's or the swap region's (#1570), else the
+  // page's (see handler.fetch). Each space counts from 0 in the request's store map, under its prefix.
   id: () => {
     const own = stores.getStore()!
-    const n = own.get(ID) as number
-    own.set(ID, n + 1)
-    return (own.get(PREFIX) as string) + n
+    const prefix = spaces.getStore() ?? (own.get(PREFIX) as string)
+    const n = (own.get(prefix as unknown as object) as number | undefined) ?? 0
+    own.set(prefix as unknown as object, n + 1)
+    return prefix + n
+  },
+  // #1570 (persistIds, regionIds): a swap keeps persisted elements, and everything outside the region, with their
+  // ids, though the page's render may change by the next visit. Their ids come from spaces new content never uses: a
+  // persisted element's from its key and which one with that key it is (the spot the swap gives it), the region's apart.
+  space: <T,>(key: string | null, html: () => T): T => {
+    const own = stores.getStore()
+    if (!own) return html()
+    if (key === null) return spaces.run(`${own.get(PREFIX)}r`, html)
+    const nth = `cl:p:${key}` as unknown as object
+    const n = (own.get(nth) as number | undefined) ?? 0
+    own.set(nth, n + 1)
+    return spaces.run(`cl-${hash(`\0${key}\0${n}`)}-`, html)
   },
 }
-// The request's useId() counter and prefix, in its store map: strings, so another copy of this module reads them too.
-const ID = 'cl:id' as unknown as object
+// The request's useId() prefix, in its store map: a string, so another copy of this module reads it too.
 const PREFIX = 'cl:prefix' as unknown as object
+// The id space useId() is in (#1570): its prefix, across awaits.
+const spaces = ((globalThis as { __clIdSpaces?: AsyncLocalStorage<string | undefined> }).__clIdSpaces ??= new AsyncLocalStorage<string | undefined>())
 /**
  * useId()'s prefix for a page (#1557 review): a hash of its path (without a trailing slash) and query. answer() gives
  * it the page's URL once routing has told a fragment or data request (/index.frag.html, /__data.json) from a page whose
  * param has that name. Each page's ids are then its own: a fragment swap keeps elements from the previous page
- * (data-cl-persist, everything outside the region) beside the new page's, and a shared cl-0 would point a label or
- * ARIA reference at the wrong one. The page and its fragment render the same ids.
+ * (everything outside the region) beside the new page's region, and a shared cl-0 would point a label or ARIA
+ * reference at the wrong one (persisted elements and the region have spaces of their own: __clScope.space). The page
+ * and its fragment render the same ids.
  * ponytail: a 53-bit hash (cyrb53), so two pages share ids only if their URLs hash alike: about 1 in 180 million for a
  * 10,000-page site (birthday bound n²/2^54), and it matters only when both make ids and one's elements outlive the
  * swap. Only the URL itself as the prefix would rule it out, at the cost of long, escaped ids.
  */
 function idPrefix(url: string): string {
   const u = new URL(url)
-  const key = u.pathname.replace(/\/+$/, '') + u.search
+  return `cl-${hash(u.pathname.replace(/\/+$/, '') + u.search)}-`
+}
+/** cyrb53: a 53-bit hash of `key`, in base 36. */
+function hash(key: string): string {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
   for (let i = 0; i < key.length; i++) {
@@ -106,7 +125,7 @@ function idPrefix(url: string): string {
   }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
-  return `cl-${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}-`
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
 }
 /** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */
 const detached = <M>(loaders: Record<string, () => Promise<M>> | undefined) =>
@@ -960,7 +979,7 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[ID, 0], [PREFIX, idPrefix(request.url)]]), () => respond(request)))
+  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[PREFIX, idPrefix(request.url)]]), () => spaces.run(undefined, () => respond(request))))
   return handler
 }
 

@@ -35,6 +35,8 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
       // In an island, its slot range (#465): the content in it is the outer island's (runtime/dom.ts owner()).
       return ctx?.island ? `__cl_join(["<!--[s-->", ${placed}, "<!--]s-->"])` : placed
     }
+    // #1570: the content's ids in their own space (a persisted element's key, or the swap region); in the browser, as is.
+    if (n.kind === 'ids') return idSpace(n.key && wrapExpr(rw.expr(n.key)), htmlExpr(n.nodes, rw, top), ctx) // the same level: top too
     if (n.kind === 'connect' || n.kind === 'use') return '""' // its marker is static; the browser connects it
     // Read once, by its name, for the nodes inside (a plain value there, even where the browser's wiring has a signal).
     if (n.kind === 'let') return `((${n.name}) => ${htmlExpr(n.nodes, rw.without([n.name]), ctx)})(${wrapExpr(rw.expr(n.expr))})`
@@ -76,7 +78,10 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
       return `((__cl_l) => __cl_l.length ? ${rows} : ${n.empty ? `(${htmlExpr(n.empty, rw, ctx)})` : '""'})([...(${list} ?? [])])`
     }
     if (n.kind === 'component') {
-      const plain = componentCall(n, rw, ctx)
+      // #1570: a component written with data-cl-persist (a prop) or data-cl-swap (a mark) renders in that id space.
+      const persist = n.props.find((p) => p.name.toLowerCase() === 'data-cl-persist')
+      const swap = n.marks?.some((m) => m.name === 'data-cl-swap')
+      const plain = persist || swap ? idSpace(persist ? wrapExpr(rw.expr(persist.expr)) : null, componentCall(n, rw, ctx), ctx) : componentCall(n, rw, ctx)
       // In an island: a child that awaits (a promise) is an error naming both, when the server renders it.
       const call = ctx?.island ? `__cl_sync(${plain}, ${JSON.stringify(n.name)}, ${JSON.stringify(ctx.island)})` : plain
       return n.region >= 0 ? `__cl_regionHtml(${n.region}, () => ${call})` : call
@@ -113,6 +118,9 @@ export function componentCall(n: Extract<IRNode, { kind: 'component' }>, rw: Rew
   if (opts.length) return `${renderName(n.name)}({ ${props} }, ${slotsArg ?? 'undefined'}, { ${opts.join(', ')} })`
   return slotsArg ? `${renderName(n.name)}({ ${props} }, ${slotsArg})` : `${renderName(n.name)}({ ${props} })`
 }
+
+/** Server: `html`'s useId() ids from a persisted element's space (key), or the swap region's (null). Browser: `html`. */
+const idSpace = (key: string | null, html: string, ctx?: ServerCtx) => (!ctx ? html : key === null ? `__cl_regionIds(() => ${html})` : `__cl_persistIds(${key}, () => ${html})`)
 
 const filled = (n: IRNode) => n.kind !== 'static' || !!n.html.trim()
 
@@ -157,7 +165,7 @@ export function walk(nodes: IRNode[]): IRNode[] {
       : n.kind === 'for' ? [...walk(n.nodes), ...walk(n.empty ?? [])]
       : n.kind === 'component' ? [...walk(n.children), ...n.fills.flatMap((f) => walk(f.nodes))]
       : n.kind === 'slot' ? walk(n.fallback)
-      : n.kind === 'let' ? walk(n.nodes)
+      : n.kind === 'let' || n.kind === 'ids' ? walk(n.nodes)
       : []),
   ])
 }

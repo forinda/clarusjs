@@ -145,7 +145,7 @@ function rewriter(signals: Signals): Rewriter {
 function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ctx: string, outer: Signals, depth: number): string[] {
   // A value read once (a `let`) is a derived signal here, and what's inside it is wired in this scope.
   const lets: Extract<IRNode, { kind: 'let' }>[] = []
-  const flat = (list: IRNode[]): IRNode[] => list.flatMap((n) => (n.kind === 'let' ? (lets.push(n), flat(n.nodes)) : [n]))
+  const flat = (list: IRNode[]): IRNode[] => list.flatMap((n) => (n.kind === 'let' ? (lets.push(n), flat(n.nodes)) : n.kind === 'ids' ? flat(n.nodes) : [n]))
   const nodes = flat(scoped)
   const signals: Signals = lets.length ? new Map([...outer, ...lets.map((l) => [l.name, 'derived'] as const)]) : outer
   const rw = rewriter(signals)
