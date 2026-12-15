@@ -2,7 +2,7 @@
 title: "Pages and routes"
 group: "Introduction"
 order: 5
-description: "File-based routes in clarusjs, dynamic routes with [param] segments, entries() to list their pages and load() for their data."
+description: "File-based routes in clarusjs, dynamic routes with [param] segments, catch-all routes, entries() to list their pages and load() for their data."
 ---
 
 # Pages and routes
@@ -16,6 +16,7 @@ description: "File-based routes in clarusjs, dynamic routes with [param] segment
       <tr><td><code>src/pages/about.tscl</code></td><td><code>/about</code></td></tr>
       <tr><td><code>src/pages/blog/index.tscl</code></td><td><code>/blog</code></td></tr>
       <tr><td><code>src/pages/users/[id].tscl</code></td><td><code>/users/ada</code>, <code>/users/42</code>, …</td></tr>
+      <tr><td><code>src/pages/docs/[...slug].tscl</code></td><td><code>/docs/a</code>, <code>/docs/a/b/c</code>, …</td></tr>
     </tbody>
   </table>
 
@@ -34,6 +35,52 @@ A segment in square brackets matches any one segment of the URL. Its value reach
 
 A file without brackets wins over a dynamic one, so `src/pages/users/new.tscl` handles `/users/new`.
 
+## Catch-all routes {since=0.28.0}
+
+A last segment written `[...name]` matches the rest of the URL, one or more segments deep. Its value is the rest of the path, decoded, with its segments joined by `/`: `src/pages/docs/[...slug].tscl` gets `slug: 'guide/install'` at `/docs/guide/install`.
+
+```tscl
+{{-- src/pages/docs/[...slug].tscl --}}
+<script lang="ts">
+  const { slug } = defProps<{ slug: string }>()
+</script>
+
+<h1>{{ slug }}</h1>
+```
+
+`[[...name]]`, in double brackets, also matches the folder itself, with the value `''`: `src/pages/docs/[[...slug]].tscl` answers `/docs` too.
+
+An endpoint can be a catch-all as well, to hand every path under a folder to a library that does its own routing, such as Auth.js or a sub-router:
+
+```ts
+// src/pages/api/auth/[...auth].ts: /api/auth/signin, /api/auth/callback/github, …
+import type { RequestHandler } from 'clarusjs/server'
+import { auth } from '../../../auth.ts'
+
+export const GET: RequestHandler = ({ request }) => auth.handler(request)
+export const POST: RequestHandler = ({ request }) => auth.handler(request)
+```
+
+When more than one route matches, a literal segment wins over `[param]`, which wins over `[...name]`, which wins over `[[...name]]`. So `src/pages/docs/index.tscl` answers `/docs`, `src/pages/docs/[page].tscl` answers `/docs/intro`, and `src/pages/docs/[...slug].tscl` answers anything deeper. Every route without a catch-all is tried first; among catch-alls, the one with more segments before it goes first.
+
+- A catch-all must be the last segment of its route, and a folder has at most one: `[...name]` and `[[...name]]` side by side fail the build, and `clarusjs check` reports both on the page.
+- A catch-all route can be `'static'` or `'server'`, not `'client'` yet.
+- [`href()`](/reference/navigation#href) fills it in segment by segment: `href('/docs/[...slug]', { slug: 'guide/install' })` is `/docs/guide/install`. It refuses an empty, `.` or `..` segment.
+- The value is a path the visitor chose: check it before using it to read a file.
+
+On a host, the adapters send a server catch-all's paths to the server:
+
+| Adapter | `/docs/[...slug]` | `/docs/[[...slug]]` |
+|---|---|---|
+| Netlify | `/docs/:slug+` | `/docs/:slug*` |
+| Vercel | `^/docs/[^/]+(?:/[^/]+)*/?$` | `^/docs(?:/[^/]+(?:/[^/]+)*)?/?$` |
+| Cloudflare | `/docs/*` | `/docs`, `/docs/*` |
+| Node (`clarusjs serve`) | the router | the router |
+
+::: tip
+This site has a catch-all endpoint: [/api/demo-rest/a/b](/api/demo-rest/a/b) answers `{"path":"a/b"}`, from `src/pages/api/demo-rest/[...path].ts`.
+:::
+
 ## Listing the pages to build
 
 A static build has to know which pages a dynamic route has. Export `entries()` from a `.load.ts` file next to the page; it returns one object per page, and may be async.
@@ -47,7 +94,7 @@ export function entries() {
 }
 ```
 
-A dynamic route without `entries()` fails the build and names the file to add. Each value must be a non-empty string without `/`, and not `.` or `..`, so a page can never be written outside its folder. Other characters are fine: `{ id: 'grace hopper' }` becomes `/users/grace%20hopper`.
+A dynamic route without `entries()` fails the build and names the file to add. Each value must be a non-empty string without `/`, and not `.` or `..`, so a page can never be written outside its folder. Other characters are fine: `{ id: 'grace hopper' }` becomes `/users/grace%20hopper`. A catch-all's value is a path: `{ slug: 'guide/install' }` is two segments, each checked the same way, and `{ slug: '' }` is the folder of a `[[...slug]]` route.
 
 ## Loading data
 
