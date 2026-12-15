@@ -52,3 +52,11 @@ test("a > in a comment or string in a @type's type parameters doesn't close them
   const src = "@type Box<T /* > */> = { v: T }\n@type Pick<K extends 'a>b'> = K\n<p></p>\n"
   expect(parse(src, 'x.tscl').types.map((t) => [t.name, t.params, t.type])).toEqual([['Box', '<T /* > */>', '{ v: T }'], ['Pick', "<K extends 'a>b'>", 'K']])
 })
+
+// #1512 review: every comment in a trailing sequence is skipped; regex literals in defaults and escaped quotes in type parameters are no comment or string end.
+test('a sequence of trailing comments after @import and @event is skipped', () => {
+  const src = "@import card from './card.tscl' /* first */ // second\n@event close /* first */ // second\n<p></p>\n"
+  const p = parse(src, 'x.tscl')
+  expect(p.imports.map((m) => [m.name, m.from])).toEqual([['card', './card.tscl']])
+  expect(p.events.map((e) => [e.name, e.type])).toEqual([['close', 'void']])
+})
