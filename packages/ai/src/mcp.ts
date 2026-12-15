@@ -114,7 +114,10 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
       async run(args) {
         const flow = str(args.flow)
         if (flow !== undefined && !FLOWS.includes(flow)) throw new Refused(`flow must be one of ${FLOWS.join(', ')}`)
-        const run = await runClarus(['explain', ...(str(args.route) ? [str(args.route)!] : []), ...(flow ? ['--flow', flow] : []), ...(args.json === true ? ['--json'] : []), '--root', rootOf(args)], options.cwd)
+        const route = str(args.route)
+        // A route is a path: one starting with - would be read as a flag. Options first, then -- and the route.
+        if (route !== undefined && !route.startsWith('/')) throw new Refused('route must start with / (a path such as /guide/intro)')
+        const run = await runClarus(['explain', ...(flow ? ['--flow', flow] : []), ...(args.json === true ? ['--json'] : []), '--root', rootOf(args), ...(route ? ['--', route] : [])], options.cwd)
         if (run.stopped) return reply(run.stderr, true)
         return run.status ? reply(run.stderr.trim() || run.stdout.trim(), true) : reply(run.stdout.trim())
       },
