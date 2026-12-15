@@ -5,11 +5,18 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { state } from 'clarusjs/runtime'
 import { Plugin, Selection } from 'prosemirror-state'
 import { composerExtensions } from '../src/extensions/composer.ts'
-import { createEditor, type Editor } from '../src/core/editor.ts'
+import { createEditor as create, type Editor } from '../src/core/editor.ts'
 import { defineExtension } from '../src/core/extension.ts'
 import { editor as editorBehaviour, editorOf } from '../src/behaviours/editor.ts'
 
-afterEach(() => { document.body.innerHTML = '' })
+// each view destroyed: a focused one's selection timer (20 ms, prosemirror-view's focus handler) would otherwise fire
+// after the DOM environment is gone (document is not defined); a destroyed view's timer does nothing
+const editors: Editor[] = []
+const createEditor: typeof create = (options) => { const ed = create(options); editors.push(ed); return ed }
+afterEach(() => {
+  for (const ed of editors.splice(0)) ed.destroy()
+  document.body.innerHTML = ''
+})
 const mount = () => { const el = document.createElement('div'); document.body.append(el); return el }
 const type = (ed: Editor, text: string) => ed.view.dispatch(ed.view.state.tr.insertText(text))
 const key = (ed: Editor, key: string, init: KeyboardEventInit = {}) => {
