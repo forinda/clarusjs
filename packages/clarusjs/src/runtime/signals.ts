@@ -382,8 +382,9 @@ let browserIds = 0
  * SVG `<defs>` reference. Call it at the top level of a script, `const id = useId()`, and derive more from it
  * (`id + '-hint'`). On the server each request counts from 0 after a prefix taken from the page's URL (`cl-1x2y3z-0`):
  * a page renders the same ids while its render order and useId() calls stay the same, and each page has its own prefix
- * (a 53-bit hash of the URL, so a clash is rare, not impossible), so an element kept across a fragment swap keeps ids
- * the new page doesn't use. An island keeps the id the server made. Ids made in the browser (a branch or row it renders) are `cl-b0`, `cl-b1`…
+ * (a 53-bit hash of the URL, so a clash is rare, not impossible). Inside a data-cl-persist element the ids come from
+ * its key's own space, and inside the data-cl-swap region from the page's region space (#1570), so what a fragment
+ * swap keeps never shares an id with the new page. An island keeps the id the server made. Ids made in the browser (a branch or row it renders) are `cl-b0`, `cl-b1`…
  * @example
  * ```ts
  * import { useId } from 'clarusjs/runtime'
