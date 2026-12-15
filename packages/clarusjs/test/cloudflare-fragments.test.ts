@@ -66,3 +66,15 @@ test('review: a wrangler config with html_handling "none" gets no rules; fragmen
   expect(existsSync(resolve(client, '_redirects'))).toBe(false)
   expect(await get(client, '/blog/post/index.frag.html', 'none')).toEqual([200, '<p>post frag</p>'])
 })
+
+// #1587 review: a commented-out setting is not the setting.
+test.each([
+  ['wrangler.jsonc', '{\n  // "html_handling": "none",\n  /* "html_handling": "none" */\n  "assets": { "directory": "dist/client", "binding": "https://x.example/a" }\n}'],
+  ['wrangler.toml', '[assets]\ndirectory = "dist/client"\n# html_handling = "none"\n'],
+])('a commented-out html_handling "none" in %s still gets the rules', (name, text) => {
+  const client = site()
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-cf-root-'))
+  writeFileSync(resolve(root, name), text)
+  writeCloudflareWorker(client, client, [], '/', true, root)
+  expect(readFileSync(resolve(client, '_redirects'), 'utf8')).toContain('/*/index.frag.html /:splat/index.frag 200')
+})

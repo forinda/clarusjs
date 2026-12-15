@@ -155,8 +155,9 @@ for (const [status, page] of [[404, '404'], [500, '500']] as const) {
 }
 
 // #1545: a guarded client route's data redirects a visitor who may not see it (a guard's sign-in page). The router
-// doesn't follow it as data (#1543); on the first render, it goes where the redirect leads, as a full load would.
-test('#1545: a first render whose data redirects goes where the redirect leads', async () => {
+// doesn't follow it as data (#1543); on the first render, it opens the data's address, so the browser follows the
+// redirect itself: to any origin (an external sign-in page needs no CORS), as a full load would (#1587 review).
+test('#1545: a first render whose data redirects opens it, for the browser to follow', async () => {
   vi.resetModules()
   history.replaceState(null, '', '/app/9')
   const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
@@ -172,8 +173,8 @@ test('#1545: a first render whose data redirects goes where the redirect leads',
   const replace = vi.spyOn(location, 'replace').mockImplementation(() => {})
   try {
     await import('../../src/runtime/router.ts?first=' + 'redirect')
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('https://x.test/login?next=%2Fapp%2F9'))
-    expect(got).toEqual(['/app/9/__data.json manual', '/app/9/__data.json follow'])
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/app/9/__data.json'))
+    expect(got).toEqual(['/app/9/__data.json manual']) // no fetch of the target: it may be another origin's
   } finally {
     replace.mockRestore()
     routes.remove()
@@ -181,7 +182,7 @@ test('#1545: a first render whose data redirects goes where the redirect leads',
   }
 })
 
-// #1587 review: a navigation taken over while the redirect's target is fetched wins; the stale redirect doesn't replace it.
+// #1587 review: a navigation taken over while the first render's data is fetched wins; its redirect is dropped.
 test('#1545: a first-render redirect found after a newer navigation started is dropped', async () => {
   vi.resetModules()
   let current = 0
@@ -194,10 +195,9 @@ test('#1545: a first-render redirect found after a newer navigation started is d
   shell.remove()
   document.head.append(routes)
   let followed!: () => void
-  vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
-    if (init?.redirect === 'manual') return { ok: false, status: 0, type: 'opaqueredirect' }
+  vi.stubGlobal('fetch', async () => {
     await new Promise<void>((done) => (followed = done))
-    return { ok: true, status: 200, url: 'https://x.test/login' }
+    return { ok: false, status: 0, type: 'opaqueredirect' }
   })
   const replace = vi.spyOn(location, 'replace').mockImplementation(() => {})
   try {

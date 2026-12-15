@@ -27,7 +27,9 @@ export async function refresh(): Promise<void> {
     const response = await fetch('/api/demo-session')
     if (!response.ok) throw new Error(`${response.status}`)
     const { user } = (await response.json()) as { user: User | null }
-    if (asked === revision) session.set(user)
+    // Only the latest change counts: an older check answering late changes nothing.
+    if (asked !== revision) return
+    session.set(user)
     unchecked.set(false)
   } catch {
     if (asked === revision) unchecked.set(true)

@@ -174,7 +174,9 @@ export function setSession(user: User | null) {
 export async function refresh() {
   const asked = ++revision
   const response = await fetch('/api/session')
-  if (response.ok && asked === revision) session.set((await response.json()).user)
+  if (!response.ok) return
+  const { user } = await response.json()
+  if (asked === revision) session.set(user) // checked once the body is in: a sign-out may arrive meanwhile
 }
 
 if (browser) {

@@ -33,7 +33,10 @@ export function cloudflareRoutes(route: string, prefix: string, fragments = fals
 const FRAGMENT_RULES = ['/index.frag.html /index.frag 200', '/*/index.frag.html /:splat/index.frag 200']
 function serveFragments(client: string, root?: string): void {
   const config = root && ['wrangler.json', 'wrangler.jsonc', 'wrangler.toml'].map((f) => resolve(root, f)).find(existsSync)
-  if (config && /html_handling["']?\s*[:=]\s*["']none["']/.test(readFileSync(config, 'utf8'))) return
+  // Comments out first (JSONC's // and /* */, TOML's #), so a commented-out setting isn't read as one.
+  // ponytail: a // or # after a space inside a string value is taken for a comment; a real parser if that matters.
+  const text = config && readFileSync(config, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)(\/\/|#).*$/gm, '$1')
+  if (text && /html_handling["']?\s*[:=]\s*["']none["']/.test(text)) return
   const file = resolve(client, '_redirects')
   const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((l) => !FRAGMENT_RULES.includes(l.trim())) : []
   const exact = (l: string) => /^\s*\/\S*/.test(l) && !/[*:]/.test(l.trim().split(/\s+/)[0]!)
