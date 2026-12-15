@@ -327,6 +327,13 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 
 /* On this page */
 .toc { position: sticky; top: var(--header-height); align-self: start; max-height: calc(100vh - var(--header-height)); overflow-y: auto; padding: 36px 16px; font-size: var(--text-md); }
+/* Short screens (a landscape phone, 400% zoom): a sticky header would take a fifth of the height or more, so it
+   scrolls with the page, and the columns beside the content stick to the top instead (#916). */
+@media (max-height: 500px) {
+  html { scroll-padding-top: 16px; }
+  .site-header { position: static; }
+  :is(.sidebar[popover], .toc) { top: 0; max-height: 100vh; }
+}
 .toc p { margin: 0 0 8px; font-weight: var(--ui-weight-semibold, 600); }
 .toc ul, .toc-inline ul { @apply list-none m-0 p-0; }
 .toc li, .toc-inline li { margin: 0 0 6px; }
