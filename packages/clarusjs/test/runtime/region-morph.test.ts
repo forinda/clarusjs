@@ -63,3 +63,35 @@ test('an attribute the child no longer renders is removed; equal HTML leaves the
   expect(lnk.getAttribute('title')).toBe('big')
   mo.disconnect()
 })
+
+// #844 item 3 follow-up: a stateless child that the island patches so that a nested island inside it is dropped (its
+// @if went false, nothing added) released that island only at some later, unrelated attachAll: its effects, listeners
+// and timers ran on.
+test('a nested island a patched child drops is disposed, once', async () => {
+  const { onDispose } = await import('../../src/runtime/signals.ts')
+  const ctr = "<script lang=\"ts\">\n  let k = state(0)\n</script>\n<button type=\"button\" class=\"ctr\" (click)=\"k++\">{{ k }}</button>\n"
+  const wrap = "@import ctr from './ctr.tscl'\n@input show: boolean = false\n<div class=\"w\">@if (show) {\n<ctr />\n}</div>\n"
+  const outer = "@import wrap from './wrap.tscl'\n<script>\n  let show = state(true)\n</script>\n<button class=\"tog\" (click)=\"show = !show\">t</button>\n<wrap [show]=\"show\" />\n"
+  const server = (src: string, file: string) => compile(src, { file, target: 'server', clientUrl: `/${file}.js` }).code
+  const ctrS = server(ctr, 'ctr.tscl'), wrapS = server(wrap, 'wrap.tscl')
+  const deps = { './wrap.tscl': wrapS, './wrap.tscl?render': wrapS, './ctr.tscl': ctrS, './ctr.tscl?render': ctrS }
+  const s = await importCode(compile(outer, { file: 'outer.tscl', target: 'server', clientUrl: '/outer.js' }).code, 'drop-s', deps)
+  const inner = await importCode(compile(ctr, { file: 'ctr.tscl', target: 'client' }).code, 'drop-ctr', {})
+  let gone = 0
+  const modules: Record<string, unknown> = {
+    '/outer.js': await importCode(compile(outer, { file: 'outer.tscl', target: 'client' }).code, 'drop-c', deps),
+    // the nested island's attach scope: what it wired is released with it
+    '/ctr.tscl.js': { attach: (el: Element, p: object, st: object) => { inner.attach(el, p, st); onDispose(() => gone++) } },
+  }
+  document.body.innerHTML = await s.render({})
+  await attachAll(document, async (src) => modules[src] as never)
+  $('.ctr').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  expect($('.ctr').textContent).toBe('1') // attached
+  $('.tog').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await new Promise((r) => setTimeout(r, 0))
+  expect($('.ctr')).toBeNull()
+  expect(gone).toBe(1)
+  $('.tog').dispatchEvent(new MouseEvent('click', { bubbles: true })) // shown again: a new island, the old one stays gone
+  await new Promise((r) => setTimeout(r, 0))
+  expect(gone).toBe(1)
+})
