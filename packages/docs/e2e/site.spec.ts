@@ -4578,7 +4578,7 @@ test('attributes guide: an iframe shows a page of the site whose path comes from
   // A value that tries to leave the path is text inside it: this site's 404, not another site
   await page.locator('.frame-demo').getByLabel('Color').selectOption({ label: '//example.com' })
   await expect(frame).toHaveAttribute('src', '/demos/swatch/%2F%2Fexample.com')
-  await expect.poll(() => page.frames().map((f) => f.url())).toContain('http://localhost:4321/demos/swatch/%2F%2Fexample.com')
+  await expect.poll(() => page.frames().map((f) => f.url())).toContain(new URL('/demos/swatch/%2F%2Fexample.com', page.url()).href)
 })
 
 test('navigation guide: a search started elsewhere leaves focus on a control the swap keeps (data-cl-persist) (#802)', async ({ page }) => {
