@@ -37,7 +37,8 @@ export const sidebar: Section[] = [
     groups: [
       { title: 'Getting started', icon: 'rocket', items: [] },
       { title: 'Writing', icon: 'file', items: [] },
-      { title: 'Theme', icon: 'layers', items: [] },
+      // A group inside a group (#1498): its pages name it in their frontmatter.
+      { title: 'Theme', icon: 'layers', items: [{ title: 'Lessons', collapsed: true, items: [] }] },
       { title: 'Versions', icon: 'book', items: [] },
       { title: 'Deploying', icon: 'download', items: [] },
     ],

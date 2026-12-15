@@ -27,7 +27,13 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
   } catch {} // a malformed %-escape names no page
 }
 
-/** Render the client route at `url` (`found`: its match in the route table) into the document. False when a newer navigation won. */
+// The status of the last data request the server answered with an error: the first render's 404 or 500 page.
+let status = 0
+
+/**
+ * Render the client route at `url` (`found`: its match in the route table) into the document. False when a newer
+ * navigation won. Rejects with 0 when the server answers its data with an error: the page loads normally (#1493).
+ */
 export async function show(
   url: URL,
   found: { r: string; params: Record<string, string> },
@@ -40,7 +46,7 @@ export async function show(
   const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
-    fetch(data, { signal }).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`${res.status} ${data}`)))),
+    fetch(data, { signal }).then((res) => (res.ok ? res.text() : Promise.reject((status = res.status, 0)))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
@@ -95,17 +101,23 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
     document.head.append(script)
     script.remove()
   }
-  await (globalThis as { __clAttach?: (root: ParentNode, navigated: 1) => Promise<void> }).__clAttach?.(document.body, 1) // 1: navigated (bytes)
+  // The first render (no navigation taken over yet) is the page's load, not a navigation (#905): the loader doesn't
+  // move focus or announce the title, and the #hash, missing when the browser looked for it, is gone to now (a
+  // same-document navigation: scroll and :target as the browser does them).
+  // ponytail: a reload's position isn't restored (the browser gave up before the page was in); keep it in
+  // sessionStorage on pagehide if that matters.
+  if (!latest && location.hash) location.replace(location.hash)
+  await (globalThis as { __clAttach?: (root: ParentNode, navigated: number) => Promise<void> }).__clAttach?.(document.body, latest && 1) // 1: navigated (bytes)
 }
 
 const routes = globalThis.document?.getElementById('cl-routes')
 if (routes) {
   const table = JSON.parse(routes.textContent!) as Entry[]
   // The first render is current until a navigation is taken over.
-  show(new URL(location.href), matchRoute(table, location.pathname)!, () => !latest).catch((err: Error) => {
+  show(new URL(location.href), matchRoute(table, location.pathname)!, () => !latest).catch(() => {
     if (latest) return
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
-    fetch(routes.dataset.base! + (/^404/.test(err.message) ? 404 : 500))
+    fetch(routes.dataset.base! + (status == 404 ? 404 : 500))
       .then((res) => (res.ok ? res.text() : Promise.reject()))
       .then((html) => swapIn(new DOMParser().parseFromString(html, 'text/html')), () => { document.body.textContent = 'Could not load page.' })
   })

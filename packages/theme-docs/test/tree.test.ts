@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { beforeAll, expect, test } from 'vitest'
-import { pager, pagesNav, type Section } from '../src/nav.ts'
+import { pager, pagesIn, pagesNav, type Section } from '../src/nav.ts'
 import { readPages, themeDocs } from '../src/vite.js'
 
 let dir = ''
@@ -97,7 +97,7 @@ test('updated: the last commit that touched the page (one git log for all pages)
 test("a section's index page belongs to it; an empty href falls to the first page of the first group with one", () => {
   const pages = [{ href: '/guide', title: 'Overview', file: 'guide/index.md', order: 0 }, { href: '/guidebook/x', title: 'Other', file: 'guidebook/x.md' }, { href: '/guide/a', title: 'A', file: 'guide/a.md', group: 'Late' }]
   const [guide] = pagesNav([{ key: 'guide', title: 'Guide', href: '', groups: [{ title: 'Empty', items: [] }, { title: 'Late', items: [] }] }], pages)
-  expect(guide!.groups.flatMap((g) => g.items.map((i) => i.href))).toEqual(['/guide/a', '/guide'])
+  expect(guide!.groups.flatMap((g) => pagesIn(g.items).map((i) => i.href))).toEqual(['/guide/a', '/guide'])
   expect(guide!.href).toBe('/guide/a')
 })
 
@@ -134,4 +134,16 @@ test('#371: a lesson (steps: true) gets the XP it can earn (50 + 10 a step + 20 
     { title: 'A', href: '/learn/a', xp: 50 + 3 * 10 + 20, minutes: 5 },
     { title: 'B', href: '/learn/b' },
   ])
+})
+
+test('#1498: a nested config group keeps its place; its pages are listed, and a page\'s frontmatter group can name it', () => {
+  const sections: Section[] = [{
+    key: 'guide', title: 'Guide', href: '/guide/start',
+    groups: [{ title: 'Basics', items: [{ title: 'Inner', items: [{ title: 'Getting started', href: '/guide/start', order: 1 }] }] }],
+  }]
+  const pages = [{ href: '/guide/start', title: 'Start', file: 'guide/start.md', group: 'Basics' }, { href: '/guide/inner2', title: 'Inner two', file: 'guide/inner2.md', group: 'Inner', order: 2 }]
+  const [guide] = pagesNav(sections, pages)
+  // /guide/start is listed (in the nested group): not added again; "Inner" takes the page that names it.
+  expect(guide!.groups).toEqual([{ title: 'Basics', items: [{ title: 'Inner', items: [{ title: 'Getting started', href: '/guide/start', order: 1 }, { title: 'Inner two', href: '/guide/inner2', order: 2 }] }] }])
+  expect(sections[0]!.groups[0]!.items[0]).toEqual({ title: 'Inner', items: [{ title: 'Getting started', href: '/guide/start', order: 1 }] }) // the config is not changed
 })
