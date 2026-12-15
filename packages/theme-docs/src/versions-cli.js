@@ -80,7 +80,8 @@ function snapshotCommand() {
     console.log(`${v.tag}: ${relative(site, archive)}`)
     if (!flag('--upload')) continue
     run('gh', ['release', 'upload', v.tag, archive, '--clobber'])
-    const versions = [v, ...listed.filter((a) => a.version !== v.version)]
+    // Keeps what the entry already had (its own build and out)
+    const versions = [{ ...listed.find((a) => a.version === v.version), ...v }, ...listed.filter((a) => a.version !== v.version)]
     versions.sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }))
     listed.splice(0, listed.length, ...versions)
     writeFileSync(listFile, JSON.stringify({ ...file, versions: listed }, null, 2) + '\n')
@@ -93,6 +94,8 @@ function snapshotCommand() {
  * @param {string} siteBase
  */
 function snapshot({ version, tag }, siteBase) {
+  // An entry listed by hand can bring its own build and out (a release built by another tool)
+  const entry = listed.find((a) => a.version === version)
   const base = `${siteBase}v${version}/`
   const repo = read('git', ['rev-parse', '--show-toplevel'])
   const tree = mkdtempSync(join(tmpdir(), 'docs-version-'))
@@ -101,8 +104,8 @@ function snapshot({ version, tag }, siteBase) {
     const dir = join(tree, relative(repo, site))
     const pm = packageManager(tree)
     run('sh', ['-c', file.install ?? pm.install], tree)
-    run('sh', ['-c', (file.build ?? pm.build).replace('{base}', base)], dir)
-    const out = join(dir, settings.out)
+    run('sh', ['-c', (entry?.build ?? file.build ?? pm.build).replaceAll('{base}', base)], dir)
+    const out = join(dir, entry?.out ?? settings.out)
     /** @type {Set<string>} */
     const escaping = new Set()
     for (const f of readdirSync(out, { recursive: true, encoding: 'utf8' })) {

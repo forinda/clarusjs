@@ -8,6 +8,8 @@
  * @property {string} version as shown and in the URL (/v0.19/): '0.19' before 1.0, '1' from it
  * @property {string} tag the release tag it's built from
  * @property {boolean} [retired] taken down: not served or listed; its URLs redirect to the latest docs
+ * @property {string} [build] its own build command (a release built by another tool), instead of the file's `build`
+ * @property {string} [out] its own built site, from the site's folder, instead of the file's `out`
  */
 /**
  * @typedef {object} VersionsFile versions.json, next to the site's Vite config
@@ -23,7 +25,7 @@
  * @property {string} [name] the project's name, for the banner ("the docs for <name> 0.19")
  * @property {string} [out] the built site, from the site's folder (default dist/client)
  * @property {string} [install] the install command (default: from the lockfile)
- * @property {string} [build] the build command; {base} is the version's base path (default: from the lockfile)
+ * @property {string} [build] the build command; every {base} is the version's base path (default: from the lockfile)
  * @property {Archived[]} [versions] the archived versions, newest first
  */
 /** @typedef {Required<Pick<VersionsFile, 'tag' | 'out'>> & VersionsFile & { repository?: string }} Settings */
@@ -194,11 +196,18 @@ export function markSnapshot(html, { version, path, base, name }) {
   const latest = base.replace(/\/$/, '') + path || '/'
   const banner =
     `<div class="${BANNER}" role="note" style="${STYLE}">You're reading the docs for ${name ?? 'version'} ${version}. ` +
-    `<a href="${latest}">Same page in the latest docs</a></div>`
+    // target: another generator's client router (VitePress's) takes over same-origin clicks but leaves these alone
+    `<a href="${latest}" target="_self">Same page in the latest docs</a></div>`
   let out = html.replace(/<body\b[^>]*>/, (tag) => tag + banner)
   if (!/<\/head>/.test(out)) return out
   out = out.replace(/<head\b[^>]*>/, (tag) => `${tag}<script>${archivedGuard(`${base}v${version}/`)}</script>`)
-  out = out.replace(/<link rel="canonical" href="([^"]*)">/, (_, href) => `<link rel="canonical" href="${href.replace(`${base}v${version}/`, base).replace(/\/$/, path === '/' ? '/' : '')}">`)
+  // Another generator's .html and /index.html paths become the latest docs' clean URL
+  out = out.replace(/<link rel="canonical" href="([^"]*)">/, (_, href) => {
+    const url = href.replace(`${base}v${version}/`, base).replace(/\/index\.html$/, '/').replace(/\.html$/, '')
+    return `<link rel="canonical" href="${url.replace(/\/$/, path === '/' ? '/' : '')}">`
+  })
+  // Replaces a robots meta of its own (index, follow), rather than adding a second
+  out = out.replace(/<meta\s+name=["']?robots["']?[^>]*>/gi, '')
   return out.replace('</head>', '<meta name="robots" content="noindex"></head>')
 }
 
