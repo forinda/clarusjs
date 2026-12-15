@@ -79,6 +79,18 @@ test('a same-origin link outside the base is a warning, not a failed build', asy
   expect(warnings.some((w) => /other-repo.*outside the base/.test(w))).toBe(true)
 })
 
+test('#1171: a link outside the base on many pages is one warning per href, with a count and a few pages', async () => {
+  const footer = '<a href="https://example.com/other-repo/">Sibling</a> <a href="https://example.com/other-repo/">Again</a>'
+  const page = (title: string) => `<html><head><title>${title}</title></head><body>${footer}</body></html>`
+  const root = app({ ...files, 'src/pages/about.tscl': page('About'), 'src/pages/a.tscl': page('A'), 'src/pages/b.tscl': page('B'), 'src/pages/c.tscl': page('C') })
+  const warnings: string[] = []
+  const logger = { info() {}, warn: (m: string) => warnings.push(m), warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+  await (await createBuilder({ root, configFile: false, base: '/docs/', customLogger: logger, plugins: [clarusjs({ routes, site: { url: 'https://example.com' } })] })).buildApp()
+  const outside = warnings.filter((w) => /outside the base/.test(w))
+  expect(outside).toHaveLength(1)
+  expect(outside[0]).toMatch(/^clarusjs: https:\/\/example\.com\/other-repo\/ is outside the base \/docs\/ .* in 4 pages: src\/pages\/\w+\.tscl:1, src\/pages\/\w+\.tscl:1, src\/pages\/\w+\.tscl:1, …$/)
+})
+
 test('a route that starts with the base itself is a warning: its links can\'t be told from the base\'s own', async () => {
   const root = app(files)
   const warnings: string[] = []
