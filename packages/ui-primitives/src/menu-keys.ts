@@ -41,13 +41,21 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
   let back: Element | null = null // where focus goes when an item is chosen: the trigger, or what had focus on opening
   let timer = 0
   // Where focus was before it opens: read on beforetoggle, as autofocus can move focus in before the toggle event
-  const before = (event: Event) => { if ((event as ToggleEvent).newState === 'open') back = triggerOf(top) ?? document.activeElement }
+  // Opening until its toggle event, which moves focus in: a second Enter (or click) on the trigger meanwhile is ignored,
+  // not a toggle that closes it again
+  let opening = false
+  const before = (event: Event) => {
+    if ((event as ToggleEvent).newState !== 'open') return
+    back = triggerOf(top) ?? document.activeElement
+    opening = true
+  }
   top.addEventListener('beforetoggle', before)
   const stops: (() => void)[] = [() => top.removeEventListener('beforetoggle', before)]
   for (const list of lists) {
     const items = itemsOf(list)
     const toggle = (event: Event) => {
       const { newState, oldState } = event as ToggleEvent
+      if (list === top) opening = false
       if (newState === oldState) return // closed and opened again in one task (a cancelled select): its focus stays
       const open = newState === 'open'
       const trigger = triggerOf(list)
@@ -87,6 +95,9 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
     event.preventDefault()
   }
   const click = (event: MouseEvent) => {
+    const trigger = triggerOf(top)
+    // Still open (an opening cancelled sends no toggle event)
+    if (opening && trigger?.contains(event.target as Node) && top.matches(':popover-open')) return event.preventDefault()
     const item = itemOf(event.target)
     if (!item || item.getAttribute('aria-disabled') === 'true' || subOf(item)) return
     if (item.getAttribute('role') !== 'menuitem') {
