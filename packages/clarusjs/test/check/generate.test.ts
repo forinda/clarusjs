@@ -1007,6 +1007,22 @@ export const nav = new Nav()
 }</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:9:64 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
 })
 
+test('b24 review (#1505): a guard inside a guarded callee ((isA(x) ? a : b).has(x)) is wrapped once each, as valid TypeScript', () => {
+  expect(check({ 'src/components/nav.tscl': `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const props = defProps<{ entry: Item | Group }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  const seen = new Set<Item | Group>()
+  const done = new Set<Item | Group>()
+  const other = (isGroup(props.entry) ? seen : done).has(props.entry) ? 1 : 0
+</script>
+<p>{{ other }}</p>
+@if ((isGroup(props.entry) ? seen : done).has(props.entry)) { <p>{{ (isGroup(props.entry) ? seen : done).has(props.entry) ? 'a' : 'b' }}</p> }
+<button (click)="(isGroup(props.entry) ? seen : done).has(props.entry) && seen.clear()">x</button>
+` })).toEqual([])
+})
+
 test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
   expect(check({ 'src/components/nav.tscl': `<script lang="ts">
   type Item = { href: string }

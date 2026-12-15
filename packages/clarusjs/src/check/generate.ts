@@ -100,18 +100,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
   let guardsUsed = false
   const copyExpr = (text: string, start: number, cond = false, statements = false) => {
     let from = 0
-    for (const [s, e] of guardCallees(text, cond, statements)) {
-      if (s > from) copy(text.slice(from, s), start + from)
-      emit('__cl_guard(')
-      copy(text.slice(s, e), start + s)
-      emit(')')
-      from = e
+    for (const [at, mark] of guardMarks(guardCallees(text, cond, statements))) {
+      if (at > from) copy(text.slice(from, at), start + from)
+      emit(mark)
+      from = at
       guardsUsed = true
     }
     if (from < text.length || !from) copy(text.slice(from), start + from)
   }
   // ...and as text, for an @if's condition repeated in a handler (guarded()).
-  const guardedText = (text: string) => guardCallees(text, true).reduceRight((t, [s, e]) => `${t.slice(0, s)}__cl_guard(${t.slice(s, e)})${t.slice(e)}`, text)
+  const guardedText = (text: string) => guardMarks(guardCallees(text, true)).reduceRight((t, [at, mark]) => t.slice(0, at) + mark + t.slice(at), text)
   // A handler's statements; one written as a function (`inc`, `(e) => f(e)`) is called with $event, as it runs (#832).
   const handler = (text: string, start: number) => {
     const f = handlerFunction(text)
@@ -465,13 +463,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // so a guard narrows a readonly input on its false side, as in the template
     const callees = guardCallees(from.code, false, true)
     const copyGuarded = (a: number, b: number) => {
-      for (const [s, e] of callees) {
-        if (s < a || e > b) continue
-        if (s > a) copy(body.slice(a, s), from.start + a)
-        emit('__cl_guard(')
-        copy(body.slice(s, e), from.start + s)
-        emit(')')
-        a = e
+      for (const [at, mark] of guardMarks(callees.filter(([s, e]) => s >= a && e <= b))) {
+        if (at > a) copy(body.slice(a, at), from.start + a)
+        emit(mark)
+        a = at
         guardsUsed = true
       }
       if (b > a) copy(body.slice(a, b), from.start + a)
@@ -997,6 +992,16 @@ const CLOSERS: [RegExp, (m: RegExpExecArray) => string][] = [
 ]
 
 type Node = { type: string; start: number; end: number }
+
+/**
+ * guardCallees' ranges as the text to insert where: `__cl_guard(` at each start, `)` at each end, in order. A range may
+ * hold another (`(isA(x) ? a : b).has(x)`): the inner one is wrapped inside the outer, so both still narrow.
+ */
+function guardMarks(ranges: [number, number][]): [number, string][] {
+  const marks = ranges.flatMap(([s, e]): [number, string, number][] => [[s, '__cl_guard(', -e], [e, ')', -s]])
+  // At one offset, ends before starts; the longer range opens first and closes last.
+  return marks.sort((x, y) => x[0] - y[0] || (x[1] === ')' ? 0 : 1) - (y[1] === ')' ? 0 : 1) || x[2] - y[2]).map(([at, mark]) => [at, mark])
+}
 
 /**
  * #1456: what to blank for an error at `offset` inside a <script> that parses (a script error that isn't about its
