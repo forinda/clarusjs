@@ -252,7 +252,8 @@ export function onNavigateError(fn: (to: URL, error: unknown) => void): void {
   // Where it was going: a navigation that failed before its URL changed (held while loading) never became current.
   let to = ''
   hook('navigate', (e) => { to = e.destination!.url })
-  hook('navigateerror', (e) => fn(new URL(to || location.href), e.error))
+  // A navigation cancelled (by a newer one, or stop()) is no failure (#1493)
+  hook('navigateerror', (e) => (e.error as Error)?.name != 'AbortError' && fn(new URL(to || location.href), e.error))
 }
 
 /**
