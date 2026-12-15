@@ -11,14 +11,20 @@ afterEach(() => warn.mockClear())
 const warnings = () => warn.mock.calls.map(([m]) => String(m))
 const call = (h: { fetch(r: Request): Promise<Response> }, path: string) => h.fetch(new Request(`http://x${path}`))
 
-test('setting locals for a static route warns once per route; a server route or a handle() that sets nothing does not', async () => {
+test('setting locals for a static route with a load() warns once per route; one without a load(), a server route or a handle() that sets nothing does not', async () => {
   const handle: Handle = ({ locals, request }) => { if (!new URL(request.url).pathname.startsWith('/quiet')) (locals as { user?: string }).user = 'ann' }
-  const h = createHandler(pages, { dev: true, modes, hooks: { handle } })
+  // Only a load() reads locals: /a has none, so a signed-in developer opening it gets no warning.
+  const data = { '/src/pages/b/[id].load.ts': async () => ({ load: () => ({}) }) }
+  const h = createHandler(pages, { dev: true, modes, data, hooks: { handle } })
   for (const path of ['/a', '/a', '/b/1', '/b/2', '/account']) await call(h, path)
   expect(warnings()).toEqual([
-    "[clarusjs] src/server.ts: handle() sets locals for /a, but /a is 'static': built once, it runs handle() only at build time, without a visitor. Make it 'server' (routes: { '/a': 'server' }) or move the logic to an endpoint.",
     "[clarusjs] src/server.ts: handle() sets locals for /b/[id], but /b/[id] is 'static': built once, it runs handle() only at build time, without a visitor. Make it 'server' (routes: { '/b/[id]': 'server' }) or move the logic to an endpoint.",
   ])
+  // A component's loader reads locals too: its page warns.
+  const withComponent = createHandler(pages, { dev: true, modes, componentLoaders: { '/a': ['/src/components/who.load.ts'] }, componentData: { '/src/components/who.load.ts': async () => ({ load: () => ({}) }) }, hooks: { handle } })
+  await call(withComponent, '/a')
+  expect(warnings()).toHaveLength(2)
+  expect(warnings()[1]).toContain('sets locals for /a,')
   const quiet = createHandler({ '/src/pages/quiet.tscl': page }, { dev: true, hooks: { handle } })
   await call(quiet, '/quiet')
   expect(warnings()).toHaveLength(2)

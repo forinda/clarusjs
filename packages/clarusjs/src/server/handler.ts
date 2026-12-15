@@ -701,13 +701,16 @@ export function createHandler(
   }
   /**
    * In development, handle() runs for every request; a static or client route runs it only when the build prerenders
-   * it, without a visitor. What it did for one (answered, set locals) warns, once per route.
+   * it, without a visitor. What it did for one (answered, or set locals for a route with a load()) warns, once per route.
    */
   const warned = new Set<string>()
   function builtOnceWarning(href: string, did: string): void {
     const { path, page } = routeOf(href)
     const mode = page && modeFor(path, modes)
     if (!mode || mode === 'server' || warned.has(path)) return
+    // Locals reach a page only through a load() (its own or a component's): a page without one can't miss them.
+    const file = match(path)?.route.file
+    if (did === 'sets locals for' && !(file && (data[`/${file.replace(/\.[^./]+$/, '.load.ts')}`] || options.componentLoaders?.[path]?.length))) return
     warned.add(path)
     console.warn(`[clarusjs] src/server.ts: handle() ${did} ${path}, but ${path} is '${mode}': built once, it runs handle() only at build time, without a visitor. Make it 'server' (routes: { '${path}': 'server' }) or move the logic to an endpoint.`)
   }
