@@ -116,8 +116,13 @@ export function flowTrace(manifest: Manifest, path: string, flow: Flow, project:
   }
   const attach = () => { for (const island of r.islands) step('browser', 'attach', island.src) }
   // The router: the page's data (a file, built once), then it renders the page and its layouts in the browser.
+  // Under a guard (#1545), the data is the server's answer, per request: handle(), the guards, then load().
   const routed = (navigated: boolean) => {
-    step('host', 'file', `dist/client/${dir}__data.json`)
+    if (r.guards?.length) {
+      if (project.handle) step('server', 'handle', 'src/server.ts')
+      for (const guard of r.guards) step('server', 'guard', guard)
+      if (project.exists(loadOf(file))) step('server', 'load', loadOf(file))
+    } else step('host', 'file', `dist/client/${dir}__data.json`)
     for (const layout of r.layouts ?? []) step('browser', 'render', layout)
     step('browser', 'render', file)
     if (navigated) hook('beforeSwap')

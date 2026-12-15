@@ -281,6 +281,22 @@ describe('--flow', () => {
     ])
   })
 
+  // #1545: a guarded client route's data is answered per request: handle(), its guards, its load(); then the router.
+  test('client route under a guard: the shell is a file, its data comes from the server', () => {
+    const root = site(['src/server.ts', 'src/pages/vault.tscl', 'src/pages/vault.load.ts'])
+    const manifest = { version: 1, routes: { ...routes, '/vault': { mode: 'client' as const, html: 'vault/index.html', loader: null, ...none, guards: ['src/pages/+guard.ts'] } } }
+    writeFileSync(resolve(root, 'dist/clarusjs-manifest.json'), JSON.stringify(manifest))
+    expect(steps(root, '/vault', 'full').map(line)).toEqual([
+      'server handle src/server.ts skipped',
+      'host file dist/client/vault/index.html continued',
+      'server handle src/server.ts continued',
+      'server guard src/pages/+guard.ts continued',
+      'server load src/pages/vault.load.ts continued',
+      'browser render src/pages/vault.tscl continued',
+      'browser swap src/pages/vault.tscl answered',
+    ])
+  })
+
   test('back: the navigator of the page it goes to (the router for a client route, fragments otherwise)', () => {
     const root = site(['dist/client/blog/hello/index.frag.html'])
     expect(steps(root, '/app', 'back')).toEqual(steps(root, '/app', 'client'))

@@ -120,6 +120,8 @@ if (routes) {
   // The first render is current until a navigation is taken over.
   show(new URL(location.href), matchRoute(table, location.pathname)!, () => !latest).catch((status) => {
     if (latest) return
+    // A redirect (a guard's, #1545): where it leads, as a full load of the page would go.
+    if (!status) return fetch(location.pathname.replace(/[/]*$/, '/__data.json')).then((res) => location.replace(res.url))
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
     fetch(routes.dataset.base! + (status == 404 ? 404 : 500))
       .then((res) => (res.ok ? res.text() : Promise.reject()))
