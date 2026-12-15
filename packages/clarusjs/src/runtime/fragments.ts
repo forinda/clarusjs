@@ -25,7 +25,7 @@ export async function swap(
   // address bar would keep the old URL), another deploy's page (its islands would import that build's modules beside
   // this one's, #923), or a body to swap with a marked region (a body only replaces a body). A 5xx, the page threw, is
   // reported (#1512 review).
-  if (!res.ok || res.redirected || build(doc) != build(document) || (next === doc.body) !== (old === document.body)) throw res.status
+  if (!res.ok || res.redirected || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
   preload(next, url)
   for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
@@ -41,9 +41,8 @@ export async function swap(
   // ponytail: sheets the new page doesn't list stay on (the navigator's budget has no room to turn them off, #824).
   let after: HTMLLinkElement | null = null
   for (const link of [...doc.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].reverse()) {
-    const key = sheet(link)
     link.remove()
-    after = have.find((l) => sheet(l) === key) ?? (loading.push(new Promise((done) => { link.onload = link.onerror = done })), document.head.insertBefore(link, after))
+    after = have.find((l) => sheet(l) == sheet(link)) ?? (loading.push(new Promise((done) => { link.onload = link.onerror = done })), document.head.insertBefore(link, after))
   }
   await Promise.all(loading)
   if (!(await isCurrent())) return
@@ -56,7 +55,8 @@ export async function swap(
   for (const spot of next.querySelectorAll('[data-cl-persist]')) {
     const at = new Text()
     const live = [...document.querySelectorAll(`[data-cl-persist="${CSS.escape(spot.getAttribute('data-cl-persist')!)}"]`)].find((e) => !kept.has(e))
-    if (live) spot.replaceWith(at), kept.set(live, at)
+    // Not a spot inside one already taken (#1512 review): its live element moves in with that one.
+    if (live && doc.contains(spot)) spot.replaceWith(at), kept.set(live, at)
   }
   document.title = doc.title
   old.before(next)

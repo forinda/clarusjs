@@ -194,6 +194,15 @@ test('#903: without moveBefore, a persisted element is moved with insertBefore; 
   expect(document.querySelectorAll('body')).toHaveLength(1)
 })
 
+test('#1512 review: a persisted element inside another moves in with it, not out of it', async () => {
+  document.body.innerHTML = '<main data-cl-swap><div id="outer" data-cl-persist="outer"><input id="inner" data-cl-persist="inner" value="typed"></div></main>'
+  const outer = document.getElementById('outer')
+  const inner = document.getElementById('inner')
+  await swap(new URL('http://x/b'), async () => new Response('<title>B</title><main data-cl-swap><h1>B</h1><div data-cl-persist="outer"><input data-cl-persist="inner"></div></main>'))
+  expect(document.querySelector('main > div')!.outerHTML).toBe('<div id="outer" data-cl-persist="outer"><input id="inner" data-cl-persist="inner" value="typed"></div>')
+  expect(outer!.isConnected && inner!.parentNode).toBe(outer)
+})
+
 // A navigation taken over the way the browser does it: handler() runs it; scroll() is the navigation's own scroll (to
 // the top, a #hash or the restored position), noted with the heading on screen when it runs.
 const navigateEvent = (url: string, seen: string[], info?: unknown) => {
