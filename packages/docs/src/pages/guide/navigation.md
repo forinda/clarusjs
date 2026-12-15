@@ -94,7 +94,7 @@ navigate('/inbox?selected=42', { scroll: false })  // the list stays where it wa
 
 ## Focus {since=0.25.0}
 
-After a page change, focus moves to the new page's heading (`main h1`, or the `#hash` target) and its title is announced, so keyboard and screen reader users know where they are. A navigation that keeps the scroll position keeps focus too: `setSearch()` from a search field leaves the field focused while the results change, and the title isn't announced on each keystroke. `focus` says otherwise, either way:
+After a page change, focus moves to the new page's heading (`main h1`; the `#hash` target, or an `autofocus` field in the new content, comes first) and its title is announced, so keyboard and screen reader users know where they are. A navigation that keeps the scroll position keeps focus too: `setSearch()` from a search field leaves the field focused while the results change, and the title isn't announced on each keystroke. `focus` says otherwise, either way:
 
 ```ts
 setSearch({ q }, { focus: true })              // a search page that does want to move to its heading

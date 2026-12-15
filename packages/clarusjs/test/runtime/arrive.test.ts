@@ -204,3 +204,19 @@ test('#905: focus moves without scrolling: the browser restores the scroll posit
   expect(focus).toHaveBeenCalledWith({ preventScroll: true })
   focus.mockRestore()
 })
+
+test('#905: an [autofocus] field in the swapped-in content takes focus before the heading; the #hash target still wins', () => {
+  document.body.innerHTML = '<main><h1>Search</h1><form><input name="q" autofocus></form></main>'
+  navigated(document.querySelector('main')!)
+  expect(document.activeElement).toBe(document.querySelector('input'))
+  history.replaceState(null, '', '/search#results')
+  document.body.innerHTML = '<main><h1>Search</h1><input autofocus><h2 id="results">Results</h2></main>'
+  navigated(document.querySelector('main')!)
+  expect(document.activeElement).toBe(document.getElementById('results'))
+})
+
+test('#905: an [autofocus] field outside the swapped region, or in an element kept across the swap, is not focused', () => {
+  document.body.innerHTML = '<header><input autofocus></header><div id="swap"><header data-cl-persist="h"><input id="kept" autofocus></header><main><h1>New</h1></main></div>'
+  navigated(document.getElementById('swap')!)
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+})

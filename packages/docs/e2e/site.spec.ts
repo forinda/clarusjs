@@ -1832,6 +1832,21 @@ test('a11y: after fragment navigation, focus is on the new heading and the title
   await expect(page.locator('h2#code-in-templates')).toBeFocused()
 })
 
+test('#905: after fragment navigation, an autofocus field in the new page takes focus; one in a kept element does not', async ({ page }) => {
+  // The new page's fragment gets a search field marked autofocus (no docs page has one).
+  await page.route('**/guide/lists/index.frag.html', async (route) => {
+    const body = (await (await route.fetch()).text()).replace(/(<h1[^>]*>.*?<\/h1>)/, '$1<input id="af" aria-label="Search" autofocus>')
+    await route.fulfill({ body, contentType: 'text/html' })
+  })
+  await page.goto('/guide/holes')
+  await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
+  // An element kept across the swap: its autofocus is not the new page's.
+  await page.locator('[data-cl-persist="theme"] button').first().evaluate((b) => b.setAttribute('autofocus', ''))
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Lists' }).click()
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('#af')).toBeFocused()
+})
+
 test('a11y: after a client route render, focus is on the new heading and the title is announced', async ({ page }) => {
   await page.goto('/tour/1')
   await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')

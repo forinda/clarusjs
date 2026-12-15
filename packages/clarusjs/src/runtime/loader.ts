@@ -182,16 +182,16 @@ export async function attachAll(root: ParentNode = document, load: Load = lastLo
 }
 
 /**
- * After a navigation (fragment swap or client render): focus moves to the new content, the #hash target, else the
- * page's <h1>, else <main>, so keyboard and screen reader users start there; and the new title is announced in a
+ * After a navigation (fragment swap or client render): focus moves to the new content, the #hash target, else an
+ * [autofocus] field in what was swapped in (#905; not in an element kept across the swap), else the page's <h1>, else <main>, so keyboard and screen reader users start there; and the new title is announced in a
  * polite live region. Done here rather than in the router and navigation scripts, which stay within 1 KB.
  */
-function arrive(): void {
+function arrive(root: ParentNode): void {
   if ((globalThis as { __clStay?: boolean }).__clStay) return // navigate(…, { focus: false }): a search field keeps its focus (#802)
   let id = ''
   try { id = decodeURIComponent(location.hash.slice(1)) } catch {}
   // In this order: a selector list would return the first match in the document, such as a heading in the header.
-  const target = ((id && document.getElementById(id)) || document.querySelector('main h1') || document.querySelector('h1') || document.querySelector('main')) as HTMLElement | null
+  const target = ((id && document.getElementById(id)) || [...root.querySelectorAll('[autofocus]')].find((f) => !f.closest('[data-cl-persist]')) || document.querySelector('main h1') || document.querySelector('h1') || document.querySelector('main')) as HTMLElement | null
   if (target) { // an HTML or SVG element: both take tabindex and focus()
     // Not natively focusable (a heading, <main>, an <a> without href, whose tabIndex still reads 0): tabindex -1.
     if (!target.matches('a[href],area[href],button,input,select,textarea,iframe,summary,[tabindex],[contenteditable]')) target.setAttribute('tabindex', '-1')
@@ -250,7 +250,7 @@ function arrive(): void {
 // islands that attach right away are attached before afterSwap and afterNavigate run.
 ;(globalThis as { __clAttach?: (root: ParentNode, navigated?: 1) => Promise<void> }).__clAttach = (root, navigated) => {
   const done = attachAll(root)
-  if (navigated) arrive()
+  if (navigated) arrive(root)
   return done
 }
 
