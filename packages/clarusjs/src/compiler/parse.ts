@@ -277,7 +277,11 @@ export function parse(source: string, file: string): ParsedFile {
     i = end
   }
 
-  /** Where a type ends: the first line end outside brackets ((), [], {}), skipping string and template literals. */
+  // A comment's last character (#1477)
+  const comment = (j: number) => source[j + 1] === '*' ? (source.indexOf('*/', j + 2) + 1 || source.length) : eol(j) - 1
+  const eol = (j: number) => { const n = source.indexOf('\n', j); return n === -1 ? source.length : n }
+
+  /** Where a type ends: the first line end or // outside brackets ((), [], {}), skipping strings and comments. */
   function typeEnd(from: number, what: string, angles = false): number {
     const open: string[] = []
     for (let j = from; j <= source.length; j++) {
@@ -288,6 +292,9 @@ export function parse(source: string, file: string): ParsedFile {
       }
       if (c === "'" || c === '"' || c === '`') {
         for (j++; j < source.length && source[j] !== c; j++) if (source[j] === '\\') j++
+      } else if (c === '/' && (source[j + 1] === '*' || source[j + 1] === '/')) {
+        if (!open.length && source[j + 1] === '/') return j
+        j = comment(j)
       } else if (c === '(' || c === '[' || c === '{' || (angles && c === '<')) open.push(c)
       else if (c === ')' || c === ']' || c === '}' || (angles && c === '>' && source[j - 1] !== '=')) open.pop()
     }
@@ -318,6 +325,9 @@ export function parse(source: string, file: string): ParsedFile {
       if (c === '\n' && !open.length) break
       if (c === "'" || c === '"' || c === '`') {
         for (j++; j < source.length && source[j] !== c; j++) if (source[j] === '\\') j++
+      } else if (c === '/' && (source[j + 1] === '*' || source[j + 1] === '/')) {
+        if (!open.length && source[j + 1] === '/') break
+        j = comment(j)
       } else if ('([{<'.includes(c)) open.push(c)
       else if (')]}'.includes(c) || (c === '>' && source[j - 1] !== '=')) open.pop()
       else if (c === '=' && !open.length && source[j + 1] !== '>' && source[j + 1] !== '=') break
@@ -337,7 +347,7 @@ export function parse(source: string, file: string): ParsedFile {
       fallback = { default: value, defaultStart: at }
     }
     ;(context ? out.contexts : out.inputs).push({ name, type, start: i, nameStart, typeStart, ...fallback, ...(model ? { model: true as const } : {}), ...takeDoc() })
-    i = end
+    i = eol(end)
   }
 
   /** @type Name<P> = type, or @interface Name<P> extends … { … }: on one line, or on more while a bracket is open. */
@@ -374,7 +384,7 @@ export function parse(source: string, file: string): ParsedFile {
     if (out.types.some((t) => t.name === name)) fail(`@type ${name} is declared twice`, i)
     if (out.typeImports.some((t) => typeNames(t.clause).includes(name))) fail(`@type ${name} is already imported with @import type`, i)
     out.types.push({ kind, name, ...(params ? { params } : {}), type, start: i, nameStart, typeStart: pos, ...takeDoc() })
-    i = end
+    i = eol(end)
   }
 
   function attrs(): Attr[] {
