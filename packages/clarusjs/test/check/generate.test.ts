@@ -966,3 +966,50 @@ ${template}
   @if (present(entry)) { <li (click)="go('')">x</li> }
 }</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:10:83 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
 })
+
+test('b24 (#1505): a method type guard (nav.isGroup(entry)) narrows the false side too; a method with a this parameter still type-checks', () => {
+  const component = (template: string) => `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const { entries } = defProps<{ entries: (Item | Group)[] }>()
+  import { nav } from '../nav.ts'
+  const util = { isGroup: (x: Item | Group): x is Group => 'items' in x }
+</script>
+${template}
+`
+  // a method with a this parameter can't be written in a script; it can in a module the script imports
+  const navTs = `type Item = { href: string }
+type Group = { items: readonly Item[] }
+class Nav {
+  base = '/'
+  isGroup(this: Nav, x: Item | Group): x is Group { return 'items' in x }
+  has(this: Nav, x: Item | Group): boolean { return this.base !== '' && !!x }
+}
+export const nav = new Nav()
+`
+  expect(check({ 'src/nav.ts': navTs, 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (nav.isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.href }}</li> }
+  <li>{{ util.isGroup(entry) ? entry.items.length : entry.href }}</li>
+  @if (nav.has(entry) && !nav.isGroup(entry)) { <li>{{ entry.href }}</li> }
+}</ul>`) })).toEqual([])
+  expect(check({ 'src/nav.ts': navTs, 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (nav.isGroup(entry)) { <li>x</li> } @else { <li>{{ entry.nope }}</li> }
+  <li>{{ util.isGroup(entry) ? 1 : 0 }}</li>
+}</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:9:64 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
+})
+
+test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
+  expect(check({ 'src/components/nav.tscl': `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const props = defProps<{ entry: Item | Group }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  function href(): string {
+    if (isGroup(props.entry)) return String(props.entry.items.length)
+    else return props.entry.href
+  }
+  const other = isGroup(props.entry) ? props.entry.items.length : props.entry.href
+</script>
+<p>{{ href() }} {{ other }}</p>
+` })).toEqual([])
+})
