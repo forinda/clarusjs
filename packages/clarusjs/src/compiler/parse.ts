@@ -237,8 +237,8 @@ export function parse(source: string, file: string): ParsedFile {
   function directive(): void {
     const end = source.indexOf('\n', i) === -1 ? source.length : source.indexOf('\n', i)
     const lineStart = i + (source.slice(i, end).length - source.slice(i, end).trimStart().length)
-    // A directive may end with a ';', as the same line of TypeScript would (offsets into it are unchanged)
-    const line = source.slice(i, end).trim().replace(/\s*;$/, '')
+    // A directive may end with a ';', as a line of TypeScript would, and a comment (#1480). Offsets are unchanged.
+    const line = source.slice(i, end).replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1|\/\*.*?(?:\*\/|$)|\/\/.*/g, (s, _, at, l) => s[0] === '/' && !l.slice(at + s.length).trim() ? ' '.repeat(s.length) : s).trim().replace(/\s*;$/, '')
     let m: RegExpExecArray | RegExpMatchArray | null
     if (/^@(input|model|context)\s/.test(line)) {
       return inputDecl(lineStart, line.startsWith('@model'), line.startsWith('@context'))
@@ -365,9 +365,13 @@ export function parse(source: string, file: string): ParsedFile {
       let depth = 0
       let end = pos
       for (; end < source.length; end++) {
-        if (source[end] === '<') depth++
-        else if (source[end] === '>' && source[end - 1] !== '=' && --depth === 0) break
-        else if (source[end] === '\n') malformed()
+        const c = source[end]
+        // Skip strings and comments (#1480)
+        if (c === "'" || c === '"' || c === '`') { if ((end = source.indexOf(c, end + 1)) < 0) malformed(); continue }
+        if (c === '/' && (source[end + 1] === '*' || source[end + 1] === '/')) { end = comment(end); continue }
+        if (c === '<') depth++
+        else if (c === '>' && source[end - 1] !== '=' && --depth === 0) break
+        else if (c === '\n') malformed()
       }
       params = source.slice(pos, end + 1)
       pos = end + 1

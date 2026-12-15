@@ -31,3 +31,24 @@ test('a quote or // inside a string literal type is still a string', () => {
   const src = "@input mode: \"don't\" | 'a//b' = 'a//b'\n<p>{{ mode }}</p>\n"
   expect(inputs(src)).toEqual([['mode', "\"don't\" | 'a//b'", "'a//b'"]])
 })
+
+// #1480: @event and @import lines skip a trailing comment; the <…> of @type and @interface skips strings and comments.
+test('a trailing comment after @event stays out of its type', () => {
+  const src = "@event change: string // the new value\n@event close /* no value */\n@event pick: 'a//b'; // note\n<p></p>\n"
+  expect(parse(src, 'x.tscl').events.map((e) => [e.name, e.type])).toEqual([['change', 'string'], ['close', 'void'], ['pick', "'a//b'"]])
+  expect(generateTs(src, 'x.tscl').code).not.toMatch(/the new value|no value|note/)
+})
+
+test('a trailing comment after @import is skipped, and // in a specifier stays', () => {
+  const src = "@import card from './card.tscl' // note\n@import type { A } from './t' /* types */\n@import { b } from './a//b.ts' // data\n@import './x.css' // styles\n<p>{{ b }}</p>\n"
+  const p = parse(src, 'x.tscl')
+  expect(p.imports.map((m) => [m.name, m.from])).toEqual([['card', './card.tscl']])
+  expect(p.typeImports.map((m) => [m.clause, m.from])).toEqual([['{ A }', './t']])
+  expect(p.dataImports.map((m) => [m.clause, m.from])).toEqual([['{ b }', './a//b.ts']])
+  expect(p.cssImports.map((m) => m.from)).toEqual(['./x.css'])
+})
+
+test("a > in a comment or string in a @type's type parameters doesn't close them", () => {
+  const src = "@type Box<T /* > */> = { v: T }\n@type Pick<K extends 'a>b'> = K\n<p></p>\n"
+  expect(parse(src, 'x.tscl').types.map((t) => [t.name, t.params, t.type])).toEqual([['Box', '<T /* > */>', '{ v: T }'], ['Pick', "<K extends 'a>b'>", 'K']])
+})
