@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A `{{` not closed yet (while typing) no longer stops the template's colouring for the rest of the file (#880).
 - An event a component doesn't send, on its tag (`<star-rating (rtae)="…" />`), is reported against the component's own events (`'"close" | "rate" | "value-change"'`) instead of every DOM event's name (#833).
 
 ## 0.8.0

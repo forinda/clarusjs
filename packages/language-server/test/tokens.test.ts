@@ -49,3 +49,16 @@ test('review #1471: @transition{ is a keyword too', () => {
 test('review #1471: a directive-like line inside an element is no keyword', () => {
   expect(show('<div>\n@context docs\n</div>\n')).toEqual([])
 })
+
+// #880 item 15: an unclosed hole (being typed) marks its {{ and the rest of the file still gets its tokens.
+test('#880: after an unclosed {{ the rest of the file is still coloured', () => {
+  const source = '<p>{{ name </p>\n@if (ok) {<card [title]="t" />}\n'
+  expect(show(source, ['card'])).toEqual([
+    '0:3 {{ macro',
+    '1:0 @if keyword',
+    '1:11 card type',
+    '1:16 [ operator',
+    '1:17 title variable',
+    '1:22 ] operator',
+  ])
+})

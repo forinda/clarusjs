@@ -42,7 +42,8 @@ export function tokensOf(source: string, components: Set<string>): Token[] {
     if (source.startsWith('{{', i)) {
       spans.push([i, i + 2, T.macro])
       const e = closeHole(source, i) // nested braces and strings skipped
-      if (!source.startsWith('}}', e - 2) || e - 2 < i + 2) break
+      // Unclosed (being typed, #880): its {{ is marked and the rest of the file is still read.
+      if (!source.startsWith('}}', e - 2) || e - 2 < i + 2) { i += 2; continue }
       spans.push([e - 2, e, T.macro])
       i = e
       continue
