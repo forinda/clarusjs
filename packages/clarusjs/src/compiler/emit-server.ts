@@ -2,7 +2,7 @@
 import type { ComponentIR } from './ir.ts'
 import { asWritten, htmlExpr, walk } from './html-expr.ts'
 import { valueClause } from './parse.ts'
-import { rewriteServer } from './script.ts'
+import { rewriteServer, useIdNames } from './script.ts'
 import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
 export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
@@ -99,5 +99,6 @@ function shownName(ir: ComponentIR): string {
 /** The component's state() values after its script ran: the island's starting point in the browser. */
 function stateArg(ir: ComponentIR): string {
   const names = [...ir.signals].filter(([, kind]) => kind === 'state').map(([name]) => name)
+  if (ir.script) names.push(...useIdNames(ir.scriptImports, ir.script)) // #1526: attach reuses the server's ids
   return names.length ? `{ ${names.join(', ')} }` : 'undefined'
 }

@@ -40,3 +40,22 @@ test('a load() that redirects while prerendering fails the build naming the load
   })
   expect(message).toBe("prerender /x: src/pages/x.load.ts answered 303 → /login. A prerendered page can't depend on the request: make the route 'server' (routes: { '/x': 'server' }) or move the check to the client.")
 }, 120_000)
+
+test("#772: a load() answering error(403) while prerendering fails the build naming the load file", async () => {
+  const message = await build({
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+    'src/pages/403.tscl': '<h1>Forbidden</h1>\n',
+    'src/pages/x.tscl': '<h1>X</h1>\n',
+    'src/pages/x.load.ts': "import { error } from 'clarusjs/server'\nexport function load() {\n  return error(403)\n}\n",
+  })
+  expect(message).toBe("prerender /x: src/pages/x.load.ts answered 403. A prerendered page can't depend on the request: make the route 'server' (routes: { '/x': 'server' }) or move the check to the client.")
+}, 120_000)
+
+test("#1531: a prerendered page's load() setting its status fails the build naming the route and the fix", async () => {
+  const message = await build({
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+    'src/pages/x.tscl': '<h1>X</h1>\n',
+    'src/pages/x.load.ts': 'export function load({ status }) {\n  status(404)\n  return {}\n}\n',
+  })
+  expect(message).toContain("/x sets its status, but static and client routes are built once, as files a host serves with 200: make it 'server' (routes in vite.config.ts)")
+}, 120_000)

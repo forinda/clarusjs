@@ -23,12 +23,13 @@ function project(): string {
   symlinkSync(typescript, resolve(root, 'node_modules/typescript'), 'junction')
   return root
 }
-const run = (root: string) => new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
+/** `onStderr`: called with what the check has written to stderr so far, each time it writes. */
+const run = (root: string, onStderr?: (stderr: string) => void) => new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
   const child = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', root, '--json'], { stdio: ['ignore', 'pipe', 'pipe'] })
   let stdout = ''
   let stderr = ''
   child.stdout.on('data', (d) => (stdout += d))
-  child.stderr.on('data', (d) => (stderr += d))
+  child.stderr.on('data', (d) => { stderr += d; onStderr?.(stderr) })
   child.on('close', (status) => done({ status, stdout, stderr }))
 })
 const errors = (stdout: string) => (JSON.parse(stdout) as { file: string; code: string }[]).map((d) => `${d.file} ${d.code}`)
@@ -49,11 +50,15 @@ test('a check waits for a live lock, saying so, and goes on once it is released'
   mkdirSync(resolve(root, '.clarusjs'))
   const lock = resolve(root, '.clarusjs/check.lock')
   writeFileSync(lock, String(process.pid)) // this test process: alive
-  const started = Date.now()
-  const pending = run(root)
-  setTimeout(() => spawnSync(process.execPath, ['-e', `require('fs').rmSync(${JSON.stringify(lock)})`]), 2_500)
-  const r = await pending
-  expect(Date.now() - started).toBeGreaterThanOrEqual(2_500)
+  // Released once the check says it is waiting, not after a fixed time: a check started under load may reach the lock
+  // only after that time, and never wait.
+  let released = 0
+  const r = await run(root, (stderr) => {
+    if (released || !/waiting for another clarusjs check/.test(stderr)) return
+    spawnSync(process.execPath, ['-e', `require('fs').rmSync(${JSON.stringify(lock)})`])
+    released = Date.now()
+  })
+  expect(released).toBeGreaterThan(0) // it waited, and said so
   expect(r.stderr).toMatch(/waiting for another clarusjs check/)
   expect(r.status).toBe(1)
   expect(errors(r.stdout)).toEqual(['src/pages/index.tscl TS2339'])

@@ -1,0 +1,11 @@
+{{-- #1526: useId() in a component without state: ids on the server, nothing shipped --}}
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const id = useId()
+</script>
+
+<p>
+  <label [for]="id">Name</label>
+  <input [id]="id" [aria-describedby]="id + '-hint'" />
+  <small [id]="id + '-hint'">As on your passport.</small>
+</p>

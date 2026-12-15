@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createBuilder } from 'vite'
-import { beforeAll, expect, test } from 'vitest'
+import { beforeAll, expect, test, vi } from 'vitest'
 import clarusjs from '../src/vite/plugin.ts'
 import { routeToFile, writeFlatPages } from '../src/vite/build.ts'
 import { unscoped } from './helpers.ts'
@@ -85,6 +85,33 @@ test('a page that throws while prerendering fails the build, naming the route', 
   // The failing page's file and error (the handler's log), then the route (#196: a failure answers 500).
   await expect(build(resolve(import.meta.dirname, 'fixtures/site-broken'))).rejects.toThrow(/src\/pages\/index\.tscl: render failed: boom[\s\S]*\nprerender \/: status 500/)
 }, 120_000)
+
+test('#1525: a page and its loader may log while prerendering: the build succeeds and the logs reach the output', async () => {
+  const dir = resolve(import.meta.dirname, 'fixtures/site-logs')
+  const out: string[] = []
+  const write = (stream: NodeJS.WriteStream) => vi.spyOn(stream, 'write').mockImplementation(((chunk: string | Uint8Array) => { out.push(String(chunk)); return true }) as never)
+  const spies = [write(process.stdout), write(process.stderr)]
+  try { await build(dir) } finally { for (const s of spies) s.mockRestore() }
+  expect(unscoped(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8'))).toMatch(/<h1[^>]*>Hello (<!--\[0-->)?logs/)
+  const text = out.join('')
+  expect(text).toContain('kid-effect: rendering logs')
+  expect(text).toContain('loader-ran')
+  expect(text).toContain('loader-warned')
+}, 120_000)
+
+test('#1525: prerender still reports progress and its result while the handler writes to stdout', async () => {
+  const { prerender } = await import('../src/vite/build.ts')
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-stdout-'))
+  const entry = resolve(dir, 'server.mjs')
+  writeFileSync(entry, `export default { routes: [], async paths() { console.log('{"not": "the result"}'); return ['/', '/a'] }, async fetch(r) { console.log('rendering', r.url); process.stdout.write('[9, 9, "/x"]\\n'); return new Response('x') } }`)
+  const seen: [number, number, string][] = []
+  const spy = vi.spyOn(process.stdout, 'write').mockImplementation((() => true) as never)
+  try {
+    const { routes } = await prerender(entry, resolve(dir, 'out'), resolve(dir, 'm.json'), undefined, (done, total, route) => seen.push([done, total, route]))
+    expect(routes).toEqual(['/', '/a'])
+  } finally { spy.mockRestore() }
+  expect(seen).toEqual([[1, 2, '/'], [2, 2, '/a']])
+})
 
 // #55
 test('the Vite manifest is not published with the site', () => {

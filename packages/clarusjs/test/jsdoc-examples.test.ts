@@ -25,7 +25,7 @@ const PLACEHOLDERS: Record<string, string[]> = {
   'clarusjs/src/runtime/env.ts': ['tick'],
   'clarusjs/src/runtime/navigation.ts': ['analytics', 'dirty', 'input', 'post', 'report'],
   'clarusjs/src/runtime/signals.ts': ['count', 'delay', 'first', 'last', 'log', 'page', 'query', 'tick', 'width'],
-  'clarusjs/src/server/handler.ts': ['listItemsFor', 'save', 'Sentry', 'sessions', 'userFrom'],
+  'clarusjs/src/server/handler.ts': ['db', 'isAdmin', 'listItemsFor', 'save', 'Sentry', 'sessions', 'userFrom'],
   'clarusjs/src/server/views.ts': ['getWidgets'],
 }
 /** "Cannot find name 'x'" (2304, 2552 with a suggestion, 18004 as `{ x }`) for one of the file's PLACEHOLDERS. */

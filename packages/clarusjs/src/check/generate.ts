@@ -100,18 +100,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
   let guardsUsed = false
   const copyExpr = (text: string, start: number, cond = false, statements = false) => {
     let from = 0
-    for (const [s, e] of guardCallees(text, cond, statements)) {
-      if (s > from) copy(text.slice(from, s), start + from)
-      emit('__cl_guard(')
-      copy(text.slice(s, e), start + s)
-      emit(')')
-      from = e
+    for (const [at, mark] of guardMarks(guardCallees(text, cond, statements))) {
+      if (at > from) copy(text.slice(from, at), start + from)
+      emit(mark)
+      from = at
       guardsUsed = true
     }
     if (from < text.length || !from) copy(text.slice(from), start + from)
   }
   // ...and as text, for an @if's condition repeated in a handler (guarded()).
-  const guardedText = (text: string) => guardCallees(text, true).reduceRight((t, [s, e]) => `${t.slice(0, s)}__cl_guard(${t.slice(s, e)})${t.slice(e)}`, text)
+  const guardedText = (text: string) => guardMarks(guardCallees(text, true)).reduceRight((t, [at, mark]) => t.slice(0, at) + mark + t.slice(at), text)
   // A handler's statements; one written as a function (`inc`, `(e) => f(e)`) is called with $event, as it runs (#832).
   const handler = (text: string, start: number) => {
     const f = handlerFunction(text)
@@ -414,10 +412,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.
-  // (as the compiler decides it: a script with code beyond imports and declarations, events, or a model)
-  const island = (!!script && (/\S/.test(script.body) || parsed.events.length > 0)) || parsed.inputs.some((i) => i.model)
+  // (as the compiler decides it, isIsland: a script that only makes ids, const id = useId(), is not one)
   for (const c of parsed.contexts) {
-    if (island && c.key) {
+    if (isle && c.key) {
       emit('  __cl_publicKey(')
       copy(c.key, c.typeStart)
       emit(')\n')
@@ -461,9 +458,21 @@ export function generateTs(source: string, file: string, options: { loader?: str
       ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: imp.text.replace(/[^\n]/g, ' ') })), // at the top already
       ...(from.ts ? [] : scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at }))), // TypeScript types itself
     ].sort((a, b) => a.at - b.at)
+    // #1505: a call the script tests (`if (isGroup(props.entry)) … else props.entry.href`) goes through __cl_guard too,
+    // so a guard narrows a readonly input on its false side, as in the template
+    const callees = guardCallees(from.code, false, true)
+    const copyGuarded = (a: number, b: number) => {
+      for (const [at, mark] of guardMarks(callees.filter(([s, e]) => s >= a && e <= b))) {
+        if (at > a) copy(body.slice(a, at), from.start + a)
+        emit(mark)
+        a = at
+        guardsUsed = true
+      }
+      if (b > a) copy(body.slice(a, b), from.start + a)
+    }
     let pos = 0
     for (const cut of cuts) {
-      if (cut.at > pos) copy(body.slice(pos, cut.at), from.start + pos)
+      if (cut.at > pos) copyGuarded(pos, cut.at)
       if (cut.factory) {
         const doc = FACTORY_DOCS.find(([n]) => n === cut.factory!.name)![1]
         emit(`;{\n/** ${doc} */\nfunction ${cut.factory.name}(...__cl_args: unknown[]): unknown { return undefined } void `)
@@ -473,7 +482,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
       emit(cut.text)
       pos = Math.max(pos, cut.end)
     }
-    if (body.length > pos) copy(body.slice(pos), from.start + pos)
+    if (body.length > pos) copyGuarded(pos, body.length)
     emit('\n;\n') // the script may end without a semicolon; what follows must not continue its last statement
   }
   if (parsed.serverScript && serverScript) copyScript(parsed.serverScript, serverScript)
@@ -675,11 +684,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
               continue
             }
             if (a.kind === 'static' && a.name !== 'attach') {
-              const quoted = !/^[A-Za-z_$][\w$]*$/.test(a.name)
-              if (quoted) emit('"')
-              copy(a.name, a.start)
-              if (quoted) emit('"')
-              emit(`: ${a.value === true ? 'true' : JSON.stringify(a.value)}, `)
+              // my-thing="d": quoted, the quotes pointing at the name, so an error at the key has a place (as [aria-x] below)
+              if (/^[A-Za-z_$][\w$]*$/.test(a.name)) copy(a.name, a.start)
+              else point(JSON.stringify(a.name), a.start, a.name.length)
+              emit(': ')
+              if (a.value === true) point('true', a.start, a.name.length)
+              else point(JSON.stringify(a.value), a.start + a.name.length + 1, a.value.length + 2) // the quoted value
+              emit(', ')
               continue
             }
             if ((a.kind !== 'prop' && a.kind !== 'model') || a.name === '...') continue
@@ -818,7 +829,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // #1505: a type guard as a template condition calls it. Its predicate is the part of what it's given that fits the
   // guard's type: TypeScript's false side drops only a member the predicate names as it is, and an input's members are
   // readonly copies (__cl_Readonly) of the types the guard names. A generic guard, or any other function, stays as it is.
-  if (guardsUsed) emit('declare function __cl_guard<F>(f: F): F extends (x: any, ...rest: infer P) => x is infer B ? unknown extends B ? F : F extends (x: infer A, ...rest: any) => unknown ? <X extends A>(x: X, ...rest: P) => x is [Extract<X, B>] extends [never] ? X & B : Extract<X, B> : F : F\n')
+  if (guardsUsed) emit('declare function __cl_guard<F>(f: F): F extends (x: any, ...rest: infer P) => x is infer B ? unknown extends B ? OmitThisParameter<F> : F extends (x: infer A, ...rest: any) => unknown ? <X extends A>(x: X, ...rest: P) => x is [Extract<X, B>] extends [never] ? X & B : Extract<X, B> : OmitThisParameter<F> : OmitThisParameter<F>\n')
   return { code, mappings, loaderSpan, fills }
 }
 
@@ -982,6 +993,16 @@ const CLOSERS: [RegExp, (m: RegExpExecArray) => string][] = [
 type Node = { type: string; start: number; end: number }
 
 /**
+ * guardCallees' ranges as the text to insert where: `__cl_guard(` at each start, `)` at each end, in order. A range may
+ * hold another (`(isA(x) ? a : b).has(x)`): the inner one is wrapped inside the outer, so both still narrow.
+ */
+function guardMarks(ranges: [number, number][]): [number, string][] {
+  const marks = ranges.flatMap(([s, e]): [number, string, number][] => [[s, '__cl_guard(', -e], [e, ')', -s]])
+  // At one offset, ends before starts; the longer range opens first and closes last.
+  return marks.sort((x, y) => x[0] - y[0] || (x[1] === ')' ? 0 : 1) - (y[1] === ')' ? 0 : 1) || x[2] - y[2]).map(([at, mark]) => [at, mark])
+}
+
+/**
  * #1456: what to blank for an error at `offset` inside a <script> that parses (a script error that isn't about its
  * syntax): the list item that starts there (a prop, a destructured name) with its `,` or `;`, else its whole top-level
  * statement, so the rest of the script still parses. Undefined outside a script or if the script doesn't parse.
@@ -1010,9 +1031,48 @@ function scriptSpan(text: string, offset: number): [number, number] | undefined 
 }
 
 /**
+ * A <script> that doesn't parse (a `script:` error, as someone types `let x = {`): the top-level statement the error is
+ * in, from its first token up to the error's line (or through it, if the statement starts on that line), so the rest
+ * of the script and its </script> stay. A statement starts at a token outside brackets that begins a line or follows
+ * `;` (a line break after a token that wants more, like `=` or `+`, doesn't end one). Undefined outside a script.
+ */
+function syntaxSpan(text: string, offset: number): [number, number] | undefined {
+  for (const m of text.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/g)) {
+    const start = m.index + m[1].length
+    if (offset < start || offset > start + m[2].length) continue // at the end: an error at </script>
+    const at = offset - start
+    let depth = 0
+    let from = 0
+    let prev = ''
+    let prevEnd = 0
+    let wantsMore = false
+    // A statement ends at `;`, or at a line break after a token that doesn't expect an expression next (`const a =`).
+    const ends = (to: number) => prev === ';' || (!wantsMore && m[2].slice(prevEnd, to).includes('\n'))
+    try {
+      for (const t of tsParser.tokenizer(m[2], { ecmaVersion: 'latest', sourceType: 'module' }) as Iterable<{ type: { label: string; beforeExpr?: boolean }; start: number; end: number }>) {
+        if (t.start >= at) break
+        if (depth === 0 && ends(t.start)) from = t.start
+        const label = t.type.label
+        if (label === '{' || label === '(' || label === '[' || label === '${') depth++
+        else if ((label === '}' || label === ')' || label === ']') && depth > 0) depth--
+        prev = label
+        prevEnd = t.end
+        wantsMore = !!t.type.beforeExpr
+      }
+    } catch { /* a token that doesn't scan: the statement so far */ }
+    // The error token starts a statement itself (`const a = 1;` then `@`): that one goes, the finished one before stays.
+    if (depth === 0 && ends(at)) from = at
+    const lineStart = m[2].lastIndexOf('\n', at - 1) + 1
+    const lineEnd = m[2].indexOf('\n', at) === -1 ? m[2].length : m[2].indexOf('\n', at)
+    return [start + from, start + (from < lineStart ? lineStart : lineEnd)]
+  }
+  return undefined
+}
+
+/**
  * generateTs for a template that may not parse, as an editor has it while someone types: each error is collected and
  * the text repaired (what's open at the end is closed; an error in a script that parses blanks the name or statement it
- * is about (scriptSpan); any other error blanks its line, from the error on, then whole)
+ * is about (scriptSpan), a syntax error the statement it is in (syntaxSpan); any other error blanks its line, from the error on, then whole)
  * until it parses, so TypeScript still covers the rest. Repairs only append or replace with spaces, so every offset
  * in `source` stays where it was. `result` is null if it still doesn't parse after a few repairs.
  */
@@ -1039,7 +1099,7 @@ export function generateTolerant(source: string, file: string, options: Paramete
       // A broken @-construct (@if, @for, @slot, a block) goes from its @, which may be on an earlier line than the error.
       // (A script's error isn't about a directive, even if its text names one: #594 review.)
       const syntax = /^(script:|TypeScript syntax)/.test(message)
-      const span = syntax ? undefined : scriptSpan(text, offset)
+      const span = message.startsWith('script:') ? syntaxSpan(text, offset) : syntax ? undefined : scriptSpan(text, offset)
       const blanked = span && text.slice(0, span[0]) + text.slice(span[0], span[1]).replace(/[^\n]/g, ' ') + text.slice(span[1])
       if (blanked && blanked !== text) {
         text = blanked

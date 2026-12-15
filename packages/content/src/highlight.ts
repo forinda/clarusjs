@@ -130,6 +130,7 @@ export function highlight(code: string, lang: string, meta: string): string {
       defaultColor: false, // colours only as --shiki-light/--shiki-dark: the page's theme picks one with CSS
       meta: { __raw: meta },
       mergeSameStyleTokens: true, // neighbouring tokens of one colour in one span
+      tokenizeTimeLimit: 0, // no per-line time limit: on a slow or loaded machine Shiki's 500 ms default leaves the rest of a line uncoloured
       transformers,
     })
     done.set(key, html)

@@ -8,21 +8,27 @@ import { latest, newRoot, preload, swapped, takeOver } from './navigate.ts'
 export type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
 
-/** The route a path belongs to, with its decoded params. Same grammar as the server: whole [param] segments. */
+/**
+ * The route a path belongs to, with its decoded params. Same grammar as the server: whole [param] segments, and a last
+ * [...k] (the rest of the path, '/'-joined) or [[...k]] (that or nothing: ''). The table is in the server's order.
+ */
 export function matchRoute(table: Entry[], pathname: string): { r: string; params: Record<string, string> } | undefined {
-  const got = pathname.replace(/(.)\/+$/, '$1').split('/')
+  const got = pathname.replace(/\/+$/, '').split('/') // without trailing slashes: '/' is [''], as is the root route's p
   try {
     for (const { p, r } of table) {
-      const want = p.split('/')
+      const want = p.replace(/\/+$/, '').split('/')
       const params: Record<string, string> = {}
-      // Segment by segment: a [param] takes any one non-empty segment, anything else must be equal.
-      const hit = want.length == got.length && want.every((w, i) => {
-        const key = /^\[([A-Za-z_$][\w$]*)]$/.exec(w)?.[1]
-        if (key == undefined) return w == got[i]
-        params[key] = decodeURIComponent(got[i]!)
-        return got[i] != ''
+      let n = want.length // the segments the path has: all of them after a catch-all
+      // Segment by segment: a [param] takes any one non-empty segment; a catch-all (always the last) the rest, decoded
+      // and '/'-joined: one or more non-empty segments, or none for [[...k]] (''); anything else must be equal.
+      const hit = want.every((w, i) => {
+        const [, all, rest, key = all] = /^\[(?:\[\.{3}([A-Za-z_$][\w$]*)]|(\.{3})?([A-Za-z_$][\w$]*))]$/.exec(w) ?? []
+        if (!key) return w == got[i]
+        const tail = got.slice(i, all ?? rest ? (n = got.length) : i + 1)
+        params[key] = decodeURIComponent(tail.join('/'))
+        return (all ?? tail[0]) && tail.every(Boolean)
       })
-      if (hit) return { r, params }
+      if (hit && n == got.length) return { r, params }
     }
   } catch {} // a malformed %-escape names no page
 }

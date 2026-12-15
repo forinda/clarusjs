@@ -1,0 +1,61 @@
+{{-- For the tests (#863): menu items that open a modal dialog, and one whose (select) is cancelled; and a menu and a
+     context menu inside another popover, whose (select) notes where focus is. Out of the nav, search and the sitemap. --}}
+@import '~/theme.css'
+@import '~/view.css'
+@import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
+@import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+@import uiContextMenu from '@clarusjs/ui-primitives/context-menu.tscl'
+
+<cl-head>
+  <meta name="sitemap" content="false" />
+  <meta name="robots" content="noindex" />
+</cl-head>
+
+<script lang="ts">
+  function choose(value: string, info: { cancel(): void }): void {
+    if (value === 'keep') info.cancel()
+    else (document.getElementById('rename-dialog') as HTMLDialogElement).showModal()
+  }
+  function where(value: string): void {
+    const at = document.activeElement as HTMLElement | null
+    document.getElementById('where')!.textContent = `${value}: ${at?.id || at?.getAttribute('aria-label') || at?.tagName}`
+  }
+</script>
+
+<main data-ui-preview>
+  <uiMenu id="actions" (select)="choose($event, $info)">
+    <uiMenuTrigger>Actions</uiMenuTrigger>
+    <uiMenuList>
+      <uiMenuItem value="rename">Rename…</uiMenuItem>
+      <uiMenuItem value="keep">Keep open</uiMenuItem>
+    </uiMenuList>
+  </uiMenu>
+  <uiContextMenu id="file" (select)="choose($event, $info)">
+    <div tabindex="0" aria-label="report.pdf: right-click, or Shift+F10, for its menu">report.pdf</div>
+    <uiMenuList>
+      <uiMenuItem value="rename">Rename…</uiMenuItem>
+      <uiMenuItem value="keep">Keep open</uiMenuItem>
+    </uiMenuList>
+  </uiContextMenu>
+  <button type="button" popovertarget="panel">Panel</button>
+  <div id="panel" popover aria-label="Panel">
+    <uiMenu id="more" (select)="where($event)">
+      <uiMenuTrigger>More</uiMenuTrigger>
+      <uiMenuList>
+        <uiMenuItem value="copy">Copy</uiMenuItem>
+      </uiMenuList>
+    </uiMenu>
+    <uiContextMenu id="row" (select)="where($event)">
+      <div tabindex="0" aria-label="row.pdf">row.pdf</div>
+      <uiMenuList>
+        <uiMenuItem value="copy">Copy</uiMenuItem>
+      </uiMenuList>
+    </uiContextMenu>
+  </div>
+  <output id="where"></output>
+  <dialog id="rename-dialog" aria-label="Rename">
+    <form method="dialog"><button>Done</button></form>
+  </dialog>
+</main>

@@ -2,7 +2,7 @@
 title: "Server"
 group: "APIs"
 order: 3
-description: "Server code: load()'s context (cookies, locals), handle() and handleError() in src/server.ts, redirect(), render() a view to HTML, readManifest(), the handler."
+description: "Server code: load()'s context (cookies, locals), handle(), handleError(), redirect(), error(), render() a view to HTML, readManifest(), the handler."
 ---
 
 # Server
@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle() and hand
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, and `url` {since=0.25.0}.
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, and `status()` {since=0.28.0}.
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
 
@@ -34,6 +34,26 @@ export function load({ params, cookies, locals }: LoadContext) {
   return { id: params.id, user: locals.user, theme: cookies.get('theme') ?? 'light' }
 }
 ```
+
+### status()
+
+`status(code)` serves the page's own HTML with that status: `200`, or an error status from `400` to `599`. Use it for a page that exists but has nothing to show, such as a record that's not there (404) or content that was removed (410). The page renders as usual, in its layouts; only the status changes. To answer with a *different* page, the site's page for a status, return [`error()`](#error) instead.
+
+```ts
+// src/pages/users/[id].load.ts (a server route)
+import type { LoadContext } from 'clarusjs/server'
+
+export async function load({ params, status }: LoadContext) {
+  const user = await db.user(params.id)
+  if (!user) status(404)
+  return { user }
+}
+```
+
+- **Server routes only.** A static or client route is built once and served as a file, with 200: calling `status()` there fails the build (and the dev server), naming the route.
+- **The page's own `load()` only.** A layout's `+layout.load.ts` or a component's loader can't set it: calling it there is an error.
+- **[Fragment navigation](/guide/fragment-navigation)** gets the page's fragment with the status too, and loads the page normally instead of swapping it in.
+- [Guards](#guard) and [endpoints](#endpoints) don't get `status()`: a guard returns [`error()`](#error), an endpoint its own `Response`.
 
 ## cookies
 
@@ -68,7 +88,7 @@ Data one request carries from [`handle()`](#handle) to every `load()`, such as t
 ```ts
 // src/server.ts
 declare module 'clarusjs/server' {
-  interface Locals { user?: { id: string; name: string } }
+  interface Locals { user?: { id: string; name: string; role: string } }
 }
 ```
 
@@ -138,10 +158,10 @@ export const handleError: HandleError = ({ error, request, locals }) => {
 ## Endpoints
 
 ```ts
-type RequestHandler = (context: LoadContext) => Response | Promise<Response>
+type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>
 ```
 
-A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)) and returns a `Response`.
+A `.ts` file under `src/pages` (not a `.load.ts`) that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route: `src/pages/api/items.ts` answers `/api/items`, and `src/pages/api/items/[id].ts` answers `/api/items/42` with `params.id`. Each handler gets the same context as a `load()` (the request, its `url`, params, [cookies](#cookies) and [locals](#locals)), without `status()`: it sets its status on the `Response` it returns.
 
 ```ts
 // src/pages/api/items.ts
@@ -203,6 +223,50 @@ export async function load({ request }) {
   return { user }
 }
 ```
+
+## error() {since=0.28.0}
+
+```ts
+error(status: number): Response
+```
+
+An answer at an error status, for a [guard](/guide/auth#guarding-a-folder), [`handle()`](#handle) or a server page's `load()` to return: `return error(403)`.
+
+### Parameters
+
+- **`status`**: a whole number from `400` to `599`. Anything else throws.
+
+### Returns
+
+A plain-text `Response` at that status, such as `Forbidden` for 403. When a page was asked for, the handler answers instead with the site's page for that status, `src/pages/<status>.tscl` (`403.tscl`, `410.tscl`…), at that status.
+
+### Caveats
+
+- **The status page is rendered for this visitor,** as the 404 and 500 pages are: with the request's cookies and the `locals` that `handle()` and the guards set, inside the site's layouts, without running folder guards, and never cached (`private, no-store`). It can say who is signed in.
+- **Without `src/pages/<status>.tscl`, the plain text is the answer.** So are data requests, fragments and [endpoints](#endpoints): a navigator then loads the page normally, and an endpoint's caller gets the status.
+- **Only server routes** answer per request. A static page's `load()` runs at build time, where `error()` ends the build, naming the load file.
+- **To serve the page's own HTML at a status,** call [`status()`](#status) in its `load()` instead.
+
+### Usage
+
+```ts
+// src/pages/admin/+guard.ts ('/admin/*': 'server' in vite.config.ts)
+import { error, redirect, type Guard } from 'clarusjs/server'
+
+export const guard: Guard = ({ locals, url }) => {
+  if (!locals.user) return redirect('/sign-in?next=' + encodeURIComponent(url.pathname))
+  if (locals.user.role !== 'admin') return error(403)
+}
+```
+
+## Guard {since=0.28.0}
+
+```ts
+type Guard = (context: GuardContext) => Response | void | Promise<Response | void>
+type GuardContext = Omit<LoadContext, 'status'>
+```
+
+The type of a folder's `+guard.ts` `guard` export: `export const guard: Guard = …` checks what it returns. See [Guarding a folder](/guide/auth#guarding-a-folder).
 
 ## render()
 

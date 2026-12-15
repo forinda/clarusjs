@@ -389,12 +389,13 @@ export function href<R extends RouteName>(
   const values = (params[0] ?? {}) as Record<string, string>
   const base = sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
   // A catch-all's value is a path: each of its segments encoded; an empty [[...rest]] is its folder (#1347). An empty,
-  // '.' or '..' segment is refused, as the build refuses it in entries(): the URL stays inside its route.
+  // '.' or '..' segment (a [param]'s value is one segment) is refused, as the build refuses it in entries(): the URL
+  // stays inside its route.
   return base + (route.replace(/\/\[(\[?)(\.{3})?([^\]]+)\]\]?/g, (_, optional: string, rest: string, key: string) => {
     const value = values[key] ?? ''
     if (optional && !value) return ''
     const parts = rest ? value.split('/') : [value]
-    if (rest && parts.some((p) => p == '' || p == '.' || p == '..')) throw new Error(`href('${route}'): "${value}" for ${key}: a catch-all's segments are non-empty and not "." or ".."`)
+    if (parts.some((p) => p == '' || p == '.' || p == '..')) throw new Error(`href('${route}'): "${value}" for ${key}: segments are non-empty and not "." or ".."`)
     return `/${parts.map(encodeURIComponent).join('/')}`
   }) || '/')
 }

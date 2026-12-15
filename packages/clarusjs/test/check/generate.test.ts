@@ -386,6 +386,18 @@ test('#463 attributes on a component: attribute-like names pass (static or bound
   ])
 })
 
+
+test('b24: a quoted static attribute on a component is located: an unknown name at its name, a wrong type too', () => {
+  const card = '@input count: number\n<p>{{ count }}</p>\n'
+  const page = `@import card from '../components/card.tscl'
+<card count="3" />
+<card [count]="1" my-thing="d" />
+`
+  expect(check({ 'src/components/card.tscl': card, 'src/pages/index.tscl': page })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:2:7 Type 'string' is not assignable to type 'number'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:3:19 .*'"my-thing"' does not exist/),
+  ])
+})
 test('#464 [use]: a function of the element (typed by its tag), or a list of them; anything else is an error', () => {
   const c = `<script>
   const focus = (el) => el.focus()
@@ -564,6 +576,42 @@ test('#1456: an error repeated past the end of the file, where repairs append, i
   const { generateTolerant } = await import('../../src/check/generate.ts')
   const { errors } = generateTolerant('<script>\nlet a = (\n', 'x.tscl')
   expect(errors.map((e) => e.message)).toEqual(['unclosed <script>', 'script: Unexpected token'])
+})
+
+test('b24: a script syntax error while typing (`let x = {`) is one error; the rest of the script and the template still check', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  for (const broken of ['let x = {', 'let x = foo(', 'const y = [1,']) {
+    const src = `<script>\nlet n = state(0)\n${broken}\nconst b = 2\n</script>\n<p>{{ n + b }}</p>\n</div>\n`
+    const { result, errors } = generateTolerant(src, 'x.tscl')
+    expect(errors).toEqual([
+      { message: 'unexpected closing tag </div>', offset: src.indexOf('</div>') }, // the template's own error still reports
+      { message: expect.stringMatching(/^script: /), offset: expect.any(Number) },
+    ])
+    expect(errors[1]!.offset).toBeLessThan(src.indexOf('</script>'))
+    expect(result!.code).toMatch(/const b = 2/) // the statements after the broken one are still checked
+  }
+  // At the end of the script: still one error, and the template generates.
+  const end = '<script>\nlet n = state(0)\nlet x = {\n</script>\n<p>{{ n }}</p>\n'
+  const { result, errors } = generateTolerant(end, 'x.tscl')
+  expect(errors.map((e) => e.message)).toEqual([expect.stringMatching(/^script: /)])
+  expect(result!.code).toContain('n')
+})
+
+test('b24 review: a syntax error that starts a new statement leaves the finished statement before it', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = '<script>\nconst a=1;\n@\nconst b=2\n</script>\n<p>{{ a+b }}</p>\n'
+  const { result, errors } = generateTolerant(src, 'x.tscl')
+  expect(errors).toEqual([{ message: expect.stringMatching(/^script: /), offset: src.indexOf('@') }])
+  expect(result!.code).toMatch(/const a=1;/)
+  expect(result!.code).toMatch(/const b=2/)
+})
+
+test('b24 review: an unfinished initializer (`const a =` then a new line) goes, the statement after it stays', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = '<script>\nconst a =\nconst b=2\n</script>\n<p>{{ b }}</p>\n'
+  const { result } = generateTolerant(src, 'x.tscl')
+  expect(result!.code).not.toMatch(/const a =/)
+  expect(result!.code).toMatch(/const b=2/)
 })
 
 test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
@@ -934,4 +982,93 @@ ${template}
   @if (isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.nope }}</li> }
   @if (present(entry)) { <li (click)="go('')">x</li> }
 }</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:10:83 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
+})
+
+test('b24 (#1505): a method type guard (nav.isGroup(entry)) narrows the false side too; a method with a this parameter still type-checks', () => {
+  const component = (template: string) => `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const { entries } = defProps<{ entries: (Item | Group)[] }>()
+  import { nav } from '../nav.ts'
+  const util = { isGroup: (x: Item | Group): x is Group => 'items' in x }
+</script>
+${template}
+`
+  // a method with a this parameter can't be written in a script; it can in a module the script imports
+  const navTs = `type Item = { href: string }
+type Group = { items: readonly Item[] }
+class Nav {
+  base = '/'
+  isGroup(this: Nav, x: Item | Group): x is Group { return 'items' in x }
+  has(this: Nav, x: Item | Group): boolean { return this.base !== '' && !!x }
+}
+export const nav = new Nav()
+`
+  expect(check({ 'src/nav.ts': navTs, 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (nav.isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.href }}</li> }
+  <li>{{ util.isGroup(entry) ? entry.items.length : entry.href }}</li>
+  @if (nav.has(entry) && !nav.isGroup(entry)) { <li>{{ entry.href }}</li> }
+}</ul>`) })).toEqual([])
+  expect(check({ 'src/nav.ts': navTs, 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (nav.isGroup(entry)) { <li>x</li> } @else { <li>{{ entry.nope }}</li> }
+  <li>{{ util.isGroup(entry) ? 1 : 0 }}</li>
+}</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:9:64 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
+})
+
+test('b24 review (#1505): a guard inside a guarded callee ((isA(x) ? a : b).has(x)) is wrapped once each, as valid TypeScript', () => {
+  expect(check({ 'src/components/nav.tscl': `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const props = defProps<{ entry: Item | Group }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  const seen = new Set<Item | Group>()
+  const done = new Set<Item | Group>()
+  const other = (isGroup(props.entry) ? seen : done).has(props.entry) ? 1 : 0
+</script>
+<p>{{ other }}</p>
+@if ((isGroup(props.entry) ? seen : done).has(props.entry)) { <p>{{ (isGroup(props.entry) ? seen : done).has(props.entry) ? 'a' : 'b' }}</p> }
+<button (click)="(isGroup(props.entry) ? seen : done).has(props.entry) && seen.clear()">x</button>
+` })).toEqual([])
+})
+
+test('b24 review (#1505): a `this is T` method guard called with a flag (box.isReady(true)) still narrows its receiver', () => {
+  expect(check({ 'src/components/box.tscl': `<script lang="ts">
+  interface Box { value?: string; isReady(force?: boolean): this is Box & { value: string } }
+  const box = { value: 'x', isReady: () => true } as Box
+  const shout = box.isReady(true) ? box.value.toUpperCase() : ''
+  function text(): string { if (box.isReady(true)) return box.value.toUpperCase(); return '' }
+</script>
+<p>{{ shout }} {{ text() }}</p>
+@if (box.isReady(true)) { <p>{{ box.value.toUpperCase() }}</p> }
+<button (click)="box.isReady(false) && box.value.toUpperCase()">x</button>
+` })).toEqual([])
+})
+
+test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
+  expect(check({ 'src/components/nav.tscl': `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const props = defProps<{ entry: Item | Group }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  function href(): string {
+    if (isGroup(props.entry)) return String(props.entry.items.length)
+    else return props.entry.href
+  }
+  const other = isGroup(props.entry) ? props.entry.items.length : props.entry.href
+</script>
+<p>{{ href() }} {{ other }}</p>
+` })).toEqual([])
+})
+
+test('#1557 review: a component whose script only makes ids reads a private context key without an island error', () => {
+  const runtime = resolve(import.meta.dirname, '../../src/runtime/index.ts')
+  const keys = {
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './runtime': './runtime.ts' } }),
+    'node_modules/clarusjs/runtime.ts': `export * from ${JSON.stringify(runtime)}\n`,
+    'src/keys.ts': "import { contextKey } from 'clarusjs/runtime'\nexport const session = contextKey<string>('session')\n",
+  }
+  const idOnly = "<script lang=\"ts\">\n  import { useId } from 'clarusjs/runtime'\n  import { session } from '../keys.ts'\n  const s = defContext(session, () => 'none')\n  const id = useId()\n</script>\n<p [id]=\"id\">{{ s }}</p>\n"
+  expect(check({ ...keys, 'src/components/who.tscl': idOnly })).toEqual([])
+  const island = idOnly.replace('const id = useId()', 'const id = useId()\n  let n = state(0)').replace('{{ s }}', '{{ s }} {{ n }}')
+  expect(check({ ...keys, 'src/components/who.tscl': island }).join('\n')).toMatch(/public/)
 })

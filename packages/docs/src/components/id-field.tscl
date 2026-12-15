@@ -1,0 +1,23 @@
+{{-- The accessibility guide's useId() example: a field whose label and hint are tied to its input by ids it makes
+  itself, so it can be used any number of times on a page. No state: it ships nothing. --}}
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const props = defProps<{
+    /** The field's label. */
+    label: string
+    /** A line under the field, read out with it. */
+    hint: string
+  }>()
+  const id = useId()
+</script>
+
+<p class="id-field">
+  <label [for]="id">{{ props.label }}</label>
+  <input [id]="id" [aria-describedby]="id + '-hint'" />
+  <small [id]="id + '-hint'">{{ props.hint }}</small>
+</p>
+
+<style scoped>
+  .id-field { display: grid; gap: 4px; max-width: 320px; }
+  .id-field input { padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
+</style>

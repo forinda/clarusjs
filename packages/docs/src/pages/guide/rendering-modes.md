@@ -9,6 +9,7 @@ description: "Choose per route whether a page is prerendered at build time or re
 
 <p class="lead">Each route chooses when it renders. The default is at build time; routes that depend on the request render on the server instead.</p>
 
+<div class="table-wrap" tabindex="0">
 <table>
     <thead><tr><th>Mode</th><th>Renders</th><th><code>load()</code> runs</th><th>Good for</th></tr></thead>
     <tbody>
@@ -17,6 +18,7 @@ description: "Choose per route whether a page is prerendered at build time or re
       <tr><td><code>client</code></td><td>in the browser, by the router</td><td>once per page, at build (served as <code>__data.json</code>)</td><td>app-like sections where moving between pages shouldn't reload; see <a href="/guide/client-routes">Client routes</a></td></tr>
     </tbody>
   </table>
+</div>
 
 ## Choosing a mode
 

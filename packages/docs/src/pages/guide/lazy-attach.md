@@ -9,6 +9,7 @@ description: "Load an island's code when the browser is idle, when it is visible
 
 <p class="lead">By default an island's code loads as soon as the page does. Add <code>attach</code> to load it later.</p>
 
+<div class="table-wrap" tabindex="0">
 <table>
     <thead><tr><th>Value</th><th>Loads</th></tr></thead>
     <tbody>
@@ -18,6 +19,7 @@ description: "Load an island's code when the browser is idle, when it is visible
       <tr><td><code>attach="interaction"</code></td><td>the first time someone clicks, types or focuses inside it</td></tr>
     </tbody>
   </table>
+</div>
 
 ```tscl
 <comments attach="visible" [post]="post.id" />

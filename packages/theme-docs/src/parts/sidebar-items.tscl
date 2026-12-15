@@ -5,7 +5,7 @@
 --}}
 @import sidebarItems from './sidebar-items.tscl'
 <script lang="ts">
-  import { holds } from '../nav.ts'
+  import { holds, isGroup } from '../nav.ts'
   import type { Group, Item } from '../nav.ts'
   const props = defProps<{
     items: readonly (Item | Group)[]
@@ -14,9 +14,9 @@
 </script>
 
 <ul class="my-1 ml-[10px] list-none border-l border-rule p-0">
-  @for (entry of props.items; track 'items' in entry ? `group:${entry.title}` : entry.href) {
+  @for (entry of props.items; track isGroup(entry) ? `group:${entry.title}` : entry.href) {
     <li class="m-0">
-      @if ('items' in entry) {
+      @if (isGroup(entry)) {
         <details [data-group]="entry.title" [open]="!entry.collapsed || holds(entry, props.path)">
           <summary
             class="-ml-px flex cursor-pointer list-none items-center gap-2 rounded-r-[var(--ui-radius-sm,4px)] border-l-2 border-transparent py-[5px] pr-2 pl-3 text-[length:var(--text-md)] font-semibold text-fg select-none [&::-webkit-details-marker]:hidden"

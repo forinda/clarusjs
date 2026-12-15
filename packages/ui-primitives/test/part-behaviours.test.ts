@@ -865,13 +865,20 @@ test('#1243 accordion: ↓ ↑ move between its own headers (wrapping), Home and
   press('End'); expect(document.activeElement).toBe(h('D'))
 })
 
-test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → opens a submenu on its first item, ← closes it back on its trigger; checkbox and radio items keep it open, a plain one closes it', async () => {
-  // happy-dom has no popover API: a stand-in with its toggle event and :popover-open
+/** happy-dom has no popover API: a stand-in with its toggle event and :popover-open, for one test. */
+function popovers() {
   const open = new WeakSet<Element>()
   const toggled = (el: Element, newState: string) => el.dispatchEvent(Object.assign(new Event('toggle'), { newState }))
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>
   const matches = Element.prototype.matches
-  proto.showPopover = function (this: HTMLElement) { if (!open.has(this)) { open.add(this); toggled(this, 'open') } }
+  // As the browser does: beforetoggle, then autofocus moves focus in, then the toggle event
+  proto.showPopover = function (this: HTMLElement) {
+    if (open.has(this)) return
+    this.dispatchEvent(Object.assign(new Event('beforetoggle'), { newState: 'open', oldState: 'closed' }))
+    open.add(this)
+    this.querySelector<HTMLElement>('[autofocus]')?.focus()
+    toggled(this, 'open')
+  }
   proto.hidePopover = function (this: HTMLElement) {
     if (!open.has(this)) return
     for (const inner of this.querySelectorAll<HTMLElement>('[popover]')) inner.hidePopover()
@@ -879,6 +886,60 @@ test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → ope
   }
   Element.prototype.matches = function (this: Element, s: string) { return s === ':popover-open' ? open.has(this) : matches.call(this, s) } as typeof matches
   onTestFinished(() => { Element.prototype.matches = matches; delete proto.showPopover; delete proto.hidePopover })
+}
+
+test('#863 menu: a chosen item closes the menu before (select) runs (a dialog it opens returns focus to the trigger); a cancelled one opens it again, its submenu too, on the item', async () => {
+  popovers()
+  const { attach } = await client('menu')
+  document.body.innerHTML = '<cl-island c="menu"><div data-part="menu" data-cl-u="0"><button aria-haspopup="menu" popovertarget="f-list">File</button>'
+    + '<div id="f-list" role="menu" popover="auto"><button role="menuitem" data-value="rename" tabindex="-1">Rename</button>'
+    + '<div data-part="menu-sub"><button role="menuitem" aria-haspopup="menu" popovertarget="s-list" tabindex="-1">Share</button>'
+    + '<div id="s-list" role="menu" popover="auto"><button role="menuitem" data-value="link" tabindex="-1">Link</button></div></div>'
+    + '</div></div></cl-island>'
+  const list = document.getElementById('f-list')!
+  const sub = document.getElementById('s-list')!
+  const seen: { value: string; open: boolean; focus?: Element | null }[] = []
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => {
+    const d = (e as CustomEvent).detail
+    seen.push({ value: d.value, open: list.matches(':popover-open'), focus: document.activeElement })
+    if (d.value === 'link') e.preventDefault() // $info.cancel()
+  })
+  attach(document.querySelector('cl-island')!, { id: 'f' })
+  byText('File').focus()
+  list.showPopover()
+  byText('Rename').focus()
+  byText('Rename').click()
+  // Closed first, focus back on the trigger when it runs: the stand-in gives focus back to nothing, as the browser does
+  // for a menu opened inside another popover
+  expect(seen).toEqual([{ value: 'rename', open: false, focus: byText('File') }])
+  expect(list.matches(':popover-open')).toBe(false)
+  list.showPopover()
+  sub.showPopover()
+  byText('Link').click()
+  expect(seen[1]).toMatchObject({ value: 'link', open: false })
+  expect(list.matches(':popover-open')).toBe(true) // cancelled: open again, as it was
+  expect(sub.matches(':popover-open')).toBe(true)
+  expect(document.activeElement).toBe(byText('Link'))
+})
+
+test('context menu: an item with autofocus takes focus as it opens, and focus still goes back where it was before (select) runs', async () => {
+  popovers()
+  const { attach } = await client('context-menu')
+  document.body.innerHTML = '<cl-island c="context-menu"><div data-part="context-menu" data-cl-u="0"><p tabindex="0">report.pdf</p>'
+    + '<div id="c-list" role="menu" popover="auto"><button role="menuitem" data-value="open" tabindex="-1" autofocus>Open</button></div></div></cl-island>'
+  const file = document.querySelector('p')!
+  const seen: (Element | null)[] = []
+  document.querySelector('cl-island')!.addEventListener('cl:event', () => seen.push(document.activeElement))
+  attach(document.querySelector('cl-island')!, { id: 'c' })
+  file.focus()
+  file.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  expect(document.activeElement).toBe(byText('Open'))
+  byText('Open').click()
+  expect(seen).toEqual([file])
+})
+
+test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → opens a submenu on its first item, ← closes it back on its trigger; checkbox and radio items keep it open, a plain one closes it', async () => {
+  popovers()
   const { attach } = await client('menu')
   document.body.innerHTML = '<cl-island c="menu"><div data-part="menu" data-cl-u="0"><button aria-haspopup="menu" popovertarget="v-list">View</button>'
     + '<div id="v-list" role="menu" popover="auto">'

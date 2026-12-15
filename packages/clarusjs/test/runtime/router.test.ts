@@ -28,6 +28,37 @@ test('matchRoute: same grammar as the server; trailing slash and %-escapes handl
   expect(matchRoute(table, '/app/%E0%A4%A')).toBeUndefined()
 })
 
+// #1530: catch-all client routes, matched as the server matches them. The table comes in the server's order.
+const rest = [
+  { p: '/', r: 'home' },
+  { p: '/docs/intro', r: 'intro' },
+  { p: '/docs/[page]', r: 'param' },
+  { p: '/docs/guide/[...slug]', r: 'guide' },
+  { p: '/docs/[...slug]', r: 'rest' },
+  { p: '/docs/[[...slug]]', r: 'optional' },
+  { p: '/[[...all]]', r: 'all' },
+]
+test('#1530: matchRoute: a last [...k] takes the rest of the path, decoded and joined with /', () => {
+  const table = [{ p: '/docs/[...slug]', r: 'rest' }]
+  expect(matchRoute(table, '/docs/a')).toEqual({ r: 'rest', params: { slug: 'a' } })
+  expect(matchRoute(table, '/docs/a/b/c/')).toEqual({ r: 'rest', params: { slug: 'a/b/c' } })
+  expect(matchRoute(table, '/docs/a%20b/c%2Fd')).toEqual({ r: 'rest', params: { slug: 'a b/c/d' } })
+  for (const no of ['/docs', '/docs/', '/docs/a//b', '/docs/%E0%A4%A/b', '/other/a']) expect(matchRoute(table, no), no).toBeUndefined()
+})
+test('#1530: matchRoute: [[...k]] also matches its folder, with ""', () => {
+  const table = [{ p: '/docs/[[...slug]]', r: 'optional' }, { p: '/[[...all]]', r: 'all' }]
+  expect(matchRoute(table, '/docs')).toEqual({ r: 'optional', params: { slug: '' } })
+  expect(matchRoute(table, '/docs/')).toEqual({ r: 'optional', params: { slug: '' } })
+  expect(matchRoute(table, '/docs/a/b')).toEqual({ r: 'optional', params: { slug: 'a/b' } })
+  expect(matchRoute(table, '/')).toEqual({ r: 'all', params: { all: '' } })
+  expect(matchRoute(table, '/x/y')).toEqual({ r: 'all', params: { all: 'x/y' } })
+})
+test('#1530: matchRoute: a literal beats [param], which beats [...k], which beats [[...k]]', () => {
+  const r = (path: string) => matchRoute(rest, path)?.r
+  expect(['/', '/docs/intro', '/docs/x', '/docs/guide/a', '/docs/x/y', '/docs', '/elsewhere/a'].map(r)).toEqual(['home', 'intro', 'param', 'guide', 'rest', 'optional', 'all'])
+  expect(matchRoute(rest, '/docs/guide')).toEqual({ r: 'param', params: { page: 'guide' } })
+})
+
 test('show() loads the render module and the data, swaps the document, and attaches islands', async () => {
   const attach = vi.fn()
   ;(globalThis as { __clAttach?: unknown }).__clAttach = attach

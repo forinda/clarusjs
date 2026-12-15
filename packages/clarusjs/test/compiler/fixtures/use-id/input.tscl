@@ -1,0 +1,11 @@
+{{-- #1526: useId() in an island: the server's id travels in the island's state, and attach reuses it --}}
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const id = useId()
+  let open = state(false)
+</script>
+
+<div>
+  <button [aria-controls]="id + '-panel'" [aria-expanded]="open" (click)="open = !open">Details</button>
+  <div [id]="id + '-panel'" [hidden]="!open">Panel</div>
+</div>

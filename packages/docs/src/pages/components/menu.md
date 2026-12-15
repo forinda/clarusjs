@@ -29,7 +29,7 @@ description: "A menu button: a popover list of actions opened by its trigger, wi
 ```
 
 - **`id`** names the menu: its trigger and list get ids from it, and the list is labelled by the trigger.
-- **`(select)`** comes with the chosen item's **`value`**, then the menu closes; `$info.cancel()` keeps it open.
+- **`(select)`** comes with the chosen item's **`value`**, after the menu has closed and focus is back on the trigger, so a dialog opened from it returns focus there; `$info.cancel()` reopens the menu on the item. A chosen item stays hidden, so anchor what follows to something visible, such as the trigger; to anchor to the item, call `$info.cancel()` and do it after the handler returns, once the menu has reopened.
 - **Keyboard:** opening moves focus to the first item; ↑ ↓ move, Home and End jump, typing a letter goes to the item starting with it, Enter or Space picks, Escape closes and focus goes back to the trigger. Disabled items are skipped.
 - **`menu-trigger`, `menu-list` and `menu-item`** have no script and ship nothing; the trigger and list read the menu's id from [context](/guide/context). Only the menu itself is a small island.
 - **Styling:** `data-part` `menu`, `trigger`, `menu-list` and `menu-item`; `:popover-open` on the list, `aria-expanded` on the trigger, `aria-disabled` on items.
