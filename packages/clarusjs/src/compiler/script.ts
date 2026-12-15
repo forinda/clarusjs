@@ -1353,22 +1353,35 @@ export function guardCallees(expr: string, cond = false, statements = false): Gu
     const key = !n.computed ? (n.property.type === 'PrivateIdentifier' ? `#${n.property.name}` : n.property.name) : n.property.type === 'Literal' ? n.property.raw : n.property.type === 'Identifier' ? n.property.name : undefined
     return object === undefined || key === undefined ? undefined : n.computed ? `${object}${n.optional ? '?.' : ''}[${key}]` : `${object}${dot}${key}`
   }
-  const tested = (n: N | null | undefined): void => {
+  // `used`: the call's value is used, not only its truthiness (`a ?? b`'s left, `f(x) || 'none'` in a value): a
+  // method call then keeps its type through __cl_guard, as the && / || form beside it would make it a boolean.
+  const conditions = new Set<N>() // && and || expressions a condition tests: their value is only tested too
+  const tested = (n: N | null | undefined, used = false): void => {
     if (!n) return
     if (n.type === 'CallExpression' && !n.optional && n.callee.type === 'Identifier') found.push([n.callee.start, n.callee.end])
     // o.f(x), when x is something a guard narrows (a name, a.b): o.f(true) narrows only o, as written.
     else if (n.type === 'CallExpression' && !n.optional && n.callee.type === 'MemberExpression' && !n.callee.optional && narrowable(n.arguments[0])) {
+      if (used) { found.push([n.callee.start, n.callee.end]); return }
       const [callee, self, x] = [ref(n.callee), ref(n.callee.object), ref(n.arguments[0])]
-      // ponytail: a receiver that isn't a reference (getNav().isGroup(x)) goes through __cl_guard: a method with `this`
-      // keeps its last overload only there. Write the receiver as its own text if that matters.
+      // ponytail: a receiver that isn't a reference (getNav().isGroup(x)), or a call whose value is used, goes through
+      // __cl_guard: a method with `this` keeps its last overload only there. Test it in a condition if that matters.
       found.push(callee && self && x ? [n.start, n.end, { callee, self, x }] : [n.callee.start, n.callee.end])
     }
     else if (n.type === 'UnaryExpression' && n.operator === '!') tested(n.argument)
-    else if (n.type === 'LogicalExpression') { tested(n.left); tested(n.right) }
+    else if (n.type === 'LogicalExpression') {
+      if (!used && n.operator !== '??') conditions.add(n)
+      tested(n.left, used || n.operator === '??')
+      tested(n.right, used)
+    }
   }
   const walk = (n: N): void => {
     if (/^(ConditionalExpression|IfStatement|WhileStatement|DoWhileStatement|ForStatement)$/.test(n.type)) tested(n.test)
-    else if (n.type === 'LogicalExpression') tested(n.left)
+    // a && b as a statement (a handler's `ok(x) && go()`): its value is thrown away, so `a` is only tested
+    else if (n.type === 'ExpressionStatement' && n.expression.type === 'LogicalExpression' && n.expression.operator !== '??') {
+      conditions.add(n.expression) // its right side's value is thrown away, not tested: walked as any other call
+      tested(n.expression.left)
+    }
+    else if (n.type === 'LogicalExpression' && !conditions.has(n)) tested(n.left, true)
     for (const key of Object.keys(n)) for (const c of [n[key]].flat()) if (c && typeof c.type === 'string') walk(c)
   }
   if (cond) tested(ast)
