@@ -122,6 +122,8 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     console.error(`[clarusjs] island "${el.getAttribute('c')}" failed to load`, err)
     return 1 // to islands it holds content for
   }
+  // Taken out while it loaded (a swap, an @if, a row): not wired to detached DOM; put back, the next attachAll retries.
+  if (!el.isConnected) return recorded.stop(), void loading.delete(el)
   try {
     rendered.set(el, rootAttrs(el))
     attached.set(el, scope(() => {

@@ -90,3 +90,22 @@ test('an island holding a parent\'s content that is refused its module fails the
   expect(document.querySelector('cl-island')!.hasAttribute('data-cl-ready')).toBe(false)
   error.mockRestore()
 })
+
+test('#834: an island removed while its chunk loads is not attached, and attaches if it is put back', async () => {
+  document.body.innerHTML = '<div id="box"><cl-island c="a" src="/a.js" p="{}"><button>a</button></cl-island></div>'
+  const island = document.querySelector('cl-island')!
+  const attach = vi.fn(() => () => {})
+  let release!: () => void
+  const gate = new Promise<void>((r) => { release = r })
+  const load = vi.fn(async () => { await gate; return { attach } })
+  const done = attachAll(document, load)
+  island.remove() // a swap, an @if or a row took it out while it loads
+  release()
+  await done
+  expect(attach).not.toHaveBeenCalled()
+  expect(island.hasAttribute('data-cl-ready')).toBe(false)
+  document.getElementById('box')!.append(island) // put back (a kept node moved in again): it retries
+  await attachAll(document, load)
+  expect(attach).toHaveBeenCalledTimes(1)
+  expect(island.hasAttribute('data-cl-ready')).toBe(true)
+})
