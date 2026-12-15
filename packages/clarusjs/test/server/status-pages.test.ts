@@ -53,6 +53,8 @@ test('without a page for the status, error() answers with plain text; HEAD witho
   expect([res.status, await res.text()]).toEqual([410, 'Gone'])
   const head = await call(app(), '/admin', { method: 'HEAD' })
   expect([head.status, await head.text()]).toEqual([403, ''])
+  const plainHead = await call(app(), '/gone', { method: 'HEAD' })
+  expect([plainHead.status, await plainHead.text()]).toEqual([410, ''])
 })
 
 test("a load()'s error(status) renders the page for it too", async () => {

@@ -639,7 +639,7 @@ export function createHandler(
     // An endpoint's path (no page there, as in answer()) keeps the plain answer, as data and fragments do.
     const plain = pathname.endsWith(`/${DATA}`) || (options.fragments && pathname.endsWith(`/${FRAG}`)) || !routes.some((r) => r.path === `/${status}`) || (!match(path) && matchEndpoint(path))
     const page = plain ? undefined : await sitePage(status, request, cookies, locals, visitor)
-    if (!page) return response
+    if (!page) return request.method === 'HEAD' ? new Response(null, response) : response
     // error()'s own headers (a 401's WWW-Authenticate) stay; the page's (its content type) win.
     const own = new Set(page.headers.keys())
     for (const [key, value] of response.headers) if (!own.has(key)) page.headers.append(key, value)
