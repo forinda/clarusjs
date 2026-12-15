@@ -8,6 +8,8 @@
  * @property {string} version as shown and in the URL (/v0.19/): '0.19' before 1.0, '1' from it
  * @property {string} tag the release tag it's built from
  * @property {boolean} [retired] taken down: not served or listed; its URLs redirect to the latest docs
+ * @property {string} [build] its own build command (a release built by another tool), instead of the file's `build`
+ * @property {string} [out] its own built site, from the site's folder, instead of the file's `out`
  */
 /**
  * @typedef {object} VersionsFile versions.json, next to the site's Vite config
@@ -23,7 +25,7 @@
  * @property {string} [name] the project's name, for the banner ("the docs for <name> 0.19")
  * @property {string} [out] the built site, from the site's folder (default dist/client)
  * @property {string} [install] the install command (default: from the lockfile)
- * @property {string} [build] the build command; {base} is the version's base path (default: from the lockfile)
+ * @property {string} [build] the build command; every {base} is the version's base path (default: from the lockfile)
  * @property {Archived[]} [versions] the archived versions, newest first
  */
 /** @typedef {Required<Pick<VersionsFile, 'tag' | 'out'>> & VersionsFile & { repository?: string }} Settings */

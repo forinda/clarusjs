@@ -251,3 +251,39 @@ test('the command reports a failure on one line and exits 1 (thrown, so a snapsh
   expect(run.status).toBe(1)
   expect(run.stderr.trim()).toMatch(/^clarusjs-docs-versions: .*doesn't exist: build the site first$/)
 })
+
+test('snapshot: every {base} in the build command is replaced, and an entry\'s own build and out win over the global ones', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join, resolve } = await import('node:path')
+  const cli = resolve(import.meta.dirname, '../src/versions-cli.js')
+  const site = mkdtempSync(join(tmpdir(), 'versions-snapshot-'))
+  const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false', ...a], { cwd: site, stdio: 'ignore' })
+  git('init', '-q')
+  writeFileSync(join(site, 'README'), '')
+  git('add', '.')
+  git('commit', '-qm', 'x')
+  for (const t of ['v0.1.0', 'v0.2.0', 'v0.3.0']) git('tag', t)
+  const page = (dir: string) => `mkdir -p ${dir} && printf '<html><head></head><body><a href="{base}a">{base}</a></body></html>' > ${dir}/index.html`
+  // 0.1 was built by another tool (its own command and output folder); 0.2 by the global command
+  const old = { version: '0.1', tag: 'v0.1.0', build: page('old/out'), out: 'old/out' }
+  writeFileSync(join(site, 'versions.json'), JSON.stringify({ install: 'true', build: page('dist/client'), versions: [old] }))
+  // --upload calls gh: a stand-in that does nothing
+  const bin = join(site, '.bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\n')
+  chmodSync(join(bin, 'gh'), 0o755)
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` }
+  execFileSync(process.execPath, [cli, 'snapshot', 'v0.1.0', '--upload'], { cwd: site, stdio: 'ignore', env })
+  execFileSync(process.execPath, [cli, 'snapshot', 'v0.2.0'], { cwd: site, stdio: 'ignore', env })
+  const unpack = (v: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'versions-unpack-'))
+    execFileSync('tar', ['-xzf', join(site, '.versions', `docs-v${v}.tar.gz`), '-C', dir])
+    return readFileSync(join(dir, 'index.html'), 'utf8')
+  }
+  expect(unpack('0.1')).toContain('<a href="/v0.1/a">/v0.1/</a>')
+  expect(unpack('0.2')).toContain('<a href="/v0.2/a">/v0.2/</a>')
+  // Listing it after the upload keeps its own build and out
+  expect(JSON.parse(readFileSync(join(site, 'versions.json'), 'utf8')).versions[0]).toEqual(old)
+})
