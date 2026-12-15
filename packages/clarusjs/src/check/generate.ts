@@ -675,11 +675,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
               continue
             }
             if (a.kind === 'static' && a.name !== 'attach') {
-              const quoted = !/^[A-Za-z_$][\w$]*$/.test(a.name)
-              if (quoted) emit('"')
-              copy(a.name, a.start)
-              if (quoted) emit('"')
-              emit(`: ${a.value === true ? 'true' : JSON.stringify(a.value)}, `)
+              // my-thing="d": quoted, the quotes pointing at the name, so an error at the key has a place (as [aria-x] below)
+              if (/^[A-Za-z_$][\w$]*$/.test(a.name)) copy(a.name, a.start)
+              else point(JSON.stringify(a.name), a.start, a.name.length)
+              emit(': ')
+              if (a.value === true) point('true', a.start, a.name.length)
+              else point(JSON.stringify(a.value), a.start + a.name.length + 1, a.value.length + 2) // the quoted value
+              emit(', ')
               continue
             }
             if ((a.kind !== 'prop' && a.kind !== 'model') || a.name === '...') continue
