@@ -46,6 +46,15 @@ test('a page another generator built (VitePress: robots meta, .html paths, an #a
   expect(out).toContain('<a href="/guide/adapters" target="_self">Same page in the latest docs</a>')
 })
 
+test('robots-like text in a script or comment is data, not a robots meta: it stays (#1512)', () => {
+  const script = `<script>const tpl = '<meta name="robots" content="index">'</script>`
+  const comment = '<!-- <meta name="robots" content="index"> -->'
+  const out = markSnapshot(page(script + comment + '<meta name="robots" content="index">', script), opts)
+  expect(out.split(script)).toHaveLength(3)
+  expect(out).toContain(comment)
+  expect(out.match(/<meta name="robots"/g)).toHaveLength(4) // 2 scripts, 1 comment, the noindex
+})
+
 test('a client-navigation fragment (a <body> without <head>) gets the banner, nothing else; marking twice changes nothing', () => {
   const frag = markSnapshot('<title>Lists</title><body><main></main>', opts)
   expect(frag).toContain('<body><div class="old-version-banner"')
