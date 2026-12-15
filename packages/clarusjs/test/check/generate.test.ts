@@ -566,6 +566,13 @@ test('#1456: an error repeated past the end of the file, where repairs append, i
   expect(errors.map((e) => e.message)).toEqual(['unclosed <script>', 'script: Unexpected token'])
 })
 
+test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
+  expect(check({
+    'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p>{{ props.class }}</p>\n',
+    'src/pages/index.tscl': "@import badge from '../badge.tscl'\n<badge class=\"x\" />\n",
+  })).toEqual([expect.stringMatching(/^src\/pages\/index\.tscl:2:8 .*'undefined' is not assignable to type 'string'/)])
+})
+
 test('effect() without an import type-checks, as state() and derived() do; its callback\'s cleanup and its stop are typed', () => {
   expect(check({
     'a.tscl': '<script lang="ts">\n  let n = state(0)\n  function wire(el: HTMLElement): () => void {\n    const stop = effect(() => { el.textContent = String(n); return () => {} })\n    return stop\n  }\n</script>\n<p [use]="wire" (click)="n++">x</p>\n',

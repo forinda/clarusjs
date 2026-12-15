@@ -85,3 +85,13 @@ test("#1474: @input data-x says to read it as props['data-x'] from defProps()", 
 test('a destructured defProps() whose type has a prop no variable can have says to read the object', () => {
   expect(at("<script lang=\"ts\">\n  const { label } = defProps<{ 'data-x': string; label: string }>()\n</script>\n<p>{{ label }}</p>")).toMatch(/^a\.tscl:2:32 "data-x" can't be a variable name: read it as props\['data-x'\], from const props = defProps/)
 })
+
+test('#1475: declaring a class or style prop warns at its name: the parent\'s attribute goes to the root', () => {
+  const warned = (src: string) => compile(src, { file: 'a.tscl', target: 'client' }).warnings.map((w) => w.message)
+  expect(warned('<script lang="ts">\n  const props = defProps<{ class?: string; style?: string; tone?: string }>()\n</script>\n<p>{{ props.tone }}</p>')).toEqual([
+    expect.stringMatching(/^a\.tscl:2:28 "class" as a prop: a parent's class="…" on this component goes to its root element, not to this prop; name it for what it means \(tone, variant\)/),
+    expect.stringMatching(/^a\.tscl:2:44 "style" as a prop: a parent's style="…"/),
+  ])
+  expect(warned('@input style: string\n<p>{{ style }}</p>')).toEqual([expect.stringMatching(/^a\.tscl:1:8 "style" as a prop/)])
+  expect(warned('<script lang="ts">\n  const props = defProps<{ tone?: string }>()\n</script>\n<p>{{ props.tone }}</p>')).toEqual([])
+})

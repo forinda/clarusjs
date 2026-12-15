@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A component that declares a `class` or `style` prop gets a warning at the name: a parent's `class="…"` or `style="…"` goes to the component's root element, never to that prop. Completion no longer offers `[class]` or `[style]` for such a prop (#1475).
 - One error in a `<script>` (a destructured prop whose name can't be a variable, `const { label } = defProps<{ 'data-x': string; label: string }>()`, or a renamed prop, `const { label: l } = defProps<…>()`) is one diagnostic at its name, no longer followed by "script: Unexpected token" and "unclosed <script>" errors (#1456).
 - A comment in an `@input`, `@model`, `@context`, `@type` or `@interface` line (`@input label: string /* don't */`, or `// …` after the type) no longer turns into a wrong error far from it, or into part of the type (#1477).
 - A comment after an `@event` or `@import` line (`@event change: string // note`), or several (`/* a */ // b`), is no longer part of the event's type or an error, and a `>` in a comment in `@type Name<…>`'s type parameters no longer closes them (#1480).

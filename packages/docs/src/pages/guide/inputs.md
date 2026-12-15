@@ -66,7 +66,7 @@ A prop may be named with a reserved word (`class`, `default`, `for`) or with a n
 
 A parent passes them as any other prop: `<tone-badge for="name" data-tone="warn" />`. They can't be destructured (`const { for } = defProps<T>()` isn't valid JavaScript), and `@input for` is an error that says to declare the prop in `defProps<T>()` and read `props.for`.
 
-`class` and `style` on a component's tag always go to its root element, never to a prop: name a prop for a style choice `tone` or `variant` instead.
+`class` and `style` on a component's tag always go to its root element, never to a prop, so declaring a `class` or `style` prop is a warning: name a prop for a style choice `tone` or `variant` instead.
 
 ## Documenting inputs {since=0.20.0}
 
