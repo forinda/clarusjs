@@ -45,7 +45,7 @@ It speaks the [Model Context Protocol](https://modelcontextprotocol.io) over std
 | Tool | What it does |
 |---|---|
 | `check` | [Type-checks](/guide/type-checking) and [lints](/guide/lint) the project, with your installed clarusjs: errors and warnings at `file:line:col` |
-| `explain` | Where each part of a built route runs: rendering, data, islands and their JavaScript (after `vite build`) |
+| `explain` | Where each part of a built route runs: rendering, data, islands and their JavaScript (after `vite build`); with `flow`, one navigation to it step by step ([`--flow`](/reference/cli#tracing-a-navigation)) |
 | `compile` | One component, without a project: whether it's an island, its server and client output, warnings and lint findings |
 | `docs_search` | The sections of these docs that match a query, with their URLs |
 
