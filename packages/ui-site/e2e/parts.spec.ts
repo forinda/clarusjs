@@ -292,3 +292,29 @@ test('dialog backdrop variants: the backdrop dims by data-backdrop (light, dark,
   expect(alpha((await backdrop('dialog-backdrop-none')).bg)).toBeCloseTo(0)
   expect((await backdrop('dialog-backdrop-blur')).filter).toContain('blur(6px)')
 })
+
+// #910 item 6: once attached, the tab list draws one underline (its ::after) under the selected tab, and it slides to the
+// next selected tab instead of jumping; the tabs' own underline gives way to it.
+test('#910: tabs: the indicator lies under the selected tab and slides to the next one', async ({ page }) => {
+  await page.goto('/components/tabs')
+  await page.locator('.demo:not(.example) cl-island[data-cl-ready]').first().waitFor()
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  const list = page.locator('.demo:not(.example) [role="tablist"]').first()
+  const bar = () => list.evaluate((el) => { const s = getComputedStyle(el, '::after'); return { x: new DOMMatrix(s.transform).m41, w: parseFloat(s.width), bg: s.backgroundColor } })
+  const under = async (name: string) => {
+    const [t, l] = [(await tab(name).boundingBox())!, (await list.boundingBox())!]
+    return { x: t.x - l.x, w: t.width }
+  }
+  await expect(list).toHaveAttribute('data-indicator', '')
+  const first = await bar()
+  const selected = await page.locator('.demo:not(.example) [role="tab"][aria-selected="true"]').first().textContent()
+  expect(first.x).toBeCloseTo((await under(selected!.trim())).x, 0)
+  expect(first.w).toBeCloseTo((await under(selected!.trim())).w, 0)
+  expect(first.bg).not.toBe('rgba(0, 0, 0, 0)')
+  await tab('yarn').click()
+  const mid = await bar()
+  const target = await under('yarn')
+  await expect.poll(async () => Math.round((await bar()).x)).toBe(Math.round(target.x))
+  expect(Math.round(mid.x)).not.toBe(Math.round(target.x)) // under way, not there in one frame
+  expect(await tab('yarn').evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe('rgba(0, 0, 0, 0)') // the list's bar draws it
+})

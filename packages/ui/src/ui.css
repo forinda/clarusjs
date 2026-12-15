@@ -780,6 +780,26 @@
     border-bottom-color: var(--ui-accent);
     color: var(--ui-fg);
   }
+  /* The indicator (#910): once the tabs island has placed it (data-indicator), one bar under the selected tab, the
+     list's ::after, slides to the next one; the tabs' own underline gives way to it. Before that, the selected tab's
+     underline shows it. */
+  :where([data-part='tabs']) > :where([data-part='list'][data-indicator]) {
+    position: relative;
+  }
+  :where([data-part='tabs']) > :where([data-part='list'][data-indicator])::after {
+    content: '';
+    position: absolute;
+    bottom: calc(var(--ui-space) * -0.25);
+    left: 0;
+    width: var(--ui-tab-w, 0);
+    height: 2px;
+    background: var(--ui-accent);
+    transform: translateX(var(--ui-tab-x, 0));
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard);
+  }
+  :where([data-part='list'][data-indicator]) > :where([data-part='tab'][aria-selected='true']) {
+    border-bottom-color: transparent;
+  }
   :where([data-part='tabs']) > :where([data-part='panel']) {
     padding: var(--ui-space-3) calc(var(--ui-space) * 0.5);
     color: var(--ui-fg);
