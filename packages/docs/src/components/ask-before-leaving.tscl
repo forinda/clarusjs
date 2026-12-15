@@ -4,7 +4,7 @@
   import { beforeNavigate } from 'clarusjs/navigation'
   let leaving = state('')
   // Answers the navigation waiting on this hook (set while one waits).
-  let answer = (value) => {}
+  let answer = (_value) => {}
   beforeNavigate((to) => {
     // A #hash or the query: stay unasked. A redirect is a navigation too, and hooks run for it: the one chosen goes on.
     if (to.pathname === location.pathname || to.pathname === '/guide/state') return
