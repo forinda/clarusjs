@@ -243,3 +243,35 @@ test('#1512 review: a child\'s form with fields named getAttribute and setAttrib
     for (const n of names) delete (HTMLFormElement.prototype as any)[n]
   }
 })
+
+// #1229 (what was left): a nested island (a stateful child inside an island) that reads location.hash when it attaches
+// shows it in its text, an @if branch and a bound attribute, with no setTimeout.
+test('#1229: a nested island setting state from the hash at attach updates its text, @if and attributes', async () => {
+  const { attachAll } = await import('../../src/runtime/loader.ts')
+  const inner = `<script lang="ts">\n  let tab = state('one')\n  effect(() => { const h = (globalThis as any).__cl_nested_hash; if (h) tab = h }) // location.hash, say\n</script>\n<section class="inner" [data-tab]="tab">\n  <b class="t">{{ tab }}</b>\n  @if (tab == 'two') {\n    <p class="two">second tab</p>\n  }\n  <button type="button" (click)="tab = 'one'">one</button>\n</section>`
+  const outer = `<script lang="ts">\n  let n = state(0)\n</script>\n<div class="outer"><button type="button" (click)="n++">{{ n }}</button><inner-c /></div>`
+  const components = { 'inner-c': './inner.tscl' }
+  const innerS = compile(inner, { file: 'inner.tscl', target: 'server', clientUrl: '/inner.tscl' }).code
+  const deps = { './inner.tscl': innerS, './inner.tscl?render': innerS }
+  const s = await importCode(compile(outer, { file: 'outer.tscl', target: 'server', clientUrl: '/outer.tscl', components }).code, 'nested-hash-s', deps)
+  document.body.innerHTML = s.render({})
+  expect(document.querySelectorAll('cl-island').length).toBe(2)
+  expect(document.querySelector('.t')!.textContent).toBe('one')
+  const oc = await importCode(compile(outer, { file: 'outer.tscl', target: 'client', components }).code, 'nested-hash-oc', deps)
+  const ic = await importCode(compile(inner, { file: 'inner.tscl', target: 'client' }).code, 'nested-hash-ic')
+  const t = document.querySelector('.t')!
+  ;(globalThis as any).__cl_nested_hash = 'two' // in the browser
+  try {
+    await attachAll(document, async (src: string) => (src.includes('inner') ? ic : oc))
+    expect(document.querySelector('.t')).toBe(t) // attached in place, not re-rendered
+    expect(t.textContent).toBe('two')
+    expect(document.querySelector('.two')?.textContent).toBe('second tab')
+    expect(document.querySelector('.inner')!.getAttribute('data-tab')).toBe('two')
+    ;(document.querySelector('.outer > button') as HTMLButtonElement).click() // the outer island updating leaves it so
+    expect(document.querySelector('.outer > button')!.textContent).toBe('1')
+    expect(document.querySelector('.t')!.textContent).toBe('two')
+    ;(document.querySelector('.inner button') as HTMLButtonElement).click()
+    expect(document.querySelector('.t')!.textContent).toBe('one')
+    expect(document.querySelector('.two')).toBeNull()
+  } finally { delete (globalThis as any).__cl_nested_hash }
+})
