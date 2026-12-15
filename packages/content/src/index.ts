@@ -173,7 +173,10 @@ export { highlightTemplates } from './templates.ts'
  * @see https://clarusjs.com/reference/content#slugify
  */
 export function slugify(text: string): string {
-  return text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-') || 'section'
+  // Latin as before (accents off ASCII letters; ø, ß, symbols dropped); letters, marks and digits of other scripts
+  // kept, recomposed first (й, Hangul syllables).
+  return text.toLowerCase().normalize('NFKD').replace(/(?<=[\0-\x7f])[\u0300-\u036f]+/g, '').normalize('NFC')
+    .replace(/(?![\w\s-])(?:[^\p{L}\p{M}\p{N}]|\p{sc=Latin}|\p{sc=Common}|\p{sc=Inherited})/gu, '').trim().replace(/[\s_-]+/g, '-') || 'section'
 }
 
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
