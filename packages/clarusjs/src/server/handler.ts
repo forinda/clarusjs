@@ -607,7 +607,8 @@ export function createHandler(
         // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
         // resolved Response itself is as private as the answer was.
         if (early instanceof Response) {
-          const response = jar.apply(await errorAnswer(early, request, jar.cookies, locals, visitor))
+          // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
+          const response = jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
         }
       }

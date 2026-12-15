@@ -110,3 +110,13 @@ test('ctx.status() is refused in a component or layout loader: the page sets its
   await expect(call(layout(true), '/missing')).rejects.toThrow("src/pages/+layout.load.ts: load() failed: status() sets a page's status: call it in the page's own load()")
   await quiet(async () => expect((await call(layout(false), '/missing')).status).toBe(500))
 })
+
+test("handle() returning resolve()'s error answer: the status page's load() runs once", async () => {
+  let runs = 0
+  const h = app({
+    hooks: { handle: async ({ resolve }) => await resolve() },
+    data: { '/src/pages/403.load.ts': async () => ({ load: () => { runs++; return error(403) } }) },
+  })
+  const res = await call(h, '/admin')
+  expect([res.status, await res.text(), runs]).toEqual([403, 'Forbidden', 1])
+})
