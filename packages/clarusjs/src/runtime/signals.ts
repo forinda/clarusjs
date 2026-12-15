@@ -175,7 +175,7 @@ const read = (n: Node, v?: unknown) => { if (current && current.f < 3) { (n.s ||
 // On the server, each request's own store values (server/handler.ts sets it); in the browser, nothing.
 // A browser build drops this (Vite sets import.meta.env.SSR to false there); anywhere else it is on.
 const server = (import.meta as { env?: { SSR?: boolean } }).env?.SSR !== false
-const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean } }
+const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown; set(s: object, v: unknown): boolean; busy(): boolean; id(): string } }
 
 /**
  * Resolves once the writes made so far are on the page: an event's update is applied after all its handlers
@@ -376,13 +376,13 @@ export function shared<T>(store: Signal<T>): Signal<T> {
   return store
 }
 
-const ids = {} // the request's counter's key, in the request's store map
 let browserIds = 0
 /**
  * An id unique on the page, to link elements: `<label for>` and `<input id>`, `aria-describedby`, `aria-controls`, an
  * SVG `<defs>` reference. Call it at the top level of a script, `const id = useId()`, and derive more from it
- * (`id + '-hint'`). On the server each request counts from `cl-0`, so a page renders the same ids every time; an
- * island keeps the id the server made. Ids made in the browser (a branch or row it renders) are `cl-b0`, `cl-b1`…
+ * (`id + '-hint'`). On the server each request counts from 0 after a prefix taken from the page's URL (`cl-1x2y3z-0`):
+ * a page renders the same ids every time, and two pages never share one, so an element kept across a fragment swap
+ * keeps ids the new page doesn't use. An island keeps the id the server made. Ids made in the browser (a branch or row it renders) are `cl-b0`, `cl-b1`…
  * @example
  * ```ts
  * import { useId } from 'clarusjs/runtime'
@@ -394,11 +394,7 @@ let browserIds = 0
 export function useId(): string {
   const scope = server && g.__clScope
   // ponytail: with no request in flight (a direct render() in a test, the playground) the browser counter is used, so
-  // ids stay unique but aren't reproducible; render through the handler for cl-0….
-  if (scope && scope.busy()) {
-    const i = scope.get(ids, 0) as number
-    scope.set(ids, i + 1)
-    return 'cl-' + i
-  }
+  // ids stay unique but aren't reproducible; render through the handler for reproducible ids.
+  if (scope && scope.busy()) return scope.id()
   return 'cl-b' + browserIds++
 }

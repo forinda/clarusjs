@@ -64,7 +64,7 @@ The same field twice, each label tied to its own input and each hint read out wi
   <idField label="Email" hint="We send the receipt here." />
 </div>
 
-- **On the server** each request counts from `cl-0`, so a page renders the same ids every time and a prerendered page is the same on every build. Requests never share the count.
+- **On the server** each request counts from 0 after a prefix made from the page's URL (`cl-1x2y3z-0`, `cl-1x2y3z-1`…), so a page renders the same ids every time and a prerendered page is the same on every build. Requests never share the count, and two pages never share an id: with [fragment navigation](/guide/fragment-navigation), what stays from the previous page (`data-cl-persist` elements, everything outside the swapped region) keeps ids the new page doesn't use.
 - **No state needed.** A script that only makes ids (and declares props) is not an island: the component ships no JavaScript.
 - **In an island** the id the server made goes to the browser with the island's state, and attach uses it, so the ids in the page never change. Ids made in the browser, in an `@if` branch or a `@for` row it renders, count separately (`cl-b0`, `cl-b1`…), so they never clash with the server's.
 - **Call it at the top level of the script**, `const id = useId()`, once per id the component needs. A call elsewhere (in a function, or in the template) makes a new id each time it runs.
