@@ -48,11 +48,11 @@ test('attach on a component without a script fails when rendering', async () => 
   expect(() => render()).toThrow(/<plain> has no <script>, so attach="idle" does nothing/)
 })
 
-test('attach on a component whose script only declares says why it is stateless', async () => {
+test('attach on a component whose script only declares says why it ships nothing', async () => {
   const src = `<script lang="ts">\n  import { useId } from 'clarusjs/runtime'\n  type P = { label: string }\n  const { label } = defProps<P>()\n  const id = useId()\n</script>\n<p [id]="id">{{ label }}</p>`
   const plain = compile(src, { file: 'plain.tscl', target: 'server' }).code
   const { render } = await importCode(compile(`@import plain from './plain.tscl'\n<plain label="x" attach="idle" />`, { file: 'page.tscl', target: 'server' }).code, 'lazy-declares', { './plain.tscl': plain })
-  expect(() => render()).toThrow(/<plain> is stateless: its script only declares \(imports, types, defProps\(\), defContext\(\), useId\(\)\), so attach="idle" does nothing/)
+  expect(() => render()).toThrow(/<plain> only declares, so attach="idle" does nothing/)
 })
 
 test('interaction: nothing loads until the island is used, then the first click is replayed once', async () => {

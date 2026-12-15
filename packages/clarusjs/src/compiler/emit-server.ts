@@ -55,8 +55,10 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   out += unknownSlotCheck(ir)
   if (!ir.stateful) {
     // A script that only declares (no state, no browser work) still leaves the component stateless: say so, not "no script".
-    const why = ir.script !== undefined ? 'is stateless: its script only declares (imports, types, defProps(), defContext(), useId())' : 'has no <script>'
-    out += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}> ${why}, so attach="`)} + __cl_opts.attach + '" does nothing');\n`
+    // Short: a component an island re-renders ships this in its render module (the fixture site's budget: a longer
+    // "its script only declares" cost 6 to 42 B gzip).
+    const why = ir.script !== undefined ? ' only declares' : ' has no <script>'
+    out += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}>${why}, so attach="`)} + __cl_opts.attach + '" does nothing');\n`
   }
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
   if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`

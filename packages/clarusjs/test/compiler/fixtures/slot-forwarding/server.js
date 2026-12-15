@@ -3,7 +3,7 @@ import { render as __cl_render_data$table } from '/src/components/data-table.tsc
 
 export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (!["cell","caption"].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <slot-forwarding> has no <slot /> for the content passed to it" : "[clarusjs] <slot-forwarding> has no slot \"" + __cl_k + '"');
-  if (__cl_opts?.attach) throw new Error("[clarusjs] <slot-forwarding> is stateless: its script only declares (imports, types, defProps(), defContext(), useId()), so attach=\"" + __cl_opts.attach + '" does nothing');
+  if (__cl_opts?.attach) throw new Error("[clarusjs] <slot-forwarding> only declares, so attach=\"" + __cl_opts.attach + '" does nothing');
   const { rows } = __cl_props;
   const props = { rows };
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";
