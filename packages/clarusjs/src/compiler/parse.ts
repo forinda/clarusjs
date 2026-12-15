@@ -237,8 +237,8 @@ export function parse(source: string, file: string): ParsedFile {
   function directive(): void {
     const end = source.indexOf('\n', i) === -1 ? source.length : source.indexOf('\n', i)
     const lineStart = i + (source.slice(i, end).length - source.slice(i, end).trimStart().length)
-    // A directive may end with a ';', as a line of TypeScript would, and a comment (#1480). Offsets are unchanged.
-    const line = source.slice(i, end).replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1|\/\*.*?(?:\*\/|$)|\/\/.*/g, (s, _, at, l) => s[0] === '/' && !l.slice(at + s.length).trim() ? ' '.repeat(s.length) : s).trim().replace(/\s*;$/, '')
+    // A directive may end with a ';', as a line of TypeScript would, and comments (#1480). Offsets are unchanged.
+    const line = source.slice(i, end).replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1|\/\*.*?(?:\*\/|$)|\/\/.*/g, (s, _, at, l) => s[0] === '/' && !l.slice(at + s.length).replace(/\/\*.*?(?:\*\/|$)|\/\/.*|\s/g, '') ? ' '.repeat(s.length) : s).trim().replace(/\s*;$/, '')
     let m: RegExpExecArray | RegExpMatchArray | null
     if (/^@(input|model|context)\s/.test(line)) {
       return inputDecl(lineStart, line.startsWith('@model'), line.startsWith('@context'))
@@ -279,6 +279,8 @@ export function parse(source: string, file: string): ParsedFile {
 
   // A comment's last character (#1477)
   const comment = (j: number) => source[j + 1] === '*' ? (source.indexOf('*/', j + 2) + 1 || source.length) : eol(j) - 1
+  // A string's closing quote, past escapes (source.length if unclosed)
+  const str = (j: number) => { const q = source[j]; while (++j < source.length && source[j] !== q) if (source[j] === '\\') j++; return j }
   const eol = (j: number) => { const n = source.indexOf('\n', j); return n === -1 ? source.length : n }
 
   /** Where a type ends: the first line end or // outside brackets ((), [], {}), skipping strings and comments. */
@@ -291,10 +293,16 @@ export function parse(source: string, file: string): ParsedFile {
         return j
       }
       if (c === "'" || c === '"' || c === '`') {
-        for (j++; j < source.length && source[j] !== c; j++) if (source[j] === '\\') j++
+        j = str(j)
       } else if (c === '/' && (source[j + 1] === '*' || source[j + 1] === '/')) {
         if (!open.length && source[j + 1] === '/') return j
         j = comment(j)
+      } else if (c === '/' && !/[\w$)\]'"`]/.test(source.slice(from, j).trimEnd().at(-1) ?? '')) {
+        // A regex literal in a default (no operand before it): to its closing '/', past escapes and [classes] (#1512)
+        for (let cls = false; ++j < source.length && source[j] !== '\n' && (cls || source[j] !== '/');) {
+          if (source[j] === '\\') j++
+          else if (source[j] === '[' || source[j] === ']') cls = source[j] === '['
+        }
       } else if (c === '(' || c === '[' || c === '{' || (angles && c === '<')) open.push(c)
       else if (c === ')' || c === ']' || c === '}' || (angles && c === '>' && source[j - 1] !== '=')) open.pop()
     }
@@ -324,7 +332,7 @@ export function parse(source: string, file: string): ParsedFile {
       const c = source[j]!
       if (c === '\n' && !open.length) break
       if (c === "'" || c === '"' || c === '`') {
-        for (j++; j < source.length && source[j] !== c; j++) if (source[j] === '\\') j++
+        j = str(j)
       } else if (c === '/' && (source[j + 1] === '*' || source[j + 1] === '/')) {
         if (!open.length && source[j + 1] === '/') break
         j = comment(j)
@@ -367,7 +375,7 @@ export function parse(source: string, file: string): ParsedFile {
       for (; end < source.length; end++) {
         const c = source[end]
         // Skip strings and comments (#1480)
-        if (c === "'" || c === '"' || c === '`') { if ((end = source.indexOf(c, end + 1)) < 0) malformed(); continue }
+        if (c === "'" || c === '"' || c === '`') { if ((end = str(end)) >= source.length) malformed(); continue }
         if (c === '/' && (source[end + 1] === '*' || source[end + 1] === '/')) { end = comment(end); continue }
         if (c === '<') depth++
         else if (c === '>' && source[end - 1] !== '=' && --depth === 0) break
@@ -456,7 +464,7 @@ export function parse(source: string, file: string): ParsedFile {
         continue
       }
       if (c === '"' || c === "'") {
-        for (j++; j < source.length && source[j] !== c; j++) if (source[j] === '\\') j++
+        j = str(j)
       } else if (c === '`') stack.push('`')
       else if (c === '(' || c === '[' || c === '{') stack.push(c)
       else if (c === ')' || c === ']') stack.pop()
