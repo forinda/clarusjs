@@ -110,31 +110,39 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
       }
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, await response.text())
-      // Progress, on its own pipe (fd 3): stdout carries the result, stderr the error.
+      // Progress, then the result, on their own pipe (fd 3): stdout and stderr are the app's, for its logs (#1525).
       writeSync(3, JSON.stringify([++written, routes.length, route]) + '\\n')
       if (globalThis.__clManifestRead) readers.push(route)
       if (globalThis.__clLoaderRan) loaded.push(route)
     }
     const server = []
     for (const route of handler.serverRoutes ?? []) server.push({ route, loader: await handler.hasLoader(route), cookies: await handler.readsCookies?.(route) ?? false })
-    process.stdout.write(JSON.stringify({ routes, readers, loaded, server }))
+    writeSync(3, JSON.stringify({ routes, readers, loaded, server }) + '\\n')
   `
   const args = ['--input-type=module', '-e', script, serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
   const env = { ...process.env, CLARUS_MANIFEST: manifestFile }
   const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] })
-  let stdout = ''
+  type Result = { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }
+  let result: Result | undefined
   let stderr = ''
   let pending = ''
-  child.stdout!.setEncoding('utf8').on('data', (d: string) => { stdout += d })
+  // What the app logs while rendering passes through: stdout as it comes, stderr with the error or once it succeeds.
+  child.stdout!.on('data', (d: Buffer) => process.stdout.write(d))
   child.stderr!.setEncoding('utf8').on('data', (d: string) => { stderr += d })
   ;(child.stdio[3] as NodeJS.ReadableStream).setEncoding('utf8').on('data', (d: string) => {
     const lines = (pending + d).split('\n')
     pending = lines.pop()!
-    for (const l of lines) if (l) { const [n, total, route] = JSON.parse(l) as [number, number, string]; onRoute?.(n, total, route) }
+    for (const l of lines) {
+      if (!l) continue
+      const line = JSON.parse(l) as [number, number, string] | Result
+      if (Array.isArray(line)) onRoute?.(...line)
+      else result = line
+    }
   })
   const status = await new Promise<number | null>((done, fail) => { child.on('error', fail); child.on('close', done) })
-  if (status !== 0) throw new Error(stderr.trim() || `prerender failed (exit ${status})`)
-  return JSON.parse(stdout) as { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }
+  if (status !== 0 || !result) throw new Error(stderr.trim() || `prerender failed (exit ${status})`)
+  if (stderr) process.stderr.write(stderr)
+  return result
 }
 
 /** The package a file belongs to, from its last node_modules segment (pnpm: node_modules/.pnpm/x@1/node_modules/x/…). @internal */
