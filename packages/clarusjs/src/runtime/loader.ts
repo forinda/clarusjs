@@ -48,7 +48,12 @@ function record(el: Element): { events: Recorded[]; stop(): void } {
   const listener = (e: Event) => {
     const target = e.target as Element | null
     if (!target || owner(target) !== el) return
-    if (HOLD.has(e.type)) e.preventDefault(), e.stopPropagation()
+    if (HOLD.has(e.type)) {
+      // Only what the island handles waits for it (#834): a plain link goes now, and isn't replayed (it would go twice).
+      // Still a use, for attach="interaction" (schedule()).
+      if (!el.contains(target.closest('[data-cl-e],[data-cl-u],form'))) return
+      e.preventDefault(), e.stopPropagation()
+    }
     events.push({ target, e })
   }
   for (const type of REPLAY) el.addEventListener(type, listener, true)
