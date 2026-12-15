@@ -458,3 +458,9 @@ test('select: its own chevron, muted and inset like the text, in place of the br
   expect(block).toMatch(/linear-gradient\(45deg, transparent 50%, var\(--ui-muted\) 50%\)/)
   expect(block).toMatch(/background-repeat: no-repeat;/)
 })
+
+test('#1203: the README links the component gallery on ui.clarusjs.com and the parts reference on clarusjs.com', () => {
+  const readme = readFileSync(resolve(import.meta.dirname, '../README.md'), 'utf8')
+  expect(readme).toContain('https://ui.clarusjs.com/components')
+  expect(readme).not.toContain('Every component, live: https://clarusjs.com/components/dialog')
+})

@@ -45,4 +45,4 @@ pnpm add @clarusjs/ui @clarusjs/ui-primitives
 
 Styled modal dialogs and sheets prevent background page scrolling while open. Their own content remains scrollable.
 
-Every component, live: https://clarusjs.com/components/dialog
+The component gallery, styled and live: https://ui.clarusjs.com/components. The parts it styles: https://clarusjs.com/guide/ui-primitives
