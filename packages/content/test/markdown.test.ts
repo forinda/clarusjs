@@ -52,6 +52,13 @@ test('#914: slugify keeps letters and digits of any script; Latin accents are st
   expect(slugify('Café déjà vu')).toBe('cafe-deja-vu')
   expect(slugify('시작하기')).toBe('시작하기') // whole syllables, not decomposed jamo
   expect(slugify('हिन्दी पाठ')).toBe('हिन्दी-पाठ') // vowel signs are marks: kept
+  // review #1471: letters and marks of other scripts that Unicode files as Common or Inherited (by their main script)
+  expect(slugify('ユーザー')).toBe('ユーザー') // ー: Common, used by Hiragana and Katakana
+  expect(slugify('كِتاب')).toBe('كِتاب') // kasra: Inherited, an Arabic mark
+  expect(slugify('и\u0306мя')).toBe('имя'.replace('и', 'й')) // decomposed й recomposes
+  // ...and Latin text slugs exactly as before #914: a whole run of marks off a Latin letter, µ (Greek once decomposed) dropped
+  expect(slugify('a\u1ab5\u0301')).toBe('a')
+  expect(slugify('µs timing')).toBe('s-timing')
   // Heading ids keep the script; theme-docs' search.test.ts checks its sections follow them.
   const out = page('## 安装\n\nText.\n\n## Настройка\n\nMore.\n')
   expect(out).toContain('id="安装"')

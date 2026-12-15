@@ -173,10 +173,12 @@ export { highlightTemplates } from './templates.ts'
  * @see https://clarusjs.com/reference/content#slugify
  */
 export function slugify(text: string): string {
-  // Latin as before (accents off ASCII letters; ø, ß, symbols dropped); letters, marks and digits of other scripts
-  // kept, recomposed first (й, Hangul syllables).
-  return text.toLowerCase().normalize('NFKD').replace(/(?<=[\0-\x7f])[\u0300-\u036f]+/g, '').normalize('NFC')
-    .replace(/(?![\w\s-])(?:[^\p{L}\p{M}\p{N}]|\p{sc=Latin}|\p{sc=Common}|\p{sc=Inherited})/gu, '').trim().replace(/[\s_-]+/g, '-') || 'section'
+  // A run of another script's letters (Script_Extensions, so ー and Arabic vowel marks count), with the marks after
+  // them, keeps its letters, marks and digits, recomposed (й, Hangul syllables). The rest (Latin, Common, Inherited)
+  // slugs as before #914: accents off, ø, ß, µ and symbols dropped.
+  return text.toLowerCase().replace(/((?:[^\p{scx=Latin}\p{scx=Zyyy}\p{scx=Zinh}\p{M}]\p{M}*)+)|[^]/gu, (s, other?: string) => (other
+    ? s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')
+    : s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, ''))).trim().replace(/[\s_-]+/g, '-') || 'section'
 }
 
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
