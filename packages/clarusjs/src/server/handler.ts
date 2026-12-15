@@ -633,9 +633,12 @@ export function createHandler(
   /** error(status)'s answer (#772): the site's page for the status for a page asked for; as it is for data and fragments, or without one. */
   async function errorAnswer(response: Response, request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response> {
     const status = errorStatus(response)
+    if (!status) return response
     const { pathname } = new URL(request.url)
-    if (!status || pathname.endsWith(`/${DATA}`) || (options.fragments && pathname.endsWith(`/${FRAG}`)) || !routes.some((r) => r.path === `/${status}`)) return response
-    const page = await sitePage(status, request, cookies, locals, visitor)
+    const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+    // An endpoint's path (no page there, as in answer()) keeps the plain answer, as data and fragments do.
+    const plain = pathname.endsWith(`/${DATA}`) || (options.fragments && pathname.endsWith(`/${FRAG}`)) || !routes.some((r) => r.path === `/${status}`) || (!match(path) && matchEndpoint(path))
+    const page = plain ? undefined : await sitePage(status, request, cookies, locals, visitor)
     if (!page) return response
     // error()'s own headers (a 401's WWW-Authenticate) stay; the page's (its content type) win.
     const own = new Set(page.headers.keys())

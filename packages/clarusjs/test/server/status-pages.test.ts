@@ -138,3 +138,11 @@ test("the status page keeps the error answer's own headers (WWW-Authenticate); t
   expect(res.headers.get('www-authenticate')).toBe('Basic realm="admin"')
   expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8')
 })
+
+test("an endpoint's error() stays plain when handle() returns it or resolve()'s", async () => {
+  const endpoints = { '/src/pages/admin/api.ts': async () => ({ GET: () => Response.json({}) }) }
+  for (const handle of [() => error(403), async ({ resolve }: any) => await resolve()]) {
+    const res = await call(app({ endpoints, hooks: { handle } }), '/admin/api')
+    expect([res.status, await res.text()]).toEqual([403, 'Forbidden'])
+  }
+})
