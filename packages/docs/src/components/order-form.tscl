@@ -20,9 +20,11 @@
     const e = f.errors.find((x) => x.path === 'lines.' + i + '.qty' || x.path === 'lines.' + i + '.price')
     return e ? (e.path.endsWith('.qty') ? 'Quantity: ' : 'Price: ') + e.message : ''
   }
-  let nextId = 2 // each line's key: rows follow their line when one above is removed
   function addLine() {
-    order = { ...order, lines: [...order.lines, { id: nextId++, item: '', qty: '1', price: '0' }] }
+    // each line's key, so rows follow their line when one above is removed; worked out from the lines, which an edit
+    // in development keeps (a plain counter would start again)
+    const id = Math.max(0, ...order.lines.map((l) => l.id)) + 1
+    order = { ...order, lines: [...order.lines, { id, item: '', qty: '1', price: '0' }] }
   }
   function removeLine(index) {
     order = { ...order, lines: order.lines.filter((_, i) => i !== index) }

@@ -145,8 +145,8 @@ The same pieces scale: one state object for the whole form, sections as nested o
   })
   const total = derived(() => order.lines.reduce((sum, line) => sum + Number(line.qty) * Number(line.price), 0))
   const f = form(order, { schema: orderSchema, submit: (values) => send(values) })
-  let nextId = 2
-  function addLine() { order = { ...order, lines: [...order.lines, { id: nextId++, item: '', qty: '1', price: '0' }] } }
+  const nextId = () => Math.max(0, ...order.lines.map((line) => line.id)) + 1 // from the lines, which an edit in dev keeps
+  function addLine() { order = { ...order, lines: [...order.lines, { id: nextId(), item: '', qty: '1', price: '0' }] } }
   function removeLine(index) { order = { ...order, lines: order.lines.filter((_, i) => i !== index) } }
 </script>
 
