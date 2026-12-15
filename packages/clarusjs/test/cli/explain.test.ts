@@ -168,7 +168,7 @@ describe('--flow', () => {
     return root
   }
   const steps = (root: string, route: string, flow: string) => JSON.parse(explain({ root, route, flow: flow as never }).json).steps as { where: string; kind: string; file: string; outcome: string }[]
-  const line = (s: { where: string; kind: string; file: string; outcome: string }) => `${s.where} ${s.kind} ${s.file} ${s.outcome}`
+  const line = (s: { where: string; kind: string; file: string; outcome: string; note?: string }) => `${s.where} ${s.kind} ${s.file} ${s.outcome}${s.note ? ` (${s.note})` : ''}`
 
   test('full load of a server page: handle(), the guards outer first, load(), layout loads, then the render answers', () => {
     const root = site(['src/server.ts'])
@@ -215,7 +215,7 @@ describe('--flow', () => {
     ])
     expect(steps(root, '/', 'fragment').map(line)).toEqual([
       'browser hook beforeNavigate() continued',
-      'browser swap dist/client/index.frag.html skipped',
+      'browser swap dist/client/index.frag.html skipped (no fragment file: full page load)',
       'host file dist/client/index.html answered',
       'browser attach assets/counter.js continued',
     ])
@@ -225,7 +225,7 @@ describe('--flow', () => {
     const root = site(['dist/client/blog/hello/index.frag.html'])
     expect(steps(root, '/app', 'fragment').map(line)).toEqual([
       'browser hook beforeNavigate() continued',
-      'browser swap /app/index.frag.html skipped',
+      'browser swap /app/index.frag.html skipped (a client route: full page load)',
       'host file dist/client/app/index.html continued',
       'host file dist/client/app/__data.json continued',
       'browser render src/layouts/app.tscl continued',
@@ -234,7 +234,7 @@ describe('--flow', () => {
     ])
     expect(steps(root, '/api/x', 'fragment').map(line)).toEqual([
       'browser hook beforeNavigate() continued',
-      'browser swap /api/x/index.frag.html skipped',
+      'browser swap /api/x/index.frag.html skipped (an endpoint: full page load)',
       'server guard src/pages/+guard.ts continued',
       'server endpoint src/pages/api/[...rest].ts answered',
     ])
@@ -266,7 +266,7 @@ describe('--flow', () => {
     ])
     expect(steps(root, '/admin/new', 'client').map(line)).toEqual([
       'browser hook beforeNavigate() continued',
-      'browser swap src/pages/admin/new.tscl skipped',
+      'browser swap src/pages/admin/new.tscl skipped (not a client route: full page load)',
       'server guard src/pages/+guard.ts continued',
       'server guard src/pages/admin/+guard.ts continued',
       'server render src/pages/admin/new.tscl answered',

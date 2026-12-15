@@ -63,7 +63,7 @@ Exits with 1 when the route doesn't exist or the site hasn't been built.
 
 ### Tracing a navigation
 
-`--flow` follows one navigation to the route as the built site runs it: which layouts wrap the page, which guards run and in what order, what answers, and what runs where. Each step names where it runs (`browser`, `host` for the files a static host serves, or `server`), what it is, its file, and its outcome: `continued` (the navigation went on), `answered`, or `skipped` (it doesn't run on this navigation). It reads the manifest and the project's `src/pages`, `src/server.ts` and `dist/client`, and runs nothing.
+`--flow` follows one navigation to the route as the built site runs it: which layouts wrap the page, which guards run and in what order, what answers, and what runs where. Each step names where it runs (`browser`, `host` for the files a static host serves, or `server`), what it is, its file, and its outcome: `continued` (the navigation went on), `answered`, or `skipped` (it doesn't run on this navigation), with the reason when the trace knows it: `skipped (not a client route: full page load)`. It reads the manifest and the project's `src/pages`, `src/server.ts` and `dist/client`, and runs nothing.
 
 | Kind | The navigation |
 |---|---|
@@ -88,7 +88,7 @@ $ clarusjs explain /admin/users --flow fragment
   browser  hook         afterSwap()                         continued
 ```
 
-The trace is the happy path: a guard, `handle()` or `load()` that answers (a redirect, an error) ends the navigation there instead. With `--json` it is `{ route, flow, steps: [{ where, kind, file, outcome }] }`, for tools; the [MCP server](/guide/ai-coding#the-mcp-server)'s `explain` tool takes `flow` and `json` too.
+The trace is the happy path: a guard, `handle()` or `load()` that answers (a redirect, an error) ends the navigation there instead. With `--json` it is `{ route, flow, steps: [{ where, kind, file, outcome, note? }] }`, for tools; the [MCP server](/guide/ai-coding#the-mcp-server)'s `explain` tool takes `flow` and `json` too.
 
 ## clarusjs migrate
 

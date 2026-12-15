@@ -61,6 +61,8 @@ export type FlowStep = {
   kind: 'hook' | 'handle' | 'guard' | 'load' | 'layout-load' | 'render' | 'swap' | 'attach' | 'file' | 'endpoint'
   file: string
   outcome: 'continued' | 'answered' | 'redirected' | 'cancelled' | 'skipped'
+  /** Why a step was skipped, when the trace knows (`not a client route: full page load`). */
+  note?: string
 }
 export type FlowTrace = { route: string; flow: Flow; steps: FlowStep[] }
 /** What explain reads from the project besides the manifest: src/pages' files (root-relative), handle() in src/server.ts, and a file test. */
@@ -97,7 +99,7 @@ export function flowTrace(manifest: Manifest, path: string, flow: Flow, project:
   const r = manifest.routes[key]!
   const file = found.file ?? key
   const steps: FlowStep[] = []
-  const step = (where: FlowStep['where'], kind: FlowStep['kind'], file: string, outcome: FlowStep['outcome'] = 'continued') => steps.push({ where, kind, file, outcome })
+  const step = (where: FlowStep['where'], kind: FlowStep['kind'], file: string, outcome: FlowStep['outcome'] = 'continued', note?: string) => steps.push({ where, kind, file, outcome, ...(note && { note }) })
   const loadOf = (f: string) => f.replace(/\.[^./]+$/, '.load.ts')
   const dir = (r.html ?? '').replace(/index\.html$/, '') // a built page's folder in dist/client
   const hook = (name: string) => step('browser', 'hook', `${name}()`)
@@ -154,14 +156,15 @@ export function flowTrace(manifest: Manifest, path: string, flow: Flow, project:
       return hook('afterSwap')
     }
     // No fragment to swap in (a client route, an endpoint, fragments off): the page loads normally.
-    step('browser', 'swap', frag, 'skipped')
+    const why = r.mode === 'client' ? 'a client route' : endpoint ? 'an endpoint' : r.mode === 'static' ? 'no fragment file' : 'fragments are off'
+    step('browser', 'swap', frag, 'skipped', `${why}: full page load`)
     full()
   }
   // The router takes over navigations to client routes only (from a client route's page); others load normally.
   const client = () => {
     hook('beforeNavigate')
     if (r.mode === 'client') return routed(true)
-    step('browser', 'swap', file, 'skipped')
+    step('browser', 'swap', file, 'skipped', `not a client route: full page load`)
     full()
   }
   if (flow === 'full') full()
@@ -178,7 +181,7 @@ function describeFlow(path: string, key: string, t: FlowTrace): string {
   const width = Math.max(...t.steps.map((s) => s.file.length)) + 2
   return [
     `${key === path ? key : `${key} (for ${path})`}, ${FLOW_TITLE[t.flow]}`,
-    ...t.steps.map((s) => `  ${s.where.padEnd(9)}${s.kind.padEnd(13)}${s.file.padEnd(width)}${s.outcome}`),
+    ...t.steps.map((s) => `  ${s.where.padEnd(9)}${s.kind.padEnd(13)}${s.file.padEnd(width)}${s.outcome}${s.note ? ` (${s.note})` : ''}`),
   ].join('\n')
 }
 
