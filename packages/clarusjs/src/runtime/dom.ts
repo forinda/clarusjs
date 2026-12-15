@@ -286,7 +286,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  * Text and markers are set; an element of the same tag is kept and matched inside (a nested island is kept whole: its
  * DOM is its own); a text node or marker the render doesn't have is removed, one it has is inserted, and an element of
  * another tag is replaced. So a field typed into before attach, the element the loader replays a click on, and nested
- * islands stay. True if it put an element in (its islands need attaching).
+ * islands stay. True if it put an element in (its islands need attaching) or took an island out (it needs releasing).
  * ponytail: attributes stay the server's, as behaviours ([use]: roving tabindex) may have set some already; a prop that
  * changes only an attribute shows at the next change. Comparing per attribute needs the server's HTML.
  * Later, when the island updates a child (#844), `u` is given: attributes are made the render's too (but `open`, which
@@ -295,7 +295,7 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  */
 const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: false | ((el: Element, next: Element) => boolean)): boolean => {
   let added = false
-  const drop = () => { const n = o!.nextSibling; (o as ChildNode).remove(); o = n }
+  const drop = () => { const n = o!.nextSibling; added ||= hasIsland(o!); (o as ChildNode).remove(); o = n }
   for (const f of fresh) {
     while (o != end && o!.nodeType != 1 && o!.nodeName != f.nodeName) drop()
     const e = o as Element
@@ -374,9 +374,10 @@ export function region(ctx: Ctx, index: number, html: (cx?: object) => string, w
       // island with new props is updated in place (DOM and state kept), not replaced.
       if (!first) dispose?.()
       if (!first || !old) {
-        const added = morph(p, r.start.nextSibling, r.end, fresh, !first && update)
+        // islands put in attach, ones dropped are released
+        const changed = morph(p, r.start.nextSibling, r.end, fresh, !first && update)
         reshaped()
-        if (added) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
+        if (changed) (globalThis as { __clAttach?: (root: ParentNode) => void }).__clAttach?.(p as ParentNode)
       } else if (island && old.getAttribute('p') != island.getAttribute('p')) update?.(old, island)
       first = false
       dispose = detached(wire)
