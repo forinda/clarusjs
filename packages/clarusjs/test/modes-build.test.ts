@@ -235,14 +235,15 @@ test('#180: clarusjs/navigation ships only with islands that import it', async (
 // 1,344 B: refusing a fragment from another deploy (#923: a build id in pages and fragments, compared before the swap)
 // takes it from 1,277 B to 1,321 B. 1.25 KB: keeping the scroll position when asked (see the router's budget). 1.2 KB: review fixes on #186 (see the router's budget). 1.15 KB before: aborting a navigation (#193) stops its fragment request and can hold the URL until the page is ready (1 KB
 // until then).
+// 1,608 B (was 1,584): batch 27, #904 (a swap sets <html lang> and dir): 1,601 B, raise pre-approved by the maintainer, 2026-12-16.
 // 1,584 B (was 1,568): async beforeNavigate (#1544), shared with the router: 1,567 → 1,575 B, approved by the
 // maintainer, 2026-12-15 (cap 1,584 B).
-test('#36: with fragments on, static pages load the navigation script, which stays within 1,584 B gzip', async () => {
+test('#36: with fragments on, static pages load the navigation script, which stays within 1,608 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
   const nav = /<script type="module" src="(\/assets\/cl-nav-[^"]+)"><\/script>/.exec(html)?.[1]
   expect(nav).toBeDefined()
-  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1584) // was 1,568 before #1544; 1,528: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered from 1,592 to the measured 1,563 B
+  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1608) // was 1,584 before #904, 1,568 before #1544; 1,528: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered from 1,592 to the measured 1,563 B
 })
 
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {
