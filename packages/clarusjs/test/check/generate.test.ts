@@ -523,7 +523,7 @@ test('#830: check reports an @input whose name can\'t be a variable at the name'
   const { generateTolerant } = await import('../../src/check/generate.ts')
   const src = "@input data-x: string\n<p></p>\n"
   const { errors } = generateTolerant(src, 'x.tscl')
-  expect(errors[0]).toEqual({ message: expect.stringMatching(/^"data-x" can't be a variable name: declare it in defProps/), offset: src.indexOf('data-x') })
+  expect(errors[0]).toEqual({ message: expect.stringMatching(/^"data-x" can't be a variable name: read it as props\['data-x'\]/), offset: src.indexOf('data-x') })
 })
 
 test('#830: reserved-word props read as props.x type-check, in the component and where it is used (#1473)', () => {

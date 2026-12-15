@@ -913,7 +913,7 @@ export function parse(source: string, file: string): ParsedFile {
 
 const unbindable = (name: string) => {
   const id = /^[A-Za-z_$][\w$]*$/.test(name)
-  return `"${name}" can't be a variable name: declare it in defProps<{ ${id ? name : `'${name}'`}: … }>() and read props${id ? `.${name}` : `['${name}']`}`
+  return `"${name}" can't be a variable name: read it as props${id ? `.${name}` : `['${name}']`}, from const props = defProps<{ ${id ? name : `'${name}'`}: … }>()`
 }
 
 /** A name a variable can have in module code: not class, let or yield, nor 'data-x' (nor x=1 or a,b, a pattern). */

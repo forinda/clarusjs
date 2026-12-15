@@ -54,7 +54,7 @@ test('a stateless component reads a reserved-word prop too', async () => {
 })
 
 test('a reserved word that must be a variable stays an error, saying what to write', () => {
-  expect(at('@input class: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "class" can't be a variable name: declare it in defProps<\{ class: … \}>\(\) and read props\.class/)
+  expect(at('@input class: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "class" can't be a variable name: read it as props\.class, from const props = defProps<\{ class: … \}>\(\)/)
   expect(at('<script lang="ts">\n  const { label: l } = defProps<{ label: string }>()\n</script>\n<p></p>')).toMatch(/renaming it \(label: l\) isn't supported: read props\.label from const props = defProps<T>\(\)/)
 })
 
@@ -78,6 +78,10 @@ test('#1474: aliases never collide: data-x beside data_x, and a prop named like 
   expect(await run(src, { 'data-x': 1, data_x: 2, __cl_p0: 3, class: 4, __cl_p_class: 5 }, { 'data-x': 6, data_x: 7, __cl_p0: 8, class: 9, __cl_p_class: 0 })).toEqual(['12345', '12345', '67890'])
 })
 
-test("#1474: @input data-x says to declare it in defProps()", () => {
-  expect(at('@input data-x: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "data-x" can't be a variable name: declare it in defProps<\{ 'data-x': … \}>\(\) and read props\['data-x'\]/)
+test("#1474: @input data-x says to read it as props['data-x'] from defProps()", () => {
+  expect(at('@input data-x: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "data-x" can't be a variable name: read it as props\['data-x'\], from const props = defProps<\{ 'data-x': … \}>\(\)/)
+})
+
+test('a destructured defProps() whose type has a prop no variable can have says to read the object', () => {
+  expect(at("<script lang=\"ts\">\n  const { label } = defProps<{ 'data-x': string; label: string }>()\n</script>\n<p>{{ label }}</p>")).toMatch(/^a\.tscl:2:32 "data-x" can't be a variable name: read it as props\['data-x'\], from const props = defProps/)
 })
