@@ -308,9 +308,11 @@ On the server, `cl-0`, `cl-1`… counted per request, so the same page renders t
   import { useId } from 'clarusjs/runtime'
   const id = useId()
 </script>
-<label [for]="id">Name</label>
-<input [id]="id" [aria-describedby]="id + '-hint'" />
-<small [id]="id + '-hint'">As on your passport.</small>
+<div>
+  <label [for]="id">Name</label>
+  <input [id]="id" [aria-describedby]="id + '-hint'" />
+  <small [id]="id + '-hint'">As on your passport.</small>
+</div>
 ```
 
 ## When cleanups run
