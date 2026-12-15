@@ -539,3 +539,9 @@ test('#1026 writeFlatPages: <path>/index.html → <path>.html, except a page nam
   expect(existsSync(resolve(out, 'user/3/index.html'))).toBe(false)
   expect(readFileSync(resolve(out, 'a/index.html'), 'utf8')).toBe('/a/index') // no server route at /a
 })
+
+// #917 item 4: GitHub Pages deployed from a branch runs Jekyll, which leaves out files and folders starting with _ (a
+// client route's __data.json among them). An empty .nojekyll at the top of dist/client turns that off; other hosts ignore it.
+test('#917: the build writes an empty dist/client/.nojekyll', () => {
+  expect(readFileSync(resolve(client, '.nojekyll'), 'utf8')).toBe('')
+})

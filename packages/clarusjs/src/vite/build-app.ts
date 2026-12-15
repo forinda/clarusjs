@@ -103,6 +103,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       if (optOut || dated) writeFileSync(file, html)
       markers.set(page, { out: !!optOut, ...(lastmod === undefined ? {} : { lastmod }) })
     }
+    // GitHub Pages deployed from a branch runs Jekyll, which leaves out files starting with _ (__data.json): an empty
+    // .nojekyll turns it off (#917). Other hosts ignore it.
+    writeFileSync(resolve(out, '.nojekyll'), '')
     // 404.html, which static hosts serve for unknown paths at any depth: the 404 page with its relative links
     // resolved from the site root (also at /404 itself, so the link check sees what visitors get).
     if (pageRoutes.includes('/404') && !clientRoutes.includes('/404')) {
