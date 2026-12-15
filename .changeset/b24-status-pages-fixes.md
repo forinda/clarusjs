@@ -10,4 +10,4 @@ The status page for an `error()` keeps the headers set on it, such as `WWW-Authe
 
 An endpoint's `error()` stays plain text when `handle()` returns it, as the docs say.
 
-A HEAD request answered with a plain `error()` gets no body.
+A HEAD request answered with a plain `error()` gets no body, an endpoint guard's included.

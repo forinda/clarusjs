@@ -871,7 +871,14 @@ function popovers() {
   const toggled = (el: Element, newState: string) => el.dispatchEvent(Object.assign(new Event('toggle'), { newState }))
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>
   const matches = Element.prototype.matches
-  proto.showPopover = function (this: HTMLElement) { if (!open.has(this)) { open.add(this); toggled(this, 'open') } }
+  // As the browser does: beforetoggle, then autofocus moves focus in, then the toggle event
+  proto.showPopover = function (this: HTMLElement) {
+    if (open.has(this)) return
+    this.dispatchEvent(Object.assign(new Event('beforetoggle'), { newState: 'open', oldState: 'closed' }))
+    open.add(this)
+    this.querySelector<HTMLElement>('[autofocus]')?.focus()
+    toggled(this, 'open')
+  }
   proto.hidePopover = function (this: HTMLElement) {
     if (!open.has(this)) return
     for (const inner of this.querySelectorAll<HTMLElement>('[popover]')) inner.hidePopover()
@@ -913,6 +920,22 @@ test('#863 menu: a chosen item closes the menu before (select) runs (a dialog it
   expect(list.matches(':popover-open')).toBe(true) // cancelled: open again, as it was
   expect(sub.matches(':popover-open')).toBe(true)
   expect(document.activeElement).toBe(byText('Link'))
+})
+
+test('context menu: an item with autofocus takes focus as it opens, and focus still goes back where it was before (select) runs', async () => {
+  popovers()
+  const { attach } = await client('context-menu')
+  document.body.innerHTML = '<cl-island c="context-menu"><div data-part="context-menu" data-cl-u="0"><p tabindex="0">report.pdf</p>'
+    + '<div id="c-list" role="menu" popover="auto"><button role="menuitem" data-value="open" tabindex="-1" autofocus>Open</button></div></div></cl-island>'
+  const file = document.querySelector('p')!
+  const seen: (Element | null)[] = []
+  document.querySelector('cl-island')!.addEventListener('cl:event', () => seen.push(document.activeElement))
+  attach(document.querySelector('cl-island')!, { id: 'c' })
+  file.focus()
+  file.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  expect(document.activeElement).toBe(byText('Open'))
+  byText('Open').click()
+  expect(seen).toEqual([file])
 })
 
 test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → opens a submenu on its first item, ← closes it back on its trigger; checkbox and radio items keep it open, a plain one closes it', async () => {

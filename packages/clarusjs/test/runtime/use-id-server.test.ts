@@ -79,3 +79,11 @@ test('#1557 review: two pages whose paths a 32-bit hash mixes up still get diffe
   const b = await body(await h.fetch(new Request('http://x/page-990697a90eea')))
   expect(a).not.toBe(b)
 })
+
+test('#1557 review: "__data.json" as a server route\'s param is part of its page, not a data request', async () => {
+  const h = createHandler({ '/src/pages/[...rest].tscl': async () => ({ render: () => `<p>${useId()}</p>` }) }, { fragments: true, modes: { '/*': 'server' } })
+  const id = async (path: string) => body(await h.fetch(new Request(`http://x${path}`)))
+  const page = await id('/a/__data.json')
+  expect(page).not.toBe(await id('/a'))
+  expect(await id('/a/__data.json/index.frag.html')).toBe(page)
+})

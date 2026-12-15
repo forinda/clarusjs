@@ -381,8 +381,9 @@ let browserIds = 0
  * An id unique on the page, to link elements: `<label for>` and `<input id>`, `aria-describedby`, `aria-controls`, an
  * SVG `<defs>` reference. Call it at the top level of a script, `const id = useId()`, and derive more from it
  * (`id + '-hint'`). On the server each request counts from 0 after a prefix taken from the page's URL (`cl-1x2y3z-0`):
- * a page renders the same ids every time, and two pages never share one, so an element kept across a fragment swap
- * keeps ids the new page doesn't use. An island keeps the id the server made. Ids made in the browser (a branch or row it renders) are `cl-b0`, `cl-b1`…
+ * a page renders the same ids while its render order and useId() calls stay the same, and each page has its own prefix
+ * (a 53-bit hash of the URL, so a clash is rare, not impossible), so an element kept across a fragment swap keeps ids
+ * the new page doesn't use. An island keeps the id the server made. Ids made in the browser (a branch or row it renders) are `cl-b0`, `cl-b1`…
  * @example
  * ```ts
  * import { useId } from 'clarusjs/runtime'

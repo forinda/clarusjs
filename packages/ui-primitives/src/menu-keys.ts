@@ -40,7 +40,10 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
   let hovered: HTMLElement | null = null // a submenu opened by the pointer: the focus stays where it is
   let back: Element | null = null // where focus goes when an item is chosen: the trigger, or what had focus on opening
   let timer = 0
-  const stops: (() => void)[] = []
+  // Where focus was before it opens: read on beforetoggle, as autofocus can move focus in before the toggle event
+  const before = (event: Event) => { if ((event as ToggleEvent).newState === 'open') back = triggerOf(top) ?? document.activeElement }
+  top.addEventListener('beforetoggle', before)
+  const stops: (() => void)[] = [() => top.removeEventListener('beforetoggle', before)]
   for (const list of lists) {
     const items = itemsOf(list)
     const toggle = (event: Event) => {
@@ -50,7 +53,6 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
       const trigger = triggerOf(list)
       trigger?.setAttribute('aria-expanded', String(open))
       if (trigger && list !== top) trigger.dataset.state = open ? 'open' : 'closed'
-      if (open && list === top) back = trigger ?? document.activeElement
       if (open && hovered !== list) list.querySelector<HTMLElement>(items)?.focus()
       if (open) hovered = null
       // A submenu closed with the focus in it, or lost: back to its trigger

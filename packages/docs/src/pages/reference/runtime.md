@@ -294,12 +294,13 @@ An id unique on the page, to tie elements together: `<label for>` and `<input id
 
 ### Returns
 
-On the server, `cl-<page>-0`, `cl-<page>-1`… counted per request after a prefix made from the page's URL (path and query), so the same page renders the same ids and two pages never share one. In the browser, and on the server with no request in flight (a direct `render()` in a test), `cl-b0`, `cl-b1`…
+On the server, `cl-<page>-0`, `cl-<page>-1`… counted per request after a prefix made from the page's URL (path and query), so a page renders the same ids as long as its render order and its `useId()` calls stay the same (a component shown on one request and not the next shifts the ids after it). The prefix is a 53-bit hash of the URL, so two pages can share ids, though only rarely: about 1 in 180 million for a 10,000-page site. In the browser, and on the server with no request in flight (a direct `render()` in a test), `cl-b0`, `cl-b1`…
 
 ### Caveats
 
 - Call it at the top level of a script, `const id = useId()`. An island sends those ids to the browser with its state, and attach reuses them; a call anywhere else makes a new id each time it runs.
 - A script that only makes ids this way (and declares props) is not an island: the component ships nothing.
+- **Elements kept across a fragment swap keep their ids.** Ids are unique within one render of a page. A `data-cl-persist` element, or layout content outside the swapped region, keeps the ids it was rendered with; after leaving a page and coming back to it when its render has changed (a field shown now that wasn't before), a new id can match one a kept element still holds. Don't rely on `useId()` ids inside kept content staying unique across such returns (#1570).
 
 ### Usage
 
