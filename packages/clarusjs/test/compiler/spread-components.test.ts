@@ -33,4 +33,4 @@ test('clarusjs check: the spread must provide the required inputs the tag doesn\
   expect(check({ root: missing, typescript }).diagnostics.map((d) => `${d.line}:${d.column} ${d.message}`).join('\n')).toMatch(/3:1 .*'title'/)
   const wrong = project({ 'src/components/card.tscl': CARD, 'src/pages/index.tscl': "@import card from '../components/card.tscl'\n@input p: { title: number }\n<card [...]=\"p\" />\n" })
   expect(check({ root: wrong, typescript }).diagnostics.some((d) => d.severity === 'error' && /number/.test(d.message))).toBe(true)
-})
+}, 60_000) // three type checker runs; over 5 s when the whole suite runs side by side
