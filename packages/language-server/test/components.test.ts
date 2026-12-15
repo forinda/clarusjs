@@ -72,6 +72,11 @@ test('completion: component tags, then their inputs, models and events as bindin
   expect(attrs).toEqual(expect.arrayContaining(['[title]', '[user]', '[open]', '[(open)]', '(rate)']))
 })
 
+test('#1452: completion offers @event, @layout, @extends and @transition', async () => {
+  const { at } = await setup()
+  for (const d of ['@event', '@layout', '@extends', '@transition']) expect(labels(at(`<p>\n${d.slice(0, 3)}§`, completions))).toContain(d)
+})
+
 test('#1475: completion offers no [class] or [style] for a component\'s class or style prop (the attributes go to its root)', async () => {
   const { at } = await setup()
   const attrs = labels(at("@import toneTag from '../components/tone-tag.tscl'\n<tone-tag §", completions))
@@ -171,10 +176,11 @@ test('library components (from .clarusjs/components.json, written by the plugin 
 })
 
 test('#review: a components.json without names, or with odd values, is ignored (own components still complete)', async () => {
-  const { root, at } = await setup()
+  const { root, project, at } = await setup()
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
   for (const text of ['{}', '{"names":null}', '{"names":{"a-b":5}}']) {
     writeFileSync(resolve(root, '.clarusjs/components.json'), text)
+    project.forgetConfig()
     expect(() => at('<§', completions), text).not.toThrow()
   }
 })
@@ -189,6 +195,7 @@ test('#review: the app\'s own components come from the folders components.json l
   expect(labels(at('<§', completions))).toContain('old-card') // the default folders, before any run
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
   writeFileSync(resolve(root, '.clarusjs/components.json'), JSON.stringify({ dirs: ['src/widgets'], names: {} }))
+  project.forgetConfig() // what the server does when its watcher reports the change
   expect(labels(at('<§', completions))).toContain('user-card')
   expect(labels(at('<§', completions))).not.toContain('old-card')
 })

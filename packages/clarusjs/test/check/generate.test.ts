@@ -911,3 +911,27 @@ test('directives ending with a semicolon type-check as without it', () => {
   })
   expect(errors).toEqual([])
 })
+
+test('#1505: a user type guard narrows the @else branch and a ternary\'s false side; an error there is still reported', () => {
+  const component = (template: string) => `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const { entries } = defProps<{ entries: (Item | Group)[] }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  function present<T>(x: T | null): x is T { return x !== null }
+  function go(href: string) { return href }
+</script>
+${template}
+`
+  expect(check({ 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.href }}</li> }
+  <li>{{ isGroup(entry) ? entry.items.length : entry.href }}</li>
+  <li [title]="isGroup(entry) ? 'g' : entry.href">x</li>
+  @if (!isGroup(entry)) { <li (click)="go(entry.href)">{{ entry.href }}</li> } @else { <li (click)="go(String(entry.items.length))">x</li> }
+  @if (present(entry)) { <li>{{ isGroup(entry) ? 1 : entry.href.length }}</li> }
+}</ul>`) })).toEqual([])
+  expect(check({ 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.nope }}</li> }
+  @if (present(entry)) { <li (click)="go('')">x</li> }
+}</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:10:83 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
+})
