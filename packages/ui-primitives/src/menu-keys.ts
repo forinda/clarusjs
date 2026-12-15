@@ -43,7 +43,9 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
   for (const list of lists) {
     const items = itemsOf(list)
     const toggle = (event: Event) => {
-      const open = (event as ToggleEvent).newState === 'open'
+      const { newState, oldState } = event as ToggleEvent
+      if (newState === oldState) return // closed and opened again in one task (a cancelled select): its focus stays
+      const open = newState === 'open'
       const trigger = triggerOf(list)
       trigger?.setAttribute('aria-expanded', String(open))
       if (trigger && list !== top) trigger.dataset.state = open ? 'open' : 'closed'
@@ -83,8 +85,17 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
   const click = (event: MouseEvent) => {
     const item = itemOf(event.target)
     if (!item || item.getAttribute('aria-disabled') === 'true' || subOf(item)) return
-    const close = item.getAttribute('role') === 'menuitem' ? onSelect(item, event) : item.hasAttribute('data-close-on-select')
-    if (close) top.hidePopover()
+    if (item.getAttribute('role') !== 'menuitem') {
+      if (item.hasAttribute('data-close-on-select')) top.hidePopover()
+      return
+    }
+    // Closed before (select) runs (#863): focus is back where it was, so a dialog it opens returns focus there. Cancelled,
+    // it opens again as it was, on the item.
+    const open = lists.filter((list) => list.matches(':popover-open'))
+    top.hidePopover()
+    if (onSelect(item, event)) return
+    for (const list of open) list.showPopover()
+    item.focus()
   }
   // ponytail: no pointer safe area (a triangle toward the submenu); the delay covers a short diagonal move.
   const over = (event: PointerEvent) => {

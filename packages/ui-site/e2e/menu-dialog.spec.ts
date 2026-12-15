@@ -1,0 +1,64 @@
+// #863 item 3 (WCAG 2.4.3): a dialog opened from a menu item gives focus back to the menu's trigger when it closes (the
+// menu closes before (select) runs); a cancelled (select) keeps the menu open on the item.
+import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/view/test/menu-dialog')
+  await page.locator('cl-island[c="menu"][data-cl-ready]').waitFor({ state: 'attached' })
+  await page.locator('cl-island[c="context-menu"][data-cl-ready]').waitFor({ state: 'attached' })
+})
+
+for (const by of ['mouse', 'keyboard'] as const) {
+  test(`menu → Rename… (${by}) → Escape: focus is back on the trigger`, async ({ page }) => {
+    const trigger = page.getByRole('button', { name: 'Actions' })
+    const menu = page.getByRole('menu', { name: 'Actions' })
+    if (by === 'mouse') {
+      await trigger.click()
+      await menu.getByRole('menuitem', { name: 'Rename…' }).click()
+    } else {
+      await trigger.focus()
+      await page.keyboard.press('Enter')
+      await expect(menu.getByRole('menuitem', { name: 'Rename…' })).toBeFocused()
+      await page.keyboard.press('Enter')
+    }
+    const dialog = page.getByRole('dialog', { name: 'Rename' })
+    await expect(dialog).toBeVisible()
+    await expect(menu).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+  })
+}
+
+test('menu: a cancelled (select) keeps it open, focus on the item', async ({ page }) => {
+  await page.getByRole('button', { name: 'Actions' }).click()
+  const menu = page.getByRole('menu', { name: 'Actions' })
+  const keep = menu.getByRole('menuitem', { name: 'Keep open' })
+  await keep.click()
+  await expect(menu).toBeVisible()
+  await expect(keep).toBeFocused()
+  await page.waitForTimeout(100) // and stays there (the toggle event that follows doesn't move it)
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Actions' })).toBeFocused()
+})
+
+test('context menu → Rename… → Escape: focus is back where it was; a cancelled (select) keeps it open on the item', async ({ page }) => {
+  const file = page.getByLabel(/^report\.pdf/)
+  await file.focus()
+  await page.keyboard.press('Shift+F10')
+  const menu = page.locator('#file-list')
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Enter') // the first item, Rename…
+  const dialog = page.getByRole('dialog', { name: 'Rename' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(file).toBeFocused()
+  await page.keyboard.press('Shift+F10')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter') // Keep open
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'Keep open' })).toBeFocused()
+})

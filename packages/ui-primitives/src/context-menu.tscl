@@ -2,8 +2,8 @@
   Context menu (#677): the menu for what's inside it, opened where you right-click; Shift+F10 or the ContextMenu key
   open it under the focused element, and a long press does on touch. It holds its content and a <menu-list> of
   <menu-item>s (the menu's own parts): the list is a popover, so Escape and a click outside close it; arrow keys, Home,
-  End and typeahead move through the items; (select) sends the chosen item's value, then it closes ($info.cancel()
-  keeps it open). The list takes the menu's other parts too: checkbox and radio items, groups, separators, submenus.
+  End and typeahead move through the items; it closes and returns focus, then (select) sends the chosen item's value
+  ($info.cancel() reopens it on the item). The list takes the menu's other parts too: checkbox and radio items, groups, separators, submenus.
   Focus goes back where it was. Make the content focusable (tabindex="0") so the keyboard can reach it.
 
   <context-menu id="file" (select)="run($event)">

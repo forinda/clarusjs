@@ -865,8 +865,8 @@ test('#1243 accordion: ↓ ↑ move between its own headers (wrapping), Home and
   press('End'); expect(document.activeElement).toBe(h('D'))
 })
 
-test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → opens a submenu on its first item, ← closes it back on its trigger; checkbox and radio items keep it open, a plain one closes it', async () => {
-  // happy-dom has no popover API: a stand-in with its toggle event and :popover-open
+/** happy-dom has no popover API: a stand-in with its toggle event and :popover-open, for one test. */
+function popovers() {
   const open = new WeakSet<Element>()
   const toggled = (el: Element, newState: string) => el.dispatchEvent(Object.assign(new Event('toggle'), { newState }))
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>
@@ -879,6 +879,40 @@ test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → ope
   }
   Element.prototype.matches = function (this: Element, s: string) { return s === ':popover-open' ? open.has(this) : matches.call(this, s) } as typeof matches
   onTestFinished(() => { Element.prototype.matches = matches; delete proto.showPopover; delete proto.hidePopover })
+}
+
+test('#863 menu: a chosen item closes the menu before (select) runs (a dialog it opens returns focus to the trigger); a cancelled one opens it again, its submenu too, on the item', async () => {
+  popovers()
+  const { attach } = await client('menu')
+  document.body.innerHTML = '<cl-island c="menu"><div data-part="menu" data-cl-u="0"><button aria-haspopup="menu" popovertarget="f-list">File</button>'
+    + '<div id="f-list" role="menu" popover="auto"><button role="menuitem" data-value="rename" tabindex="-1">Rename</button>'
+    + '<div data-part="menu-sub"><button role="menuitem" aria-haspopup="menu" popovertarget="s-list" tabindex="-1">Share</button>'
+    + '<div id="s-list" role="menu" popover="auto"><button role="menuitem" data-value="link" tabindex="-1">Link</button></div></div>'
+    + '</div></div></cl-island>'
+  const list = document.getElementById('f-list')!
+  const sub = document.getElementById('s-list')!
+  const seen: { value: string; open: boolean }[] = []
+  document.querySelector('cl-island')!.addEventListener('cl:event', (e) => {
+    const d = (e as CustomEvent).detail
+    seen.push({ value: d.value, open: list.matches(':popover-open') })
+    if (d.value === 'link') e.preventDefault() // $info.cancel()
+  })
+  attach(document.querySelector('cl-island')!, { id: 'f' })
+  list.showPopover()
+  byText('Rename').click()
+  expect(seen).toEqual([{ value: 'rename', open: false }]) // closed first: focus is back on the trigger when it runs
+  expect(list.matches(':popover-open')).toBe(false)
+  list.showPopover()
+  sub.showPopover()
+  byText('Link').click()
+  expect(seen[1]).toEqual({ value: 'link', open: false })
+  expect(list.matches(':popover-open')).toBe(true) // cancelled: open again, as it was
+  expect(sub.matches(':popover-open')).toBe(true)
+  expect(document.activeElement).toBe(byText('Link'))
+})
+
+test('#1241 menu: arrows pass separators, labels and a submenu\'s items; → opens a submenu on its first item, ← closes it back on its trigger; checkbox and radio items keep it open, a plain one closes it', async () => {
+  popovers()
   const { attach } = await client('menu')
   document.body.innerHTML = '<cl-island c="menu"><div data-part="menu" data-cl-u="0"><button aria-haspopup="menu" popovertarget="v-list">View</button>'
     + '<div id="v-list" role="menu" popover="auto">'
