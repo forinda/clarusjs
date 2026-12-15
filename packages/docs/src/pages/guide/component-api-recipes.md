@@ -2,7 +2,7 @@
 title: "Component API recipes"
 group: "Templates"
 order: 15
-description: "Whole components declaring their API in the script: a form field with a model and events, documented props, context through typed keys, TypeScript islands, and the same in plain JavaScript."
+description: "Whole components declaring their API in the script: a field with a model and events, documented props, typed context, TypeScript islands and plain JavaScript."
 ---
 
 # Component API recipes

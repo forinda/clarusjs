@@ -2,7 +2,7 @@
 title: "clarusjs/navigation"
 group: "APIs"
 order: 5
-description: "currentUrl, searchParams, navigate, setSearch, navigationState, the navigation hooks, navigating, view transitions and href: the exact contract of each, with usage."
+description: "currentUrl, searchParams, navigate, setSearch, navigationState, the navigation hooks, navigating, view transitions and href: the exact contract of each."
 ---
 
 # clarusjs/navigation
