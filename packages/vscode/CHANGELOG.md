@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A `this is T` method guard called with a variable (`@if (shape.isCircle(force)) { {{ shape.r }} } @else { {{ shape.side }} }`) narrows its object on both sides, and a tested method that declares `this` with several overloads (`@if (ops.f(value))`) is checked against all of them, instead of reporting errors the same code in a `.ts` file wouldn't have (#1567).
 - A `this is T` method guard called with a flag (`@if (box.isReady(true)) { {{ box.value.length }} }`) narrows `box` again, instead of reporting `'box.value' is possibly 'undefined'`.
 - A type guard inside a tested method call's receiver (`@if ((isGroup(entry) ? seen : done).has(entry))`) no longer shows a run of "';' expected" errors.
 - A `<script>` syntax error on a line of its own (`const a = 1;` then a stray `@`) leaves out only that line: the statement before it is still declared, so the template's uses of it don't turn into errors. An unfinished line (`const a =` with `const b = 2` below it) is the one left out, not the statement after it.

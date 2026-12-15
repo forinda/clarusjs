@@ -50,10 +50,6 @@ src/pages/index.tscl:2:38 error TS2339: Property 'hrfe' does not exist on type '
 1 error
 ```
 
-::: details Known limits of guard narrowing
-`clarusjs check` builds its code without types, so it can't tell an argument guard (`nav.isGroup(entry)`, `entry is Group`) from a method that narrows its own object (`box.isReady(force)`, `this is Ready`) when both are called with a variable. It treats both as argument guards: `box.isReady(true)` narrows `box`, but `box.isReady(force)` doesn't, and a method that declares `this` with several overloads is checked against its last one only. Each shows as a type error that the same code in a `.ts` file wouldn't have; nothing changes at run time. Test the object in a variable first (`const ready = box.isReady(force)`) or narrow in the script. Tracked in [#1567](https://github.com/forinda/clarusjs/issues/1567).
-:::
-
 ## TypeScript in scripts {since=0.20.0}
 
 Write `<script lang="ts">` and the script is TypeScript: annotations, interfaces and type aliases, generics, `as` and `satisfies`, type-only imports. The build removes the types (it never type-checks); `clarusjs check` and your editor read the script as written, so hovers, completion and errors work as in any `.ts` file.

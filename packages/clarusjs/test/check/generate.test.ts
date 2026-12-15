@@ -1044,6 +1044,51 @@ test('b24 review (#1505): a `this is T` method guard called with a flag (box.isR
 ` })).toEqual([])
 })
 
+test('#1567: a `this is T` method guard called with a name (shape.isCircle(force)) narrows its receiver on both sides', () => {
+  const component = (template: string) => `<script lang="ts">
+  import { shape, box } from '../shapes.ts'
+  const { force } = defProps<{ force: boolean }>()
+  const area = shape.isCircle(force) ? shape.r : shape.side
+  function text(): string { if (!box.isReady(force)) return ''; return box.value.toUpperCase() }
+</script>
+${template}
+`
+  const shapes = `interface Circle { kind: 'c'; r: number; isCircle(flag: boolean): this is Circle }
+interface Square { kind: 's'; side: number; isCircle(flag: boolean): this is Circle }
+interface Box { value?: string; isReady(force?: boolean): this is Box & { value: string } }
+export declare const shape: Circle | Square
+export declare const box: Box
+`
+  expect(check({ 'src/shapes.ts': shapes, 'src/components/shape-view.tscl': component(`<p>{{ area }} {{ text() }}</p>
+@if (shape.isCircle(force)) { <p>{{ shape.r }}</p> } @else { <p>{{ shape.side }}</p> }
+<p>{{ !shape.isCircle(force) ? shape.side : shape.r }}</p>
+<button (click)="box.isReady(force) && box.value.toUpperCase()">x</button>`) })).toEqual([])
+  // still an error where the guard doesn't hold
+  expect(check({ 'src/shapes.ts': shapes, 'src/components/shape-view.tscl': component(`<p>{{ area }} {{ text() }}</p>
+@if (shape.isCircle(force)) { <p>{{ shape.side }}</p> }`) })).toEqual([expect.stringMatching(/^src\/components\/shape-view\.tscl:8:43 Property 'side' does not exist on type 'Circle'/)])
+})
+
+test('#1567: an overloaded method that declares `this` keeps its overloads when tested (ops.f(value))', () => {
+  const ops = `class Ops {
+  base = 1
+  f(this: Ops, x: string): boolean
+  f(this: Ops, x: number): boolean
+  f(this: Ops, x: string | number): boolean { return !!x && this.base > 0 }
+}
+export const ops = new Ops()
+`
+  const component = (template: string) => `<script lang="ts">
+  import { ops } from '../ops.ts'
+  const { value, count } = defProps<{ value: string; count: number }>()
+  const any = ops.f(value) || ops.f(count)
+</script>
+<p>{{ any }}</p>
+${template}
+`
+  expect(check({ 'src/ops.ts': ops, 'src/components/ops-view.tscl': component(`@if (ops.f(value)) { <p>s</p> } @else if (!ops.f(count)) { <p>n</p> }`) })).toEqual([])
+  expect(check({ 'src/ops.ts': ops, 'src/components/ops-view.tscl': component(`@if (ops.f(any)) { <p>b</p> }`) })).toEqual([expect.stringMatching(/^src\/components\/ops-view\.tscl:7:12 No overload matches this call/)])
+})
+
 test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
   expect(check({ 'src/components/nav.tscl': `<script lang="ts">
   type Item = { href: string }

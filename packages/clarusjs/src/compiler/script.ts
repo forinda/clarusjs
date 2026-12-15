@@ -1326,25 +1326,43 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
 }
 
 /**
- * #1505: the callees of the calls a template expression tests (`f(x)` in `@if (f(x))`, `f(x) ? a : b`, `f(x) && a`,
- * `!f(x)`), as [start, end] in `expr`: clarusjs check passes each through __cl_guard, so a type guard narrows a
- * readonly input on its false side too. A method's (`o.f(x)`) keeps its `this` there: __cl_guard drops a `this`
- * parameter from its type, and check's code never runs. `cond`: the whole expression is tested (an @if's). `statements`: an event handler. None if it doesn't parse.
+ * #1505: the calls a template expression tests (`f(x)` in `@if (f(x))`, `f(x) ? a : b`, `f(x) && a`, `!f(x)`), in
+ * `expr`, for clarusjs check to pass through a guard wrapper, so a type guard narrows a readonly input on its false side
+ * too. [start, end] is a function's callee (`f`), wrapped in __cl_guard. A method's (`o.f(x)`, #1567) is the whole
+ * call with `method`: its callee, receiver and first argument as text; check keeps the call as written (its `this`, its
+ * overloads, a `this is T` guard's narrowing of `o`) and adds __cl_method calls beside it that narrow `x` when it is an
+ * `x is T` guard. `cond`: the whole expression is tested (an @if's). `statements`: an event handler. None if it doesn't parse.
  */
-export function guardCallees(expr: string, cond = false, statements = false): [number, number][] {
-  const found: [number, number][] = []
+export type GuardCall = [number, number, { callee: string; self: string; x: string }?]
+export function guardCallees(expr: string, cond = false, statements = false): GuardCall[] {
+  const found: GuardCall[] = []
   let ast: N
   try {
     const js = stripExpr(expr, statements).code
     ast = statements ? acornParse(js, OPTS) as unknown as N : parseExpr(js)
   } catch { return found }
   const narrowable = (n: N | undefined): boolean => n?.type === 'Identifier' || n?.type === 'ThisExpression' || (n?.type === 'MemberExpression' && narrowable(n.object)) || (n?.type === 'ChainExpression' && narrowable(n.expression))
+  // A reference a guard narrows, as one line of text (no comments or line breaks): undefined if it can't be written so.
+  const ref = (n: N): string | undefined => {
+    if (n.type === 'Identifier') return n.name
+    if (n.type === 'ThisExpression') return 'this'
+    if (n.type === 'ChainExpression') return ref(n.expression)
+    if (n.type !== 'MemberExpression') return undefined
+    const object = ref(n.object)
+    const dot = n.optional ? '?.' : '.'
+    const key = !n.computed ? (n.property.type === 'PrivateIdentifier' ? `#${n.property.name}` : n.property.name) : n.property.type === 'Literal' ? n.property.raw : n.property.type === 'Identifier' ? n.property.name : undefined
+    return object === undefined || key === undefined ? undefined : n.computed ? `${object}${n.optional ? '?.' : ''}[${key}]` : `${object}${dot}${key}`
+  }
   const tested = (n: N | null | undefined): void => {
     if (!n) return
-    // o.f(x) too, when x is something a guard narrows (a name, a.b): __cl_guard narrows only its first argument, and a
-    // `this is T` guard (o.isReady(), o.isReady(true)) narrows o only unwrapped.
-    // ponytail: o.f(x) with a `this is T` guard and a name as x is wrapped and loses o's narrowing; check has no types here.
-    if (n.type === 'CallExpression' && !n.optional && (n.callee.type === 'Identifier' || (n.callee.type === 'MemberExpression' && !n.callee.optional && narrowable(n.arguments[0])))) found.push([n.callee.start, n.callee.end])
+    if (n.type === 'CallExpression' && !n.optional && n.callee.type === 'Identifier') found.push([n.callee.start, n.callee.end])
+    // o.f(x), when x is something a guard narrows (a name, a.b): o.f(true) narrows only o, as written.
+    else if (n.type === 'CallExpression' && !n.optional && n.callee.type === 'MemberExpression' && !n.callee.optional && narrowable(n.arguments[0])) {
+      const [callee, self, x] = [ref(n.callee), ref(n.callee.object), ref(n.arguments[0])]
+      // ponytail: a receiver that isn't a reference (getNav().isGroup(x)) goes through __cl_guard: a method with `this`
+      // keeps its last overload only there. Write the receiver as its own text if that matters.
+      found.push(callee && self && x ? [n.start, n.end, { callee, self, x }] : [n.callee.start, n.callee.end])
+    }
     else if (n.type === 'UnaryExpression' && n.operator === '!') tested(n.argument)
     else if (n.type === 'LogicalExpression') { tested(n.left); tested(n.right) }
   }
