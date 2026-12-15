@@ -121,10 +121,11 @@ test('dev: a stylesheet Vite has hot-updated (href?t=…) counts as loaded: no s
   expect(document.querySelector('main')!.textContent).toBe('new')
 })
 
+// The navigator doesn't follow it (#1543): an opaque redirect, status 0.
 test('#192: a redirected fragment request is an error: the page then loads normally, so the redirect lands on its URL', async () => {
   document.body.innerHTML = '<p>old</p>'
-  const redirected = { ok: true, status: 200, redirected: true, text: async () => '<html><body><p>moved</p></body></html>' } as unknown as Response
-  await expect(swap(new URL('http://x/old'), async () => redirected)).rejects.toBe(200)
+  const redirected = { ok: false, status: 0, type: 'opaqueredirect', text: async () => '' } as unknown as Response
+  await expect(swap(new URL('http://x/old'), async () => redirected)).rejects.toBe(0)
   expect(document.body.innerHTML).toBe('<p>old</p>')
 })
 
@@ -241,7 +242,7 @@ test('#904: a page that loads normally instead of swapping isn\'t reported as a 
   const responses: [string, () => Response][] = [
     ['/file.txt (no fragment)', () => new Response('', { status: 404 })],
     ['a missing page', () => new Response('<h1>Page not found</h1>', { status: 404 })],
-    ['a guard redirect', () => Object.defineProperty(new Response('<title>Sign in</title><body></body>'), 'redirected', { value: true })],
+    ['a guard redirect', () => ({ ok: false, status: 0, type: 'opaqueredirect', text: async () => '' }) as unknown as Response], // not followed (#1543)
     ['another build', () => new Response('<title>B</title><meta name="cl-build" content="v2"><body></body>')],
     ['another kind of region', () => new Response('<title>M</title><main data-cl-swap>M</main>')],
   ]

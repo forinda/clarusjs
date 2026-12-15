@@ -67,7 +67,7 @@ test('show() loads the render module and the data, swaps the document, and attac
   vi.stubGlobal('fetch', get)
   expect(await show(...at('http://x/app/7/'), now, undefined, load)).toBe(true)
   expect(load).toHaveBeenCalledWith('/render/app-id.js')
-  expect(get).toHaveBeenCalledWith('/app/7/__data.json', { signal: undefined })
+  expect(get).toHaveBeenCalledWith('/app/7/__data.json', { signal: undefined, redirect: 'manual' })
   expect(document.title).toBe('Item 7')
   expect(document.body.querySelector('h1')!.textContent).toBe('7 1970')
   expect(attach).toHaveBeenCalledWith(document.body, 0) // the first render: not a navigation (see #905 below)
@@ -119,13 +119,12 @@ test('#1493: a missing page (404 data) loads normally (rejects with 404)', async
 })
 
 // #1496: a guard that redirects the data request: the target's data isn't this route's, so the page loads normally
-// (rejects with the redirected response's status, 200: under 500, nothing reported) and the browser follows the redirect.
+// (the redirect isn't followed, #1543: rejects with the opaque redirect's status, 0: under 500, nothing reported) and
+// the browser follows the redirect.
 test('#1496: a redirected data request loads normally and renders nothing', async () => {
-  const res = new Response(stringify({ other: 1 }))
-  Object.defineProperty(res, 'redirected', { value: true })
-  vi.stubGlobal('fetch', async () => res)
+  vi.stubGlobal('fetch', async () => ({ ok: false, status: 0, type: 'opaqueredirect', text: async () => stringify({ other: 1 }) }))
   const render = vi.fn(() => '<p>wrong</p>')
-  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render }))).rejects.toBe(200)
+  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render }))).rejects.toBe(0)
   expect(render).not.toHaveBeenCalled()
 })
 
@@ -160,7 +159,7 @@ test('review: under a base, the route table holds browser paths and data stays u
   const get = vi.fn(async () => new Response('{}'))
   vi.stubGlobal('fetch', get)
   expect(await show(...at('http://x/docs/app/7', based), now, undefined, async () => ({ render: () => '<p>ok</p>' }))).toBe(true)
-  expect(get).toHaveBeenCalledWith('/docs/app/7/__data.json', { signal: undefined })
+  expect(get).toHaveBeenCalledWith('/docs/app/7/__data.json', { signal: undefined, redirect: 'manual' })
 })
 
 test('#40: the router keeps the head (its stylesheets stay); it updates the title and runs the inline head scripts once', async () => {

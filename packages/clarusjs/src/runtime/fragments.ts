@@ -21,11 +21,11 @@ export async function swap(
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
   const next = region(doc)
   const old = region(document)
-  // Loaded normally (its status, under 500: not reported, #904): no fragment, a redirect (the page moved, and the
-  // address bar would keep the old URL), another deploy's page (its islands would import that build's modules beside
+  // Loaded normally (its status, under 500: not reported, #904): no fragment, a redirect (status 0: not followed, the
+  // browser follows it on that load, #1543), another deploy's page (its islands would import that build's modules beside
   // this one's, #923), or a body to swap with a marked region (a body only replaces a body). A 5xx, the page threw, is
   // reported (#1512 review).
-  if (!res.ok || res.redirected || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
+  if (!res.ok || build(doc) != build(document) || (next == doc.body) != (old == document.body)) throw res.status
   preload(next, url)
   for (const title of next.querySelectorAll('title,meta[name=cl-build]')) title.remove() // some parsers leave the leading <title> (and <meta>) in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
@@ -72,5 +72,6 @@ export async function swap(
   await (globalThis as { __clAttach?: (root: ParentNode, navigated: Map<Element, Text>) => Promise<void> }).__clAttach?.(next, kept)
 }
 
-// Every navigation the shared guard takes over.
-takeOver(() => (url, isCurrent, signal) => swap(url, (src) => fetch(src, { signal }), isCurrent))
+// Every navigation the shared guard takes over. A guard's redirect isn't followed (#1543): followed, one to another
+// origin (a sign-in provider) failed as a CORS error, reported, and one on this origin ran the guard twice.
+takeOver(() => (url, isCurrent, signal) => swap(url, (src) => fetch(src, { signal, redirect: 'manual' }), isCurrent))
