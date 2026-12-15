@@ -88,7 +88,7 @@ Data one request carries from [`handle()`](#handle) to every `load()`, such as t
 ```ts
 // src/server.ts
 declare module 'clarusjs/server' {
-  interface Locals { user?: { id: string; name: string } }
+  interface Locals { user?: { id: string; name: string; role: string } }
 }
 ```
 

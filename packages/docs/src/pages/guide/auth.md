@@ -30,7 +30,7 @@ The pieces, each a few lines:
    import type { Handle } from 'clarusjs/server'
 
    declare module 'clarusjs/server' {
-     interface Locals { user?: { id: string; name: string } }
+     interface Locals { user?: { id: string; name: string; role: string } }
    }
 
    export const handle: Handle = async ({ cookies, locals }) => {

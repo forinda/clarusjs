@@ -38,6 +38,7 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
   const rtl = (node: Element) => getComputedStyle(node).direction === 'rtl'
 
   let hovered: HTMLElement | null = null // a submenu opened by the pointer: the focus stays where it is
+  let back: Element | null = null // where focus goes when an item is chosen: the trigger, or what had focus on opening
   let timer = 0
   const stops: (() => void)[] = []
   for (const list of lists) {
@@ -49,6 +50,7 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
       const trigger = triggerOf(list)
       trigger?.setAttribute('aria-expanded', String(open))
       if (trigger && list !== top) trigger.dataset.state = open ? 'open' : 'closed'
+      if (open && list === top) back = trigger ?? document.activeElement
       if (open && hovered !== list) list.querySelector<HTMLElement>(items)?.focus()
       if (open) hovered = null
       // A submenu closed with the focus in it, or lost: back to its trigger
@@ -89,10 +91,12 @@ export function menuLists(el: HTMLElement, { own, onSelect, hoverDelay = 200 }: 
       if (item.hasAttribute('data-close-on-select')) top.hidePopover()
       return
     }
-    // Closed before (select) runs (#863): focus is back where it was, so a dialog it opens returns focus there. Cancelled,
-    // it opens again as it was, on the item.
+    // Closed before (select) runs (#863): focus is back where it was, so a dialog it opens returns focus there (the
+    // browser gives it back only for a popover opened with no other open, so not inside another). Cancelled, it opens
+    // again as it was, on the item.
     const open = lists.filter((list) => list.matches(':popover-open'))
     top.hidePopover()
+    ;(back as HTMLElement | null)?.focus()
     if (onSelect(item, event)) return
     for (const list of open) list.showPopover()
     item.focus()

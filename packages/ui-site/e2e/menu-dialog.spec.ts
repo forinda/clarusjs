@@ -4,8 +4,7 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/view/test/menu-dialog')
-  await page.locator('cl-island[c="menu"][data-cl-ready]').waitFor({ state: 'attached' })
-  await page.locator('cl-island[c="context-menu"][data-cl-ready]').waitFor({ state: 'attached' })
+  await expect(page.locator('cl-island:not([data-cl-ready])')).toHaveCount(0)
 })
 
 for (const by of ['mouse', 'keyboard'] as const) {
@@ -57,8 +56,29 @@ test('context menu → Rename… → Escape: focus is back where it was; a cance
   await expect(dialog).toBeHidden()
   await expect(file).toBeFocused()
   await page.keyboard.press('Shift+F10')
+  await expect(menu.getByRole('menuitem', { name: 'Rename…' })).toBeFocused() // open, on its first item
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter') // Keep open
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('menuitem', { name: 'Keep open' })).toBeFocused()
+})
+
+// A menu inside another open popover: the browser doesn't give focus back when it closes (only a popover opened with
+// none open does), so the menu does, before (select) runs
+test('a menu and a context menu inside another popover: focus is back on the trigger, or where it was, when (select) runs', async ({ page }) => {
+  await page.getByRole('button', { name: 'Panel' }).click()
+  const where = page.locator('#where')
+  const trigger = page.getByRole('button', { name: 'More' })
+  await trigger.click()
+  await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Copy' }).click()
+  await expect(where).toHaveText('copy: more-trigger')
+  await expect(trigger).toBeFocused()
+  await where.evaluate((el) => { el.textContent = '' })
+  const row = page.getByLabel('row.pdf', { exact: true })
+  await row.focus()
+  await page.keyboard.press('Shift+F10')
+  await expect(page.locator('#row-list')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(where).toHaveText('copy: row.pdf')
+  await expect(row).toBeFocused()
 })

@@ -891,21 +891,25 @@ test('#863 menu: a chosen item closes the menu before (select) runs (a dialog it
     + '</div></div></cl-island>'
   const list = document.getElementById('f-list')!
   const sub = document.getElementById('s-list')!
-  const seen: { value: string; open: boolean }[] = []
+  const seen: { value: string; open: boolean; focus?: Element | null }[] = []
   document.querySelector('cl-island')!.addEventListener('cl:event', (e) => {
     const d = (e as CustomEvent).detail
-    seen.push({ value: d.value, open: list.matches(':popover-open') })
+    seen.push({ value: d.value, open: list.matches(':popover-open'), focus: document.activeElement })
     if (d.value === 'link') e.preventDefault() // $info.cancel()
   })
   attach(document.querySelector('cl-island')!, { id: 'f' })
+  byText('File').focus()
   list.showPopover()
+  byText('Rename').focus()
   byText('Rename').click()
-  expect(seen).toEqual([{ value: 'rename', open: false }]) // closed first: focus is back on the trigger when it runs
+  // Closed first, focus back on the trigger when it runs: the stand-in gives focus back to nothing, as the browser does
+  // for a menu opened inside another popover
+  expect(seen).toEqual([{ value: 'rename', open: false, focus: byText('File') }])
   expect(list.matches(':popover-open')).toBe(false)
   list.showPopover()
   sub.showPopover()
   byText('Link').click()
-  expect(seen[1]).toEqual({ value: 'link', open: false })
+  expect(seen[1]).toMatchObject({ value: 'link', open: false })
   expect(list.matches(':popover-open')).toBe(true) // cancelled: open again, as it was
   expect(sub.matches(':popover-open')).toBe(true)
   expect(document.activeElement).toBe(byText('Link'))
