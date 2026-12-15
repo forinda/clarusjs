@@ -877,8 +877,8 @@ export function parse(source: string, file: string): ParsedFile {
   // takes an HTML element's name.
   const kebab = new Map(out.imports.map((imp): [string, string] => [kebabOf(imp.name), imp.name]).filter(([k, name]) => k !== name && k.includes('-')))
   if (kebab.size) renameTags(out.nodes, kebab)
-  // #830: each prop is a local (const { name } = __cl_props), so 'data-x' or class can't be one
-  for (const i of out.inputs) try { parseExpressionAt(`({${i.name}})=>0`, 0, { ecmaVersion: 'latest', sourceType: 'module' }) } catch { fail(`"${i.name}" isn't a variable name: rename it, or pass it as an attribute`, i.nameStart) }
+  // #830: each prop is a local (const { name } = __cl_props), so 'data-x' or class can't be one; nor x=1 or a,b (a pattern)
+  for (const i of out.inputs) try { parseExpressionAt(`({${i.name.replace(/[^$\p{ID_Continue}]/gu, '(')}})=>0`, 0, { ecmaVersion: 'latest', sourceType: 'module' }) } catch { fail(`"${i.name}" isn't a variable name: rename it, or pass it as an attribute`, i.nameStart) }
   return out
 }
 
