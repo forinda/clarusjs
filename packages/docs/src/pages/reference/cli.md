@@ -29,14 +29,15 @@ Exits with 1 when there are errors, or with `--strict`, any warning. See [Type c
 Explains where each part of a built route runs: how it was rendered, its data, its islands and when they attach, and the JavaScript and CSS it ships. Reads `dist/clarusjs-manifest.json`, so run `vite build` first.
 
 ```sh
-clarusjs explain [route] [--root dir] [--json]
+clarusjs explain [route] [--root dir] [--json] [--flow kind]
 ```
 
 | Option | Meaning |
 |---|---|
 | `route` | a route such as `/guide/state`; without one, every route is listed with its island count and JavaScript |
 | `--root dir` | project folder (default: the current folder) |
-| `--json` | print the route's manifest entry as JSON |
+| `--json` | print the route's manifest entry (with `--flow`, the trace) as JSON |
+| `--flow kind` | trace one navigation to the route, step by step: `full`, `fragment`, `back`, `client` or `endpoint` (since 0.28.0, below) |
 
 ```sh
 $ clarusjs explain /guide/state
@@ -59,6 +60,35 @@ A route with [folder or config layouts](/guide/layouts#folder-layouts) or [guard
 ```
 
 Exits with 1 when the route doesn't exist or the site hasn't been built.
+
+### Tracing a navigation
+
+`--flow` follows one navigation to the route as the built site runs it: which layouts wrap the page, which guards run and in what order, what answers, and what runs where. Each step names where it runs (`browser`, `host` for the files a static host serves, or `server`), what it is, its file, and its outcome: `continued` (the navigation went on), `answered`, or `skipped` (it doesn't run on this navigation). It reads the manifest and the project's `src/pages`, `src/server.ts` and `dist/client`, and runs nothing.
+
+| Kind | The navigation |
+|---|---|
+| `full` | a page load: a typed address, a reload, or a link without a navigator |
+| `fragment` | a link followed by [fragment navigation](/guide/fragment-navigation); a page with no fragment (a client route, an endpoint) loads normally |
+| `back` | Back or Forward, taken over by the navigator of the page it goes to: the router for a client route, fragments otherwise |
+| `client` | a link followed by the [client router](/guide/client-routes), from a client route's page; any other page loads normally |
+| `endpoint` | a request as `fetch()` makes it: an [endpoint](/reference/server#endpoints)'s answer, or the page's HTML |
+
+```sh
+$ clarusjs explain /admin/users --flow fragment
+/admin/users, fragment navigation
+  browser  hook         beforeNavigate()                    continued
+  server   handle       src/server.ts                       continued
+  server   guard        src/pages/+guard.ts                 continued
+  server   guard        src/pages/admin/+guard.ts           continued
+  server   load         src/pages/admin/users.load.ts       continued
+  server   render       src/layouts/site.tscl               continued
+  server   render       src/pages/admin/users.tscl          continued
+  browser  hook         beforeSwap()                        continued
+  browser  swap         src/pages/admin/users.tscl          answered
+  browser  hook         afterSwap()                         continued
+```
+
+The trace is the happy path: a guard, `handle()` or `load()` that answers (a redirect, an error) ends the navigation there instead. With `--json` it is `{ route, flow, steps: [{ where, kind, file, outcome }] }`, for tools; the [MCP server](/guide/ai-coding#the-mcp-server)'s `explain` tool takes `flow` and `json` too.
 
 ## clarusjs migrate
 

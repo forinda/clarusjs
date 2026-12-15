@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { explain } from '../../src/cli/explain.ts'
 import type { Manifest } from '../../src/vite/manifest.ts'
 
@@ -143,4 +143,171 @@ test('#1347: a server catch-all is listed by its route, and explains any path it
     expect(result.text.split('\n')[0], path).toBe(`${route} (for ${path.replace(/(.)\/$/, '$1')})`)
   }
   expect(explain({ root, route: '/api/auth' }).exitCode).toBe(1)
+})
+
+// #1546: --flow traces one navigation to a path, step by step: where each step runs, what it is, its file, and whether
+// the navigation went on past it or it answered.
+describe('--flow', () => {
+  const none = { islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] }
+  const routes: Manifest['routes'] = {
+    '/': { mode: 'static', html: 'index.html', loader: null, islands: [{ component: 'counter', src: 'assets/counter.js', attach: 'load', count: 1, gzip: 300 }], js: { files: ['assets/counter.js'], gzip: 300, initialGzip: 300 }, css: [] },
+    '/blog/hello': { mode: 'static', html: 'blog/hello/index.html', loader: 'build', ...none, layouts: ['src/pages/blog/+layout.tscl'] },
+    '/app': { mode: 'client', html: 'app/index.html', loader: 'build', ...none, layouts: ['src/layouts/app.tscl'] },
+    '/admin/[id]': { mode: 'server', html: null, loader: 'request', ...none, layouts: ['src/layouts/site.tscl', 'src/pages/admin/+layout.tscl'], guards: ['src/pages/+guard.ts', 'src/pages/admin/+guard.ts'] },
+    '/admin/new': { mode: 'server', html: null, loader: null, ...none, guards: ['src/pages/+guard.ts', 'src/pages/admin/+guard.ts'] },
+    '/api/[...rest]': { mode: 'server', html: null, loader: null, ...none, guards: ['src/pages/+guard.ts'] },
+  }
+  function site(files: string[] = []): string {
+    const root = project({ version: 1, routes })
+    for (const file of ['src/pages/index.tscl', 'src/pages/blog/[slug].tscl', 'src/pages/blog/[slug].load.ts', 'src/pages/blog/+layout.tscl', 'src/pages/app.tscl', 'src/pages/app.load.ts', 'src/layouts/app.tscl',
+      'src/pages/admin/[id].tscl', 'src/pages/admin/[id].load.ts', 'src/pages/admin/new.tscl', 'src/pages/admin/+layout.tscl', 'src/pages/admin/+layout.load.ts', 'src/layouts/site.tscl',
+      'src/pages/+guard.ts', 'src/pages/admin/+guard.ts', 'src/pages/api/[...rest].ts', ...files]) {
+      mkdirSync(resolve(root, file, '..'), { recursive: true })
+      writeFileSync(resolve(root, file), file === 'src/server.ts' ? 'export const handle = async ({ resolve }) => resolve()\n' : '')
+    }
+    return root
+  }
+  const steps = (root: string, route: string, flow: string) => JSON.parse(explain({ root, route, flow: flow as never }).json).steps as { where: string; kind: string; file: string; outcome: string }[]
+  const line = (s: { where: string; kind: string; file: string; outcome: string }) => `${s.where} ${s.kind} ${s.file} ${s.outcome}`
+
+  test('full load of a server page: handle(), the guards outer first, load(), layout loads, then the render answers', () => {
+    const root = site(['src/server.ts'])
+    expect(steps(root, '/admin/42', 'full').map(line)).toEqual([
+      'server handle src/server.ts continued',
+      'server guard src/pages/+guard.ts continued',
+      'server guard src/pages/admin/+guard.ts continued',
+      'server load src/pages/admin/[id].load.ts continued',
+      'server layout-load src/pages/admin/+layout.load.ts continued',
+      'server render src/layouts/site.tscl continued',
+      'server render src/pages/admin/+layout.tscl continued',
+      'server render src/pages/admin/[id].tscl answered',
+    ])
+    const result = explain({ root, route: '/admin/42', flow: 'full' })
+    expect(JSON.parse(result.json)).toMatchObject({ route: '/admin/[id]', flow: 'full' })
+    expect(result.text.split('\n')[0]).toBe('/admin/[id] (for /admin/42), full load')
+    expect(result.text).toContain('  server   guard        src/pages/admin/+guard.ts')
+  })
+
+  test("the server's route order: /admin/new is its own page, not /admin/[id]; pages before endpoints", () => {
+    expect(steps(site(), '/admin/new', 'full').map(line).at(-1)).toBe('server render src/pages/admin/new.tscl answered')
+    expect(steps(site(), '/api/a/b', 'endpoint').map(line)).toEqual([
+      'server guard src/pages/+guard.ts continued',
+      'server endpoint src/pages/api/[...rest].ts answered',
+    ])
+  })
+
+  test('full load of a static page: the host answers with its file; handle() is skipped; its islands attach', () => {
+    expect(steps(site(['src/server.ts']), '/', 'full').map(line)).toEqual([
+      'server handle src/server.ts skipped',
+      'host file dist/client/index.html answered',
+      'browser attach assets/counter.js continued',
+    ])
+  })
+
+  test('fragment navigation: a static page with a fragment file swaps it in; without one, the page loads normally', () => {
+    const root = site(['dist/client/blog/hello/index.frag.html'])
+    expect(steps(root, '/blog/hello', 'fragment').map(line)).toEqual([
+      'browser hook beforeNavigate() continued',
+      'host file dist/client/blog/hello/index.frag.html continued',
+      'browser hook beforeSwap() continued',
+      'browser swap dist/client/blog/hello/index.frag.html answered',
+      'browser hook afterSwap() continued',
+    ])
+    expect(steps(root, '/', 'fragment').map(line)).toEqual([
+      'browser hook beforeNavigate() continued',
+      'browser swap dist/client/index.frag.html skipped',
+      'host file dist/client/index.html answered',
+      'browser attach assets/counter.js continued',
+    ])
+  })
+
+  test('fragment navigation to a client route or an endpoint: nothing to swap in, the page loads normally', () => {
+    const root = site(['dist/client/blog/hello/index.frag.html'])
+    expect(steps(root, '/app', 'fragment').map(line)).toEqual([
+      'browser hook beforeNavigate() continued',
+      'browser swap /app/index.frag.html skipped',
+      'host file dist/client/app/index.html continued',
+      'host file dist/client/app/__data.json continued',
+      'browser render src/layouts/app.tscl continued',
+      'browser render src/pages/app.tscl continued',
+      'browser swap src/pages/app.tscl answered',
+    ])
+    expect(steps(root, '/api/x', 'fragment').map(line)).toEqual([
+      'browser hook beforeNavigate() continued',
+      'browser swap /api/x/index.frag.html skipped',
+      'server guard src/pages/+guard.ts continued',
+      'server endpoint src/pages/api/[...rest].ts answered',
+    ])
+  })
+
+  test('fragment navigation to a server page: the server renders it (guards and all), the browser swaps it in', () => {
+    const root = site(['dist/client/blog/hello/index.frag.html'])
+    expect(steps(root, '/admin/new', 'fragment').map(line)).toEqual([
+      'browser hook beforeNavigate() continued',
+      'server guard src/pages/+guard.ts continued',
+      'server guard src/pages/admin/+guard.ts continued',
+      'server render src/pages/admin/new.tscl continued',
+      'browser hook beforeSwap() continued',
+      'browser swap src/pages/admin/new.tscl answered',
+      'browser hook afterSwap() continued',
+    ])
+  })
+
+  test('client navigation: a client route renders in the browser from its data; anything else loads normally', () => {
+    const root = site()
+    expect(steps(root, '/app', 'client').map(line)).toEqual([
+      'browser hook beforeNavigate() continued',
+      'host file dist/client/app/__data.json continued',
+      'browser render src/layouts/app.tscl continued',
+      'browser render src/pages/app.tscl continued',
+      'browser hook beforeSwap() continued',
+      'browser swap src/pages/app.tscl answered',
+      'browser hook afterSwap() continued',
+    ])
+    expect(steps(root, '/admin/new', 'client').map(line)).toEqual([
+      'browser hook beforeNavigate() continued',
+      'browser swap src/pages/admin/new.tscl skipped',
+      'server guard src/pages/+guard.ts continued',
+      'server guard src/pages/admin/+guard.ts continued',
+      'server render src/pages/admin/new.tscl answered',
+    ])
+    // A full load of a client route: the shell, then the router renders it.
+    expect(steps(root, '/app', 'full').map(line)).toEqual([
+      'host file dist/client/app/index.html continued',
+      'host file dist/client/app/__data.json continued',
+      'browser render src/layouts/app.tscl continued',
+      'browser render src/pages/app.tscl continued',
+      'browser swap src/pages/app.tscl answered',
+    ])
+  })
+
+  test('back: the navigator of the page it goes to (the router for a client route, fragments otherwise)', () => {
+    const root = site(['dist/client/blog/hello/index.frag.html'])
+    expect(steps(root, '/app', 'back')).toEqual(steps(root, '/app', 'client'))
+    expect(steps(root, '/blog/hello', 'back')).toEqual(steps(root, '/blog/hello', 'fragment'))
+  })
+
+  test('endpoint: a fetch() of the path; a page answers with its HTML', () => {
+    const root = site(['src/server.ts'])
+    expect(steps(root, '/api/x', 'endpoint').map(line)).toEqual([
+      'server handle src/server.ts continued',
+      'server guard src/pages/+guard.ts continued',
+      'server endpoint src/pages/api/[...rest].ts answered',
+    ])
+    expect(steps(root, '/', 'endpoint').map(line)).toEqual(['server handle src/server.ts skipped', 'host file dist/client/index.html answered'])
+  })
+
+  test('an unknown flow is an error naming the flows', () => {
+    const result = explain({ root: site(), route: '/', flow: 'nope' as never })
+    expect(result.exitCode).toBe(1)
+    expect(result.text).toBe('Unknown flow nope: use full, fragment, back, client or endpoint')
+  })
+
+  test('the command line takes --flow and --json', () => {
+    const root = site()
+    const cli = resolve(import.meta.dirname, '../../src/cli/index.ts')
+    const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'explain', '/admin/new', '--flow', 'full', '--json', '--root', root], { encoding: 'utf8' })
+    expect(run.status).toBe(0)
+    expect(JSON.parse(run.stdout).steps.at(-1)).toEqual({ where: 'server', kind: 'render', file: 'src/pages/admin/new.tscl', outcome: 'answered' })
+  })
 })
