@@ -695,7 +695,8 @@ export function createHandler(
           const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url) })
           if (stop) {
             visitor.only = true
-            return stop
+            // As callEndpoint() answers HEAD: the guard's answer without its body.
+            return request.method === 'HEAD' ? new Response(null, stop) : stop
           }
         } catch (err) {
           await report(err, request, locals)

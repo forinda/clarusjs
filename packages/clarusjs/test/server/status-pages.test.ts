@@ -148,3 +148,11 @@ test("an endpoint's error() stays plain when handle() returns it or resolve()'s"
     expect([res.status, await res.text()]).toEqual([403, 'Forbidden'])
   }
 })
+
+test("HEAD for an endpoint its guard answers with error() gets no body, with or without handle()", async () => {
+  const endpoints = { '/src/pages/admin/api.ts': async () => ({ GET: () => Response.json({}) }) }
+  for (const hooks of [{}, { handle: async ({ resolve }: any) => await resolve() }]) {
+    const res = await call(app({ endpoints, hooks }), '/admin/api', { method: 'HEAD' })
+    expect([res.status, await res.text()]).toEqual([403, ''])
+  }
+})
