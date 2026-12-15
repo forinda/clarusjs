@@ -665,8 +665,9 @@ export function createHandler(
   /**
    * The site's page for a status (src/pages/404.tscl, 403.tscl…) as the answer to `request`, at that status; undefined
    * when it doesn't render. Rendered within this request: handle() has run, and its locals and cookies are this
-   * visitor's. So it is this visitor's answer: private (it may show what handle() put in locals). Folder guards don't
-   * run for it: the request has its answer, and a root guard's redirect would leave a signed-out visitor plain text.
+   * visitor's. So it is this visitor's answer: private (it may show what handle() put in locals). Folder guards run for it
+   * only when it has its own load() (#1297): otherwise a root guard's redirect would leave a signed-out visitor plain
+   * text. Whatever a guard answers then, the request keeps its plain answer (an error(403) for the 403 page: no loop).
    */
   async function sitePage(status: number, request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response | undefined> {
     visitor.only = true
@@ -715,8 +716,11 @@ export function createHandler(
     console.warn(`[clarusjs] src/server.ts: handle() ${did} ${path}, but ${path} is '${mode}': built once, it runs handle() only at build time, without a visitor. Make it 'server' (routes: { '${path}': 'server' }) or move the logic to an endpoint.`)
   }
 
-  /** `unguarded`: the 404 or 500 page for a request already answered (sitePage), rendered without folder guards. */
-  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, unguarded = false): Promise<Response> {
+  /**
+   * `statusPage`: the 404, 500 or another status's page for a request already answered (sitePage). Its folder guards run
+   * only when it has a load() of its own, which may count on them (#1297); whatever answers, it is returned as is.
+   */
+  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, statusPage = false): Promise<Response> {
     // An endpoint answers where no page does (pages win a shared path).
     if (endpointRoutes.length) {
       const path = new URL(request.url).pathname
@@ -782,7 +786,7 @@ export function createHandler(
       const pageRequest = wantsFrag ? new Request(pageUrl(request.url, FRAG), request) : wantsData ? new Request(pageUrl(request.url, DATA), request) : request
       const url = new URL(pageRequest.url)
       // useId()'s prefix: the page's, so a page and its fragment make the same ids (a status page keeps the request's).
-      if (!unguarded) stores.getStore()?.set(PREFIX, idPrefix(url.href))
+      if (!statusPage) stores.getStore()?.set(PREFIX, idPrefix(url.href))
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
@@ -791,14 +795,15 @@ export function createHandler(
         return (await sitePage(404, request, cookies, locals, visitor)) ?? plain()
       }
       // error(status) from a guard or load() (#772); the status page itself answering one gets it plain (no loop).
-      const errored = (response: Response) => (unguarded ? response : errorAnswer(response, request, cookies, locals, visitor))
+      const errored = (response: Response) => (statusPage ? response : errorAnswer(response, request, cookies, locals, visitor))
       // A failing page: in development its error is thrown, for the dev server to show. Otherwise the details go to the
       // log and the visitor gets the site's 500 page (src/pages/500.tscl, given { status: 500 }), or plain text.
       const fail = async (message: string, err?: unknown): Promise<Response> => {
         if (request.signal.aborted) return gone() // a loader given the signal fails with it: no 500 page to render
         await report(err ?? new Error(message), request, locals)
         if (options.dev) throw err ?? new Error(message)
-        const plain500 = failure(message, err)
+        const failed = failure(message, err)
+        const plain500 = head ? new Response(null, failed) : failed
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
         try {
           return (await sitePage(500, request, cookies, locals, visitor)) ?? plain500
@@ -822,7 +827,7 @@ export function createHandler(
         return fail(`${found.route.file}: component loaders don't run in client routes yet (${componentFiles.map((f) => f.replace(/^\//, '')).join(', ')}); make the route 'static' or 'server'`)
       }
       // A guard over a route built once would never run in production: an error.
-      if (mode !== 'server' && !unguarded) {
+      if (mode !== 'server' && !statusPage) {
         try {
           await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
         } catch (err) {
@@ -832,7 +837,9 @@ export function createHandler(
       // The 500 page is told its status, whether a failure shows it or it is visited (or prerendered) at /500.
       // The folders' guards (#457), before load(): for a client route, when its data is asked for.
       try {
-        const stop = unguarded ? undefined : await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request: pageRequest, cookies, url })
+        // A status page renders within this request, whatever its mode: its guards run per request when they run.
+        const guard = !statusPage || data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
+        const stop = guard ? await guarded(found.route.file, !statusPage && mode !== 'server', { params: found.params, locals, request: pageRequest, cookies, url }) : undefined
         if (stop) return errored(stop)
       } catch (err) {
         return fail((err as Error).message, err)
