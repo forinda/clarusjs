@@ -842,6 +842,28 @@ test('#916: an in-page jump puts its heading below the sticky header, not under 
   expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
 })
 
+test('#916: on a short screen (a landscape phone) the headers and the lesson bar scroll with the page', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  // A docs page: scrolled, its header has gone; a jump still lands its heading at the top, in view.
+  await page.goto('/guide/islands#cleaning-up')
+  expect((await page.locator('header.site-header').boundingBox())!.y).toBeLessThan(0)
+  const heading = (await page.locator('#cleaning-up').boundingBox())!
+  expect(heading.y).toBeGreaterThanOrEqual(0)
+  expect(heading.y + heading.height).toBeLessThanOrEqual(390 / 2)
+  // A lesson: the bar is after the lesson, not over it, and the lesson header scrolls away.
+  await page.goto('/learn/first-page')
+  const bar = page.locator('.lesson-bar')
+  await expect(bar).toBeVisible()
+  expect((await bar.boundingBox())!.y).toBeGreaterThanOrEqual(390)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  expect((await page.locator('.lesson-header').boundingBox())!.y).toBeLessThan(0)
+  await expect(bar).toBeInViewport()
+  // A taller screen keeps them in place.
+  await page.setViewportSize({ width: 844, height: 800 })
+  await expect(page.locator('.lesson-header')).toBeInViewport()
+  expect((await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeCloseTo(800, 0)
+})
+
 test('#916: inline code wraps at 320px instead of widening the page', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/guide/routing')

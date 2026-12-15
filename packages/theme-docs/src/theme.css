@@ -1143,6 +1143,18 @@
     padding: 36px 16px;
     font-size: var(--text-md);
   }
+  @media (max-height: 500px) {
+    html {
+      scroll-padding-top: 16px;
+    }
+    .site-header {
+      position: static;
+    }
+    :is(.sidebar[popover], .toc) {
+      top: 0;
+      max-height: 100vh;
+    }
+  }
   .toc p {
     margin: 0 0 8px;
     font-weight: var(--ui-weight-semibold, 600);
