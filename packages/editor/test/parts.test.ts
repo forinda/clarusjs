@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compile } from 'clarusjs/compiler'
 import { parseIslandData } from 'clarusjs/runtime'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 
 const href = (path: string) => pathToFileURL(path).href
 const src = (path: string) => href(resolve(import.meta.dirname, '../src', path))
@@ -78,6 +78,13 @@ async function page(field: object = {}, before?: (t: HTMLTextAreaElement) => voi
     },
   }
 }
+
+// Under a full-suite load the cold start (the compiler, each part compiled and imported, ProseMirror) took the first
+// tests past vitest's 5 s timeout: paid here, once, with room for a slow machine, so each test times only what it tests.
+beforeAll(async () => {
+  for (const name of ['field', 'bubble', 'tool', 'toolbar', 'suggestions', 'count', 'files', 'send']) await load(name, 'server')
+  for (const name of ['field', 'toolbar', 'suggestions', 'count', 'files', 'send']) await load(name, 'client')
+}, 60_000)
 
 test('the field from the server: a labelled textarea with the value as its text, and the format it posts: text', async () => {
   const html = await render('field', { id: 'c', name: 'msg', label: 'Reply', placeholder: 'Reply…', format: 'html', value: '<p>Hi &amp; <b>bye</b></p>' })

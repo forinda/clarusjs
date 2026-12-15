@@ -1313,8 +1313,8 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
 /**
  * #1505: the callees of the calls a template expression tests (`f(x)` in `@if (f(x))`, `f(x) ? a : b`, `f(x) && a`,
  * `!f(x)`), as [start, end] in `expr`: clarusjs check passes each through __cl_guard, so a type guard narrows a
- * readonly input on its false side too. Only a plain name is a callee here (`f(x)`, not `o.f(x)`: that keeps its
- * `this`). `cond`: the whole expression is tested (an @if's). `statements`: an event handler. None if it doesn't parse.
+ * readonly input on its false side too. A method's (`o.f(x)`) keeps its `this` there: __cl_guard drops a `this`
+ * parameter from its type, and check's code never runs. `cond`: the whole expression is tested (an @if's). `statements`: an event handler. None if it doesn't parse.
  */
 export function guardCallees(expr: string, cond = false, statements = false): [number, number][] {
   const found: [number, number][] = []
@@ -1325,7 +1325,8 @@ export function guardCallees(expr: string, cond = false, statements = false): [n
   } catch { return found }
   const tested = (n: N | null | undefined): void => {
     if (!n) return
-    if (n.type === 'CallExpression' && n.callee.type === 'Identifier') found.push([n.callee.start, n.callee.end])
+    // o.f(x) too, with an argument (`this is T` guards take none: they narrow o, unwrapped)
+    if (n.type === 'CallExpression' && !n.optional && (n.callee.type === 'Identifier' || (n.callee.type === 'MemberExpression' && !n.callee.optional && n.arguments.length))) found.push([n.callee.start, n.callee.end])
     else if (n.type === 'UnaryExpression' && n.operator === '!') tested(n.argument)
     else if (n.type === 'LogicalExpression') { tested(n.left); tested(n.right) }
   }

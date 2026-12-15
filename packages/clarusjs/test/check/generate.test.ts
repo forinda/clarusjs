@@ -386,6 +386,18 @@ test('#463 attributes on a component: attribute-like names pass (static or bound
   ])
 })
 
+
+test('b24: a quoted static attribute on a component is located: an unknown name at its name, a wrong type too', () => {
+  const card = '@input count: number\n<p>{{ count }}</p>\n'
+  const page = `@import card from '../components/card.tscl'
+<card count="3" />
+<card [count]="1" my-thing="d" />
+`
+  expect(check({ 'src/components/card.tscl': card, 'src/pages/index.tscl': page })).toEqual([
+    expect.stringMatching(/^src\/pages\/index\.tscl:2:7 Type 'string' is not assignable to type 'number'/),
+    expect.stringMatching(/^src\/pages\/index\.tscl:3:19 .*'"my-thing"' does not exist/),
+  ])
+})
 test('#464 [use]: a function of the element (typed by its tag), or a list of them; anything else is an error', () => {
   const c = `<script>
   const focus = (el) => el.focus()
@@ -564,6 +576,25 @@ test('#1456: an error repeated past the end of the file, where repairs append, i
   const { generateTolerant } = await import('../../src/check/generate.ts')
   const { errors } = generateTolerant('<script>\nlet a = (\n', 'x.tscl')
   expect(errors.map((e) => e.message)).toEqual(['unclosed <script>', 'script: Unexpected token'])
+})
+
+test('b24: a script syntax error while typing (`let x = {`) is one error; the rest of the script and the template still check', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  for (const broken of ['let x = {', 'let x = foo(', 'const y = [1,']) {
+    const src = `<script>\nlet n = state(0)\n${broken}\nconst b = 2\n</script>\n<p>{{ n + b }}</p>\n</div>\n`
+    const { result, errors } = generateTolerant(src, 'x.tscl')
+    expect(errors).toEqual([
+      { message: 'unexpected closing tag </div>', offset: src.indexOf('</div>') }, // the template's own error still reports
+      { message: expect.stringMatching(/^script: /), offset: expect.any(Number) },
+    ])
+    expect(errors[1]!.offset).toBeLessThan(src.indexOf('</script>'))
+    expect(result!.code).toMatch(/const b = 2/) // the statements after the broken one are still checked
+  }
+  // At the end of the script: still one error, and the template generates.
+  const end = '<script>\nlet n = state(0)\nlet x = {\n</script>\n<p>{{ n }}</p>\n'
+  const { result, errors } = generateTolerant(end, 'x.tscl')
+  expect(errors.map((e) => e.message)).toEqual([expect.stringMatching(/^script: /)])
+  expect(result!.code).toContain('n')
 })
 
 test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
@@ -934,4 +965,51 @@ ${template}
   @if (isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.nope }}</li> }
   @if (present(entry)) { <li (click)="go('')">x</li> }
 }</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:10:83 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
+})
+
+test('b24 (#1505): a method type guard (nav.isGroup(entry)) narrows the false side too; a method with a this parameter still type-checks', () => {
+  const component = (template: string) => `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const { entries } = defProps<{ entries: (Item | Group)[] }>()
+  import { nav } from '../nav.ts'
+  const util = { isGroup: (x: Item | Group): x is Group => 'items' in x }
+</script>
+${template}
+`
+  // a method with a this parameter can't be written in a script; it can in a module the script imports
+  const navTs = `type Item = { href: string }
+type Group = { items: readonly Item[] }
+class Nav {
+  base = '/'
+  isGroup(this: Nav, x: Item | Group): x is Group { return 'items' in x }
+  has(this: Nav, x: Item | Group): boolean { return this.base !== '' && !!x }
+}
+export const nav = new Nav()
+`
+  expect(check({ 'src/nav.ts': navTs, 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (nav.isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.href }}</li> }
+  <li>{{ util.isGroup(entry) ? entry.items.length : entry.href }}</li>
+  @if (nav.has(entry) && !nav.isGroup(entry)) { <li>{{ entry.href }}</li> }
+}</ul>`) })).toEqual([])
+  expect(check({ 'src/nav.ts': navTs, 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (nav.isGroup(entry)) { <li>x</li> } @else { <li>{{ entry.nope }}</li> }
+  <li>{{ util.isGroup(entry) ? 1 : 0 }}</li>
+}</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:9:64 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
+})
+
+test('b24 (#1505): a type guard in <script> code narrows a readonly input on its false side', () => {
+  expect(check({ 'src/components/nav.tscl': `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const props = defProps<{ entry: Item | Group }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  function href(): string {
+    if (isGroup(props.entry)) return String(props.entry.items.length)
+    else return props.entry.href
+  }
+  const other = isGroup(props.entry) ? props.entry.items.length : props.entry.href
+</script>
+<p>{{ href() }} {{ other }}</p>
+` })).toEqual([])
 })

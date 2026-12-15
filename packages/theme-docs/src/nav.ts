@@ -15,8 +15,11 @@ export type GroupIcon = 'info' | 'code' | 'box' | 'shield' | 'download' | 'book'
  */
 export type Group = { title: string; icon?: GroupIcon; collapsed?: boolean; items: readonly (Item | Group)[] }
 
-/** A group inside a group's items, rather than a page. */
-export function isGroup(entry: Item | Group): entry is Group {
+/**
+ * A group inside a group's items, rather than a page. Generic so it narrows a template's (deeply readonly) inputs too,
+ * both ways: TypeScript doesn't take a readonly copy of the recursive `Group` as a `Group` when narrowing the else.
+ */
+export function isGroup<T extends Item | Group>(entry: T): entry is Extract<T, { items: unknown }> {
   return 'items' in entry
 }
 

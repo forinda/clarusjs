@@ -64,7 +64,7 @@ export const POST: RequestHandler = ({ request }) => auth.handler(request)
 When more than one route matches, a literal segment wins over `[param]`, which wins over `[...name]`, which wins over `[[...name]]`. So `src/pages/docs/index.tscl` answers `/docs`, `src/pages/docs/[page].tscl` answers `/docs/intro`, and `src/pages/docs/[...slug].tscl` answers anything deeper. Every route without a catch-all is tried first; among catch-alls, the one with more segments before it goes first.
 
 - A catch-all must be the last segment of its route, and a folder has at most one: `[...name]` and `[[...name]]` side by side fail the build, and `clarusjs check` reports both on the page.
-- A catch-all route can be `'static'` or `'server'`, not `'client'` yet.
+- A catch-all route can have any [mode](/guide/rendering-modes), `'client'` too: [this folder browser](/demos/files) is one client route, `src/pages/demos/files/[[...path]].tscl`, rendered in the browser for every folder.
 - [`href()`](/reference/navigation#href) fills it in segment by segment: `href('/docs/[...slug]', { slug: 'guide/install' })` is `/docs/guide/install`. It refuses an empty, `.` or `..` segment.
 - The value is a path the visitor chose: check it before using it to read a file.
 
@@ -72,24 +72,19 @@ When more than one route matches, a literal segment wins over `[param]`, which w
 
 A catch-all is a page of its folder like any other: its folder's `+layout.tscl` (and that layout's `+layout.load.ts`), the layouts above it, config layouts that match the folder (`include: ['/dashboard/*']`) and the folder's `+guard.ts` all apply. So `src/pages/dashboard/[...rest].tscl` can be the dashboard's own not-found page: an unknown `/dashboard/…` URL stays inside the dashboard's layout instead of falling out to the site's 404 page, while the dashboard's other pages still win.
 
-A page can't set its status itself; its `load()` can leave a note in `locals` for [`handle()`](/reference/server#handle) to answer with:
+Its `load()` calls [`status(404)`](/reference/server#status) so it answers 404, not 200:
 
 ```ts
 // src/pages/dashboard/[...rest].load.ts
-export function load({ locals }) {
-  locals.status = 404
-  return {}
-}
+import type { LoadContext } from 'clarusjs/server'
 
-// src/server.ts
-import type { Handle } from 'clarusjs/server'
-export const handle: Handle = async ({ locals, resolve }) => {
-  const response = await resolve()
-  return locals.status ? new Response(response.body, { status: locals.status, headers: response.headers }) : response
+export function load({ status }: LoadContext) {
+  status(404)
+  return {}
 }
 ```
 
-Declare `status?: number` on [`Locals`](/reference/server#locals) for TypeScript. Make the section `'server'` in `routes`: an unknown URL can't be built ahead.
+Make the section `'server'` in `routes`: an unknown URL can't be built ahead, and a built file is served with 200.
 
 On a host, the adapters send a server catch-all's paths to the server:
 
