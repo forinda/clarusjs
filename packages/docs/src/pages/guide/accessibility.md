@@ -90,6 +90,11 @@ The button below names the panel it opens with `aria-controls`; the island keeps
 SVG references need page-unique ids too: two copies of an icon with its own `<linearGradient id="fade">` share one gradient, and hiding the first breaks the second. Name the gradient with `useId()` and refer to it the same way:
 
 ```tscl
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const id = useId()
+</script>
+
 <svg viewBox="0 0 24 24" aria-hidden="true">
   <defs><linearGradient [id]="id"><stop offset="0" stop-color="gold" /><stop offset="1" stop-color="orange" /></linearGradient></defs>
   <circle cx="12" cy="12" r="10" [fill]="'url(#' + id + ')'" />
