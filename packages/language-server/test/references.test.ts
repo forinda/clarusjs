@@ -123,3 +123,11 @@ test('#878 renaming a by-name tag is refused: its name is its file\'s, and a new
   expect(renameRange(project, at('src/pages/faq.tscl'), text, offset)).toBeUndefined()
   expect(renameEdits(project, at('src/pages/faq.tscl'), text, offset, 'x')).toBeUndefined()
 })
+
+test('review #1471: a tag that an explicit import names (InfoBox → <info-box>) is that import\'s, not the by-name component\'s', async () => {
+  const { project, at } = await setup({ ...files, ...byName, 'src/pages/other.tscl': "@import InfoBox from '../components/card.tscl'\n<info-box />\n" })
+  const text = project.textOf(at('src/pages/faq.tscl'))!
+  const found = references(project, at('src/pages/faq.tscl'), text, text.indexOf('<info-box') + 2)
+  expect(found.map((l) => URI.parse(l.uri).fsPath.slice(at('src').length + 1)).filter((f) => f === 'pages/other.tscl')).toEqual([])
+  expect(project.importsOf(at('src/pages/other.tscl')).filter((i) => i.target === at('src/components/info-box.tscl'))).toEqual([])
+})
