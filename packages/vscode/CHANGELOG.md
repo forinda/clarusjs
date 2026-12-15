@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A method type guard in a template (`@if (nav.isGroup(entry)) { … } @else { {{ entry.href }} }`) and a type guard in `<script>` code (`if (isGroup(props.entry)) … else props.entry.href`) narrow a readonly input on the false side too, instead of reporting `Property 'href' does not exist` there (#1505).
 - Catch-all routes (`[...slug]`, `[[...slug]]`) are typed in the generated routes: their param is a `string`, and `href('/docs/[...slug]', { slug })` asks for it (#1347).
 - A type guard in a template (`@if (isGroup(entry)) { … } @else { {{ entry.href }} }`, or `isGroup(entry) ? … : entry.href`) narrows an input in the `@else` branch and the ternary's false side too, instead of reporting `Property 'href' does not exist` there (#1505).
 - Find All References and other requests that look at every file no longer read `.clarusjs/components.json` and rebuild the by-name component index once per file; the editor now watches `components.json` and picks up its changes (#1453).

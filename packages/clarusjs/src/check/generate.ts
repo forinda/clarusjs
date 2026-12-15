@@ -461,9 +461,24 @@ export function generateTs(source: string, file: string, options: { loader?: str
       ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: imp.text.replace(/[^\n]/g, ' ') })), // at the top already
       ...(from.ts ? [] : scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at }))), // TypeScript types itself
     ].sort((a, b) => a.at - b.at)
+    // #1505: a call the script tests (`if (isGroup(props.entry)) … else props.entry.href`) goes through __cl_guard too,
+    // so a guard narrows a readonly input on its false side, as in the template
+    const callees = guardCallees(from.code, false, true)
+    const copyGuarded = (a: number, b: number) => {
+      for (const [s, e] of callees) {
+        if (s < a || e > b) continue
+        if (s > a) copy(body.slice(a, s), from.start + a)
+        emit('__cl_guard(')
+        copy(body.slice(s, e), from.start + s)
+        emit(')')
+        a = e
+        guardsUsed = true
+      }
+      if (b > a) copy(body.slice(a, b), from.start + a)
+    }
     let pos = 0
     for (const cut of cuts) {
-      if (cut.at > pos) copy(body.slice(pos, cut.at), from.start + pos)
+      if (cut.at > pos) copyGuarded(pos, cut.at)
       if (cut.factory) {
         const doc = FACTORY_DOCS.find(([n]) => n === cut.factory!.name)![1]
         emit(`;{\n/** ${doc} */\nfunction ${cut.factory.name}(...__cl_args: unknown[]): unknown { return undefined } void `)
@@ -473,7 +488,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
       emit(cut.text)
       pos = Math.max(pos, cut.end)
     }
-    if (body.length > pos) copy(body.slice(pos), from.start + pos)
+    if (body.length > pos) copyGuarded(pos, body.length)
     emit('\n;\n') // the script may end without a semicolon; what follows must not continue its last statement
   }
   if (parsed.serverScript && serverScript) copyScript(parsed.serverScript, serverScript)
@@ -818,7 +833,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // #1505: a type guard as a template condition calls it. Its predicate is the part of what it's given that fits the
   // guard's type: TypeScript's false side drops only a member the predicate names as it is, and an input's members are
   // readonly copies (__cl_Readonly) of the types the guard names. A generic guard, or any other function, stays as it is.
-  if (guardsUsed) emit('declare function __cl_guard<F>(f: F): F extends (x: any, ...rest: infer P) => x is infer B ? unknown extends B ? F : F extends (x: infer A, ...rest: any) => unknown ? <X extends A>(x: X, ...rest: P) => x is [Extract<X, B>] extends [never] ? X & B : Extract<X, B> : F : F\n')
+  if (guardsUsed) emit('declare function __cl_guard<F>(f: F): F extends (x: any, ...rest: infer P) => x is infer B ? unknown extends B ? OmitThisParameter<F> : F extends (x: infer A, ...rest: any) => unknown ? <X extends A>(x: X, ...rest: P) => x is [Extract<X, B>] extends [never] ? X & B : Extract<X, B> : OmitThisParameter<F> : OmitThisParameter<F>\n')
   return { code, mappings, loaderSpan, fills }
 }
 
