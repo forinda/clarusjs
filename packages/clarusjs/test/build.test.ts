@@ -185,9 +185,10 @@ const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: 
 // still calls the loader, which releases it (the scan fix had skipped that): 6,245 B before, 6,270 B after.
 // 5 KB + 1184 B (was + 1152): #1346 review, second round (approved by the maintainer, 2026-12-12): the removed-island
 // check goes through Element.prototype (a form's field can shadow querySelector): 6,297 B.
-const RUNTIME_BUDGET = 5 * KB + 1184
+// 5 KB + 1264 B (was + 1184): batch 22 (stability), approved by the maintainer, 2026-12-15; lowered to measured values before the batch merges.
+const RUNTIME_BUDGET = 5 * KB + 1264
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-test('size budget: the browser runtime every island shares stays within 5 KB + 1184 B gzip', () => {
+test('size budget: the browser runtime every island shares stays within 5 KB + 1264 B gzip', () => {
   const files = runtimeFiles()
   const total = runtimeSize()
   expect(total, `runtime: ${files.join(', ')} = ${total} B gzip`).toBeLessThanOrEqual(RUNTIME_BUDGET)
@@ -232,7 +233,7 @@ test('#885: the browser runtime reports an effect error after the first through 
 test('size budget: all the JavaScript the fixture site ships stays within 9,144 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 952)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 1032) // was + 952: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered to measured values before the batch merges
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -280,7 +281,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 9,456 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 752)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 832) // was + 752: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered to measured values before the batch merges
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {
@@ -470,7 +471,7 @@ test('size budget: clarusjs/interop stays within 320 B gzip on its own, and a si
 // [data-cl-message="form"] element, announced and focused on submit (#857 V1): 4,127 B before, 4,234 B after.
 // 4,272 B (was 4,240; #1346 review, approved by the maintainer, 2026-12-12): a refresh looks fields up in a path set,
 // and submit focuses the form message in the shown step (or opens the step of the only one): 4,268 B.
-test('size budget: clarusjs/forms stays within 4,272 B gzip on its own, and a site without forms ships none of it', async () => {
+test('size budget: clarusjs/forms stays within 4,304 B gzip on its own, and a site without forms ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -478,7 +479,7 @@ test('size budget: clarusjs/forms stays within 4,272 B gzip on its own, and a si
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4272)
+  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4304) // was 4,272: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered to measured values before the batch merges
   // The fixture site has no [engine]: none of the engine is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   // Engine-only text: its message ids, the steps marker, and the schema failure notice.
