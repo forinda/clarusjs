@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { routeToFile } from './build.ts'
 import { matchRoute } from '../runtime/router.ts'
+import { routeOrder } from '../server/handler.ts'
 
 export type Attach = 'load' | 'idle' | 'visible' | 'interaction'
 /**
@@ -121,8 +122,7 @@ export function writeManifest(distDir: string, routes: string[], base: string, l
     manifest.routes[route] = { mode: 'server', html: null, loader: loader ? 'request' : null, ...(cookies ? { cookies: true } : {}), islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] }
   }
   // Each route's layouts and guards (#472): its own page's, else by pattern in the server's order.
-  const params = (route: string) => route.split('[').length
-  const table = [...parts].sort((a, b) => params(a.route) - params(b.route) || b.route.split('/').length - a.route.split('/').length).map((p) => ({ p: p.route, r: p.route }))
+  const table = [...parts].sort((a, b) => routeOrder(a.route, b.route)).map((p) => ({ p: p.route, r: p.route }))
   const byRoute = new Map<string, RouteParts>()
   for (const p of parts) if (!byRoute.has(p.route)) byRoute.set(p.route, p) // the first, as a find would
   for (const [route, info] of Object.entries(manifest.routes)) {
