@@ -390,3 +390,34 @@ test('#903 review: an attach that isn\'t the navigation\'s (a list row, a leavin
   delete g.__clAttach
   delete (document as { startViewTransition?: unknown }).startViewTransition
 })
+
+// #1228: a #hash in the page scrolls as its URL changes, and no navigator sees it (never a page load). The scroll is
+// made a jump (a smooth one can't be cancelled) and put back right away; the page's own scroll-behavior returns.
+test('navigate(…, { scroll: false }) puts the position back as soon as the URL changed, with or without the Navigation API', async () => {
+  for (const api of [true, false]) {
+    vi.resetModules()
+    const at: unknown[] = []
+    const jump = () => { at.push(document.documentElement.style.scrollBehavior) }
+    if (api) {
+      const navigation = new FakeNavigation()
+      navigation.navigate = () => (jump(), { finished: Promise.resolve() })
+      vi.stubGlobal('navigation', navigation)
+    } else {
+      vi.stubGlobal('navigation', undefined)
+      vi.stubGlobal('location', { href: 'http://localhost:3000/', assign: jump, replace: jump })
+    }
+    vi.stubGlobal('scrollY', 120)
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    document.documentElement.style.scrollBehavior = 'smooth'
+    const { navigate } = await import('../../src/runtime/navigation.ts')
+    await navigate('#later', { scroll: false })
+    expect(at).toEqual(['auto'])
+    expect(scrollTo).toHaveBeenCalledWith(0, 120)
+    expect(document.documentElement.style.scrollBehavior).toBe('smooth')
+    scrollTo.mockClear()
+    await navigate('#later')
+    expect(scrollTo).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  }
+})

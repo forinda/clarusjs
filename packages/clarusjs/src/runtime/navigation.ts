@@ -159,8 +159,16 @@ function refocus(): (() => void) | null {
 export async function navigate(to: string | URL, options: { replace?: boolean; state?: unknown; scroll?: boolean; focus?: boolean } = {}): Promise<void> {
   if (!browser) return
   if (typeof to === 'string') to = addBase(siteBase(), to) // a path without the site's base, as everywhere
-  if (!navigation) return options.replace ? location.replace(String(to)) : location.assign(String(to))
   const scroll = options.scroll ?? true
+  // A #hash in this page scrolls to its target as the URL changes, and no navigator sees it (never a page load):
+  // scroll: false makes that scroll a jump (a smooth one can't be cancelled) and puts the position back at once,
+  // before a frame is drawn (#1228). ponytail: the page's scroll only; a #hash in a smooth scroll container moves it.
+  const [x, y] = [scrollX, scrollY]
+  const { style } = document.documentElement
+  const smooth = style.scrollBehavior
+  if (!scroll) style.scrollBehavior = 'auto'
+  const stayPut = () => scroll || (scrollTo(x, y), (style.scrollBehavior = smooth))
+  if (!navigation) return void (options.replace ? location.replace(String(to)) : location.assign(String(to)), stayPut())
   const keep = (options.focus ?? scroll) === false
   // focus: false (#802): the loader leaves focus where it is and announces nothing after this navigation's swap. Set
   // here, not in the navigator, whose script every page with fragments loads (its size budget): a link click never
@@ -171,7 +179,9 @@ export async function navigate(to: string | URL, options: { replace?: boolean; s
   const back = keep ? refocus() : null
   try {
     // scroll: false reaches the navigator (navigate.ts) as info: it keeps the scroll position for this navigation.
-    await navigation.navigate(String(to), { history: options.replace ? 'replace' : 'auto', state: options.state, info: { scroll } }).finished
+    const { finished } = navigation.navigate(String(to), { history: options.replace ? 'replace' : 'auto', state: options.state, info: { scroll } })
+    stayPut()
+    await finished
     back?.()
   } catch (err) {
     if ((err as Error).name != 'AbortError') throw err
