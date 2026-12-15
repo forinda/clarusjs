@@ -1035,7 +1035,7 @@ function scriptSpan(text: string, offset: number): [number, number] | undefined 
  * A <script> that doesn't parse (a `script:` error, as someone types `let x = {`): the top-level statement the error is
  * in, from its first token up to the error's line (or through it, if the statement starts on that line), so the rest
  * of the script and its </script> stay. A statement starts at a token outside brackets that begins a line or follows
- * `;`. Undefined outside a script.
+ * `;` (a line break after a token that wants more, like `=` or `+`, doesn't end one). Undefined outside a script.
  */
 function syntaxSpan(text: string, offset: number): [number, number] | undefined {
   for (const m of text.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/g)) {
@@ -1046,19 +1046,23 @@ function syntaxSpan(text: string, offset: number): [number, number] | undefined 
     let from = 0
     let prev = ''
     let prevEnd = 0
+    let wantsMore = false
+    // A statement ends at `;`, or at a line break after a token that doesn't expect an expression next (`const a =`).
+    const ends = (to: number) => prev === ';' || (!wantsMore && m[2].slice(prevEnd, to).includes('\n'))
     try {
-      for (const t of tsParser.tokenizer(m[2], { ecmaVersion: 'latest', sourceType: 'module' }) as Iterable<{ type: { label: string }; start: number; end: number }>) {
+      for (const t of tsParser.tokenizer(m[2], { ecmaVersion: 'latest', sourceType: 'module' }) as Iterable<{ type: { label: string; beforeExpr?: boolean }; start: number; end: number }>) {
         if (t.start >= at) break
-        if (depth === 0 && (prev === ';' || m[2].slice(prevEnd, t.start).includes('\n'))) from = t.start
+        if (depth === 0 && ends(t.start)) from = t.start
         const label = t.type.label
         if (label === '{' || label === '(' || label === '[' || label === '${') depth++
         else if ((label === '}' || label === ')' || label === ']') && depth > 0) depth--
         prev = label
         prevEnd = t.end
+        wantsMore = !!t.type.beforeExpr
       }
     } catch { /* a token that doesn't scan: the statement so far */ }
     // The error token starts a statement itself (`const a = 1;` then `@`): that one goes, the finished one before stays.
-    if (depth === 0 && (prev === ';' || m[2].slice(prevEnd, at).includes('\n'))) from = at
+    if (depth === 0 && ends(at)) from = at
     const lineStart = m[2].lastIndexOf('\n', at - 1) + 1
     const lineEnd = m[2].indexOf('\n', at) === -1 ? m[2].length : m[2].indexOf('\n', at)
     return [start + from, start + (from < lineStart ? lineStart : lineEnd)]

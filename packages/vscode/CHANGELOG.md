@@ -4,7 +4,7 @@
 
 - A `this is T` method guard called with a flag (`@if (box.isReady(true)) { {{ box.value.length }} }`) narrows `box` again, instead of reporting `'box.value' is possibly 'undefined'`.
 - A type guard inside a tested method call's receiver (`@if ((isGroup(entry) ? seen : done).has(entry))`) no longer shows a run of "';' expected" errors.
-- A `<script>` syntax error on a line of its own (`const a = 1;` then a stray `@`) leaves out only that line: the statement before it is still declared, so the template's uses of it don't turn into errors.
+- A `<script>` syntax error on a line of its own (`const a = 1;` then a stray `@`) leaves out only that line: the statement before it is still declared, so the template's uses of it don't turn into errors. An unfinished line (`const a =` with `const b = 2` below it) is the one left out, not the statement after it.
 - A method type guard in a template (`@if (nav.isGroup(entry)) { … } @else { {{ entry.href }} }`) and a type guard in `<script>` code (`if (isGroup(props.entry)) … else props.entry.href`) narrow a readonly input on the false side too, instead of reporting `Property 'href' does not exist` there (#1505).
 - A syntax error in a `<script>` while typing (`let x = {`) is one diagnostic, no longer several "script: Unexpected token" errors and an "unclosed <script>"; the rest of the script and the template keep their diagnostics.
 - An error at a quoted static attribute on a component tag (`<card my-thing="d" />`) is now underlined at the attribute's name, instead of having no place in the file.

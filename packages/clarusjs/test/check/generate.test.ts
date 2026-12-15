@@ -606,6 +606,14 @@ test('b24 review: a syntax error that starts a new statement leaves the finished
   expect(result!.code).toMatch(/const b=2/)
 })
 
+test('b24 review: an unfinished initializer (`const a =` then a new line) goes, the statement after it stays', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = '<script>\nconst a =\nconst b=2\n</script>\n<p>{{ b }}</p>\n'
+  const { result } = generateTolerant(src, 'x.tscl')
+  expect(result!.code).not.toMatch(/const a =/)
+  expect(result!.code).toMatch(/const b=2/)
+})
+
 test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
   expect(check({
     'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p>{{ props.class }}</p>\n',
