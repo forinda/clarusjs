@@ -1,8 +1,14 @@
 // The project index: every .tscl file (and Markdown pages' @import lines), how imports resolve, who imports what.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+
+// readFileSync, counted (#1453); it still reads.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>()
+  return { ...fs, readFileSync: vi.fn(fs.readFileSync) }
+})
 import { loadCompiler } from '../src/compiler.ts'
 import { Project } from '../src/project.ts'
 
@@ -64,4 +70,28 @@ test('the content mapper is configured when the nearest tsconfig.json has a clar
   })
   expect(project.mapperConfigured(at('src/a.tscl'))).toBe(true)
   expect(project.mapperConfigured(at('other/b.tscl'))).toBe(false)
+})
+
+test('#1453: components.json is read once for every file\'s imports, and again after it or the files change', async () => {
+  const { root, project, at } = await projectOf({
+    '.clarusjs/components.json': JSON.stringify({ names: { 'acme-a': '@acme/ui/a.tscl' } }),
+    'src/components/ui-card.tscl': '<p></p>\n',
+    'src/pages/a.tscl': '<ui-card />\n',
+    'src/pages/b.tscl': '<ui-card />\n',
+  })
+  const json = resolve(root, '.clarusjs/components.json')
+  const reads = () => vi.mocked(readFileSync).mock.calls.filter(([p]) => p === json).length
+  const names = () => project.importsOf(at('src/pages/a.tscl')).map((i) => i.name)
+  const before = reads()
+  for (const file of project.files()) project.importsOf(file)
+  expect(names()).toEqual(['acme-a', 'ui-card'])
+  expect(reads() - before).toBe(1)
+  writeFileSync(json, JSON.stringify({ names: { 'acme-b': '@acme/ui/b.tscl' } }))
+  project.forgetConfig() // what the server does when the file changes
+  expect(names()).toEqual(['acme-b', 'ui-card'])
+  project.update(at('src/components/ui-badge.tscl'), '<i></i>\n')
+  expect(names()).toEqual(['acme-b', 'ui-badge', 'ui-card'])
+  project.remove(at('src/components/ui-card.tscl'))
+  expect(names()).toEqual(['acme-b', 'ui-badge'])
+  expect(reads() - before).toBe(4)
 })

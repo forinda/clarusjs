@@ -1,17 +1,19 @@
 // .tscl → virtual TypeScript for type checking (it never runs). Template expressions are copied verbatim inside
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
-import { fragmentRoot } from '../compiler/parse.ts'
+import { bindable, fragmentRoot } from '../compiler/parse.ts'
 import { ARIA, extendedAttrs, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
 import { routeFromFile } from '../server/handler.ts'
 import { ClarusError } from '../compiler/errors.ts'
+import { TS as tsParser } from '../compiler/strip-types.ts'
 import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
+import { propKey } from '../compiler/shared.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -93,14 +95,31 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const point = (text: string, sourceStart: number, sourceLength = 1) => { mappings.push([code.length, text.length, sourceStart, false, sourceLength]); code += text }
   // Where a trimmed expression starts in the source, searching from `from`.
   const at = (text: string, from: number) => source.indexOf(text, from)
+  // #1505: a template expression, each call it tests through __cl_guard (declared at the end, when used). `cond`: the
+  // whole expression is tested (an @if's); `statements`: an event handler.
+  let guardsUsed = false
+  const copyExpr = (text: string, start: number, cond = false, statements = false) => {
+    let from = 0
+    for (const [s, e] of guardCallees(text, cond, statements)) {
+      if (s > from) copy(text.slice(from, s), start + from)
+      emit('__cl_guard(')
+      copy(text.slice(s, e), start + s)
+      emit(')')
+      from = e
+      guardsUsed = true
+    }
+    if (from < text.length || !from) copy(text.slice(from), start + from)
+  }
+  // ...and as text, for an @if's condition repeated in a handler (guarded()).
+  const guardedText = (text: string) => guardCallees(text, true).reduceRight((t, [s, e]) => `${t.slice(0, s)}__cl_guard(${t.slice(s, e)})${t.slice(e)}`, text)
   // A handler's statements; one written as a function (`inc`, `(e) => f(e)`) is called with $event, as it runs (#832).
   const handler = (text: string, start: number) => {
     const f = handlerFunction(text)
-    if (!f) return copy(text, start)
+    if (!f) return copyExpr(text, start, false, true)
     // Given to an event-callback type, not called: a function that takes no event (() => n++) is a fine handler, an
     // inline one's parameter takes the event's type, and a non-function is an error at it. obj?.save may be missing.
     emit(`__cl_on${f.chain ? 'Maybe' : ''}<typeof $event>(`)
-    copy(text.slice(...f.typed), start + f.typed[0])
+    copyExpr(text.slice(...f.typed), start + f.typed[0])
     emit(')')
   }
   const components = new Map(parsed.imports.map((imp) => [imp.name, imp]))
@@ -271,7 +290,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // its doc: hovers and completions on the prop show it, in this component and where it's used
     if (input.doc) emit(`  ${input.doc}\n`)
     emit('  ')
-    copy(input.name, input.nameStart)
+    copy(propKey(input.name), input.nameStart) // 'data-x' quoted: its quote is where the name starts
     emit(input.default !== undefined || input.optional ? '?: ' : ': ')
     copy(input.type, input.typeStart)
     emit('\n')
@@ -361,8 +380,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const awaits = !!parsed.serverScript && /\bawait\b/.test(parsed.serverScript.code)
   emit(`\nexport default ${awaits ? 'async ' : ''}function __cl_check(__cl_props: __cl_Readonly<Inputs>) {\n`)
   // Inputs are constants; @model inputs may be written (the write goes to the parent), so they are `let`.
-  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own.
-  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && declared.has(x.name)))
+  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own,
+  // and one no variable can have (class) is read only as props.class.
+  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && (declared.has(x.name) || !bindable(x.name))))
   for (const [keyword, list] of [['const', inputs.filter((x) => !x.model)], ['let', inputs.filter((x) => x.model)]] as const) {
     if (!list.length) continue
     emit(`  ${keyword} { `)
@@ -523,7 +543,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
         return
       case 'expr':
         emit('  __cl_show((')
-        copy(node.expr, at(node.expr, node.start + 2))
+        copyExpr(node.expr, at(node.expr, node.start + 2))
         emit('));\n')
         return
       case 'fill': {
@@ -563,12 +583,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
           if (b.cond === null) emit('  else {\n')
           else {
             emit(i === 0 ? '  if ((' : '  else if ((')
-            copy(b.cond, at(b.cond, b.condStart))
+            copyExpr(b.cond, at(b.cond, b.condStart), true)
             emit(')) {\n')
           }
           // This branch runs when every earlier condition is false and its own is true.
-          const earlier = node.branches.slice(0, i).map((x) => `!(${x.cond})`)
-          guards.push([...earlier, ...(b.cond === null ? [] : [`(${b.cond})`])].join(' && ') || 'true')
+          const earlier = node.branches.slice(0, i).map((x) => `!(${guardedText(x.cond!)})`)
+          guards.push([...earlier, ...(b.cond === null ? [] : [`(${guardedText(b.cond)})`])].join(' && ') || 'true')
           b.children.forEach(visit)
           guards.pop()
           emit('  }\n')
@@ -643,7 +663,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
           for (const a of node.attrs) {
             if (a.kind !== 'prop' || a.name !== '...') continue
             emit('...(')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }
           for (const a of node.attrs) {
@@ -663,12 +683,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
               continue
             }
             if ((a.kind !== 'prop' && a.kind !== 'model') || a.name === '...') continue
-            const quoted = !/^[A-Za-z_$][\w$]*$/.test(a.name) // [aria-controls]
-            if (quoted) emit('"')
-            copy(a.name, a.start + (a.kind === 'model' ? 2 : 1))
-            if (quoted) emit('"')
+            // [aria-controls]: quoted, the quotes mapped over the brackets, so an error at the key has a place
+            if (/^[A-Za-z_$][\w$]*$/.test(a.name)) copy(a.name, a.start + (a.kind === 'model' ? 2 : 1))
+            else copy(JSON.stringify(a.name), a.start + (a.kind === 'model' ? 1 : 0))
             emit(': (')
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }
           emit('}; __cl_use(__cl_p) }\n')
@@ -682,7 +701,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             // target, and the target must be writable.
             emit('  ;(() => { ') // no parentheses around the path: TypeScript reports the assignment at its left side
             guarded()
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit(` = (undefined as unknown as Exclude<${alias(node.tag)}[${JSON.stringify(a.name)}], undefined>) });\n`)
           }
           for (const a of node.attrs) {
@@ -714,7 +733,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
           for (const a of node.attrs) {
             if (a.kind !== 'prop') continue
             emit(`${JSON.stringify(a.name)}: (`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
           }
           emit('};\n')
@@ -733,20 +752,20 @@ export function generateTs(source: string, file: string, options: { loader?: str
           } else if (a.kind === 'prop' && a.name === 'use') {
             // [use]="behaviour" (#464): a function of this element (or a list of them), run in the browser.
             emit(`  ;((__cl_u: __cl_Use<__cl_El<${JSON.stringify(node.tag.toLowerCase())}>>) => __cl_use(__cl_u))((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           } else if (a.kind === 'prop' && a.name === 'engine') {
             // [engine]="f": a form from clarusjs/forms.
             emit(`  ;((__cl_f: import('clarusjs/forms').Form<any>) => __cl_use(__cl_f))((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           } else if (a.kind === 'prop' && propertyOf(node.tag, a.name)) {
             emit(`  __cl_prop<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(propertyOf(node.tag, a.name)!.name)}>((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           } else if ((a.kind === 'prop' || a.kind === 'static') && aria(a.name)) {
             emit(`  __cl_aria<${JSON.stringify(a.name.toLowerCase())}>()((`)
-            if (a.kind === 'prop') copy(a.expr, at(a.expr, attrValueStart(a)))
+            if (a.kind === 'prop') copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             else if (a.value === true) point('""', a.start, a.name.length)
             else {
               const v = at(a.value, a.start + a.name.length)
@@ -760,7 +779,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
               emit(');\n')
             }
             emit(`  __cl_attr<${JSON.stringify(node.tag.toLowerCase())}, ${JSON.stringify(ENUMERATED.has(a.name.toLowerCase()) ? '' : PROPERTY[a.name.toLowerCase()] ?? a.name.toLowerCase())}>((`)
-            copy(a.expr, at(a.expr, attrValueStart(a)))
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('));\n')
           }
           else if (a.kind === 'interp') {
@@ -769,7 +788,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
               if (typeof p === 'string') continue
               if (any) { use(p.expr, p.start + 2); continue }
               emit('  __cl_text((')
-              copy(p.expr, at(p.expr, p.start + 2))
+              copyExpr(p.expr, at(p.expr, p.start + 2))
               emit('));\n')
             }
           } else if (a.kind === 'event') {
@@ -796,6 +815,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit(`  return { __cl_slots: null! as { ${[...byName].map(([k, t]) => `${JSON.stringify(k)}: ${t.join(' | ')}`).join('; ')} } }\n`)
   emit('}\n')
   emit('export type Slots = Awaited<ReturnType<typeof __cl_check>>[\'__cl_slots\']\n')
+  // #1505: a type guard as a template condition calls it. Its predicate is the part of what it's given that fits the
+  // guard's type: TypeScript's false side drops only a member the predicate names as it is, and an input's members are
+  // readonly copies (__cl_Readonly) of the types the guard names. A generic guard, or any other function, stays as it is.
+  if (guardsUsed) emit('declare function __cl_guard<F>(f: F): F extends (x: any, ...rest: infer P) => x is infer B ? unknown extends B ? F : F extends (x: infer A, ...rest: any) => unknown ? <X extends A>(x: X, ...rest: P) => x is [Extract<X, B>] extends [never] ? X & B : Extract<X, B> : F : F\n')
   return { code, mappings, loaderSpan, fills }
 }
 
@@ -910,7 +933,7 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${propKey(input.name)}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
     body.push('  }')
     // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
     const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
@@ -932,7 +955,7 @@ export function routesDeclaration(files: string[]): string {
   const pages = files.filter((f) => f.startsWith('src/pages/') && !/\.(m?[jt]s|css|json)$/.test(f) && !/(^|\/)[_+][^/]*$/.test(f))
   const routes = [...new Set(pages.map((f) => routeFromFile(`/${f}`)))].sort()
   const entries = routes.map((route) => {
-    const keys = [...route.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]!)
+    const keys = [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!) // [id], [...rest], [[...rest]]: strings
     return `    ${JSON.stringify(route)}: ${keys.length ? `{ ${keys.map((k) => `${k}: string`).join('; ')} }` : '{}'}`
   })
   return ['// Generated by clarusjs check: every page route → its params, for href() from clarusjs/navigation.', "declare module 'clarusjs/navigation' {", '  interface Routes {', ...entries, '  }', '}', 'export {}', ''].join('\n')
@@ -956,9 +979,40 @@ const CLOSERS: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^unclosed @?[\w-]+ block$/, () => '\n}'],
 ]
 
+type Node = { type: string; start: number; end: number }
+
+/**
+ * #1456: what to blank for an error at `offset` inside a <script> that parses (a script error that isn't about its
+ * syntax): the list item that starts there (a prop, a destructured name) with its `,` or `;`, else its whole top-level
+ * statement, so the rest of the script still parses. Undefined outside a script or if the script doesn't parse.
+ */
+function scriptSpan(text: string, offset: number): [number, number] | undefined {
+  for (const m of text.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/g)) {
+    const start = m.index + m[1].length
+    if (offset < start || offset >= start + m[2].length) continue
+    const at = offset - start
+    let ast: { body: Node[] }
+    try { ast = tsParser.parse(m[2], { ecmaVersion: 'latest', sourceType: 'module' }) as never } catch { return undefined }
+    let span = ast.body.map((n): [number, number] => [n.start, n.end]).find(([s, e]) => s <= at && at < e)
+    const walk = (node: Node): void => {
+      for (const v of Object.values(node)) {
+        for (const c of Array.isArray(v) ? v : [v]) {
+          if (!c || typeof c.type !== 'string' || !(c.start <= at && at < c.end)) continue
+          if (Array.isArray(v) && c.start === at) span = [c.start, c.end + (/^\s*[,;]/.exec(m[2].slice(c.end))?.[0].length ?? 0)]
+          walk(c)
+        }
+      }
+    }
+    walk(ast as never)
+    return span && [start + span[0], start + span[1]]
+  }
+  return undefined
+}
+
 /**
  * generateTs for a template that may not parse, as an editor has it while someone types: each error is collected and
- * the text repaired (what's open at the end is closed; any other error blanks its line, from the error on, then whole)
+ * the text repaired (what's open at the end is closed; an error in a script that parses blanks the name or statement it
+ * is about (scriptSpan); any other error blanks its line, from the error on, then whole)
  * until it parses, so TypeScript still covers the rest. Repairs only append or replace with spaces, so every offset
  * in `source` stays where it was. `result` is null if it still doesn't parse after a few repairs.
  */
@@ -975,7 +1029,8 @@ export function generateTolerant(source: string, file: string, options: Paramete
     } catch (err) {
       if (!(err instanceof ClarusError)) throw err
       const { text: message, offset } = located(err, text)
-      if (!errors.some((e) => e.message === message && e.offset === offset)) errors.push({ message, offset: Math.min(offset, source.length) })
+      const at = Math.min(offset, source.length)
+      if (!errors.some((e) => e.message === message && e.offset === at)) errors.push({ message, offset: at })
       const closer = CLOSERS.map(([re, close]) => { const m = re.exec(message); return m && close(m) }).find((c) => c)
       if (closer && text.slice(offset).indexOf('\n', 1) === -1 || closer && /^unclosed (<[\w:-]+|@?[\w-]+ block)/.test(message)) {
         text += closer
@@ -983,7 +1038,14 @@ export function generateTolerant(source: string, file: string, options: Paramete
       }
       // A broken @-construct (@if, @for, @slot, a block) goes from its @, which may be on an earlier line than the error.
       // (A script's error isn't about a directive, even if its text names one: #594 review.)
-      const directive = !/^(script:|TypeScript syntax)/.test(message) && /@|block|\( after|\(\s*$/.test(message)
+      const syntax = /^(script:|TypeScript syntax)/.test(message)
+      const span = syntax ? undefined : scriptSpan(text, offset)
+      const blanked = span && text.slice(0, span[0]) + text.slice(span[0], span[1]).replace(/[^\n]/g, ' ') + text.slice(span[1])
+      if (blanked && blanked !== text) {
+        text = blanked
+        continue
+      }
+      const directive = !syntax && /@|block|\( after|\(\s*$/.test(message)
       const from = directive && text.lastIndexOf('@', offset) !== -1 ? text.lastIndexOf('@', offset) : offset
       const lineStart = text.lastIndexOf('\n', from - 1) + 1
       const lineEnd = text.indexOf('\n', from) === -1 ? text.length : text.indexOf('\n', from)

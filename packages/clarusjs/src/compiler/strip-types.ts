@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import type { Attr, TemplateNode } from './parse.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
-const TS = Parser.extend(tsPlugin() as never)
+export const TS = Parser.extend(tsPlugin() as never)
 const TYPE_KEYS = new Set(['typeAnnotation', 'returnType', 'typeParameters', 'typeArguments'])
 const NEEDS_CODE: Record<string, string> = {
   TSEnumDeclaration: 'an enum (use a union of strings, or an object with as const)',

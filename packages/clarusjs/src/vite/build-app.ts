@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
-import { rootLinks, routeFromFile } from '../server/handler.ts'
+import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
 import { prerender, routeToFile, writeFlatPages } from './build.ts'
 import { writeManifest } from './manifest.ts'
@@ -158,9 +158,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const levels = { pages: options.links?.pages ?? 'error', anchors: options.links?.anchors ?? 'warn', outside: options.links?.outside ?? 'warn' }
     // Each problem names the page's source file, and the line where the link is written literally.
     const sourceOf = new Map(files.pages(builder.config.root).map((f) => [routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`), f]))
-    // Literal segments escaped; only whole [param] segments match any one segment (as the handler's routes do).
-    const pattern = (route: string) => new RegExp(`^${route.split('/').map((seg) => (/^\[[^\]]+\]$/.test(seg) ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`)
-    const fileOf = (page: string) => sourceOf.get(page) ?? [...sourceOf].find(([route]) => pattern(route).test(page))?.[1]
+    const fileOf = (page: string) => sourceOf.get(page) ?? [...sourceOf].find(([route]) => routeRegex(route).test(page))?.[1]
     const locate = (page: string, href: string) => {
       const file = fileOf(page)
       if (!file) return page

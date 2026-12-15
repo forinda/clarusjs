@@ -519,11 +519,58 @@ test('#594 review: a script error that mentions @input doesn\'t make tolerant re
   expect(result!.code).toMatch(/\bn: number/) // the input is still there
 })
 
-test('#830: check reports a prop name that isn\'t a JavaScript name at the name', async () => {
+test('#830: check reports an @input whose name can\'t be a variable at the name', async () => {
   const { generateTolerant } = await import('../../src/check/generate.ts')
-  const src = "<script lang=\"ts\">\n  const props = defProps<{ label: string; 'data-x': string }>()\n</script>\n<p>{{ props.label }}</p>\n"
+  const src = "@input data-x: string\n<p></p>\n"
   const { errors } = generateTolerant(src, 'x.tscl')
-  expect(errors[0]).toEqual({ message: expect.stringMatching(/^"data-x" isn't a variable name/), offset: src.indexOf("'data-x'") })
+  expect(errors[0]).toEqual({ message: expect.stringMatching(/^"data-x" can't be a variable name: read it as props\['data-x'\]/), offset: src.indexOf('data-x') })
+})
+
+test('#830: reserved-word props read as props.x type-check, in the component and where it is used (#1473)', () => {
+  expect(check({
+    'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string; default?: string; let?: number }>(() => ({ default: \'d\' }))\n  const n: number = props.let ?? 0\n</script>\n<p [title]="props.class">{{ props.default.toUpperCase() }} {{ n }}</p>\n',
+    'src/pages/index.tscl': "@import badge from '../badge.tscl'\n<badge [default]=\"'x'\" [let]=\"1\" />\n",
+  })).toEqual([expect.stringMatching(/^src\/pages\/index\.tscl:2:1 .*'class' is missing/)])
+})
+
+test("#1474: a prop named 'data-x', read as props['data-x'] (with a default), type-checks in the component and where it is used", () => {
+  expect(check({
+    'src/badge.tscl': "<script lang=\"ts\">\n  const props = defProps<{ 'data-x': string; 'aria-note'?: number }>(() => ({ 'aria-note': 1 }))\n  const n: number = props['aria-note']\n</script>\n<p [title]=\"props['data-x']\">{{ n }}</p>\n",
+    'src/pages/index.tscl': "@import badge from '../badge.tscl'\n<badge data-x=\"d\" />\n<badge [aria-note]=\"'s'\" data-x=\"d\" />\n",
+  })).toEqual([expect.stringMatching(/^src\/pages\/index\.tscl:3:\d+ .*Type 'string' is not assignable to type 'number'/)])
+})
+
+test('#1456: a located script error stays one error: recovery blanks the prop, not the rest of its line', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = "<script lang=\"ts\">\nconst { label } = defProps<{ 'data-x': string; label: string }>()\n</script>\n<p>{{ label }}</p>\n"
+  const { result, errors } = generateTolerant(src, 'x.tscl')
+  expect(errors).toEqual([{ message: expect.stringMatching(/^"data-x" can't be a variable name: read it as props\['data-x'\]/), offset: src.indexOf("'data-x'") }])
+  expect(result!.code).toMatch(/\blabel: string/) // label is still a prop
+})
+
+test('#1456: an error in a factory call blanks the name it is about, wherever its statement ends', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  for (const src of [
+    '<script lang="ts">\nconst { label: l } = defProps<{ label: string }>()\nlet n = state(0)\n</script>\n<p>{{ n }}</p>\n',
+    '<script lang="ts">\nconst { label: l,\n  size } = defProps<{ label: string; size: number }>()\n</script>\n<p>{{ size }}</p>\n',
+  ]) {
+    const { result, errors } = generateTolerant(src, 'x.tscl')
+    expect(errors).toEqual([{ message: expect.stringMatching(/renaming it \(label: l\) isn't supported/), offset: src.indexOf('label: l') }])
+    expect(result).not.toBeNull()
+  }
+})
+
+test('#1456: an error repeated past the end of the file, where repairs append, is reported once', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const { errors } = generateTolerant('<script>\nlet a = (\n', 'x.tscl')
+  expect(errors.map((e) => e.message)).toEqual(['unclosed <script>', 'script: Unexpected token'])
+})
+
+test('#1475: a parent\'s class="x" on a component with a required class prop: the prop is still reported missing (class goes to the root)', () => {
+  expect(check({
+    'src/badge.tscl': '<script lang="ts">\n  const props = defProps<{ class: string }>()\n</script>\n<p>{{ props.class }}</p>\n',
+    'src/pages/index.tscl': "@import badge from '../badge.tscl'\n<badge class=\"x\" />\n",
+  })).toEqual([expect.stringMatching(/^src\/pages\/index\.tscl:2:8 .*'undefined' is not assignable to type 'string'/)])
 })
 
 test('effect() without an import type-checks, as state() and derived() do; its callback\'s cleanup and its stop are typed', () => {
@@ -863,4 +910,28 @@ test('directives ending with a semicolon type-check as without it', () => {
 `,
   })
   expect(errors).toEqual([])
+})
+
+test('#1505: a user type guard narrows the @else branch and a ternary\'s false side; an error there is still reported', () => {
+  const component = (template: string) => `<script lang="ts">
+  type Item = { href: string }
+  type Group = { items: readonly Item[] }
+  const { entries } = defProps<{ entries: (Item | Group)[] }>()
+  function isGroup(x: Item | Group): x is Group { return 'items' in x }
+  function present<T>(x: T | null): x is T { return x !== null }
+  function go(href: string) { return href }
+</script>
+${template}
+`
+  expect(check({ 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.href }}</li> }
+  <li>{{ isGroup(entry) ? entry.items.length : entry.href }}</li>
+  <li [title]="isGroup(entry) ? 'g' : entry.href">x</li>
+  @if (!isGroup(entry)) { <li (click)="go(entry.href)">{{ entry.href }}</li> } @else { <li (click)="go(String(entry.items.length))">x</li> }
+  @if (present(entry)) { <li>{{ isGroup(entry) ? 1 : entry.href.length }}</li> }
+}</ul>`) })).toEqual([])
+  expect(check({ 'src/components/nav.tscl': component(`<ul>@for (entry of entries; track $index) {
+  @if (isGroup(entry)) { <li>{{ entry.items.length }}</li> } @else { <li>{{ entry.nope }}</li> }
+  @if (present(entry)) { <li (click)="go('')">x</li> }
+}</ul>`) })).toEqual([expect.stringMatching(/^src\/components\/nav\.tscl:10:83 Property 'nope' does not exist on type '{ readonly href: string; }'/)])
 })

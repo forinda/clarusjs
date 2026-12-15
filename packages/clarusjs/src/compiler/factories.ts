@@ -203,8 +203,8 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (defaults && defaults.type !== 'ObjectExpression') fail('defProps(): the defaults are an object, () => ({ name: value })', defaults.start)
       const given = new Map<string, N>()
       for (const p of (defaults?.properties ?? []) as N[]) {
-        if (p.type !== 'Property' || p.computed || p.key.type !== 'Identifier') fail('defProps(): each default is name: value', p.start)
-        given.set(p.key.name, p.value)
+        if (p.type !== 'Property' || p.computed || !(p.key.type === 'Identifier' || (p.key.type === 'Literal' && typeof p.key.value === 'string'))) fail('defProps(): each default is name: value', p.start)
+        given.set(p.key.name ?? p.key.value, p.value)
       }
       // the pattern's names, each a prop by its own name, with an optional default (= value)
       const bound = new Map<string, N | undefined>()
@@ -212,7 +212,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       for (const p of (pattern?.properties ?? []) as N[]) {
         if (p.type === 'RestElement') fail('defProps(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = defProps<T>()', p.start)
         const local = p.value.type === 'AssignmentPattern' ? p.value.left : p.value
-        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`defProps(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported`, p.start)
+        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`defProps(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported: read props.${p.key.name ?? p.key.value} from const props = defProps<T>()`, p.start)
         if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`defProps(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
         bound.set(p.key.name, p.value.type === 'AssignmentPattern' ? p.value.right : undefined)
         bindings.set(p.key.name, local.start)

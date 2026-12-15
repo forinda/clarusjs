@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { routeToFile } from './build.ts'
+import { routeRegex } from '../server/handler.ts'
 
 export type LinkIssue = { kind: 'pages' | 'anchors' | 'outside'; page: string; href: string; message: string }
 
@@ -62,7 +63,7 @@ export function checkLinks(options: Options): LinkIssue[] {
   const siteRoot = options.site ? new URL(base, options.site.replace(/\/?$/, '/')) : undefined
   const routes = new Set(options.routes.map(trim))
   const client = new Set(options.clientRoutes.map(trim))
-  const serverPatterns = options.serverRoutes.map((r) => new RegExp(`^${r.split('/').map((seg) => (/^\[[^\]]+\]$/.test(seg) ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`))
+  const serverPatterns = options.serverRoutes.map(routeRegex)
   const html = new Map<string, string>()
   const read = (route: string) => {
     if (!html.has(route)) {

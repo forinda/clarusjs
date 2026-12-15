@@ -14,7 +14,7 @@ import { namesImport } from './tag-names.ts'
 
 // ponytail: events a component sends, found by their literal name in its script; a name built at runtime isn't listed.
 const EVENT = /new\s+CustomEvent\(\s*(['"])([^'"]+)\1/g
-const DIRECTIVES = ['@if', '@else', '@for', '@empty', '@await', '@then', '@catch', '@slot', '@import', '@input', '@model', '@context', '@type', '@interface']
+const DIRECTIVES = ['@if', '@else', '@for', '@empty', '@await', '@then', '@catch', '@slot', '@transition', '@import', '@input', '@model', '@event', '@context', '@layout', '@extends', '@type', '@interface']
 const Kind = { Property: 10, Event: 23, Keyword: 14, File: 17, Class: 7, Module: 9, Value: 12 } as const
 
 type Info = { inputs: { name: string; type: string; optional: boolean; model: boolean; default?: string; doc?: string }[]; events: string[]; eventTypes: Record<string, string> }
@@ -66,7 +66,8 @@ export function completions(project: Project, path: string, text: string, offset
     if (!info) return list([])
     const item = (label: string, kind: CompletionItem['kind'], detail: string): CompletionItem => ({ label, kind, detail, insertTextFormat: 2, textEdit: { range: range(ctx.start), newText: `${label}="$1"` } })
     return list([
-      ...info.inputs.flatMap((i) => [item(`[${i.name}]`, Kind.Property, `${i.name}${i.optional ? '?' : ''}: ${i.type}`), ...(i.model ? [item(`[(${i.name})]`, Kind.Property, `${i.name}: ${i.type} (two-way)`)] : [])]),
+      // a component's class and style go to its root, not to a prop of that name ([class] is an error there) (#1475)
+      ...info.inputs.filter((i) => i.name !== 'class' && i.name !== 'style').flatMap((i) => [item(`[${i.name}]`, Kind.Property, `${i.name}${i.optional ? '?' : ''}: ${i.type}`), ...(i.model ? [item(`[(${i.name})]`, Kind.Property, `${i.name}: ${i.type} (two-way)`)] : [])]),
       ...info.events.map((e) => item(`(${e})`, Kind.Event, e in info.eventTypes ? `Event from ${ctx.tag}: $event is ${info.eventTypes[e]}, $info its reason and cancel()` : `Event from ${ctx.tag}; its data is $event.detail`)),
     ].filter((c) => c.label.startsWith(ctx.prefix)))
   }

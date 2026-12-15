@@ -1,0 +1,6 @@
+<script lang="ts">
+  // #1473: props named with reserved words, read as props.class and props.default
+  const props = defProps<{ class: string; default?: string; label: string }>(() => ({ default: 'none' }))
+  let open = state(false)
+</script>
+<button [title]="props.class" (click)="open = !open">{{ label }}: {{ open ? props.default : '' }}</button>

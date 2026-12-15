@@ -54,3 +54,26 @@ test('#1493: a client-route link to a missing page loads it normally, with no na
   await expect(page.locator('h1')).toContainText('Page not found')
   expect(await page.evaluate(() => sessionStorage.getItem('errors'))).toBeNull()
 })
+
+// #1496: a client route whose data request is redirected (a guard, or a host rule, sending the visitor elsewhere) loads
+// normally, so the browser follows the redirect: never this route's page rendered with the target's data. Here step 2
+// and its data are redirected to step 3.
+test('#1496: a client-route link whose data is redirected loads the target page, with no navigateerror', async ({ page }) => {
+  await page.route('**/tour/2', (route) => route.fulfill({ status: 302, headers: { location: '/tour/3' } }))
+  await page.route('**/tour/2/__data.json', (route) => route.fulfill({ status: 302, headers: { location: '/tour/3/__data.json' } }))
+  await page.goto('/tour/1')
+  await expect(page.locator('h1')).toContainText('A shell arrives')
+  await page.evaluate(() => {
+    sessionStorage.removeItem('errors')
+    ;(globalThis as unknown as { navigation: EventTarget }).navigation.addEventListener('navigateerror', (e) => {
+      sessionStorage.setItem('errors', (sessionStorage.getItem('errors') ?? '') + String((e as ErrorEvent).message) + ';')
+    })
+  })
+  const data = page.waitForResponse('**/tour/3/__data.json') // the router followed the data's redirect first
+  await page.locator('nav.tour a.next').click()
+  await data
+  await expect(page).toHaveURL(/\/tour\/3$/)
+  await expect(page.locator('h1')).toContainText('No reload')
+  await expect(page.locator('.eyebrow-step')).toContainText('Step 3')
+  expect(await page.evaluate(() => sessionStorage.getItem('errors'))).toBeNull()
+})

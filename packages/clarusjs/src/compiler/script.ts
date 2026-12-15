@@ -1293,6 +1293,35 @@ export function referencesNames(expr: string, names: Set<string>, direct = false
 }
 
 /**
+ * #1505: the callees of the calls a template expression tests (`f(x)` in `@if (f(x))`, `f(x) ? a : b`, `f(x) && a`,
+ * `!f(x)`), as [start, end] in `expr`: clarusjs check passes each through __cl_guard, so a type guard narrows a
+ * readonly input on its false side too. Only a plain name is a callee here (`f(x)`, not `o.f(x)`: that keeps its
+ * `this`). `cond`: the whole expression is tested (an @if's). `statements`: an event handler. None if it doesn't parse.
+ */
+export function guardCallees(expr: string, cond = false, statements = false): [number, number][] {
+  const found: [number, number][] = []
+  let ast: N
+  try {
+    const js = stripExpr(expr, statements).code
+    ast = statements ? acornParse(js, OPTS) as unknown as N : parseExpr(js)
+  } catch { return found }
+  const tested = (n: N | null | undefined): void => {
+    if (!n) return
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier') found.push([n.callee.start, n.callee.end])
+    else if (n.type === 'UnaryExpression' && n.operator === '!') tested(n.argument)
+    else if (n.type === 'LogicalExpression') { tested(n.left); tested(n.right) }
+  }
+  const walk = (n: N): void => {
+    if (/^(ConditionalExpression|IfStatement|WhileStatement|DoWhileStatement|ForStatement)$/.test(n.type)) tested(n.test)
+    else if (n.type === 'LogicalExpression') tested(n.left)
+    for (const key of Object.keys(n)) for (const c of [n[key]].flat()) if (c && typeof c.type === 'string') walk(c)
+  }
+  if (cond) tested(ast)
+  walk(ast)
+  return [...new Map(found.map((r) => [r[0], r])).values()].sort((a, b) => a[0] - b[0])
+}
+
+/**
  * #841 P3: `expr` with each read of a @for row's list at that row's index (`rows[$index]`, `rows[i]` for an alias of
  * it) replaced by the row's item, where none of the names is shadowed: the item is the same value, and reading it
  * follows that row alone instead of the whole list. `rows` lists each loop the expression is in. An expression with

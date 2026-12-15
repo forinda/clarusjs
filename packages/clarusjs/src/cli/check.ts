@@ -17,7 +17,8 @@ import { generateTs, routesDeclaration, islandInputMessage, toSourceOffset, unkn
 import { findClarusFiles, reachableComponents } from '../vite/build.ts'
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
-import { routeFromFile } from '../server/handler.ts'
+import { isPageFile, routeFromFile } from '../server/handler.ts'
+import { routeProblems } from '../vite/server-entry.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -201,6 +202,10 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     try { for (const f of reachableComponents(root, [page], readRaw, ['.tscl'], aliases, names)) inIslands.add(f) } catch {}
   }
 
+  // Routes the build refuses (#1347): a catch-all that isn't last, two files of one route; on the file named.
+  for (const p of routeProblems(pageFiles.filter((f) => f.startsWith(pagesDir) && isPageFile(posix(f))).map((f) => posix(relative(root, f))))) {
+    diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
+  }
   for (const path of pageFiles) {
     touch()
     const file = posix(relative(root, path))
