@@ -14,7 +14,7 @@ import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
 import { generateTs, routesDeclaration, islandInputMessage, toSourceOffset, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
-import { findClarusFiles, reachableComponents } from '../vite/build.ts'
+import { findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
@@ -187,21 +187,18 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     if (!p.endsWith('.tscl')) return false
     try { const source = readRaw(p); return isIsland(parse(source, p), p, source) } catch { return false }
   })
-  const inIslands = new Set<string>()
+  // One walk (#887 P9): what an island imports, and each client route's page (the plugin's routes table renders the page
+  // and everything it uses in the browser), and all they reach.
+  const pagesDir = resolve(root, 'src/pages') + sep
+  const browser: string[] = []
   for (const island of islands) {
     touch()
-    const self = realpathSync(island)
-    try { for (const f of reachableComponents(root, [island], readRaw, ['.tscl'], aliases, names)) if (f !== self) inIslands.add(f) } catch {}
+    browser.push(...importedComponents(root, realpathSync(island), readRaw, ['.tscl'], aliases, names))
   }
-  // Client routes (the plugin's routes table) render in the browser too: the page and everything it uses.
-  const pagesDir = resolve(root, 'src/pages') + sep
   for (const page of pageFiles) {
-    touch()
-    if (!page.endsWith('.tscl') || !page.startsWith(pagesDir)) continue
-    if (modeFor(routeFromFile(`/${posix(relative(root, page))}`), options.routes ?? {}) !== 'client') continue
-    try { for (const f of reachableComponents(root, [page], readRaw, ['.tscl'], aliases, names)) inIslands.add(f) } catch {}
+    if (page.endsWith('.tscl') && page.startsWith(pagesDir) && modeFor(routeFromFile(`/${posix(relative(root, page))}`), options.routes ?? {}) === 'client') browser.push(page)
   }
-
+  const inIslands = new Set(reachableComponents(root, browser, readRaw, ['.tscl'], aliases, names))
   // Routes the build refuses (#1347): a catch-all that isn't last, two files of one route; on the file named.
   for (const p of routeProblems(pageFiles.filter((f) => f.startsWith(pagesDir) && isPageFile(posix(f))).map((f) => posix(relative(root, f))))) {
     diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
