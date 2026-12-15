@@ -192,7 +192,7 @@ Try it on [Ask before leaving](/demos/before-navigate): its links wait for your 
 - **Back and forward** can only be cancelled where the browser allows it, and only by an answer returned as it is: an async `false` on them stops the page loading, but the address already shows the entry they went to.
 - **`nav.cancel()`** works only while the hook runs: after an `await`, return `false` instead.
 - **Without the Navigation API**, navigations are normal page loads and hooks don't run: the server's guards still apply.
-- **A hook that throws, or a promise that rejects,** makes the navigation fall back to a full page load, and the error is reported (as a throwing `beforeSwap` is), so a broken hook never leaves the visitor stuck.
+- **A hook's promise that rejects** makes the navigation fall back to a full page load, and the error is reported (as a throwing `beforeSwap` is), so a broken hook never leaves the visitor stuck.
 
 ## afterNavigate()
 
