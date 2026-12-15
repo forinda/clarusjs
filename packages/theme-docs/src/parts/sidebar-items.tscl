@@ -1,0 +1,58 @@
+{{--
+  A sidebar group's list (sidebar.tscl): its pages on a guide line, the current one marked with a bar, a badge ("New")
+  beside a page that has one. A group inside it (#1498) is a list item holding its own <details> and list, rendered by
+  this component again: a nested list at any depth, open when it holds the current page or isn't `collapsed`.
+--}}
+@import sidebarItems from './sidebar-items.tscl'
+<script lang="ts">
+  import { holds } from '../nav.ts'
+  import type { Group, Item } from '../nav.ts'
+  const props = defProps<{
+    items: readonly (Item | Group)[]
+    path: string
+  }>()
+</script>
+
+<ul class="my-1 ml-[10px] list-none border-l border-rule p-0">
+  @for (entry of props.items; track 'items' in entry ? `group:${entry.title}` : entry.href) {
+    <li class="m-0">
+      @if ('items' in entry) {
+        <details [data-group]="entry.title" [open]="!entry.collapsed || holds(entry, props.path)">
+          <summary
+            class="-ml-px flex cursor-pointer list-none items-center gap-2 rounded-r-[var(--ui-radius-sm,4px)] border-l-2 border-transparent py-[5px] pr-2 pl-3 text-[length:var(--text-md)] font-semibold text-fg select-none [&::-webkit-details-marker]:hidden"
+          >
+            <span class="flex-1">{{ entry.title }}</span>
+            <svg
+              class="flex-none text-muted transition-transform [details[open]>summary>&]:rotate-90"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m9 6 6 6-6 6"></path>
+            </svg>
+          </summary>
+          <sidebarItems [items]="entry.items" [path]="props.path" />
+        </details>
+      } @else {
+        <a
+          [href]="entry.href"
+          [aria-current]="entry.href === props.path ? 'page' : false"
+          class="-ml-px flex items-center gap-2 rounded-r-[var(--ui-radius-sm,4px)] border-l-2 border-transparent py-[5px] pr-2 pl-3 text-[length:var(--text-md)] text-fg/80 no-underline transition-colors hover:text-fg aria-[current=page]:border-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+        >
+          <span class="flex-1">{{ entry.title }}</span>
+          @if (entry.badge) {
+            <span class="badge rounded-[var(--ui-radius-sm,4px)] bg-xp-soft px-1.5 py-px text-[length:var(--text-xs)] font-bold text-xp">{{
+              entry.badge
+            }}</span>
+          }
+        </a>
+      }
+    </li>
+  }
+</ul>
