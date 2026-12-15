@@ -128,3 +128,13 @@ test('a status page whose load() calls status() with its own status is served', 
     expect([code, res.status, await res.text()]).toEqual([code, code, expect.stringContaining(`<h1>page ${code}</h1>`)])
   }
 })
+
+test("the status page keeps the error answer's own headers (WWW-Authenticate); the page's content type wins", async () => {
+  const h = app({
+    guards: { '/src/pages/admin/+guard.ts': async () => ({ guard: () => { const r = error(401); r.headers.set('www-authenticate', 'Basic realm="admin"'); return r } }) },
+  }, { '/src/pages/401.tscl': page('<h1>sign in</h1>') })
+  const res = await call(h, '/admin')
+  expect([res.status, await res.text()]).toEqual([401, expect.stringContaining('<h1>sign in</h1>')])
+  expect(res.headers.get('www-authenticate')).toBe('Basic realm="admin"')
+  expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8')
+})

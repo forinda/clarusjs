@@ -635,7 +635,12 @@ export function createHandler(
     const status = errorStatus(response)
     const { pathname } = new URL(request.url)
     if (!status || pathname.endsWith(`/${DATA}`) || (options.fragments && pathname.endsWith(`/${FRAG}`)) || !routes.some((r) => r.path === `/${status}`)) return response
-    return (await sitePage(status, request, cookies, locals, visitor)) ?? response
+    const page = await sitePage(status, request, cookies, locals, visitor)
+    if (!page) return response
+    // error()'s own headers (a 401's WWW-Authenticate) stay; the page's (its content type) win.
+    const own = new Set(page.headers.keys())
+    for (const [key, value] of response.headers) if (!own.has(key)) page.headers.append(key, value)
+    return page
   }
 
   /** `unguarded`: the 404 or 500 page for a request already answered (sitePage), rendered without folder guards. */
