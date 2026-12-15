@@ -1,0 +1,26 @@
+{{-- A client catch-all (#1530): one page for /demos/files and every folder under it, rendered in the browser.
+     [[...path]] is the rest of the URL ('' for /demos/files itself). The routing guide links here. --}}
+@import docsLayout from '~/layouts/docs.tscl'
+<script lang="ts">
+  import { href } from 'clarusjs/navigation'
+  const props = defProps<{
+    path: string
+    children: string[]
+  }>()
+  const route = '/demos/files/[[...path]]'
+  const join = (name: string) => (props.path ? `${props.path}/${name}` : name)
+</script>
+
+<docsLayout
+  [title]="'Files: /' + props.path"
+  [path]="'/guide/routing'"
+  [source]="route"
+  [description]="'A catch-all client route: one page for a folder and everything under it.'"
+>
+  <h1 class="files-path">/{{ props.path }}</h1>
+  <p class="lead">One client route, <code>[[...path]]</code>, renders every folder here in the browser.</p>
+  <ul class="files">
+    @if (props.path) {<li><a class="up" [href]="href(route, { path: props.path.split('/').slice(0, -1).join('/') })">..</a></li>}
+    @for (name of props.children; track name) {<li><a [href]="href(route, { path: join(name) })">{{ name }}/</a></li>}
+  </ul>
+</docsLayout>

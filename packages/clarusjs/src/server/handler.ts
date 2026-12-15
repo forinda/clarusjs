@@ -409,9 +409,6 @@ export function createHandler(
     return undefined
   }
   const modes = options.modes ?? {}
-  // ponytail: the client router (runtime/router.ts) matches whole [param] segments only; a client catch-all needs it to
-  // match the rest too.
-  for (const r of routes) if (r.rest && modeFor(r.path, modes) === 'client') throw new Error(`clarusjs: ${r.file}: a catch-all route can't be 'client' yet; make it 'static' or 'server' (routes in vite.config.ts)`)
   const loaderUrl = options.loaderUrl ?? '/cl-loader.js'
   // A fragment from another deploy than the page's is refused by the navigator, which then loads the page (#923).
   const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''

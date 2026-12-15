@@ -103,8 +103,13 @@ test('a catch-all that is not the last segment stops the handler, naming the fil
   expect(() => createHandler({}, { endpoints: { '/src/pages/api/[...a]/[...b].ts': async () => ({}) } })).toThrow(/src\/pages\/api\/\[\.\.\.a\]\/\[\.\.\.b\]\.ts: \[\.\.\.a\] must be the last segment/)
 })
 
-test('a client catch-all is refused at startup (the client router matches whole [param] segments only)', () => {
-  expect(() => createHandler({ '/src/pages/app/[...view].tscl': echo('x') }, { modes: { '/app/*': 'client' } })).toThrow(
-    "clarusjs: src/pages/app/[...view].tscl: a catch-all route can't be 'client' yet; make it 'static' or 'server' (routes in vite.config.ts)",
+test('#1530: a client catch-all is allowed; the route table lists it after the routes without one (the server\'s order)', async () => {
+  const h = createHandler(
+    { '/src/pages/app/[...view].tscl': echo('x'), '/src/pages/app/[id].tscl': echo('y'), '/src/pages/app/[[...all]].tscl': echo('z') },
+    { modes: { '/app/*': 'client' }, client: { '/app/[...view]': '/v.js', '/app/[id]': '/i.js', '/app/[[...all]]': '/a.js' } },
   )
+  const html = await (await h.fetch(new Request('http://x/app/a/b'))).text()
+  expect(JSON.parse(/id="cl-routes"[^>]*>(.*?)<\/script>/.exec(html)![1]!)).toEqual([{ p: '/app/[id]', r: '/i.js' }, { p: '/app/[...view]', r: '/v.js' }, { p: '/app/[[...all]]', r: '/a.js' }])
+  // its data: <path>/__data.json, with the rest as its param
+  expect(await (await h.fetch(new Request('http://x/app/a/b/__data.json'))).text()).toBe('{"view":"a/b"}')
 })
