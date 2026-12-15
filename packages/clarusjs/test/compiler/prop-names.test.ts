@@ -57,3 +57,27 @@ test('a reserved word that must be a variable stays an error, saying what to wri
   expect(at('@input class: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "class" can't be a variable name: declare it in defProps<\{ class: … \}>\(\) and read props\.class/)
   expect(at('<script lang="ts">\n  const { label: l } = defProps<{ label: string }>()\n</script>\n<p></p>')).toMatch(/renaming it \(label: l\) isn't supported: read props\.label from const props = defProps<T>\(\)/)
 })
+
+test("#1474: a prop whose name isn't an identifier ('data-x') renders, attaches and updates when read as props['data-x']", async () => {
+  const src = `<script lang="ts">
+  const props = defProps<{ 'data-x': string; 'aria-note'?: string }>(() => ({ 'aria-note': 'n' }))
+  let open = state(false)
+</script>
+<button (click)="open = !open">{{ props['data-x'] }}|{{ props['aria-note'] }}</button>
+`
+  expect(await run(src, { 'data-x': 'a' }, { 'data-x': 'b', 'aria-note': 'm' })).toEqual(['a|n', 'a|n', 'b|m'])
+})
+
+test('#1474: aliases never collide: data-x beside data_x, and a prop named like an alias', async () => {
+  const src = `<script lang="ts">
+  const props = defProps<{ 'data-x': string; data_x: string; __cl_p0: string; class: string; __cl_p_class: string }>()
+  let open = state(false)
+</script>
+<button (click)="open = !open">{{ props['data-x'] }}{{ props.data_x }}{{ props.__cl_p0 }}{{ props.class }}{{ props.__cl_p_class }}</button>
+`
+  expect(await run(src, { 'data-x': 1, data_x: 2, __cl_p0: 3, class: 4, __cl_p_class: 5 }, { 'data-x': 6, data_x: 7, __cl_p0: 8, class: 9, __cl_p_class: 0 })).toEqual(['12345', '12345', '67890'])
+})
+
+test("#1474: @input data-x says to declare it in defProps()", () => {
+  expect(at('@input data-x: string\n<p></p>')).toMatch(/^a\.tscl:1:8 "data-x" can't be a variable name: declare it in defProps<\{ 'data-x': … \}>\(\) and read props\['data-x'\]/)
+})

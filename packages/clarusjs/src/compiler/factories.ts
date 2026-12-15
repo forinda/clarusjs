@@ -203,8 +203,8 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (defaults && defaults.type !== 'ObjectExpression') fail('defProps(): the defaults are an object, () => ({ name: value })', defaults.start)
       const given = new Map<string, N>()
       for (const p of (defaults?.properties ?? []) as N[]) {
-        if (p.type !== 'Property' || p.computed || p.key.type !== 'Identifier') fail('defProps(): each default is name: value', p.start)
-        given.set(p.key.name, p.value)
+        if (p.type !== 'Property' || p.computed || !(p.key.type === 'Identifier' || (p.key.type === 'Literal' && typeof p.key.value === 'string'))) fail('defProps(): each default is name: value', p.start)
+        given.set(p.key.name ?? p.key.value, p.value)
       }
       // the pattern's names, each a prop by its own name, with an optional default (= value)
       const bound = new Map<string, N | undefined>()

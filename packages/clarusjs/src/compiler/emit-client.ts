@@ -99,8 +99,10 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   if (placed(walk(ir.nodes))) out += `  const __cl_own = __cl_cx;\n`
   // Inputs: read-only signals (writes are compile errors), set from props now and by the returned update.
   const inputs = ir.inputs.filter((i) => ir.signals.get(i.name) === 'input' || ir.signals.get(i.name) === 'model')
-  const value = (i: (typeof inputs)[number], from: string) =>
-    i.default === undefined ? `${from}.${i.name}` : `${from}.${i.name} === undefined ? (${rewriteClientExpr(i.default, signals)}) : ${from}.${i.name}`
+  const value = (i: (typeof inputs)[number], from: string) => {
+    const read = propKey(i.name) === i.name ? `${from}.${i.name}` : `${from}[${propKey(i.name)}]` // 'data-x'
+    return i.default === undefined ? read : `${read} === undefined ? (${rewriteClientExpr(i.default, signals)}) : ${read}`
+  }
   // A @model input writes to the parent island (a cl:model event); new props set it with own().
   for (const i of inputs) {
     out += i.model

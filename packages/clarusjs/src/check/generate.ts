@@ -10,6 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
+import { propKey } from '../compiler/shared.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
 import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
@@ -271,7 +272,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // its doc: hovers and completions on the prop show it, in this component and where it's used
     if (input.doc) emit(`  ${input.doc}\n`)
     emit('  ')
-    copy(input.name, input.nameStart)
+    copy(propKey(input.name), input.nameStart) // 'data-x' quoted: its quote is where the name starts
     emit(input.default !== undefined || input.optional ? '?: ' : ': ')
     copy(input.type, input.typeStart)
     emit('\n')
@@ -664,10 +665,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
               continue
             }
             if ((a.kind !== 'prop' && a.kind !== 'model') || a.name === '...') continue
-            const quoted = !/^[A-Za-z_$][\w$]*$/.test(a.name) // [aria-controls]
-            if (quoted) emit('"')
-            copy(a.name, a.start + (a.kind === 'model' ? 2 : 1))
-            if (quoted) emit('"')
+            // [aria-controls]: quoted, the quotes mapped over the brackets, so an error at the key has a place
+            if (/^[A-Za-z_$][\w$]*$/.test(a.name)) copy(a.name, a.start + (a.kind === 'model' ? 2 : 1))
+            else copy(JSON.stringify(a.name), a.start + (a.kind === 'model' ? 1 : 0))
             emit(': (')
             copy(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
@@ -911,7 +911,7 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${propKey(input.name)}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
     body.push('  }')
     // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
     const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
