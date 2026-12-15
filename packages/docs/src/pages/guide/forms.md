@@ -141,17 +141,18 @@ The same pieces scale: one state object for the whole form, sections as nested o
 <script>
   let order = state({
     customer: { name: '', email: '' },
-    lines: [{ item: 'Notebook', qty: '1', price: '4' }],
+    lines: [{ id: 1, item: 'Notebook', qty: '1', price: '4' }],
   })
   const total = derived(() => order.lines.reduce((sum, line) => sum + Number(line.qty) * Number(line.price), 0))
   const f = form(order, { schema: orderSchema, submit: (values) => send(values) })
-  function addLine() { order = { ...order, lines: [...order.lines, { item: '', qty: '1', price: '0' }] } }
+  let nextId = 2
+  function addLine() { order = { ...order, lines: [...order.lines, { id: nextId++, item: '', qty: '1', price: '0' }] } }
   function removeLine(index) { order = { ...order, lines: order.lines.filter((_, i) => i !== index) } }
 </script>
 
 <form [engine]="f">
 <text-field [label]="'Name'" [error]="f.error('customer.name')" [show]="f.shown('customer.name')" [(value)]="order.customer.name" />
-@for (line of order.lines; track $index) {
+@for (line of order.lines; track line.id) {
   <input [(value)]="order.lines[$index].item">
   <button type="button" (click)="removeLine($index)">×</button>
 }
@@ -160,7 +161,7 @@ The same pieces scale: one state object for the whole form, sections as nested o
 ```
 
 - **Repeating groups.** Bind a row's field through the list and its index: `[(value)]="order.lines[$index].item"`. A write replaces that one line and the list around it, copy-on-write. Binding the row variable itself (`line.item`) is an error, because it would only change the row's copy. In a nested loop, name the outer row's index with `let s = $index` and bind through both indexes ([Nested loops](/guide/lists#nested-loops)).
-- **Adding and removing** replaces the list: `[...lines, next]`, `lines.filter(…)`.
+- **Adding and removing** replaces the list: `[...lines, next]`, `lines.filter(…)`. Give each line an id and key the rows by it (`track line.id`). With `track $index`, removing line 1 keeps the first row and gives it line 2's values, and that row's touched state and errors stay with it, so an untouched line can show an error.
 - **Derived values** such as totals are `derived()`. They recompute when the parts they read change, and nothing else does.
 - **Validation** is the forms engine's: `form(order, { schema })` on `[engine]` puts each error on the field with its path, once the field was left or after a submit ([Form validation](/guide/form-validation)). Keep the schema in a `.ts` module so the server can run the same rules. A component that shows its own error, like `text-field`, gets the message from `f.error(path)` and when to show it from `f.shown(path)`. `f.dirty` says whether anything differs from the start, for an "unsaved changes" note.
 - **Text in, numbers out.** `[(value)]` writes the field's text, as the browser gives it. Convert where you compute (`Number(line.qty)`), or keep a number in state with `(input)="qty = $event.target.valueAsNumber"`.
