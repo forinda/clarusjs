@@ -2606,6 +2606,30 @@ test('code blocks have line numbers, except shell commands', async ({ page }) =>
   await expect(sh).not.toHaveClass(/line-numbers/)
 })
 
+test('#914 item 2: line numbers keep scrolled code out from under them, on a background of their own, each beside its line', async ({ page }) => {
+  for (const scheme of ['light', 'dark'] as const) for (const width of [375, 1280]) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/docs-sites/code-blocks')
+    const blocks = page.locator('.code-block.line-numbers')
+    expect(await blocks.count()).toBeGreaterThan(0)
+    const bad = await blocks.evaluateAll((all) => all.flatMap((block, i) => {
+      const pre = block.querySelector('pre')!, column = block.querySelector<HTMLElement>('.line-numbers-column')!
+      const out: string[] = []
+      // The code scrolls inside the pre's padding box: it starts where the column ends
+      const scrollport = pre.getBoundingClientRect().left + pre.clientLeft
+      const col = column.getBoundingClientRect()
+      if (scrollport < col.right - 0.5) out.push(`${i}: code scrolls from ${scrollport}, under the column to ${col.right}`)
+      const [bg, codeBg] = [getComputedStyle(column).backgroundColor, getComputedStyle(pre).backgroundColor]
+      if (bg !== codeBg) out.push(`${i}: column background ${bg}, the code's ${codeBg}`)
+      const first = pre.querySelector('.line')!.getBoundingClientRect(), one = column.querySelector('span')!.getBoundingClientRect()
+      if (Math.abs(first.top - one.top) > 1) out.push(`${i}: number 1 at ${one.top}, its line at ${first.top}`)
+      return out
+    }))
+    expect(bad, `${scheme} ${width}`).toEqual([])
+  }
+})
+
 test('#914: Copy and the language label never cover code, however long the first line, on a phone and a desktop', async ({ page }) => {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 })
