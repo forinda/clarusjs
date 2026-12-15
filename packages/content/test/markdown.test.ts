@@ -46,19 +46,16 @@ test('no layout renders the bare HTML (folder layouts still wrap it); layout: fa
   expect(tricky).toContain('{ title: \'It\\\'s a \\u0022quote\\u0022 \\\\ here\', ')
 })
 
-test('#914: slugify keeps letters and digits of any script; Latin accents are still stripped', async () => {
+test('#914: slugify keeps letters and digits of any script; Latin accents are still stripped', () => {
   expect(slugify('快速开始')).toBe('快速开始')
   expect(slugify('Начало работы 2')).toBe('начало-работы-2')
   expect(slugify('Café déjà vu')).toBe('cafe-deja-vu')
   expect(slugify('시작하기')).toBe('시작하기') // whole syllables, not decomposed jamo
   expect(slugify('हिन्दी पाठ')).toBe('हिन्दी-पाठ') // vowel signs are marks: kept
-  // Search sections follow the heading ids: one per heading, not section, section-1.
+  // Heading ids keep the script; theme-docs' search.test.ts checks its sections follow them.
   const out = page('## 安装\n\nText.\n\n## Настройка\n\nMore.\n')
   expect(out).toContain('id="安装"')
   expect(out).toContain('id="настройка"')
-  const { sectionsOf } = await import('../../theme-docs/src/vite.js')
-  const html = `<main id="content">${out.slice(out.indexOf('<h2'), out.lastIndexOf('</cl-layout>'))}</main>`
-  expect(sectionsOf(html, '/x').map((s: { u: string }) => s.u)).toEqual(['/x#安装', '/x#настройка'])
 })
 
 test('slugify: lowercase words joined with dashes; duplicates numbered', () => {
