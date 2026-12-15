@@ -1629,12 +1629,12 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
   const light = await colour()
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
   expect(await colour()).not.toBe(light)
-  await expect(page.locator('.code-block.language-ts .line.highlighted')).toHaveCount(1)
+  await expect(page.locator('.code-block.language-ts .line.highlighted:not(.error, .warning)')).toHaveCount(1)
   // Copy: the diff block without its removed line.
   const diffBlock = page.locator('.code-block').filter({ has: page.locator('.diff.remove') })
   await diffBlock.locator('button.copy').click()
   await expect(diffBlock.locator('button.copy')).toHaveText('Copied')
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('const site = clarusjs({ sources: [markdown()] }) ')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("import clarusjs from 'clarusjs/vite'\nconst site = clarusjs({ sources: [markdown({ lineNumbers: true, codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' } })] }) ")
 
   const noJs = await browser.newContext({ javaScriptEnabled: false })
   const p2 = await noJs.newPage()
@@ -2479,6 +2479,61 @@ test('#914: Copy and the language label never cover code, however long the first
   await copy.focus()
   await expect(copy).toBeFocused()
   await expect(copy).toBeInViewport()
+})
+
+test('#914: line bands span the scrolled code, diff lines align, error and warning lines stand apart', async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/docs-sites/code-blocks')
+    const report = await page.evaluate(() => {
+      const problems: string[] = []
+      let scrolled = 0
+      for (const pre of document.querySelectorAll<HTMLElement>('.code-block pre.shiki')) {
+        if (!pre.checkVisibility()) continue
+        const code = pre.querySelector('code')!
+        const lines = [...pre.querySelectorAll<HTMLElement>('.line')]
+        if (pre.scrollWidth > pre.clientWidth) scrolled++
+        // A band runs from the pre's left edge (or the line-number gutter) to the end of the scrolled content.
+        for (const line of lines) {
+          if (line.scrollWidth > line.clientWidth + 1) problems.push(`text overflows its band: "${line.textContent!.slice(0, 30)}"`)
+          if (Math.abs(line.offsetWidth - code.offsetWidth) > 1) problems.push(`band narrower than the code: "${line.textContent!.slice(0, 30)}"`)
+        }
+        const pad = parseFloat(getComputedStyle(pre).paddingLeft) + parseFloat(getComputedStyle(pre).paddingRight)
+        if (Math.abs(code.offsetWidth + pad - pre.scrollWidth) > 1) {
+          problems.push(`code ${code.offsetWidth}px in a scroller ${pre.scrollWidth}px: "${code.textContent!.slice(0, 30)}"`)
+        }
+        // Diff blocks: every line's text starts at the same x, whether added, removed or context.
+        if (pre.classList.contains('has-diff')) {
+          const starts = lines.map((line) => {
+            const range = document.createRange()
+            const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode()!
+            range.setStart(text, 0)
+            range.setEnd(text, 1)
+            return Math.round(range.getBoundingClientRect().left)
+          })
+          if (new Set(starts).size !== 1) problems.push(`diff lines start at ${starts.join(', ')}`)
+        }
+      }
+      const style = (sel: string) => {
+        const s = getComputedStyle(document.querySelector(sel)!)
+        return { bg: s.backgroundColor, bar: s.borderLeftWidth !== '0px' ? s.borderLeftColor : 'none' }
+      }
+      return { problems, scrolled, plain: style('.line.highlighted:not(.error):not(.warning)'), error: style('.line.error'), warning: style('.line.warning') }
+    })
+    expect(report.problems, `at ${width}px`).toEqual([])
+    expect(report.scrolled, `a block that scrolls at ${width}px`).toBeGreaterThan(0)
+    // Red and amber, each with a bar at its start; a plain highlight has neither.
+    expect(report.error.bar).not.toBe('none')
+    expect(report.warning.bar).not.toBe('none')
+    expect(report.plain.bar).toBe('none')
+    expect(new Set([report.plain.bg, report.error.bg, report.warning.bg]).size).toBe(3)
+  }
+  // Their text stays readable on the bands, light and dark.
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    const results = await new AxeBuilder({ page }).include('.code-block:has(.line.error)').withRules(['color-contrast']).analyze()
+    expect(results.violations, scheme).toEqual([])
+  }
 })
 
 test('#915: Tailwind (v4, in cascade layers) overrides the theme with a utility; its reset does not', async ({ page }) => {
