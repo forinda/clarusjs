@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import type { ComponentNames } from '../compiler/components.ts'
 import { parseFile } from './graph.ts'
+import { routeRegex } from '../server/handler.ts'
 
 /** Absolute paths of every component file under `srcDir` (`.tscl`, or any page source extension given). */
 export function findClarusFiles(srcDir: string, extensions: string[] = ['.tscl']): string[] {
@@ -42,10 +43,7 @@ export function routeToFile(route: string): string {
  * folder: a/index.html would be served at /a/ before the server's function.
  */
 export function writeFlatPages(outDir: string, routes: string[], serverRoutes: string[] = []): void {
-  const served = (path: string) => serverRoutes.some((r) => {
-    const want = r.split('/'), got = path.split('/')
-    return want.length === got.length && want.every((seg, i) => seg === got[i] || /^\[[^\]]+\]$/.test(seg))
-  })
+  const served = (path: string) => serverRoutes.some((r) => routeRegex(r).test(path))
   for (const route of routes) {
     const file = routeToFile(route)
     if (!file.endsWith('/index.html')) continue // '/', a data file, a fragment

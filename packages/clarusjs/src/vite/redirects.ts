@@ -3,15 +3,15 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
 import { routeToFile } from './build.ts'
+import { routeRegex } from '../server/handler.ts'
 
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
-/** Old paths start with /; none may be a page (`pages`: the site's routes, [param] segments matching any one). */
+/** Old paths start with /; none may be a page (`pages`: the site's routes, [param] segments matching any one, catch-alls the rest). */
 export function checkRedirects(redirects: Record<string, string>, pages: string[] = []): void {
-  const route = (r: string) => new RegExp(`^${r.split('/').map((seg) => (/^\[[^\]]+\]$/.test(seg) ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`)
   for (const from of Object.keys(redirects)) {
     if (!from.startsWith('/')) throw new Error(`clarusjs: redirects['${from}']: paths start with /`)
-    if (pages.some((p) => route(p).test(trim(from)))) throw new Error(`clarusjs: redirects['${from}']: ${from} is a page; remove the page or the redirect`)
+    if (pages.some((p) => routeRegex(p).test(trim(from)))) throw new Error(`clarusjs: redirects['${from}']: ${from} is a page; remove the page or the redirect`)
   }
 }
 
