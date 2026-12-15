@@ -3,7 +3,7 @@ import { guardCode } from './events.ts'
 import type { ComponentIR, IRNode } from './ir.ts'
 import { FOR_IMPLICIT, valueClause } from './parse.ts'
 import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived, AT } from './html-expr.ts'
-import { formName, handlerAwaits, importedAs, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
+import { formName, handlerAwaits, importedAs, rewriteClient, rewriteClientExpr, useIdNames, wrapExpr, type Signals } from './script.ts'
 import { contextLines, indentScript, inputsLine, localSignals, propKey, propLocal, renderName } from './shared.ts'
 
 // #864: a @for row or @if branch rendered in the browser sits where islands around it (a menu holding the list) may
@@ -23,7 +23,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   const hasFors = all.some((n) => n.kind === 'for' && n.block >= 0)
   const hasRegions = all.some((n) => n.kind === 'component' && n.region >= 0)
   const rendersHtml = hasBlocks || hasFors || hasRegions
-  const script = ir.script ? rewriteClient(ir.script, signals, { stateFromServer: true, forms: formName(ir.scriptImports) }) : ''
+  const script = ir.script ? rewriteClient(ir.script, signals, { stateFromServer: true, forms: formName(ir.scriptImports), ids: useIdNames(ir.scriptImports, ir.script) }) : ''
   const own = new Set(ir.scriptImports.flatMap((line) => importedAs(line, 'clarusjs/runtime').map((x) => x.name)))
   const used = [
     (kinds.has('state') || kinds.has('input')) && 'state',

@@ -375,3 +375,30 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
 export function shared<T>(store: Signal<T>): Signal<T> {
   return store
 }
+
+const ids = {} // the request's counter's key, in the request's store map
+let browserIds = 0
+/**
+ * An id unique on the page, to link elements: `<label for>` and `<input id>`, `aria-describedby`, `aria-controls`, an
+ * SVG `<defs>` reference. Call it at the top level of a script, `const id = useId()`, and derive more from it
+ * (`id + '-hint'`). On the server each request counts from `cl-0`, so a page renders the same ids every time; an
+ * island keeps the id the server made. Ids made in the browser (a branch or row it renders) are `cl-b0`, `cl-b1`…
+ * @example
+ * ```ts
+ * import { useId } from 'clarusjs/runtime'
+ * const id = useId()
+ * // <label [for]="id">Name</label> <input [id]="id" />
+ * ```
+ * @see https://clarusjs.com/reference/runtime#useid
+ */
+export function useId(): string {
+  const scope = server && g.__clScope
+  // ponytail: with no request in flight (a direct render() in a test, the playground) the browser counter is used, so
+  // ids stay unique but aren't reproducible; render through the handler for cl-0….
+  if (scope && scope.busy()) {
+    const i = scope.get(ids, 0) as number
+    scope.set(ids, i + 1)
+    return 'cl-' + i
+  }
+  return 'cl-b' + browserIds++
+}

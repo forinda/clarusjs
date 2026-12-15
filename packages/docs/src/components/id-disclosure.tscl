@@ -1,0 +1,12 @@
+{{-- The accessibility guide's useId() example in an island: the button names the panel it controls. The id the server
+  made travels with the island, so it stays the same once the island attaches. --}}
+<script lang="ts">
+  import { useId } from 'clarusjs/runtime'
+  const id = useId()
+  let open = state(false)
+</script>
+
+<div class="id-disclosure">
+  <button type="button" [aria-controls]="id" [aria-expanded]="open ? 'true' : 'false'" (click)="open = !open">Shipping details</button>
+  <p [id]="id" [hidden]="!open">Orders leave the warehouse within two working days.</p>
+</div>

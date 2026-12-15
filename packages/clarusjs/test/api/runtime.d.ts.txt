@@ -77,3 +77,6 @@ export declare const UNSAFE_URL = "about:invalid#unsafe";
 
 // untrack
 export declare function untrack<T>(fn: () => T): T;
+
+// useId
+export declare function useId(): string;
