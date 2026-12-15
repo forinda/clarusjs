@@ -1524,16 +1524,28 @@
     opacity: 1;
     filter: none;
   }
+  .code-block.line-numbers {
+    --line-numbers-width: 36px;
+    --code-pad-y: 14px;
+  }
   .code-block.line-numbers pre {
     --line-pad: 8px;
-    padding-left: 36px;
+    padding-block: var(--code-pad-y);
+    border-left-width: var(--line-numbers-width);
   }
   .line-numbers-column {
     position: absolute;
     grid-area: 2 / 1;
-    top: 14px;
+    top: 0;
+    bottom: 0;
     left: 0;
-    width: 32px;
+    box-sizing: border-box;
+    width: var(--line-numbers-width);
+    padding: var(--code-pad-y) 4px var(--code-pad-y) 0;
+    border: 1px solid var(--rule);
+    border-right: 0;
+    border-bottom-left-radius: var(--ui-radius-md, 8px);
+    background: var(--shiki-bg);
     display: flex;
     flex-direction: column;
     text-align: right;
