@@ -112,6 +112,19 @@ test('explain: --flow traces a navigation, and json gives the trace to read (#15
   expect(text(bad)).toMatch(/flow/)
 }, 30_000)
 
+test('explain: a route is a path, never a flag (--json, --root=…)', async () => {
+  const route = { mode: 'server', html: null, loader: null, islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] }
+  const root = project({ 'src/pages/admin/index.tscl': '<h1>Admin</h1>\n', 'dist/clarusjs-manifest.json': JSON.stringify({ version: 1, routes: { '/admin': route } }), 'package.json': '{"dependencies":{"clarusjs":"*"}}' })
+  for (const bad of ['--json', '--root=/', '-h', 'admin']) {
+    const r = await call(mcp(root), 'explain', { route: bad })
+    expect(r.result.isError, bad).toBe(true)
+    expect(text(r), bad).toMatch(/route must start with \//)
+  }
+  const ok = await call(mcp(root), 'explain', { route: '/admin', json: true })
+  expect(ok.result.isError).toBeFalsy()
+  expect(JSON.parse(text(ok))).toMatchObject({ route: '/admin', mode: 'server' })
+}, 30_000)
+
 test('docs_search: the best sections of the docs, with their URLs, fetched once and cached', async () => {
   fetches = 0
   const server = mcp()

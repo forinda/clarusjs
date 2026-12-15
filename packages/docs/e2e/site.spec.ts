@@ -559,7 +559,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -4941,4 +4941,39 @@ test('#1377: the home points to clarusjs-inspo, ui.clarusjs.com and every publis
   expect(await family.locator('.packages li').first().evaluate((el) => getComputedStyle(el).borderLeftWidth + getComputedStyle(el).backgroundColor)).toBe('0pxrgba(0, 0, 0, 0)')
   await page.setViewportSize({ width: 390, height: 800 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+})
+
+// #1547: the auth guide's session store: one store for the page's islands, kept in step across the visitor's tabs.
+test('#1547: signing in or out in one tab updates the session store in another', async ({ page, context }) => {
+  const other = await context.newPage()
+  await page.goto('/guide/auth')
+  await other.goto('/guide/auth')
+  const here = page.locator('.sign-in-demo')
+  const there = other.locator('.sign-in-demo')
+  await expect(there.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await here.getByLabel('Name').fill('Ada')
+  await here.getByRole('button', { name: 'Sign in' }).click()
+  await expect(there.locator('.signed-in')).toHaveText('Signed in as Ada.')
+  await there.getByRole('button', { name: 'Sign out' }).click()
+  await expect(here.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await other.close()
+})
+
+// #1545: a guarded client route: its shell is a public file, its data answers per request after the folder's guard.
+test('#1545: a guarded client route sends signed-out visitors to sign in, and renders signed-in ones from private data', async ({ page, request }) => {
+  const shell = await request.get('/demos/client-members')
+  expect(shell.status()).toBe(200)
+  expect(await shell.text()).toContain('id="cl-routes"') // public markup: nobody's data in it
+  expect((await request.get('/demos/client-members/__data.json', { maxRedirects: 0 })).status()).toBe(302)
+  await page.goto('/demos/client-members')
+  await expect(page).toHaveURL(/\/guide\/auth\?next=%2Fdemos%2Fclient-members/) // the router followed the guard
+  const demo = page.locator('.sign-in-demo')
+  await demo.getByLabel('Name').fill('Ada')
+  await demo.getByRole('button', { name: 'Sign in' }).click()
+  await expect(demo.locator('.signed-in')).toHaveText('Signed in as Ada.')
+  const data = await page.request.get('/demos/client-members/__data.json')
+  expect([data.status(), (await data.text()).slice(0, 80)]).toEqual([200, '{"name":"Ada"}'])
+  expect(data.headers()['cache-control']).toBe('private, no-store')
+  await page.goto('/demos/client-members')
+  await expect(page.locator('.client-members')).toContainText('Hello, Ada.')
 })

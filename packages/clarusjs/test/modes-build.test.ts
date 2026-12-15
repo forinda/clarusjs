@@ -34,6 +34,22 @@ test('the manifest records each route\'s mode', () => {
   expect(manifest.routes['/account/[id]']).toEqual({ mode: 'server', html: null, loader: 'request', cookies: true, islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] })
 })
 
+// #1545: a guarded client route's shell is a file; its data isn't, and the built handler answers it per request.
+test('a guarded client route: shell written, data answered per request, marked in the manifest and for the host', async () => {
+  expect(existsSync(resolve(root, 'dist/client/app/vault/index.html'))).toBe(true)
+  expect(existsSync(resolve(root, 'dist/client/app/vault/__data.json'))).toBe(false)
+  expect(existsSync(resolve(root, 'dist/client/app/one/__data.json'))).toBe(true) // unguarded: a file as before
+  const { default: handler } = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)
+  expect((await handler.fetch(new Request('http://x/app/vault/__data.json'))).status).toBe(303)
+  const res = await handler.fetch(new Request('http://x/app/vault/__data.json', { headers: { cookie: 'user=ada' } }))
+  expect([await res.json(), res.headers.get('cache-control')]).toEqual([{ who: 'ada' }, 'private, no-store'])
+  const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))
+  expect(manifest.routes['/app/vault']).toMatchObject({ mode: 'client', guards: ['src/pages/app/vault/+guard.ts'] })
+  expect(manifest.routes['/app/vault/__data.json']).toMatchObject({ mode: 'server', loader: 'request', cookies: true })
+  const fn = readFileSync(resolve(root, '.netlify/v1/functions/clarusjs-server.mjs'), 'utf8')
+  expect(fn).toContain('"/app/vault/__data.json"')
+})
+
 test('vite preview serves server routes through the built handler', async () => {
   const server = await preview({ root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'silent', preview: { port: 0 } })
   try {
@@ -58,7 +74,7 @@ test('#32: adapter netlify writes a function that serves the server routes with 
   const fn = await import(`${pathToFileURL(file).href}?t=${Date.now()}`)
   // Static routes stay files: Netlify serves them first, and only the server routes reach the function.
   // Endpoints (#95) are server routes too. (Their index.frag.html path is a 404: only pages have fragments.)
-  expect(fn.config).toEqual({ path: ['/account/:id', '/account/:id/', '/account/:id/index.frag.html', '/api/hello', '/api/hello/', '/api/hello/index.frag.html'], preferStatic: true })
+  expect(fn.config).toEqual({ path: ['/account/:id', '/account/:id/', '/account/:id/index.frag.html', '/api/hello', '/api/hello/', '/api/hello/index.frag.html', '/app/vault/__data.json'], preferStatic: true })
   const res = await fn.default(new Request('https://site.example/account/3', { headers: { 'user-agent': 'netlify/1' } }))
   expect(res.status).toBe(200)
   expect(unscoped(await res.text())).toContain('<p>netlify/1</p>')
@@ -95,21 +111,21 @@ test('#33: client routes are prerendered as shells, with their data files and re
   const shell = readFileSync(resolve(root, 'dist/client/app/one/index.html'), 'utf8')
   expect(unscoped(shell)).not.toContain('<h1>')
   const table = JSON.parse(/<script type="application\/json" id="cl-routes"[^>]*>(.*?)<\/script>/.exec(shell)![1]!) as { p: string; r: string }[]
-  expect(table.map((t) => t.p)).toEqual(['/app', '/app/[id]'])
+  expect(table.map((t) => t.p)).toEqual(['/app/vault', '/app', '/app/[id]'])
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   expect(existsSync(resolve(root, 'dist/client', router.slice(1)))).toBe(true)
   // The render module renders the page in the browser from the data file.
   const { parse } = await import('../src/runtime/serialize.ts')
   const props = parse(readFileSync(resolve(root, 'dist/client/app/one/__data.json'), 'utf8')) as object
   expect(props).toEqual({ id: 'one', label: 'Item one' })
-  const mod = await import(pathToFileURL(resolve(root, 'dist/client', table[1]!.r.slice(1))).href)
+  const mod = await import(pathToFileURL(resolve(root, 'dist/client', table[2]!.r.slice(1))).href)
   expect(unscoped(mod.render(props))).toContain('<h1>Item one</h1>')
   expect(JSON.parse(readFileSync(resolve(root, 'dist/client/app/__data.json'), 'utf8'))).toEqual({})
 })
 
 test('#33: the manifest marks client routes and leaves data files out', () => {
   const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))
-  expect(Object.keys(manifest.routes).filter((r) => r.includes('__data'))).toEqual([])
+  expect(Object.keys(manifest.routes).filter((r) => r.includes('__data'))).toEqual(['/app/vault/__data.json']) // a guarded one's: a server route (#1545)
   expect(manifest.routes['/app/one']).toMatchObject({ mode: 'client', html: 'app/one/index.html', loader: 'build' })
   expect(manifest.routes['/app/one'].js.files.some((f: string) => f.includes('render/'))).toBe(true)
 })
@@ -136,13 +152,15 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // 404 or 500 page (#196). 1.35 KB before, for
 // aborting a navigation (#193); 1.2 KB for the transitions of #182; 1.1 KB before; 1 KB before #167.
 // 2,000 B (was 1,984): async beforeNavigate (#1544): the navigator waits for a guarding step before it fetches,
+// 2,016 B (was 2,000): on a first load, a guarded client route's data redirect goes to its target (#1545): 1,986 B before,
+// 2,008 B after, approved by the maintainer, 2026-12-16.
 // 1,976 → 1,986 B, approved by the maintainer, 2026-12-15 (cap 2,000 B).
-test('size budget: the client router stays within 2,000 B gzip', async () => {
+test('size budget: the client router stays within 2,016 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2000) // was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2016) // was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
 })
 
 test('review: Netlify parameter names never collide', async () => {
@@ -173,7 +191,7 @@ test('review: client routes under a base list their browser paths', async () => 
   await (await createBuilder(config)).buildApp()
   const shell = readFileSync(resolve(dir, 'dist/client/app/one/index.html'), 'utf8')
   const table = JSON.parse(/id="cl-routes"[^>]*>(.*?)<\/script>/.exec(shell)![1]!) as { p: string; r: string }[]
-  expect(table.map((t) => t.p)).toEqual(['/docs/app', '/docs/app/[id]'])
+  expect(table.map((t) => t.p)).toEqual(['/docs/app/vault', '/docs/app', '/docs/app/[id]'])
   expect(table.every((t) => t.r.startsWith('/docs/assets/'))).toBe(true)
   expect(existsSync(resolve(dir, 'dist/client/app/one/__data.json'))).toBe(true)
 }, 120_000)

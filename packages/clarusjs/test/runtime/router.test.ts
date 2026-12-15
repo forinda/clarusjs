@@ -154,6 +154,67 @@ for (const [status, page] of [[404, '404'], [500, '500']] as const) {
   })
 }
 
+// #1545: a guarded client route's data redirects a visitor who may not see it (a guard's sign-in page). The router
+// doesn't follow it as data (#1543); on the first render, it opens the data's address, so the browser follows the
+// redirect itself: to any origin (an external sign-in page needs no CORS), as a full load would (#1587 review).
+test('#1545: a first render whose data redirects opens it, for the browser to follow', async () => {
+  vi.resetModules()
+  history.replaceState(null, '', '/app/9')
+  const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
+  routes.dataset.title = '%s'
+  routes.dataset.base = '/'
+  shell.remove()
+  document.head.append(routes)
+  const got: string[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    got.push(`${url} ${init?.redirect ?? 'follow'}`)
+    return init?.redirect === 'manual' ? { ok: false, status: 0, type: 'opaqueredirect' } : { ok: true, status: 200, url: 'https://x.test/login?next=%2Fapp%2F9' }
+  })
+  const replace = vi.spyOn(location, 'replace').mockImplementation(() => {})
+  try {
+    await import('../../src/runtime/router.ts?first=' + 'redirect')
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/app/9/__data.json'))
+    expect(got).toEqual(['/app/9/__data.json manual']) // no fetch of the target: it may be another origin's
+  } finally {
+    replace.mockRestore()
+    routes.remove()
+    history.replaceState(null, '', '/')
+  }
+})
+
+// #1587 review: a navigation taken over while the first render's data is fetched wins; its redirect is dropped.
+test('#1545: a first-render redirect found after a newer navigation started is dropped', async () => {
+  vi.resetModules()
+  let current = 0
+  const real = await import('../../src/runtime/navigate.ts')
+  vi.doMock('../../src/runtime/navigate.ts', () => ({ ...real, get latest() { return current } }))
+  history.replaceState(null, '', '/app/9')
+  const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
+  routes.dataset.title = '%s'
+  routes.dataset.base = '/'
+  shell.remove()
+  document.head.append(routes)
+  let followed!: () => void
+  vi.stubGlobal('fetch', async () => {
+    await new Promise<void>((done) => (followed = done))
+    return { ok: false, status: 0, type: 'opaqueredirect' }
+  })
+  const replace = vi.spyOn(location, 'replace').mockImplementation(() => {})
+  try {
+    await import('../../src/runtime/router.ts?first=' + 'stale')
+    await vi.waitFor(() => expect(followed).toBeTypeOf('function'))
+    current = 1 // the visitor clicked a link meanwhile
+    followed()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(replace).not.toHaveBeenCalled()
+  } finally {
+    vi.doUnmock('../../src/runtime/navigate.ts')
+    replace.mockRestore()
+    routes.remove()
+    history.replaceState(null, '', '/')
+  }
+})
+
 test('review: under a base, the route table holds browser paths and data stays under the base', async () => {
   const based = [{ p: '/docs/app/[id]', r: '/docs/r.js' }]
   const get = vi.fn(async () => new Response('{}'))

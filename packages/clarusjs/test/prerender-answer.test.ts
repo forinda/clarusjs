@@ -29,7 +29,7 @@ test('a guard over a prerendered page fails the build naming the guard and the f
     'src/pages/x/+guard.ts': "export function guard() {\n  return new Response(null, { status: 303, headers: { location: '/login' } })\n}\n",
   })
   // The guard never runs at build (it would never run on a static host): the build says so, naming the guard.
-  expect(message).toContain("src/pages/x/+guard.ts: a guard runs per request on 'server' routes only; /x is built once (a public file): make it 'server'")
+  expect(message).toContain("src/pages/x/+guard.ts: a guard runs per request, on 'server' routes and on a 'client' route's data; /x is built once (a public file): make it 'server' or 'client', or move the guard into the folder it protects")
 }, 120_000)
 
 test('a load() that redirects while prerendering fails the build naming the load file and where it sent', async () => {

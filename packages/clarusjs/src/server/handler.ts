@@ -507,7 +507,7 @@ export function createHandler(
       if (context.request.signal.aborted) return gone() // the client gone (#868): no next guard
       const key = names.map((name) => `/${name}`).find((name) => guards[name])
       if (!key) continue
-      if (once) throw new Error(`${key.slice(1)}: a guard runs per request on 'server' routes only; ${route} is built once (a public file): make it 'server'`)
+      if (once) throw new Error(`${key.slice(1)}: a guard runs per request, on 'server' routes and on a 'client' route's data; ${route} is built once (a public file): make it 'server' or 'client', or move the guard into the folder it protects`)
       try {
         const mod = await guards[key]!()
         if (context.request.signal.aborted) return gone()
@@ -522,6 +522,8 @@ export function createHandler(
     return undefined
   }
   const modes = options.modes ?? {}
+  /** A client route under a +guard (#1545): its markup stays public files, its __data.json is answered per request. */
+  const guardedData = (route: Route) => modeFor(route.path, modes) === 'client' && guardFiles(route.file).some((names) => names.some((name) => guards[`/${name}`]))
   const loaderUrl = options.loaderUrl ?? '/cl-loader.js'
   // A fragment from another deploy than the page's is refused by the navigator, which then loads the page (#923).
   const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''
@@ -574,6 +576,8 @@ export function createHandler(
     return !list || list.some((entry) => route.keys.every((key) => entry[key] === params[key]))
   }
 
+  // A server route's page, or a guarded client route's data (#1545), by the route the handler lists.
+  const listedRoute = (path: string) => routes.find((r) => r.path === path || `${r.path.replace(/\/$/, '')}/${DATA}` === path)
   const handler: ReturnType<typeof createHandler> = {
     routes: routes.map((r) => r.path).sort(),
     /** Vite's base: a server in front strips it from request paths before calling fetch() (routes are base-free). */
@@ -581,25 +585,27 @@ export function createHandler(
     /** site.url: request URLs' origin on Node. */
     site: options.site?.url,
     /** Routes rendered per request ('server' mode), as their files name them. */
-    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...endpointRoutes.map((r) => r.path)].sort(),
+    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.map((r) => r.path)].sort(),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
     isServerPath(pathname) {
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
       // <page>/index.frag.html belongs to that page when it exists; otherwise it is an ordinary path.
       const owner = options.fragments && pathname.endsWith(`/${FRAG}`) ? match(trim(pathname.slice(0, -FRAG.length - 1) || '/')) : null
       const found = owner ?? match(trim(pathname))
+      const data = pathname.endsWith(`/${DATA}`) ? match(trim(pathname.slice(0, -DATA.length - 1) || '/')) : null
+      if (data && guardedData(data.route)) return true
       return Boolean(found ? modeFor(found.route.path, modes) === 'server' : matchEndpoint(trim(pathname)))
     },
     /** Whether a route (as its file names it) has a load(). */
     /** Whether a route's load() mentions cookies (its source text): for clarusjs explain. */
     async readsCookies(route) {
-      const found = routes.find((r) => r.path === route)
+      const found = listedRoute(route)
       const dataFile = found && `/${found.file.replace(/\.[^./]+$/, '.load.ts')}`
       const mod = dataFile && data[dataFile] ? await data[dataFile]!() : undefined
       return !!mod?.load && /\bcookies\b/.test(String(mod.load))
     },
     async hasLoader(path) {
-      const route = routes.find((r) => r.path === path)
+      const route = listedRoute(path)
       const file = route && `/${route.file.replace(/\.[^./]+$/, '.load.ts')}`
       return Boolean(file && data[file] && typeof (await data[file]!()).load === 'function')
     },
@@ -612,7 +618,7 @@ export function createHandler(
         const add = (path: string) => {
           out.push(path)
           // A client page's data, fetched by the router: written next to its shell.
-          if (mode === 'client') out.push(path === '/' ? `/${DATA}` : `${path}/${DATA}`)
+          if (mode === 'client') { if (!guardedData(route)) out.push(path === '/' ? `/${DATA}` : `${path}/${DATA}`) }
           // A static page's fragment, for fragment navigation.
           else if (options.fragments) out.push(path === '/' ? `/${FRAG}` : `${path}/${FRAG}`)
         }
@@ -834,6 +840,10 @@ export function createHandler(
       if (!found) return notFound()
       // A server route's page, fragment, redirect or error is rendered for this visitor.
       if (mode === 'server') visitor.only = true
+      // A guarded client route (#1545): its data is the visitor's, its shell nobody's (no guards, no load()).
+      const perData = wantsData && guardedData(found.route)
+      const publicShell = mode === 'client' && !wantsData && guardedData(found.route)
+      if (perData) visitor.only = true
       // A prerendered dynamic route only has the pages its entries() lists, as on a static host.
       try {
         if (mode !== 'server' && found.route.keys.length && !(await listed(found.route, found.params))) return notFound()
@@ -846,7 +856,7 @@ export function createHandler(
         return fail(`${found.route.file}: component loaders don't run in client routes yet (${componentFiles.map((f) => f.replace(/^\//, '')).join(', ')}); make the route 'static' or 'server'`)
       }
       // A guard over a route built once would never run in production: an error.
-      if (mode !== 'server' && !statusPage) {
+      if (mode === 'static' && !statusPage) {
         try {
           await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
         } catch (err) {
@@ -858,7 +868,7 @@ export function createHandler(
       try {
         // A status page renders within this request, whatever its mode: its guards run per request when they run.
         const guard = !statusPage || data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
-        const stop = guard ? await guarded(found.route.file, !statusPage && mode !== 'server', { params: found.params, locals, request: pageRequest, cookies, url }) : undefined
+        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url }) : undefined
         if (stop) return errored(stop)
       } catch (err) {
         return fail((err as Error).message, err)
@@ -876,11 +886,11 @@ export function createHandler(
         return fail(`${dataFile}: import failed: ${(err as Error)?.message ?? err}`, err)
       }
       if (request.signal.aborted) return gone()
-      if (mod?.load) {
+      if (mod?.load && !publicShell) {
         let loaded: unknown
         try {
           // A route that isn't 'server' is built once for everyone: its load() can't use a visitor's cookies or headers.
-          const once = modeFor(found.route.path, modes) !== 'server'
+          const once = modeFor(found.route.path, modes) !== 'server' && !perData
           const setStatus = (code: number) => {
             if (once) throw new Error(`${found.route.path} sets its status, but static and client routes are built once, as files a host serves with 200: make it 'server' (routes in vite.config.ts)`)
             if (!Number.isInteger(code) || (code !== 200 && (code < 400 || code > 599))) throw new Error(`status(${code}): a page is served with 200 or an error status (400 to 599)`)
@@ -947,8 +957,10 @@ export function createHandler(
         }
         if (request.signal.aborted) return gone()
       }
-      let html: string
-      try {
+      let html = ''
+      // ponytail: a guarded client route's shell has the site's head only (its page needs its data to render); a
+      // per-page title there needs a load()-free head export.
+      if (!publicShell) try {
         const module = await found.route.load()
         if (request.signal.aborted) return gone()
         // Awaited: a page or a component in it may await in its <script server> (#430). Component loaders' data is

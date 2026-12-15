@@ -7,7 +7,7 @@ import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
 import { prerender, routeToFile, writeFlatPages } from './build.ts'
-import { writeManifest } from './manifest.ts'
+import { isClientShell, writeManifest } from './manifest.ts'
 import { writeNetlifyFunction } from './netlify.ts'
 import { writeVercelOutput } from './vercel.ts'
 import { writeCloudflareWorker } from './cloudflare.ts'
@@ -72,7 +72,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const prerenderMs = lap()
     // Links between pages and to anchors, checked against what was written.
     const pageRoutes = routes.filter((r) => !/\/(__data\.json|index\.frag\.html)$/.test(r))
-    const clientRoutes = pageRoutes.filter((r) => routes.includes(r === '/' ? '/__data.json' : `${r}/__data.json`))
+    // A guarded client route has no data file (#1545): its shell's route table says what it is.
+    const clientRoutes = pageRoutes.filter((r) => routes.includes(r === '/' ? '/__data.json' : `${r}/__data.json`) || isClientShell(readFileSync(resolve(out, routeToFile(r)), 'utf8')))
     // A page's own sitemap markers (opt-out, lastmod): read, then removed from every built page (error pages and
     // client routes too, before 404.html and 500.html are copied), whether a sitemap is written or not.
     const markers = new Map<string, { out: boolean; lastmod?: number }>()
@@ -250,7 +251,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // Adapters last: they copy dist/client as it ships (no .vite manifest). The base's path: an absolute base
     // (https://cdn.example/docs/) is served at /docs/.
     if (options.adapter === 'vercel') writeVercelOutput(builder.config.root, out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
-    if (options.adapter === 'cloudflare') writeCloudflareWorker(out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
+    if (options.adapter === 'cloudflare') writeCloudflareWorker(out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true, builder.config.root)
     // Where the time went: a slow build shows which phase to look at. Reading happens in the config hook, before
     // Vite's first line (once per process: a watch rebuild reads from the caches).
     const checksMs = lap()

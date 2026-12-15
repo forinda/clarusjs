@@ -28,6 +28,8 @@ export function netlifyPaths(route: string, fragments = false): string[] {
     if (key !== undefined) return `:${valid(key) ? key : fresh()}${['', '+', '*'][segmentParam(seg)!.rest]}`
     return seg.replace(/[:*?+(){}\\]/g, '\\$&') // literal text, not pattern syntax
   }).join('/')
+  // A guarded client route's data (#1545) is a file name: no folder, no fragment.
+  if (route.endsWith('/__data.json')) return [path]
   const paths = path === '/' || path === '' ? ['/'] : [path, `${path}/`]
   // The page's fragment, for fragment navigation, comes from the same function.
   if (fragments) paths.push(path === '/' || path === '' ? '/index.frag.html' : `${path}/index.frag.html`)

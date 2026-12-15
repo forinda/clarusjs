@@ -102,9 +102,41 @@ test.each([
   expect(await response.text()).not.toContain('secret page')
 })
 
-test.each([['static', undefined], ['client', 'client']] as const)('a guard over a %s route (built once, served as a file) is an error naming the route', async (_, mode) => {
-  const site = createHandler({ '/src/pages/stat/index.tscl': page }, { ...(mode ? { modes: { '/stat': mode } } : {}), guards: { '/src/pages/stat/+guard.ts': async () => ({ guard: () => {} }) } })
+test('a guard over a static route (built once, served as a file) is an error naming the route', async () => {
+  const site = createHandler({ '/src/pages/stat/index.tscl': page }, { guards: { '/src/pages/stat/+guard.ts': async () => ({ guard: () => {} }) } })
   const { response, errors } = await quietly(() => site.fetch(new Request('https://x.test/stat')))
   expect(response.status).toBe(500)
   expect(errors).toMatch(/\/stat.*'server'/)
+})
+
+// #1545: a guarded client route's markup (shell, page module) stays public; its __data.json is answered per request,
+// through its guards and load(), and is private to the visitor.
+test('a guarded client route: the shell is public, its data runs the guards and load() per request, privately', async () => {
+  const ran: string[] = []
+  const site = createHandler({ '/src/pages/app/[id].tscl': async () => ({ render: (p: any) => `<h1>${p.who ?? 'shell'}</h1>` }) }, {
+    modes: { '/app/*': 'client' },
+    client: { '/app/[id]': '/app.js' },
+    data: { '/src/pages/app/[id].load.ts': async () => ({ entries: () => [{ id: '1' }], load: ({ cookies, params }: any) => { ran.push('load'); return { who: `${cookies.get('user')} ${params.id}` } } }) },
+    guards: { '/src/pages/app/+guard.ts': async () => ({ guard: ({ cookies, url }: any) => { ran.push(`guard ${url.pathname}`); if (!cookies.get('user')) return new Response(null, { status: 303, headers: { location: '/login' } }) } }) },
+  })
+  const shell = await site.fetch(new Request('https://x.test/app/1'))
+  expect(shell.status).toBe(200)
+  expect(await shell.text()).toContain('id="cl-routes"')
+  expect(ran).toEqual([]) // nothing about a visitor in a file served to everyone
+  const out = await site.fetch(new Request('https://x.test/app/1/__data.json'))
+  expect([out.status, out.headers.get('location')]).toEqual([303, '/login'])
+  const ok = await site.fetch(new Request('https://x.test/app/1/__data.json', { headers: { cookie: 'user=ada' } }))
+  expect(await ok.json()).toEqual({ id: '1', who: 'ada 1' })
+  expect(ok.headers.get('cache-control')).toBe('private, no-store')
+  expect(ran).toEqual(['guard /app/1', 'guard /app/1', 'load'])
+  // What a host sends to the handler, and what the build writes.
+  expect(site.serverRoutes).toContain('/app/[id]/__data.json')
+  expect([site.isServerPath('/app/1/__data.json'), site.isServerPath('/app/1')]).toEqual([true, false])
+  expect(await site.paths()).toEqual(['/app/1'])
+})
+
+test('a root guard over a static page names itself and says what to do', async () => {
+  const site = createHandler({ '/src/pages/index.tscl': page }, { guards: { '/src/pages/+guard.ts': async () => ({ guard: () => {} }) } })
+  const { errors } = await quietly(() => site.fetch(new Request('https://x.test/')))
+  expect(errors).toContain("src/pages/+guard.ts: a guard runs per request, on 'server' routes and on a 'client' route's data; / is built once (a public file): make it 'server' or 'client', or move the guard into the folder it protects")
 })

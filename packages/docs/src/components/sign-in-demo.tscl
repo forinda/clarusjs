@@ -1,12 +1,14 @@
 {{--
   The Auth and cookies guide's demo: an island that signs in through an endpoint. The cookie is HttpOnly, so this
-  script never sees it; it asks /api/demo-session who is signed in.
+  script never sees it; the session store (stores/session.ts) asks /api/demo-session who is signed in, and tells the
+  visitor's other tabs.
 --}}
 
 <script>
-  import { browser } from 'clarusjs/runtime'
+  import { refresh, session, setSession, unchecked } from '../stores/session.ts'
 
-  let user = state({ name: '' }) // signed out: no name
+  let user = shared(session) // undefined: not known yet; null: signed out
+  let failed = shared(unchecked) // the check failed: still unknown, so the form stays, with a retry
   let message = state('')
 
   // body: JSON text, or '' for none.
@@ -18,17 +20,17 @@
     })
     const data = await response.json()
     message = data.error ?? ''
-    if (!data.error) user = data.user ?? { name: '' }
+    if (!data.error) setSession(data.user)
   }
 
   // name: the form's field, from $values.
   const signIn = (name) => call('POST', JSON.stringify({ name }))
-
-  if (browser) call('GET')
 </script>
 
 <div class="demo-panel sign-in-demo">
-  @if (user.name) {
+  @if (user === undefined && !failed) {
+    <p class="demo-muted">Checking…</p>
+  } @else if (user) {
     <p class="signed-in">
       Signed in as <strong>{{ user.name }}</strong
       >.
@@ -39,6 +41,9 @@
       <label>Name <input name="name" autocomplete="off" /></label>
       <button type="submit">Sign in</button>
     </form>
+  }
+  @if (failed) {
+    <p class="demo-muted">Couldn't check whether you're signed in. <button type="button" (click)="refresh()">Check again</button></p>
   }
   <p class="demo-muted" role="status">{{ message }}</p>
 </div>

@@ -1,0 +1,4 @@
+<script lang="ts">
+const { who } = defProps<{ who: string }>()
+</script>
+<h1>Vault of {{ who }}</h1>

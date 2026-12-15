@@ -100,6 +100,9 @@ export function describeRoute(route: string, html: string, opts: { base: string;
 }
 
 /** Describe every prerendered route and write `<distDir>/clarusjs-manifest.json`. */
+/** @internal A client route's shell: the page has its route table, the router's <script id="cl-routes">. */
+export const isClientShell = (html: string) => /<script\b[^>]*\sid="cl-routes"/.test(html)
+
 export function writeManifest(distDir: string, routes: string[], base: string, loaded: string[] = [], server: { route: string; loader: boolean; cookies?: boolean }[] = [], parts: RouteParts[] = []): Manifest {
   const client = resolve(distDir, 'client')
   const chunks = JSON.parse(readFileSync(resolve(client, '.vite/manifest.json'), 'utf8')) as ChunkGraph
@@ -112,10 +115,12 @@ export function writeManifest(distDir: string, routes: string[], base: string, l
   const dataFile = (route: string) => (route === '/' ? '/__data.json' : `${route}/__data.json`)
   for (const route of routes) {
     if (route.endsWith('/__data.json') || route.endsWith('/index.frag.html')) continue // data and fragments, not pages
-    const isClient = routes.includes(dataFile(route))
+    const html = readFileSync(resolve(client, routeToFile(route)), 'utf8')
+    // A client route's shell (a guarded one has no data file: its data is a server route, #1545).
+    const isClient = routes.includes(dataFile(route)) || isClientShell(html)
     // A client route's loader runs when its data file is written.
     const ran = loaded.includes(route) || (isClient && loaded.includes(dataFile(route)))
-    manifest.routes[route] = describeRoute(route, readFileSync(resolve(client, routeToFile(route)), 'utf8'), { base, chunks, size, loaded: ran, client: isClient })
+    manifest.routes[route] = describeRoute(route, html, { base, chunks, size, loaded: ran, client: isClient })
   }
   // Server routes have no HTML at build time: what they ship is decided per request.
   for (const { route, loader, cookies } of server) {
