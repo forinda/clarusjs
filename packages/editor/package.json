@@ -124,14 +124,14 @@
     "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.8",
-    "prosemirror-view": "^1.44.1"
+    "prosemirror-view": "^1.44.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "clarusjs": "workspace:^",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "sideEffects": false
