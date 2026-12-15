@@ -197,7 +197,7 @@ test('review: client routes under a base list their browser paths', async () => 
 }, 120_000)
 
 test('#35: with fragments on, static pages get index.frag.html; the manifest leaves fragments out', async () => {
-  expect(unscoped(readFileSync(resolve(root, 'dist/client/index.frag.html'), 'utf8')).replace(/<meta name="cl-build" content="[\w-]+">/, '')).toBe('<title>clarusjs</title><body><h1>Home</h1></body>')
+  expect(unscoped(readFileSync(resolve(root, 'dist/client/index.frag.html'), 'utf8')).replace(/<meta name="cl-build" content="[\w-]+">/, '')).toBe('<title>clarusjs</title><html lang="en"><body><h1>Home</h1></body>') // #904: the page's lang travels with it
   expect(unscoped(readFileSync(resolve(root, 'dist/client/blog/hello/index.frag.html'), 'utf8'))).toContain('<h1>Post hello</h1>')
   expect(existsSync(resolve(root, 'dist/client/app/one/index.frag.html'))).toBe(false) // client routes render in the browser
   const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))

@@ -292,3 +292,18 @@ test('swap() imports the new page\'s eager islands before the swap, as the loade
   await new Promise((r) => setTimeout(r, 50))
   expect(loads.sort()).toEqual(['a Old', 'c Old'])
 })
+
+// #904 item 7 (#905 item 4): a swap takes the new page's language and direction; a page that sets none clears them.
+test('#904: swap() sets <html lang> and dir from the new page, and clears them when it sets none', async () => {
+  const root = document.documentElement
+  root.setAttribute('lang', 'en')
+  try {
+    document.body.innerHTML = '<h1>Old</h1>'
+    await swap(new URL('http://x/fr'), async () => new Response('<title>F</title><html lang="ar" dir="rtl"><body><h1>F</h1></body>'))
+    expect([root.lang, root.dir]).toEqual(['ar', 'rtl'])
+    await swap(new URL('http://x/en'), async () => new Response('<title>E</title><html lang="en"><body><h1>E</h1></body>'))
+    expect([root.lang, root.dir]).toEqual(['en', ''])
+    await swap(new URL('http://x/none'), async () => new Response('<title>N</title><body><h1>N</h1></body>'))
+    expect(root.lang).toBe('')
+  } finally { root.removeAttribute('lang'); root.removeAttribute('dir') }
+})
