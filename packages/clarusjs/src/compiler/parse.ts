@@ -295,6 +295,12 @@ export function parse(source: string, file: string): ParsedFile {
       } else if (c === '/' && (source[j + 1] === '*' || source[j + 1] === '/')) {
         if (!open.length && source[j + 1] === '/') return j
         j = comment(j)
+      } else if (c === '/' && !/[\w$)\]'"`]/.test(source.slice(from, j).trimEnd().at(-1) ?? '')) {
+        // A regex literal in a default (no operand before it): to its closing '/', past escapes and [classes] (#1512)
+        for (let cls = false; ++j < source.length && source[j] !== '\n' && (cls || source[j] !== '/');) {
+          if (source[j] === '\\') j++
+          else if (source[j] === '[' || source[j] === ']') cls = source[j] === '['
+        }
       } else if (c === '(' || c === '[' || c === '{' || (angles && c === '<')) open.push(c)
       else if (c === ')' || c === ']' || c === '}' || (angles && c === '>' && source[j - 1] !== '=')) open.pop()
     }

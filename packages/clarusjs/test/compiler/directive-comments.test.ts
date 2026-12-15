@@ -60,3 +60,10 @@ test('a sequence of trailing comments after @import and @event is skipped', () =
   expect(p.imports.map((m) => [m.name, m.from])).toEqual([['card', './card.tscl']])
   expect(p.events.map((e) => [e.name, e.type])).toEqual([['close', 'void']])
 })
+
+test('a regex literal default with // or /* in it is the whole default', () => {
+  const src = "@input a: RegExp = /https?:\\/\\// // note\n@model b: RegExp = /[/*]/\n@context c: RegExp = /x*/\n<p>{{ a }}</p>\n"
+  const p = parse(src, 'x.tscl')
+  expect([...p.inputs, ...p.contexts].map((i) => [i.name, i.default])).toEqual([['a', '/https?:\\/\\//'], ['b', '/[/*]/'], ['c', '/x*/']])
+  expect(p.nodes.length).toBeGreaterThan(0)
+})
