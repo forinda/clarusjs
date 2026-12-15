@@ -526,6 +526,32 @@ test('#830: check reports a prop name that isn\'t a JavaScript name at the name'
   expect(errors[0]).toEqual({ message: expect.stringMatching(/^"data-x" isn't a variable name/), offset: src.indexOf("'data-x'") })
 })
 
+test('#1456: a located script error stays one error: recovery blanks the prop, not the rest of its line', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const src = "<script lang=\"ts\">\nconst { label } = defProps<{ 'data-x': string; label: string }>()\n</script>\n<p>{{ label }}</p>\n"
+  const { result, errors } = generateTolerant(src, 'x.tscl')
+  expect(errors).toEqual([{ message: expect.stringMatching(/^"data-x" isn't a variable name/), offset: src.indexOf("'data-x'") }])
+  expect(result!.code).toMatch(/\blabel: string/) // label is still a prop
+})
+
+test('#1456: an error in a factory call blanks the name it is about, wherever its statement ends', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  for (const src of [
+    '<script lang="ts">\nconst { label: l } = defProps<{ label: string }>()\nlet n = state(0)\n</script>\n<p>{{ n }}</p>\n',
+    '<script lang="ts">\nconst { label: l,\n  size } = defProps<{ label: string; size: number }>()\n</script>\n<p>{{ size }}</p>\n',
+  ]) {
+    const { result, errors } = generateTolerant(src, 'x.tscl')
+    expect(errors).toEqual([{ message: expect.stringMatching(/renaming it \(label: l\) isn't supported/), offset: src.indexOf('label: l') }])
+    expect(result).not.toBeNull()
+  }
+})
+
+test('#1456: an error repeated past the end of the file, where repairs append, is reported once', async () => {
+  const { generateTolerant } = await import('../../src/check/generate.ts')
+  const { errors } = generateTolerant('<script>\nlet a = (\n', 'x.tscl')
+  expect(errors.map((e) => e.message)).toEqual(['unclosed <script>', 'script: Unexpected token'])
+})
+
 test('effect() without an import type-checks, as state() and derived() do; its callback\'s cleanup and its stop are typed', () => {
   expect(check({
     'a.tscl': '<script lang="ts">\n  let n = state(0)\n  function wire(el: HTMLElement): () => void {\n    const stop = effect(() => { el.textContent = String(n); return () => {} })\n    return stop\n  }\n</script>\n<p [use]="wire" (click)="n++">x</p>\n',

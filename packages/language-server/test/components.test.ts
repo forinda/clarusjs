@@ -72,6 +72,11 @@ test('completion: component tags, then their inputs, models and events as bindin
   expect(attrs).toEqual(expect.arrayContaining(['[title]', '[user]', '[open]', '[(open)]', '(rate)']))
 })
 
+test('#1452: completion offers @event, @layout, @extends and @transition', async () => {
+  const { at } = await setup()
+  for (const d of ['@event', '@layout', '@extends', '@transition']) expect(labels(at(`<p>\n${d.slice(0, 3)}§`, completions))).toContain(d)
+})
+
 test('completion: directives, and import paths to .tscl files', async () => {
   const { at } = await setup()
   expect(labels(at('<p>\n@i§', completions))).toEqual(expect.arrayContaining(['@if', '@import', '@input']))
