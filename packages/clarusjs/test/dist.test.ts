@@ -21,6 +21,19 @@ test('every published export points at a built file with types', () => {
   }
 })
 
+test('the published declarations type-check on their own, from every export (none missing)', () => {
+  const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
+  const entries = Object.values(pkg.publishConfig.exports as Record<string, { types: string }>).map((e) => e.types)
+  execSync(`pnpm exec tsc --ignoreConfig --noEmit --skipLibCheck false --strict --module nodenext --target esnext --types node ${entries.join(' ')}`, { cwd: pkgDir, stdio: 'pipe' })
+}, 30_000)
+
+test('#1472: ships only the declarations an export reaches (the rest no import can name; package size)', () => {
+  for (const file of ['compiler/script.d.ts', 'cli/check.d.ts', 'check/generate.d.ts', 'vite/graph.d.ts', 'runtime/loader.d.ts']) {
+    expect(existsSync(`${dist}/${file}`), file).toBe(false)
+  }
+  expect(existsSync(`${dist}/compiler/script.js`)).toBe(true)
+})
+
 test('a top-level types field, for registries that look only there (TypeScript reads exports)', () => {
   const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
   expect(pkg.publishConfig.types).toBe(pkg.publishConfig.exports['./vite'].types)
