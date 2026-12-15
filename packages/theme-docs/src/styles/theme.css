@@ -353,6 +353,10 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 .toc li.sub, .toc-inline li.sub { padding-left: 14px; }
 .toc a, .toc-inline a { @apply text-muted no-underline; }
 .toc a:hover, .toc-inline a:hover { @apply text-accent; }
+/* The section being read is marked (#916), with CSS only: the list's links are scroll markers for their headings
+   (Chromium so far; elsewhere the list shows as before). */
+.toc ul { scroll-target-group: auto; }
+.toc a:target-current { @apply text-accent; font-weight: var(--ui-weight-semibold, 600); }
 .toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: var(--ui-radius-md, 8px); }
 .toc-inline > summary { @apply flex items-center cursor-pointer; min-height: 44px; padding: 0 14px; font-size: var(--text-md); font-weight: var(--ui-weight-semibold, 600); }
 .toc-inline ul { padding: 0 14px 12px; font-size: var(--text-md); }

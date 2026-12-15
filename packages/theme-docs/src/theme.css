@@ -1174,6 +1174,13 @@
   .toc a:hover, .toc-inline a:hover {
     color: var(--accent);
   }
+  .toc ul {
+    scroll-target-group: auto;
+  }
+  .toc a:target-current {
+    color: var(--accent);
+    font-weight: var(--ui-weight-semibold, 600);
+  }
   .toc-inline {
     display: none;
     border-style: var(--tw-border-style);
