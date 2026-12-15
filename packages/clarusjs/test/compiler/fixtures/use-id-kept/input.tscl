@@ -1,0 +1,16 @@
+{{-- #1570: ids made inside a data-cl-persist element (or a component written with it) come from the element's key's
+     space, and those made inside the data-cl-swap region from the page's region space: a fragment swap keeps the
+     persisted elements and the content outside the region with their ids, and the next page's never reuse them. --}}
+@import fieldRow from './field-row.tscl'
+<script lang="ts">
+  const props = defProps<{ key: string }>()
+</script>
+
+<div>
+  <header><fieldRow /></header>
+  <main data-cl-swap>
+    <div data-cl-persist="player"><fieldRow /></div>
+    <div [data-cl-persist]="props.key"><fieldRow /></div>
+    <fieldRow data-cl-persist="volume" />
+  </main>
+</div>

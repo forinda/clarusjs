@@ -30,6 +30,9 @@ export type IRNode =
   | { kind: 'connect'; expr: string; index: number }
   // A value read once for the nodes inside (a <select [value]>'s, an <option>'s): `name` is a generated __cl_ name.
   | { kind: 'let'; name: string; expr: string; nodes: IRNode[] }
+  // #1570: useId()'s id space for the nodes inside a data-cl-persist element (`key`: its key, an expression) or the
+  // data-cl-swap region (key null), so ids a fragment swap keeps never meet the next page's. Server only.
+  | { kind: 'ids'; key: string | null; nodes: IRNode[] }
   // [use]="behaviour" (#464): an element handed to a function in the browser (marked data-cl-u="index").
   | { kind: 'use'; expr: string; index: number }
   // @if / @else. block = -1 outside islands (plain server-side choice); inside an island, the block's marker index.
@@ -82,6 +85,10 @@ const CASE_CHECKED = new Set([...SPREAD_REFUSED, 'style', 'textarea', 'title', '
 // The data-cl- attributes authors write (the forms engine's step, field and message; fragment navigation's swap), which
 // may be written on a component's tag for its root (see the component case below). data-cl-persist is passed as a prop.
 const TAG_MARKS = new Set(['data-cl-step', 'data-cl-field', 'data-cl-message', 'data-cl-swap'])
+/** An attribute's value as an expression (a valueless one is ''), for #1570's id spaces; undefined for a binding of another kind. */
+const attrKey = (a: Attr): string | undefined =>
+  a.kind === 'static' ? JSON.stringify(a.value === true ? '' : a.value) : a.kind === 'prop' ? a.expr
+    : a.kind === 'interp' ? `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` : undefined
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
@@ -907,6 +914,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     selectModel = tag === 'select' ? (selectValue === undefined ? undefined : bindOnce(selectLets, 'sel', selectValue)) : tag === 'optgroup' || tag === 'option' ? selectModel : undefined
     const beforeContent = out
     if (selectLets.length) out = []
+    // #1570: a data-cl-persist element's content, and the data-cl-swap region's, make ids in their own space.
+    const spaceAttr = node.attrs.find((a) => a.name.toLowerCase() === 'data-cl-persist') ?? node.attrs.find((a) => a.name.toLowerCase() === 'data-cl-swap')
+    const space = !spaceAttr ? undefined : spaceAttr.name.toLowerCase() === 'data-cl-swap' ? null : attrKey(spaceAttr)
+    const beforeSpace = out
+    if (space !== undefined) out = []
     const keeps = KEEP_WHITESPACE.has(node.tag)
     if (keeps) keep++
     const outerTag = parentTag
@@ -925,6 +937,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     engineScope = outer
     selectModel = outerSelect
     loopNames = outerLoop
+    if (space !== undefined) {
+      const inner = out
+      out = beforeSpace
+      out.push({ kind: 'ids', key: space, nodes: inner })
+    }
     const wrap = (inner: IRNode[], over: { name: string; expr: string }[]) => over.reduceRight((nodes, l): IRNode[] => [{ kind: 'let', name: l.name, expr: l.expr, nodes }], inner)
     if (selectLets.length) {
       const inner = out
