@@ -972,3 +972,18 @@ test('#825: a passed [style] may be an object or an array', () => {
   })
   expect(check({ root, typescript }).diagnostics).toEqual([])
 })
+
+test('#1347: a catch-all that is not its route\'s last segment, or two catch-alls of one folder, are reported on the page', () => {
+  const root = project({
+    'src/pages/[...slug]/edit.tscl': '<h1>Edit</h1>\n',
+    'src/pages/docs/[...a].tscl': '<h1>A</h1>\n',
+    'src/pages/docs/[[...b]].tscl': '<h1>B</h1>\n',
+    'src/pages/blog/[...slug].tscl': '<h1>Blog</h1>\n',
+  })
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line}:${d.column} ${d.message}`).sort()).toEqual([
+    'src/pages/[...slug]/edit.tscl:1:1 [...slug] must be the last segment of /[...slug]/edit (a catch-all takes the rest of the path)',
+    'src/pages/docs/[[...b]].tscl:1:1 src/pages/docs/[...a].tscl and src/pages/docs/[[...b]].tscl are both catch-alls of /docs: remove one',
+  ])
+  expect(result.exitCode).toBe(1)
+})

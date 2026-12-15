@@ -50,3 +50,12 @@ test('the dev server answers with the error naming both files', async () => {
     await server.close()
   }
 }, 60_000)
+
+test('#1347: [...a] and [[...b]] in one folder clash; [id] beside [...slug] does not; a catch-all not last is refused', () => {
+  expect(routeClash(['src/pages/docs/[...a].tscl', 'src/pages/docs/[[...b]].tscl'])).toBe(
+    'clarusjs: src/pages/docs/[...a].tscl and src/pages/docs/[[...b]].tscl are both catch-alls of /docs: remove one',
+  )
+  expect(routeClash(['src/pages/docs/[...a].tscl', 'src/pages/docs/[...b]/index.tscl'])).toMatch(/both catch-alls of \/docs/)
+  expect(routeClash(['src/pages/docs/[id].tscl', 'src/pages/docs/[...slug].tscl', 'src/pages/docs/index.tscl', 'src/pages/[[...all]].tscl'])).toBeUndefined()
+  expect(routeClash(['src/pages/[...slug]/edit.tscl'])).toBe('clarusjs: src/pages/[...slug]/edit.tscl: [...slug] must be the last segment of /[...slug]/edit (a catch-all takes the rest of the path)')
+})

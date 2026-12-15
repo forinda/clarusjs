@@ -388,7 +388,11 @@ export function href<R extends RouteName>(
 ): string {
   const values = (params[0] ?? {}) as Record<string, string>
   const base = sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
-  return base + route.replace(/\[([^\]]+)\]/g, (_, key: string) => encodeURIComponent(values[key] ?? ''))
+  // A catch-all's value is a path: each of its segments encoded; an empty [[...rest]] is its folder (#1347).
+  return base + (route.replace(/\/\[(\[?)(\.{3})?([^\]]+)\]\]?/g, (_, optional: string, rest: string, key: string) => {
+    const value = values[key] ?? ''
+    return optional && !value ? '' : `/${rest ? value.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(value)}`
+  }) || '/')
 }
 
 /**

@@ -23,3 +23,14 @@ test('href(): the route with its params put in (encoded), under the site base', 
   expect(href('/users/[org]/[id]', { org: 'a b', id: 'x/y' })).toBe('/users/a%20b/x%2Fy')
   expect(href('/guide/holes')).toBe('/guide/holes')
 })
+
+test('#1347: a catch-all param is a string in routes.d.ts; href() fills it segment by segment', () => {
+  const out = routesDeclaration(['src/pages/docs/[...slug].tscl', 'src/pages/blog/[[...path]].tscl', 'src/pages/[lang]/[...rest].tscl'])
+  expect(out).toContain('    "/docs/[...slug]": { slug: string }')
+  expect(out).toContain('    "/blog/[[...path]]": { path: string }')
+  expect(out).toContain('    "/[lang]/[...rest]": { lang: string; rest: string }')
+  expect(href('/docs/[...slug]', { slug: 'guide/a b' })).toBe('/docs/guide/a%20b')
+  expect(href('/blog/[[...path]]', { path: '2026/x' })).toBe('/blog/2026/x')
+  expect(href('/blog/[[...path]]', { path: '' })).toBe('/blog')
+  expect(href('/[[...all]]', { all: '' })).toBe('/')
+})

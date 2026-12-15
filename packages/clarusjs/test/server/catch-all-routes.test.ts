@@ -95,3 +95,10 @@ test('a catch-all page answers its fragment at <path>/index.frag.html, not as pa
   expect(res.status).toBe(200)
   expect(await res.text()).toContain('{"slug":"a/b"}')
 })
+
+test('a catch-all that is not the last segment stops the handler, naming the file', () => {
+  expect(() => createHandler({ '/src/pages/[...slug]/edit.tscl': echo('x') })).toThrow(
+    'clarusjs: src/pages/[...slug]/edit.tscl: [...slug] must be the last segment of /[...slug]/edit (a catch-all takes the rest of the path)',
+  )
+  expect(() => createHandler({}, { endpoints: { '/src/pages/api/[...a]/[...b].ts': async () => ({}) } })).toThrow(/src\/pages\/api\/\[\.\.\.a\]\/\[\.\.\.b\]\.ts: \[\.\.\.a\] must be the last segment/)
+})

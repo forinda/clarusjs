@@ -228,24 +228,39 @@ const SEGMENTS = '[^/]+(?:/[^/]+)*'
  * '/users/[id]' → keys ['id'] and a RegExp that captures each segment; a last [...rest] captures the rest of the path,
  * [[...rest]] that or nothing. `rest`: 0 without a catch-all, 1 for [...rest], 2 for [[...rest]].
  */
-function compile(path: string): { keys: string[]; regex: RegExp; rest: number } {
+function compile(path: string, file?: string): { keys: string[]; regex: RegExp; rest: number } {
+  const problem = routeError(path)
+  if (problem && file) throw new Error(`clarusjs: ${file.replace(/^\//, '')}: ${problem}`)
   const keys: string[] = []
   let rest = 0
   let source = ''
   for (const seg of path.split('/').slice(1)) {
-    const r = REST.exec(seg)
-    const m = PARAM.exec(seg)
-    if (r) {
-      keys.push((r[1] ?? r[2])!)
-      rest = r[1] ? 1 : 2
-      source += r[1] ? `/(${SEGMENTS})` : `(?:/(${SEGMENTS}))?`
-    } else if (m) {
-      keys.push(m[1]!)
-      source += '/([^/]+)'
-    } else source += `/${seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+    const param = segmentParam(seg)
+    if (!param) source += `/${seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+    else {
+      keys.push(param.key)
+      rest = param.rest
+      source += [`/([^/]+)`, `/(${SEGMENTS})`, `(?:/(${SEGMENTS}))?`][param.rest]
+    }
   }
   // '/[[...all]]' also matches '/' itself
   return { keys, rest, regex: new RegExp(`^${source.startsWith('/') ? source : `/?${source}`}$`) }
+}
+
+/** @internal A path segment's parameter: its name and kind (0: [id], 1: [...rest], 2: [[...rest]]); undefined for literal text. */
+export function segmentParam(seg: string): { key: string; rest: number } | undefined {
+  const r = REST.exec(seg)
+  if (r) return { key: (r[1] ?? r[2])!, rest: r[1] ? 1 : 2 }
+  const m = PARAM.exec(seg)
+  return m ? { key: m[1]!, rest: 0 } : undefined
+}
+
+/** @internal Why a route (as its file names it) can't be one: a catch-all that isn't its last segment. */
+export function routeError(route: string): string | undefined {
+  const segments = route.split('/')
+  const at = segments.findIndex((seg) => REST.test(seg))
+  if (at !== -1 && at < segments.length - 1) return `${segments[at]} must be the last segment of ${route} (a catch-all takes the rest of the path)`
+  return undefined
 }
 
 /** @internal A route (as its file names it: '/docs/[...slug]') as the RegExp of the paths it answers. */
@@ -335,12 +350,12 @@ export function createHandler(
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
   const routes: Route[] = Object.entries(pages)
     .filter(([file]) => isPageFile(file))
-    .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file)) }))
+    .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file), file) }))
     .sort(byOrder)
   // Endpoints (src/pages/api/items.ts → /api/items), matched after pages; most fixed segments first, as for pages.
   const endpointRoutes = Object.entries(options.endpoints ?? {})
     .filter(([file]) => isPageFile(file)) // +guard.ts is a guard, not an endpoint
-    .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file)) }))
+    .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file), file) }))
     .sort(byOrder)
   const matchEndpoint = (pathname: string) => {
     for (const route of endpointRoutes) {
@@ -494,18 +509,18 @@ export function createHandler(
         if (!list) throw new Error(`${route.path} is a dynamic route: export entries() from ${dataFile} to list the pages to prerender`)
         for (const params of list) {
           add(route.path.split('/').map((seg) => {
-            const rest = REST.exec(seg)
-            const key = rest ? (rest[1] ?? rest[2])! : PARAM.exec(seg)?.[1]
-            if (key === undefined) return seg
+            const param = segmentParam(seg)
+            if (!param) return seg
+            const { key, rest } = param
             const value = (params as Record<string, unknown>)[key]
             // Each value fills one path segment (a catch-all's, each of its '/'-separated ones) and names a folder in the
             // build: never empty, '.' or '..'. A backslash or NUL could step out of that folder once decoded.
             // __data.json and index.frag.html are a page's data and fragment files, so they can't also name a page.
             // An empty [[...rest]] is its folder itself.
-            if (rest?.[2] && value === '') return null
+            if (rest === 2 && value === '') return null
             const parts = typeof value === 'string' ? (rest ? value.split('/') : [value]) : []
             if (!parts.length || parts.some((v) => v === '' || v === '.' || v === '..' || v === DATA || v === FRAG || /[/\\\0]/.test(v))) {
-              throw new Error(`${dataFile}: entries() gave ${JSON.stringify(value)} for "${key}"; ${rest ? 'each of its "/"-separated segments' : 'each value'} must be a non-empty string without ${rest ? '' : '"/" or '}"\\", and not ".", "..", "${DATA}" or "${FRAG}"${rest?.[2] ? ' (or "" for the folder itself)' : ''}`)
+              throw new Error(`${dataFile}: entries() gave ${JSON.stringify(value)} for "${key}"; ${rest ? 'each of its "/"-separated segments' : 'each value'} must be a non-empty string without ${rest ? '' : '"/" or '}"\\", and not ".", "..", "${DATA}" or "${FRAG}"${rest === 2 ? ' (or "" for the folder itself)' : ''}`)
             }
             return parts.map(encodeURIComponent).join('/')
           }).filter((seg) => seg !== null).join('/') || '/')
