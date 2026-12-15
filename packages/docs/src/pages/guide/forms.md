@@ -82,7 +82,7 @@ Inputs are read-only: a component never writes what its parent gives it. The one
 ```
 :::
 
-The model is named like its variable: `let value` is the model `value`, bound as `[(value)]`. Its default is a function returning it, used when no parent binds it.
+The model is named like its variable: `let value` is the model `value`, bound as `[(value)]`. Its default is a function returning it, used when no parent binds it, or when the parent's value is `undefined`. Then the field shows the default, but the parent's value stays `undefined` until the field writes.
 
 When the field writes `value`, the write goes to the form, which updates its state, and the new value comes back to the field as an input, in place. The form stays the one owner of the data. A field with no parent binding it (an island on its own) keeps the value itself.
 
