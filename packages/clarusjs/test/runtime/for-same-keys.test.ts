@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // #1299: a @for whose keys match its rows one for one (an item changed, as a path write or a two-way binding into
 // rows[$index] does) gives each row its item and skips the keyed diff and the reorder; anything else still diffs.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { attachAll } from '../../src/runtime/loader.ts'
 import { importCode } from '../helpers.ts'
@@ -77,4 +77,22 @@ test('a list with a hole (delete rows[i]) still updates', async () => {
   expect(texts()).toBe('1,-,3')
   ;(document.querySelector('.add') as HTMLElement).click()
   expect(texts()).toBe('1,-,3,4')
+})
+
+test('#842: the dev warning for a repeated key prints an object key readably, and a cyclic one without throwing', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    await mount(`<script lang="ts">
+  const k = { id: 7 }
+  let on = state(true)
+  const cyc = () => { const c: any = {}; c.self = c; return [{ c, v: 'p' }, { c, v: 'q' }] }
+</script>
+<div><ul>@for (d of on ? [{ k, v: 'x' }, { k, v: 'y' }] : []; track d.k) {<li>{{ d.v }}</li>}@for (d of on ? cyc() : []; track d.c) {<li>{{ d.v }}</li>}</ul></div>
+`)
+    const msgs = warn.mock.calls.map((a) => String(a[0])).filter((m) => m.includes('duplicate key'))
+    expect(msgs).toHaveLength(2)
+    expect(msgs[0]).toContain('duplicate key {"id":7}')
+    expect(msgs[1]).toContain('duplicate key [object Object]')
+    expect(texts()).toBe('x,y,p,q')
+  } finally { warn.mockRestore() }
 })
