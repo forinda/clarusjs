@@ -120,7 +120,9 @@ test('explain: a route is a path, never a flag (--json, --root=…)', async () =
     expect(r.result.isError, bad).toBe(true)
     expect(text(r), bad).toMatch(/route must start with \//)
   }
-  expect(text(await call(mcp(root), 'explain', { route: '/admin' }))).toContain('/admin')
+  const ok = await call(mcp(root), 'explain', { route: '/admin', json: true })
+  expect(ok.result.isError).toBeFalsy()
+  expect(JSON.parse(text(ok))).toMatchObject({ route: '/admin', mode: 'server' })
 }, 30_000)
 
 test('docs_search: the best sections of the docs, with their URLs, fetched once and cached', async () => {

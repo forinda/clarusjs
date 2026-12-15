@@ -284,8 +284,9 @@ describe('--flow', () => {
   // #1545: a guarded client route's data is answered per request: handle(), its guards, its load(); then the router.
   test('client route under a guard: the shell is a file, its data comes from the server', () => {
     const root = site(['src/server.ts', 'src/pages/vault.tscl', 'src/pages/vault.load.ts'])
-    const manifest = { version: 1, routes: { ...routes, '/vault': { mode: 'client' as const, html: 'vault/index.html', loader: null, ...none, guards: ['src/pages/+guard.ts'] } } }
-    writeFileSync(resolve(root, 'dist/clarusjs-manifest.json'), JSON.stringify(manifest))
+    const data = (loader: 'request' | null) => ({ mode: 'server' as const, html: null, loader, ...none })
+    const write = (loader: 'request' | null) => writeFileSync(resolve(root, 'dist/clarusjs-manifest.json'), JSON.stringify({ version: 1, routes: { ...routes, '/vault': { mode: 'client' as const, html: 'vault/index.html', loader: null, ...none, guards: ['src/pages/+guard.ts'] }, '/vault/__data.json': data(loader) } }))
+    write('request')
     expect(steps(root, '/vault', 'full').map(line)).toEqual([
       'server handle src/server.ts skipped',
       'host file dist/client/vault/index.html continued',
@@ -295,6 +296,9 @@ describe('--flow', () => {
       'browser render src/pages/vault.tscl continued',
       'browser swap src/pages/vault.tscl answered',
     ])
+    // review: its .load.ts may export entries() only; the data's own entry says whether a load() runs.
+    write(null)
+    expect(steps(root, '/vault', 'full').map(line)).not.toContain('server load src/pages/vault.load.ts continued')
   })
 
   test('back: the navigator of the page it goes to (the router for a client route, fragments otherwise)', () => {

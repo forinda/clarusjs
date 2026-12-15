@@ -181,6 +181,40 @@ test('#1545: a first render whose data redirects goes where the redirect leads',
   }
 })
 
+// #1587 review: a navigation taken over while the redirect's target is fetched wins; the stale redirect doesn't replace it.
+test('#1545: a first-render redirect found after a newer navigation started is dropped', async () => {
+  vi.resetModules()
+  let current = 0
+  const real = await import('../../src/runtime/navigate.ts')
+  vi.doMock('../../src/runtime/navigate.ts', () => ({ ...real, get latest() { return current } }))
+  history.replaceState(null, '', '/app/9')
+  const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
+  routes.dataset.title = '%s'
+  routes.dataset.base = '/'
+  shell.remove()
+  document.head.append(routes)
+  let followed!: () => void
+  vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
+    if (init?.redirect === 'manual') return { ok: false, status: 0, type: 'opaqueredirect' }
+    await new Promise<void>((done) => (followed = done))
+    return { ok: true, status: 200, url: 'https://x.test/login' }
+  })
+  const replace = vi.spyOn(location, 'replace').mockImplementation(() => {})
+  try {
+    await import('../../src/runtime/router.ts?first=' + 'stale')
+    await vi.waitFor(() => expect(followed).toBeTypeOf('function'))
+    current = 1 // the visitor clicked a link meanwhile
+    followed()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(replace).not.toHaveBeenCalled()
+  } finally {
+    vi.doUnmock('../../src/runtime/navigate.ts')
+    replace.mockRestore()
+    routes.remove()
+    history.replaceState(null, '', '/')
+  }
+})
+
 test('review: under a base, the route table holds browser paths and data stays under the base', async () => {
   const based = [{ p: '/docs/app/[id]', r: '/docs/r.js' }]
   const get = vi.fn(async () => new Response('{}'))

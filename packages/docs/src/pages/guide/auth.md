@@ -58,6 +58,10 @@ The pieces, each a few lines:
      cookies.delete('session')
      return Response.json({ ok: true })
    }
+
+   // Who is signed in, for the page's islands (see the session store below).
+   export const GET: RequestHandler = ({ locals }) =>
+     Response.json({ user: locals.user ? { name: locals.user.name } : null }, { headers: { 'cache-control': 'private, no-store' } })
    ```
 
 3. **A server route** uses `locals.user`, and sends visitors who aren't signed in to the sign-in page:
@@ -142,7 +146,7 @@ Endpoints refuse writes from other sites: a `POST` whose `Origin` isn't your sit
 
 ## Client routes and open pages
 
-A static page or a [client route](/guide/client-routes) is a file everyone gets, so nothing in the browser can keep a secret there: a check in the browser only decides what to show. Protect the data instead. An endpoint answers from `locals.user` (a `401` when there is none), and a client route under a [guard](#guarding-a-folder) gets its data per request, after the guard. The page then asks the server who is signed in.
+A static page or a [client route](/guide/client-routes) is a file everyone gets, so nothing in the browser can keep a secret there: a check in the browser only decides what to show. Protect the data instead. An endpoint answers from `locals.user` (a `401` when there is none), and a client route under a [guard](#guarding-a-folder) gets its data per request, after the guard: [this one](/demos/client-members) renders in your browser, from data only a signed-in visitor gets. The page then asks the server who is signed in.
 
 ### A session store
 
@@ -156,26 +160,34 @@ export type User = { name: string }
 export const session = state<User | null | undefined>(undefined)
 
 const channel = browser && 'BroadcastChannel' in globalThis ? new BroadcastChannel('session') : undefined
+// Bumped by every change: a check that answers after a newer change (another tab signed out meanwhile) is dropped.
+let revision = 0
 
 /** Sets who is signed in here and in the visitor's other tabs (after signing in or out). */
 export function setSession(user: User | null) {
+  revision++
   session.set(user)
   channel?.postMessage(user)
 }
 
 /** Asks the server who is signed in. */
 export async function refresh() {
+  const asked = ++revision
   const response = await fetch('/api/session')
-  if (response.ok) session.set((await response.json()).user)
+  if (response.ok && asked === revision) session.set((await response.json()).user)
 }
 
 if (browser) {
-  channel?.addEventListener('message', (event) => session.set(event.data))
+  channel?.addEventListener('message', (event) => {
+    revision++
+    session.set(event.data)
+  })
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh())
   refresh()
 }
 ```
 
+- **When the check fails** (offline, a server error), the session is still unknown, not signed out: keep the sign-in form available and offer a retry, as the demo does.
 - **Keep it current:** on load, when the tab comes back (the session may have ended meanwhile), after any `401` from an endpoint (call `refresh()`), and from the visitor's other tabs. Sign in here and open this page in another tab: both demos follow.
 - **On a server route the page already knows.** Pass `locals.user` from `load()` as a prop and render it, so the first paint is right; the store takes over in the browser.
 - **Leave a protected page when the session ends,** from an island on it:
@@ -203,12 +215,12 @@ import { from } from 'clarusjs/interop'
 import { getAuth, onAuthStateChanged } from 'firebase/auth'
 
 const auth = getAuth(app)
-export const session = from((set) => onAuthStateChanged(auth, (user) => set(user && { name: user.displayName ?? '' })), { initial: undefined })
+export const session = from<{ name: string } | null | undefined>((set) => onAuthStateChanged(auth, (user) => set(user && { name: user.displayName ?? '' })), { initial: undefined })
 ```
 
 ```ts
 // with Supabase
-export const session = from((set) => supabase.auth.onAuthStateChange((_, s) => set(s && { name: s.user.email ?? '' })).data.subscription, { initial: undefined })
+export const session = from<{ name: string } | null | undefined>((set) => supabase.auth.onAuthStateChange((_, s) => set(s && { name: s.user.email ?? '' })).data.subscription, { initial: undefined })
 ```
 
 The server's user, from `locals`, paints first as a prop; the SDK takes over in the browser. A module's store is one object for every request on the server, so never write a visitor's user into it there.

@@ -25,23 +25,29 @@ export function cloudflareRoutes(route: string, prefix: string, fragments = fals
 
 // Cloudflare's static assets answer /x/name.html with a 307 to /x/name (Pages always; Workers by default, html_handling
 // 'auto-trailing-slash'), and a fragment request doesn't follow it (redirect: 'manual', #1543): every fragment
-// navigation would become a full load. A 200 rule in _redirects serves the file instead, first so a site's own
-// catch-all can't answer for it.
+// navigation would become a full load. A 200 rule in _redirects serves the file instead: after the site's exact
+// redirects (Cloudflare counts every rule after the first wildcard against its 100 dynamic ones), before its other
+// rules, so a catch-all can't answer for it.
+// ponytail: html_handling 'force-trailing-slash' redirects fragments with or without the rules; 'none' (read from the
+// project's wrangler config) serves them as they are, and the rewrite's target wouldn't exist, so no rules then.
 const FRAGMENT_RULES = ['/index.frag.html /index.frag 200', '/*/index.frag.html /:splat/index.frag 200']
-function serveFragments(client: string): void {
+function serveFragments(client: string, root?: string): void {
+  const config = root && ['wrangler.json', 'wrangler.jsonc', 'wrangler.toml'].map((f) => resolve(root, f)).find(existsSync)
+  if (config && /html_handling["']?\s*[:=]\s*["']none["']/.test(readFileSync(config, 'utf8'))) return
   const file = resolve(client, '_redirects')
   const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((l) => !FRAGMENT_RULES.includes(l.trim())) : []
-  writeFileSync(file, [...FRAGMENT_RULES, ...lines].join('\n').replace(/\n*$/, '\n'))
+  const exact = (l: string) => /^\s*\/\S*/.test(l) && !/[*:]/.test(l.trim().split(/\s+/)[0]!)
+  writeFileSync(file, [...lines.filter(exact), ...FRAGMENT_RULES, ...lines.filter((l) => !exact(l))].join('\n').replace(/\n*$/, '\n'))
 }
 
-export function writeCloudflareWorker(client: string, server: string, serverRoutes: string[], base: string, fragments = false): void {
+export function writeCloudflareWorker(client: string, server: string, serverRoutes: string[], base: string, fragments = false, root?: string): void {
   const worker = resolve(client, WORKER)
   const routesFile = resolve(client, '_routes.json')
   rmSync(worker, { recursive: true, force: true })
   rmSync(routesFile, { force: true })
   rmSync(resolve(client, '.assetsignore'), { force: true })
   const prefix = base.replace(/\/$/, '')
-  if (fragments) serveFragments(client)
+  if (fragments) serveFragments(client, root)
   // No server routes: static files only, which Pages serves itself, unless they sit under a base (the worker maps it).
   if (!serverRoutes.length && !prefix) return
   cpSync(server, resolve(worker, 'server'), { recursive: true })

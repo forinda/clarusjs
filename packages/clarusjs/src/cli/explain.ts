@@ -121,7 +121,8 @@ export function flowTrace(manifest: Manifest, path: string, flow: Flow, project:
     if (r.guards?.length) {
       if (project.handle) step('server', 'handle', 'src/server.ts')
       for (const guard of r.guards) step('server', 'guard', guard)
-      if (project.exists(loadOf(file))) step('server', 'load', loadOf(file))
+      // The data's own entry (a server route's) says whether a load() runs: a .load.ts may export entries() only.
+      if (manifest.routes[`${key.replace(/\/$/, '')}/__data.json`]?.loader) step('server', 'load', loadOf(file))
     } else step('host', 'file', `dist/client/${dir}__data.json`)
     for (const layout of r.layouts ?? []) step('browser', 'render', layout)
     step('browser', 'render', file)

@@ -1,0 +1,22 @@
+{{-- A client route under a guard (#1545): rendered in the browser from data only a signed-in visitor gets. --}}
+@import docsLayout from '~/layouts/docs.tscl'
+<script lang="ts">
+  const props = defProps<{
+    name: string
+  }>()
+</script>
+
+<docsLayout
+  [title]="'Members (client route)'"
+  [path]="'/guide/auth'"
+  [source]="'/demos/client-members'"
+  [description]="'A client route whose data only signed-in visitors get, protected by its folder guard.'"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <h1>Members, in the browser</h1>
+  <p class="lead client-members">Hello, {{ props.name }}. This page rendered in your browser from data the guard let through.</p>
+  <p>
+    Its markup is a public file; its <code>__data.json</code> is answered per request, after
+    <code>+guard.ts</code>. Back to the <a href="/guide/auth#client-routes-and-open-pages">Auth guide</a>.
+  </p>
+</docsLayout>

@@ -5,9 +5,10 @@
 --}}
 
 <script>
-  import { session, setSession } from '../stores/session.ts'
+  import { refresh, session, setSession, unchecked } from '../stores/session.ts'
 
   let user = shared(session) // undefined: not known yet; null: signed out
+  let failed = shared(unchecked) // the check failed: still unknown, so the form stays, with a retry
   let message = state('')
 
   // body: JSON text, or '' for none.
@@ -27,7 +28,7 @@
 </script>
 
 <div class="demo-panel sign-in-demo">
-  @if (user === undefined) {
+  @if (user === undefined && !failed) {
     <p class="demo-muted">Checking…</p>
   } @else if (user) {
     <p class="signed-in">
@@ -40,6 +41,9 @@
       <label>Name <input name="name" autocomplete="off" /></label>
       <button type="submit">Sign in</button>
     </form>
+  }
+  @if (failed) {
+    <p class="demo-muted">Couldn't check whether you're signed in. <button type="button" (click)="refresh()">Check again</button></p>
   }
   <p class="demo-muted" role="status">{{ message }}</p>
 </div>
