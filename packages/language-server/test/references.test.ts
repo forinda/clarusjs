@@ -7,7 +7,8 @@ import { expect, test } from 'vitest'
 import { URI } from 'vscode-uri'
 import { loadCompiler } from '../src/compiler.ts'
 import { Project } from '../src/project.ts'
-import { fileRenameEdits, references, renameEdits } from '../src/references.ts'
+import type { Range } from '@volar/language-service'
+import { fileRenameEdits, references, renameEdits, renameRange } from '../src/references.ts'
 
 async function setup(files: Record<string, string>) {
   const root = mkdtempSync(resolve(tmpdir(), 'cl-ls-refs-'))
@@ -75,4 +76,50 @@ test('kebab tags: renaming MyCard to MyTile renames <my-card> to <my-tile> and k
   const text = project.textOf(at('src/pages/kebab.tscl'))!
   const out = apply(project, renameEdits(project, at('src/pages/kebab.tscl'), text, text.indexOf('<my-card') + 2, 'MyTile')!)
   expect(out[at('src/pages/kebab.tscl')]).toBe("@import MyTile from '../components/card.tscl'\n<my-tile />\n<MyTile />\n")
+})
+
+// #878 / #879: components used by name (#458) have no @import line, so no name or specifier range.
+const byName = {
+  'src/components/info-box.tscl': '<aside></aside>\n',
+  'src/pages/home.tscl': "@import card from '../components/card.tscl'\n<info-box />\n<card />\n",
+  'src/pages/faq.tscl': '<p>x</p>\n<info-box></info-box>\n',
+}
+const negative = (l: { range: Range }) => l.range.start.character < 0 || l.range.end.character < 0 || l.range.start.line < 0
+
+test('#879 moving a page that uses a component by name: no edit at -1, its text intact', async () => {
+  const { project, at } = await setup({ ...files, ...byName })
+  const edit = fileRenameEdits([project], [[at('src/pages/home.tscl'), at('src/pages/deep/home.tscl')]])
+  const edits = Object.values(edit.changes ?? {}).flat()
+  expect(edits.filter(negative)).toEqual([])
+  expect(apply(project, edit)[at('src/pages/home.tscl')]).toBe("@import card from '../../components/card.tscl'\n<info-box />\n<card />\n")
+})
+
+test('#879 moving a component used by name: no edit at -1 in the files using it', async () => {
+  const { project, at } = await setup({ ...files, ...byName })
+  const edit = fileRenameEdits([project], [[at('src/components/info-box.tscl'), at('src/components/note-box.tscl')]])
+  expect(Object.values(edit.changes ?? {}).flat().filter(negative)).toEqual([])
+})
+
+test('#878 references on a by-name tag: its tags in every file using it, no negative ranges', async () => {
+  const { project, at } = await setup({ ...files, ...byName })
+  const text = project.textOf(at('src/pages/home.tscl'))!
+  const found = references(project, at('src/pages/home.tscl'), text, text.indexOf('<info-box') + 2)
+  expect(found.filter(negative)).toEqual([])
+  expect(found.map((l) => `${URI.parse(l.uri).fsPath.slice(at('src').length + 1)}:${l.range.start.line}:${l.range.start.character}`).sort()).toEqual(['pages/faq.tscl:1:1', 'pages/faq.tscl:1:12', 'pages/home.tscl:1:1'])
+})
+
+test('#878 a cursor at the start of a file is not on a by-name component\'s (missing) import name', async () => {
+  const { project, at } = await setup({ ...files, ...byName })
+  const text = project.textOf(at('src/pages/faq.tscl'))!
+  expect(references(project, at('src/pages/faq.tscl'), text, 0)).toEqual([])
+  expect(renameRange(project, at('src/pages/faq.tscl'), text, 0)).toBeUndefined()
+  expect(renameEdits(project, at('src/pages/faq.tscl'), text, 0, 'x')).toBeUndefined()
+})
+
+test('#878 renaming a by-name tag is refused: its name is its file\'s, and a new name would not resolve', async () => {
+  const { project, at } = await setup({ ...files, ...byName })
+  const text = project.textOf(at('src/pages/faq.tscl'))!
+  const offset = text.indexOf('<info-box') + 2
+  expect(renameRange(project, at('src/pages/faq.tscl'), text, offset)).toBeUndefined()
+  expect(renameEdits(project, at('src/pages/faq.tscl'), text, offset, 'x')).toBeUndefined()
 })
