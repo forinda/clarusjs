@@ -28,6 +28,8 @@ pnpm ui:dev         # ui.clarusjs.com (packages/ui-site); ui:build, ui:test, ui:
 pnpm changeset      # describe a change to a published package (commit the generated file)
 ```
 
+The docs e2e serves on port 4321 and its base suite (`pnpm --filter @clarusjs/docs test:e2e:base`) on 4331; ui-site's on 4322. Set `DOCS_PORT`, `DOCS_BASE_PORT` or `UI_PORT` to use another port, for example while another checkout's run holds the default (both suites build into the same `dist/`, so run them one after the other).
+
 Run both `pnpm test` and `pnpm typecheck` before calling work done. Any change to a published package needs a changeset.
 Releases are automated from `main` (see RELEASE.md): never run `npm publish` or `changeset publish` yourself.
 `pnpm build` compiles each package to `dist/`; the published `exports` come from `publishConfig.exports`.
