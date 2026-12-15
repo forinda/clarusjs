@@ -72,6 +72,9 @@ export function checkLinks(options: Options): LinkIssue[] {
     }
     return html.get(route)!
   }
+  // A page's ids, found once however many links point into it (#917: a section's pages all link to each other).
+  const idsOf = new Map<string, Set<string>>()
+  const targetsOf = (route: string) => idsOf.get(route) ?? idsOf.set(route, ids(read(route))).get(route)!
   const issues: LinkIssue[] = []
   for (const page of [...routes].filter((r) => !client.has(r))) {
     for (let href of hrefs(read(page))) {
@@ -104,7 +107,7 @@ export function checkLinks(options: Options): LinkIssue[] {
         continue
       }
       if (!anchor || !isPage || client.has(path)) continue
-      const targets = ids(read(path))
+      const targets = targetsOf(path)
       if (targets.has(anchor)) continue
       const guess = closest(anchor, targets)
       issues.push({ kind: 'anchors', page, href, message: `no #${anchor} on ${path}${guess ? ` (did you mean #${guess}?)` : ''}` })
