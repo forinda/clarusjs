@@ -897,6 +897,19 @@ function topLevelWrites(ast: N): { written: Set<string>; guarded: Set<string> } 
   return { written, guarded }
 }
 
+/**
+ * #1526: a script's top-level `const id = useId()` declarations (useId imported from clarusjs/runtime). An island's
+ * ids go into its state, so attach reuses the server's; a script with only these (and declarations) is stateless.
+ */
+export function useIds(imports: string[], body: string): N[] {
+  if (!imports.some((t) => importedAs(t, 'clarusjs/runtime').some((x) => x.name === 'useId'))) return []
+  const made = (d: N) => d.id.type === 'Identifier' && d.init?.type === 'CallExpression' && d.init.callee.type === 'Identifier' && d.init.callee.name === 'useId' && !d.init.arguments.length
+  return (parseScript(body).body as N[]).filter((n) => n.type === 'VariableDeclaration' && n.kind === 'const' && (n.declarations as N[]).every(made))
+}
+
+/** The names useIds() declares. */
+export const useIdNames = (imports: string[], body: string): string[] => useIds(imports, body).flatMap((n) => (n.declarations as N[]).map((d) => d.id.name as string))
+
 /** `printed` (a whole script) with `lines` after its last statement, indented as its first one. */
 function addLines(printed: string, code: string, ast: N, lines: string[]): string {
   if (!lines.length) return printed
@@ -909,7 +922,7 @@ function addLines(printed: string, code: string, ast: N, lines: string[]): strin
  * Rewrite a script (or event handler) for the browser. With `stateFromServer`, each top-level `let x = state(init)`
  * starts from the value the server rendered with (`__cl_state.x`) when there is one, so `init` isn't re-run.
  */
-export function rewriteClient(code: string, signals: Signals, options: { stateFromServer?: boolean; forms?: string } = {}): string {
+export function rewriteClient(code: string, signals: Signals, options: { stateFromServer?: boolean; forms?: string; ids?: string[] } = {}): string {
   const ast = parseScript(code)
   const hook = clientHook(code, signals, new WeakSet(), options.forms)
   if (!options.stateFromServer) return code.slice(0, ast.start) + print(ast, code, hook) + code.slice(ast.end)
@@ -923,6 +936,11 @@ export function rewriteClient(code: string, signals: Signals, options: { stateFr
       const name = node.id.name
       const init = print(node.init.arguments[0] as N, code, hook)
       return `${name} = state(__cl_state && ${JSON.stringify(name)} in __cl_state ? __cl_state.${name} : ${init})`
+    }
+    // const id = useId(): the id the server made (#1526); a new one only where the server's isn't there.
+    if (topLevel.has(node) && options.ids?.includes(node.id.name)) {
+      const name = node.id.name
+      return `${name} = __cl_state && ${JSON.stringify(name)} in __cl_state ? __cl_state.${name} : ${print(node.init, code, hook)}`
     }
     return hook(node, parent, key)
   }

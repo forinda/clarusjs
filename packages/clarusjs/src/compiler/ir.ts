@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
+import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -90,7 +90,9 @@ const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input'
  * by now), events it sends, browser work in its template, or a @model input (which it writes, even from a handler alone).
  */
 export function isIsland(parsed: ParsedFile, file: string, source: string): boolean {
-  const body = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start).body : ''
+  const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
+  // const id = useId() only names ids (#1526): the server makes them, and a component with nothing else ships nothing.
+  const body = useIds(split.imports.map((x) => x.text), split.body).reduce((b, n) => b.slice(0, n.start) + ' '.repeat(n.end - n.start) + b.slice(n.end), split.body)
   return (!!parsed.script && (hasStatements(body) || parsed.events.length > 0 || needsBrowser(parsed.nodes))) || parsed.inputs.some((i) => i.model)
 }
 
