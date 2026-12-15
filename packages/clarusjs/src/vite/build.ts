@@ -174,22 +174,26 @@ export function reachableComponents(root: string, start: string[], read: (file: 
     const file = queue.shift()!
     if (seen.has(file)) continue
     seen.add(file)
-    let imports: { from: string }[]
-    // With the automatic imports (#458, libraries too): a component used only by its tag is reachable as well.
-    try {
-      imports = parseFile(file, read(file), names).imports
-    } catch { continue } // compile errors are reported elsewhere
-    for (const { from } of imports) {
-      const spec = from.replace(/\?.*$/, '')
-      if (!extensions.some((e) => spec.endsWith(e))) continue
-      let target: string
-      try {
-        const found = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases) ?? resolvePackage(root, file, spec)
-        if (!found) continue // an unresolvable import is reported when the component compiles
-        target = realpathSync(found)
-      } catch { continue } // an unresolvable import is reported when the component compiles
-      if (!seen.has(target)) queue.push(target)
-    }
+    for (const target of importedComponents(root, file, read, extensions, aliases, names)) if (!seen.has(target)) queue.push(target)
   }
   return [...seen]
+}
+
+/** The component files `file` imports (one step of reachableComponents), as real paths. */
+export function importedComponents(root: string, file: string, read: (file: string) => string, extensions: string[], aliases: Alias[] = [], names?: ComponentNames): string[] {
+  let imports: { from: string }[]
+  // With the automatic imports (#458, libraries too): a component used only by its tag is reachable as well.
+  try {
+    imports = parseFile(file, read(file), names).imports
+  } catch { return [] } // compile errors are reported elsewhere
+  const out: string[] = []
+  for (const { from } of imports) {
+    const spec = from.replace(/\?.*$/, '')
+    if (!extensions.some((e) => spec.endsWith(e))) continue
+    try {
+      const found = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases) ?? resolvePackage(root, file, spec)
+      if (found) out.push(realpathSync(found)) // an unresolvable import is reported when the component compiles
+    } catch {} // an unresolvable import is reported when the component compiles
+  }
+  return out
 }

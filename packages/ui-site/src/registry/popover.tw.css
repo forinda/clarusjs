@@ -36,10 +36,25 @@
   :where([data-part='popover']) {
     @apply m-[calc(var(--ui-space)_*_1.5)] py-(--ui-space-3) px-[calc(var(--ui-space)_*_3.5)] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow) font-normal text-(length:--ui-font-size) leading-[1.5] font-(family-name:--ui-font);
   }
+  /* Opening and closing (#863): a fade and a slight scale, the same whichever side it lands on (a flip can't make it
+     wrong); it stays shown in the top layer while it fades out. */
+  :where([data-part='popover']) {
+    @apply [transition:opacity_var(--ui-duration-fast)_var(--ui-ease-standard),scale_var(--ui-duration-fast)_var(--ui-ease-standard),display_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete,overlay_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete];
+  }
+  :where([data-part='popover']:not(:popover-open)) {
+    @apply opacity-0 [scale:0.96];
+  }
+  @starting-style {
+    :where([data-part='popover']:popover-open) {
+      @apply opacity-0 [scale:0.96];
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       @apply transition-none!;
     }
   }

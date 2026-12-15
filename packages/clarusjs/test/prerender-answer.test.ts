@@ -59,3 +59,12 @@ test("#1531: a prerendered page's load() setting its status fails the build nami
   })
   expect(message).toContain("/x sets its status, but static and client routes are built once, as files a host serves with 200: make it 'server' (routes in vite.config.ts)")
 }, 120_000)
+
+test("handle() answering with its own Response while prerendering fails the build naming handle() and the fix", async () => {
+  const message = await build({
+    'src/pages/index.tscl': '<h1>Home</h1>\n',
+    'src/pages/x.tscl': '<h1>X</h1>\n',
+    'src/server.ts': "export function handle({ request }) {\n  if (new URL(request.url).pathname === '/x') return new Response(null, { status: 302, headers: { location: '/login' } })\n}\n",
+  })
+  expect(message).toBe("prerender /x: handle() in src/server.ts answered 302 → /login. A prerendered page can't depend on the request: make the route 'server' (routes: { '/x': 'server' }) or move the check to the client.")
+}, 120_000)

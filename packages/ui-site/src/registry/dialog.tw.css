@@ -63,10 +63,34 @@
   :where([data-part='title']) {
     @apply mt-0 mx-0 mb-(--ui-space-2) text-(length:--ui-text-lg);
   }
+  /* Opening and closing (#863): a fade and a slight scale, the same from any side, the exit as short as the entry;
+     display and overlay (allow-discrete) keep it shown in the top layer while it fades out. Under reduced motion: none. */
+  :where([data-part='dialog']:not([data-side])),
+  :where([data-part='dialog'])::backdrop {
+    @apply [transition:opacity_var(--ui-duration-fast)_var(--ui-ease-standard),scale_var(--ui-duration-fast)_var(--ui-ease-standard),display_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete,overlay_var(--ui-duration-fast)_var(--ui-ease-standard)_allow-discrete];
+  }
+  :where([data-part='dialog']:not([data-side], [open])) {
+    @apply opacity-0 [scale:0.96];
+  }
+  @starting-style {
+    :where([data-part='dialog'][open]:not([data-side])) {
+      @apply opacity-0 [scale:0.96];
+    }
+  }
+  :where([data-part='dialog']:not([open]))::backdrop {
+    @apply opacity-0;
+  }
+  @starting-style {
+    :where([data-part='dialog'][open])::backdrop {
+      @apply opacity-0;
+    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       @apply transition-none!;
     }
   }

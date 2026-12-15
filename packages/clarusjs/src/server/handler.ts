@@ -73,30 +73,49 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
   busy: () => !!stores.getStore(),
-  // useId(): the request's counter, after its page's prefix (see handler.fetch)
+  // useId(): the next id of the space it's made in: a persisted element's or the swap region's (#1570), else the
+  // page's (see handler.fetch). Each space counts from 0 in the request's store map, under its prefix.
   id: () => {
     const own = stores.getStore()!
-    const n = own.get(ID) as number
-    own.set(ID, n + 1)
-    return (own.get(PREFIX) as string) + n
+    const prefix = spaces.getStore() ?? (own.get(PREFIX) as string)
+    const n = (own.get(prefix as unknown as object) as number | undefined) ?? 0
+    own.set(prefix as unknown as object, n + 1)
+    return prefix + n
+  },
+  // #1570 (persistIds, regionIds): a swap keeps persisted elements, and everything outside the region, with their
+  // ids, though the page's render may change by the next visit. Their ids come from spaces new content never uses: a
+  // persisted element's from its key and which one with that key it is (the spot the swap gives it), the region's apart.
+  space: <T,>(key: string | null, html: () => T): T => {
+    const own = stores.getStore()
+    if (!own) return html()
+    if (key === null) return spaces.run(`${own.get(PREFIX)}r`, html)
+    const nth = `cl:p:${key}` as unknown as object
+    const n = (own.get(nth) as number | undefined) ?? 0
+    own.set(nth, n + 1)
+    return spaces.run(`cl-${hash(`\0${key}\0${n}`)}-`, html)
   },
 }
-// The request's useId() counter and prefix, in its store map: strings, so another copy of this module reads them too.
-const ID = 'cl:id' as unknown as object
+// The request's useId() prefix, in its store map: a string, so another copy of this module reads it too.
 const PREFIX = 'cl:prefix' as unknown as object
+// The id space useId() is in (#1570): its prefix, across awaits.
+const spaces = ((globalThis as { __clIdSpaces?: AsyncLocalStorage<string | undefined> }).__clIdSpaces ??= new AsyncLocalStorage<string | undefined>())
 /**
  * useId()'s prefix for a page (#1557 review): a hash of its path (without a trailing slash) and query. answer() gives
  * it the page's URL once routing has told a fragment or data request (/index.frag.html, /__data.json) from a page whose
  * param has that name. Each page's ids are then its own: a fragment swap keeps elements from the previous page
- * (data-cl-persist, everything outside the region) beside the new page's, and a shared cl-0 would point a label or
- * ARIA reference at the wrong one. The page and its fragment render the same ids.
+ * (everything outside the region) beside the new page's region, and a shared cl-0 would point a label or ARIA
+ * reference at the wrong one (persisted elements and the region have spaces of their own: __clScope.space). The page
+ * and its fragment render the same ids.
  * ponytail: a 53-bit hash (cyrb53), so two pages share ids only if their URLs hash alike: about 1 in 180 million for a
  * 10,000-page site (birthday bound n²/2^54), and it matters only when both make ids and one's elements outlive the
  * swap. Only the URL itself as the prefix would rule it out, at the cost of long, escaped ids.
  */
 function idPrefix(url: string): string {
   const u = new URL(url)
-  const key = u.pathname.replace(/\/+$/, '') + u.search
+  return `cl-${hash(u.pathname.replace(/\/+$/, '') + u.search)}-`
+}
+/** cyrb53: a 53-bit hash of `key`, in base 36. */
+function hash(key: string): string {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
   for (let i = 0; i < key.length; i++) {
@@ -106,7 +125,7 @@ function idPrefix(url: string): string {
   }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
-  return `cl-${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}-`
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
 }
 /** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */
 const detached = <M>(loaders: Record<string, () => Promise<M>> | undefined) =>
@@ -631,7 +650,11 @@ export function createHandler(
       // resolve(): this request's answer, made once however often handle() asks (and used when it returns nothing).
       let resolved: Promise<Response> | undefined
       let answered: Response | undefined // what resolve() gave: only that object keeps the answer's caching
-      const resolve = () => (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
+      const resolve = () => {
+        // What handle() put in locals before the page loads; a route built once wouldn't have it in production.
+        if (!resolved && options.dev && options.hooks?.handle && Object.keys(locals).length) builtOnceWarning(request.url, 'sets locals for')
+        return (resolved ??= answer(request, jar.cookies, locals, visitor).then((r) => (answered = r)))
+      }
       if (options.hooks?.handle) {
         let early: void | Response
         try {
@@ -644,6 +667,10 @@ export function createHandler(
         // A Response of handle()'s own (a copy of the resolved one included) may be the visitor's: private. The
         // resolved Response itself is as private as the answer was.
         if (early instanceof Response) {
+          // Prerendering, handle()'s own answer fails the build: prerender names it, as it does a load() (#848).
+          const g = globalThis as { __clPrerender?: boolean; __clAnswered?: [string, string] }
+          if (options.dev && early !== answered) builtOnceWarning(request.url, 'answers')
+          if (g.__clPrerender && early !== answered) g.__clAnswered = ['handle() in src/server.ts', routeOf(request.url).path]
           // resolve()'s own answer has had its error() turned into a page already (or left plain): not again.
           const response = jar.apply(early === answered ? early : await errorAnswer(early, request, jar.cookies, locals, visitor))
           return privately(response, early !== answered || visitor.only || response.headers.has('set-cookie'))
@@ -657,8 +684,9 @@ export function createHandler(
   /**
    * The site's page for a status (src/pages/404.tscl, 403.tscl…) as the answer to `request`, at that status; undefined
    * when it doesn't render. Rendered within this request: handle() has run, and its locals and cookies are this
-   * visitor's. So it is this visitor's answer: private (it may show what handle() put in locals). Folder guards don't
-   * run for it: the request has its answer, and a root guard's redirect would leave a signed-out visitor plain text.
+   * visitor's. So it is this visitor's answer: private (it may show what handle() put in locals). Folder guards run for it
+   * only when it has its own load() (#1297): otherwise a root guard's redirect would leave a signed-out visitor plain
+   * text. Whatever a guard answers then, the request keeps its plain answer (an error(403) for the 403 page: no loop).
    */
   async function sitePage(status: number, request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response | undefined> {
     visitor.only = true
@@ -683,8 +711,35 @@ export function createHandler(
     return page
   }
 
-  /** `unguarded`: the 404 or 500 page for a request already answered (sitePage), rendered without folder guards. */
-  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, unguarded = false): Promise<Response> {
+  /** The page route a request is for (a data or fragment address's page's), or its path when no page matches. */
+  function routeOf(href: string): { path: string; page: boolean } {
+    let { pathname } = new URL(href)
+    for (const file of [DATA, FRAG]) if (pathname.endsWith(`/${file}`)) pathname = pageUrl(href, file).pathname
+    const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+    const route = match(path)?.route.path
+    return { path: route ?? path, page: route !== undefined }
+  }
+  /**
+   * In development, handle() runs for every request; a static or client route runs it only when the build prerenders
+   * it, without a visitor. What it did for one (answered, or set locals for a route with a load()) warns, once per route.
+   */
+  const warned = new Set<string>()
+  function builtOnceWarning(href: string, did: string): void {
+    const { path, page } = routeOf(href)
+    const mode = page && modeFor(path, modes)
+    if (!mode || mode === 'server' || warned.has(path)) return
+    // Locals reach a page only through a load() (its own or a component's): a page without one can't miss them.
+    const file = match(path)?.route.file
+    if (did === 'sets locals for' && !(file && (data[`/${file.replace(/\.[^./]+$/, '.load.ts')}`] || options.componentLoaders?.[path]?.length))) return
+    warned.add(path)
+    console.warn(`[clarusjs] src/server.ts: handle() ${did} ${path}, but ${path} is '${mode}': built once, it runs handle() only at build time, without a visitor. Make it 'server' (routes: { '${path}': 'server' }) or move the logic to an endpoint.`)
+  }
+
+  /**
+   * `statusPage`: the 404, 500 or another status's page for a request already answered (sitePage). Its folder guards run
+   * only when it has a load() of its own, which may count on them (#1297); whatever answers, it is returned as is.
+   */
+  async function answer(request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }, statusPage = false): Promise<Response> {
     // An endpoint answers where no page does (pages win a shared path).
     if (endpointRoutes.length) {
       const path = new URL(request.url).pathname
@@ -750,7 +805,7 @@ export function createHandler(
       const pageRequest = wantsFrag ? new Request(pageUrl(request.url, FRAG), request) : wantsData ? new Request(pageUrl(request.url, DATA), request) : request
       const url = new URL(pageRequest.url)
       // useId()'s prefix: the page's, so a page and its fragment make the same ids (a status page keeps the request's).
-      if (!unguarded) stores.getStore()?.set(PREFIX, idPrefix(url.href))
+      if (!statusPage) stores.getStore()?.set(PREFIX, idPrefix(url.href))
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
@@ -759,14 +814,15 @@ export function createHandler(
         return (await sitePage(404, request, cookies, locals, visitor)) ?? plain()
       }
       // error(status) from a guard or load() (#772); the status page itself answering one gets it plain (no loop).
-      const errored = (response: Response) => (unguarded ? response : errorAnswer(response, request, cookies, locals, visitor))
+      const errored = (response: Response) => (statusPage ? response : errorAnswer(response, request, cookies, locals, visitor))
       // A failing page: in development its error is thrown, for the dev server to show. Otherwise the details go to the
       // log and the visitor gets the site's 500 page (src/pages/500.tscl, given { status: 500 }), or plain text.
       const fail = async (message: string, err?: unknown): Promise<Response> => {
         if (request.signal.aborted) return gone() // a loader given the signal fails with it: no 500 page to render
         await report(err ?? new Error(message), request, locals)
         if (options.dev) throw err ?? new Error(message)
-        const plain500 = failure(message, err)
+        const failed = failure(message, err)
+        const plain500 = head ? new Response(null, failed) : failed
         if (wantsData || wantsFrag || trim(pathname) === '/500' || !routes.some((r) => r.path === '/500')) return plain500
         try {
           return (await sitePage(500, request, cookies, locals, visitor)) ?? plain500
@@ -790,7 +846,7 @@ export function createHandler(
         return fail(`${found.route.file}: component loaders don't run in client routes yet (${componentFiles.map((f) => f.replace(/^\//, '')).join(', ')}); make the route 'static' or 'server'`)
       }
       // A guard over a route built once would never run in production: an error.
-      if (mode !== 'server' && !unguarded) {
+      if (mode !== 'server' && !statusPage) {
         try {
           await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
         } catch (err) {
@@ -800,7 +856,9 @@ export function createHandler(
       // The 500 page is told its status, whether a failure shows it or it is visited (or prerendered) at /500.
       // The folders' guards (#457), before load(): for a client route, when its data is asked for.
       try {
-        const stop = unguarded ? undefined : await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request: pageRequest, cookies, url })
+        // A status page renders within this request, whatever its mode: its guards run per request when they run.
+        const guard = !statusPage || data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
+        const stop = guard ? await guarded(found.route.file, !statusPage && mode !== 'server', { params: found.params, locals, request: pageRequest, cookies, url }) : undefined
         if (stop) return errored(stop)
       } catch (err) {
         return fail((err as Error).message, err)
@@ -960,7 +1018,7 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[ID, 0], [PREFIX, idPrefix(request.url)]]), () => respond(request)))
+  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[PREFIX, idPrefix(request.url)]]), () => spaces.run(undefined, () => respond(request))))
   return handler
 }
 

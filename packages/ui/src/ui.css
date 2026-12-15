@@ -311,10 +311,34 @@
     margin: 0 0 var(--ui-space-2);
     font-size: var(--ui-text-lg);
   }
+  /* Opening and closing (#863): a fade and a slight scale, the same from any side, the exit as short as the entry;
+     display and overlay (allow-discrete) keep it shown in the top layer while it fades out. Under reduced motion: none. */
+  :where([data-part='dialog']:not([data-side])),
+  :where([data-part='dialog'])::backdrop {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='dialog']:not([data-side], [open])) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='dialog'][open]:not([data-side])) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+  :where([data-part='dialog']:not([open]))::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    :where([data-part='dialog'][open])::backdrop {
+      opacity: 0;
+    }
+  }
   /* end part */
 
   /* part: sheet */
-  /* Sheet: a dialog against one side of the screen (data-side), sliding in; still under reduced motion. */
+  /* Sheet: a dialog against one side of the screen (data-side), sliding in and out; still under reduced motion. */
   :where([data-part='dialog'][data-side]) {
     box-sizing: border-box;
     max-width: none;
@@ -335,19 +359,15 @@
   }
   :where([data-part='dialog'][data-side='left']) {
     inset: 0 auto 0 0;
-    animation: ui-sheet-left var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='right']) {
     inset: 0 0 0 auto;
-    animation: ui-sheet-right var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='top']) {
     inset: 0 0 auto 0;
-    animation: ui-sheet-top var(--ui-duration-normal) var(--ui-ease-enter);
   }
   :where([data-part='dialog'][data-side='bottom']) {
     inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
-    animation: ui-sheet-bottom var(--ui-duration-normal) var(--ui-ease-enter);
   }
   /* A drawer's handle (data-part="sheet-handle", your own markup, so any element or icon): a bar atop the sheet that
      shows it can be dragged. */
@@ -358,13 +378,38 @@
     border-radius: 50%;
     background: var(--ui-input);
   }
-  @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
-  @keyframes ui-sheet-right { from { transform: translateX(100%); } }
-  @keyframes ui-sheet-top { from { transform: translateY(-100%); } }
-  @keyframes ui-sheet-bottom { from { transform: translateY(100%); } }
-  @media (prefers-reduced-motion: reduce) {
-    :where([data-part='dialog'][data-side]) {
-      animation: none;
+  /* It slides from its side, in and out (in place of the dialog's fade and scale), and, swiped (swipe.js), back to its
+     place when let go short. */
+  :where([data-part='dialog'][data-side]) {
+    transition: translate var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='dialog'][data-side][data-swipe]:not([data-swiping])) {
+    transition: translate var(--ui-duration-fast) var(--ui-ease-standard), transform var(--ui-duration-normal) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='dialog'][data-side='left']:not([open])) {
+    translate: -100% 0;
+  }
+  :where([data-part='dialog'][data-side='right']:not([open])) {
+    translate: 100% 0;
+  }
+  :where([data-part='dialog'][data-side='top']:not([open])) {
+    translate: 0 -100%;
+  }
+  :where([data-part='dialog'][data-side='bottom']:not([open])) {
+    translate: 0 100%;
+  }
+  @starting-style {
+    :where([data-part='dialog'][data-side='left'][open]) {
+      translate: -100% 0;
+    }
+    :where([data-part='dialog'][data-side='right'][open]) {
+      translate: 100% 0;
+    }
+    :where([data-part='dialog'][data-side='top'][open]) {
+      translate: 0 -100%;
+    }
+    :where([data-part='dialog'][data-side='bottom'][open]) {
+      translate: 0 100%;
     }
   }
   /* end part */
@@ -381,6 +426,21 @@
     box-shadow: var(--ui-shadow);
     font: var(--ui-font-size)/var(--ui-leading-normal) var(--ui-font);
   }
+  /* Opening and closing (#863): a fade and a slight scale, the same whichever side it lands on (a flip can't make it
+     wrong); it stays shown in the top layer while it fades out. */
+  :where([data-part='popover']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='popover']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='popover']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
   /* end part */
 
   /* part: tooltip */
@@ -394,6 +454,20 @@
     color: var(--ui-bg);
     font: var(--ui-text-sm)/1.4 var(--ui-font);
     max-width: 240px;
+  }
+  /* Opening and closing: as a popover's. */
+  :where([data-part='tooltip']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='tooltip']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='tooltip']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
   }
   /* end part */
 
@@ -416,6 +490,20 @@
     text-decoration-style: dotted;
     text-underline-offset: 0.2em;
   }
+  /* Opening and closing: as a popover's. */
+  :where([data-part='preview-card']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='preview-card']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='preview-card']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
   /* end part */
   /* part: menu */
   /* Menu: the list below its trigger (a submenu's beside its own), items as full-width rows; the focused one is tinted.
@@ -436,6 +524,20 @@
   }
   :where([data-part='menu-sub']) > :where([data-part='menu-list']) {
     margin: calc(var(--ui-space-1) * -1) var(--ui-space-1);
+  }
+  /* Opening and closing: as a popover's. */
+  :where([data-part='menu-list']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete, overlay var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='menu-list']:not(:popover-open)) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='menu-list']:popover-open) {
+      opacity: 0;
+      scale: 0.96;
+    }
   }
   :where([data-part='menu-item'], [data-part='menu-checkbox-item'], [data-part='menu-radio-item'], [data-part='menu-sub-trigger']) {
     display: flex;
@@ -636,6 +738,19 @@
   :where([data-part='panel']) {
     padding: 0 calc(var(--ui-space) * 0.5) var(--ui-space-3);
     color: var(--ui-muted);
+  }
+  /* An item opens and closes to its height (#910), with no JavaScript: its content box grows from 0 to auto
+     (interpolate-size). Where the browser can't, it opens at once. */
+  :where([data-part='accordion-item']) {
+    interpolate-size: allow-keywords;
+  }
+  :where([data-part='accordion-item'])::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size var(--ui-duration-normal) var(--ui-ease-standard), content-visibility var(--ui-duration-normal) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='accordion-item'][open])::details-content {
+    block-size: auto;
   }
   /* end part */
 
@@ -1227,6 +1342,21 @@
   :where([data-part='listbox']) > :where([data-part='option']) {
     cursor: pointer;
   }
+  /* A combobox's list (shown by [hidden], not the top layer) opens and closes as a popover does: display
+     (allow-discrete) keeps it shown while it fades out. */
+  :where([data-part='combobox']) > :where([data-part='listbox']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='combobox']) > :where([data-part='listbox'][hidden]) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='combobox']) > :where([data-part='listbox']:not([hidden])) {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
   :where([data-part='option'][data-highlighted]) {
     background: var(--ui-accent-soft);
   }
@@ -1343,6 +1473,20 @@
   :where([data-part='autocomplete']) :where([data-part='option']) {
     padding: var(--ui-space-1) var(--ui-space-2);
     border-radius: var(--ui-radius-sm);
+  }
+  /* Its list opens and closes as a combobox's. */
+  :where([data-part='autocomplete']) > :where([data-part='listbox']) {
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), scale var(--ui-duration-fast) var(--ui-ease-standard), display var(--ui-duration-fast) var(--ui-ease-standard) allow-discrete;
+  }
+  :where([data-part='autocomplete']) > :where([data-part='listbox'][hidden]) {
+    opacity: 0;
+    scale: 0.96;
+  }
+  @starting-style {
+    :where([data-part='autocomplete']) > :where([data-part='listbox']:not([hidden])) {
+      opacity: 0;
+      scale: 0.96;
+    }
   }
   /* end part */
   /* part: chip-input */
@@ -1777,7 +1921,8 @@
   :where([data-swipe='y']) {
     touch-action: pan-x;
   }
-  :where([data-swipe]:not([data-swiping])) {
+  /* (A sheet's own rules slide it back, with its opening and closing.) */
+  :where([data-swipe]:not([data-swiping], dialog[data-side])) {
     transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
   }
   :where([data-swiping]) {
@@ -1785,6 +1930,7 @@
     user-select: none;
   }
   /* end part */
+
   /* part: virtual-list */
   /* Virtual list: a scrolling box (its scroll stays its own) of rows, divided by lines; a focused row is outlined
      inside the box, where it isn't clipped. */
@@ -2415,7 +2561,9 @@
   /* part: motion */
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
-    :where([data-part]) * {
+    :where([data-part]) *,
+    :where([data-part])::backdrop,
+    :where([data-part])::details-content {
       transition: none !important;
     }
   }

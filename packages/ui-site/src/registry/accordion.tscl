@@ -107,9 +107,24 @@
         padding: 0 calc(var(--ui-space) * 0.5) var(--ui-space-3);
         color: var(--ui-muted);
       }
+      /* An item opens and closes to its height (#910), with no JavaScript: its content box grows from 0 to auto
+         (interpolate-size). Where the browser can't, it opens at once. */
+      :where([data-part='accordion-item']) {
+        interpolate-size: allow-keywords;
+      }
+      :where([data-part='accordion-item'])::details-content {
+        block-size: 0;
+        overflow: clip;
+        transition: block-size var(--ui-duration-normal) var(--ui-ease-standard), content-visibility var(--ui-duration-normal) var(--ui-ease-standard) allow-discrete;
+      }
+      :where([data-part='accordion-item'][open])::details-content {
+        block-size: auto;
+      }
       @media (prefers-reduced-motion: reduce) {
         :where([data-part]),
-        :where([data-part]) * {
+        :where([data-part]) *,
+        :where([data-part])::backdrop,
+        :where([data-part])::details-content {
           transition: none !important;
         }
       }

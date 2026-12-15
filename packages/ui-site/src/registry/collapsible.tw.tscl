@@ -7,7 +7,11 @@
   }>(() => ({ open: false }))
 </script>
 
-<details [open]="props.open" data-part="collapsible">
+<details
+  [open]="props.open"
+  data-part="collapsible"
+  class="[interpolate-size:allow-keywords] details-content:[block-size:0] details-content:overflow-clip details-content:[transition:block-size_var(--ui-duration-normal)_var(--ui-ease-standard),content-visibility_var(--ui-duration-normal)_var(--ui-ease-standard)_allow-discrete] open:details-content:[block-size:auto] motion-reduce:details-content:transition-none"
+>
   <summary
     data-part="collapsible-trigger"
     class="cursor-pointer font-sans font-semibold text-(length:--ui-font-size) leading-[normal] text-foreground focus-visible:outline-(length:--ui-focus-width) focus-visible:outline-ring focus-visible:outline-offset-(--ui-focus-offset)"

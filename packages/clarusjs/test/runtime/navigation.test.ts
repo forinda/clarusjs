@@ -109,6 +109,60 @@ test('beforeNavigate sees where a navigation goes and can cancel it', async () =
   expect([go.defaultPrevented, stay.defaultPrevented]).toEqual([false, true])
 })
 
+// #1544: a hook's return value. false cancels and a URL (string or URL) redirects, at once when returned as it is (for
+// any navigation, a full page load too); a promise of either is awaited at the navigator's guarding step (navigations
+// clarusjs takes over). Nothing goes on.
+test('#1544: beforeNavigate returning false cancels; a URL redirects, as a push (a replace stays one); nothing goes on', async () => {
+  const navigation = new FakeNavigation()
+  vi.stubGlobal('navigation', navigation)
+  const { beforeNavigate } = await import('../../src/runtime/navigation.ts')
+  beforeNavigate((to) => (to.pathname == '/stay' ? false : to.pathname == '/account' ? '/sign-in' : to.pathname == '/old' ? new URL('http://localhost:3000/new') : undefined))
+  const [go, stay, account, old] = ['/go', '/stay', '/account', '/old'].map((p) => new Navigate(`http://localhost:3000${p}`))
+  old!.navigationType = 'replace'
+  for (const e of [go, stay, account, old]) navigation.dispatchEvent(e!)
+  expect([go, stay, account, old].map((e) => e!.defaultPrevented)).toEqual([false, true, true, true])
+  await new Promise((r) => setTimeout(r))
+  expect(navigation.calls.map(([url, o]) => [url, (o as { history: string }).history])).toEqual([['/sign-in', 'auto'], ['http://localhost:3000/new', 'replace']])
+})
+
+test('#1544: an async beforeNavigate is awaited at the guarding step: false stops, a URL supersedes, nothing goes on', async () => {
+  const navigation = new FakeNavigation()
+  const stop = vi.fn()
+  vi.stubGlobal('navigation', navigation)
+  vi.stubGlobal('stop', stop)
+  const { beforeNavigate, navigating } = await import('../../src/runtime/navigation.ts')
+  let answer: (r: unknown) => void = () => {}
+  beforeNavigate(() => new Promise<unknown>((r) => (answer = r)) as Promise<false>)
+  const t = (to: string) => ({ from: new URL(location.href), to: new URL(to), type: 'push', phase: 'guarding', signal: new AbortController().signal })
+  for (const [r, stopped, calls] of [[undefined, 0, 0], [false, 1, 0], ['/sign-in', 2, 1]] as const) {
+    navigation.dispatchEvent(new Navigate('http://localhost:3000/account'))
+    let done = false
+    const guarding = step()('guarding', t('http://localhost:3000/account')).then(() => (done = true))
+    await new Promise((r) => setTimeout(r))
+    expect(done).toBe(false) // waits for the hook
+    expect(navigating.get()).toMatchObject({ phase: 'guarding' })
+    answer(r)
+    await guarding
+    await new Promise((r) => setTimeout(r))
+    expect([stop.mock.calls.length, navigation.calls.length]).toEqual([stopped, calls])
+  }
+  expect(navigation.calls[0]).toEqual(['/sign-in', { history: 'auto', state: undefined, info: { scroll: true } }])
+})
+
+test('#1544: an async hook answering after its navigation was superseded does nothing', async () => {
+  const navigation = new FakeNavigation()
+  const stop = vi.fn()
+  vi.stubGlobal('navigation', navigation)
+  vi.stubGlobal('stop', stop)
+  const { beforeNavigate } = await import('../../src/runtime/navigation.ts')
+  beforeNavigate(async () => false)
+  navigation.dispatchEvent(new Navigate('http://localhost:3000/a'))
+  const aborted = new AbortController()
+  aborted.abort()
+  await step()('guarding', { from: new URL(location.href), to: new URL('http://localhost:3000/a'), type: 'push', phase: 'guarding', signal: aborted.signal })
+  expect(stop).not.toHaveBeenCalled()
+})
+
 test('afterNavigate runs once the new page is in; onNavigateError gets the error', async () => {
   const navigation = new FakeNavigation()
   vi.stubGlobal('navigation', navigation)

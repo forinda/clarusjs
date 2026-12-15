@@ -1,7 +1,9 @@
 // `clarusjs explain [route]`: where each part of a built route runs, in plain words, from dist/clarusjs-manifest.json.
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { routeRegex } from '../server/handler.ts'
+// With --flow (#1546): one navigation to the route, step by step (flowTrace, a pure function of the manifest and the
+// project's files).
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
+import { isPageFile, routeFromFile, routeOrder, routeRegex } from '../server/handler.ts'
 import type { Attach, Manifest, RouteInfo } from '../vite/manifest.ts'
 
 export type ExplainResult = { exitCode: 0 | 1; text: string; json: string }
@@ -50,18 +52,173 @@ function table(routes: Record<string, RouteInfo>): string {
   ].join('\n')
 }
 
-export function explain(options: { root: string; route?: string }): ExplainResult {
+/** A navigation: a full page load, a fragment swap, Back/Forward, a client route's, or a request (fetch()) to the path. */
+export type Flow = 'full' | 'fragment' | 'back' | 'client' | 'endpoint'
+export const FLOWS: Flow[] = ['full', 'fragment', 'back', 'client', 'endpoint']
+/** One step of a navigation: where it runs, what it is, its file, and whether the navigation went on past it. */
+export type FlowStep = {
+  where: 'browser' | 'host' | 'server'
+  kind: 'hook' | 'handle' | 'guard' | 'load' | 'layout-load' | 'render' | 'swap' | 'attach' | 'file' | 'endpoint'
+  file: string
+  outcome: 'continued' | 'answered' | 'redirected' | 'cancelled' | 'skipped'
+  /** Why a step was skipped, when the trace knows (`not a client route: full page load`). */
+  note?: string
+}
+export type FlowTrace = { route: string; flow: Flow; steps: FlowStep[] }
+/** What explain reads from the project besides the manifest: src/pages' files (root-relative), handle() in src/server.ts, and a file test. */
+export type ProjectFiles = { pages: string[]; handle: boolean; exists(file: string): boolean }
+
+const FLOW_TITLE: Record<Flow, string> = { full: 'full load', fragment: 'fragment navigation', back: 'Back or Forward', client: 'client navigation', endpoint: 'request' }
+
+/**
+ * The manifest entry for `path`, as the server picks it: its own entry (a prerendered page), else pages then endpoints,
+ * each in the server's route order (routeOrder). `file`: its source in src/pages, when the project has it.
+ */
+function lookup(manifest: Manifest, path: string, project?: ProjectFiles): { key: string; file?: string; endpoint: boolean } | undefined {
+  const sorted = (files: string[]) => files.map((file) => ({ file, route: routeFromFile(`/${file}`) })).sort((a, b) => routeOrder(a.route, b.route))
+  const sources = (project?.pages ?? []).filter((f) => isPageFile(`/${f}`) && !/\.(load|d)\.ts$/.test(f))
+  // Endpoints are the .ts files (server-entry.ts); pages the rest (.tscl and the page sources' files).
+  const pages = sorted(sources.filter((f) => !f.endsWith('.ts')))
+  const endpoints = sorted(sources.filter((f) => f.endsWith('.ts')))
+  const hit = <T extends { route: string }>(list: T[]) => list.find((x) => routeRegex(x.route).test(path))
+  const page = hit(pages)
+  const endpoint = !page && hit(endpoints)
+  const source = page || endpoint || undefined
+  if (manifest.routes[path]) return { key: path, file: source?.file, endpoint: !!endpoint }
+  if (source && manifest.routes[source.route]) return { key: source.route, file: source.file, endpoint: !!endpoint }
+  // Without the sources: the manifest's patterns in the server's order.
+  const key = Object.keys(manifest.routes).filter((r) => r.includes('[')).sort(routeOrder).find((r) => routeRegex(r).test(path))
+  return key ? { key, endpoint: false } : undefined
+}
+
+/** One navigation of kind `flow` to `path`, step by step, as the built site runs it. Undefined: no route there. */
+export function flowTrace(manifest: Manifest, path: string, flow: Flow, project: ProjectFiles): FlowTrace | undefined {
+  const found = lookup(manifest, path, project)
+  if (!found) return undefined
+  const { key, endpoint } = found
+  const r = manifest.routes[key]!
+  const file = found.file ?? key
+  const steps: FlowStep[] = []
+  const step = (where: FlowStep['where'], kind: FlowStep['kind'], file: string, outcome: FlowStep['outcome'] = 'continued', note?: string) => steps.push({ where, kind, file, outcome, ...(note && { note }) })
+  const loadOf = (f: string) => f.replace(/\.[^./]+$/, '.load.ts')
+  const dir = (r.html ?? '').replace(/index\.html$/, '') // a built page's folder in dist/client
+  const hook = (name: string) => step('browser', 'hook', `${name}()`)
+  // A request the server answers: handle(), the folders' guards outer first, then the endpoint, or load(), the layouts'
+  // loads and the render (layouts outermost first). For a fragment the browser's swap answers.
+  const server = (fragment: boolean) => {
+    if (project.handle) step('server', 'handle', 'src/server.ts')
+    for (const guard of r.guards ?? []) step('server', 'guard', guard)
+    if (endpoint) return step('server', 'endpoint', file, 'answered')
+    if (r.loader) step('server', 'load', loadOf(file))
+    for (const layout of r.layouts ?? []) if (project.exists(loadOf(layout))) step('server', 'layout-load', loadOf(layout))
+    for (const layout of r.layouts ?? []) step('server', 'render', layout)
+    step('server', 'render', file, fragment ? 'continued' : 'answered')
+  }
+  const attach = () => { for (const island of r.islands) step('browser', 'attach', island.src) }
+  // The router: the page's data (a file, built once), then it renders the page and its layouts in the browser.
+  const routed = (navigated: boolean) => {
+    step('host', 'file', `dist/client/${dir}__data.json`)
+    for (const layout of r.layouts ?? []) step('browser', 'render', layout)
+    step('browser', 'render', file)
+    if (navigated) hook('beforeSwap')
+    step('browser', 'swap', file, 'answered')
+    attach()
+    if (navigated) hook('afterSwap')
+  }
+  // A document load: the host's file (static, a client route's shell) or the server's answer. A request (fetch()) gets
+  // the same answer, without the browser's part.
+  const full = (request = false) => {
+    if (r.mode === 'server') return server(false)
+    if (project.handle) step('server', 'handle', 'src/server.ts', 'skipped') // the host serves files without the server
+    if (r.mode === 'client' && !request) {
+      step('host', 'file', `dist/client/${r.html}`)
+      return routed(false)
+    }
+    step('host', 'file', `dist/client/${r.html}`, 'answered')
+    if (!request) attach()
+  }
+  // Fragments: static pages have their fragment file; a server page renders one when the site has fragments on.
+  const fragments = Object.values(manifest.routes).some((x) => x.mode === 'static' && project.exists(`dist/client/${(x.html ?? '').replace(/index\.html$/, '')}index.frag.html`))
+  const fragment = () => {
+    hook('beforeNavigate')
+    const frag = r.mode === 'static' ? `dist/client/${dir}index.frag.html` : `${path.replace(/\/+$/, '')}/index.frag.html`
+    if (r.mode === 'static' && project.exists(frag)) {
+      step('host', 'file', frag)
+      hook('beforeSwap')
+      step('browser', 'swap', frag, 'answered')
+      attach()
+      return hook('afterSwap')
+    }
+    if (r.mode === 'server' && !endpoint && fragments) {
+      server(true)
+      hook('beforeSwap')
+      step('browser', 'swap', file, 'answered')
+      return hook('afterSwap')
+    }
+    // No fragment to swap in (a client route, an endpoint, fragments off): the page loads normally.
+    const why = r.mode === 'client' ? 'a client route' : endpoint ? 'an endpoint' : r.mode === 'static' ? 'no fragment file' : 'fragments are off'
+    step('browser', 'swap', frag, 'skipped', `${why}: full page load`)
+    full()
+  }
+  // The router takes over navigations to client routes only (from a client route's page); others load normally.
+  const client = () => {
+    hook('beforeNavigate')
+    if (r.mode === 'client') return routed(true)
+    step('browser', 'swap', file, 'skipped', `not a client route: full page load`)
+    full()
+  }
+  if (flow === 'full') full()
+  else if (flow === 'endpoint') full(true)
+  else if (flow === 'fragment') fragment()
+  // Back and Forward: taken over by the navigator of the page they go to, the router's or the fragments'.
+  // ponytail: assumes the page being left has that navigator (a static page going Back to a client route loads it normally).
+  else if (flow === 'client' || r.mode === 'client') client()
+  else fragment()
+  return { route: key, flow, steps }
+}
+
+function describeFlow(path: string, key: string, t: FlowTrace): string {
+  const width = Math.max(...t.steps.map((s) => s.file.length)) + 2
+  return [
+    `${key === path ? key : `${key} (for ${path})`}, ${FLOW_TITLE[t.flow]}`,
+    ...t.steps.map((s) => `  ${s.where.padEnd(9)}${s.kind.padEnd(13)}${s.file.padEnd(width)}${s.outcome}${s.note ? ` (${s.note})` : ''}`),
+  ].join('\n')
+}
+
+/** The project's src/pages files and handle(), for flowTrace. */
+function projectFiles(root: string): ProjectFiles {
+  const pagesDir = resolve(root, 'src/pages')
+  const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
+  let server = ''
+  try { server = readFileSync(resolve(root, 'src/server.ts'), 'utf8') } catch {}
+  return {
+    pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/')),
+    handle: /\bexport\s+(?:(?:const|let|var)\s+handle\b|(?:async\s+)?function\s*\*?\s*handle\b|\{[^}]*\bhandle\b[^}]*\})/.test(server),
+    exists: (file) => existsSync(resolve(root, file)),
+  }
+}
+
+export function explain(options: { root: string; route?: string; flow?: Flow }): ExplainResult {
   let manifest: Manifest
   try {
     manifest = JSON.parse(readFileSync(resolve(options.root, 'dist/clarusjs-manifest.json'), 'utf8')) as Manifest
   } catch {
     return { exitCode: 1, text: 'No dist/clarusjs-manifest.json: run vite build first, then explain the built site.', json: '{}' }
   }
-  if (options.route === undefined) return { exitCode: 0, text: table(manifest.routes), json: JSON.stringify(manifest.routes, null, 2) }
-  const path = options.route.replace(/(.)\/+$/, '$1')
-  // A path a server route answers ([id], [...rest]) explains that route.
-  const key = manifest.routes[path] ? path : Object.keys(manifest.routes).find((r) => r.includes('[') && routeRegex(r).test(path))
+  if (options.flow !== undefined && !FLOWS.includes(options.flow)) return { exitCode: 1, text: `Unknown flow ${options.flow}: use ${FLOWS.slice(0, -1).join(', ')} or ${FLOWS.at(-1)}`, json: '{}' }
+  if (options.route === undefined) {
+    if (options.flow) return { exitCode: 1, text: '--flow traces one route: name it, such as clarusjs explain /guide --flow full', json: '{}' }
+    return { exitCode: 0, text: table(manifest.routes), json: JSON.stringify(manifest.routes, null, 2) }
+  }
+  // The path alone: a query or #hash doesn't choose the route.
+  const path = options.route.replace(/[?#].*$/, '').replace(/(.)\/+$/, '$1') || '/'
+  const project = projectFiles(options.root)
+  const key = lookup(manifest, path, project)?.key
   const route = key && manifest.routes[key]
   if (!route) return { exitCode: 1, text: `No route ${path}. Routes: ${Object.keys(manifest.routes).join(', ')}`, json: '{}' }
+  if (options.flow) {
+    const trace = flowTrace(manifest, path, options.flow, project)!
+    return { exitCode: 0, text: describeFlow(path, key, trace), json: JSON.stringify(trace, null, 2) }
+  }
   return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route), json: JSON.stringify({ route: key, ...route }, null, 2) }
 }

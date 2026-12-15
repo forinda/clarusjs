@@ -1,0 +1,84 @@
+// #863 item 5, #910 items 4–5: overlays fade and scale in and out with CSS only (the exit runs in the top layer, kept
+// shown by display/overlay allow-discrete), the sheet slides out as it slid in, accordion panels open to their height;
+// none of it under reduced motion.
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+type Act = 'showModal' | 'close' | 'showPopover' | 'hidePopover' | 'unhide' | 'hide' | 'open' | 'shut'
+
+/** Runs `act` on the element, then reads its opacity, display, height and running transitions two frames later (a
+ * transition's first frames can still hold its start value, so the tests check it runs, not how far it got). */
+function frameAfter(el: Locator, act: Act) {
+  return el.evaluate(async (node, act) => {
+    const n = node as HTMLDialogElement & HTMLDetailsElement
+    if (act === 'unhide' || act === 'hide') n.hidden = act === 'hide'
+    else if (act === 'open' || act === 'shut') n.open = act === 'open'
+    else n[act]()
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    const s = getComputedStyle(n)
+    return { opacity: Number(s.opacity), display: s.display, translate: s.translate, height: n.getBoundingClientRect().height, running: n.getAnimations().map((a) => (a as CSSTransition).transitionProperty) }
+  }, act)
+}
+
+const overlays: [string, (page: Page) => Locator, Act, Act][] = [
+  ['dialog', (page) => page.locator('.demo:not(.example) dialog').first(), 'showModal', 'close'],
+  ['popover', (page) => page.locator('.demo:not(.example) [data-part="popover"]').first(), 'showPopover', 'hidePopover'],
+  ['tooltip', (page) => page.locator('.demo:not(.example) [data-part="tooltip"]').first(), 'showPopover', 'hidePopover'],
+  ['menu', (page) => page.locator('.demo:not(.example) [data-part="menu-list"]').first(), 'showPopover', 'hidePopover'],
+  ['combobox', (page) => page.locator('.demo:not(.example) [data-part="combobox"] [data-part="listbox"]').first(), 'unhide', 'hide'],
+]
+
+for (const [name, find, open, close] of overlays) {
+  test(`${name}: fades in and out (still shown while it fades out), at once under reduced motion`, async ({ page }) => {
+    await page.goto(`/components/${name}`)
+    await page.waitForLoadState('networkidle') // its islands, if any, attached
+    const el = find(page)
+    const opening = await frameAfter(el, open)
+    expect(opening.running).toEqual(expect.arrayContaining(['opacity', 'scale']))
+    await expect(el).toHaveCSS('opacity', '1')
+    const closing = await frameAfter(el, close)
+    expect(closing.display).not.toBe('none') // the exit plays
+    expect(closing.running).toEqual(expect.arrayContaining(['opacity', 'display']))
+    await expect(el).toBeHidden()
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const reduced = await frameAfter(el, open)
+    expect([reduced.opacity, reduced.running]).toEqual([1, []])
+    expect((await frameAfter(el, close)).display).toBe('none')
+  })
+}
+
+test('sheet: slides out as it slid in (a transition both ways), at once under reduced motion', async ({ page }) => {
+  await page.goto('/components/sheet')
+  await page.waitForLoadState('networkidle')
+  const sheet = page.locator('.demo:not(.example) dialog[data-side]').first()
+  const opening = await frameAfter(sheet, 'showModal')
+  expect(opening.running).toContain('translate') // on its way in
+  await expect(sheet).toHaveCSS('translate', 'none')
+  const closing = await frameAfter(sheet, 'close')
+  expect(closing.display).not.toBe('none')
+  expect(closing.running).toContain('translate') // on its way out
+  await expect(sheet).toBeHidden()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect((await frameAfter(sheet, 'showModal')).running).toEqual([])
+  expect((await frameAfter(sheet, 'close')).display).toBe('none')
+})
+
+for (const name of ['accordion', 'collapsible']) test(`${name}: opens to its height over a few frames, at once under reduced motion`, async ({ page }) => {
+  await page.goto(`/components/${name}`)
+  // The first closed one, marked so the locator keeps it once it opens
+  await page.locator(`[data-part="${name === 'accordion' ? 'accordion-item' : name}"]:not([open], [data-disabled])`).first().evaluate((n) => n.setAttribute('data-test', 'item'))
+  const item = page.locator('[data-test="item"]')
+  const height = () => item.evaluate((n) => n.getBoundingClientRect().height)
+  const closed = await height()
+  const opening = await frameAfter(item, 'open')
+  await page.waitForTimeout(400)
+  const full = await height()
+  expect(full).toBeGreaterThan(closed + 20)
+  expect(opening.height).toBeGreaterThan(closed)
+  expect(opening.height).toBeLessThan(full - 5) // mid-way, not a jump
+  expect((await frameAfter(item, 'shut')).height).toBeGreaterThan(closed) // closing, not shut at once
+  await expect.poll(height).toBe(closed)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect((await frameAfter(item, 'open')).height).toBe(full)
+})
