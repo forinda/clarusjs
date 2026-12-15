@@ -30,7 +30,7 @@ If your project has a `tsconfig.json` (or, in JavaScript, a `jsconfig.json`), it
 
 - **Inputs.** Using a component checks the values you pass against its `@input` types: a missing input, an unknown one, or a wrong type is an error on the tag.
 - **Holes and attributes.** Every `{{ }}` and `[attr]` expression is type-checked against the inputs, script variables and imports it can see. A `{{ }}` hole may show any value (an object [shows as JSON](/guide/holes)), but not a signal itself: a store imported from a `.ts` module, written `{{ todos }}`, is an error saying to read it, `{{ todos.get() }}`, or, for a writable store, to bind it in the script, `let items = shared(todos)`. A `derived()` value is read with `.get()`.
-- **Control flow.** `@if` narrows types like `if`, and `@for` types the row variable from the list.
+- **Control flow.** `@if` narrows types like `if`, and `@for` types the row variable from the list. A type guard narrows an input on both sides, `@if (isGroup(entry)) { … } @else { {{ entry.href }} }`, as does a method guard, `nav.isGroup(entry)`.
 - **Events.** In `(click)="…"`, `$event` has the right event type, such as `MouseEvent`.
 - **Attributes.** `[disabled]="…"` on a boolean attribute takes a boolean: a string, even `'false'`, would switch it on. Any other `[attr]` takes text, a number or a boolean; an object would show as `[object Object]`.
 - **Rendering by name.** `render('components/pill', { text })` from `clarusjs/views` is checked against the view's inputs, through the generated `.clarusjs/views.d.ts`.
@@ -49,6 +49,10 @@ src/pages/index.tscl:2:38 error TS2339: Property 'hrfe' does not exist on type '
 
 1 error
 ```
+
+::: details Known limits of guard narrowing
+`clarusjs check` builds its code without types, so it can't tell an argument guard (`nav.isGroup(entry)`, `entry is Group`) from a method that narrows its own object (`box.isReady(force)`, `this is Ready`) when both are called with a variable. It treats both as argument guards: `box.isReady(true)` narrows `box`, but `box.isReady(force)` doesn't, and a method that declares `this` with several overloads is checked against its last one only. Each shows as a type error that the same code in a `.ts` file wouldn't have; nothing changes at run time. Test the object in a variable first (`const ready = box.isReady(force)`) or narrow in the script. Tracked in [#1567](https://github.com/forinda/clarusjs/issues/1567).
+:::
 
 ## TypeScript in scripts {since=0.20.0}
 
