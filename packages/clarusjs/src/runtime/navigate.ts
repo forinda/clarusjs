@@ -2,6 +2,7 @@
 // only. Each passes a picker: given the URL, it returns how to render that page, or nothing to leave it alone.
 
 /** `gate()` is awaited right before the page changes the document: false means stop (a newer navigation won). */
+/** A render throws a number under 500 (0, or the HTTP status) when the page is to load normally instead (not a failure, #904); a 5xx status is a failure, reported, then the page loads. */
 /** `signal`: aborts when the navigation does (pass it to the page's requests). */
 export type Render = (url: URL, gate: () => Promise<boolean> | boolean, signal?: AbortSignal) => Promise<unknown>
 /** A navigation in progress, as the in-between hooks and the navigating store see it. */
@@ -164,12 +165,14 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     // Loaded normally: a reload once the URL changed (assign() would only move within the page with a #hash), else
     // the new URL. After the failure is reported, so starting that load doesn't turn it into a cancellation.
     // Offline, that load would only show the browser's error page: stay (a held URL never changed), and try again
-    // on the next click (#904).
-    if (navigator.onLine) (fallback = url.href), setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
+    // on the next click (#904). A render throws a number under 500 for a page with nothing to swap in (no fragment, a
+    // redirect, another build): it loads normally, offline too (it was answered), and that's no failure (#904): not reported, so the
+    // URL is let in, and the reload starts once the navigation has ended.
+    if ((err as number) < 500 || navigator.onLine) (fallback = url.href), setTimeout(() => (location.href == url.href ? location.reload() : location.assign(url.href)))
     // offline, a Back or Forward already changed the URL: back to the page shown (#1054), unless a navigation started
     // since (onNavigateError's)
     else if (!hold && shown) setTimeout(() => latest == id && (navigation as { traverseTo(key: string): unknown }).traverseTo(restore = shown!))
-    throw err // reported as navigateerror (onNavigateError)
+    if (!((err as number) < 500)) throw err // reported as navigateerror (onNavigateError)
   }).finally(end) as Promise<void>)
   e.intercept({
     // Scroll: the browser's (Back/Forward restore the position, a new page starts at the top, a #hash scrolls to it),

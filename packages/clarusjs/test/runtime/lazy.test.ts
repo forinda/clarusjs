@@ -357,3 +357,32 @@ test('an attach whose deferred wiring (a [use] behaviour) throws: the wiring is 
   document.removeEventListener('submit', natively)
   error.mockRestore()
 })
+
+// #834 P3: only what the island handles waits for it. A plain link in it navigates at once, not after the chunk loads
+// (or, idle, after the page is idle).
+test('#834: before attach, a plain link in the island is not held; a (click) button is held and replayed once', async () => {
+  const navSrc = `<script>let n = state(0)</script>
+<nav><a href="/next">next</a><button (click)="n++">{{ n }}</button></nav>`
+  const { render } = await importCode(compile(`@import nav from './nav.tscl'\n<nav />`, { file: 'page.tscl', target: 'server' }).code, 'hold-page', {
+    './nav.tscl': compile(navSrc, { file: 'nav.tscl', target: 'server', clientUrl: '/nav.js' }).code,
+  })
+  document.body.innerHTML = render()
+  const mod = await importCode(compile(navSrc, { file: 'nav.tscl', target: 'client' }).code, 'hold-nav')
+  let release!: () => void
+  const pending = attachAll(document, () => new Promise((r) => { release = () => r(mod) }))
+  const outside = vi.fn()
+  document.body.addEventListener('click', outside)
+  const link = new MouseEvent('click', { bubbles: true, cancelable: true })
+  document.querySelector('a')!.dispatchEvent(link)
+  expect(link.defaultPrevented).toBe(false) // the link navigates now
+  expect(outside).toHaveBeenCalledTimes(1) // and a router's listener sees it
+  const press = new MouseEvent('click', { bubbles: true, cancelable: true })
+  document.querySelector('button')!.dispatchEvent(press)
+  expect(press.defaultPrevented).toBe(true)
+  expect(outside).toHaveBeenCalledTimes(1)
+  release()
+  await pending
+  await flush()
+  expect(document.querySelector('button')!.textContent).toBe('1')
+  expect(outside).toHaveBeenCalledTimes(2) // the button's replay; the link's click is not replayed
+})

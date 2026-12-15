@@ -203,6 +203,37 @@ test('a failure before the URL changed loads the new page normally (not a reload
   expect(reload).not.toHaveBeenCalled()
 })
 
+test('#904 item 4: a page to load normally (its render throws 0) isn\'t reported: the URL is let in, then the page reloads', async () => {
+  precommit()
+  // offline too: the server answered, so the page is there to load
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const e = event('http://x/no-fragment')
+  onNavigate(e, () => async () => { throw 0 })
+  await expect(e.precommit!()).resolves.toBeUndefined() // not navigateerror: the browser commits the URL
+  location.href = 'http://x/no-fragment'
+  await expect(e.handler!()).resolves.toBeUndefined()
+  expect(reload).not.toHaveBeenCalled() // only once the navigation has ended (starting a load before would cancel it)
+  await new Promise((r) => setTimeout(r))
+  expect(reload).toHaveBeenCalledOnce()
+  expect(assign).not.toHaveBeenCalled()
+  const again = event('http://x/no-fragment')
+  onNavigate(again, () => render)
+  expect(again.handler).toBeUndefined() // its reload is left to the browser
+  online.mockRestore()
+})
+
+test('#1512 review: a render that throws a status under 500 loads the page unreported; a 5xx (the page threw) is reported, then the page loads', async () => {
+  precommit()
+  const quiet = event('http://x/missing')
+  onNavigate(quiet, () => async () => { throw 404 })
+  await expect(quiet.precommit!()).resolves.toBeUndefined()
+  const threw = event('http://x/boom')
+  onNavigate(threw, () => async () => { throw 500 })
+  await expect(threw.precommit!()).rejects.toBe(500) // navigateerror
+  await new Promise((r) => setTimeout(r))
+  expect(assign).toHaveBeenCalledWith('http://x/boom')
+})
+
 test('#904: offline, a failed page change stays on the page (and its URL), reported; back online, the link works', async () => {
   precommit()
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)

@@ -39,7 +39,7 @@ test('show() loads the render module and the data, swaps the document, and attac
   expect(get).toHaveBeenCalledWith('/app/7/__data.json', { signal: undefined })
   expect(document.title).toBe('Item 7')
   expect(document.body.querySelector('h1')!.textContent).toBe('7 1970')
-  expect(attach).toHaveBeenCalledWith(document.body, 1) // navigated: focus and announce (loader)
+  expect(attach).toHaveBeenCalledWith(document.body, 0) // the first render: not a navigation (see #905 below)
 })
 
 test('#838: show() awaits an async render (a page with @await outside islands)', async () => {
@@ -48,11 +48,14 @@ test('#838: show() awaits an async render (a page with @await outside islands)',
   expect(document.body.innerHTML).toBe('<p>done</p>')
 })
 
-test('show() leaves other routes alone, and a failed data request is an error', async () => {
+// #1493: a data request the server answered with an error rejects with its status: under 500 (a missing page) the
+// navigator loads the page normally and reports nothing (as fragments, #904); a 500 (the page threw) is reported as
+// well (#1512 review).
+test('show() leaves other routes alone, and a failed data request rejects with its status', async () => {
   expect(matchRoute(table, '/elsewhere')).toBeUndefined() // not taken over
   const get = async () => new Response('nope', { status: 500 })
   vi.stubGlobal('fetch', get)
-  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render: () => '' }))).rejects.toThrow('500 /app/__data.json')
+  await expect(show(...at('http://x/app'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(500)
 })
 
 test('review: the rendered <html> attributes replace the old ones (lang, dir)', async () => {
@@ -78,11 +81,37 @@ test('review: a navigation that is no longer current never touches the document'
   expect(document.body.textContent).toBe('second')
 })
 
-test('review: a missing page (404 data) is reported as not found', async () => {
+test('#1493: a missing page (404 data) loads normally (rejects with 404)', async () => {
   const get = async () => new Response('Not Found', { status: 404 })
   vi.stubGlobal('fetch', get)
-  await expect(show(...at('http://x/app/9'), now, undefined, async () => ({ render: () => '' }))).rejects.toThrow(/^404 \/app\/9\/__data\.json$/)
+  await expect(show(...at('http://x/app/9'), now, undefined, async () => ({ render: () => '' }))).rejects.toBe(404)
 })
+
+// #1493: the first render still tells a missing page (the site's 404 page) from a failure (its 500 page).
+for (const [status, page] of [[404, '404'], [500, '500']] as const) {
+  test(`#1493: a first render whose data is a ${status} shows the site's ${page} page`, async () => {
+    vi.resetModules()
+    history.replaceState(null, '', '/app/9')
+    const routes = Object.assign(document.createElement('script'), { id: 'cl-routes', textContent: JSON.stringify(table) })
+    routes.dataset.title = '%s'
+    routes.dataset.base = '/'
+    shell.remove()
+    document.head.append(routes)
+    const got: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      got.push(url)
+      return url.endsWith('__data.json') ? new Response('', { status }) : new Response(`<html><body><h1>page ${url}</h1></body></html>`)
+    })
+    try {
+      await import('../../src/runtime/router.ts?first=' + status)
+      await vi.waitFor(() => expect(document.body.textContent).toBe(`page /${page}`))
+      expect(got).toEqual(['/app/9/__data.json', `/${page}`])
+    } finally {
+      routes.remove()
+      history.replaceState(null, '', '/')
+    }
+  })
+}
 
 test('review: under a base, the route table holds browser paths and data stays under the base', async () => {
   const based = [{ p: '/docs/app/[id]', r: '/docs/r.js' }]
@@ -122,7 +151,36 @@ test('#196: swapIn() puts a whole page in: body, <html> attributes, title, islan
   expect(document.title).toBe('Page not found · Site') // as written; show() passes the title template
   expect(document.documentElement.lang).toBe('en')
   expect(document.body.innerHTML).toBe('<h1>Gone</h1>')
-  expect(attach).toHaveBeenCalledWith(document.body, 1)
+  expect(attach).toHaveBeenCalledWith(document.body, 0)
+})
+
+// #905: the first render is the page's load: the loader doesn't move focus or announce the title (navigated: 0), and
+// the #hash the browser looked for before the page was in is gone to now. Once a navigation is taken over, each swap is
+// one (navigated: 1) and the navigation does its own scroll.
+test('#905: the first render is no navigation and goes to its #hash; later swaps are navigations', async () => {
+  const attach = vi.fn()
+  ;(globalThis as { __clAttach?: unknown }).__clAttach = attach
+  const replace = vi.fn()
+  vi.stubGlobal('location', { href: 'http://x/app#part', hash: '#part', replace })
+  const page = () => doc('<html><head><title>App</title></head><body><h1 id="part">App</h1></body></html>')
+  await swapIn(page())
+  expect(attach).toHaveBeenLastCalledWith(document.body, 0)
+  expect(replace).toHaveBeenCalledWith('#part')
+  vi.stubGlobal('location', { href: 'http://x/app', hash: '', replace })
+  await swapIn(page())
+  expect(replace).toHaveBeenCalledTimes(1) // no #hash, nothing to go to
+  // A navigation taken over (a link to /app#part): its swap is one, and its scroll the navigation's own.
+  vi.stubGlobal('location', { href: 'http://x/app#part', hash: '#part', replace })
+  let handler!: () => Promise<void>
+  const e = {
+    canIntercept: true, hashChange: false, downloadRequest: null, formData: null, navigationType: 'push',
+    destination: { url: 'http://x/app#part', sameDocument: false }, signal: new AbortController().signal,
+    scroll: () => {}, intercept: (options: { handler(): Promise<void> }) => { handler = options.handler },
+  }
+  onNavigate(e as never, () => () => swapIn(page()))
+  await handler()
+  expect(attach).toHaveBeenLastCalledWith(document.body, 1)
+  expect(replace).toHaveBeenCalledTimes(1)
 })
 
 // #1063 review: the viewport followed the first page across client navigation. The shell has the site's viewport, then

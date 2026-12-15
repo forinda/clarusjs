@@ -9,7 +9,7 @@ test('an archived page says which version it is and links to the same page in th
   const out = markSnapshot(page(''), opts)
   expect(out).toMatch(/<body class="x"><div class="old-version-banner" role="note"/)
   expect(out).toContain("You're reading the docs for clarusjs 0.19.")
-  expect(out).toContain('<a href="/guide/lists">Same page in the latest docs</a>')
+  expect(out).toContain('<a href="/guide/lists" target="_self">Same page in the latest docs</a>')
   expect(markSnapshot(page(''), { ...opts, name: undefined })).toContain("You're reading the docs for version 0.19.")
 })
 
@@ -25,8 +25,34 @@ test('its canonical link is the latest page (its own, without the version), and 
 test('under a base (/docs/): the banner and canonical point at the latest page under it', () => {
   const based = { ...opts, base: '/docs/' }
   const out = markSnapshot(page('<link rel="canonical" href="https://x.dev/docs/v0.19/guide/lists">'), based)
-  expect(out).toContain('<a href="/docs/guide/lists">')
+  expect(out).toContain('<a href="/docs/guide/lists" target="_self">')
   expect(out).toContain('<link rel="canonical" href="https://x.dev/docs/guide/lists">')
+})
+
+test('a page another generator built (VitePress: robots meta, .html paths, an #app root): one robots meta, a clean canonical, a banner its router leaves alone', () => {
+  const vp = (file: string) =>
+    '<!DOCTYPE html><html lang="en-US" dir="ltr"><head><meta charset="utf-8"><title>Adapters | KickJS</title>' +
+    '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">' +
+    `<link rel="canonical" href="https://kickjs.app/v9/${file}"></head><body><div id="app"><a href="/v9/guide/x.html">x</a></div></body></html>`
+  const mark = (file: string) => markSnapshot(vp(file), { version: '9', path: pagePath(file), base: '/', name: 'KickJS' })
+  const out = mark('guide/adapters.html')
+  expect(out.match(/<meta name="robots"/g)).toHaveLength(1)
+  expect(out).toContain('<meta name="robots" content="noindex">')
+  expect(out).toContain('<link rel="canonical" href="https://kickjs.app/guide/adapters">')
+  expect(mark('guide/index.html')).toContain('<link rel="canonical" href="https://kickjs.app/guide">')
+  expect(mark('index.html')).toContain('<link rel="canonical" href="https://kickjs.app/">')
+  // VitePress's router takes over same-origin link clicks anywhere in the window, except links with a target
+  expect(out).toContain('<body><div class="old-version-banner" role="note"')
+  expect(out).toContain('<a href="/guide/adapters" target="_self">Same page in the latest docs</a>')
+})
+
+test('robots-like text in a script or comment is data, not a robots meta: it stays (#1512)', () => {
+  const script = `<script>const tpl = '<meta name="robots" content="index">'</script>`
+  const comment = '<!-- <meta name="robots" content="index"> -->'
+  const out = markSnapshot(page(script + comment + '<meta name="robots" content="index">', script), opts)
+  expect(out.split(script)).toHaveLength(3)
+  expect(out).toContain(comment)
+  expect(out.match(/<meta name="robots"/g)).toHaveLength(4) // 2 scripts, 1 comment, the noindex
 })
 
 test('a client-navigation fragment (a <body> without <head>) gets the banner, nothing else; marking twice changes nothing', () => {
@@ -250,4 +276,46 @@ test('the command reports a failure on one line and exits 1 (thrown, so a snapsh
   const run = spawnSync(process.execPath, [resolve(import.meta.dirname, '../src/versions-cli.js'), 'fetch'], { cwd: site, encoding: 'utf8' })
   expect(run.status).toBe(1)
   expect(run.stderr.trim()).toMatch(/^clarusjs-docs-versions: .*doesn't exist: build the site first$/)
+})
+
+test('snapshot: every {base} in the build command is replaced, and an entry\'s own build and out win over the global ones', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join, resolve } = await import('node:path')
+  const cli = resolve(import.meta.dirname, '../src/versions-cli.js')
+  const site = mkdtempSync(join(tmpdir(), 'versions-snapshot-'))
+  const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false', ...a], { cwd: site, stdio: 'ignore' })
+  git('init', '-q')
+  writeFileSync(join(site, 'README'), '')
+  git('add', '.')
+  git('commit', '-qm', 'x')
+  for (const t of ['v0.1.0', 'v0.2.0', 'v0.3.0']) git('tag', t)
+  const page = (dir: string) => `mkdir -p ${dir} && printf '<html><head></head><body><a href="{base}a">{base}</a></body></html>' > ${dir}/index.html`
+  // 0.1 was built by another tool (its own command and output folder); 0.2 by the global command
+  const old = { version: '0.1', tag: 'v0.1.0', build: page('old/out'), out: 'old/out' }
+  writeFileSync(join(site, 'versions.json'), JSON.stringify({ install: 'true', build: page('dist/client'), versions: [old] }))
+  // --upload calls gh: a stand-in that does nothing
+  const bin = join(site, '.bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\n')
+  chmodSync(join(bin, 'gh'), 0o755)
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` }
+  execFileSync(process.execPath, [cli, 'snapshot', 'v0.1.0', '--upload'], { cwd: site, stdio: 'ignore', env })
+  execFileSync(process.execPath, [cli, 'snapshot', 'v0.2.0'], { cwd: site, stdio: 'ignore', env })
+  const unpack = (v: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'versions-unpack-'))
+    execFileSync('tar', ['-xzf', join(site, '.versions', `docs-v${v}.tar.gz`), '-C', dir])
+    return readFileSync(join(dir, 'index.html'), 'utf8')
+  }
+  expect(unpack('0.1')).toContain('<a href="/v0.1/a">/v0.1/</a>')
+  expect(unpack('0.2')).toContain('<a href="/v0.2/a">/v0.2/</a>')
+  // Listing it after the upload keeps its own build and out
+  expect(JSON.parse(readFileSync(join(site, 'versions.json'), 'utf8')).versions[0]).toEqual(old)
+})
+
+test('a robots meta with content before name is replaced too (#1512)', () => {
+  const out = markSnapshot(page('<meta content="index,follow" name="robots">'), opts)
+  expect(out).not.toContain('index,follow')
+  expect(out.match(/name="robots"/g)).toHaveLength(1)
 })

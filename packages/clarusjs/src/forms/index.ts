@@ -231,7 +231,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
 
   // Steps: [data-cl-step][id] sections of the covered form, one shown at a time, the current one in the URL hash.
   const steps = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll<HTMLElement>('[data-cl-step][id]')])
-  function showStep(id: string, push: boolean): void {
+  function showStep(id: string, push: boolean, focus?: unknown): void {
     // Another step: a step check still running is about a move that is no longer happening.
     if (run) { run.abort(); run = undefined; checking.set(false) }
     current.set(id)
@@ -243,6 +243,12 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     // still moves, without the hash.
     if (push && location.hash !== `#${id}`) try { history.pushState(null, '', `#${id}`) } catch {}
     refresh()
+    if (!focus) return
+    const step = steps().find((s) => s.id === id)
+    // Its legend or heading, so a screen reader names the step (else its first control)
+    const title = step?.querySelector<HTMLElement>('legend, h1, h2, h3, h4, h5, h6')
+    if (title && !title.hasAttribute('tabindex')) title.tabIndex = -1
+    ;(title ?? step?.querySelector<HTMLElement>('input, select, textarea, button, [tabindex]'))?.focus()
   }
   /** The step in the URL, if it's one of this form's (another hash, like a heading's, isn't the form's business). */
   const hashStep = () => {
@@ -253,16 +259,12 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   const onHash = () => {
     // No hash: the entry the page loaded on, before any step was pushed: the first step.
     const id = hashStep() ?? (location.hash.length > 1 ? undefined : steps()[0]?.id)
-    if (id && id !== now()) showStep(id, false)
+    // Focus in the step being hidden (or already lost to <body>) moves to the new one, as go() does; elsewhere it stays.
+    // This form's steps only (another form's keep their focus), the step itself too (#1512 review).
+    const a = document.activeElement
+    if (id && id !== now()) showStep(id, false, a == document.body || steps().some((s) => s.contains(a)))
   }
-  const go = (id: string) => {
-    showStep(id, true)
-    const step = steps().find((s) => s.id === id)
-    // Its legend or heading, so a screen reader names the step (else its first control)
-    const title = step?.querySelector<HTMLElement>('legend, h1, h2, h3, h4, h5, h6')
-    if (title && !title.hasAttribute('tabindex')) title.tabIndex = -1
-    ;(title ?? step?.querySelector<HTMLElement>('input, select, textarea, button, [tabindex]'))?.focus()
-  }
+  const go = (id: string) => showStep(id, true, 1)
   const errorsIn = (step: Element) => new Set(fields().filter((f) => step.contains(f.el) && shown(f.path) && errorsNow[f.path]).map((f) => f.path)).size
   /** One refresh on the next microtask, for every change until then (a keystroke's input and its value write). */
   const refreshSoon = () => {

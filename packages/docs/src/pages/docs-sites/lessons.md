@@ -1,6 +1,6 @@
 ---
 title: "Lessons and progress"
-group: "Theme"
+group: "Lessons"
 order: 5
 description: "Turn a section into lessons: steps, a lesson bar, progress, XP and badges kept in the browser."
 ---
