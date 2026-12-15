@@ -49,6 +49,7 @@ test('context menu → Rename… → Escape: focus is back where it was; a cance
   await page.keyboard.press('Shift+F10')
   const menu = page.locator('#file-list')
   await expect(menu).toBeVisible()
+  await expect(menu.getByRole('menuitem').first()).toBeFocused() // focus moves in on the toggle event, after it shows
   await page.keyboard.press('Enter') // the first item, Rename…
   const dialog = page.getByRole('dialog', { name: 'Rename' })
   await expect(dialog).toBeVisible()
@@ -78,6 +79,7 @@ test('a menu and a context menu inside another popover: focus is back on the tri
   await row.focus()
   await page.keyboard.press('Shift+F10')
   await expect(page.locator('#row-list')).toBeVisible()
+  await expect(page.locator('#row-list').getByRole('menuitem').first()).toBeFocused() // focus moves in on the toggle event, after it shows
   await page.keyboard.press('Enter')
   await expect(where).toHaveText('copy: row.pdf')
   await expect(row).toBeFocused()
