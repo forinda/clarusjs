@@ -1,0 +1,6 @@
+<script lang="ts">
+  // #1474: props whose names aren't identifiers, read as props['data-x']
+  const props = defProps<{ 'data-x': string; 'aria-note'?: string; label: string }>(() => ({ 'aria-note': 'none' }))
+  let open = state(false)
+</script>
+<button [title]="props['data-x']" (click)="open = !open">{{ label }}: {{ open ? props['aria-note'] : '' }}</button>

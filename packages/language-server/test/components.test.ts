@@ -39,7 +39,7 @@ const CHIP = `<script lang="ts">
 
 async function setup() {
   const root = mkdtempSync(resolve(tmpdir(), 'cl-ls-comp-'))
-  const files: Record<string, string> = { 'src/components/card.tscl': CARD, 'src/components/chip.tscl': CHIP, 'src/components/badge.tscl': '<i></i>\n', 'src/pages/index.tscl': '<p></p>\n' }
+  const files: Record<string, string> = { 'src/components/card.tscl': CARD, 'src/components/chip.tscl': CHIP, 'src/components/badge.tscl': '<i></i>\n', 'src/components/tone-tag.tscl': '<script lang="ts">\n  const props = defProps<{ class?: string; style?: string; tone?: string }>()\n</script>\n<i>{{ props.tone }}</i>\n', 'src/pages/index.tscl': '<p></p>\n' }
   for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(resolve(root, p)), { recursive: true }); writeFileSync(resolve(root, p), t) }
   const project = new Project(root, await loadCompiler(root, false, () => {}))
   await project.load()
@@ -75,6 +75,14 @@ test('completion: component tags, then their inputs, models and events as bindin
 test('#1452: completion offers @event, @layout, @extends and @transition', async () => {
   const { at } = await setup()
   for (const d of ['@event', '@layout', '@extends', '@transition']) expect(labels(at(`<p>\n${d.slice(0, 3)}§`, completions))).toContain(d)
+})
+
+test('#1475: completion offers no [class] or [style] for a component\'s class or style prop (the attributes go to its root)', async () => {
+  const { at } = await setup()
+  const attrs = labels(at("@import toneTag from '../components/tone-tag.tscl'\n<tone-tag §", completions))
+  expect(attrs).toContain('[tone]')
+  expect(attrs).not.toContain('[class]')
+  expect(attrs).not.toContain('[style]')
 })
 
 test('completion: directives, and import paths to .tscl files', async () => {

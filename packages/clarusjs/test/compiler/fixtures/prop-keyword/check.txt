@@ -1,0 +1,1 @@
+3:28 clarus "class" as a prop: a parent's class="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)

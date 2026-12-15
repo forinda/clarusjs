@@ -1,7 +1,7 @@
 // .tscl → virtual TypeScript for type checking (it never runs). Template expressions are copied verbatim inside
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
-import { fragmentRoot } from '../compiler/parse.ts'
+import { bindable, fragmentRoot } from '../compiler/parse.ts'
 import { ARIA, extendedAttrs, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
@@ -11,6 +11,7 @@ import { TS as tsParser } from '../compiler/strip-types.ts'
 import { closest, modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
+import { propKey } from '../compiler/shared.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
 import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
@@ -289,7 +290,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // its doc: hovers and completions on the prop show it, in this component and where it's used
     if (input.doc) emit(`  ${input.doc}\n`)
     emit('  ')
-    copy(input.name, input.nameStart)
+    copy(propKey(input.name), input.nameStart) // 'data-x' quoted: its quote is where the name starts
     emit(input.default !== undefined || input.optional ? '?: ' : ': ')
     copy(input.type, input.typeStart)
     emit('\n')
@@ -379,8 +380,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
   const awaits = !!parsed.serverScript && /\bawait\b/.test(parsed.serverScript.code)
   emit(`\nexport default ${awaits ? 'async ' : ''}function __cl_check(__cl_props: __cl_Readonly<Inputs>) {\n`)
   // Inputs are constants; @model inputs may be written (the write goes to the parent), so they are `let`.
-  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own.
-  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && declared.has(x.name)))
+  // #830: with const props = defProps<T>(), a name the script declares itself (const { tone, ...rest } = props) is its own,
+  // and one no variable can have (class) is read only as props.class.
+  const inputs = parsed.inputs.filter((x) => !(parsed.props?.keys.includes(x.name) && (declared.has(x.name) || !bindable(x.name))))
   for (const [keyword, list] of [['const', inputs.filter((x) => !x.model)], ['let', inputs.filter((x) => x.model)]] as const) {
     if (!list.length) continue
     emit(`  ${keyword} { `)
@@ -681,10 +683,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
               continue
             }
             if ((a.kind !== 'prop' && a.kind !== 'model') || a.name === '...') continue
-            const quoted = !/^[A-Za-z_$][\w$]*$/.test(a.name) // [aria-controls]
-            if (quoted) emit('"')
-            copy(a.name, a.start + (a.kind === 'model' ? 2 : 1))
-            if (quoted) emit('"')
+            // [aria-controls]: quoted, the quotes mapped over the brackets, so an error at the key has a place
+            if (/^[A-Za-z_$][\w$]*$/.test(a.name)) copy(a.name, a.start + (a.kind === 'model' ? 2 : 1))
+            else copy(JSON.stringify(a.name), a.start + (a.kind === 'model' ? 1 : 0))
             emit(': (')
             copyExpr(a.expr, at(a.expr, attrValueStart(a)))
             emit('), ')
@@ -932,7 +933,7 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${propKey(input.name)}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
     body.push('  }')
     // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
     const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
