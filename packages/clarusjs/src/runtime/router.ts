@@ -27,12 +27,10 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
   } catch {} // a malformed %-escape names no page
 }
 
-// The status of the last data request the server answered with an error: the first render's 404 or 500 page.
-let status = 0
-
 /**
  * Render the client route at `url` (`found`: its match in the route table) into the document. False when a newer
- * navigation won. Rejects with 0 when the server answers its data with an error: the page loads normally (#1493).
+ * navigation won. Rejects with the status when the server answers its data with an error (#1493) or a redirect (a guard's,
+ * #1496: its data is another page's; status 200): under 500 the page loads normally.
  */
 export async function show(
   url: URL,
@@ -43,10 +41,10 @@ export async function show(
   signal?: AbortSignal,
   load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
 ): Promise<boolean> {
-  const data = `${url.pathname.replace(/\/+$/, '')}/__data.json`
   const [page, props] = await Promise.all([
     load(found.r),
-    fetch(data, { signal }).then((res) => (res.ok ? res.text() : Promise.reject((status = res.status)))),
+    // ok > redirected: ok and not redirected (bytes). <path>/ and <path> both ask for <path>/__data.json.
+    fetch(url.pathname.replace(/[/]*$/, '/__data.json'), { signal }).then((res) => (res.ok > res.redirected ? res.text() : Promise.reject(res.status))),
   ])
   // Awaited: a page with @await outside islands renders asynchronously (#838)
   const doc = new DOMParser().parseFromString(await page.render(parse(props) as object, undefined, { route: { path: url.pathname, params: found.params } }), 'text/html')
@@ -114,7 +112,7 @@ const routes = globalThis.document?.getElementById('cl-routes')
 if (routes) {
   const table = JSON.parse(routes.textContent!) as Entry[]
   // The first render is current until a navigation is taken over.
-  show(new URL(location.href), matchRoute(table, location.pathname)!, () => !latest).catch(() => {
+  show(new URL(location.href), matchRoute(table, location.pathname)!, () => !latest).catch((status) => {
     if (latest) return
     // The site's 404 or 500 page, at this same URL (its title as written); plain text when the site has none.
     fetch(routes.dataset.base! + (status == 404 ? 404 : 500))

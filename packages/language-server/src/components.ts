@@ -66,7 +66,8 @@ export function completions(project: Project, path: string, text: string, offset
     if (!info) return list([])
     const item = (label: string, kind: CompletionItem['kind'], detail: string): CompletionItem => ({ label, kind, detail, insertTextFormat: 2, textEdit: { range: range(ctx.start), newText: `${label}="$1"` } })
     return list([
-      ...info.inputs.flatMap((i) => [item(`[${i.name}]`, Kind.Property, `${i.name}${i.optional ? '?' : ''}: ${i.type}`), ...(i.model ? [item(`[(${i.name})]`, Kind.Property, `${i.name}: ${i.type} (two-way)`)] : [])]),
+      // a component's class and style go to its root, not to a prop of that name ([class] is an error there) (#1475)
+      ...info.inputs.filter((i) => i.name !== 'class' && i.name !== 'style').flatMap((i) => [item(`[${i.name}]`, Kind.Property, `${i.name}${i.optional ? '?' : ''}: ${i.type}`), ...(i.model ? [item(`[(${i.name})]`, Kind.Property, `${i.name}: ${i.type} (two-way)`)] : [])]),
       ...info.events.map((e) => item(`(${e})`, Kind.Event, e in info.eventTypes ? `Event from ${ctx.tag}: $event is ${info.eventTypes[e]}, $info its reason and cancel()` : `Event from ${ctx.tag}; its data is $event.detail`)),
     ].filter((c) => c.label.startsWith(ctx.prefix)))
   }

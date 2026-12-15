@@ -2,6 +2,7 @@
 import type { ComponentIR } from './ir.ts'
 import { scriptNames, templateRanges, type Signals } from './script.ts'
 import { walk } from './html-expr.ts'
+import { bindable } from './parse.ts'
 
 /**
  * `const { start = 0, name } = props`, or '' when the component has no inputs. `let` when one is a model: the script
@@ -19,10 +20,12 @@ export function inputsLine(ir: ComponentIR): string {
 
 /**
  * #830: with const props = defProps<T>() the script reads props.name, so it may declare a prop's name itself
- * (const { tone, ...rest } = props). The compiler then binds that prop to a __cl_ local; the others keep their names.
+ * (const { tone, ...rest } = props), and a prop may be named class (#1457). The compiler then binds that prop to a
+ * __cl_ local ('data-x' too, #1474, and a prop named like a __cl_ local); the others keep their names.
  */
 export function propLocal(ir: Pick<ComponentIR, 'props' | 'script' | 'server'>, name: string): string {
-  return ir.props?.keys.includes(name) && declared(ir).has(name) ? `__cl_p_${name}` : name
+  if (!ir.props?.keys.includes(name) || (bindable(name) && !name.startsWith('__cl_') && !declared(ir).has(name))) return name
+  return propKey(name) === name ? `__cl_p_${name}` : `__cl_p${ir.props.keys.indexOf(name)}` // 'data-x': by its place
 }
 
 /** The names the script (and a <script server>) declares at the top level of render() / attach(). */
