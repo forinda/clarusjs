@@ -32,5 +32,5 @@ Write **Markdown** as usual.
 
 ## Headings and text
 
-- Every heading gets an `id` and an anchor link, so `#install` links straight to it.
+- Every heading gets an `id` and an anchor link, so `#install` links straight to it. [Choose the id](./links.md#heading-ids) with `{#id}` at the end of the heading.
 - Markdown is static: `{{ value }}` and `@if` in your prose are shown as written, never run as template code.
