@@ -326,6 +326,7 @@ export function parse(source: string, file: string): ParsedFile {
     const name = /^[A-Za-z_$][\w$]*/.exec(source.slice(pos))?.[0] ?? malformed()
     const nameStart = pos
     pos += name.length
+    if (!model && !context && /^[\w$-]*-/.test(source.slice(pos))) fail(unbindable(name + /^[\w$-]*/.exec(source.slice(pos))![0]), nameStart) // @input data-x
     while (source[pos] === ' ' || source[pos] === '\t') pos++
     if (source[pos] !== ':') malformed()
     pos++
@@ -904,9 +905,20 @@ export function parse(source: string, file: string): ParsedFile {
   // takes an HTML element's name.
   const kebab = new Map(out.imports.map((imp): [string, string] => [kebabOf(imp.name), imp.name]).filter(([k, name]) => k !== name && k.includes('-')))
   if (kebab.size) renameTags(out.nodes, kebab)
-  // #830: each prop is a local (const { name } = __cl_props), so 'data-x' or class can't be one; nor x=1 or a,b (a pattern)
-  for (const i of out.inputs) try { parseExpressionAt(`({${i.name.replace(/[^$\p{ID_Continue}]/gu, '(')}})=>0`, 0, { ecmaVersion: 'latest', sourceType: 'module' }) } catch { fail(`"${i.name}" isn't a variable name: rename it, or pass it as an attribute`, i.nameStart) }
+  // #830: an @input (or a destructured prop) is a local, so class or 'data-x' can't be one. const props = defProps<T>()
+  // reads props.class: the compiler binds such a prop to a __cl_ local (propLocal).
+  for (const i of out.inputs) if (!bindable(i.name) && !out.props?.keys.includes(i.name)) fail(unbindable(i.name), i.nameStart)
   return out
+}
+
+const unbindable = (name: string) => {
+  const id = /^[A-Za-z_$][\w$]*$/.test(name)
+  return `"${name}" can't be a variable name: read it as props${id ? `.${name}` : `['${name}']`}, from const props = defProps<{ ${id ? name : `'${name}'`}: … }>()`
+}
+
+/** A name a variable can have in module code: not class, let or yield, nor 'data-x' (nor x=1 or a,b, a pattern). */
+export function bindable(name: string): boolean {
+  try { return !!parseExpressionAt(`({${name.replace(/[^$\p{ID_Continue}]/gu, '(')}})=>0`, 0, { ecmaVersion: 'latest', sourceType: 'module' }) } catch { return false }
 }
 
 /** Local names an import clause binds: `{ a, b as c, type T }` → a, c; `x` → x. */

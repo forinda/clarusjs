@@ -75,7 +75,8 @@ type Converted = { code: string; route: string; out: string; deps: Map<string, n
 // when the build's buildApp ends.
 // ponytail: a build that fails before buildApp leaves it to the next build in the same process; entries still check
 // their text, route and included files, so only a source whose output depends on more than its code would be stale.
-// The runtime as a ?render module sees it in the browser (#833): the real one, with `browser` false.
+// The runtime as a ?render module sees it in the browser (#833): the real one, with `browser` false and effect() and
+// onDispose() doing nothing (#1484).
 const RENDER_RUNTIME = '\0cl-render-runtime:'
 let buildConversions: Map<string, Converted> | undefined
 // One vite build's component list and client entries, from the config hook's first run, for the runs Vite makes per
@@ -456,8 +457,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         this.addWatchFile(file)
         return componentCss(root, files, file)
       }
+      // The script of a child a parent renders in the browser runs there on each render (#1484): its effects and
+      // cleanups are the child island's, run by its attach, so here effect() runs nothing and onDispose() keeps nothing.
+      if (id.startsWith(RENDER_RUNTIME)) return `export * from ${JSON.stringify(id.slice(RENDER_RUNTIME.length))}\nexport const browser = false\nexport const effect = () => () => {}\nexport const onDispose = () => {}\n`
       // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
-      if (id.startsWith(RENDER_RUNTIME)) return `export * from ${JSON.stringify(id.slice(RENDER_RUNTIME.length))}\nexport const browser = false\n`
       if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null

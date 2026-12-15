@@ -51,6 +51,23 @@ description: "Declare what a component receives with defProps<T>() in its script
 `defProps()` was `props()` until 0.25. The old name still works for one minor, with a warning; `clarusjs migrate` renames the calls.
 :::
 
+## Names that aren't variable names
+
+A prop may be named with a reserved word (`class`, `default`, `for`) or with a name that isn't an identifier at all (`data-x`). Neither can be a variable, so read it from the object, as `props.class` or `props['data-x']`:
+
+::: code-group
+```tscl [tone-badge.tscl]
+<script lang="ts">
+  const props = defProps<{ for: string; 'data-tone'?: string }>(() => ({ 'data-tone': 'info' }))
+</script>
+<label [for]="props.for" [title]="props['data-tone']">Name</label>
+```
+:::
+
+A parent passes them as any other prop: `<tone-badge for="name" data-tone="warn" />`. They can't be destructured (`const { for } = defProps<T>()` isn't valid JavaScript), and `@input for` is an error that says to declare the prop in `defProps<T>()` and read `props.for`.
+
+`class` and `style` on a component's tag always go to its root element, never to a prop, so declaring a `class` or `style` prop is a warning: name a prop for a style choice `tone` or `variant` instead.
+
 ## Documenting inputs {since=0.20.0}
 
 A `/** … */` comment on a member documents that input, as JSDoc does in TypeScript. Editors show it on hover and in completion, inside the component and wherever it's used, so the people using a component see what a prop is for, not only its type:

@@ -22,6 +22,8 @@ const files = {
 <script lang="ts">
   import { browser, onDispose } from 'clarusjs/runtime'
   let x = state(0)
+  effect(() => { globalThis.kidEffect = 'kid-effect-run' })
+  onDispose(() => { globalThis.kidDispose = 'kid-dispose-run' })
   if (browser) {
     const h = () => console.log('kid-ping-listener')
     window.addEventListener('ping', h)
@@ -38,6 +40,9 @@ test('build: the browser\'s copy of a child island\'s render function has browse
   const assets = resolve(root, 'dist/client/assets')
   const js = readdirSync(assets, { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => readFileSync(resolve(assets, f), 'utf8')).join('\n')
   expect(js.match(/kid-ping-listener/g)).toHaveLength(1) // the island's attach; not its render too
+  // #1484: the render's effect() and onDispose() do nothing there: its script's effects are the island's.
+  expect(js.match(/kid-effect-run/g)).toHaveLength(1)
+  expect(js.match(/kid-dispose-run/g)).toHaveLength(1)
 }, 120_000)
 
 test('dev: a ?render module reads browser as false; the island\'s own module and the server render read the real one', async () => {
@@ -49,6 +54,8 @@ test('dev: a ?render module reads browser as false; the island\'s own module and
     const from = render.match(/import \{[^}]*\bbrowser\b[^}]*\} from "([^"]+)"/)![1]!
     const runtime = (await client.transformRequest(from.replace('/@id/__x00__', '\0')))!.code // as the dev server unwraps a browser request
     expect(runtime).toMatch(/export const browser = false/)
+    expect(runtime).toMatch(/export const effect = \(\) => \(\) => \{\}/) // #1484
+    expect(runtime).toMatch(/export const onDispose = \(\) => \{\}/)
     const own = (await client.transformRequest('/src/components/kid-item.tscl'))!.code
     expect(own).not.toMatch(/browser = false/)
     expect(own.match(/import \{[^}]*\bbrowser\b[^}]*\} from "([^"]+)"/)![1]).not.toBe(from)
