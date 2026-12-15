@@ -3,7 +3,7 @@
 // 404.html, which Pages reads itself) are served first. .assetsignore keeps the worker out of a Worker's static
 // assets, so the same folder deploys as a Worker too. The server build is bundled (the plugin sets ssr.noExternal).
 // @see https://developers.cloudflare.com/pages/functions/advanced-mode/
-import { cpSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { segmentParam } from '../server/handler.ts'
 import { headersCode } from './headers.ts'
@@ -23,6 +23,17 @@ export function cloudflareRoutes(route: string, prefix: string, fragments = fals
   return [...(path ? [`${prefix}${path}`] : []), `${prefix}${path}/`, ...(fragments ? [`${prefix}${path}/index.frag.html`] : [])]
 }
 
+// Cloudflare's static assets answer /x/name.html with a 307 to /x/name (Pages always; Workers by default, html_handling
+// 'auto-trailing-slash'), and a fragment request doesn't follow it (redirect: 'manual', #1543): every fragment
+// navigation would become a full load. A 200 rule in _redirects serves the file instead, first so a site's own
+// catch-all can't answer for it.
+const FRAGMENT_RULES = ['/index.frag.html /index.frag 200', '/*/index.frag.html /:splat/index.frag 200']
+function serveFragments(client: string): void {
+  const file = resolve(client, '_redirects')
+  const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((l) => !FRAGMENT_RULES.includes(l.trim())) : []
+  writeFileSync(file, [...FRAGMENT_RULES, ...lines].join('\n').replace(/\n*$/, '\n'))
+}
+
 export function writeCloudflareWorker(client: string, server: string, serverRoutes: string[], base: string, fragments = false): void {
   const worker = resolve(client, WORKER)
   const routesFile = resolve(client, '_routes.json')
@@ -30,6 +41,7 @@ export function writeCloudflareWorker(client: string, server: string, serverRout
   rmSync(routesFile, { force: true })
   rmSync(resolve(client, '.assetsignore'), { force: true })
   const prefix = base.replace(/\/$/, '')
+  if (fragments) serveFragments(client)
   // No server routes: static files only, which Pages serves itself, unless they sit under a base (the worker maps it).
   if (!serverRoutes.length && !prefix) return
   cpSync(server, resolve(worker, 'server'), { recursive: true })

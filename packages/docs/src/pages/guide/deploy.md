@@ -134,6 +134,8 @@ In the Vercel project, set the build command to `vite build` (or `npm run build`
 
 Set `adapter: 'cloudflare'`. The build adds a worker for server routes to `dist/client`, and Cloudflare serves everything else as static files, with your headers and redirects.
 
+With [fragment navigation](/guide/fragment-navigation) on, the build also puts two rules first in `_redirects` that serve each `index.frag.html` as it is. Cloudflare otherwise answers a `.html` path with a redirect to the path without it, and a fragment request doesn't follow redirects, so every navigation would load the whole page.
+
 ```ts [vite.config.ts]
 clarusjs({ adapter: 'cloudflare', routes: { '/account/*': 'server' } })
 ```
