@@ -211,8 +211,9 @@ test('#1498: a group inside a group is a nested list item with its own <details>
   expect(inner).toMatch(/<details [^>]*data-group="Tools"[^>]*open[\s\S]*?<li[^>]*>\s*<details [^>]*data-group="Deep"[^>]*open[^>]*>\s*<summary[^>]*>[\s\S]*?Deep[\s\S]*?<\/summary>\s*<ul[^>]*>\s*<li[^>]*>\s*<details [^>]*data-group="Deeper"[^>]*open[\s\S]*?<a [^>]*href="\/guide\/inner" aria-current="page"/)
   // Elsewhere the collapsed nested groups stay closed.
   expect(page('/guide/extra')).toMatch(/<details [^>]*data-group="Deep"(?![^>]*open)[^>]*>/)
-  // prev/next walk into the nested group.
-  expect(unscoped(readFileSync(resolve(root, 'dist/client/guide/extra/index.html'), 'utf8'))).toMatch(/href="\/guide\/inner"[^>]*>[\s\S]{0,200}Inner/)
+  // prev/next walk into the nested group: the pager's Next link, not the sidebar's.
+  const pager = /<footer class="page-footer">[\s\S]*?<\/footer>/.exec(unscoped(readFileSync(resolve(root, 'dist/client/guide/extra/index.html'), 'utf8')))![0]
+  expect(pager).toMatch(/<a class="next" href="\/guide\/inner"[^>]*>[\s\S]{0,200}Inner/)
 })
 
 test('#370: the phone drawer as designed: "Menu", a switch between sections, and a links row (menuLinks, then social)', () => {
