@@ -33,7 +33,7 @@ export default defineConfig({
     highlightTemplates(),
     clarusjs({
       // Rendered on every request; on Netlify, by a function (see the Server demo page).
-      routes: { '/server-demo': 'server', '/tour/*': 'client', '/demos/files/*': 'client', '/members/*': 'server', '/demos/slow-report': 'server' },
+      routes: { '/server-demo': 'server', '/tour/*': 'client', '/demos/files/*': 'client', '/members/*': 'server', '/demos/slow-report': 'server', '/demos/sign-in-elsewhere': 'server' },
       adapter: 'netlify',
       // The playground's # holds code (share links, Open in playground), not an id: not checked as an anchor.
       links: { ignore: ['/repl'] },
