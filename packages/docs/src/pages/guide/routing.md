@@ -64,7 +64,7 @@ export const POST: RequestHandler = ({ request }) => auth.handler(request)
 When more than one route matches, a literal segment wins over `[param]`, which wins over `[...name]`, which wins over `[[...name]]`. So `src/pages/docs/index.tscl` answers `/docs`, `src/pages/docs/[page].tscl` answers `/docs/intro`, and `src/pages/docs/[...slug].tscl` answers anything deeper. Every route without a catch-all is tried first; among catch-alls, the one with more segments before it goes first.
 
 - A catch-all must be the last segment of its route, and a folder has at most one: `[...name]` and `[[...name]]` side by side fail the build, and `clarusjs check` reports both on the page.
-- A catch-all route can be `'static'` or `'server'`, not `'client'` yet.
+- A catch-all route can have any [mode](/guide/rendering-modes), `'client'` too: [this folder browser](/demos/files) is one client route, `src/pages/demos/files/[[...path]].tscl`, rendered in the browser for every folder.
 - [`href()`](/reference/navigation#href) fills it in segment by segment: `href('/docs/[...slug]', { slug: 'guide/install' })` is `/docs/guide/install`. It refuses an empty, `.` or `..` segment.
 - The value is a path the visitor chose: check it before using it to read a file.
 

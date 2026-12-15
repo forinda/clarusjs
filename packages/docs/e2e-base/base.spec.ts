@@ -64,6 +64,17 @@ test('a client route (the tour) navigates without leaving the base', async ({ pa
   expect((await urls(page)).filter((u) => !u.startsWith(BASE))).toEqual([])
 })
 
+test('#1530: a client catch-all matches under the base, its folder included', async ({ page }) => {
+  await page.goto(BASE + 'demos/files/guide')
+  await expect(page.locator('h1.files-path')).toHaveText('/guide')
+  await page.locator('a.up').click()
+  await expect(page).toHaveURL(/\/clarusjs\/demos\/files$/)
+  await expect(page.locator('h1.files-path')).toHaveText('/')
+  await page.getByRole('link', { name: 'reference/' }).click()
+  await expect(page.locator('h1.files-path')).toHaveText('/reference')
+  expect((await urls(page)).filter((u) => !u.startsWith(BASE))).toEqual([])
+})
+
 test('deploying under a path (#695): the recipe island fetches its data under the base', async ({ page }) => {
   await page.goto(BASE + 'guide/deploy-under-a-path')
   await expect(page.locator('cl-island[c*="base-fetch"]')).toHaveAttribute('data-cl-ready', '')
