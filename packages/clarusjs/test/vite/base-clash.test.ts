@@ -46,3 +46,9 @@ test('a public file under a guarded folder is named: it is served before any rou
   // The site-wide guard is left out: every public file would be under it, and that is what public/ is for.
   expect(publicUnderGuards(files, guards)).toEqual(['/members/report.pdf (members/+guard.ts)', '/shop/admin/x/y.json (shop/admin/+guard.mjs)'])
 })
+
+test('#1347: [[...rest]] clashes like [...rest]; a bracketed literal (v[2]) is not a param, as in the router', () => {
+  expect(baseClashes('/en/', ['/[[...all]]', '/x[1]/a'], [])).toEqual(['route /[[...all]] starts with the base /en/ when all starts with "en"'])
+  expect(baseClashes('/[a-b]/', ['/[a-b]/x'], [])).toEqual(['route /[a-b]/x starts with the base /[a-b]/'])
+  expect(baseClashes('/en/', ['/[a-b]'], [])).toEqual([])
+})

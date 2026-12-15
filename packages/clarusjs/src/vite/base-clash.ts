@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { basePath } from '../server/head.ts'
+import { segmentParam } from '../server/handler.ts'
 
 /**
  * Paths that start with the base itself (base `/about/`: the route `/about`, the public file `/about/logo.png`): their
@@ -17,16 +18,16 @@ export function baseClashes(base: string, routes: readonly string[], publicFiles
   for (const route of routes) {
     if (under(route)) { out.push(`route ${route} starts with the base ${base}`); continue }
     // Segment by segment against the base: a literal must equal its base segment, a [param] takes it as its value, a
-    // [...rest] takes all the rest
+    // [...rest] or [[...rest]] takes all the rest
     const segments = route.split('/').slice(1)
     const when: string[] = []
     let clashes = true
     for (let i = 0; i < baseSegments.length; i++) {
       const seg = segments[i]
-      const rest = seg && /^\[\.\.\.([^\]]+)\]$/.exec(seg)
-      if (rest) { when.push(`${rest[1]} starts with "${baseSegments.slice(i).join('/')}"`); break }
-      const param = seg && /^\[([^\]]+)\]$/.exec(seg)
-      if (param) when.push(`${param[1]} is "${baseSegments[i]}"`)
+      // the router's grammar: a bracketed literal (v[2], [a-b]) is text
+      const param = seg === undefined ? undefined : segmentParam(seg)
+      if (param?.rest) { when.push(`${param.key} starts with "${baseSegments.slice(i).join('/')}"`); break }
+      if (param) when.push(`${param.key} is "${baseSegments[i]}"`)
       else if (seg !== baseSegments[i]) { clashes = false; break }
     }
     if (clashes && when.length) out.push(`route ${route} starts with the base ${base} when ${when.join(' and ')}`)
