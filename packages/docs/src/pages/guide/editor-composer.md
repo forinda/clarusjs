@@ -130,6 +130,24 @@ const highlight = defineExtension({
 })
 ```
 
+### Pending changes
+
+`propose(editor, range, source)` shows a proposed replacement for a range, such as an AI rewrite of the selection, as a word diff. It needs the `pendingChanges` extension. `source` is text, or a stream (an async iterable of chunks) that re-renders the diff as it comes.
+
+```ts
+import { pendingChanges, propose } from '@clarusjs/editor'
+
+const change = propose(editor, editor.view.state.selection, rewrite(selectedText))
+await change.done     // the stream ended
+change.accept()       // or change.reject()
+```
+
+- **The diff:** what goes is `data-part="diff-delete"` and what comes is `data-part="diff-insert"`. Both are decorations, so neither is in the value.
+- **While pending:** the editor is read-only but keeps focus. **Ctrl/⌘+Enter** accepts and **Escape** rejects.
+- **Accept** replaces the range in one undo step.
+- **Reject** leaves the text as it was and selects what was selected.
+- **Range:** it should sit inside one textblock.
+
 ### An extension, live
 
 Here an extension adds a highlight mark: its command (for the toolbar's button), a key (**Ctrl/⌘+Shift+H**) and an input rule (two equals signs on each side of a word). The editor is mounted with [`[use]`](#behaviours), with the composer's extensions and this one, and its value, HTML here, shows below it as you type. Change the code and the editor follows; **Open in playground** takes it to the full playground.

@@ -66,6 +66,12 @@
   :where([data-part='editor'] > [role='textbox']) :where(a) {
     @apply text-(color:--ui-accent) underline;
   }
+  :where([data-part='diff-delete']) {
+    @apply bg-[color-mix(in_oklab,var(--ui-danger)_15%,transparent)] line-through;
+  }
+  :where([data-part='diff-insert']) {
+    @apply bg-[color-mix(in_oklab,var(--ui-success)_20%,transparent)] underline;
+  }
   :where([data-mention]) {
     @apply py-0 px-[0.2em] rounded-(--ui-radius-sm) bg-(color:--ui-accent-soft) text-(color:--ui-accent-soft-fg) font-semibold;
   }

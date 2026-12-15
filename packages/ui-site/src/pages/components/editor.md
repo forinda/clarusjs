@@ -43,7 +43,7 @@ Copy it into `src/components/ui/` as `editor.css`. It's the same as `@clarusjs/u
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag land on its top-level element, merged with its own: on `<editor-field>` that's the box (the textarea, then the editor's `div`), so a page restyles it with a class.
-- **Selectors:** `data-part` names `editor` (the field's box; its editable is `[role='textbox']`), `toolbar`, `tool`, `suggestions`, `suggestion`, `count`, `send`, `attach`, `files`; mentions are `[data-mention]`, and the placeholder shows on `[data-empty]`.
+- **Selectors:** `data-part` names `editor` (the field's box; its editable is `[role='textbox']`), `toolbar`, `tool`, `diff-delete`, `diff-insert`, `suggestions`, `suggestion`, `count`, `send`, `attach`, `files`; mentions are `[data-mention]`, and the placeholder shows on `[data-empty]`.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs

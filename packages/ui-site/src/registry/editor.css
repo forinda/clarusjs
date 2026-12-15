@@ -108,6 +108,15 @@
     color: var(--ui-accent);
     text-decoration: underline;
   }
+  /* A pending change (@clarusjs/editor's propose()): the word diff, struck and marked, not by colour alone. */
+  :where([data-part='diff-delete']) {
+    background: color-mix(in oklab, var(--ui-danger) 15%, transparent);
+    text-decoration: line-through;
+  }
+  :where([data-part='diff-insert']) {
+    background: color-mix(in oklab, var(--ui-success) 20%, transparent);
+    text-decoration: underline;
+  }
   :where([data-mention]) {
     padding: 0 0.2em;
     border-radius: var(--ui-radius-sm);
