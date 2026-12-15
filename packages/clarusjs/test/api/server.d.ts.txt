@@ -17,8 +17,14 @@ export type Cookies = {
     delete(name: string, options?: Pick<CookieOptions, 'path' | 'domain'>): void;
 };
 
+// error
+export declare function error(status: number): Response;
+
+// Guard
+export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>;
+
 // GuardContext
-export type GuardContext = LoadContext;
+export type GuardContext = Omit<LoadContext, 'status'>;
 
 // Handle
 export type Handle = (context: {
@@ -42,6 +48,7 @@ export type LoadContext = {
     cookies: Cookies;
     locals: Locals;
     url: URL;
+    status(code: number): void;
 };
 
 // Locals
@@ -52,7 +59,7 @@ export interface Locals {
 export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 308): Response;
 
 // RequestHandler
-export type RequestHandler = (context: LoadContext) => Response | Promise<Response>;
+export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>;
 
 // Params (not exported here, reached from the exports above)
 type Params = Record<string, string>;
