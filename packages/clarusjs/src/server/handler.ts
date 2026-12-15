@@ -73,6 +73,31 @@ const freeze = (v: unknown, seen = new Set<unknown>()): unknown => {
   },
   set: (s: object, v: unknown) => !!stores.getStore()?.set(s, v),
   busy: () => !!stores.getStore(),
+  // useId(): the request's counter, after its page's prefix (see handler.fetch)
+  id: () => {
+    const own = stores.getStore()!
+    const n = own.get(ID) as number
+    own.set(ID, n + 1)
+    return (own.get(PREFIX) as string) + n
+  },
+}
+// The request's useId() counter and prefix, in its store map: strings, so another copy of this module reads them too.
+const ID = 'cl:id' as unknown as object
+const PREFIX = 'cl:prefix' as unknown as object
+/**
+ * useId()'s prefix for a page (#1557 review): a hash of its path (as a page, without /index.frag.html, /__data.json or
+ * a trailing slash) and query. Each page's ids are then its own: a fragment swap keeps elements from the previous page
+ * (data-cl-persist, everything outside the region) beside the new page's, and a shared cl-0 would point a label or
+ * ARIA reference at the wrong one. The page and its fragment render the same ids.
+ * ponytail: a 32-bit hash; two pages hashing alike share ids again (about 1 in 10^4 for a 1,000-page site, and it
+ * matters only when both make ids and one's elements outlive the swap). A longer hash if that ever bites.
+ */
+function idPrefix(url: string): string {
+  const u = new URL(url)
+  const key = u.pathname.replace(/\/(index\.frag\.html|__data\.json)$/, '').replace(/\/+$/, '') + u.search
+  let h = 0x811c9dc5
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193)
+  return `cl-${(h >>> 0).toString(36)}-`
 }
 /** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */
 const detached = <M>(loaders: Record<string, () => Promise<M>> | undefined) =>
@@ -910,7 +935,7 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map(), () => respond(request)))
+  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[ID, 0], [PREFIX, idPrefix(request.url)]]), () => respond(request)))
   return handler
 }
 

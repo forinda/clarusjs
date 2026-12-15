@@ -294,7 +294,7 @@ An id unique on the page, to tie elements together: `<label for>` and `<input id
 
 ### Returns
 
-On the server, `cl-0`, `cl-1`… counted per request, so the same page renders the same ids. In the browser, and on the server with no request in flight (a direct `render()` in a test), `cl-b0`, `cl-b1`…
+On the server, `cl-<page>-0`, `cl-<page>-1`… counted per request after a prefix made from the page's URL (path and query), so the same page renders the same ids and two pages never share one. In the browser, and on the server with no request in flight (a direct `render()` in a test), `cl-b0`, `cl-b1`…
 
 ### Caveats
 

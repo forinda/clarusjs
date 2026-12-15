@@ -1,4 +1,5 @@
-// #1526: useId() on the server: a counter owned by the request (cl-0, cl-1…), never shared between requests.
+// #1526: useId() on the server: a counter owned by the request, after its page's prefix (cl-ztntfp-0, cl-ztntfp-1… on
+// '/'), never shared between requests.
 import { expect, test } from 'vitest'
 import { compile } from '../../src/compiler/index.ts'
 import { useId } from '../../src/runtime/index.ts'
@@ -6,19 +7,20 @@ import { createHandler } from '../../src/server/handler.ts'
 import { importCode } from '../helpers.ts'
 
 const page = (render: () => string | Promise<string>) => createHandler({ '/src/pages/index.tscl': async () => ({ render }) })
+const P = 'cl-ztntfp-' // '/'s prefix: fixed, so a page renders the same ids on every build
 const body = async (res: Response) => /<p>(.*)<\/p>/.exec(await res.text())![1]
 
-test('each request counts from cl-0, so the same page renders the same ids', async () => {
+test('each request counts from its page\'s prefix and 0, so the same page renders the same ids', async () => {
   const h = page(() => `<p>${useId()} ${useId()}</p>`)
-  expect(await body(await h.fetch(new Request('http://x/')))).toBe('cl-0 cl-1')
-  expect(await body(await h.fetch(new Request('http://x/')))).toBe('cl-0 cl-1')
+  expect(await body(await h.fetch(new Request('http://x/')))).toBe(`${P}0 ${P}1`)
+  expect(await body(await h.fetch(new Request('http://x/')))).toBe(`${P}0 ${P}1`)
 })
 
 test('concurrent requests never share a counter', async () => {
   const tick = () => new Promise((r) => setTimeout(r, 5))
   const h = page(async () => { const a = useId(); await tick(); const b = useId(); await tick(); return `<p>${a} ${b} ${useId()}</p>` })
   const out = await Promise.all([1, 2, 3].map(() => h.fetch(new Request('http://x/')).then(body)))
-  expect(out).toEqual(['cl-0 cl-1 cl-2', 'cl-0 cl-1 cl-2', 'cl-0 cl-1 cl-2'])
+  expect(out).toEqual([1, 2, 3].map(() => `${P}0 ${P}1 ${P}2`))
 })
 
 test('with no request in flight (a direct render) ids come from the browser counter, cl-b', () => {
@@ -36,7 +38,7 @@ test('a component whose script only makes ids is stateless: it renders them on t
   expect(compile(src, { file: 'x.tscl', target: 'client' }).code).toBe('export {}\n')
   const s = await importCode(compile(src, { file: 'x.tscl', target: 'server' }).code, 'useid-stateless')
   const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => s.render({}) }) })
-  expect(await (await h.fetch(new Request('http://x/'))).text()).toContain('<input id="cl-0" aria-describedby="cl-1"')
+  expect(await (await h.fetch(new Request('http://x/'))).text()).toContain(`<input id="${P}0" aria-describedby="${P}1"`)
 })
 
 test("an island's state carries its id (s=), so attach reuses it", async () => {
@@ -48,6 +50,24 @@ test("an island's state carries its id (s=), so attach reuses it", async () => {
   const s = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code, 'useid-island')
   const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => s.render({}) }) })
   const html = await (await h.fetch(new Request('http://x/'))).text()
-  expect(html).toContain('aria-controls="cl-0"')
-  expect(html).toMatch(/ s="[^"]*cl-0/)
+  expect(html).toContain(`aria-controls="${P}0"`)
+  expect(html).toContain(`s="{&quot;id&quot;:&quot;${P}0&quot;}"`)
+})
+
+test('#1557 review: pages never share ids, so a fragment swap keeps every id in the document unique', async () => {
+  // Page A's persisted player keeps A's ids across a swap to B; B's fragment must not reuse them.
+  const player = () => `<div data-cl-persist="player"><input id="${useId()}"></div>`
+  const h = createHandler({
+    '/src/pages/a.tscl': async () => ({ render: () => `<main data-cl-swap>${player()}</main>` }),
+    '/src/pages/b.tscl': async () => ({ render: () => `<main data-cl-swap><input id="${useId()}">${player()}</main>` }),
+  }, { fragments: true })
+  const ids = async (url: string) => [...(await (await h.fetch(new Request(url))).text()).matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
+  const a = await ids('http://x/a')
+  const b = await ids('http://x/b/index.frag.html')
+  expect(a).toHaveLength(1)
+  expect(b).toHaveLength(2)
+  expect(b.filter((id) => a.includes(id))).toEqual([])
+  // Still reproducible: the page and its fragment make the same ids.
+  expect(await ids('http://x/b/')).toEqual(b)
+  expect(await ids('http://x/a/index.frag.html')).toEqual(a)
 })
