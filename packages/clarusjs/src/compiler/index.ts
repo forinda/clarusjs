@@ -125,6 +125,8 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   // ponytail: #944, for one minor after the factories were renamed; an error after it (Breaking), then drop the old names.
   for (const w of parsed.warnings ?? []) warnings.push(new ClarusError(w.text, options.file, source, w.start))
   for (const o of parsed.script?.oldFactories ?? []) warnings.push(new ClarusError(deprecatedFactory(o.name), options.file, source, o.start))
+  // #1475: a parent's class and style on a component's tag fall through to its root, so such a prop is set only by page or island props
+  for (const i of parsed.inputs) if (i.name === 'class' || i.name === 'style') warnings.push(new ClarusError(`"${i.name}" as a prop: a parent's ${i.name}="…" on this component goes to its root element, not to this prop; name it for what it means (tone, variant)`, options.file, source, i.nameStart))
   for (const s of parsed.styles) {
     if (s.mode !== 'scoped') { css += s.css; continue }
     // Native @scope: rules apply to the component's top-level elements and inside them (scopeCss lets `.card` match a

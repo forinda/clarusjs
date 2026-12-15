@@ -12,6 +12,9 @@ import type * as TS from 'typescript'
 
 type TypeScript = typeof TS
 
+// Reserved words in module code (strict), and names that aren't identifiers
+const RESERVED = /^(?:break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|export|extends|false|finally|for|function|if|import|in|instanceof|new|null|return|super|switch|this|throw|true|try|typeof|var|void|while|with|yield|let|static|implements|interface|package|private|protected|public|await|eval|arguments)$|[^$\p{ID_Continue}]/u
+
 /** What the script uses without importing it, as TypeScript, appended after the file's own text. */
 export function declarations(parsed: ParsedFile): string {
   const lines = [
@@ -21,7 +24,8 @@ export function declarations(parsed: ParsedFile): string {
     ...parsed.typeImports.map((t) => `import type ${t.clause} from ${JSON.stringify(t.from)}`),
     ...parsed.dataImports.map((d) => `import ${d.clause} from ${JSON.stringify(d.from)}`),
     ...parsed.types.map((t) => (t.kind === 'interface' ? `interface ${t.name}${t.params ?? ''} ${t.type}` : `type ${t.name}${t.params ?? ''} = ${t.type}`)),
-    ...parsed.inputs.map((i) => `declare ${i.model ? 'let' : 'const'} ${i.name}: ${i.type}`),
+    // a prop no variable can have (class, from defProps<T>()) is read only as props.class: it has no declaration
+    ...parsed.inputs.filter((i) => !RESERVED.test(i.name)).map((i) => `declare ${i.model ? 'let' : 'const'} ${i.name}: ${i.type}`),
     'export {}',
   ]
   return '\n' + lines.join('\n') + '\n'
