@@ -14,8 +14,8 @@ Vite runs it (`vite`, `vite build`).
 - `src/pages/+layout.tscl` (or a folder's): the layout around every page under it, a component with a `<slot />` where
   the page goes. A page can also wrap itself in a layout it imports.
 - `src/pages/members/+guard.ts`: `export function guard({ locals, url }: GuardContext)` runs before every page and
-  endpoint under its folder (outer folders first). Return a `Response` (`redirect('/sign-in')` from
-  `clarusjs/server`) to answer instead; return nothing to go on. The routes it guards must be `'server'` (in
+  endpoint under its folder (outer folders first). Return a `Response` (`redirect('/sign-in')`, or
+  `error(403)` for the site's `403.tscl` at 403, from `clarusjs/server`) to answer instead; return nothing to go on. The routes it guards must be `'server'` (in
   `vite.config.ts`, `routes: { '/members/*': 'server' }`): a page built once can't be guarded per visitor.
 - `src/pages/api/items.ts`: an endpoint, at its file's route. It exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE`:
   `export const POST: RequestHandler = async ({ request, locals }) => Response.json(await save(await request.json()))`.
