@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { crumb, topNav, lessonOf, lessonLayoutOf, type Section, type ThemeConfig } from '../src/nav.ts'
+import { crumb, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -47,4 +47,41 @@ test("#1354: topNav puts sections that share a menu name in one entry, where the
   ])
   // Without menus: one entry a section, as before.
   expect(topNav([s('a'), s('b')]).map((e) => e.sections[0]!.key)).toEqual(['a', 'b'])
+})
+
+// #1498: groups inside groups. The sidebar fixture: Guide › Database › Migrations › (Up, Down), then a page after it.
+const nested: Section[] = [{
+  key: 'guide', title: 'Guide', href: '/guide/start', groups: [
+    { title: 'Basics', items: [{ title: 'Start', href: '/guide/start' }] },
+    { title: 'Database', items: [
+      { title: 'Overview', href: '/guide/db' },
+      { title: 'Migrations', collapsed: true, items: [{ title: 'Up', href: '/guide/db/up' }, { title: 'Down', href: '/guide/db/down' }] },
+      { title: 'Seeding', href: '/guide/db/seed' },
+    ] },
+  ],
+}]
+
+test('#1498: pages inside nested groups belong to their section, and prev/next walk the flattened order', () => {
+  expect(sectionKey(nested, '/guide/db/down')).toBe('guide')
+  expect(groupsOf(nested, '/guide/db/up').map((g) => g.title)).toEqual(['Basics', 'Database'])
+  expect(pager(nested, '/guide/db').next.href).toBe('/guide/db/up')
+  expect(pager(nested, '/guide/db/up')).toMatchObject({ prev: { href: '/guide/db' }, next: { href: '/guide/db/down' } })
+  expect(pager(nested, '/guide/db/down').next.href).toBe('/guide/db/seed')
+  expect(pager(nested, '/guide/db/seed').prev.href).toBe('/guide/db/down')
+})
+
+test('#1498: holds() finds a page at any depth: the current page\'s group chain', () => {
+  const database = nested[0]!.groups[1]!
+  const migrations = database.items[1]!
+  expect(isGroup(migrations)).toBe(true)
+  expect(isGroup(database.items[0]!)).toBe(false)
+  expect(holds(database, '/guide/db/down')).toBe(true)
+  expect(isGroup(migrations) && holds(migrations, '/guide/db/down')).toBe(true)
+  expect(isGroup(migrations) && holds(migrations, '/guide/db/seed')).toBe(false)
+  expect(crumb(nested, '/guide/db/up')).toBe('Guide › Database')
+})
+
+test('#1498: lessons in nested groups count, and their course is the top-level group', () => {
+  const config: ThemeConfig = { brand: { text: 'x' }, sections: nested }
+  expect(lessonOf(config, '/guide/db/up')).toMatchObject({ prev: '/guide/db', next: '/guide/db/down', total: 5, course: 'Database' })
 })
