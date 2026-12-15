@@ -1298,6 +1298,25 @@ test('large forms: a section, lines bound by index, derived total and validation
   await expect(order.getByRole('alert')).toHaveCount(0) // reset clears what was shown
 })
 
+test('large forms: removing a line keeps touched state with its line (rows keyed by id, #841)', async ({ page }) => {
+  await page.goto('/guide/forms')
+  const order = page.locator('cl-island[c="order-form"]')
+  await expect(order).toHaveAttribute('data-cl-ready', '')
+  await order.getByRole('button', { name: 'Add a line' }).click()
+  await order.getByLabel('Quantity 1').fill('2') // line 1: touched, valid
+  await order.getByLabel('Price 1').focus()
+  // line 2: a bad quantity, never focused, so never touched
+  await order.getByLabel('Quantity 2').evaluate((el: HTMLInputElement) => {
+    el.value = '1.5'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await expect(order.getByRole('alert')).toHaveCount(0)
+  await order.getByRole('button', { name: 'Remove line 1' }).click()
+  await expect(order.getByLabel('Quantity 1')).toHaveValue('1.5')
+  await expect(order.getByLabel('Quantity 1')).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(order.locator('.order-line').getByRole('alert')).toHaveCount(0)
+})
+
 test('client routes: pushState and replaceState from the page are not page loads', async ({ page }) => {
   await page.goto('/tour/1')
   await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
