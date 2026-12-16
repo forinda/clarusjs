@@ -1,0 +1,99 @@
+// #1593: endpoint(schemas, handler) validates and parses params, query and body with Standard Schemas before the
+// handler runs, answers 400 (or 413) as problem details, and sends returned data as JSON.
+import { expect, test, vi } from 'vitest'
+import { z } from 'zod'
+import { createHandler, endpoint, endpointSchemas } from '../../src/server/handler.ts'
+
+const seen: unknown[] = []
+const user = endpoint({
+  params: z.object({ id: z.coerce.number() }),
+  query: z.object({ notify: z.stringbool().optional(), tag: z.array(z.string()).optional() }),
+  body: z.object({ name: z.string() }),
+}, ({ params, query, body }) => { seen.push({ params, query, body }); return { ok: true } })
+
+const small = endpoint({ body: z.object({ a: z.string() }), bodyLimit: 10 }, () => ({ ok: true }))
+const form = endpoint({ body: z.object({ a: z.union([z.string(), z.array(z.string())]), b: z.string().optional(), f: z.instanceof(File).optional() }) }, ({ body }) => { seen.push(body); return { ok: true } })
+
+const h = createHandler(
+  { '/src/pages/index.tscl': async () => ({ render: () => '<h1>home</h1>' }) },
+  {
+    endpoints: {
+      '/src/pages/api/users/[id].ts': async () => ({ PATCH: user, GET: endpoint({ body: z.undefined().optional() }, ({ body }) => ({ body: body ?? null })) }),
+      '/src/pages/api/small.ts': async () => ({ POST: small }),
+      '/src/pages/api/form.ts': async () => ({ POST: form }),
+      '/src/pages/api/raw.ts': async () => ({ POST: endpoint({}, async ({ request }) => ({ text: await request.text() })) }),
+      '/src/pages/api/async.ts': async () => ({ POST: endpoint({ body: { '~standard': { version: 1, vendor: 't', validate: async (v: unknown) => ({ value: { got: v } }) } } }, ({ body }) => body) }),
+      '/src/pages/api/throws.ts': async () => ({ POST: endpoint({ body: { '~standard': { version: 1, vendor: 't', validate: () => { throw new Error('schema broke') } } } }, () => ({})) }),
+      '/src/pages/api/response.ts': async () => ({ GET: endpoint({}, () => new Response('as is', { status: 202 })) }),
+    },
+    site: { url: 'https://x.test' },
+  },
+)
+const call = (path: string, init: RequestInit = {}) => h.fetch(new Request(`https://x.test${path}`, init))
+const json = (body: unknown, method = 'PATCH'): RequestInit => ({ method, headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body: JSON.stringify(body) })
+
+test('params, query and body arrive parsed; returned data is sent as JSON', async () => {
+  seen.length = 0
+  const r = await call('/api/users/7?notify=true&tag=a&tag=b', json({ name: 'Ada' }))
+  expect(r.status).toBe(200)
+  expect(await r.json()).toEqual({ ok: true })
+  expect(seen).toEqual([{ params: { id: 7 }, query: { notify: true, tag: ['a', 'b'] }, body: { name: 'Ada' } }])
+})
+
+test('the first failing part answers 400 as problem details', async () => {
+  const r = await call('/api/users/x', json({ name: 1 }))
+  expect(r.status).toBe(400)
+  expect(r.headers.get('content-type')).toBe('application/problem+json')
+  expect(await r.json()).toEqual({ type: 'about:blank', title: 'Invalid request', status: 400, part: 'params', issues: [{ message: expect.any(String), path: ['id'] }] })
+  const b = await (await call('/api/users/7', json({ name: 1 }))).json()
+  expect(b).toMatchObject({ part: 'body', issues: [{ path: ['name'] }] })
+})
+
+test('a body that is not JSON is a 400 for the body, not a 500', async () => {
+  const r = await call('/api/users/7', { method: 'PATCH', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body: '{nope' })
+  expect(r.status).toBe(400)
+  expect(await r.json()).toMatchObject({ part: 'body', issues: [{ message: 'Invalid JSON', path: [] }] })
+})
+
+test('form data: repeated keys are arrays, files are Files', async () => {
+  seen.length = 0
+  const r = await call('/api/form', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://x.test' }, body: 'a=1&a=2&b=x' })
+  expect(r.status).toBe(200)
+  const fd = new FormData()
+  fd.append('a', 'one')
+  fd.append('f', new File(['hi'], 'hi.txt'))
+  expect((await call('/api/form', { method: 'POST', headers: { origin: 'https://x.test' }, body: fd })).status).toBe(200)
+  expect(seen[0]).toEqual({ a: ['1', '2'], b: 'x' })
+  expect((seen[1] as { f: File }).f).toBeInstanceOf(File)
+  expect((seen[1] as { a: string }).a).toBe('one')
+})
+
+test('no body is read on GET, nor without a body schema', async () => {
+  expect(await (await call('/api/users/7')).json()).toEqual({ body: null })
+  expect(await (await call('/api/raw', { method: 'POST', headers: { origin: 'https://x.test' }, body: 'plain' })).json()).toEqual({ text: 'plain' })
+})
+
+test('a body over the limit is a 413, with or without Content-Length', async () => {
+  const big = JSON.stringify({ a: 'x'.repeat(20) })
+  const r = await call('/api/small', json({ a: 'x'.repeat(20) }, 'POST'))
+  expect(r.status).toBe(413)
+  expect(await r.json()).toMatchObject({ title: 'Payload too large', status: 413 })
+  const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(big)); c.close() } })
+  const s = await call('/api/small', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body: stream, duplex: 'half' } as RequestInit)
+  expect(s.status).toBe(413)
+})
+
+test('an async schema is awaited; a schema that throws is a 500', async () => {
+  expect(await (await call('/api/async', json(1, 'POST'))).json()).toEqual({ got: 1 })
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  expect((await call('/api/throws', json(1, 'POST'))).status).toBe(500)
+  errors.mockRestore()
+})
+
+test('a returned Response is sent as is; the schemas are readable from the handler', async () => {
+  const r = await call('/api/response')
+  expect(r.status).toBe(202)
+  expect(await r.text()).toBe('as is')
+  expect(endpointSchemas(small)).toMatchObject({ bodyLimit: 10 })
+  expect(endpointSchemas(() => new Response())).toBeUndefined()
+})

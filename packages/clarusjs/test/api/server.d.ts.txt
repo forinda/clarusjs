@@ -17,6 +17,44 @@ export type Cookies = {
     delete(name: string, options?: Pick<CookieOptions, 'path' | 'domain'>): void;
 };
 
+// endpoint
+export declare function endpoint<const S extends EndpointSchemas & {
+    response: StandardSchemaV1;
+}>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>;
+export declare function endpoint<const S extends EndpointSchemas & {
+    response?: undefined;
+}, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>;
+
+// Endpoint
+export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & {
+    readonly ' io'?: {
+        readonly schemas: S;
+        readonly returns: R;
+    };
+};
+
+// EndpointContext
+export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'params'> & {
+    params: S extends {
+        params: infer P extends StandardSchemaV1;
+    } ? InferOutput<P> : Record<string, string>;
+    query: S extends {
+        query: infer Q extends StandardSchemaV1;
+    } ? InferOutput<Q> : Record<string, string | string[]>;
+    body: S extends {
+        body: infer B extends StandardSchemaV1;
+    } ? InferOutput<B> : undefined;
+};
+
+// EndpointSchemas
+export type EndpointSchemas = {
+    params?: StandardSchemaV1;
+    query?: StandardSchemaV1;
+    body?: StandardSchemaV1;
+    response?: StandardSchemaV1;
+    bodyLimit?: number;
+};
+
 // error
 export declare function error(status: number): Response;
 
@@ -41,6 +79,24 @@ export type HandleError = (context: {
     locals: Locals;
 }) => void | Promise<void>;
 
+// InferInput
+export type InferInput<S> = S extends {
+    readonly '~standard': {
+        readonly types?: infer T;
+    };
+} ? NonNullable<T> extends {
+    readonly input: infer I;
+} ? I : unknown : unknown;
+
+// InferOutput
+export type InferOutput<S> = S extends {
+    readonly '~standard': {
+        readonly types?: infer T;
+    };
+} ? NonNullable<T> extends {
+    readonly output: infer O;
+} ? O : unknown : unknown;
+
 // LoadContext
 export type LoadContext = {
     params: Params;
@@ -61,5 +117,61 @@ export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 30
 // RequestHandler
 export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>;
 
+// StandardSchemaV1
+export type StandardSchemaV1<I = unknown, O = I> = {
+    readonly '~standard': {
+        readonly version: 1;
+        readonly vendor: string;
+        validate(value: unknown): StandardResult<O> | Promise<StandardResult<O>>;
+        readonly types?: {
+            readonly input: I;
+            readonly output: O;
+        };
+        readonly jsonSchema?: {
+            input(options: {
+                target: string;
+            }): Record<string, unknown>;
+            output(options: {
+                target: string;
+            }): Record<string, unknown>;
+        };
+    };
+};
+
 // Params (not exported here, reached from the exports above)
 type Params = Record<string, string>;
+
+// Returns (not exported here, reached from the exports above)
+type Returns<T> = T | Promise<T>;
+
+// StandardPath (not exported here, reached from the exports above)
+type StandardPath = ReadonlyArray<PropertyKey | {
+    readonly key: PropertyKey;
+}>;
+
+// StandardResult (not exported here, reached from the exports above)
+type StandardResult<T> = {
+    readonly value: T;
+    readonly issues?: undefined;
+} | {
+    readonly issues: ReadonlyArray<{
+        readonly message: string;
+        readonly path?: StandardPath;
+    }>;
+};
+
+// StringInputs (not exported here, reached from the exports above)
+type StringInputs<S> = (S extends {
+    query: infer Q;
+} ? TakesStrings<InferInput<Q>> extends true ? unknown : {
+    query: 'a query schema must accept strings (coerce: z.coerce.number())';
+} : unknown) & (S extends {
+    params: infer P;
+} ? TakesStrings<InferInput<P>> extends true ? unknown : {
+    params: 'a params schema must accept strings (coerce: z.coerce.number())';
+} : unknown);
+
+// TakesStrings (not exported here, reached from the exports above)
+type TakesStrings<I> = unknown extends I ? true : I extends object ? (false extends {
+    [K in keyof I]-?: unknown extends I[K] ? true : string extends I[K] ? true : string[] extends I[K] ? true : false;
+}[keyof I] ? false : true) : false;
