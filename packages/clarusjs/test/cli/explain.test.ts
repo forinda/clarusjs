@@ -337,6 +337,13 @@ describe('--flow', () => {
     expect(JSON.parse(result.json)).toMatchObject({ endpoint: 'src/pages/api/[...rest].ts' })
   })
 
+  // #1590 review: a Markdown page (@clarusjs/content) on an endpoint's route is served first: it's the page.
+  test('#854: a Markdown page on an endpoint\'s route (api/[...rest].md) is the page', () => {
+    const result = explain({ root: site(['src/pages/api/[...rest].md']), route: '/api/x' })
+    expect(result.text).not.toContain('Endpoint')
+    expect(JSON.parse(result.json).endpoint).toBeUndefined()
+  })
+
   test('an unknown flow is an error naming the flows', () => {
     const result = explain({ root: site(), route: '/', flow: 'nope' as never })
     expect(result.exitCode).toBe(1)
