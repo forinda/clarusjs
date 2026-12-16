@@ -137,7 +137,7 @@ export const handle: Handle = async ({ cookies, locals, resolve }) => {
 type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
 ```
 
-An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
+An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws, and an endpoint's streamed response whose source fails after its headers were sent (the answer then ends early; it is logged too). A client that leaves mid-stream is not an error. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
 
 ```ts
 // src/server.ts

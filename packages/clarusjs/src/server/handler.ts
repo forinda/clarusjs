@@ -1264,7 +1264,26 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     if (options.dev) throw new Error(message)
     return failure(message)
   }
-  return method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response
+  if (method === 'HEAD') return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
+  // An error from the body's source after the headers went out (#1607) can't change the answer, which ends early; it's
+  // reported like any other, and logged. A client that leaves cancels the source: no error.
+  if (!response.body) return response
+  const reader = response.body.getReader()
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        if (done) controller.close()
+        else controller.enqueue(value)
+      } catch (err) {
+        console.error(`[clarusjs] ${file}: ${method}: the response failed while it was sent`, err)
+        await options.report(err, context.request, context.locals)
+        controller.error(err)
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
 }
 
 /**

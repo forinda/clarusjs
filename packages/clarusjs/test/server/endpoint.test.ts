@@ -155,3 +155,30 @@ test('defineHandler(handler): without schemas, the handler gets the context and 
   const r = await app.fetch(new Request('https://x.test/api/hi?name=Ada'))
   expect(await r.json()).toEqual({ hi: 'Ada' })
 })
+
+test('#1607: an error thrown while an endpoint\'s response streams reaches handleError() and the log; a client that leaves is no error', async () => {
+  const heard: unknown[] = []
+  const broke = new Error('the source broke')
+  let cancelled = false
+  const app = createHandler({}, {
+    hooks: { handleError: ({ error }) => { heard.push(error) } },
+    endpoints: {
+      '/src/pages/api/breaks.ts': async () => ({ GET: () => new Response(new ReadableStream({ pull(c) { if (!c.desiredSize) return; c.enqueue(new TextEncoder().encode('first')); throw broke } })) }),
+      '/src/pages/api/long.ts': async () => ({ GET: () => new Response(new ReadableStream({ pull(c) { c.enqueue(new TextEncoder().encode('x')) }, cancel() { cancelled = true } })) }),
+    },
+  })
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const r = await app.fetch(new Request('https://x.test/api/breaks'))
+    expect(r.status).toBe(200)
+    await expect(r.text()).rejects.toThrow()
+    expect(heard).toEqual([broke])
+    expect(log.mock.calls.some((c) => String(c[0]).includes('src/pages/api/breaks.ts'))).toBe(true)
+    const long = await app.fetch(new Request('https://x.test/api/long'))
+    const reader = long.body!.getReader()
+    await reader.read()
+    await reader.cancel()
+    expect(cancelled).toBe(true)
+    expect(heard).toEqual([broke])
+  } finally { log.mockRestore() }
+})
