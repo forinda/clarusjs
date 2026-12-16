@@ -319,14 +319,16 @@ test('#910: tabs: the indicator lies under the selected tab and slides to the ne
   expect(await tab('yarn').evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe('rgba(0, 0, 0, 0)') // the list's bar draws it
 })
 
-// #910 item 8: under reduced motion a spinner turns slowly instead of stopping (a still one no longer says "busy"),
-// as the button's spinner already did.
-test('#910: under reduced motion the spinner slows down instead of stopping', async ({ page }) => {
+// #910 item 8: one reduced-motion rule for both spinners: visible but still (docs/ui-principles.md), so neither
+// turns forever for someone who asked for less motion.
+test('#910: under reduced motion the spinner and the button spinner are still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/components/spinner')
-  const mark = page.locator('[data-part="spinner-mark"]').first()
-  await mark.waitFor()
-  const style = await mark.evaluate((el) => { const s = getComputedStyle(el); return { name: s.animationName, duration: s.animationDuration } })
-  expect(style.name).toMatch(/^ui-spin/) // its keyframes, scoped
-  expect(style.duration).toBe('2s')
+  const name = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).animationName)
+  expect(await name('[data-part="spinner-mark"]')).toBe('none')
+  await page.goto('/components/button')
+  await page.locator('cl-island[c="button-loading-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Click to save' }).click()
+  expect(await name('[data-part="button-spinner"]')).toBe('none')
+  await expect(page.locator('[data-part="button-spinner"]').first()).toBeVisible()
 })

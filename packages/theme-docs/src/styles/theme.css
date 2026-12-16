@@ -492,10 +492,9 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > label { grid-row: 1; white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
 :is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > .code-block { grid-row: 2; grid-column: 1 / -1; width: 100cqi; position: sticky; left: 0; }
 
-/* Visitors who ask for less motion get none: transitions and animations end at once, scrolling jumps. @clarusjs/ui's
-   parts (data-part) follow their own reduced-motion rules: a spinner turns slowly instead of stopping (#910). */
+/* Visitors who ask for less motion get none: transitions and animations end at once, scrolling jumps. */
 @media (prefers-reduced-motion: reduce) {
-  :not([data-part], [data-part] *), :not([data-part], [data-part] *)::before, :not([data-part], [data-part] *)::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

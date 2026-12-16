@@ -38,10 +38,11 @@
         transform: rotate(1turn);
       }
     }
-    /* Reduced motion: it turns slowly instead of stopping (#910), as the button's does, so it still says "busy". */
     @media (prefers-reduced-motion: reduce) {
       :where([data-part='spinner-mark']) {
-        animation-duration: 2s;
+        animation: none;
+        border-top-color: var(--ui-muted-bg);
+        border-right-color: var(--ui-accent);
       }
     }
   }
