@@ -165,3 +165,18 @@ test('#1597 review: a converter that throws a value String() can\'t convert stil
   const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: endpoint({ body: odd }, () => null) })))
   expect(entry!.methods[0]!.notes).toEqual(['body: its JSON Schema failed: (a value that is not an Error)'])
 })
+
+test('#1597 review: an export * endpoint is loaded for its methods; a body schema that takes undefined is an optional requestBody', async () => {
+  const root = project({
+    'src/pages/api/star.ts': "export * from '../../handlers/star.ts'\n",
+    'src/pages/api/opt.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n",
+  })
+  const entries = await endpointEntries(root, fromModules(async (file) => (file.endsWith('star.ts')
+    ? { GET: () => new Response(), helper: 1 }
+    : { POST: endpoint({ body: z.object({ n: z.number() }).optional() }, () => null) })))
+  expect(entries.find((e) => e.route === '/api/star')!.methods).toEqual([{ method: 'GET', params: [], schemas: {} }])
+  const doc = toOpenApi(entries, { title: 'A', version: '1' }) as any
+  expect(doc.paths['/api/opt'].post.requestBody.required).toBe(false)
+  const required = toOpenApi([{ route: '/r', file: 'r.ts', methods: [{ method: 'POST', params: [], schemas: { body: {} } }] }], { title: 'A', version: '1' }) as any
+  expect(required.paths['/r'].post.requestBody.required).toBe(true)
+})

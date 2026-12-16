@@ -10,13 +10,14 @@ import { isEndpointFile } from '../check/route-types.ts'
 import { routeFromFile } from '../server/handler.ts'
 import type { StandardSchemaV1 } from '../server/endpoint.ts'
 
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
 type JsonSchema = Record<string, unknown>
 type Part = 'params' | 'query' | 'body' | 'response'
 /** One endpoint: its route and file, and per method its params and schemas (null: a schema with no JSON Schema). */
-export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<Part, JsonSchema | null>>; notes?: string[] }[] }
+export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes?: string[] }[] }
 
 /** What one method's handler says of itself: its endpoint() schemas as JSON Schema (null: none), and why one is missing. */
-export type MethodInfo = { schemas: Partial<Record<Part, JsonSchema | null>>; notes: string[] }
+export type MethodInfo = { schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes: string[] }
 
 /**
  * An endpoint() handler's schemas as JSON Schema, through Standard JSON Schema (null, with a note, for one without it or
@@ -26,9 +27,18 @@ export function methodSchemas(handler: unknown): MethodInfo {
   const own = typeof handler === 'function' ? (handler as unknown as Record<symbol, Partial<Record<string, StandardSchemaV1>>>)[Symbol.for('clarusjs.endpoint')] : undefined
   const schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Record<string, unknown> | null>> = {}
   const notes: string[] = []
+  let bodyOptional: true | undefined
   for (const part of ['params', 'query', 'body', 'response'] as const) {
     const schema = own?.[part]
     if (!schema) continue
+    if (part === 'body') {
+      // A body schema that takes undefined (no body sent) makes the request body optional; an async check isn't waited for.
+      try {
+        const probe = schema['~standard'].validate(undefined) as { issues?: unknown } | Promise<unknown>
+        if (probe instanceof Promise) probe.catch(() => {})
+        else if (!probe.issues) bodyOptional = true
+      } catch {}
+    }
     const convert = schema['~standard'].jsonSchema
     schemas[part] = null
     if (!convert) { notes.push(`${part}: the schema (${schema['~standard'].vendor}) has no JSON Schema converter`); continue }
@@ -40,11 +50,11 @@ export function methodSchemas(handler: unknown): MethodInfo {
       notes.push(`${part}: its JSON Schema failed: ${why}`)
     }
   }
-  return { schemas, notes }
+  return { schemas, ...(bodyOptional ? { bodyOptional } : {}), notes }
 }
 
 /** How endpointEntries() learns an endpoint() module's schemas: by its /src/… id and the methods it exports. */
-export type Describe = (file: string, methods: string[]) => Promise<Record<string, MethodInfo>>
+export type Describe = (file: string, methods: string[] | null) => Promise<Record<string, MethodInfo>>
 
 /** Describe through modules `load` imports (the dev server's runner); one that fails is noted on each method. */
 export const fromModules = (load: (file: string) => Promise<Record<string, unknown>>): Describe => async (file, methods) => {
@@ -52,9 +62,9 @@ export const fromModules = (load: (file: string) => Promise<Record<string, unkno
   try { mod = await load(file) } catch (err) {
     let why = '(a value that is not an Error)'
     try { why = err instanceof Error ? err.message : String(err) } catch {}
-    return Object.fromEntries(methods.map((m) => [m, { schemas: {}, notes: [`couldn't load the module: ${why}`] }]))
+    return Object.fromEntries((methods ?? []).map((m) => [m, { schemas: {}, notes: [`couldn't load the module: ${why}`] }]))
   }
-  return Object.fromEntries(methods.map((m) => [m, methodSchemas(mod[m])]))
+  return Object.fromEntries((methods ?? Object.keys(mod).filter((k) => METHODS.includes(k))).map((m) => [m, methodSchemas(mod[m])]))
 }
 
 // ponytail: an endpoint() module is told by its import from clarusjs/server (named or namespace; a module importing
@@ -69,11 +79,11 @@ const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)
  */
 export function fromBuild(serverEntry: string, root: string): Describe {
   let all: Promise<Record<string, Record<string, MethodInfo>>> | undefined
-  const wanted = () => Object.fromEntries(endpointSources(root).filter((e) => usesEndpoint(readFileSync(resolve(root, e.file), 'utf8'))).map((e) => [`/${e.file}`, e.methods]))
+  const wanted = () => Object.fromEntries(endpointSources(root).filter((e) => !e.methods || usesEndpoint(readFileSync(resolve(root, e.file), 'utf8'))).map((e) => [`/${e.file}`, e.methods]))
   return async (file) => (await (all ??= described(serverEntry, wanted())))[file] ?? {}
 }
 
-async function described(serverEntry: string, wanted: Record<string, string[]>): Promise<Record<string, Record<string, MethodInfo>>> {
+async function described(serverEntry: string, wanted: Record<string, string[] | null>): Promise<Record<string, Record<string, MethodInfo>>> {
   const script = `
     import { writeSync } from 'node:fs'
     import { pathToFileURL } from 'node:url'
@@ -89,7 +99,7 @@ async function described(serverEntry: string, wanted: Record<string, string[]>):
         process.stderr.write(file.slice(1) + ': ' + (err && err.message || err))
         process.exit(1)
       }
-      out[file] = Object.fromEntries(methods.map((m) => [m, methodSchemas(mod[m])]))
+      out[file] = Object.fromEntries((methods ?? Object.keys(mod).filter((k) => ${JSON.stringify(METHODS)}.includes(k))).map((m) => [m, methodSchemas(mod[m])]))
     }
     writeSync(3, JSON.stringify(out))
     process.exit(0) // a module's timer or open handle must not hold the build
@@ -110,24 +120,21 @@ export async function endpointEntries(root: string, describe: Describe): Promise
   const entries: EndpointEntry[] = []
   for (const { file, methods } of endpointSources(root)) {
     const route = routeFromFile(`/${file}`)
-    const info = usesEndpoint(readFileSync(resolve(root, file), 'utf8')) ? await describe(`/${file}`, methods) : {}
-    entries.push({ route, file, methods: methods.map((method) => {
-      const { schemas = {}, notes = [] } = info[method] ?? {}
-      return { method, params: paramsOf(route), schemas, ...(notes.length ? { notes } : {}) }
+    // An export * module's methods are known only by loading it (as the server does).
+    const info = !methods || usesEndpoint(readFileSync(resolve(root, file), 'utf8')) ? await describe(`/${file}`, methods) : {}
+    entries.push({ route, file, methods: (methods ?? Object.keys(info)).map((method) => {
+      const { schemas = {}, bodyOptional, notes = [] } = info[method] ?? {}
+      return { method, params: paramsOf(route), schemas, ...(bodyOptional ? { bodyOptional } : {}), ...(notes.length ? { notes } : {}) }
     }) })
   }
   return entries.sort((a, b) => (a.route < b.route ? -1 : 1))
 }
 
-/**
- * The endpoint files under src/pages (relative, forward slashes) that export a method, with those methods.
- * ponytail: a module that only re-exports (export *) has methods the source doesn't show, so it isn't listed here
- * (the server still answers it, and api() types it); listing it means loading it, as the server does.
- */
-export function endpointSources(root: string): { file: string; methods: string[] }[] {
+/** The endpoint files under src/pages (relative, forward slashes) that export a method, with those methods (null: export *, known by loading it). */
+export function endpointSources(root: string): { file: string; methods: string[] | null }[] {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/')).filter(isEndpointFile)
-    .map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) ?? [] })).filter((e) => e.methods.length)
+    .map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) })).filter((e) => e.methods?.length !== 0)
 }
 
 // A schema's $defs become components (named as they were, a clash numbered), with the #/$defs/ refs to them.
@@ -170,7 +177,7 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
     const item: Record<string, unknown> = (paths[path] ??= {}) // [id] and [...id] are both /{id}
     if (sources[path]) item['x-clarusjs-note'] = [`${sources[path]} and ${route} (${file}) map to this path`]
     sources[path] = sources[path] ? `${sources[path]}, ${route} (${file})` : `${route} (${file})`
-    for (const { method, params, schemas: own, notes } of methods) {
+    for (const { method, params, schemas: own, bodyOptional, notes } of methods) {
       const taken = item[method.toLowerCase()] as { 'x-clarusjs-note'?: string[] } | undefined
       if (taken) { (taken['x-clarusjs-note'] ??= []).push(`${method} ${route} (${file}) maps to this path too, and is left out`); continue }
       const schemas = Object.fromEntries(Object.entries(own).map(([part, s]) => [part, hoist(s, components)])) as typeof own
@@ -188,7 +195,7 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
         operationId,
         tags: [tag],
         ...(parameters.length ? { parameters } : {}),
-        ...('body' in schemas ? { requestBody: { required: true, content: { 'application/json': { schema: schemas.body ?? {} } } } } : {}),
+        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: { 'application/json': { schema: schemas.body ?? {} } } } } : {}),
         responses: {
           '200': 'response' in schemas ? { description: 'OK', content: { 'application/json': { schema: schemas.response ?? {} } } } : { description: 'OK' },
           ...(checked ? { '400': PROBLEM } : {}),

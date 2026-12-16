@@ -79,3 +79,8 @@ test('#1597 review: a page may link to the document: the link check finds it', a
   const root = await build({ openapi: true }, { 'src/pages/docs.tscl': '<a href="/openapi.json">Spec</a>' })
   expect(existsSync(resolve(root, 'dist/client/openapi.json'))).toBe(true)
 }, 60_000)
+
+test('#1597 review: the build lists an export * endpoint with its methods', async () => {
+  const root = await build({ openapi: true }, { 'src/pages/api/star.ts': "export * from '../../handlers/star.ts'\n", 'src/handlers/star.ts': 'export const GET = () => new Response()\nexport const helper = 1\n' })
+  expect(Object.keys(JSON.parse(readFileSync(resolve(root, 'dist/client/openapi.json'), 'utf8')).paths['/api/star'])).toEqual(['get'])
+}, 60_000)

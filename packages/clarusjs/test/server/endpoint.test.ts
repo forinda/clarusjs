@@ -128,3 +128,23 @@ test('#1597 review: a body the Node adapter stops at its own limit answers 413; 
   const r = await call('/api/form', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body, duplex: 'half' } as RequestInit)
   expect(r.status).toBe(500)
 })
+
+test('#1597 review: through a real Node server, a chunked body over either limit gets its 413 (the socket stays open for it)', async () => {
+  const { createServer } = await import('node:http')
+  const big = endpoint({ body: z.unknown(), bodyLimit: 1000 }, () => null)
+  const plain = endpoint({ body: z.unknown() }, () => null)
+  const app = createHandler({}, { endpoints: { '/src/pages/api/own.ts': async () => ({ POST: big }), '/src/pages/api/adapter.ts': async () => ({ POST: plain }) } })
+  const server = createServer(async (req, res) => {
+    const r = await app.fetch(toRequest(req, 'http://x.test', req.url === '/api/adapter' ? 1000 : 10_000_000))
+    res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()))
+  })
+  await new Promise<void>((done) => server.listen(0, done))
+  const { port } = server.address() as { port: number }
+  const send = (path: string) => fetch(`http://127.0.0.1:${port}${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://x.test' }, duplex: 'half',
+    body: new ReadableStream({ async start(c) { for (let i = 0; i < 100; i++) { c.enqueue(new Uint8Array(1000).fill(120)); await new Promise((r) => setTimeout(r, 1)) } c.close() } }),
+  } as RequestInit)
+  try {
+    for (const path of ['/api/own', '/api/adapter']) expect((await send(path)).status, path).toBe(413)
+  } finally { server.close() }
+})
