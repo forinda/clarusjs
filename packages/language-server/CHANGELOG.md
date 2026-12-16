@@ -1,5 +1,11 @@
 # @clarusjs/language-server
 
+## 0.8.4
+
+### Patch Changes
+
+- [#1590](https://github.com/forinda/clarusjs/pull/1590) [`3830417`](https://github.com/forinda/clarusjs/commit/3830417781cf5fb1f6a777def779516995a9b567) Thanks [@forinda](https://github.com/forinda)! - Semantic tokens no longer stop at a `{{` that isn't closed yet ([#880](https://github.com/forinda/clarusjs/issues/880)): while a hole is being typed, the rest of the file keeps its colouring (a later `<script>` or `<style>` body stays code, an `@import` stays a directive), and many unclosed `{{` no longer slow it down.
+
 ## 0.8.3
 
 ### Patch Changes

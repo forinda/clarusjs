@@ -1,5 +1,17 @@
 # @clarusjs/ui
 
+## 0.7.2
+
+### Patch Changes
+
+- [#1590](https://github.com/forinda/clarusjs/pull/1590) [`41c796c`](https://github.com/forinda/clarusjs/commit/41c796c339f60ce84908e57a2d98969e12ad6004) Thanks [@forinda](https://github.com/forinda)! - Under reduced motion the tabs' indicator, the switch's thumb and the editor's toggle arrow move at once ([#1590](https://github.com/forinda/clarusjs/issues/1590) review): `ui.css`'s reduced-motion rule reaches parts and their descendants but not their `::before` or `::after`, so each of these stops its own transition.
+
+- [#1590](https://github.com/forinda/clarusjs/pull/1590) [`c966afa`](https://github.com/forinda/clarusjs/commit/c966afae56558155168ebb067d777daa0a048be5) Thanks [@forinda](https://github.com/forinda)! - Tabs have a sliding indicator ([#910](https://github.com/forinda/clarusjs/issues/910)). Once attached, the tabs island writes the selected tab's place on the tab list (`--ui-tab-x`, `--ui-tab-w`, and `data-indicator`), kept up to date as the tabs or the list resize, and `ui.css` draws one bar under it, the list's `::after`, that slides to the next selected tab. Before the island attaches, the selected tab's own underline shows as before; custom styles on `[aria-selected='true']` keep working. Under reduced motion it moves at once.
+
+- [#1590](https://github.com/forinda/clarusjs/pull/1590) [`ac61da3`](https://github.com/forinda/clarusjs/commit/ac61da3d6d92aa79e539d3cad6ed775048f94615) Thanks [@forinda](https://github.com/forinda)! - Toasts move ([#910](https://github.com/forinda/clarusjs/issues/910)). The toast region now lets a dismissed toast leave with `exit()` (`data-closed` and `data-ending-style`, inert meanwhile, focus moving to a toast that stays) before removing it, and `ui.css` fades a new toast up and fades and collapses a leaving one, so the toasts around it slide into its place instead of jumping. Under reduced motion they come and go at once. While dragged (`data-swiping`), a toast has no `transform` transition, so it follows the pointer; it snaps back with one when let go.
+- Updated dependencies [[`c966afa`](https://github.com/forinda/clarusjs/commit/c966afae56558155168ebb067d777daa0a048be5), [`ac61da3`](https://github.com/forinda/clarusjs/commit/ac61da3d6d92aa79e539d3cad6ed775048f94615)]:
+  - @clarusjs/ui-primitives@0.5.3
+
 ## 0.7.1
 
 ### Patch Changes
