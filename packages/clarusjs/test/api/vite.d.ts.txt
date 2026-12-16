@@ -37,6 +37,13 @@ export type ClarusOptions = {
     robots?: boolean;
     collapseWhitespace?: boolean;
     compress?: boolean;
+    openapi?: boolean | {
+        path?: string;
+        info?: {
+            title?: string;
+            version?: string;
+        };
+    };
 };
 
 // default

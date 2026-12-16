@@ -1,6 +1,6 @@
 // The dev server: pages through the server entry (with Vite's client on every page, so any edit reaches it),
 // redirects, and pages compiled again when a component or a +layout.tscl is added or removed.
-import { endpointEntries, toOpenApi, type EndpointEntry } from './endpoint-manifest.ts'
+import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from './endpoint-manifest.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
@@ -44,11 +44,11 @@ function guardForwardConsole(server: ViteDevServer): void {
 
 /** The endpoint manifest from the dev server (#1595): endpoint() modules loaded through its SSR runner, fresh. */
 export function devManifest(server: ViteDevServer): Promise<EndpointEntry[]> {
-  return endpointEntries(server.config.root, async (file) => {
+  return endpointEntries(server.config.root, fromModules(async (file) => {
     const env = server.environments.ssr
     if (!isRunnableDevEnvironment(env)) throw new Error('the ssr environment does not run modules')
     return env.runner.import(file)
-  })
+  }))
 }
 
 /** The plugin's configureServer. */

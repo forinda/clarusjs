@@ -22,9 +22,15 @@ export type StandardSchemaV1<I = unknown, O = I> = {
     readonly jsonSchema?: { input(options: { target: string }): Record<string, unknown>; output(options: { target: string }): Record<string, unknown> }
   }
 }
-/** What a schema accepts. */
+/**
+ * What a schema accepts.
+ * @see https://clarusjs.com/reference/server#endpoint
+ */
 export type InferInput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly input: infer I } ? I : unknown : unknown
-/** What a schema gives back once valid. */
+/**
+ * What a schema gives back once valid.
+ * @see https://clarusjs.com/reference/server#endpoint
+ */
 export type InferOutput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly output: infer O } ? O : unknown : unknown
 
 /**
@@ -118,6 +124,9 @@ async function bytesOf(request: Request, limit: number): Promise<Uint8Array<Arra
  * @example
  * ```ts
  * // src/pages/api/users/[id].ts
+ * import { endpoint } from 'clarusjs/server'
+ * import { z } from 'zod'
+ *
  * export const PATCH = endpoint({
  *   params: z.object({ id: z.coerce.number() }),
  *   body: z.object({ name: z.string() }),

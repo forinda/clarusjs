@@ -690,7 +690,10 @@ export interface Endpoints {}
 
 type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
 type Known = [keyof Endpoints] extends [never] ? false : true
-/** A route `api()` takes: one of the generated endpoints, or any string without them. */
+/**
+ * A route `api()` takes: one of the generated endpoints, or any string without them.
+ * @see https://clarusjs.com/reference/fetch#api
+ */
 export type EndpointRoute = Known extends true ? keyof Endpoints & string : string
 type MethodOf<R> = R extends keyof Endpoints ? keyof Endpoints[R] & Method : Method
 type HandlerOf<R, M> = R extends keyof Endpoints ? M extends keyof Endpoints[R] ? Endpoints[R][M] : never : never
@@ -709,6 +712,7 @@ type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: i
 /**
  * What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's an
  * `endpoint()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans.
+ * @see https://clarusjs.com/reference/fetch#api
  */
 export type ApiInput<R, M> = Known extends false ? { params?: Record<string, string | number>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
   : Schemas<HandlerOf<R, M>> extends never
@@ -731,7 +735,10 @@ export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
   : T extends object ? { [K in keyof T as K extends symbol ? never : T[K] extends undefined | symbol | ((...args: any[]) => unknown) ? never : K]: Serialize<T[K]> }
   : never
 
-/** What `api()` resolves to: an `endpoint()`'s data as JSON gives it back; `unknown` for a plain handler. */
+/**
+ * What `api()` resolves to: an `endpoint()`'s data as JSON gives it back; `unknown` for a plain handler.
+ * @see https://clarusjs.com/reference/fetch#api
+ */
 export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> extends { returns: infer T } ? Serialize<Exclude<Awaited<T>, Response>> : unknown
 
 /**

@@ -1,7 +1,8 @@
 // vite build: the client build, then the server build, then every page prerendered from it; then what the built site
 // needs beside its pages: the route manifest, 404.html and 500.html, _headers and redirects, the link check, sitemap.xml
 // and robots.txt, precompressed copies, and the deploy adapter's output.
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { endpointEntries, fromBuild, toOpenApi } from './endpoint-manifest.ts'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
@@ -70,6 +71,17 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeManifest(dist, routes, builder.config.base, loaded, server, parts)
     }
     const prerenderMs = lap()
+    // The OpenAPI document (#1596), from the built server's endpoint() modules.
+    if (options.openapi) {
+      const own = options.openapi === true ? {} : options.openapi
+      const pkgFile = resolve(builder.config.root, 'package.json')
+      const pkg = (existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')) : {}) as { name?: string; version?: string }
+      const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root)), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' })
+      const file = resolve(out, (own.path ?? '/openapi.json').replace(/^\/+/, ''))
+      if (!file.startsWith(resolve(out) + sep)) throw new Error(`openapi: path ${own.path} is outside the build`)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, JSON.stringify(doc, null, 2))
+    }
     // Links between pages and to anchors, checked against what was written.
     const pageRoutes = routes.filter((r) => !/\/(__data\.json|index\.frag\.html)$/.test(r))
     // A guarded client route has no data file (#1545): its shell's route table says what it is.

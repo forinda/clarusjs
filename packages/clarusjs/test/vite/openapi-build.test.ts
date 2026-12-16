@@ -1,0 +1,47 @@
+// #1596: the openapi option writes the OpenAPI document of the app's endpoints into the build (dist/client), made from
+// the built server: endpoint() modules are loaded there for their schemas. Off by default.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { createBuilder } from 'vite'
+import { expect, test } from 'vitest'
+import clarusjs from '../../src/vite/plugin.ts'
+import type { ClarusOptions } from '../../src/vite/options.ts'
+
+const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+const typed = "import { endpoint } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const POST = endpoint({ body: z.object({ name: z.string() }) }, () => ({ ok: true }))\n"
+
+async function build(options: ClarusOptions, extra: Record<string, string> = {}) {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-openapi-build-'))
+  const files = { 'package.json': JSON.stringify({ name: 'shop', version: '3.1.0', type: 'module' }), 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/api/items.ts': typed, 'src/pages/api/plain.ts': 'export const GET = () => new Response()\n', ...extra }
+  for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules/zod'), resolve(root, 'node_modules/zod'), 'junction')
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(options)] })).buildApp()
+  return root
+}
+
+test('off by default: no document', async () => {
+  const root = await build({})
+  expect(existsSync(resolve(root, 'dist/client/openapi.json'))).toBe(false)
+}, 60_000)
+
+test('openapi: true writes dist/client/openapi.json, titled from package.json, with the schemas', async () => {
+  const root = await build({ openapi: true })
+  const doc = JSON.parse(readFileSync(resolve(root, 'dist/client/openapi.json'), 'utf8'))
+  expect(doc.info).toEqual({ title: 'shop', version: '3.1.0' })
+  expect(doc.paths['/api/items'].post.requestBody.content['application/json'].schema.properties).toEqual({ name: { type: 'string' } })
+  expect(doc.paths['/api/plain'].get.operationId).toBe('getApiPlain')
+}, 60_000)
+
+test('openapi: { path, info } writes there, with that title', async () => {
+  const root = await build({ openapi: { path: '/api/spec.json', info: { title: 'Shop API' } } })
+  const doc = JSON.parse(readFileSync(resolve(root, 'dist/client/api/spec.json'), 'utf8'))
+  expect(doc.info).toEqual({ title: 'Shop API', version: '3.1.0' })
+}, 60_000)
+
+test('an endpoint() module that throws when loaded fails the build, naming its file', async () => {
+  const broken = "import { endpoint } from 'clarusjs/server'\nthrow new Error('no database url')\nexport const GET = endpoint({}, () => null)\n"
+  await expect(build({ openapi: true }, { 'src/pages/api/broken.ts': broken })).rejects.toThrow(/src\/pages\/api\/broken\.ts.*no database url/s)
+}, 60_000)

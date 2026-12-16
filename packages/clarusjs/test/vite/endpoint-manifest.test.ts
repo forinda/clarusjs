@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
 import { endpoint } from '../../src/server/handler.ts'
-import { endpointEntries, toOpenApi, type EndpointEntry } from '../../src/vite/endpoint-manifest.ts'
+import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from '../../src/vite/endpoint-manifest.ts'
 
 function project(files: Record<string, string>): string {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-manifest-'))
@@ -27,13 +27,13 @@ test('endpointEntries: plain endpoints from their source (methods, params); endp
     'src/pages/api/helpers.ts': 'export const helper = 1\n',
   })
   const loaded: string[] = []
-  const entries = await endpointEntries(root, async (file) => {
+  const entries = await endpointEntries(root, fromModules(async (file) => {
     loaded.push(file)
     return {
       PATCH: endpoint({ params: z.object({ id: z.coerce.number() }), body: z.object({ name: z.string() }), response: z.object({ id: z.number() }) }, () => ({ id: 1 })),
       GET: () => new Response(),
     }
-  })
+  }))
   expect(loaded).toEqual(['/src/pages/api/users/[id].ts'])
   expect(entries.map((e) => e.route)).toEqual(['/api/plain/[...path]', '/api/users/[id]'])
   const users = entries[1]!
@@ -48,7 +48,7 @@ test('endpointEntries: plain endpoints from their source (methods, params); endp
 
 test('endpointEntries: a schema without JSON Schema, or whose converter throws, is null with a note', async () => {
   const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
-  const [entry] = await endpointEntries(root, async () => ({ POST: endpoint({ body: noJson, query: broken }, () => null) }))
+  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: endpoint({ body: noJson, query: broken }, () => null) })))
   const post = entry!.methods[0]!
   expect(post.schemas).toEqual({ body: null, query: null })
   expect(post.notes).toEqual(['query: its JSON Schema failed: cannot', 'body: the schema (old) has no JSON Schema converter'])
@@ -56,7 +56,7 @@ test('endpointEntries: a schema without JSON Schema, or whose converter throws, 
 
 test('endpointEntries: a module that fails to load keeps its methods, with a note', async () => {
   const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
-  const [entry] = await endpointEntries(root, async () => { throw new Error('boom') })
+  const [entry] = await endpointEntries(root, fromModules(async () => { throw new Error('boom') }))
   expect(entry!.methods).toEqual([{ method: 'POST', params: [], schemas: {}, notes: ["couldn't load the module: boom"] }])
 })
 
