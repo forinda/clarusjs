@@ -13,7 +13,8 @@ import { checkIcons } from '../compiler/icon.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
-import { generateTs, routesDeclaration, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
+import { writeRouteTypes } from '../check/route-types.ts'
+import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
@@ -345,8 +346,8 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   writeFileSync(resolve(root, '.clarusjs/views.d.ts'), viewsDeclaration(views))
   // The routes: every page → its params, so href() from clarusjs/navigation only takes real routes. Also for apps'
   // own tsconfig (add .clarusjs/routes.d.ts to include).
-  const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
-  writeFileSync(resolve(root, '.clarusjs/routes.d.ts'), routesDeclaration(walk(resolve(root, 'src/pages')).map((path) => posix(relative(root, path)))))
+  // The endpoints too: each route → its handlers, so api() from clarusjs/fetch only takes real endpoints (#1594).
+  writeRouteTypes(root)
 
   // A component's server side as a DOM-environment test imports it (x.tscl?render, #894). A script file (no import or
   // export), so apps can include it in their own tsconfig too.
@@ -381,7 +382,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // TypeScript 7.1's content mappers (an app's tsconfig may name clarusjs's): this check reads its own generated
     // files, and without --runExternalCode a mapper is TS18068.
     contentMappers: [],
-    include: ['../src', './virtual', './views.d.ts', './routes.d.ts', './render.d.ts', './env.d.ts'],
+    include: ['../src', './virtual', './views.d.ts', './routes.d.ts', './endpoints.d.ts', './render.d.ts', './env.d.ts'],
   }
   const configPath = resolve(root, '.clarusjs/tsconfig.check.json')
   mkdirSync(dirname(configPath), { recursive: true })

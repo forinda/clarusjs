@@ -157,6 +157,19 @@ test('#184: href() is typed against the routes through the generated routes.d.ts
   expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/server/links.ts:3 TS2345', 'src/server/links.ts:4 TS2554'])
 })
 
+test('#1594: check writes .clarusjs/endpoints.d.ts: each endpoint route and its methods; helpers and loaders are not endpoints', () => {
+  const root = project({
+    'src/pages/index.tscl': '<p>home</p>\n',
+    'src/pages/api/users/[id].ts': 'export const GET = () => new Response()\nexport const PATCH = () => new Response()\n',
+    'src/pages/api/helpers.ts': 'export const helper = 1\n',
+    'src/pages/index.load.ts': 'export const load = () => ({})\n',
+  })
+  check({ root, typescript })
+  const out = readFileSync(resolve(root, '.clarusjs/endpoints.d.ts'), 'utf8')
+  expect(out).toContain('"/api/users/[id]": { GET: typeof import("../src/pages/api/users/[id].ts").GET; PATCH:')
+  expect(out).not.toMatch(/helpers|load/)
+})
+
 test('#22: render() is typed against each view\'s inputs through the generated views.d.ts', () => {
   const root = project({
     'src/components/pill.tscl': '@input text: string\n@input tone: "info" | "tip" = "info"\n<b>{{ text }}</b>\n',

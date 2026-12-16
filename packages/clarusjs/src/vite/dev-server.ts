@@ -1,5 +1,6 @@
 // The dev server: pages through the server entry (with Vite's client on every page, so any edit reaches it),
 // redirects, and pages compiled again when a component or a +layout.tscl is added or removed.
+import { writeRouteTypes } from '../check/route-types.ts'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
@@ -87,6 +88,24 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   }
   server.watcher.on('add', addedOrRemoved)
   server.watcher.on('unlink', addedOrRemoved)
+  // .clarusjs/routes.d.ts and endpoints.d.ts (#1594): href() and api() typed without running clarusjs check, kept
+  // current as src/pages changes; clarusjs:routes tells the browser (devtools) the routes changed.
+  let typesTimer: ReturnType<typeof setTimeout> | undefined
+  const writeTypes = (tell: boolean) => {
+    try {
+      if (writeRouteTypes(server.config.root) && tell) server.environments.client.hot.send({ type: 'custom', event: 'clarusjs:routes', data: {} })
+    } catch (err) {
+      server.config.logger.warn(`clarusjs: couldn't write .clarusjs/ route types: ${(err as Error).message}`)
+    }
+  }
+  writeTypes(false)
+  const pagesChanged = (file: string) => {
+    if (!normalizePath(file).startsWith(pagesDir)) return
+    clearTimeout(typesTimer)
+    typesTimer = setTimeout(() => writeTypes(true), 100)
+  }
+  for (const event of ['add', 'unlink', 'change'] as const) server.watcher.on(event, pagesChanged)
+  server.httpServer?.once('close', () => clearTimeout(typesTimer))
   return () => {
     server.middlewares.use(async (req, res, next) => {
       try {
