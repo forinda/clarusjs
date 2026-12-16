@@ -3,7 +3,7 @@
 @import uiSidebarTrigger from '@clarusjs/ui-primitives/sidebar-trigger.tscl'
 
 <div class="part-demo part-sidebar" data-gallery="sidebar">
-  <uiSidebar id="demo-sidebar" label="Project">
+  <uiSidebar id="demo-sidebar" label="Example app">
     <a href="/components/sidebar" aria-current="page">Overview</a>
     <a href="/components/toolbar">Toolbar</a>
     <a href="/components/nav-menu">Navigation menu</a>

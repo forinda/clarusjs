@@ -71,7 +71,7 @@ for (const { path } of guides) {
     expect(scripts.every((s) => new URL(s).pathname.startsWith('/assets/'))).toBe(true)
     expect(scripts.some((s) => /cl-loader-.+\.js$/.test(s))).toBe(true)
     expect(scripts.some((s) => /theme-toggle-.+\.js$/.test(s))).toBe(true)
-    expect(scripts.some((s) => /copy-.+\.js$/.test(s))).toBe(false)
+    expect(scripts.some((s) => /\/copy-[^/]+\.js$/.test(s))).toBe(false)
   })
 }
 
