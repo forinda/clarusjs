@@ -136,10 +136,15 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           const to = redirectFor(options.redirects, pathname.startsWith(prefix + '/') ? pathname.slice(prefix.length) : pathname, prefix)
           if (to !== undefined) return void res.writeHead(301, { location: to }).end()
         }
-        const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response> } }>(ENTRY)
-        const no = refused(req, limit)
+        const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined> } }>(ENTRY)
+        // The route's own limit, which may be above the site's (#1609); its path without the base.
+        const prefix = basePath(server.config.base).replace(/\/$/, '')
+        let path = '/'
+        try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname) } catch {}
+        const most = (await app.default.routeBodyLimit(path.startsWith(prefix + '/') ? path.slice(prefix.length) : path, req.method ?? 'GET')) ?? limit
+        const no = refused(req, most)
         if (no) return void res.writeHead(no).end()
-        let response = await app.default.fetch(toRequest(req, undefined, limit, res))
+        let response = await app.default.fetch(toRequest(req, undefined, most, res))
         const html = response.headers.get('content-type')?.startsWith('text/html')
         // The 404 page (HTML) is the answer; a plain 404 falls through to Vite.
         if (response.status === 404 && !html) return next()

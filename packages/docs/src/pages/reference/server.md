@@ -187,6 +187,7 @@ To have the params, query and body checked and typed by a schema first, wrap the
 - **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
 - **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).
+- **Body size:** a body over the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), `BODY_LIMIT`, 1 MB by default) gets `413`. An endpoint that takes more sets its own, which may be above the site's: `export const config = { bodyLimit: 50_000_000 }` in its file, or `bodyLimit` in [`defineHandler()`](#definehandler)'s schemas. A host's own request limit still applies.
 
 ## defineHandler() {since=0.29.0}
 
@@ -220,7 +221,7 @@ export const PATCH = defineHandler({
 - **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
 - **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array and a file a `File`. A `GET` or `HEAD` has no body: its schema sees `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
-- **`bodyLimit`:** the most bytes a body may have; by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB).
+- **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB).
 
 ### Returns
 

@@ -407,3 +407,27 @@ test('#1619: api.bodyLimit is the built site\'s limit, for the server and a defi
     await new Promise((done) => small.close(done))
   }
 }, 120_000)
+
+test('#1609: a route\'s own limit (defineHandler({ bodyLimit }), or a plain endpoint\'s exported config) may be above the site\'s, declared or streamed', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+    'src/pages/api/upload.ts': 'export const config = { bodyLimit: 5000 }\nexport async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+    'src/pages/api/typed.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = defineHandler({ bodyLimit: 5000, body: { '~standard': { version: 1, vendor: 't', validate: (v) => ({ value: v }) } } }, ({ body }) => ({ n: body.length }))\n",
+  })
+  await build(root, { api: { bodyLimit: 1000 } })
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+  const chunked = (n: number) => ({ duplex: 'half', body: new ReadableStream({ start(c) { for (let i = 0; i < n; i += 500) c.enqueue(new Uint8Array(Math.min(500, n - i)).fill(120)); c.close() } }) }) as RequestInit
+  try {
+    expect(await (await fetch(at('/api/upload'), { method: 'POST', body: 'x'.repeat(3000) })).text()).toBe('3000')
+    expect(await (await fetch(at('/api/upload'), { method: 'POST', ...chunked(3000) })).text()).toBe('3000')
+    expect((await fetch(at('/api/upload'), { method: 'POST', body: 'x'.repeat(5001) })).status).toBe(413)
+    expect((await fetch(at('/api/upload'), { method: 'POST', ...chunked(6000) })).status).toBe(413)
+    const typed = await fetch(at('/api/typed'), { method: 'POST', headers: { 'content-type': 'application/json', origin: at('') }, body: JSON.stringify('x'.repeat(3000)) })
+    expect(await typed.json()).toEqual({ n: 3000 })
+    expect((await fetch(at('/api/echo'), { method: 'POST', body: 'x'.repeat(3000) })).status).toBe(413)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)

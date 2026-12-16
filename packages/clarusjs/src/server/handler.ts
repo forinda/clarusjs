@@ -297,7 +297,7 @@ export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
 export { defineHandler, endpointSchemas } from './endpoint.ts'
-import { problem } from './endpoint.ts'
+import { endpointSchemas, problem } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
 
@@ -465,7 +465,7 @@ export function createHandler(
     /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
     helpers?: string[]
   } = {},
-): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(pathname: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
@@ -595,6 +595,20 @@ export function createHandler(
     site: options.site?.url,
     /** The most a request body may hold: BODY_LIMIT, else api.bodyLimit, else 1 MB (#1619). */
     bodyLimit: siteLimit,
+    /**
+     * An endpoint's own body limit (#1609), which may be above the site's: defineHandler({ bodyLimit }), else the
+     * module's exported `config.bodyLimit`; undefined when it has none (the server then uses the site's). Its module is
+     * loaded for it, as answering the request loads it anyway.
+     */
+    async routeBodyLimit(pathname, method) {
+      const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+      const found = !match(trimmed) && matchEndpoint(trimmed)
+      if (!found) return undefined
+      let mod: EndpointModule & { config?: { bodyLimit?: unknown } }
+      try { mod = await found.route.load() } catch { return undefined } // fetch() reports the failure
+      const own = endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit ?? mod.config?.bodyLimit
+      return typeof own === 'number' && Number.isSafeInteger(own) && own > 0 ? own : undefined
+    },
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
