@@ -71,7 +71,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeManifest(dist, routes, builder.config.base, loaded, server, parts)
     }
     const prerenderMs = lap()
-    // The OpenAPI document (#1596), from the built server's endpoint() modules.
+    // The OpenAPI document (#1596), from the built server's endpoint() modules: made now (a module that fails stops the
+    // build early), written once the build's own files are (below), so none of them is replaced.
+    let openapi: { file: string; path: string; doc: Record<string, unknown> } | undefined
     if (options.openapi) {
       const own = options.openapi === true ? {} : options.openapi
       const pkgFile = resolve(builder.config.root, 'package.json')
@@ -79,11 +81,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root)), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' }, builder.config.base)
       const file = resolve(out, (own.path ?? '/openapi.json').replace(/^\/+/, ''))
       if (!file.startsWith(resolve(out) + sep)) throw new Error(`openapi: path ${own.path} is outside the build`)
-      // A page or asset there isn't ours to replace; an earlier build's document (emptyOutDir: false) is.
-      const earlier = (): boolean => { try { return 'openapi' in JSON.parse(readFileSync(file, 'utf8')) } catch { return false } }
-      if (existsSync(file) && !earlier()) throw new Error(`openapi: ${own.path} would replace a file of the build`)
-      mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, JSON.stringify(doc, null, 2))
+      openapi = { file, path: own.path ?? '/openapi.json', doc }
     }
     // Links between pages and to anchors, checked against what was written.
     const pageRoutes = routes.filter((r) => !/\/(__data\.json|index\.frag\.html)$/.test(r))
@@ -265,6 +263,16 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // Before precompressing, so the copies get their .br/.gz too.
     if (options.adapter === 'netlify' || options.adapter === 'cloudflare') writeFlatPages(out, routes, server.map((s) => s.route))
     if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
+    if (openapi) {
+      // A page, public file or file the build wrote isn't ours to replace; an earlier build's document (emptyOutDir:
+      // false) is: a JSON file with an openapi key that isn't in public/.
+      const { file, path, doc } = openapi
+      const published = !!builder.config.publicDir && existsSync(resolve(builder.config.publicDir, relative(out, file)))
+      const earlier = (): boolean => { try { return 'openapi' in JSON.parse(readFileSync(file, 'utf8')) } catch { return false } }
+      if (existsSync(file) && (published || !earlier())) throw new Error(`openapi: ${path} would replace a file of the build`)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, JSON.stringify(doc, null, 2))
+    }
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })
     // A secret from the environment in what visitors download (island state, a bundled module): the build stops.

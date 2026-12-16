@@ -65,3 +65,11 @@ test('#1597 review: a build that keeps its output folder refreshes its own opena
   await build({ openapi: true }, {}, root)
   expect(JSON.parse(readFileSync(resolve(root, 'dist/client/openapi.json'), 'utf8')).openapi).toBe('3.1.0')
 }, 90_000)
+
+test('#1597 review: a public file at the path is refused, even one with an openapi key', async () => {
+  await expect(build({ openapi: true }, { 'public/openapi.json': '{"openapi":"3.0.0","info":{"title":"mine"}}' })).rejects.toThrow(/openapi: \/openapi\.json would replace a file of the build/)
+}, 60_000)
+
+test('#1597 review: the document is written after the build\'s own files, so one of them at its path is refused, not overwritten', async () => {
+  await expect(build({ openapi: { path: '/sitemap.xml' }, site: { url: 'https://shop.test' } })).rejects.toThrow(/openapi: \/sitemap\.xml would replace a file of the build/)
+}, 60_000)

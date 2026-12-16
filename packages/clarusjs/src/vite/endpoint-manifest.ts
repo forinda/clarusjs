@@ -155,12 +155,15 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
   const paths: Record<string, Record<string, unknown>> = {}
   const components: Record<string, JsonSchema> = {}
   const ids = new Set<string>()
+  const sources: Record<string, string> = {} // path → the routes that map to it, for a note when there are two
   for (const { route, file, methods } of entries) {
     const segments = route.split('/').filter(Boolean)
     const tag = (segments[0] === 'api' ? segments[1] : segments[0])?.replace(/^\[+\.*|\]+$/g, '') ?? 'root'
     const path = route.replace(/\[+(?:\.\.\.)?([^\]]+)\]+/g, '{$1}')
     const id = segments.map((s) => (s.startsWith('[') ? 'By' + pascal(s.replace(/[[\].]/g, '')) : pascal(s))).join('')
     const item: Record<string, unknown> = (paths[path] ??= {}) // [id] and [...id] are both /{id}
+    if (sources[path]) item['x-clarusjs-note'] = [`${sources[path]} and ${route} (${file}) map to this path`]
+    sources[path] = sources[path] ? `${sources[path]}, ${route} (${file})` : `${route} (${file})`
     for (const { method, params, schemas: own, notes } of methods) {
       const taken = item[method.toLowerCase()] as { 'x-clarusjs-note'?: string[] } | undefined
       if (taken) { (taken['x-clarusjs-note'] ??= []).push(`${method} ${route} (${file}) maps to this path too, and is left out`); continue }

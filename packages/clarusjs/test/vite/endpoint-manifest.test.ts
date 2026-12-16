@@ -121,7 +121,8 @@ test('#1597 review: OpenAPI keeps both routes that map to one path, unique opera
       response: { type: 'object', properties: { tree: { $ref: '#/$defs/Node' } }, $defs: { Node: { type: 'object', properties: { kids: { type: 'array', items: { $ref: '#/$defs/Node' } } } } } },
     } }] },
   ], { title: 'A', version: '1' }, '/docs/') as any
-  expect(Object.keys(doc.paths['/users/{id}'])).toEqual(['post', 'get'])
+  expect(Object.keys(doc.paths['/users/{id}']).filter((k) => !k.startsWith('x-'))).toEqual(['post', 'get'])
+  expect(doc.paths['/users/{id}']['x-clarusjs-note']).toEqual(['/users/[...id] (c.ts) and /users/[id] (d.ts) map to this path'])
   expect([doc.paths['/api/foo-bar'].get.operationId, doc.paths['/api/foo_bar'].get.operationId]).toEqual(['getApiFooBar', 'getApiFooBar2'])
   const schema = doc.paths['/users/{id}'].get.responses['200'].content['application/json'].schema
   expect(schema).toEqual({ type: 'object', properties: { tree: { $ref: '#/components/schemas/Node' } } })
