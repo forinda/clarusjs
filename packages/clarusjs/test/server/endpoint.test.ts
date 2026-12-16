@@ -206,3 +206,16 @@ test('#1608: a plain endpoint that reads a chunked body past the adapter limit a
     expect(heard).toEqual([])
   } finally { server.close() }
 })
+
+test('#1614: a form body streamed past bodyLimit (no Content-Length) still answers 413, and a JSON one too', async () => {
+  const h = defineHandler({ body: z.object({ f: z.instanceof(File) }), bodyLimit: 1000 }, () => null)
+  const form = new FormData(); form.append('f', new File([new Uint8Array(5000)], 'a.bin'))
+  const encoded = new Response(form)
+  const stream = (bytes: Uint8Array) => new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += 500) c.enqueue(bytes.slice(i, i + 500)); c.close() } })
+  const ctx = (request: Request) => ({ request, params: {}, url: new URL(request.url), cookies: {} as never, locals: {} })
+  const r = await (h as any)(ctx(new Request('https://x.test/', { method: 'POST', headers: { 'content-type': encoded.headers.get('content-type')! }, body: stream(new Uint8Array(await encoded.arrayBuffer())), duplex: 'half' } as RequestInit)))
+  expect(r.status).toBe(413)
+  const j = defineHandler({ body: z.unknown(), bodyLimit: 1000 }, () => null)
+  const rj = await (j as any)(ctx(new Request('https://x.test/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: stream(new TextEncoder().encode(JSON.stringify('x'.repeat(5000)))), duplex: 'half' } as RequestInit)))
+  expect(rj.status).toBe(413)
+})

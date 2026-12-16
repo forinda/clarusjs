@@ -96,27 +96,22 @@ function entries(pairs: Iterable<[string, FormDataEntryValue]>): Record<string, 
 }
 
 const TOO_LARGE = Symbol()
-// The body's bytes, counted as they arrive: past the limit (by Content-Length, or while streaming), TOO_LARGE.
-async function bytesOf(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer> | typeof TOO_LARGE> {
+const LIMIT = Symbol.for('clarusjs.body-limit')
+const tooLarge = (err: unknown) => (err as Record<symbol, unknown> | null)?.[LIMIT] === true
+// The body as it arrives, counted (#1614: never collected or copied here): past the limit it fails with the error the
+// Node adapter marks for its own limit, so both read as TOO_LARGE. A Content-Length over the limit is refused unread.
+function counted(request: Request, limit: number): { read: Response; over(): boolean } | typeof TOO_LARGE {
   if (Number(request.headers.get('content-length')) > limit) return TOO_LARGE
-  if (!request.body) return new Uint8Array()
-  const reader = request.body.getReader()
-  const chunks: Uint8Array[] = []
   let total = 0
-  for (;;) {
-    let next: ReadableStreamReadResult<Uint8Array>
-    // The Node adapter stops a body at its own limit with an error it marks: too large too.
-    try { next = await reader.read() } catch (err) { if ((err as Record<symbol, unknown> | null)?.[Symbol.for('clarusjs.body-limit')]) return TOO_LARGE; throw err }
-    const { done, value } = next
-    if (done) break
-    total += value.length
-    if (total > limit) { await reader.cancel(); return TOO_LARGE }
-    chunks.push(value)
-  }
-  const out = new Uint8Array(total)
-  let at = 0
-  for (const c of chunks) { out.set(c, at); at += c.length }
-  return out
+  const body = request.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      total += chunk.length
+      if (total > limit) controller.error(Object.assign(new RangeError('body too large'), { [LIMIT]: true }))
+      else controller.enqueue(chunk)
+    },
+  }))
+  // over(): a parser on another runtime may wrap the error, so whether the limit was passed is kept too.
+  return { read: new Response(body ?? null, { headers: { 'content-type': request.headers.get('content-type') ?? '' } }), over: () => total > limit }
 }
 
 /**
@@ -156,12 +151,15 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
       const mime = type.split(';')[0]!.trim().toLowerCase()
       const json = mime === 'application/json' || mime.endsWith('+json')
       if (request.method !== 'GET' && request.method !== 'HEAD' && (json || mime === 'application/x-www-form-urlencoded' || mime === 'multipart/form-data')) {
-        const bytes = await bytesOf(request, schemas.bodyLimit ?? DEFAULT_BODY_LIMIT)
-        if (bytes === TOO_LARGE) return problem(413, 'Payload too large')
+        const body$ = counted(request, schemas.bodyLimit ?? DEFAULT_BODY_LIMIT)
+        if (body$ === TOO_LARGE) return problem(413, 'Payload too large')
+        const { read, over } = body$
         if (json) {
-          if (bytes.length) try { body = JSON.parse(new TextDecoder().decode(bytes)) } catch { return invalid('body', [{ message: 'Invalid JSON', path: [] }]) }
+          let text: string
+          try { text = await read.text() } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); throw err }
+          if (text) try { body = JSON.parse(text) } catch { return invalid('body', [{ message: 'Invalid JSON', path: [] }]) }
         } else {
-          try { body = entries(await new Response(bytes, { headers: { 'content-type': type } }).formData()) } catch { return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
+          try { body = entries(await read.formData()) } catch (err) { if (tooLarge(err) || over()) return problem(413, 'Payload too large'); return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
         }
       }
       const checked = await check(schemas.body, body)
