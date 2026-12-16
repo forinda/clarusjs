@@ -296,3 +296,14 @@ test('#396 review: files split by size as well as by count (50 MB each, uncompre
   for (const f of files.slice(0, 3)) expect(Buffer.byteLength(f.xml)).toBeLessThanOrEqual(one + 10)
   expect(sitemapFiles('https://example.com', '/', pages).map((f) => f.file)).toEqual(['sitemap.xml']) // 50 MB by default
 })
+
+// #1590 review: public/.nojekyll the app ships (here a folder) is kept, and the build doesn't fail writing its own.
+test('vite build: a public/.nojekyll of the app\'s own, even a folder, is kept', async () => {
+  const { root, w } = repo()
+  w('src/pages/index.tscl', '<h1>Home</h1>')
+  w('public/.nojekyll/asset.txt', 'mine')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/.nojekyll/asset.txt'), 'utf8')).toBe('mine')
+}, 120_000)
