@@ -3,6 +3,7 @@
 // project's files).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
+import { TS } from '../compiler/strip-types.ts'
 import { isPageFile, routeFromFile, routeOrder, routeRegex } from '../server/handler.ts'
 import type { Attach, Manifest, RouteInfo } from '../vite/manifest.ts'
 
@@ -79,13 +80,10 @@ const FLOW_TITLE: Record<Flow, string> = { full: 'full load', fragment: 'fragmen
 function lookup(manifest: Manifest, path: string, project?: ProjectFiles): { key: string; file?: string; endpoint: boolean } | undefined {
   const sorted = (files: string[]) => files.map((file) => ({ file, route: routeFromFile(`/${file}`) })).sort((a, b) => routeOrder(a.route, b.route))
   const sources = (project?.pages ?? []).filter((f) => isPageFile(`/${f}`) && !/\.(load|d)\.ts$/.test(f))
-  // Endpoints are the .ts files (server-entry.ts); pages the rest (.tscl and the page sources' files), matched first.
-  // Another file on an endpoint's route (a .json beside it) is data, not a page (#1590 review); a .tscl or a Markdown
-  // page (with @clarusjs/content, see projectFiles) there is the page. ponytail: explain doesn't load the config, so
-  // another source's files on an endpoint's route read as data.
+  // Endpoints are the .ts files that export a handler; pages the .tscl files and the build's other page files (a .json
+  // beside an endpoint is neither, #1590 review), matched first. See projectFiles.
   const endpoints = sorted(sources.filter((f) => f.endsWith('.ts')))
-  const taken = new Set(endpoints.map((e) => e.route))
-  const pages = sorted(sources.filter((f) => !f.endsWith('.ts') && (/\.(tscl|md)$/.test(f) || !taken.has(routeFromFile(`/${f}`)))))
+  const pages = sorted(sources.filter((f) => !f.endsWith('.ts')))
   const hit = <T extends { route: string }>(list: T[]) => list.find((x) => routeRegex(x.route).test(path))
   const page = hit(pages)
   const endpoint = !page && hit(endpoints)
@@ -197,12 +195,17 @@ function describeFlow(path: string, key: string, t: FlowTrace): string {
   ].join('\n')
 }
 
-const METHOD = 'GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS'
-// Whether a module's source exports a handler: declared (export const GET, export function POST), or in an export list
-// by its exported name (the one after `as`: export { answer as GET }, not export { GET as limit }).
-const answers = (src: string) =>
-  new RegExp(`\\bexport\\s+(?:(?:const|let|var)\\s+|(?:async\\s+)?function\\s*\\*?\\s*)(?:${METHOD})\\b`).test(src) ||
-  [...src.matchAll(/\bexport\s*\{([^}]*)\}/g)].some((m) => m[1]!.split(',').some((x) => new RegExp(`^(?:${METHOD})$`).test(x.split(/\sas\s/).pop()!.trim())))
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+type Export = { type: string; exportKind?: string; declaration?: { id?: { name: string }; declarations?: { id: { name?: string } }[] } | null; specifiers?: { exportKind?: string; exported: { name?: string; value?: string } }[] }
+// Whether a module exports a handler at run time, as the server checks (its value exports, by exported name: not
+// export { GET as limit }, nor a type-only export, which is erased). One that doesn't parse is left an endpoint.
+const answers = (src: string): boolean => {
+  let body: Export[]
+  try { body = (TS.parse(src, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: Export[] }).body } catch { return true }
+  return body.some((n) => n.type === 'ExportNamedDeclaration' && n.exportKind !== 'type' && (n.declaration
+    ? (n.declaration.declarations?.map((d) => d.id.name) ?? [n.declaration.id?.name]).some((x) => METHODS.includes(x!))
+    : (n.specifiers ?? []).some((x) => x.exportKind !== 'type' && METHODS.includes((x.exported.name ?? x.exported.value)!))))
+}
 
 /** The project's src/pages files and handle(), for flowTrace. */
 function projectFiles(root: string): ProjectFiles {
@@ -211,13 +214,14 @@ function projectFiles(root: string): ProjectFiles {
   let server = ''
   try { server = readFileSync(resolve(root, 'src/server.ts'), 'utf8') } catch {}
   const text = (file: string) => { try { return readFileSync(resolve(root, file), 'utf8') } catch { return '' } }
-  // Markdown pages need @clarusjs/content (markdown() in the config, which explain doesn't load): without it a .md is data.
-  const markdown = /"@clarusjs\/content"/.test(text('package.json'))
+  // The build's page files: its server entry names each configured page source by its file ("/src/pages/x.md"), so a
+  // .md with no markdown() source (data) isn't one. explain doesn't load the Vite config itself.
+  const entry = text('dist/server/index.mjs')
   return {
     // A .ts exporting no handler is a helper, not an endpoint (the server answers 404 there), read from its source.
     // ponytail: handlers only re-exported (export * from) aren't seen.
     pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/'))
-      .filter((f) => (f.endsWith('.ts') ? answers(text(f)) : !f.endsWith('.md') || markdown)),
+      .filter((f) => (f.endsWith('.ts') ? answers(text(f)) : f.endsWith('.tscl') || entry.includes(`"/${f}"`))),
     handle: /\bexport\s+(?:(?:const|let|var)\s+handle\b|(?:async\s+)?function\s*\*?\s*handle\b|\{[^}]*\bhandle\b[^}]*\})/.test(server),
     exists: (file) => existsSync(resolve(root, file)),
   }
