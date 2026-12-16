@@ -1,5 +1,15 @@
 # clarusjs
 
+## 0.30.0
+
+### Minor Changes
+
+- [#1639](https://github.com/forinda/clarusjs/pull/1639) [`83d6c85`](https://github.com/forinda/clarusjs/commit/83d6c8559d86bcbeef3aff4c4069835722acf925) Thanks [@forinda](https://github.com/forinda)! - `clarusjs/fetch` reads streams and reports upload progress ([#1612](https://github.com/forinda/clarusjs/issues/1612)): `events(source)` yields server-sent events and `ndjson(source)` yields NDJSON values as they arrive (async iterables; `source` is a URL, requested with any method and body, or a fetched body; leaving the loop cancels the request), and `upload(url, { onProgress })` is `request()` sent with XMLHttpRequest, reporting the bytes sent; it refuses the options XMLHttpRequest can't honour (`redirect: 'error'` or `'manual'`, `credentials: 'omit'`, `mode: 'same-origin'`) before sending anything. Each is its own export: an island pays only for what it imports (about 0.35 to 0.5 KB gzip each on top of `request()`).
+
+- [#1639](https://github.com/forinda/clarusjs/pull/1639) [`9320b04`](https://github.com/forinda/clarusjs/commit/9320b04273c5b48436c03958b51441444d1b8418) Thanks [@forinda](https://github.com/forinda)! - A `+config.ts` in a folder of endpoints sets options for every endpoint below it ([#1621](https://github.com/forinda/clarusjs/issues/1621)), the body limit for now: `export const config: EndpointConfig = { bodyLimit: 50_000_000 }`. An endpoint's own limit wins, then the nearest folder's, outer folders', the folder's entry in `api.dirs`, and the site's. The files are loaded with the server, so a route's limit is known before its body is read; a bad value stops the build, naming the file. With several route folders ([#1620](https://github.com/forinda/clarusjs/issues/1620)), guards and `+config.ts` go by URL: `src/pages/api/+guard.ts` guards `/api/*` whichever folder serves it. New `EndpointConfig` type in `clarusjs/server`.
+
+- [#1639](https://github.com/forinda/clarusjs/pull/1639) [`bc48752`](https://github.com/forinda/clarusjs/commit/bc48752c47bc4aa49887f101b7d8bbc599e0fd8a) Thanks [@forinda](https://github.com/forinda)! - Pages and endpoints can come from other folders than `src/pages` ([#1620](https://github.com/forinda/clarusjs/issues/1620)). The plugin's `pages` option lists the page folders, each with an optional `prefix` it is mounted under (`pages: [{ dir: 'src/pages' }, { dir: 'src/marketing', prefix: '/promo' }]`); `api.dirs` lists folders of endpoints only, each with a `prefix` and a `bodyLimit` for every endpoint in it that sets none (`api: { dirs: [{ dir: 'src/api', prefix: '/api' }] }`). Routing, guards, layouts, the dev server, the build, `clarusjs check` (routes.d.ts, endpoints.d.ts), `clarusjs explain` and the OpenAPI document all read them. Endpoints under `src/pages` keep working; one route served by endpoint files in two folders stops the build. New plugin options, so they may still change before 1.0. The editor's folder layouts still know `src/pages` only.
+
 ## 0.29.0
 
 ### Minor Changes

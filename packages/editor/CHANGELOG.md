@@ -1,5 +1,13 @@
 # @clarusjs/editor
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [[`83d6c85`](https://github.com/forinda/clarusjs/commit/83d6c8559d86bcbeef3aff4c4069835722acf925), [`9320b04`](https://github.com/forinda/clarusjs/commit/9320b04273c5b48436c03958b51441444d1b8418), [`bc48752`](https://github.com/forinda/clarusjs/commit/bc48752c47bc4aa49887f101b7d8bbc599e0fd8a)]:
+  - clarusjs@0.30.0
+  - @clarusjs/ui-primitives@0.5.4
+
 ## 0.4.0
 
 ### Minor Changes
