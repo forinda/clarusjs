@@ -1,0 +1,30 @@
+{{-- components/sidebar: navigation beside the content; the trigger collapses it (wide) or opens it (phone). --}}
+@import uiSidebar from '@clarusjs/ui-primitives/sidebar.tscl'
+@import uiSidebarTrigger from '@clarusjs/ui-primitives/sidebar-trigger.tscl'
+
+<div class="part-demo part-sidebar" data-gallery="sidebar">
+  <uiSidebar id="demo-sidebar" label="Project">
+    <a href="/components/sidebar" aria-current="page">Overview</a>
+    <a href="/components/toolbar">Toolbar</a>
+    <a href="/components/nav-menu">Navigation menu</a>
+  </uiSidebar>
+  <div class="part-sidebar-main">
+    <uiSidebarTrigger target="demo-sidebar">Menu</uiSidebarTrigger>
+    <p>The page beside the sidebar.</p>
+  </div>
+</div>
+
+<style scoped>
+  :scope {
+    display: flex;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .part-sidebar-main {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    padding: 20px;
+  }
+</style>

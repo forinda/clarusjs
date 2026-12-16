@@ -1,0 +1,19 @@
+{{-- components/checkbox: one checkbox, and a group with an "all" box. --}}
+@import uiCheckbox from '@clarusjs/ui-primitives/checkbox.tscl'
+@import uiCheckboxGroup from '@clarusjs/ui-primitives/checkbox-group.tscl'
+@import uiCheckboxItem from '@clarusjs/ui-primitives/checkbox-item.tscl'
+
+<script lang="ts">
+  let agreed = state(false)
+  let toppings = state<string[]>(['cheese'])
+</script>
+
+<div class="part-demo" data-gallery="checkbox">
+  <uiCheckbox label="I agree to the terms" [(checked)]="agreed" />
+  <uiCheckboxGroup name="demo-topping" label="Toppings" all="All toppings" [allValues]="['cheese', 'ham', 'olives']" [(value)]="toppings">
+    <uiCheckboxItem value="cheese" label="Cheese" />
+    <uiCheckboxItem value="ham" label="Ham" />
+    <uiCheckboxItem value="olives" label="Olives" />
+  </uiCheckboxGroup>
+  <p class="part-out">{{ agreed ? 'Agreed' : 'Not agreed' }}; toppings: {{ toppings.join(', ') || 'none' }}.</p>
+</div>

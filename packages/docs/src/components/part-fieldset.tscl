@@ -1,0 +1,18 @@
+{{-- components/fieldset: related fields under a legend, disabled together. --}}
+@import uiFieldset from '@clarusjs/ui-primitives/fieldset.tscl'
+@import uiField from '@clarusjs/ui-primitives/field.tscl'
+@import uiCheckbox from '@clarusjs/ui-primitives/checkbox.tscl'
+
+<script lang="ts">
+  let street = state('')
+  let city = state('')
+  let same = state(false)
+</script>
+
+<div class="part-demo" data-gallery="fieldset">
+  <uiCheckbox label="Ship to my billing address" [(checked)]="same" />
+  <uiFieldset id="demo-ship" legend="Shipping address" description="Where the parcel goes." [disabled]="same">
+    <uiField id="demo-street" label="Street" [(value)]="street" />
+    <uiField id="demo-city" label="City" [(value)]="city" />
+  </uiFieldset>
+</div>

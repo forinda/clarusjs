@@ -3852,6 +3852,155 @@ for (const part of ['dialog', 'popover', 'accordion', 'switch', 'field', 'select
   })
 }
 
+// #1632, #1633: a page per remaining part. Each demo's islands attach, axe finds nothing, and one interaction works.
+const partDemo = async (page: Page, part: string) => {
+  await page.goto(`/components/${part}`)
+  const demo = page.locator(`[data-gallery="${part}"]`)
+  for (const island of await demo.locator('xpath=descendant-or-self::cl-island | ancestor::cl-island').all())
+    await expect(island).toHaveAttribute('data-cl-ready', '')
+  expect((await (await axe(page)).include(`[data-gallery="${part}"]`).analyze()).violations).toEqual([])
+  return demo
+}
+const partChecks: Record<string, (demo: Locator, page: Page) => Promise<void>> = {
+  toast: async (demo, page) => {
+    await demo.getByRole('button', { name: 'Archive' }).click()
+    const region = page.getByRole('region', { name: 'Demo notifications' })
+    await expect(region).toContainText('Archived')
+    await region.getByRole('button', { name: 'Undo' }).click()
+    await expect(demo.locator('.part-out')).toHaveText('Undone 1 time.')
+  },
+  slider: async (demo) => {
+    const volume = demo.getByRole('slider', { name: 'Volume' })
+    await volume.focus()
+    await volume.press('ArrowRight')
+    await expect(demo.locator('.part-out')).toContainText('Volume 31')
+  },
+  'file-drop': async (demo) => {
+    await demo.locator('input[type=file]').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }])
+    await expect(demo.getByRole('status')).toHaveText('notes.txt: not an image or PDF')
+    await demo.locator('input[type=file]').setInputFiles([{ name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') }])
+    await expect(demo.getByRole('status')).toHaveText('1 file picked.')
+  },
+  listbox: async (demo) => {
+    const q = demo.getByRole('textbox', { name: 'Search commands' })
+    await q.fill('rep')
+    await expect(demo.getByRole('option')).toHaveCount(1)
+    await q.press('ArrowDown')
+    await q.press('Enter')
+    await expect(demo.locator('.part-out')).toHaveText('Ran: replace')
+  },
+  'number-field': async (demo) => {
+    await demo.getByRole('button', { name: 'Increase Quantity' }).click()
+    await expect(demo.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue('2')
+    await expect(demo.locator('.part-out')).toContainText('2 at')
+  },
+  'date-field': async (demo) => {
+    const groupDate = demo.getByRole('group', { name: 'Date' })
+    await groupDate.getByRole('spinbutton').first().focus()
+    await groupDate.getByRole('spinbutton').first().press('ArrowUp')
+    await expect(demo.locator('.part-out')).toHaveText('2026-01-17 at 09:30.')
+  },
+  'otp-field': async (demo) => {
+    await demo.getByLabel('Verification code').fill('123456')
+    await expect(demo.getByRole('status')).toHaveText('Checking 123456…')
+  },
+  sidebar: async (demo) => {
+    const trigger = demo.getByRole('button', { name: 'Menu' })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await trigger.click()
+  },
+  toggle: async (demo) => {
+    await demo.getByRole('button', { name: 'Bold' }).click()
+    await demo.getByRole('button', { name: 'Left' }).focus()
+    await demo.getByRole('button', { name: 'Left' }).press('ArrowRight')
+    await expect(demo.getByRole('button', { name: 'Center' })).toBeFocused()
+    await demo.getByRole('button', { name: 'Center' }).press('Space')
+    await expect(demo.locator('.part-out')).toHaveText('Bold on, aligned center.')
+  },
+  checkbox: async (demo) => {
+    const all = demo.getByRole('checkbox', { name: 'All toppings' })
+    await expect(all).toHaveJSProperty('indeterminate', true)
+    await all.check()
+    await expect(demo.locator('.part-out')).toHaveText('Not agreed; toppings: cheese, ham, olives.')
+  },
+  'chip-input': async (demo) => {
+    const input = demo.getByRole('textbox', { name: 'Tags' })
+    await input.fill('forms')
+    await input.press('Enter')
+    await expect(demo.locator('.part-out')).toHaveText('3 tags: islands, signals, forms')
+    await input.press('Backspace')
+    await expect(demo.locator('.part-out')).toHaveText('2 tags: islands, signals')
+  },
+  autocomplete: async (demo) => {
+    const city = demo.getByRole('combobox', { name: 'City' })
+    await city.pressSequentially('Na')
+    await city.press('ArrowDown')
+    await city.press('Enter')
+    await expect(demo.locator('.part-out')).toHaveText('City: Nairobi')
+  },
+  'sortable-list': async (demo) => {
+    const first = demo.getByRole('option', { name: 'Write the docs' }).or(demo.getByRole('listitem').filter({ hasText: 'Write the docs' })).first()
+    await first.focus()
+    await first.press('Space')
+    await first.press('ArrowDown')
+    await first.press('Space')
+    await expect(demo.locator('.part-out')).toHaveText('Order: tests, docs, release')
+  },
+  'context-menu': async (demo, page) => {
+    const file = demo.getByText('report.pdf', { exact: true })
+    await file.focus()
+    await file.press('Shift+F10')
+    await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    await expect(demo.locator('.part-out')).toHaveText('Last: rename')
+  },
+  menubar: async (demo, page) => {
+    const file = demo.getByRole('menuitem', { name: 'File' })
+    await file.focus()
+    await file.press('ArrowRight')
+    await expect(demo.getByRole('menuitem', { name: 'Edit' })).toBeFocused()
+    await demo.getByRole('menuitem', { name: 'Edit' }).press('ArrowDown')
+    await page.getByRole('menuitem', { name: 'Redo' }).click()
+    await expect(demo.locator('.part-out')).toHaveText('Last: Edit: redo')
+  },
+  'nav-menu': async (demo) => {
+    await demo.getByRole('button', { name: 'Guides' }).click()
+    await expect(demo.getByRole('link', { name: 'API routes' })).toBeVisible()
+    await demo.getByRole('button', { name: 'Guides' }).press('Escape')
+    await expect(demo.getByRole('link', { name: 'API routes' })).toBeHidden()
+  },
+  'preview-card': async (demo) => {
+    await demo.getByRole('link', { name: 'clarusjs' }).focus()
+    await expect(demo.getByText('Components compiled to server HTML and small islands.')).toBeVisible()
+  },
+  toolbar: async (demo) => {
+    await demo.getByRole('button', { name: 'Bold' }).focus()
+    await demo.getByRole('button', { name: 'Bold' }).press('ArrowRight')
+    await expect(demo.getByRole('button', { name: 'Italic' })).toBeFocused()
+    await demo.getByRole('button', { name: 'Italic' }).press('End')
+    await expect(demo.getByRole('button', { name: 'Undo' })).toBeFocused()
+  },
+  fieldset: async (demo) => {
+    await expect(demo.getByRole('group', { name: 'Shipping address' })).toHaveAccessibleDescription('Where the parcel goes.')
+    await demo.getByRole('checkbox', { name: 'Ship to my billing address' }).check()
+    await expect(demo.getByRole('textbox', { name: 'Street' })).toBeDisabled()
+  },
+  'form-errors': async (demo) => {
+    await demo.getByRole('button', { name: 'Sign up' }).click()
+    const alert = demo.getByRole('alert')
+    await expect(alert.getByRole('link')).toHaveText(['Enter your name.', 'Enter an email address.'])
+    await alert.getByRole('link', { name: 'Enter an email address.' }).click()
+    await expect(demo.getByRole('textbox', { name: 'Email' })).toBeFocused()
+  },
+}
+for (const [part, check] of Object.entries(partChecks)) {
+  test(`#1632 #1633 components/${part}: the demo works and has no axe violations`, async ({ page }) => {
+    await check(await partDemo(page, part), page)
+  })
+}
+
 test('#465 tabs: Radix-shaped on context, server-rendered ARIA; click, arrow keys, Home and End select, panels follow', async ({ page }) => {
   await page.goto('/components/tabs')
   const gallery = page.locator('[data-gallery="tabs"]')

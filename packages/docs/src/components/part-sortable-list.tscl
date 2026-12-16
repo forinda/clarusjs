@@ -1,0 +1,12 @@
+{{-- components/sortable-list: priorities reordered by dragging or the keyboard. --}}
+@import uiSortableList from '@clarusjs/ui-primitives/sortable-list.tscl'
+
+<script lang="ts">
+  let order = state(['docs', 'tests', 'release'])
+  const names = { docs: 'Write the docs', tests: 'Fix the tests', release: 'Cut the release' }
+</script>
+
+<div class="part-demo" data-gallery="sortable-list">
+  <uiSortableList label="Priorities" [labels]="names" [(value)]="order" />
+  <p class="part-out">Order: {{ order.join(', ') }}</p>
+</div>

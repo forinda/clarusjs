@@ -1,0 +1,14 @@
+{{-- components/preview-card: a card while a link is hovered or focused. --}}
+@import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
+@import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
+
+<div class="part-demo" data-gallery="preview-card">
+  <p>
+    Built with
+    <uiPreviewCardTrigger target="demo-repo-card" href="https://github.com/forinda/clarusjs">clarusjs</uiPreviewCardTrigger>.
+  </p>
+  <uiPreviewCard id="demo-repo-card">
+    <strong>forinda/clarusjs</strong>
+    <p>Components compiled to server HTML and small islands.</p>
+  </uiPreviewCard>
+</div>

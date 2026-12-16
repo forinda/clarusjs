@@ -1,0 +1,13 @@
+{{-- components/number-field: a quantity from 1 to 99, and a price in euros. --}}
+@import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
+
+<script lang="ts">
+  let qty = state<number | null>(1)
+  let price = state<number | null>(12.5)
+</script>
+
+<div class="part-demo" data-gallery="number-field">
+  <uiNumberField id="demo-qty" label="Quantity" [min]="1" [max]="99" [(value)]="qty" />
+  <uiNumberField id="demo-amount" label="Price" [min]="0" [step]="0.5" [format]="{ style: 'currency', currency: 'EUR' }" locale="de-DE" [(value)]="price" />
+  <p class="part-out">{{ qty ?? 'none' }} at {{ price ?? 'no price' }}.</p>
+</div>

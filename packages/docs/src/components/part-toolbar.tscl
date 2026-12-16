@@ -1,0 +1,20 @@
+{{-- components/toolbar: one Tab stop, arrows between its controls. --}}
+@import uiToolbar from '@clarusjs/ui-primitives/toolbar.tscl'
+@import uiToolbarSeparator from '@clarusjs/ui-primitives/toolbar-separator.tscl'
+@import uiToggle from '@clarusjs/ui-primitives/toggle.tscl'
+
+<script lang="ts">
+  let bold = state(false)
+  let italic = state(false)
+  let undos = state(0)
+</script>
+
+<div class="part-demo" data-gallery="toolbar">
+  <uiToolbar label="Formatting">
+    <uiToggle [(pressed)]="bold" aria-label="Bold"><strong>B</strong></uiToggle>
+    <uiToggle [(pressed)]="italic" aria-label="Italic"><em>I</em></uiToggle>
+    <uiToolbarSeparator />
+    <button type="button" (click)="undos++">Undo</button>
+  </uiToolbar>
+  <p class="part-out">Bold {{ bold ? 'on' : 'off' }}, italic {{ italic ? 'on' : 'off' }}, {{ undos }} undone.</p>
+</div>

@@ -1,0 +1,20 @@
+{{-- components/listbox: a command list filtered by an input that keeps focus, in groups, one disabled. --}}
+@import uiListbox from '@clarusjs/ui-primitives/listbox.tscl'
+
+<script lang="ts">
+  let q = state('')
+  let ran = state('nothing yet')
+  const commands = [
+    { value: 'new', label: 'New file', description: 'Ctrl+N', group: 'File' },
+    { value: 'open', label: 'Open…', description: 'Ctrl+O', group: 'File' },
+    { value: 'save', label: 'Save', description: 'Ctrl+S', group: 'File', disabled: true },
+    { value: 'find', label: 'Find', description: 'Ctrl+F', group: 'Edit' },
+    { value: 'replace', label: 'Replace', description: 'Ctrl+H', group: 'Edit' },
+  ]
+</script>
+
+<div class="part-demo" data-gallery="listbox">
+  <input id="demo-cmd-q" aria-label="Search commands" placeholder="Type a command" [(value)]="q" autocomplete="off" />
+  <uiListbox id="demo-cmd" label="Commands" input="demo-cmd-q" [query]="q" [options]="commands" (select)="ran = $event.value" />
+  <p class="part-out">Ran: {{ ran }}</p>
+</div>
