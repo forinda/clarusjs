@@ -148,8 +148,8 @@ const mark = (n: Node, f: number) => {
 // Bring n up to date: a check pulls its sources in the order it read them, and stops at the first that changed.
 const up = (n: Node) => {
   // The effect that made n first (#1559): its run may stop n (an @if whose branch goes), so n never runs with state
-  // that run excludes, whatever order the writes came in.
-  if (n.p) up(n.p)
+  // that run excludes, whatever order the writes came in. One that throws leaves n markable (not stuck), like a source.
+  if (n.p) try { up(n.p) } catch (x) { if (n.f < 3) n.f = 0; throw x }
   // A source that throws while pulled still leaves n clean (not stuck at check), so the next write marks it again.
   // A state source changed if its value isn't the one n read (a write undone in the meantime is no change).
   if (n.f == 1) try { for (const [d, seen] of n.d) if (d.r ? (up(d), n.f > 1) : !Object.is(seen, d.v) && (n.f = 2)) break } finally { if (n.f == 1) n.f = 0 }
