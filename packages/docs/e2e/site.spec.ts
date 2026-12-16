@@ -648,6 +648,20 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   expect(documents).toEqual(['/guide/holes']) // one document for the whole visit
 })
 
+// #904 item 7: the page that arrives sets <html lang> and dir: its own lang, and no dir when it has none.
+test('fragment navigation sets <html> lang and dir from the page that arrives', async ({ page }) => {
+  const documents: string[] = []
+  page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
+  await page.goto('/guide/holes')
+  await expect(page.locator('cl-island[c="search"]').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => { document.documentElement.lang = 'xx'; document.documentElement.dir = 'rtl' })
+  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  expect(await page.evaluate(() => document.documentElement.dir)).toBe('')
+  expect(documents).toEqual(['/guide/holes']) // by fragment, not a load
+})
+
 test('fragment navigation reaches server routes; client routes and failures load normally', async ({ page }) => {
   const documents: string[] = []
   page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
