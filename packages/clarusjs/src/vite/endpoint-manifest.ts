@@ -1,12 +1,12 @@
 // The endpoint manifest (#1595): each endpoint's route, methods, params and, for a defineHandler(), its schemas as JSON
 // Schema; and the OpenAPI 3.1 document made from it. For the dev server (/__clarusjs/openapi.json, the plugin's
-// api.endpoints() for devtools) and the build's openapi option (#1596).
+// api.endpoints() for devtools) and the build's api.openapi option (#1596).
 
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
-import { exportedMethods, importsFrom } from '../check/endpoint-exports.ts'
-import { isEndpointFile } from '../check/route-types.ts'
+import { importsFrom } from '../check/endpoint-exports.ts'
+import { isEndpointFile, methodsOf } from '../check/route-types.ts'
 import { routeFromFile } from '../server/handler.ts'
 import type { StandardSchemaV1 } from '../server/endpoint.ts'
 
@@ -71,6 +71,12 @@ export const fromModules = (load: (file: string) => Promise<Record<string, unkno
 // only other things from there is loaded for nothing); one made through your own wrapper is listed as a plain endpoint
 // (methods and params, no schemas). Describe every module to see through wrappers.
 const usesEndpoint = (source: string) => importsFrom(source, 'clarusjs/server')
+// The body types defineHandler() reads (#1603): a form's fields are checked by the same schema as JSON. Listed only for a
+// flat object of scalar fields: a form field is a string (an array of one arrives as one string), and it has no nesting.
+const SCALAR = new Set(['string', 'number', 'integer', 'boolean'])
+const formable = (schema: JsonSchema) => schema.type === 'object' && typeof schema.properties === 'object' && schema.properties !== null
+  && Object.values(schema.properties as Record<string, JsonSchema>).every((p) => [p.type].flat().every((t) => SCALAR.has(t as string) || t === 'null'))
+const bodyContent = (schema: JsonSchema) => Object.fromEntries(['application/json', ...(formable(schema) ? ['application/x-www-form-urlencoded', 'multipart/form-data'] : [])].map((type) => [type, { schema }]))
 const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
 
 /**
@@ -85,10 +91,11 @@ export function fromBuild(serverEntry: string, root: string): Describe {
 
 async function described(serverEntry: string, wanted: Record<string, string[] | null>): Promise<Record<string, Record<string, MethodInfo>>> {
   const script = `
-    import { writeSync } from 'node:fs'
+    import { readFileSync, writeSync } from 'node:fs'
     import { pathToFileURL } from 'node:url'
     const methodSchemas = ${methodSchemas.toString()}
-    const [entry, wanted] = process.argv.slice(1)
+    const entry = process.argv[1]
+    const wanted = readFileSync(0, 'utf8')
     const { __cl_endpoints } = await import(pathToFileURL(entry).href)
     const out = {}
     for (const [file, methods] of Object.entries(JSON.parse(wanted))) {
@@ -104,8 +111,11 @@ async function described(serverEntry: string, wanted: Record<string, string[] | 
     writeSync(3, JSON.stringify(out))
     process.exit(0) // a module's timer or open handle must not hold the build
   `
-  // Its result on its own pipe (fd 3): stdout and stderr are the app's, for its logs.
-  const child = spawn(process.execPath, ['--input-type=module', '-e', script, serverEntry, JSON.stringify(wanted)], { stdio: ['ignore', 'inherit', 'pipe', 'pipe'] })
+  // The endpoint list on stdin (a command line has a length limit, #1602); the result on its own pipe (fd 3): stdout and
+  // stderr are the app's, for its logs. ponytail: methodSchemas goes as its source, so this module must stay unbundled
+  // (or methodSchemas self-contained).
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, serverEntry], { stdio: ['pipe', 'inherit', 'pipe', 'pipe'] })
+  child.stdin!.on('error', () => {}).end(JSON.stringify(wanted)) // a child that died early is reported by its exit
   let stderr = ''
   let result = ''
   child.stderr!.setEncoding('utf8').on('data', (d: string) => { stderr += d })
@@ -134,7 +144,7 @@ export async function endpointEntries(root: string, describe: Describe): Promise
 export function endpointSources(root: string): { file: string; methods: string[] | null }[] {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/')).filter(isEndpointFile)
-    .map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) })).filter((e) => e.methods?.length !== 0)
+    .map((file) => ({ file, methods: methodsOf(resolve(root, file)) })).filter((e) => e.methods?.length !== 0)
 }
 
 // A schema's $defs become components (named as they were, a clash numbered), with the #/$defs/ refs to them.
@@ -195,7 +205,7 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
         operationId,
         tags: [tag],
         ...(parameters.length ? { parameters } : {}),
-        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: { 'application/json': { schema: schemas.body ?? {} } } } } : {}),
+        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: bodyContent(schemas.body ?? {}) } } : {}),
         responses: {
           '200': 'response' in schemas ? { description: 'OK', content: { 'application/json': { schema: schemas.response ?? {} } } } : { description: 'OK' },
           ...(checked ? { '400': PROBLEM } : {}),

@@ -48,7 +48,7 @@ export const sidebar: Section[] = [
     menu: 'Docs', // one header entry with the others (#1354)
     switch: false,
     title: 'Components',
-    href: '/components/dialog',
+    href: '/components',
     // @clarusjs/ui-primitives' parts, styled by @clarusjs/ui (#467): a page each, with a live demo.
     groups: [{ title: 'Components', icon: 'box', items: [] }],
   },

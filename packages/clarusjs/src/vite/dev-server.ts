@@ -10,7 +10,7 @@ import { routeFromFile } from '../server/handler.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
 import { reloadPages, trackSoft } from './hmr.ts'
-import { bodyLimit, refused, sendResponse, toRequest } from './node.ts'
+import { bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
 import { redirectFor } from './redirects.ts'
 import { ENTRY } from './shared.ts'
@@ -52,8 +52,8 @@ export function devManifest(server: ViteDevServer): Promise<EndpointEntry[]> {
 }
 
 /** The plugin's configureServer. */
-export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects'>, isComponent: (file: string) => boolean): () => void {
-  const limit = bodyLimit()
+export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean): () => void {
+  const limit = bodyLimit(undefined, options.api?.bodyLimit) // #1619
   trackSoft(server)
   // The OpenAPI document of the app's endpoints (#1595), made on each request, so an edited schema shows at once.
   server.middlewares.use('/__clarusjs/openapi.json', (_req, res) => {
@@ -136,10 +136,12 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           const to = redirectFor(options.redirects, pathname.startsWith(prefix + '/') ? pathname.slice(prefix.length) : pathname, prefix)
           if (to !== undefined) return void res.writeHead(301, { location: to }).end()
         }
-        const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response> } }>(ENTRY)
-        const no = refused(req, limit)
-        if (no) return void res.writeHead(no).end()
-        let response = await app.default.fetch(toRequest(req, undefined, limit, res))
+        const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined> } }>(ENTRY)
+        // The route's own limit, which may be above the site's (#1609), for the URL fetch() gets.
+        const most = (await app.default.routeBodyLimit(requestUrl(req), req.method ?? 'GET')) ?? limit
+        const no = refused(req, most)
+        if (no) return sendRefusal(res, no)
+        let response = await app.default.fetch(toRequest(req, undefined, most, res))
         const html = response.headers.get('content-type')?.startsWith('text/html')
         // The 404 page (HTML) is the answer; a plain 404 falls through to Vite.
         if (response.status === 404 && !html) return next()

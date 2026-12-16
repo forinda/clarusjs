@@ -115,3 +115,23 @@ test("request.signal aborts behind a middleware that holds res.on listeners unti
     await new Promise((done) => server.close(done))
   }
 })
+
+test('#1619: bodyLimit(env, option): BODY_LIMIT wins, then the api.bodyLimit option, then 1 MB', () => {
+  expect(bodyLimit(undefined, 5000)).toBe(5000)
+  expect(bodyLimit('7000', 5000)).toBe(7000)
+  expect(bodyLimit(undefined, undefined)).toBe(1024 * 1024)
+  expect(() => bodyLimit(undefined, 0)).toThrow('api.bodyLimit must be a positive whole number of bytes, got 0')
+})
+
+test('#1609: a route\'s limit is looked up on the URL toRequest() builds: //x after the origin stays a path', async () => {
+  const { createHandler } = await import('../../src/server/handler.ts')
+  const { requestUrl } = await import('../../src/vite/node.ts')
+  const echo = async ({ request }: { request: Request }) => new Response(String((await request.arrayBuffer()).byteLength))
+  const app = createHandler({}, { endpoints: {
+    '/src/pages/api/upload.ts': async () => ({ POST: echo, config: { bodyLimit: 5000 } }),
+  } } as never)
+  const req = (url: string) => ({ url, method: 'POST', headers: { host: 'x.test' } }) as never
+  expect(await app.routeBodyLimit(requestUrl(req('/api/upload')), 'POST')).toBe(5000)
+  expect(new URL(requestUrl(req('//evil/api/upload'))).pathname).toBe('//evil/api/upload')
+  expect(await app.routeBodyLimit(requestUrl(req('//evil/api/upload')), 'POST')).toBeUndefined()
+})

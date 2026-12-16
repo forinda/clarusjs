@@ -27,7 +27,7 @@ test('href(): the route with its params put in (encoded), under the site base', 
 test('#1347: a catch-all param is a string in routes.d.ts; href() fills it segment by segment', () => {
   const out = routesDeclaration(['src/pages/docs/[...slug].tscl', 'src/pages/blog/[[...path]].tscl', 'src/pages/[lang]/[...rest].tscl'])
   expect(out).toContain('    "/docs/[...slug]": { slug: string }')
-  expect(out).toContain('    "/blog/[[...path]]": { path: string }')
+  expect(out).toContain('    "/blog/[[...path]]": { path?: string }') // #1599: an optional catch-all may be left out
   expect(out).toContain('    "/[lang]/[...rest]": { lang: string; rest: string }')
   expect(href('/docs/[...slug]', { slug: 'guide/a b' })).toBe('/docs/guide/a%20b')
   expect(href('/blog/[[...path]]', { path: '2026/x' })).toBe('/blog/2026/x')
@@ -37,7 +37,7 @@ test('#1347: a catch-all param is a string in routes.d.ts; href() fills it segme
 
 test('#1347: href() refuses empty, "." and ".." catch-all segments; the rest stays inside its route', () => {
   for (const bad of ['a/../b', '../x', '/evil.com', 'a//b', '.', '..', 'a/']) {
-    expect(() => href('/docs/[...slug]', { slug: bad }), bad).toThrow(`href('/docs/[...slug]'): "${bad}" for slug`)
+    expect(() => href('/docs/[...slug]', { slug: bad }), bad).toThrow(`route '/docs/[...slug]': "${bad}" for slug`)
     expect(() => href('/docs/[[...slug]]', { slug: bad }), bad).toThrow(/for slug/)
   }
   expect(() => href('/docs/[...slug]', { slug: '' })).toThrow(/for slug/) // [...slug] needs a segment
@@ -47,7 +47,7 @@ test('#1347: href() refuses empty, "." and ".." catch-all segments; the rest sta
 })
 
 test("href() refuses '.' and '..' as a param value", () => {
-  for (const bad of ['.', '..', '']) expect(() => href('/users/[id]', { id: bad }), bad).toThrow(`href('/users/[id]'): "${bad}" for id`)
+  for (const bad of ['.', '..', '']) expect(() => href('/users/[id]', { id: bad }), bad).toThrow(`route '/users/[id]': "${bad}" for id`)
   expect(href('/users/[id]', { id: '...' })).toBe('/users/...')
   expect(href('/users/[id]', { id: '../x' })).toBe('/users/..%2Fx')
 })

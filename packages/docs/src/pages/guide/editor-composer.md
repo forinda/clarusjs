@@ -362,7 +362,7 @@ change.accept()       // or change.reject()
 - **Reject** leaves the text as it was and selects what was selected.
 - **Range:** it should sit inside one textblock.
 
-ProseMirror itself (`Plugin`, `PluginKey`, `Decoration`, `DecorationSet`, `NodeSelection`, `Fragment`, `toggleMark`, `InputRule`, `keymap` and the rest of `prosemirror-model`, `-state`, `-view`, `-transform`, `-commands`, `-inputrules`, `-keymap` and `-history`) comes from **`@clarusjs/editor/pm`**: the same copies the editor runs on, so there's nothing else to install. A `prosemirror-*` package of your own at another version is a second copy, and ProseMirror's identity checks fail between the two.
+ProseMirror itself (`Plugin`, `PluginKey`, `Decoration`, `DecorationSet`, `NodeSelection`, `Fragment`, `toggleMark`, `InputRule`, `keymap` and the rest of `prosemirror-model`, `-state`, `-view`, `-transform`, `-commands`, `-inputrules`, `-keymap`, `-history` and `-schema-list`, whose `splitListItem`, `sinkListItem`, `liftListItem` and `wrapInList` work the built-in lists) comes from **`@clarusjs/editor/pm`**: the same copies the editor runs on, so your `package.json` needs no `prosemirror-*` entry. A `prosemirror-*` package of your own at another version is a second copy, and ProseMirror's identity checks fail between the two.
 
 ```ts
 import { Plugin, Decoration, DecorationSet } from '@clarusjs/editor/pm'

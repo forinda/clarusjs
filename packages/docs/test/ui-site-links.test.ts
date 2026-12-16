@@ -10,7 +10,7 @@ const uiPages = resolve(import.meta.dirname, '../../ui-site/src/pages/components
 const STYLED: Record<string, string> = { radio: 'radio-group' }
 
 test('each component page links to its styled version on ui.clarusjs.com, which exists', () => {
-  for (const file of readdirSync(resolve(pages, 'components')).filter((f) => f.endsWith('.md'))) {
+  for (const file of readdirSync(resolve(pages, 'components')).filter((f) => f.endsWith('.md') && f !== 'index.md')) { // index.md lists the parts
     const name = file.replace(/\.md$/, '')
     const styled = STYLED[name] ?? name
     const text = readFileSync(resolve(pages, 'components', file), 'utf8')

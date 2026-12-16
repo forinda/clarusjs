@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
 import { defineHandler } from '../../src/server/handler.ts'
-import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from '../../src/vite/endpoint-manifest.ts'
+import { endpointEntries, fromBuild, fromModules, toOpenApi, type EndpointEntry } from '../../src/vite/endpoint-manifest.ts'
 
 function project(files: Record<string, string>): string {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-manifest-'))
@@ -84,7 +84,9 @@ test('toOpenApi: paths, operation ids, tags, parameters, request body, responses
     { name: 'notify', in: 'query', required: false, schema: { type: 'boolean' } },
     { name: 'tag', in: 'query', required: true, schema: { type: 'array', items: { type: 'string' } } },
   ])
-  expect(patch.requestBody).toEqual({ required: true, content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' } } } } } })
+  // #1603: the server reads a form body as it reads JSON, so the same schema is listed for the form types too.
+  const named = { schema: { type: 'object', properties: { name: { type: 'string' } } } }
+  expect(patch.requestBody).toEqual({ required: true, content: { 'application/json': named, 'application/x-www-form-urlencoded': named, 'multipart/form-data': named } })
   expect(patch.responses['200']).toEqual({ description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'number' } } } } } })
   expect(patch.responses['400'].content['application/problem+json'].schema).toEqual({ $ref: '#/components/schemas/Problem' })
   expect(patch.responses['413']).toBeDefined()
@@ -179,4 +181,24 @@ test('#1597 review: an export * endpoint is loaded for its methods; a body schem
   expect(doc.paths['/api/opt'].post.requestBody.required).toBe(false)
   const required = toOpenApi([{ route: '/r', file: 'r.ts', methods: [{ method: 'POST', params: [], schemas: { body: {} } }] }], { title: 'A', version: '1' }) as any
   expect(required.paths['/r'].post.requestBody.required).toBe(true)
+})
+
+test('#1602: the build describes a long endpoint list (it goes to the schema process on stdin, not its command line)', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-1602-'))
+  mkdirSync(resolve(root, 'src/pages/api'), { recursive: true })
+  const name = (i: number) => `endpoint-with-a-long-name-so-the-list-is-big-${String(i).padStart(5, '0')}`
+  for (let i = 0; i < 2500; i++) writeFileSync(resolve(root, `src/pages/api/${name(i)}.ts`), "import { defineHandler } from 'clarusjs/server'\nexport const GET = 1\n")
+  // A stand-in for the built server: every module answers GET.
+  writeFileSync(resolve(root, 'entry.mjs'), 'export const __cl_endpoints = new Proxy({}, { get: () => async () => ({ GET() {} }) })\n')
+  const describe = fromBuild(resolve(root, 'entry.mjs'), root)
+  expect(Object.keys(await describe(`/src/pages/api/${name(2499)}.ts`, ['GET']))).toEqual(['GET'])
+}, 60_000)
+
+test('#1605 review: form types are listed only for a flat object of scalar fields (a form can\'t send an array of one or a nested object)', () => {
+  const doc = (body: Record<string, unknown>) => (toOpenApi([{ route: '/r', file: 'r.ts', methods: [{ method: 'POST', params: [], schemas: { body } }] }], { title: 'A', version: '1' }) as any).paths['/r'].post.requestBody.content
+  expect(Object.keys(doc({ type: 'object', properties: { name: { type: 'string' }, n: { type: 'number' }, on: { type: 'boolean' } } }))).toEqual(['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'])
+  expect(Object.keys(doc({ type: 'object', properties: { tags: { type: 'array', items: { type: 'string' } } } }))).toEqual(['application/json'])
+  expect(Object.keys(doc({ type: 'object', properties: { at: { type: 'object' } } }))).toEqual(['application/json'])
+  expect(Object.keys(doc({ type: 'array' }))).toEqual(['application/json'])
+  expect(Object.keys(doc({}))).toEqual(['application/json'])
 })

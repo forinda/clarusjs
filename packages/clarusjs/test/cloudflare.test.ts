@@ -31,6 +31,11 @@ beforeAll(async () => {
     'src/pages/api/hello.ts': "export function GET({ request }) { return Response.json({ hello: new URL(request.url).searchParams.get('name'), greeting: process.env.GREETING }) }",
     // A helper module under src/pages exports no method: not an endpoint, so not a server route either (#1595).
     'src/pages/api/util.ts': 'export const greet = (name) => `hi ${name}`',
+    // #1613: the Worker's env (bindings: vars, R2) reaches an endpoint as platform.env.
+    'src/pages/api/bucket/[key].ts': [
+      'export async function PUT({ params, request, platform }) { await platform.env.BUCKET.put(params.key, await request.text()); return new Response(null, { status: 204 }) }',
+      'export async function GET({ params, platform }) { const o = await platform.env.BUCKET.get(params.key); return Response.json({ text: o && await o.text(), greeting: platform.env.GREETING, waits: typeof platform.ctx.waitUntil }) }',
+    ].join('\n'),
   })
   await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({
     adapter: 'cloudflare', routes: { '/account/*': 'server' }, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/api/hello': { 'Cache-Control': 'no-store' } },
@@ -53,6 +58,7 @@ beforeAll(async () => {
     compatibilityDate: '2025-09-01',
     compatibilityFlags: ['nodejs_compat'],
     bindings: { GREETING: 'from-cloudflare' },
+    r2Buckets: ['BUCKET'],
     serviceBindings: { ASSETS: assets },
   })
 }, 120_000)
@@ -60,7 +66,7 @@ afterAll(() => mf?.dispose())
 
 test('the output: a worker folder, _routes.json naming the server routes, .assetsignore', () => {
   expect(existsSync(resolve(client, '_worker.js/index.js'))).toBe(true)
-  expect(JSON.parse(readFileSync(resolve(client, '_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/account/*', '/api/hello', '/api/hello/'], exclude: [] })
+  expect(JSON.parse(readFileSync(resolve(client, '_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/account/*', '/api/bucket/*', '/api/hello', '/api/hello/'], exclude: [] })
   expect(readFileSync(resolve(client, '.assetsignore'), 'utf8')).toBe('_worker.js\n_routes.json\n')
 })
 
@@ -199,3 +205,10 @@ test('#917: under a base, a page answers at its canonical URL and a static file 
     await mf.dispose()
   }
 }, 120_000)
+
+test('#1613: an endpoint gets the Worker\'s env and ctx as platform: a var and an R2 bucket', async () => {
+  const put = await mf.dispatchFetch('http://x.test/api/bucket/note.txt', { method: 'PUT', body: 'hello r2', headers: { origin: 'http://x.test' } })
+  expect(put.status).toBe(204)
+  const got = await mf.dispatchFetch('http://x.test/api/bucket/note.txt')
+  expect(await got.json()).toEqual({ text: 'hello r2', greeting: 'from-cloudflare', waits: 'function' })
+})

@@ -1,0 +1,58 @@
+{{-- The Uploads guide's demo: a file sent with XMLHttpRequest, for its upload progress, to a defineHandler() that
+     checks it and names it. --}}
+
+<script>
+  import { withBase } from 'clarusjs/navigation'
+  let file = new Blob() // the chosen file (a File is a Blob); `chosen` says whether there is one
+  let chosen = state('')
+  let percent = state(-1) // -1: not sending
+  let said = state('')
+  let xhr
+  function pick(f) {
+    file = f ?? new Blob()
+    chosen = f ? f.name : ''
+  }
+  function send() {
+    const body = new FormData()
+    body.append('file', file)
+    xhr = new XMLHttpRequest()
+    xhr.open('POST', withBase('/api/demo-file'))
+    xhr.responseType = 'json'
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) percent = Math.round((e.loaded / e.total) * 100) }
+    xhr.onload = () => {
+      percent = -1
+      const r = xhr.response
+      // A refusal is problem details (RFC 9457): a schema's issues, or a title such as 'Payload too large' (413).
+      said = xhr.status === 200 ? 'Stored as ' + r.key + ' (' + r.size + ' bytes).' : (r?.issues?.[0]?.message ?? r?.title ?? 'The upload failed.')
+    }
+    xhr.onerror = () => { percent = -1; said = 'The upload failed.' }
+    xhr.onabort = () => { percent = -1; said = 'Cancelled.' }
+    percent = 0
+    said = ''
+    xhr.send(body)
+  }
+</script>
+
+<div id="upload-demo">
+  <label>A PNG, JPEG, PDF or text file (up to 2 MB) <input type="file" (change)="pick($event.target.files[0])" /></label>
+  <p>
+    <button type="button" [disabled]="!chosen || percent >= 0" (click)="send()">Upload</button>
+    <button type="button" [disabled]="percent < 0" (click)="xhr.abort()">Cancel</button>
+  </p>
+  <progress max="100" [value]="percent < 0 ? 0 : percent" aria-label="Upload progress"></progress>
+  <p role="status">{{ percent >= 0 ? 'Uploading ' + chosen + '… ' + percent + '%' : said }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+  progress {
+    width: 100%;
+  }
+</style>

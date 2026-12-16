@@ -588,7 +588,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -5042,4 +5042,60 @@ test('#1545: a guarded client route sends signed-out visitors to sign in, and re
   expect(data.headers()['cache-control']).toBe('private, no-store')
   await page.goto('/demos/client-members')
   await expect(page.locator('.client-members')).toContainText('Hello, Ada.')
+})
+
+test('#1200: /components lists every component page, and the Components links go to it', async ({ page }) => {
+  const section = sections.find((s) => s.href.startsWith('/components'))!
+  expect(section.href).toBe('/components')
+  const all = (items: { href?: string; items?: unknown[] }[]): string[] => items.flatMap((i) => [...(i.href ? [i.href] : []), ...all((i.items ?? []) as never)])
+  const parts = all(section.groups as never).filter((href) => href !== '/components')
+  expect(parts.length).toBeGreaterThanOrEqual(12)
+  expect((await page.goto('/components'))?.status()).toBe(200)
+  const listed = await page.locator('main a').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
+  for (const href of parts) expect(listed, href).toContain(href)
+  await expect(page.locator('main a[href="https://ui.clarusjs.com/components"]')).toHaveCount(1)
+})
+
+test('#1615 uploads: a file is checked by its schema, named by the server, and its progress shown', async ({ page }) => {
+  await page.goto('/guide/uploads')
+  const box = await recipe(page, 'upload-demo')
+  const input = box.getByLabel(/A PNG, JPEG, PDF or text file/)
+  // 1.5 MB: above the site's 1 MB limit, inside the route's own 2 MB.
+  await input.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.alloc(1_500_000, 120) })
+  await box.getByRole('button', { name: 'Upload' }).click()
+  await expect(box.getByRole('status')).toHaveText(/^Stored as uploads\/[0-9a-f-]{36}\.txt \(1500000 bytes\)\.$/)
+  await expect(box.getByRole('progressbar', { name: 'Upload progress' })).toBeVisible()
+  // The schema's checks: the type, then the size (past the route's limit the answer is a 413).
+  await input.setInputFiles({ name: 'page.html', mimeType: 'text/html', buffer: Buffer.from('<h1>hi</h1>') })
+  await box.getByRole('button', { name: 'Upload' }).click()
+  await expect(box.getByRole('status')).toHaveText('PNG, JPEG, PDF or text files only.')
+  await input.setInputFiles({ name: 'big.txt', mimeType: 'text/plain', buffer: Buffer.alloc(2_500_000, 120) })
+  await box.getByRole('button', { name: 'Upload' }).click()
+  await expect(box.getByRole('status')).toHaveText('Payload too large')
+})
+
+test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simulated) bucket, and a bad signature is refused', async ({ page }) => {
+  await page.goto('/guide/storage')
+  const box = await recipe(page, 'storage-demo')
+  await box.getByLabel('A file (up to 256 KB)').setInputFiles({ name: 'hello.txt', mimeType: 'text/plain', buffer: Buffer.from('hello bucket') })
+  const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/api/demo-bucket/'))
+  await box.getByRole('button', { name: 'Upload' }).click()
+  await expect(box.getByRole('status')).toHaveText(/^Uploaded straight to the bucket as [0-9a-f-]{36}\.$/)
+  const signed = new URL((await put).url())
+  const download = await page.request.get(await box.getByRole('link', { name: 'Download it' }).getAttribute('href') as string)
+  expect(await download.text()).toBe('hello bucket')
+  expect(download.headers()['content-disposition']).toBe('attachment')
+  signed.searchParams.set('sig', '0'.repeat(64))
+  expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
+  signed.searchParams.delete('sig')
+  expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
+})
+
+test('#1617 streaming: server-sent events arrive one by one, then the stream says done', async ({ page }) => {
+  await page.goto('/guide/streaming')
+  const box = await recipe(page, 'events-demo')
+  await box.getByRole('button', { name: 'Start' }).click()
+  await expect(box.getByRole('status')).toHaveText(/^Receiving… 1(, 2)?$/)
+  await expect(box.getByRole('status')).toHaveText('Received 1, 2, 3, 4, 5.')
+  await expect(box.getByRole('button', { name: 'Start' })).toBeEnabled()
 })

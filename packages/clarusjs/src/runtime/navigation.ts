@@ -412,8 +412,8 @@ type ParamsOf<R> = R extends keyof Routes ? Routes[R] : Record<string, string>
  */
 export function href<R extends RouteName>(
   route: R,
-  // Without the generated routes, params are optional; with them, required exactly when the route has some.
-  ...params: [keyof Routes] extends [never] ? [Record<string, string>?] : keyof ParamsOf<R> extends never ? [] : [ParamsOf<R>]
+  // Without the generated routes, params are optional; with them, required exactly when the route has required ones.
+  ...params: [keyof Routes] extends [never] ? [Record<string, string>?] : keyof ParamsOf<R> extends never ? [] : {} extends ParamsOf<R> ? [ParamsOf<R>?] : [ParamsOf<R>]
 ): string {
   const base = sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
   return base + fillRoute(route, params[0] ?? {})

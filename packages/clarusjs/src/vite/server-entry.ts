@@ -21,7 +21,7 @@ export type EntryContext = {
   aliases: Alias[]
   modes: ModeTable
   extensions: string[]
-  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head'>
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api'>
   base: string
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
@@ -126,7 +126,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
     `registerViews(import.meta.glob(${JSON.stringify(['/src/**/*.tscl', ...extensions.slice(1).map((e) => `/src/pages/**/*${e}`)])}))\n` +
     `export { render }\n` +
-    // The endpoint modules, also for the build's openapi option (#1596), which loads defineHandler() modules for their schemas.
+    // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
     `export const __cl_endpoints = import.meta.glob(['/src/pages/**/*.ts', '!/src/pages/**/*.load.ts', '!/src/pages/**/*.d.ts', '!/src/pages/**/+*'])\n` +
     `export default createHandler(import.meta.glob(${glob('/src/pages')}), {\n` +
     `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
@@ -144,6 +144,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
     `  client: ${JSON.stringify(client)},\n` +
     `  base: ${JSON.stringify(base)},\n` +
+    // The api.bodyLimit option (#1619): BODY_LIMIT wins at run time.
+    `  bodyLimit: ${JSON.stringify(options.api?.bodyLimit)},\n` +
     `  fragments: ${options.fragments === true},\n` +
     // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
     `  dev: ${command === 'serve'},\n` +

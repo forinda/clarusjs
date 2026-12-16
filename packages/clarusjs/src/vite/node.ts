@@ -7,16 +7,8 @@ import { pipeline } from 'node:stream/promises'
 // would change the URL the handler sees, so it isn't used.
 const HOST = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i
 
-/**
- * The most a request body may hold: $BODY_LIMIT bytes, else 1 MB. Read once, when a server starts: a value that isn't a
- * positive whole number (0 would refuse every body; 1.5MB, -5) throws, naming it, rather than quietly becoming 1 MB.
- */
-export function bodyLimit(value = process.env.BODY_LIMIT): number {
-  const text = value?.trim()
-  if (!text) return 1024 * 1024
-  if (!/^\d+$/.test(text) || !Number(text)) throw new Error(`BODY_LIMIT must be a positive whole number of bytes, got "${value}"`)
-  return Number(text)
-}
+export { bodyLimit } from '../server/body-limit.ts'
+import { bodyLimit } from '../server/body-limit.ts'
 
 /** Whether a request declares a body over the limit (answer it 413 without reading it). */
 export const bodyTooLarge = (req: IncomingMessage, limit = bodyLimit()): boolean => Number(req.headers['content-length']) > limit
@@ -28,12 +20,32 @@ export const bodyTooLarge = (req: IncomingMessage, limit = bodyLimit()): boolean
 export const refused = (req: IncomingMessage, limit = bodyLimit()): number | undefined =>
   /^(?:TRACE|CONNECT|TRACK)$/i.test(req.method ?? '') ? 501 : bodyTooLarge(req, limit) ? 413 : undefined
 
+const TITLES: Record<number, string> = { 413: 'Payload too large', 501: 'Not implemented' }
+
+/** Answers a refusal from refused() with problem details (RFC 9457), as defineHandler() answers its own. */
+export function sendRefusal(res: ServerResponse, status: number): void {
+  res.writeHead(status, { 'content-type': 'application/problem+json' }).end(JSON.stringify({ type: 'about:blank', title: TITLES[status] ?? 'Refused', status }))
+}
+
 /**
  * The fetch Request for a Node request. `origin` (the site's public address) is trusted over the Host header, which
  * the client chooses: a URL built from the request (fetch(new URL(path, request.url))) then stays on the site.
  * With `res`, `request.signal` aborts when the client goes away before the answer is sent, so work it started (a model
  * call, a long query) can stop.
  */
+/**
+ * The URL toRequest() gives the Request, so what looks a route up before (a route's body limit, #1609) reads the
+ * same path fetch() routes on.
+ */
+export function requestUrl(req: Pick<IncomingMessage, 'url' | 'headers'>, origin?: string): string {
+  const host = req.headers.host
+  const base = origin ? new URL(origin).origin : `http://${host && HOST.test(host) ? host : 'localhost'}`
+  // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
+  let path = req.url ?? '/'
+  if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }
+  return base + path
+}
+
 export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLimit(), res?: ServerResponse): Request {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers)) {
@@ -51,16 +63,11 @@ export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLim
       else out.enqueue(chunk)
     },
   }))
-  const host = req.headers.host
-  const base = origin ? new URL(origin).origin : `http://${host && HOST.test(host) ? host : 'localhost'}`
-  // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
-  let path = req.url ?? '/'
-  if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }
   const gone = new AbortController()
   // addListener, not on/once: vite preview's compression replaces res.on and holds its listeners until the answer
   // starts, so 'close' before that (the client gone mid-guard) would never reach them. 'close' fires once.
   res?.addListener('close', () => { if (!res.writableFinished) gone.abort() })
-  return new Request(base + path, { method, headers, body, signal: gone.signal, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
+  return new Request(requestUrl(req, origin), { method, headers, body, signal: gone.signal, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
 }
 
 /**

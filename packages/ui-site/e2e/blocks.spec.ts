@@ -19,7 +19,10 @@ test('the header links Components and Blocks, and its Theme button opens the the
   const docs = nav.getByRole('link', { name: /^Docs/ })
   await expect(docs).toBeVisible()
   await expect(docs).toHaveAttribute('href', 'https://clarusjs.com')
-  expect((await nav.getByRole('link').allTextContents()).at(-1)).toMatch(/^Docs/)
+  // then Inspiration (clarusjs-inspo, #1183)
+  const texts = await nav.getByRole('link').allTextContents()
+  expect(texts.at(-2)).toMatch(/^Docs/)
+  expect(texts.at(-1)).toMatch(/^Inspiration/)
   await page.getByRole('button', { name: 'Theme', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Theme' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Theme' }).getByRole('link', { name: /full preview/ })).toHaveAttribute(
@@ -598,4 +601,10 @@ test("the header's light/dark switch shows what another tab chose", async ({ con
     await toggle(one).click()
   await expect(two.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(toggle(two)).toHaveAttribute('aria-label', 'Dark theme (switch to light)')
+})
+
+test('#1183: an Inspiration link to clarusjs-inspo in the header, the drawer and the /blocks lead', async ({ page }) => {
+  await page.goto('/blocks')
+  await expect(page.locator('main .lead a[href="https://inspo.clarusjs.com"]')).toHaveCount(1)
+  await expect(page.locator('header a[href="https://inspo.clarusjs.com"]').first()).toHaveText(/Inspiration/)
 })

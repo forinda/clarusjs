@@ -1115,3 +1115,30 @@ test('#1597 review: api() types: plain bodies, optional and form bodies, filenam
   const result = check({ root, typescript })
   expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.message.slice(0, 90)}`)).toEqual([3, 6, 8, 10, 11, 15].map((n) => expect.stringContaining(`src/server/calls.ts:${n} `)))
 })
+
+test('#1599: an optional catch-all param ([[...rest]]) may be left out of api() params; a required one may not', () => {
+  const root = project({
+    'src/pages/index.tscl': '<p>home</p>\n',
+    'src/pages/api/blog/[[...path]].ts': "export const GET = () => new Response('x')\n",
+    'src/pages/api/docs/[...slug].ts': "export const GET = () => new Response('x')\n",
+    'src/pages/api/[team]/files/[[...path]].ts': "export const GET = () => new Response('x')\n",
+    'src/pages/notes/[[...path]].tscl': '<p>notes</p>\n',
+    'src/pages/api/twice/[path]/[[...path]].ts': "export const GET = () => new Response('x')\n",
+    'src/server/calls.ts': [
+      "import { api } from 'clarusjs/fetch'",
+      "import { href } from 'clarusjs/navigation'",
+      "export const bare = () => api('/api/blog/[[...path]]', 'GET')",
+      "export const given = () => api('/api/blog/[[...path]]', 'GET', { params: { path: 'a/b' } })",
+      "export const required = () => api('/api/docs/[...slug]', 'GET')",
+      "export const mixed = () => api('/api/[team]/files/[[...path]]', 'GET', { params: { team: 't' } })",
+      "export const mixedMissing = () => api('/api/[team]/files/[[...path]]', 'GET', { params: {} })",
+      "export const page = () => [href('/notes/[[...path]]'), href('/notes/[[...path]]', { path: 'a/b' })]",
+      "export const twice = () => api('/api/twice/[path]/[[...path]]', 'GET')",
+      '',
+    ].join('\n'),
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.message.slice(0, 90)}`)).toEqual([5, 7, 9].map((n) => expect.stringContaining(`src/server/calls.ts:${n} `)))
+})

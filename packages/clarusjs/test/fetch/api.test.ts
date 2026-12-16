@@ -62,3 +62,8 @@ test('#1597 review: a HEAD answer has no body to read, even with a JSON content 
   stub(() => new Response(null, { status: 200, headers: { 'content-type': 'application/json' } }))
   expect(await api('/api/items', 'HEAD')).toBeUndefined()
 })
+
+test('#1598: a bad param from api() names the route, not href()', async () => {
+  const { api } = await import('../../src/fetch/index.ts')
+  expect(() => api('/api/users/[id]' as never, 'GET' as never, { params: { id: '..' } } as never)).toThrow(/^route '\/api\/users\/\[id\]': "\.\." for id/)
+})

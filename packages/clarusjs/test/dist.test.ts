@@ -246,11 +246,15 @@ test('the clarusjs command is built, with a shebang', () => {
 // the openapi build option (#1596) take main to 285,326 / 1,044,771 B, 654 B and 12.3 KB past. No browser asset grows
 // unless a page calls api(). Its review fixes (#1597: api() types, export forms, OpenAPI $defs and collisions) take
 // unpacked to 1,049,258 B, 682 B past 1,024 KB: 1,028 KB. Its follow-ups (the OpenAPI write checked at the end of the
-// build, safe error text) take the tarball to 286,853 B, 133 B past 280 KB: 282 KB.
-test('size budget: the published package stays small (tarball 282 KB, unpacked 1,028 KB)', () => {
+// build, safe error text) take the tarball to 286,853 B, 133 B past 280 KB: 282 KB. Batch 29's follow-ups and the
+// `api` plugin option (2026-12-16, pre-approved) take unpacked to 1,052,828 B, 156 B past 1,028 KB: 1,032 KB.
+// 284 KB tarball, 1,040 KB unpacked (batch 30, pre-approved, 2026-12-16): api.bodyLimit (#1619), route body limits
+// (#1609), platform (#1613) and eventStream() (#1611), with their docs, take it to 290,210 / 1,062,100 B, 1,442 B and
+// 5,332 B past. No browser asset grows: all of it is server code.
+test('size budget: the published package stays small (tarball 284 KB, unpacked 1,040 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(282 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1028 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(284 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1040 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {

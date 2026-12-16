@@ -30,6 +30,8 @@ export declare function href<R extends RouteName>(route: R, ...params: [
 ] ? [
     Record<string, string>?
 ] : keyof ParamsOf<R> extends never ? [
+] : {} extends ParamsOf<R> ? [
+    ParamsOf<R>?
 ] : [
     ParamsOf<R>
 ]): string;

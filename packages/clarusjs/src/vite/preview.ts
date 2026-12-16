@@ -6,12 +6,12 @@ import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { PreviewServer } from 'vite'
 import { canonical, headersFor, readHeaders } from './headers.ts'
-import { acceptsEncoding, bodyLimit, refused, sendResponse, toRequest } from './node.ts'
+import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import { SERVER_OUT } from './shared.ts'
 
 /** The plugin's configurePreviewServer. appType 'custom' turns off Vite's own lookup. */
 export function configurePreview(server: PreviewServer): () => void {
-  const limit = bodyLimit()
+  bodyLimit() // a bad BODY_LIMIT fails when preview starts, naming it
   const outDir = resolve(server.config.root, server.config.build.outDir)
   const base = server.config.base // e.g. '/' or '/docs/'; Vite strips it after this middleware
   const rules = readHeaders(outDir)
@@ -42,11 +42,13 @@ export function configurePreview(server: PreviewServer): () => void {
       try {
         const entry = resolve(server.config.root, SERVER_OUT, 'index.mjs')
         if (!existsSync(entry)) return next()
-        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request): Promise<Response>; isServerPath(p: string): boolean } }
+        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request): Promise<Response>; isServerPath(p: string): boolean; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
         if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!)) return next()
-        const no = refused(req, limit)
-        if (no) return void res.writeHead(no).end()
-        const response = await app.default.fetch(toRequest(req, undefined, limit, res))
+        // The build's limit (api.bodyLimit, BODY_LIMIT winning) (#1619)
+        const most = (await app.default.routeBodyLimit?.(requestUrl(req), req.method ?? 'GET')) ?? bodyLimit(undefined, app.default.bodyLimit)
+        const no = refused(req, most)
+        if (no) return sendRefusal(res, no)
+        const response = await app.default.fetch(toRequest(req, undefined, most, res))
         if (response.status === 404) return next()
         await sendResponse(res, response)
       } catch (err) {

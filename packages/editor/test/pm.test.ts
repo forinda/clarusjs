@@ -37,3 +37,8 @@ test('it is a package export, in development and published', () => {
   expect(pkg.exports['./pm']).toBe('./src/pm.ts')
   expect(pkg.publishConfig.exports['./pm']).toEqual({ types: './dist/pm.d.ts', default: './dist/pm.js' })
 })
+
+test('#1514: the list commands are re-exported too, the copies the built-in lists use', async () => {
+  const lists = await import('prosemirror-schema-list')
+  for (const name of ['splitListItem', 'liftListItem', 'sinkListItem', 'wrapInList'] as const) expect((pm as Record<string, unknown>)[name], name).toBe(lists[name])
+})
