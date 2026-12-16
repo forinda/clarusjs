@@ -1320,19 +1320,25 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
   // reported like any other, and logged. A client that leaves cancels the source: no error.
   if (!response.body) return response
   const reader = response.body.getReader()
+  let cancelled = false // set before the source is cancelled: a read it ends early is not a failure
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
         const { done, value } = await reader.read()
+        if (cancelled) return
         if (done) controller.close()
         else controller.enqueue(value)
       } catch (err) {
+        if (cancelled) return
         console.error(`[clarusjs] ${file}: ${method}: the response failed while it was sent`, err)
         await options.report(err, context.request, context.locals)
         controller.error(err)
       }
     },
-    cancel: (reason) => reader.cancel(reason),
+    cancel(reason) {
+      cancelled = true
+      return reader.cancel(reason)
+    },
   })
   return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
 }

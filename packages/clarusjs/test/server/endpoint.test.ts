@@ -230,3 +230,23 @@ test('#1605 review: a defineHandler() without its own bodyLimit takes its file\'
   expect(await (await send(3000)).json()).toEqual({ n: 3000 })
   expect((await send(6000)).status).toBe(413)
 })
+
+test('#1605 review: cancelling an endpoint\'s body while a read is pending reports nothing', async () => {
+  const { createHandler } = await import('../../src/server/handler.ts')
+  const reported: unknown[] = []
+  const GET = () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array([1])) }, pull: () => new Promise(() => {}) }))
+  const app = createHandler({}, { endpoints: { '/src/pages/api/s.ts': async () => ({ GET }) }, hooks: { handleError: (e: unknown) => { reported.push(e) } } } as never)
+  const log = console.error
+  console.error = (...a: unknown[]) => reported.push(a)
+  try {
+    const reader = (await app.fetch(new Request('https://x.test/api/s'))).body!.getReader()
+    await reader.read()
+    const pending = reader.read()
+    await reader.cancel()
+    await pending
+    await new Promise((r) => setTimeout(r, 20))
+  } finally {
+    console.error = log
+  }
+  expect(reported).toEqual([])
+})
