@@ -1,0 +1,37 @@
+{{-- The Streaming guide's demo: an EventSource reading /api/demo-events, an eventStream() endpoint. --}}
+
+<script>
+  let ticks = state([])
+  let running = state(false)
+  let source
+  function start() {
+    ticks = []
+    running = true
+    source = new EventSource('/api/demo-events')
+    source.addEventListener('tick', (e) => { ticks = [...ticks, JSON.parse(e.data).n] })
+    source.addEventListener('done', stop)
+  }
+  function stop() {
+    source?.close()
+    running = false
+  }
+</script>
+
+<div id="events-demo">
+  <p>
+    <button type="button" [disabled]="running" (click)="start()">Start</button>
+    <button type="button" [disabled]="!running" (click)="stop()">Stop</button>
+  </p>
+  <p role="status">{{ running ? 'Receiving… ' + ticks.join(', ') : ticks.length ? 'Received ' + ticks.join(', ') + '.' : '' }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+</style>

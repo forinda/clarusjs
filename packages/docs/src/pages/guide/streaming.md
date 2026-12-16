@@ -1,0 +1,110 @@
+---
+title: "Streaming"
+group: "Build & deploy"
+order: 9
+description: "Sending an answer as it's made: server-sent events with eventStream(), NDJSON, streamed downloads, and each host's limits."
+---
+
+# Streaming
+
+<p class="lead">An endpoint can send its answer a piece at a time: a <code>Response</code> whose body is a stream goes to the browser as it's written. Use it for live updates (server-sent events), long lists (NDJSON) and large downloads.</p>
+
+## Server-sent events
+
+[`eventStream()`](/reference/server#eventstream) answers with events the browser reads with `EventSource`:
+
+```ts
+// src/pages/api/progress.ts
+import { eventStream, type RequestHandler } from 'clarusjs/server'
+
+export const GET: RequestHandler = () =>
+  eventStream(async ({ send, signal }) => {
+    for (let n = 1; n <= 5 && !signal.aborted; n++) {
+      send({ event: 'tick', id: String(n), data: { n } })
+      await new Promise((next) => setTimeout(next, 400))
+    }
+    send({ event: 'done', data: '' })
+  })
+```
+
+```ts
+// in an island
+const source = new EventSource('/api/progress')
+source.addEventListener('tick', (e) => { ticks = [...ticks, JSON.parse(e.data).n] })
+source.addEventListener('done', () => source.close())
+```
+
+Try it:
+
+<eventsDemo />
+
+- **`EventSource` reconnects** when the stream ends, sending the last `id` as `Last-Event-ID`. Send a last event (`done` here) and close it, or the browser asks again.
+- **Events aren't held back:** the answer tells proxies and CDNs not to buffer or compress it.
+- **It's a `GET`,** so it carries cookies but no body. Pass what it needs in the query.
+
+## NDJSON
+
+For a list the browser can show as it arrives, send a JSON value per line:
+
+```ts
+// src/pages/api/rows.ts
+import type { RequestHandler } from 'clarusjs/server'
+
+export const GET: RequestHandler = ({ request }) => {
+  const encoder = new TextEncoder()
+  const body = new ReadableStream({
+    async start(controller) {
+      for await (const row of db.rows({ signal: request.signal })) controller.enqueue(encoder.encode(JSON.stringify(row) + '\n'))
+      controller.close()
+    },
+  })
+  return new Response(body, { headers: { 'content-type': 'application/x-ndjson' } })
+}
+```
+
+Read it with [`request()`](/guide/fetching)'s `as: 'stream'`, a line at a time:
+
+```ts
+const stream = await request('/api/rows', { as: 'stream' })
+let rest = ''
+for await (const text of stream.pipeThrough(new TextDecoderStream())) {
+  const lines = (rest + text).split('\n')
+  rest = lines.pop()!
+  for (const line of lines) if (line) rows = [...rows, JSON.parse(line)]
+}
+```
+
+## Downloads
+
+A large file is sent as it's read, without holding it: pass a stream as the body, and name it with `Content-Disposition`:
+
+```ts
+// src/pages/api/export.ts (on clarusjs serve)
+import type { RequestHandler } from 'clarusjs/server'
+import { createReadStream } from 'node:fs'
+import { Readable } from 'node:stream'
+
+export const GET: RequestHandler = () =>
+  new Response(Readable.toWeb(createReadStream('/var/exports/latest.csv')) as ReadableStream, {
+    headers: { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="export.csv"' },
+  })
+```
+
+A file in a bucket is better sent [from the bucket](/guide/storage#downloads), with a redirect to a signed URL.
+
+## Stopping when the visitor leaves
+
+When the visitor closes the tab, the answer's stream is cancelled: `eventStream()`'s `signal` aborts, and a `ReadableStream`'s `cancel()` runs. `request.signal` aborts too (see [Endpoints](/reference/server#endpoints) for where). Pass it to the work you start, so a stream nobody reads stops costing you.
+
+An error while the stream is being sent can't change the answer, whose status has gone out: the stream ends early, and the error goes to the server's log and [`handleError()`](/reference/server#handleerror).
+
+## The hosts' limits
+
+| Host | Streams | Limits |
+|---|---|---|
+| `clarusjs serve` | yes | none of its own; a proxy in front may buffer (nginx: `X-Accel-Buffering: no`, which `eventStream()` sends) |
+| Vercel | yes | the function's maximum duration (300 s by default) |
+| Netlify | yes | 60 s and 20 MB per streamed answer |
+| Cloudflare | yes | no duration limit while the client is connected; CPU time limits still apply |
+
+For a stream longer than the host allows, let `EventSource` reconnect and carry on from `Last-Event-ID`.

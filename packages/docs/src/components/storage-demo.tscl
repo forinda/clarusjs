@@ -1,0 +1,53 @@
+{{-- The Storage guide's demo: the endpoint signs an upload URL, and the browser sends the file straight to the
+     (simulated) bucket with it. --}}
+
+<script>
+  import { request } from 'clarusjs/fetch'
+  let file = new Blob()
+  let chosen = state('')
+  let busy = state(false)
+  let said = state('')
+  let link = state('')
+  const why = (e) => e?.data?.issues?.[0]?.message ?? e?.message ?? 'The upload failed.'
+  function pick(f) {
+    file = f ?? new Blob()
+    chosen = f ? f.name : ''
+  }
+  async function send() {
+    busy = true
+    said = ''
+    link = ''
+    try {
+      const type = file.type || 'application/octet-stream'
+      const signed = await request('/api/demo-presign', { method: 'POST', body: { type, size: file.size } })
+      const put = await fetch(signed.url, { method: 'PUT', body: file, headers: { 'content-type': type } })
+      if (!put.ok) throw new Error('The bucket refused it (' + put.status + ').')
+      link = '/api/demo-bucket/' + signed.key
+      said = 'Uploaded straight to the bucket as ' + signed.key + '.'
+    } catch (e) {
+      said = why(e)
+    } finally {
+      busy = false
+    }
+  }
+</script>
+
+<div id="storage-demo">
+  <label>A file (up to 256 KB) <input type="file" (change)="pick($event.target.files[0])" /></label>
+  <p><button type="button" [disabled]="!chosen || busy" (click)="send()">Upload</button></p>
+  <p role="status">{{ busy ? 'Signing and uploading ' + chosen + '…' : said }}</p>
+  @if (link) {
+    <p><a [href]="link">Download it</a></p>
+  }
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+</style>
