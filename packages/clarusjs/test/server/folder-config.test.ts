@@ -51,4 +51,6 @@ test('a defineHandler() without its own bodyLimit takes its folder\'s', async ()
 test('a bad value is an error naming the file', () => {
   expect(() => createHandler({}, { configs: { '/src/pages/up/+config.ts': { config: { bodyLimit: '5mb' } } } } as never)).toThrow(/src\/pages\/up\/\+config\.ts: config\.bodyLimit/)
   expect(() => createHandler({}, { configs: { '/src/pages/up/+config.ts': { config: { size: 1 } } } } as never)).toThrow(/src\/pages\/up\/\+config\.ts: config\.size is not an option/)
+  // A value JSON can't write (a bigint) still names the file.
+  expect(() => createHandler({}, { configs: { '/src/pages/up/+config.ts': { config: { bodyLimit: 1n } } } } as never)).toThrow(/src\/pages\/up\/\+config\.ts: config\.bodyLimit: .*not 1/)
 })

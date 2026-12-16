@@ -112,6 +112,8 @@ Now `src/marketing/index.tscl` is `/promo` and `src/marketing/sale.tscl` is `/pr
 
 A guard goes by URL, not by folder: `src/pages/+guard.ts` still guards the whole site, and `src/pages/promo/+guard.ts` guards `/promo/*`, including the pages from `src/marketing`. Both run, outer first, along with `src/marketing`'s own guards.
 
+This site does it too: [/demos/folder](/demos/folder) is `src/more-pages/index.tscl`, and the Streaming guide's NDJSON demo reads `/api/demo-rows` from `src/endpoints`, a folder of endpoints at `/api`.
+
 ## Listing the pages to build
 
 A static build has to know which pages a dynamic route has. Export `entries()` from a `.load.ts` file next to the page; it returns one object per page, and may be async.

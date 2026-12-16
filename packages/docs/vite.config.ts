@@ -35,6 +35,9 @@ export default defineConfig({
       // Rendered on every request; on Netlify, by a function (see the Server demo page).
       routes: { '/server-demo': 'server', '/tour/*': 'client', '/demos/files/*': 'client', '/members/*': 'server', '/demos/client-members': 'client', '/demos/slow-report': 'server', '/demos/sign-in-elsewhere': 'server' },
       adapter: 'netlify',
+      // Pages from a second folder, and a folder of endpoints only (see Other page folders in the Routing guide).
+      pages: [{ dir: 'src/pages' }, { dir: 'src/more-pages', prefix: '/demos/folder' }],
+      api: { dirs: [{ dir: 'src/endpoints', prefix: '/api' }] },
       // The playground's # holds code (share links, Open in playground), not an id: not checked as an anchor.
       links: { ignore: ['/repl'] },
       // Moving between pages swaps the page instead of reloading it (see the Fragment navigation guide).

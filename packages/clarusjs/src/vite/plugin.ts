@@ -183,7 +183,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return names.get(key)
     },
     forget: () => (names.clear(), walks.clear(), forgetReal()),
-    components: (appRoot, onRead, onDependency) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot, onDependency) }, extensions, aliases, files.names(appRoot)),
+    // From src/ and the page folders outside it (#1620): their pages, and what they import, need client entries too.
+    components: (appRoot, onRead, onDependency) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...pageFolders.filter((p) => !`${p.dir}/`.startsWith('src/')).flatMap((p) => files.find(resolve(appRoot, p.dir))), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot, onDependency) }, extensions, aliases, files.names(appRoot)),
     read: (file, appRoot, onDependency) => {
       const code = readFileSync(file, 'utf8')
       const src = sources.find((x) => file.endsWith(x.extension))

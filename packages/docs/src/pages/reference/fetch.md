@@ -366,8 +366,8 @@ for await (const { event, data } of events('/api/progress', { signal })) {
 
 ### Caveats
 
-- **A non-2xx answer throws** as `request()`'s does, before the first event.
-- **Leaving the loop** (`break`, `return`, an error) cancels the request. So does `signal`.
+- **A non-2xx answer throws** as `request()`'s does, before the first event, when `source` is a URL. A `Response` you pass is read as it is: check its `ok` first.
+- **Leaving the loop** (`break`, `return`, an error) cancels the request. So does `signal`, when `source` is a URL; for a `Response` or stream you pass, give the signal to the request that made it.
 - **No reconnecting:** unlike `EventSource`, it reads one answer. Comments (keep-alive pings) are skipped, and an unfinished last frame is dropped.
 
 ## ndjson() {since=0.30.0}
@@ -391,13 +391,14 @@ upload<T = any>(url, options?: RequestOptions & { onProgress?(progress: { loaded
 `request()` with upload progress: sent with `XMLHttpRequest`, since `fetch` can't report how much of a body has been sent, then read and checked as `request()` does (`as`, `parse`, a non-2xx answer throws with `status` and `data`). `onProgress` hears the bytes sent so far; `total` is 0 when the browser can't tell.
 
 ```ts
-await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => { sent = loaded / total } })
+await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => { if (total) sent = loaded / total } })
 ```
 
 ### Caveats
 
 - **The body** is anything `XMLHttpRequest` sends (a `File`, `Blob`, `FormData`, string) or a plain object or array (as JSON), not a stream.
 - **`signal` and `timeout` abort it,** rejecting with the signal's reason (an `AbortError`, or a `TimeoutError`).
+- **Options `XMLHttpRequest` can't honour are refused** before anything is sent: `redirect: 'error'` or `'manual'` (it always follows redirects, sending the body again on a 307 or 308), `credentials: 'omit'` (it sends same-origin cookies), and `mode: 'same-origin'` (it sends cross-origin under CORS). Send those with `request()`.
 - **`credentials: 'include'`** sends cookies to another origin; by default only same-origin requests carry them, as with `fetch`.
 
 ## api() {since=0.29.0}

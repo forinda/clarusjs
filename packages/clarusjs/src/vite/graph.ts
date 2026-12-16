@@ -226,12 +226,12 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
 }
 
 /**
- * A component's loader (#97): a .load.ts next to a .tscl outside the route folders (there it's the page's data), or
- * none. A folder layout's is its +layout.load.ts (#472).
+ * A component's loader (#97): a .load.ts next to a .tscl outside the page folders (there it's the page's data), or
+ * none. A folder layout's is its +layout.load.ts (#472). An API folder holds no pages, so a component there has its own.
  */
 export function componentLoaderOf(root: string, file: string, folders: Folder[] = PAGES): string | undefined {
   if (!file.endsWith('.tscl')) return undefined
-  if (folders.some((f) => real(file).startsWith(real(resolve(root, f.dir)) + sep)) && !file.endsWith(`${sep}+layout.tscl`) && !file.endsWith('/+layout.tscl')) return undefined
+  if (folders.some((f) => !f.api && real(file).startsWith(real(resolve(root, f.dir)) + sep)) && !file.endsWith(`${sep}+layout.tscl`) && !file.endsWith('/+layout.tscl')) return undefined
   const loader = file.replace(/\.tscl$/, '.load.ts')
   return existsSync(loader) ? loader : undefined
 }

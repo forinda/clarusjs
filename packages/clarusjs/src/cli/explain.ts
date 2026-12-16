@@ -211,8 +211,10 @@ function projectFiles(root: string, folders: Folder[] = PAGES): ProjectFiles {
   return {
     // A .ts exporting no handler is a helper, not an endpoint (the server answers 404 there), read from its source.
     // ponytail: handlers only re-exported (export * from) aren't seen.
-    pages: folders.flatMap((f) => walk(resolve(root, f.dir))).map((f) => relative(root, f).split(sep).join('/'))
-      .filter((f) => (f.endsWith('.ts') ? answers(text(f)) : f.endsWith('.tscl') || entry.includes(`"/${f}"`))),
+    // An API folder holds endpoints only (#1620): a .tscl there is a helper component.
+    pages: folders.flatMap((f) => walk(resolve(root, f.dir)).map((file) => [relative(root, file).split(sep).join('/'), f.api] as const))
+      .filter(([f, api]) => (f.endsWith('.ts') ? answers(text(f)) : !api && (f.endsWith('.tscl') || entry.includes(`"/${f}"`))))
+      .map(([f]) => f),
     handle: /\bexport\s+(?:(?:const|let|var)\s+handle\b|(?:async\s+)?function\s*\*?\s*handle\b|\{[^}]*\bhandle\b[^}]*\})/.test(server),
     exists: (file) => existsSync(resolve(root, file)),
     folders,

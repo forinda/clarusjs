@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { guardFiles, routeFromFile } from '../../src/server/handler.ts'
 import { folderOf, type Folder } from '../../src/server/folders.ts'
 import { resolveFolders } from '../../src/vite/folders.ts'
+import { endpointClash } from '../../src/vite/server-entry.ts'
 
 const folders: Folder[] = [
   { dir: 'src/pages', prefix: '' },
@@ -71,5 +72,20 @@ describe('resolveFolders (#1620)', () => {
     expect(() => resolveFolders({ pages: [{ dir: 'src/pages', prefix: 'promo' }] })).toThrow(/prefix "promo"/)
     expect(() => resolveFolders({ pages: [{ dir: 'src/pages', prefix: '/[id]' }] })).toThrow(/prefix "\/\[id\]"/)
     expect(() => resolveFolders({ api: { dirs: [{ dir: 'src/api', bodyLimit: -1 }] } })).toThrow(/bodyLimit/)
+    // A dir that normalizes to the root, a prefix with . or .. segments (the URL parser drops them), glob syntax in a dir.
+    for (const dir of ['./', 'a/../', '.'] ) expect(() => resolveFolders({ pages: [{ dir }] })).toThrow(/inside the app root/)
+    for (const prefix of ['/a/../b', '/./b', '/b/..']) expect(() => resolveFolders({ pages: [{ dir: 'src/pages', prefix }] })).toThrow(/prefix/)
+    expect(resolveFolders({ pages: [{ dir: 'src/pages', prefix: '/v1.0' }] })[0]!.prefix).toBe('/v1.0')
+    for (const dir of ['src/api[1]', 'src/*', 'src/{a,b}', 'src/a?']) expect(() => resolveFolders({ api: { dirs: [{ dir }] } })).toThrow(/letters/)
+  })
+})
+
+describe('endpointClash (#1620)', () => {
+  const folders: Folder[] = [{ dir: 'src/pages', prefix: '' }, { dir: 'src/api', prefix: '/api', api: true }]
+  it('a param and a catch-all at one place are different routes; renamed params or catch-alls are the same', () => {
+    expect(endpointClash(['src/pages/api/items/[id].ts', 'src/pages/api/items/[...path].ts'], folders)).toBeUndefined()
+    expect(endpointClash(['src/pages/api/items/[id].ts', 'src/api/items/[key].ts'], folders)).toMatch(/both the endpoint/)
+    expect(endpointClash(['src/pages/api/[...a].ts', 'src/api/[...b].ts'], folders)).toMatch(/both the endpoint/)
+    expect(endpointClash(['src/pages/api/[[...a]].ts', 'src/api/[[...b]].ts'], folders)).toMatch(/both the endpoint/)
   })
 })

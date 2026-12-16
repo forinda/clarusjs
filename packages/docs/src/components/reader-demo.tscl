@@ -1,0 +1,53 @@
+{{-- The Streaming guide's reader demo: ndjson() reading /api/demo-rows and events() reading /api/demo-events (the
+     eventStream() endpoint above, without EventSource), a value at a time. Stop aborts the request, which ends the loop. --}}
+
+<script>
+  import { events, ndjson } from 'clarusjs/fetch'
+  import { withBase } from 'clarusjs/navigation'
+  let got = state([])
+  let running = state(false)
+  let stopped = state(false)
+  let ctl
+  async function read(kind) {
+    ctl = new AbortController()
+    const { signal } = ctl
+    got = []
+    running = true
+    stopped = false
+    try {
+      if (kind === 'rows') for await (const row of ndjson(withBase('/api/demo-rows'), { signal })) got = [...got, row.name]
+      else
+        for await (const { event, data } of events(withBase('/api/demo-events'), { signal })) {
+          if (event === 'done') break // leaving the loop cancels the request
+          got = [...got, 'tick ' + JSON.parse(data).n]
+        }
+    } catch {
+      if (!signal.aborted) got = [...got, 'failed']
+    }
+    running = false
+  }
+  function stop() {
+    stopped = true
+    ctl?.abort()
+  }
+</script>
+
+<div id="reader-demo">
+  <p>
+    <button type="button" [disabled]="running" (click)="read('rows')">Read rows</button>
+    <button type="button" [disabled]="running" (click)="read('events')">Read events</button>
+    <button type="button" [disabled]="!running" (click)="stop()">Stop</button>
+  </p>
+  <p role="status">{{ running ? 'Receiving… ' + got.join(', ') : got.length ? (stopped ? 'Stopped after ' : 'Received ') + got.join(', ') + '.' : '' }}</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+</style>

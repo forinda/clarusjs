@@ -638,6 +638,16 @@ test.describe('bucket-upload block (#1618)', () => {
     await expect(row(page, 'report.txt').getByRole('status')).toHaveText('Uploaded')
   })
 
+  test('a file already sent is not sent again after Clear finished, when the picker adds another', async ({ page }) => {
+    await open(page)
+    await page.locator('#bucket-upload-files').setInputFiles([file('a.txt')])
+    await expect(row(page, 'a.txt').getByRole('status')).toHaveText('Uploaded')
+    await page.getByRole('button', { name: 'Clear finished' }).click()
+    await page.locator('#bucket-upload-files').setInputFiles([file('b.txt')])
+    await expect(row(page, 'b.txt').getByRole('status')).toHaveText('Uploaded')
+    await expect(page.locator('.bucket-upload-row')).toHaveCount(1)
+  })
+
   test('no accessibility violations, with files listed', async ({ page }) => {
     await open(page)
     await page.locator('#bucket-upload-files').setInputFiles([file('notes.txt'), file('flaky.txt')])

@@ -16,9 +16,12 @@ export function resolveFolders(options: Pick<ClarusOptions, 'pages' | 'api'>): F
   for (const [key, i, entry, api] of entries) {
     const raw = String(entry?.dir ?? '').replace(/\\/g, '/')
     const dir = posix.normalize(raw).replace(/^\.\//, '').replace(/\/+$/, '')
-    if (!raw || raw.startsWith('/') || /^[a-z]:/i.test(raw) || dir === '.' || dir === '..' || dir.startsWith('../')) throw new Error(`${where(key, i)}.dir: "${raw}" must be a folder inside the app root, such as 'src/pages'`)
+    if (!raw || !dir || raw.startsWith('/') || /^[a-z]:/i.test(raw) || dir === '.' || dir === '..' || dir.startsWith('../')) throw new Error(`${where(key, i)}.dir: "${raw}" must be a folder inside the app root, such as 'src/pages'`)
+    // The folder name goes into import.meta.glob patterns: glob syntax ([ ] * ? { } ! …) would match other folders.
+    if (!/^[\w.@~/-]+$/.test(dir)) throw new Error(`${where(key, i)}.dir: "${raw}": letters, digits and . _ - @ ~ / only`)
     const prefix = (entry.prefix ?? '').replace(/\/+$/, '')
-    if (prefix && !/^(\/[A-Za-z0-9._~-]+)+$/.test(prefix)) throw new Error(`${where(key, i)}.prefix "${entry.prefix}": a path such as '/api', without parameters`)
+    // . and .. segments are dropped from a request's URL, so a route under them could never be reached.
+    if (prefix && (!/^(\/[A-Za-z0-9._~-]+)+$/.test(prefix) || /\/\.\.?(?=\/|$)/.test(prefix))) throw new Error(`${where(key, i)}.prefix "${entry.prefix}": a path such as '/api', without parameters`)
     if (entry.bodyLimit !== undefined && !(Number.isSafeInteger(entry.bodyLimit) && entry.bodyLimit > 0)) throw new Error(`${where(key, i)}.bodyLimit: a whole number of bytes above 0, not ${entry.bodyLimit}`)
     const other = out.find((f) => f.dir === dir || dir.startsWith(`${f.dir}/`) || f.dir.startsWith(`${dir}/`))
     if (other) throw new Error(`clarusjs: the route folders ${other.dir} and ${dir} overlap: give each its own folder`)

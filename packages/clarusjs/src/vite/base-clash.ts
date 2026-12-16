@@ -60,7 +60,7 @@ export function publicUnderGuards(files: readonly string[], guards: readonly str
     const path = found.prefix + (found.rest.includes('/') ? `/${found.rest.slice(0, found.rest.lastIndexOf('/'))}` : '')
     return path ? [{ path, name: found.rest }] : []
   })
-  return files.flatMap((file) => at.filter((g) => file.startsWith(`${g.path}/`)).map((g) => `${file} (${g.name})`))
+  return files.flatMap((file) => at.filter((g) => file === g.path || file.startsWith(`${g.path}/`)).map((g) => `${file} (${g.name})`))
 }
 
 /** The guards in the route folders, as root-relative paths. */

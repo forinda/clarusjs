@@ -521,7 +521,7 @@ export function createHandler(
     const value = (config as EndpointConfig).bodyLimit
     if (value === undefined) continue
     const limit = limitOf(value)
-    if (limit === undefined) throw new Error(`clarusjs: ${file}: config.bodyLimit: a whole number of bytes above 0, not ${JSON.stringify(value)}`)
+    if (limit === undefined) throw new Error(`clarusjs: ${file}: config.bodyLimit: a whole number of bytes above 0, not ${typeof value === 'string' ? JSON.stringify(value) : String(value)}`)
     folderLimits.set(file.replace(/\/\+config\.[cm]?[jt]s$/, ''), limit)
   }
   /** An endpoint file's folder limit: the nearest +config.ts's, else its route folder's (api.dirs). */

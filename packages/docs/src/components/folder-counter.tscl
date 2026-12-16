@@ -1,0 +1,7 @@
+{{-- The counter on /demos/folder (src/more-pages/index.tscl, #1620): only that page uses it, so its client entry is
+     found through the page folder. --}}
+<script lang="ts">
+  let clicks = state(0)
+</script>
+
+<p id="folder-counter"><button type="button" (click)="clicks++">Clicked {{ clicks }} {{ clicks === 1 ? 'time' : 'times' }}</button></p>

@@ -1,5 +1,5 @@
 // #1620: pages from folders other than src/pages, mounted at prefixes, and folders of endpoints only (api.dirs).
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -67,4 +67,18 @@ test('pages come from each folder, at its prefix; endpoints from API folders, gu
 test('a route that is an endpoint in two folders fails the build, naming both files', async () => {
   const root = app({ 'site/api/items.ts': 'export const GET = () => new Response()\n' })
   await expect(build(root)).rejects.toThrow(/site\/api\/items\.ts.*src\/api\/items\.ts|src\/api\/items\.ts.*site\/api\/items\.ts/)
+}, 90_000)
+
+test('a stateful page in another page folder gets its island; a component in an API folder keeps its loader', async () => {
+  const root = app({
+    'site/counter.tscl': '<script lang="ts">\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n<style>button { color: rebeccapurple }</style>\n',
+    'site/card.tscl': "@import apiCard from '../src/api/card.tscl'\n<main><apiCard /></main>\n",
+    'src/api/card.tscl': '@input n: number\n<p>card {{ n }}</p>\n',
+    'src/api/card.load.ts': 'export const load = () => ({ n: 5 })\n',
+  })
+  await build(root)
+  expect(readFileSync(resolve(root, 'dist/client/counter/index.html'), 'utf8')).toContain('<cl-island')
+  const css = readdirSync(resolve(root, 'dist/client/assets')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(resolve(root, 'dist/client/assets', f), 'utf8')).join('')
+  expect(css).toMatch(/color:(#639|rebeccapurple)/)
+  expect(readFileSync(resolve(root, 'dist/client/card/index.html'), 'utf8')).toContain('card 5')
 }, 90_000)

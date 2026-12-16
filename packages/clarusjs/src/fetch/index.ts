@@ -702,14 +702,17 @@ async function* lines(source: StreamSource, options?: RequestOptions): AsyncGene
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buf = ''
+  // A chunk that ended on \r: its line is yielded at once, and a \n the next chunk starts with belongs to it (\r\n).
+  let cr = false
   try {
     for (;;) {
       const { done, value } = await reader.read()
       buf += decoder.decode(value, { stream: !done })
-      // A \r last may be the first half of \r\n: kept for the next chunk, unless the body has ended.
-      for (let m; (m = /\r\n|\r|\n/.exec(buf)) && !(m[0] === '\r' && m.index === buf.length - 1 && !done);) {
+      if (cr && buf) (buf = buf[0] === '\n' ? buf.slice(1) : buf), (cr = false)
+      for (let m; (m = /\r\n|\r|\n/.exec(buf));) {
         yield buf.slice(0, m.index)
         buf = buf.slice(m.index + m[0].length)
+        cr = m[0] === '\r' && !buf
       }
       if (done) {
         if (buf) yield buf
@@ -794,7 +797,7 @@ export type UploadOptions = RequestOptions & { onProgress?: (progress: { loaded:
  * FormData, string) or a plain object (as JSON), not a stream. `signal` and `timeout` abort it.
  * @example
  * ```ts
- * await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => sent.set(loaded / total) })
+ * await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => total && sent.set(loaded / total) })
  * ```
  * @see https://clarusjs.com/reference/fetch#upload
  */
@@ -803,6 +806,10 @@ export function upload<T = any>(url: string | URL, options: UploadOptions = {}):
   const send = (to: string | URL, init: RequestInit) => new Promise<Response>((resolve, reject) => {
     const { signal } = init
     if (signal?.aborted) return reject(signal.reason)
+    // XMLHttpRequest always follows redirects, can't leave out same-origin cookies, and can't keep to same-origin
+    // (it sends cross-origin under CORS): refused, rather than sending the body somewhere the caller ruled out.
+    if ((init.redirect && init.redirect !== 'follow') || init.credentials === 'omit' || init.mode === 'same-origin')
+      return reject(new TypeError("upload() can't honour this redirect, credentials or mode"))
     const xhr = new XMLHttpRequest()
     const abort = () => xhr.abort()
     signal?.addEventListener('abort', abort, { once: true })

@@ -66,7 +66,11 @@ export const routeClash = (pages: string[], folders: Folder[] = PAGES): string |
 export function endpointClash(endpoints: string[], folders: Folder[]): string | undefined {
   const seen = new Map<string, string>()
   for (const file of endpoints) {
-    const shape = routeFromFile(`/${file}`, folders).replace(/\/\[[^/\]]+\](?=\/|$)/g, '/[]')
+    // Param names don't make routes differ, their kinds do: [id], [...rest] and [[...rest]] are three shapes.
+    const shape = routeFromFile(`/${file}`, folders)
+      .replace(/\[\[\.\.\.[^/\]]+\]\]/g, '[[...]]')
+      .replace(/\[\.\.\.[^/\]]+\]/g, '[...]')
+      .replace(/\/\[[^/\].[][^/\]]*\](?=\/|$)/g, '/[]')
     const other = seen.get(shape)
     if (other !== undefined) return `clarusjs: ${other} and ${file} are both the endpoint ${routeFromFile(`/${file}`, folders)}: rename or remove one`
     seen.set(shape, file)
@@ -161,7 +165,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // Component loaders (#97): a .load.ts next to a component outside the route folders, run for the pages that use it.
     `  componentLoaders: ${JSON.stringify(componentLoaders)},\n` +
     // A folder layout's +layout.load.ts too (#472): a glob of its own, since the ! above would drop it.
-    `  componentData: { ...import.meta.glob(${glob(['/src/**/*.load.ts', ...dirs.map((d) => `!${d}/**`)])}), ...import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/+layout.load.ts`))}) },\n` +
+    `  componentData: { ...import.meta.glob(${glob(['/src/**/*.load.ts', ...pageDirs.map((d) => `!${d}/**`)])}), ...import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/+layout.load.ts`))}) },\n` +
     // Endpoints: the other .ts files in the route folders, exporting GET, POST, … (see the server reference).
     `  guards: import.meta.glob(${glob(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}),\n` +
     // Folder options for endpoints (#1621), loaded with the server: a route's body limit is known before its body is read.

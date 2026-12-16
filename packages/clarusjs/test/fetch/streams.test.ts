@@ -98,3 +98,26 @@ test('upload(): a non-2xx answer throws with status and data; an aborted signal 
   await expect(done).rejects.toMatchObject({ name: 'AbortError' })
   expect(sent.aborted).toBe(true)
 })
+
+test('events(): a frame ended by a lone CR is yielded at once, without waiting for more; a CRLF split across chunks is one line break', async () => {
+  // An open stream: the first chunk ends the frame with \r\r and nothing more comes until the reader asks twice.
+  const enc = new TextEncoder()
+  let push!: (s: string) => void
+  const body = new ReadableStream<Uint8Array>({ start(c) { push = (s) => c.enqueue(enc.encode(s)) } })
+  push('data: 1\r\r')
+  const it = events(body)[Symbol.asyncIterator]()
+  expect((await it.next()).value).toMatchObject({ data: '1' })
+  push('data: 2\r')
+  push('\n\r\n')
+  expect((await it.next()).value).toMatchObject({ data: '2' })
+  await it.return?.()
+})
+
+test('upload(): options XMLHttpRequest cannot honour are refused before anything is sent', async () => {
+  const sent = fakeXhr({ status: 200, type: 'text/plain' })
+  for (const options of [{ redirect: 'error' }, { redirect: 'manual' }, { credentials: 'omit' }, { mode: 'same-origin' }] as const)
+    await expect(upload('https://elsewhere.example/up', { method: 'PUT', body: 'x', ...options })).rejects.toThrow(/upload\(\)/)
+  expect(sent.method).toBeUndefined()
+  // The defaults, and the options it can honour, are fine.
+  await expect(upload('https://elsewhere.example/up', { method: 'PUT', body: 'x', redirect: 'follow', credentials: 'include' })).resolves.toBe('')
+})

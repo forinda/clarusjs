@@ -74,6 +74,10 @@ import { ndjson } from 'clarusjs/fetch'
 for await (const row of ndjson<Row>('/api/rows')) rows = [...rows, row]
 ```
 
+[`events()`](/reference/fetch#events) reads server-sent events the same way, without `EventSource`, so with any method and body. Leaving the loop, or aborting its `signal`, cancels the request. Here both read as the answer arrives, and Stop aborts:
+
+<readerDemo />
+
 ## Downloads
 
 A large file is sent as it's read, without holding it: pass a stream as the body, and name it with `Content-Disposition`:
