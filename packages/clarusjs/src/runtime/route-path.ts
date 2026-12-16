@@ -10,7 +10,7 @@ export function fillRoute(route: string, values: Record<string, unknown>): strin
     const value = String(values[key] ?? '')
     if (optional && !value) return ''
     const parts = rest ? value.split('/') : [value]
-    if (parts.some((p) => p == '' || p == '.' || p == '..')) throw new Error(`href('${route}'): "${value}" for ${key}: segments are non-empty and not "." or ".."`)
+    if (parts.some((p) => p == '' || p == '.' || p == '..')) throw new Error(`route '${route}': "${value}" for ${key}: segments are non-empty and not "." or ".."`)
     return `/${parts.map(encodeURIComponent).join('/')}`
   }) || '/'
 }
