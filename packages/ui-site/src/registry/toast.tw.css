@@ -66,6 +66,10 @@
   :where([data-part='toast'][data-ending-style]) {
     @apply opacity-0 [block-size:0] [padding-block:0] [border-block-width:0] [margin-block-end:calc(-1_*_var(--ui-space-2))] overflow-hidden;
   }
+  /* Dragged (data-swiping), it follows the pointer: no transform transition until it's let go. */
+  :where([data-part='toast'][data-swiping]) {
+    @apply [transition-property:opacity,translate,block-size,padding-block,border-block-width,margin-block-end];
+  }
   :where([data-part='toast-message']) {
     @apply flex-1 min-w-0 m-0 wrap-anywhere;
   }

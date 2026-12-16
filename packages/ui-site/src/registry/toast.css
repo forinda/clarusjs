@@ -103,6 +103,10 @@
     margin-block-end: calc(-1 * var(--ui-space-2));
     overflow: hidden;
   }
+  /* Dragged (data-swiping), it follows the pointer: no transform transition until it's let go. */
+  :where([data-part='toast'][data-swiping]) {
+    transition-property: opacity, translate, block-size, padding-block, border-block-width, margin-block-end;
+  }
   :where([data-part='toast-message']) {
     flex: 1;
     min-width: 0;

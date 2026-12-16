@@ -153,11 +153,25 @@ test('#910: a dismissed toast leaves over time and the one above slides down int
   expect(Math.abs(after - before)).toBeGreaterThan(20) // it moved into the gap
   expect(Math.abs(soon - before)).toBeLessThan(Math.abs(after - before)) // over time, not at once
 
+  // While dragged, it follows the pointer: transform has no transition then (#1590 review); the rest still do.
+  const during = await toasts.first().evaluate((el) => { el.setAttribute('data-swiping', ''); const p = getComputedStyle(el).transitionProperty; el.removeAttribute('data-swiping'); return p })
+  expect(during).not.toContain('transform')
+  expect(during).toContain('opacity')
+
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await demo.getByRole('button', { name: 'Info', exact: true }).click()
   await expect(toasts).toHaveCount(2)
-  const t0 = Date.now()
+  // Timed in the page, click to removal (#1590 review): the runner's own delays aren't the toast's.
+  await toasts.last().evaluate((el) => {
+    const w = window as { __gone?: Promise<number> }
+    w.__gone = new Promise((done) => {
+      el.querySelector('[data-part="toast-close"]')!.addEventListener('click', () => {
+        const t0 = performance.now()
+        new MutationObserver((_, o) => { if (!el.isConnected) { o.disconnect(); done(performance.now() - t0) } }).observe(el.parentNode!, { childList: true })
+      })
+    })
+  })
   await toasts.last().locator('[data-part="toast-close"]').click()
   await expect(toasts).toHaveCount(1)
-  expect(Date.now() - t0).toBeLessThan(150)
+  expect(await page.evaluate(() => (window as { __gone?: Promise<number> }).__gone)).toBeLessThan(150)
 })
