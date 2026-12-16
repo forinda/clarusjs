@@ -62,3 +62,9 @@ test('#880: after an unclosed {{ the rest of the file is still coloured', () => 
     '1:22 ] operator',
   ])
 })
+
+// #1590 review: an unclosed {{ before a hole that ends the file (no newline after it) still recovers: the file's last
+// }} closes the later hole, not the unclosed one.
+test('#880: an unclosed {{ before a hole at the very end of the file', () => {
+  expect(show('{{ incomplete\n<card />\n{{ valid }}', ['card'])).toEqual(['0:0 {{ macro', '1:1 card type', '2:0 {{ macro', '2:9 }} macro'])
+})
