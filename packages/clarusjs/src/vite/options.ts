@@ -145,6 +145,14 @@ export type ClarusOptions = {
   collapseWhitespace?: boolean
   /** At build, write .br and .gz next to dist/client's text files, for servers that serve them as is. Default false. */
   compress?: boolean
+  /**
+   * At build, write the OpenAPI 3.1 document of the app's endpoints into dist/client: at `/openapi.json`, or at `path`.
+   * Its `info` comes from package.json's name and version unless given. The defineHandler() modules are loaded from the
+   * built server for their schemas: one that fails to load fails the build. Default false (the dev server always
+   * serves it at `/__clarusjs/openapi.json`).
+   * @see https://clarusjs.com/reference/vite-plugin#openapi
+   */
+  openapi?: boolean | { path?: string; info?: { title?: string; version?: string } }
 }
 /**
  * How a build reports a broken link: fail (`'error'`), print a warning, or skip the check.

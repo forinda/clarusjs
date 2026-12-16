@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { serverOnly, serverOnlyMessage } from './server-only.ts'
-import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
+import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig, type ViteDevServer } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
@@ -54,7 +54,7 @@ import { serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { configurePreview } from './preview.ts'
-import { configureDev } from './dev-server.ts'
+import { configureDev, devManifest } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
 export type { ClarusOptions, LinkLevel, Source, SourceContext } from './options.ts'
 export type { HeadTag } from '../server/head.ts'
@@ -223,10 +223,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     }
     return built
   }
+  let devServer: ViteDevServer | undefined
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
-    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts },
+    // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
+    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts,
+      endpoints: () => (devServer ? devManifest(devServer) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server'))) },
     config(userConfig, env) {
       building = env.command === 'build' && !env.isPreview
       preview = !!env.isPreview
@@ -556,6 +559,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // order 'pre': before Vite's console forwarding registers its listener (dev-server.ts's guardForwardConsole); the
     // middleware comes in the function returned, after Vite's own, as before.
     configureServer: { order: 'pre', handler(server) {
+      devServer = server
       // A component added or removed can change the automatic names.
       server.watcher.on('add', files.forget!)
       server.watcher.on('unlink', files.forget!)

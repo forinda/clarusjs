@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled `clarusjs check` also writes `.clarusjs/endpoints.d.ts` (every endpoint's route and handlers, for `api()` from `clarusjs/fetch`, including endpoints exported by destructuring or re-exported with `export *`) next to `routes.d.ts` (#1594). Diagnostics are unchanged.
 - A `{{` not closed yet (while typing) no longer stops the template's colouring for the rest of the file (#880): a later `<script>` or `<style>` body stays code and an `@import` stays a directive, and many of them no longer slow the colouring down.
 - An event a component doesn't send, on its tag (`<star-rating (rtae)="…" />`), is reported against the component's own events (`'"close" | "rate" | "value-change"'`) instead of every DOM event's name (#833).
 

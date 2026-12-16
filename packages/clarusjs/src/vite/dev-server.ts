@@ -1,5 +1,8 @@
 // The dev server: pages through the server entry (with Vite's client on every page, so any edit reaches it),
 // redirects, and pages compiled again when a component or a +layout.tscl is added or removed.
+import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from './endpoint-manifest.ts'
+import { writeRouteTypes } from '../check/route-types.ts'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
@@ -39,10 +42,27 @@ function guardForwardConsole(server: ViteDevServer): void {
   }) as typeof hot.on
 }
 
+/** The endpoint manifest from the dev server (#1595): defineHandler() modules loaded through its SSR runner, fresh. */
+export function devManifest(server: ViteDevServer): Promise<EndpointEntry[]> {
+  return endpointEntries(server.config.root, fromModules(async (file) => {
+    const env = server.environments.ssr
+    if (!isRunnableDevEnvironment(env)) throw new Error('the ssr environment does not run modules')
+    return env.runner.import(file)
+  }))
+}
+
 /** The plugin's configureServer. */
 export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects'>, isComponent: (file: string) => boolean): () => void {
   const limit = bodyLimit()
   trackSoft(server)
+  // The OpenAPI document of the app's endpoints (#1595), made on each request, so an edited schema shows at once.
+  server.middlewares.use('/__clarusjs/openapi.json', (_req, res) => {
+    const pkg = resolve(server.config.root, 'package.json')
+    const own = existsSync(pkg) ? (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: string; version?: string }) : {}
+    devManifest(server).then((entries) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(toOpenApi(entries, { title: own.name ?? 'app', version: own.version ?? '0.0.0' }, server.config.base), null, 2))
+    }, (err: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(`clarusjs: couldn't list the endpoints: ${err.message}`))
+  })
   guardForwardConsole(server)
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
@@ -87,6 +107,24 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   }
   server.watcher.on('add', addedOrRemoved)
   server.watcher.on('unlink', addedOrRemoved)
+  // .clarusjs/routes.d.ts and endpoints.d.ts (#1594): href() and api() typed without running clarusjs check, kept
+  // current as src/pages changes; clarusjs:routes tells the browser (devtools) the routes changed.
+  let typesTimer: ReturnType<typeof setTimeout> | undefined
+  const writeTypes = (tell: boolean) => {
+    try {
+      if (writeRouteTypes(server.config.root) && tell) server.environments.client.hot.send({ type: 'custom', event: 'clarusjs:routes', data: {} })
+    } catch (err) {
+      server.config.logger.warn(`clarusjs: couldn't write .clarusjs/ route types: ${(err as Error).message}`)
+    }
+  }
+  writeTypes(false)
+  const pagesChanged = (file: string) => {
+    if (!normalizePath(file).startsWith(pagesDir)) return
+    clearTimeout(typesTimer)
+    typesTimer = setTimeout(() => writeTypes(true), 100)
+  }
+  for (const event of ['add', 'unlink', 'change'] as const) server.watcher.on(event, pagesChanged)
+  server.httpServer?.once('close', () => clearTimeout(typesTimer))
   return () => {
     server.middlewares.use(async (req, res, next) => {
       try {

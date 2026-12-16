@@ -1,0 +1,175 @@
+// defineHandler(schemas, handler) (#1593): an endpoint's params, query and body validated and parsed with Standard Schemas
+// before its handler runs, the handler typed from them, and its returned data sent as JSON. It returns a plain
+// RequestHandler, so method dispatch, HEAD, 405, the cross-site write check, guards and handle() are unchanged. The
+// schemas stay on the handler (endpointSchemas) for the dev manifest and OpenAPI; its I/O types for the client's api().
+
+import type { GuardContext, RequestHandler } from './handler.ts'
+
+type StandardPath = ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
+type StandardResult<T> = { readonly value: T; readonly issues?: undefined } | { readonly issues: ReadonlyArray<{ readonly message: string; readonly path?: StandardPath }> }
+
+/**
+ * A Standard Schema (https://standardschema.dev): Zod, Valibot, ArkType… with its input and output types, and, where
+ * the library has it, Standard JSON Schema's converters (for OpenAPI). Declared here, so there's no dependency.
+ * @see https://clarusjs.com/reference/server#definehandler
+ */
+export type StandardSchemaV1<I = unknown, O = I> = {
+  readonly '~standard': {
+    readonly version: 1
+    readonly vendor: string
+    validate(value: unknown): StandardResult<O> | Promise<StandardResult<O>>
+    readonly types?: { readonly input: I; readonly output: O }
+    readonly jsonSchema?: { input(options: { target: string }): Record<string, unknown>; output(options: { target: string }): Record<string, unknown> }
+  }
+}
+/**
+ * What a schema accepts.
+ * @see https://clarusjs.com/reference/server#definehandler
+ */
+export type InferInput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly input: infer I } ? I : unknown : unknown
+/**
+ * What a schema gives back once valid.
+ * @see https://clarusjs.com/reference/server#definehandler
+ */
+export type InferOutput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly output: infer O } ? O : unknown : unknown
+
+/**
+ * `defineHandler()`'s schemas, each optional: `params` (the route's), `query`, `body` (JSON or form data, by Content-Type),
+ * `response` (documents what the handler returns, not checked at runtime), and `bodyLimit` in bytes (1 MB).
+ * @see https://clarusjs.com/reference/server#definehandler
+ */
+export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
+
+/**
+ * What a `defineHandler()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas
+ * (without one: the route's params as strings, the query's values as strings or arrays of them, no body).
+ * @see https://clarusjs.com/reference/server#definehandler
+ */
+export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'params'> & {
+  params: S extends { params: infer P extends StandardSchemaV1 } ? InferOutput<P> : Record<string, string>
+  query: S extends { query: infer Q extends StandardSchemaV1 } ? InferOutput<Q> : Record<string, string | string[]>
+  body: S extends { body: infer B extends StandardSchemaV1 } ? InferOutput<B> : undefined
+}
+
+/**
+ * A handler made by `defineHandler()`: a `RequestHandler` whose type also carries its schemas and what it returns, for the
+ * client's typed `api()`.
+ * @see https://clarusjs.com/reference/server#definehandler
+ */
+export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & { readonly ' io'?: { readonly schemas: S; readonly returns: R } }
+
+// Query and params arrive as strings: their schemas must accept them (a string or string enum, strings for a repeated
+// query key, or anything, as coercing schemas often declare). One that can't (z.number()) is a type error here.
+type TakesStrings<I> = unknown extends I ? true
+  : I extends object ? (false extends { [K in keyof I]-?: unknown extends I[K] ? true : [Extract<I[K], string | readonly string[]>] extends [never] ? false : true }[keyof I] ? false : true)
+  : false
+type StringInputs<S> =
+  & (S extends { query: infer Q } ? TakesStrings<InferInput<Q>> extends true ? unknown : { query: 'a query schema must accept strings (coerce: z.coerce.number())' } : unknown)
+  & (S extends { params: infer P } ? TakesStrings<InferInput<P>> extends true ? unknown : { params: 'a params schema must accept strings (coerce: z.coerce.number())' } : unknown)
+
+type Returns<T> = T | Promise<T>
+
+/** @internal The default body limit, in bytes. */
+export const DEFAULT_BODY_LIMIT = 1024 * 1024
+const KEY = Symbol.for('clarusjs.endpoint')
+
+/** @internal A `defineHandler()` handler's schemas (undefined for any other function). */
+export const endpointSchemas = (fn: unknown): EndpointSchemas | undefined => (typeof fn === 'function' ? (fn as unknown as Record<symbol, EndpointSchemas>)[KEY] : undefined)
+
+type Issue = { message: string; path: PropertyKey[] }
+const problem = (status: number, title: string, extra: object = {}) =>
+  new Response(JSON.stringify({ type: 'about:blank', title, status, ...extra }), { status, headers: { 'content-type': 'application/problem+json' } })
+const invalid = (part: string, issues: Issue[]) => problem(400, 'Invalid request', { part, issues })
+
+async function check(schema: StandardSchemaV1, value: unknown): Promise<{ value: unknown; issues?: undefined } | { issues: Issue[] }> {
+  const r = await schema['~standard'].validate(value)
+  if (!r.issues) return { value: r.value }
+  return { issues: r.issues.map((i) => ({ message: i.message, path: (i.path ?? []).map((p) => (typeof p === 'object' ? p.key : p)).map((p) => (typeof p === 'symbol' ? String(p) : p)) })) }
+}
+
+// A key once: its value; repeated: all of them, in order.
+function entries(pairs: Iterable<[string, FormDataEntryValue]>): Record<string, unknown> {
+  const out: Record<string, unknown> = Object.create(null) // ?constructor=x is a key, not Object's own member
+  for (const [k, v] of pairs) { const o = out[k]; if (Array.isArray(o)) o.push(v); else out[k] = o === undefined ? v : [o, v] }
+  return out
+}
+
+const TOO_LARGE = Symbol()
+// The body's bytes, counted as they arrive: past the limit (by Content-Length, or while streaming), TOO_LARGE.
+async function bytesOf(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer> | typeof TOO_LARGE> {
+  if (Number(request.headers.get('content-length')) > limit) return TOO_LARGE
+  if (!request.body) return new Uint8Array()
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    let next: ReadableStreamReadResult<Uint8Array>
+    // The Node adapter stops a body at its own limit with an error it marks: too large too.
+    try { next = await reader.read() } catch (err) { if ((err as Record<symbol, unknown> | null)?.[Symbol.for('clarusjs.body-limit')]) return TOO_LARGE; throw err }
+    const { done, value } = next
+    if (done) break
+    total += value.length
+    if (total > limit) { await reader.cancel(); return TOO_LARGE }
+    chunks.push(value)
+  }
+  const out = new Uint8Array(total)
+  let at = 0
+  for (const c of chunks) { out.set(c, at); at += c.length }
+  return out
+}
+
+/**
+ * An endpoint whose params, query and body are validated and parsed by Standard Schemas (Zod, Valibot, ArkType…)
+ * before `handler` runs, which gets them typed. A request that fails answers 400 `application/problem+json` naming the
+ * part (`params`, `query`, `body`) and its issues; a body over `bodyLimit` (1 MB) answers 413. The body is read by
+ * Content-Type: JSON, or form data (a repeated key's values as an array, files as `File`); a GET or HEAD has none.
+ * Return a `Response`, or data to send as JSON (nothing: 204). Query and params schemas must accept strings. Without
+ * schemas, `defineHandler(handler)` checks nothing, and still types its data for `api()`.
+ * @example
+ * ```ts
+ * // src/pages/api/users/[id].ts
+ * import { defineHandler } from 'clarusjs/server'
+ * import { z } from 'zod'
+ *
+ * export const PATCH = defineHandler({
+ *   params: z.object({ id: z.coerce.number() }),
+ *   body: z.object({ name: z.string() }),
+ * }, async ({ params, body }) => ({ user: await rename(params.id, body.name) }))
+ * ```
+ * @see https://clarusjs.com/reference/server#definehandler
+ */
+export function defineHandler<const S extends EndpointSchemas & { response: StandardSchemaV1 }>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>
+export function defineHandler<const S extends EndpointSchemas & { response?: undefined }, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>
+export function defineHandler<R>(handler: (context: EndpointContext<{}>) => Returns<R>): Endpoint<{}, R>
+export function defineHandler(schemas: EndpointSchemas | ((context: never) => unknown), handler?: (context: never) => unknown): RequestHandler {
+  if (typeof schemas === 'function') [schemas, handler] = [{}, schemas]
+  const answer: RequestHandler = async (context) => {
+    const params = schemas.params ? await check(schemas.params, context.params) : { value: context.params }
+    if (params.issues) return invalid('params', params.issues)
+    const query = schemas.query ? await check(schemas.query, entries(context.url.searchParams)) : { value: entries(context.url.searchParams) }
+    if (query.issues) return invalid('query', query.issues)
+    let body: unknown
+    const { request } = context
+    if (schemas.body) {
+      const type = request.headers.get('content-type') ?? ''
+      const mime = type.split(';')[0]!.trim().toLowerCase()
+      const json = mime === 'application/json' || mime.endsWith('+json')
+      if (request.method !== 'GET' && request.method !== 'HEAD' && (json || mime === 'application/x-www-form-urlencoded' || mime === 'multipart/form-data')) {
+        const bytes = await bytesOf(request, schemas.bodyLimit ?? DEFAULT_BODY_LIMIT)
+        if (bytes === TOO_LARGE) return problem(413, 'Payload too large')
+        if (json) {
+          if (bytes.length) try { body = JSON.parse(new TextDecoder().decode(bytes)) } catch { return invalid('body', [{ message: 'Invalid JSON', path: [] }]) }
+        } else {
+          try { body = entries(await new Response(bytes, { headers: { 'content-type': type } }).formData()) } catch { return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
+        }
+      }
+      const checked = await check(schemas.body, body)
+      if (checked.issues) return invalid('body', checked.issues)
+      body = checked.value
+    }
+    const result = await (handler as (context: unknown) => unknown)({ ...context, params: params.value, query: query.value, body })
+    return result instanceof Response ? result : result === undefined ? new Response(null, { status: 204 }) : Response.json(result)
+  }
+  Object.defineProperty(answer, KEY, { value: schemas })
+  return answer
+}

@@ -1,14 +1,15 @@
 // A ranking table (/test/ranking): a keyed @for of <tr> rows reranked by keyboard, by pointer drag and by a typed
-// rank, and a row deleted. At 100, 1,000 and 5,000 rows, with the CPU slowed 4x, each action must keep the ranks and
+// rank, and a row deleted. At 100, 500 and 5,000 rows, with the CPU slowed 4x, each action must keep the ranks and
 // focus right, and answer within its budget: the Event Timing API's duration (input to the next paint).
 //
-// Budgets (4x CPU, room for a slower CI runner): 100 rows, 150 ms a rerank, 250 ms a delete; 1,000 rows, 250 ms a
-// rerank, 900 ms a delete. Measured locally: 100 rows 24-80 ms; 1,000 rows 24-112 ms reranks, 270-320 ms delete. CI
-// runners measured deletes at 168 ms (100 rows) and 616 ms (1,000), unchanged code: a delete's budget is about 1.5x those CI
-// times (3x local), so it catches a large regression, not a small one. A delete costs most
-// because moving focus after it makes Chromium restyle every row then (about 1.1 s at 5,000 rows, whenever it runs);
-// the framework's own work is ~8 us a row. 5,000 rows is checked for correctness only: there the browser's style work
-// dominates, and the answer is a virtual list (#843).
+// Budgets (4x CPU, room for a slower CI runner): 100 rows, 150 ms a rerank, 250 ms a delete; 500 rows, 200 ms a
+// rerank, 550 ms a delete. Measured locally: 100 rows 24-80 ms; 500 rows 16-80 ms reranks, 168-184 ms delete. CI
+// runners measured deletes at 168 ms (100 rows); a delete's budget is about 3x local, so it catches a large
+// regression, not a small one. A delete costs most because moving focus after it makes Chromium restyle every row
+// then (about 1.1 s at 5,000 rows, whenever it runs); the framework's own work is ~8 us a row. The middle size was
+// 1,000 rows (deletes 270-320 ms locally, 616 ms on CI): it failed now and then under a full parallel run, and at
+// 500 a delete still scales with the rows (half the time of 1,000), so a regression per row still shows. 5,000 rows
+// is checked for correctness only: there the browser's style work dominates, and the answer is a virtual list (#843).
 // Reranks (keyboard, typed rank, drag) are measured more than once and the fastest kept: on a shared runner one
 // sample now and then took 272 ms where the same code measures 24-112 ms, failing a run that changed nothing here.
 import { expect, test, type Page } from '@playwright/test'
@@ -41,9 +42,9 @@ const best = (a: Took, b: Took): Took => (a.ms <= b.ms ? a : b)
 
 const ranks = (page: Page) => page.locator('tbody tr').evaluateAll((trs) => trs.slice(0, 6).map((tr) => `${tr.querySelector('[data-rank]')!.textContent}:${tr.getAttribute('data-id')}`))
 const results: Record<string, Record<string, Took>> = {}
-const budgets: Record<number, { rerank: number; delete: number } | undefined> = { 100: { rerank: 150, delete: 250 }, 1000: { rerank: 250, delete: 900 } }
+const budgets: Record<number, { rerank: number; delete: number } | undefined> = { 100: { rerank: 150, delete: 250 }, 500: { rerank: 200, delete: 550 } }
 
-for (const n of [100, 1000, 5000]) {
+for (const n of [100, 500, 5000]) {
   test(`ranking ${n} rows: rerank by keyboard, drag and typed rank, then delete`, async ({ page }) => {
     test.setTimeout(180_000)
     await page.goto('/test/ranking')

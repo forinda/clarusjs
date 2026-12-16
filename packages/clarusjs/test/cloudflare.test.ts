@@ -29,6 +29,8 @@ beforeAll(async () => {
     'src/pages/account/[id].tscl': '@input id: string\n@input agent: string\n<h1>Account {{ id }}</h1>\n<p>{{ agent }}</p>',
     'src/pages/account/[id].load.ts': "export function load({ params, request }) { return { id: params.id, agent: request.headers.get('user-agent') } }",
     'src/pages/api/hello.ts': "export function GET({ request }) { return Response.json({ hello: new URL(request.url).searchParams.get('name'), greeting: process.env.GREETING }) }",
+    // A helper module under src/pages exports no method: not an endpoint, so not a server route either (#1595).
+    'src/pages/api/util.ts': 'export const greet = (name) => `hi ${name}`',
   })
   await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({
     adapter: 'cloudflare', routes: { '/account/*': 'server' }, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/api/hello': { 'Cache-Control': 'no-store' } },

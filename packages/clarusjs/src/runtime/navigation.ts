@@ -4,6 +4,8 @@
 // where this does nothing.
 import { effect, onDispose, state, type Signal } from './signals.ts'
 import { underBase } from './attrs.ts'
+import { fillRoute, sitePrefix } from './route-path.ts'
+export { sitePrefix }
 import type { Transition } from './navigate.ts'
 
 export type { Transition }
@@ -413,27 +415,10 @@ export function href<R extends RouteName>(
   // Without the generated routes, params are optional; with them, required exactly when the route has some.
   ...params: [keyof Routes] extends [never] ? [Record<string, string>?] : keyof ParamsOf<R> extends never ? [] : [ParamsOf<R>]
 ): string {
-  const values = (params[0] ?? {}) as Record<string, string>
   const base = sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
-  // A catch-all's value is a path: each of its segments encoded; an empty [[...rest]] is its folder (#1347). An empty,
-  // '.' or '..' segment (a [param]'s value is one segment) is refused, as the build refuses it in entries(): the URL
-  // stays inside its route.
-  return base + (route.replace(/\/\[(\[?)(\.{3})?([^\]]+)\]\]?/g, (_, optional: string, rest: string, key: string) => {
-    const value = values[key] ?? ''
-    if (optional && !value) return ''
-    const parts = rest ? value.split('/') : [value]
-    if (parts.some((p) => p == '' || p == '.' || p == '..')) throw new Error(`href('${route}'): "${value}" for ${key}: segments are non-empty and not "." or ".."`)
-    return `/${parts.map(encodeURIComponent).join('/')}`
-  }) || '/')
+  return base + fillRoute(route, params[0] ?? {})
 }
 
-/**
- * The path a site's own URLs start with, from Vite's base: `/docs/` gives `/docs`; `/` and a full-URL (CDN) base give
- * '' (a CDN serves the assets; pages, and so links and navigations, stay on the site). @internal
- */
-export function sitePrefix(base: string): string {
-  return /^https?:\/\//i.test(base) ? '' : base.replace(/\/$/, '')
-}
 const siteBase = () => sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/') + '/'
 
 /** `path` with `base` in front, when it's root-relative (one `/`). @internal withBase() and navigate() call this. */

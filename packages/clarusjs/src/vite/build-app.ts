@@ -1,7 +1,8 @@
 // vite build: the client build, then the server build, then every page prerendered from it; then what the built site
 // needs beside its pages: the route manifest, 404.html and 500.html, _headers and redirects, the link check, sitemap.xml
 // and robots.txt, precompressed copies, and the deploy adapter's output.
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { endpointEntries, fromBuild, toOpenApi } from './endpoint-manifest.ts'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
@@ -70,6 +71,29 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeManifest(dist, routes, builder.config.base, loaded, server, parts)
     }
     const prerenderMs = lap()
+    // The OpenAPI document (#1596), from the built server's defineHandler() modules: made now (a module that fails stops the
+    // build early).
+    let openapi: { file: string; path: string; text: string } | undefined
+    if (options.openapi) {
+      const own = options.openapi === true ? {} : options.openapi
+      const pkgFile = resolve(builder.config.root, 'package.json')
+      const pkg = (existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')) : {}) as { name?: string; version?: string }
+      const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root)), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' }, builder.config.base)
+      const file = resolve(out, (own.path ?? '/openapi.json').replace(/^\/+/, ''))
+      if (!file.startsWith(resolve(out) + sep)) throw new Error(`openapi: path ${own.path} is outside the build`)
+      const path = own.path ?? '/openapi.json'
+      // A page or public file there isn't ours to replace; an earlier build's document (emptyOutDir: false) is: a JSON
+      // file with an openapi key that isn't in public/.
+      const published = !!builder.config.publicDir && existsSync(resolve(builder.config.publicDir, relative(out, file)))
+      const earlier = (): boolean => { try { return 'openapi' in JSON.parse(readFileSync(file, 'utf8')) } catch { return false } }
+      if (existsSync(file) && (published || !earlier())) throw new Error(`openapi: ${path} would replace a file of the build`)
+      // Written now, so the link check finds it; checked at the end, so a file the build writes, replaces or removes
+      // after this (sitemap.xml, .vite/, an adapter's files) fails the build rather than the document going missing.
+      const text = JSON.stringify(doc, null, 2)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, text)
+      openapi = { file, path, text }
+    }
     // Links between pages and to anchors, checked against what was written.
     const pageRoutes = routes.filter((r) => !/\/(__data\.json|index\.frag\.html)$/.test(r))
     // A guarded client route has no data file (#1545): its shell's route table says what it is.
@@ -260,6 +284,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // (https://cdn.example/docs/) is served at /docs/.
     if (options.adapter === 'vercel') writeVercelOutput(builder.config.root, out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
     if (options.adapter === 'cloudflare') writeCloudflareWorker(out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true, builder.config.root)
+    const still = (o: { file: string; text: string }): boolean => { try { return readFileSync(o.file, 'utf8') === o.text } catch { return false } }
+    if (openapi && !still(openapi)) throw new Error(`openapi: ${openapi.path} is also written by the build (replaced or removed after the document): choose another path`)
     // Where the time went: a slow build shows which phase to look at. Reading happens in the config hook, before
     // Vite's first line (once per process: a watch rebuild reads from the caches).
     const checksMs = lap()

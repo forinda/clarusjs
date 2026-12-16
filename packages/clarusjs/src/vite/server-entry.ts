@@ -1,7 +1,10 @@
 // The server entry (virtual:clarusjs/server-entry): the fetch handler with every page, loader, endpoint and guard, and
 // the URLs each page links: its stylesheets, the island loader, the router or fragment navigator, client pages.
 import { createHash } from 'node:crypto'
-import { relative, sep } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
+import { exportedMethods } from '../check/endpoint-exports.ts'
+import { isEndpointFile } from '../check/route-types.ts'
 import { normalizePath } from 'vite'
 import { routeError, routeFromFile } from '../server/handler.ts'
 import type { ModeTable } from '../server/modes.ts'
@@ -62,6 +65,12 @@ export function checkRouteClash(root: string, files: Files): void {
 }
 
 /** The server entry's code. */
+/** src/pages .ts files that export no method (helper modules), as /src/… ids. */
+function helperModules(root: string): string[] {
+  const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
+  return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).split(sep).join('/')).filter((f) => isEndpointFile(f) && exportedMethods(readFileSync(resolve(root, f), 'utf8'))?.length === 0).map((f) => `/${f}`).sort()
+}
+
 export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls }: EntryContext): string {
   checkRouteClash(root, files)
   const glob = (dir: string) => JSON.stringify(extensions.map((e) => `${dir}/**/*${e}`))
@@ -117,6 +126,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
     `registerViews(import.meta.glob(${JSON.stringify(['/src/**/*.tscl', ...extensions.slice(1).map((e) => `/src/pages/**/*${e}`)])}))\n` +
     `export { render }\n` +
+    // The endpoint modules, also for the build's openapi option (#1596), which loads defineHandler() modules for their schemas.
+    `export const __cl_endpoints = import.meta.glob(['/src/pages/**/*.ts', '!/src/pages/**/*.load.ts', '!/src/pages/**/*.d.ts', '!/src/pages/**/+*'])\n` +
     `export default createHandler(import.meta.glob(${glob('/src/pages')}), {\n` +
     `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
     `  data: import.meta.glob('/src/pages/**/*.load.ts'),\n` +
@@ -126,7 +137,9 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  componentData: { ...import.meta.glob(['/src/**/*.load.ts', '!/src/pages/**']), ...import.meta.glob('/src/pages/**/+layout.load.ts') },\n` +
     // Endpoints: the other .ts files under src/pages, exporting GET, POST, … (see the server reference).
     `  guards: import.meta.glob('/src/pages/**/+guard.{ts,js,mts,mjs}'),\n` +
-    `  endpoints: import.meta.glob(['/src/pages/**/*.ts', '!/src/pages/**/*.load.ts', '!/src/pages/**/*.d.ts', '!/src/pages/**/+*']),\n` +
+    `  endpoints: __cl_endpoints,\n` +
+    // Helper modules (#1595): .ts files there that export no method, read from their source; not server routes.
+    `  helpers: ${JSON.stringify(helperModules(root))},\n` +
     `  modes: ${JSON.stringify(modes)},\n` +
     `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
     `  client: ${JSON.stringify(client)},\n` +

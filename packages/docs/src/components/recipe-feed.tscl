@@ -2,32 +2,37 @@
      answer replaces them, and a failure takes them back with the reason. --}}
 
 <script>
-  import { json, request, resource } from 'clarusjs/fetch'
+  import { api, resource } from 'clarusjs/fetch'
   let fail = state(false)
   let draft = state('')
   let problem = state('')
   let liking = state([]) // posts with a like on its way: one at a time per post, so a rollback can't race another
+  let posting = state([]) // posts on their way, shown at once with a temporary (negative) id
   let temp = 0
-  const feed = resource(({ signal }) => json('/api/demo-posts', { signal }))
-  const url = () => '/api/demo-posts' + (fail ? '?fail=1' : '')
+  // api() calls an endpoint by its route, under the site's base; its answer is typed from the endpoint ({ posts }).
+  const feed = resource(({ signal }) => api('/api/demo-posts', 'GET', {}, { signal }))
+  const send = (body) => api('/api/demo-posts', 'POST', { query: fail ? { fail: 1 } : {}, body })
   const why = (e) => e?.data?.error ?? 'It failed.' // the server's message, from a non-2xx answer
   // Swap the post with this id for another, or for nothing.
-  const replace = (id, post) => feed.mutate({ posts: feed.value.posts.flatMap((p) => (p.id === id ? (post ? [post] : []) : [p])) })
+  const replace = (id, post) => feed.mutate({ posts: (feed.value?.posts ?? []).flatMap((p) => (p.id === id ? (post ? [post] : []) : [p])) })
   // Each post and each like is its own call, several at once: plain async functions. (One action() would make a
   // second post, sent while the first is on its way, join the first.)
   async function post() {
     const text = draft.trim()
     if (!text) return
-    const pending = { id: 'new-' + ++temp, text, likes: 0, liked: false, pending: true }
-    feed.mutate({ posts: [pending, ...feed.value.posts] }) // shown now
+    const pending = { id: -++temp, text, likes: 0, liked: false }
+    feed.mutate({ posts: [pending, ...(feed.value?.posts ?? [])] }) // shown now
+    posting = [...posting, pending.id]
     draft = ''
     problem = ''
     try {
-      replace(pending.id, await request(url(), { method: 'POST', body: { text } })) // the server's copy, with its id
+      replace(pending.id, await send({ text })) // the server's copy, with its id
     } catch (e) {
       replace(pending.id, null) // taken back
       if (!draft) draft = text // to try again, unless a newer draft was typed meanwhile
       problem = why(e)
+    } finally {
+      posting = posting.filter((id) => id !== pending.id)
     }
   }
   async function toggle(post) {
@@ -37,7 +42,7 @@
     liking = [...liking, post.id]
     problem = ''
     try {
-      replace(post.id, await request(url(), { method: 'POST', body: { like: post.id, on } }))
+      replace(post.id, await send({ like: post.id, on }))
     } catch (e) {
       replace(post.id, post) // back to how it was
       problem = why(e)
@@ -59,9 +64,9 @@
   @if (feed.value) {
     <ul>
       @for (p of feed.value.posts; track p.id) {
-        <li [class]="p.pending ? 'pending' : ''">
+        <li [class]="posting.includes(p.id) ? 'pending' : ''">
           <span>{{ p.text }}</span>
-          @if (p.pending) {
+          @if (posting.includes(p.id)) {
             <small class="muted">Posting…</small>
           } @else {
             <button

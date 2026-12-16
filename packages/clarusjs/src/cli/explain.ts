@@ -3,7 +3,7 @@
 // project's files).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
-import { TS } from '../compiler/strip-types.ts'
+import { exportedMethods } from '../check/endpoint-exports.ts'
 import { isPageFile, routeFromFile, routeOrder, routeRegex } from '../server/handler.ts'
 import type { Attach, Manifest, RouteInfo } from '../vite/manifest.ts'
 
@@ -195,17 +195,8 @@ function describeFlow(path: string, key: string, t: FlowTrace): string {
   ].join('\n')
 }
 
-const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
-type Export = { type: string; exportKind?: string; declaration?: { id?: { name: string }; declarations?: { id: { name?: string } }[] } | null; specifiers?: { exportKind?: string; exported: { name?: string; value?: string } }[] }
-// Whether a module exports a handler at run time, as the server checks (its value exports, by exported name: not
-// export { GET as limit }, nor a type-only export, which is erased). One that doesn't parse is left an endpoint.
-const answers = (src: string): boolean => {
-  let body: Export[]
-  try { body = (TS.parse(src, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: Export[] }).body } catch { return true }
-  return body.some((n) => n.type === 'ExportNamedDeclaration' && n.exportKind !== 'type' && (n.declaration
-    ? (n.declaration.declarations?.map((d) => d.id.name) ?? [n.declaration.id?.name]).some((x) => METHODS.includes(x!))
-    : (n.specifiers ?? []).some((x) => x.exportKind !== 'type' && METHODS.includes((x.exported.name ?? x.exported.value)!))))
-}
+// Whether a module exports a handler at run time, as the server checks. One that doesn't parse is left an endpoint.
+const answers = (src: string): boolean => exportedMethods(src)?.length !== 0
 
 /** The project's src/pages files and handle(), for flowTrace. */
 function projectFiles(root: string): ProjectFiles {

@@ -1,0 +1,218 @@
+// The endpoint manifest (#1595): each endpoint's route, methods, params and, for a defineHandler(), its schemas as JSON
+// Schema; and the OpenAPI 3.1 document made from it. For the dev server (/__clarusjs/openapi.json, the plugin's
+// api.endpoints() for devtools) and the build's openapi option (#1596).
+
+import { spawn } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { relative, resolve } from 'node:path'
+import { exportedMethods, importsFrom } from '../check/endpoint-exports.ts'
+import { isEndpointFile } from '../check/route-types.ts'
+import { routeFromFile } from '../server/handler.ts'
+import type { StandardSchemaV1 } from '../server/endpoint.ts'
+
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+type JsonSchema = Record<string, unknown>
+type Part = 'params' | 'query' | 'body' | 'response'
+/** One endpoint: its route and file, and per method its params and schemas (null: a schema with no JSON Schema). */
+export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes?: string[] }[] }
+
+/** What one method's handler says of itself: its defineHandler() schemas as JSON Schema (null: none), and why one is missing. */
+export type MethodInfo = { schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes: string[] }
+
+/**
+ * A defineHandler() handler's schemas as JSON Schema, through Standard JSON Schema (null, with a note, for one without it or
+ * whose converter throws); nothing for a plain handler. Self-contained: the build runs its source in another process.
+ */
+export function methodSchemas(handler: unknown): MethodInfo {
+  const own = typeof handler === 'function' ? (handler as unknown as Record<symbol, Partial<Record<string, StandardSchemaV1>>>)[Symbol.for('clarusjs.endpoint')] : undefined
+  const schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Record<string, unknown> | null>> = {}
+  const notes: string[] = []
+  let bodyOptional: true | undefined
+  for (const part of ['params', 'query', 'body', 'response'] as const) {
+    const schema = own?.[part]
+    if (!schema) continue
+    if (part === 'body') {
+      // A body schema that takes undefined (no body sent) makes the request body optional; an async check isn't waited for.
+      try {
+        const probe = schema['~standard'].validate(undefined) as { issues?: unknown } | Promise<unknown>
+        if (probe instanceof Promise) probe.catch(() => {})
+        else if (!probe.issues) bodyOptional = true
+      } catch {}
+    }
+    const convert = schema['~standard'].jsonSchema
+    schemas[part] = null
+    if (!convert) { notes.push(`${part}: the schema (${schema['~standard'].vendor}) has no JSON Schema converter`); continue }
+    try {
+      schemas[part] = (part === 'response' ? convert.output : convert.input)({ target: 'draft-2020-12' })
+    } catch (err) {
+      let why = '(a value that is not an Error)' // String() throws for some (Object.create(null))
+      try { why = err instanceof Error ? err.message : String(err) } catch {}
+      notes.push(`${part}: its JSON Schema failed: ${why}`)
+    }
+  }
+  return { schemas, ...(bodyOptional ? { bodyOptional } : {}), notes }
+}
+
+/** How endpointEntries() learns a defineHandler() module's schemas: by its /src/… id and the methods it exports. */
+export type Describe = (file: string, methods: string[] | null) => Promise<Record<string, MethodInfo>>
+
+/** Describe through modules `load` imports (the dev server's runner); one that fails is noted on each method. */
+export const fromModules = (load: (file: string) => Promise<Record<string, unknown>>): Describe => async (file, methods) => {
+  let mod: Record<string, unknown>
+  try { mod = await load(file) } catch (err) {
+    let why = '(a value that is not an Error)'
+    try { why = err instanceof Error ? err.message : String(err) } catch {}
+    return Object.fromEntries((methods ?? []).map((m) => [m, { schemas: {}, notes: [`couldn't load the module: ${why}`] }]))
+  }
+  return Object.fromEntries((methods ?? Object.keys(mod).filter((k) => METHODS.includes(k))).map((m) => [m, methodSchemas(mod[m])]))
+}
+
+// ponytail: a defineHandler() module is told by its import from clarusjs/server (named or namespace; a module importing
+// only other things from there is loaded for nothing); one made through your own wrapper is listed as a plain endpoint
+// (methods and params, no schemas). Describe every module to see through wrappers.
+const usesEndpoint = (source: string) => importsFrom(source, 'clarusjs/server')
+const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
+
+/**
+ * Describe through the built server (#1596): its defineHandler() modules loaded in a fresh Node process, all at once (as
+ * prerendering runs it). A module that fails to load fails the build, naming its file.
+ */
+export function fromBuild(serverEntry: string, root: string): Describe {
+  let all: Promise<Record<string, Record<string, MethodInfo>>> | undefined
+  const wanted = () => Object.fromEntries(endpointSources(root).filter((e) => !e.methods || usesEndpoint(readFileSync(resolve(root, e.file), 'utf8'))).map((e) => [`/${e.file}`, e.methods]))
+  return async (file) => (await (all ??= described(serverEntry, wanted())))[file] ?? {}
+}
+
+async function described(serverEntry: string, wanted: Record<string, string[] | null>): Promise<Record<string, Record<string, MethodInfo>>> {
+  const script = `
+    import { writeSync } from 'node:fs'
+    import { pathToFileURL } from 'node:url'
+    const methodSchemas = ${methodSchemas.toString()}
+    const [entry, wanted] = process.argv.slice(1)
+    const { __cl_endpoints } = await import(pathToFileURL(entry).href)
+    const out = {}
+    for (const [file, methods] of Object.entries(JSON.parse(wanted))) {
+      let mod
+      try {
+        mod = await __cl_endpoints[file]()
+      } catch (err) {
+        process.stderr.write(file.slice(1) + ': ' + (err && err.message || err))
+        process.exit(1)
+      }
+      out[file] = Object.fromEntries((methods ?? Object.keys(mod).filter((k) => ${JSON.stringify(METHODS)}.includes(k))).map((m) => [m, methodSchemas(mod[m])]))
+    }
+    writeSync(3, JSON.stringify(out))
+    process.exit(0) // a module's timer or open handle must not hold the build
+  `
+  // Its result on its own pipe (fd 3): stdout and stderr are the app's, for its logs.
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, serverEntry, JSON.stringify(wanted)], { stdio: ['ignore', 'inherit', 'pipe', 'pipe'] })
+  let stderr = ''
+  let result = ''
+  child.stderr!.setEncoding('utf8').on('data', (d: string) => { stderr += d })
+  ;(child.stdio[3] as NodeJS.ReadableStream).setEncoding('utf8').on('data', (d: string) => { result += d })
+  const status = await new Promise<number | null>((done, fail) => { child.on('error', fail); child.on('close', done) })
+  if (status !== 0 || !result) throw new Error(`openapi: ${stderr.trim() || `loading the endpoints failed (exit ${status})`}`)
+  return JSON.parse(result) as Record<string, Record<string, MethodInfo>>
+}
+
+/** Every endpoint under `root`'s src/pages, read from its source; `describe` is asked only for defineHandler() modules. */
+export async function endpointEntries(root: string, describe: Describe): Promise<EndpointEntry[]> {
+  const entries: EndpointEntry[] = []
+  for (const { file, methods } of endpointSources(root)) {
+    const route = routeFromFile(`/${file}`)
+    // An export * module's methods are known only by loading it (as the server does).
+    const info = !methods || usesEndpoint(readFileSync(resolve(root, file), 'utf8')) ? await describe(`/${file}`, methods) : {}
+    entries.push({ route, file, methods: (methods ?? Object.keys(info)).map((method) => {
+      const { schemas = {}, bodyOptional, notes = [] } = info[method] ?? {}
+      return { method, params: paramsOf(route), schemas, ...(bodyOptional ? { bodyOptional } : {}), ...(notes.length ? { notes } : {}) }
+    }) })
+  }
+  return entries.sort((a, b) => (a.route < b.route ? -1 : 1))
+}
+
+/** The endpoint files under src/pages (relative, forward slashes) that export a method, with those methods (null: export *, known by loading it). */
+export function endpointSources(root: string): { file: string; methods: string[] | null }[] {
+  const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
+  return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/')).filter(isEndpointFile)
+    .map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) })).filter((e) => e.methods?.length !== 0)
+}
+
+// A schema's $defs become components (named as they were, a clash numbered), with the #/$defs/ refs to them.
+// ponytail: the same $defs in two schemas are kept twice (Node, Node2); compare them to share one.
+function hoist(schema: JsonSchema | null | undefined, components: Record<string, JsonSchema>): JsonSchema | null | undefined {
+  if (!schema?.$defs) return schema
+  const { $defs, ...rest } = schema as JsonSchema & { $defs: Record<string, JsonSchema> }
+  const names: Record<string, string> = {}
+  for (const name of Object.keys($defs)) {
+    let n = name
+    for (let i = 2; n in components || n === 'Problem' || Object.values(names).includes(n); i++) n = `${name}${i}`
+    names[name] = n
+  }
+  // Only $ref values: a const, enum, default or property name that reads #/$defs/… is data.
+  const rebase = <T>(x: T): T => (Array.isArray(x) ? x.map(rebase) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => {
+    const n = k === '$ref' && typeof v === 'string' && v.startsWith('#/$defs/') ? names[v.slice(8)] : undefined
+    return [k, n ? `#/components/schemas/${n}` : rebase(v)]
+  })) : x) as T
+  for (const [name, def] of Object.entries($defs)) components[names[name]!] = rebase(def)
+  return rebase(rest)
+}
+
+const pascal = (s: string) => s.replace(/(^|[^a-zA-Z0-9]+)([a-zA-Z0-9])/g, (_, __, c: string) => c.toUpperCase())
+const PROBLEM = { description: 'Problem details', content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+/**
+ * The OpenAPI 3.1 document for `entries`. A schema with no JSON Schema is `{}`, with the reason in `x-clarusjs-note`;
+ * under a `base` (the site's), that is its server.
+ */
+export function toOpenApi(entries: EndpointEntry[], info: { title: string; version: string }, base = '/'): Record<string, unknown> {
+  const paths: Record<string, Record<string, unknown>> = {}
+  const components: Record<string, JsonSchema> = {}
+  const ids = new Set<string>()
+  const sources: Record<string, string> = {} // path → the routes that map to it, for a note when there are two
+  for (const { route, file, methods } of entries) {
+    const segments = route.split('/').filter(Boolean)
+    const tag = (segments[0] === 'api' ? segments[1] : segments[0])?.replace(/^\[+\.*|\]+$/g, '') ?? 'root'
+    const path = route.replace(/\[+(?:\.\.\.)?([^\]]+)\]+/g, '{$1}')
+    const id = segments.map((s) => (s.startsWith('[') ? 'By' + pascal(s.replace(/[[\].]/g, '')) : pascal(s))).join('')
+    const item: Record<string, unknown> = (paths[path] ??= {}) // [id] and [...id] are both /{id}
+    if (sources[path]) item['x-clarusjs-note'] = [`${sources[path]} and ${route} (${file}) map to this path`]
+    sources[path] = sources[path] ? `${sources[path]}, ${route} (${file})` : `${route} (${file})`
+    for (const { method, params, schemas: own, bodyOptional, notes } of methods) {
+      const taken = item[method.toLowerCase()] as { 'x-clarusjs-note'?: string[] } | undefined
+      if (taken) { (taken['x-clarusjs-note'] ??= []).push(`${method} ${route} (${file}) maps to this path too, and is left out`); continue }
+      const schemas = Object.fromEntries(Object.entries(own).map(([part, s]) => [part, hoist(s, components)])) as typeof own
+      let operationId = method.toLowerCase() + id
+      for (let i = 2; ids.has(operationId); i++) operationId = method.toLowerCase() + id + i // foo-bar, foo_bar
+      ids.add(operationId)
+      const props = (s: JsonSchema | null | undefined) => ((s?.properties ?? {}) as Record<string, JsonSchema>)
+      const required = (s: JsonSchema | null | undefined) => ((s?.required ?? []) as string[])
+      const parameters = [
+        ...params.map((name) => ({ name, in: 'path', required: true, schema: props(schemas.params)[name] ?? { type: 'string' } })),
+        ...Object.entries(props(schemas.query)).map(([name, schema]) => ({ name, in: 'query', required: required(schemas.query).includes(name), schema })),
+      ]
+      const checked = 'params' in schemas || 'query' in schemas || 'body' in schemas
+      item[method.toLowerCase()] = {
+        operationId,
+        tags: [tag],
+        ...(parameters.length ? { parameters } : {}),
+        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: { 'application/json': { schema: schemas.body ?? {} } } } } : {}),
+        responses: {
+          '200': 'response' in schemas ? { description: 'OK', content: { 'application/json': { schema: schemas.response ?? {} } } } : { description: 'OK' },
+          ...(checked ? { '400': PROBLEM } : {}),
+          ...('body' in schemas ? { '413': PROBLEM } : {}),
+        },
+        ...(notes?.length ? { 'x-clarusjs-note': notes } : {}),
+      }
+    }
+  }
+  return {
+    openapi: '3.1.0',
+    info,
+    ...(base.startsWith('/') && base !== '/' ? { servers: [{ url: base.replace(/\/$/, '') }] } : {}),
+    paths,
+    components: { schemas: { ...components, Problem: { type: 'object', properties: {
+      type: { type: 'string' }, title: { type: 'string' }, status: { type: 'integer' }, part: { enum: ['params', 'query', 'body'] },
+      issues: { type: 'array', items: { type: 'object', properties: { message: { type: 'string' }, path: { type: 'array', items: { type: ['string', 'number'] } } } } },
+    } } } },
+  }
+}

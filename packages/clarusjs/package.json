@@ -90,7 +90,8 @@
     "typescript-beta": "npm:typescript@7.1.0-beta",
     "typescript6": "npm:@typescript/typescript6@6.0.2",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public",

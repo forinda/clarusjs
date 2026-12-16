@@ -157,6 +157,55 @@ test('#184: href() is typed against the routes through the generated routes.d.ts
   expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/server/links.ts:3 TS2345', 'src/server/links.ts:4 TS2554'])
 })
 
+test('#1594: check writes .clarusjs/endpoints.d.ts: each endpoint route and its methods; helpers and loaders are not endpoints', () => {
+  const root = project({
+    'src/pages/index.tscl': '<p>home</p>\n',
+    'src/pages/api/users/[id].ts': 'export const GET = () => new Response()\nexport const PATCH = () => new Response()\n',
+    'src/pages/api/helpers.ts': 'export const helper = 1\n',
+    'src/pages/index.load.ts': 'export const load = () => ({})\n',
+  })
+  check({ root, typescript })
+  const out = readFileSync(resolve(root, '.clarusjs/endpoints.d.ts'), 'utf8')
+  expect(out).toContain('"/api/users/[id]": { GET: typeof import("../src/pages/api/users/[id].ts").GET; PATCH:')
+  expect(out).not.toMatch(/helpers|load/)
+})
+
+test('#1594: api() is typed against the endpoints through the generated endpoints.d.ts: route, method, params, query, body and answer', () => {
+  const root = project({
+    'src/pages/index.tscl': '<p>home</p>\n',
+    'src/pages/api/users/[id].ts': [
+      "import { defineHandler } from 'clarusjs/server'",
+      "import { z } from 'zod'",
+      'export const PATCH = defineHandler({',
+      '  params: z.object({ id: z.coerce.number() }), query: z.object({ notify: z.stringbool().optional() }), body: z.object({ name: z.string() }),',
+      '}, ({ params }) => ({ id: params.id, at: new Date() }))',
+      "export const GET = () => new Response('x')",
+      "export const DELETE = defineHandler({}, () => new Response(null, { status: 204 }))",
+      '',
+    ].join('\n'),
+    'src/pages/api/files/[...path].ts': "import { defineHandler } from 'clarusjs/server'\nexport const GET = defineHandler({}, ({ params }) => ({ path: params.path }))\n",
+    'src/server/calls.ts': [
+      "import { api } from 'clarusjs/fetch'",
+      "export const ok = async () => { const r = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, query: { notify: 'true' }, body: { name: 'Ada' } }); const at: string = r.at; const id: number = r.id; return [at, id] }",
+      "export const typo = () => api('/api/user/[id]', 'GET', { params: { id: '1' } })",
+      "export const method = () => api('/api/users/[id]', 'PUT', { params: { id: '1' } })",
+      "export const missing = () => api('/api/users/[id]', 'PATCH', { params: { id: 1 } })",
+      "export const extra = () => api('/api/users/[id]', 'PATCH', { params: { id: 1 }, body: { name: 'a', age: 1 } })",
+      "export const plain = async () => { const v: number = await api('/api/users/[id]', 'GET', { params: { id: '1' } }); return v }",
+      "export const rest = async () => { const r = await api('/api/files/[...path]', 'GET', { params: { path: 'a/b' } }); const p: string = r.path; return p }",
+      "export const dated = async () => { const r = await api('/api/users/[id]', 'PATCH', { params: { id: 1 }, body: { name: 'a' } }); const d: Date = r.at; return d }",
+      "export const noParams = () => api('/api/files/[...path]', 'GET')",
+      "export const raw = async () => { const v: number = await api('/api/users/[id]', 'DELETE', { params: { id: '1' } }); return v }",
+      '',
+    ].join('\n'),
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules/zod'), resolve(root, 'node_modules/zod'), 'junction')
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line}`)).toEqual([3, 4, 5, 6, 7, 9, 10, 11].map((n) => `src/server/calls.ts:${n}`))
+})
+
 test('#22: render() is typed against each view\'s inputs through the generated views.d.ts', () => {
   const root = project({
     'src/components/pill.tscl': '@input text: string\n@input tone: "info" | "tip" = "info"\n<b>{{ text }}</b>\n',
@@ -1023,3 +1072,46 @@ test('#833: (clsoe) and a component with 35 events: every event named, once', ()
     `src/pages/index.tscl:6 "nope" is not an event of <many-events>: ${names}`,
   ])
 }, 30_000) // tsc processes: slow on Windows runners
+
+test('#1597 review: api() types: plain bodies, optional and form bodies, filename params, HEAD, empty answers, readers, export * and destructured exports', () => {
+  const root = project({
+    'src/pages/index.tscl': '<p>home</p>\n',
+    'src/pages/api/posts.ts': [
+      "import { defineHandler } from 'clarusjs/server'",
+      "import { z } from 'zod'",
+      'export const POST = defineHandler({ body: z.object({ name: z.string().optional() }) }, () => ({ ok: true as const, note: undefined as string | undefined }))',
+      'export const PUT = defineHandler({ body: z.object({ name: z.string() }) }, () => undefined)',
+      'export const DELETE = defineHandler({}, () => (Math.random() > 0.5 ? { gone: true } : undefined))',
+      'export const GET = defineHandler({}, () => ({ n: 1 }))',
+      '',
+    ].join('\n'),
+    'src/pages/api/raw.ts': "export const POST = () => new Response('x')\n",
+    'src/pages/api/items/[id].ts': "import { defineHandler } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const GET = defineHandler({ params: z.object({ extra: z.string().optional() }) }, () => null)\n",
+    'src/pages/api/star.ts': "export * from '../../handlers/star.ts'\n",
+    'src/handlers/star.ts': "export const GET = () => new Response('x')\nexport const helper = 1\n",
+    'src/pages/api/split.ts': "const h = { GET: () => new Response('x') }\nexport const { GET } = h\n",
+    'src/server/calls.ts': [
+      "import { api } from 'clarusjs/fetch'",
+      "export const plainBody = () => [api('/api/raw', 'POST', { body: { a: 1 } }), api('/api/raw', 'POST', { body: new FormData() })]",
+      "export const omitted = () => api('/api/posts', 'POST')",
+      "export const empty = () => api('/api/posts', 'POST', { body: {} })",
+      "export const form = () => api('/api/posts', 'POST', { body: new FormData() })",
+      "export const noId = () => api('/api/items/[id]', 'GET')",
+      "export const head = async () => { const v: undefined = await api('/api/posts', 'HEAD'); return v }",
+      "export const optional = async () => { const r = await api('/api/posts', 'POST', { body: {} }); const n: string = r.note; return n }",
+      "export const nothing = async () => { const v: undefined = await api('/api/posts', 'PUT', { body: { name: 'a' } }); return v }",
+      "export const maybe = async () => { const r = await api('/api/posts', 'DELETE'); return r.gone }",
+      "export const asResponse = () => api('/api/posts', 'GET', {}, { as: 'response' })",
+      "export const star = () => api('/api/star', 'GET')",
+      "export const split = () => api('/api/split', 'GET')",
+      "const reader = { as: 'response' as const, signal: new AbortController().signal }",
+      "export const viaVariable = () => api('/api/posts', 'GET', {}, reader)",
+      '',
+    ].join('\n'),
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules/zod'), resolve(root, 'node_modules/zod'), 'junction')
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.message.slice(0, 90)}`)).toEqual([3, 6, 8, 10, 11, 15].map((n) => expect.stringContaining(`src/server/calls.ts:${n} `)))
+})
