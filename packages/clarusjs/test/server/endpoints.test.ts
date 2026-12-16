@@ -60,6 +60,11 @@ test('a handler that returns something else is a 500; a module without methods i
   expect((await call('/api/helpers')).status).toBe(404)
 })
 
+test('#1595: a module the build found exports no method (helpers) is not a server route', () => {
+  const site = createHandler({}, { endpoints: { '/src/pages/api/items.ts': async () => ({ GET: () => new Response() }), '/src/pages/api/helpers.ts': async () => ({}) as never }, helpers: ['/src/pages/api/helpers.ts'] })
+  expect(site.serverRoutes).toEqual(['/api/items'])
+})
+
 test('endpoints are server routes (for preview, adapters and the manifest); pages still answer', async () => {
   expect(h.serverRoutes).toEqual(expect.arrayContaining(['/api/items', '/api/items/[id]']))
   expect(h.isServerPath('/api/items/9')).toBe(true)

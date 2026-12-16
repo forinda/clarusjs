@@ -1,6 +1,8 @@
 // The dev server: pages through the server entry (with Vite's client on every page, so any edit reaches it),
 // redirects, and pages compiled again when a component or a +layout.tscl is added or removed.
+import { endpointEntries, toOpenApi, type EndpointEntry } from './endpoint-manifest.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
@@ -40,10 +42,27 @@ function guardForwardConsole(server: ViteDevServer): void {
   }) as typeof hot.on
 }
 
+/** The endpoint manifest from the dev server (#1595): endpoint() modules loaded through its SSR runner, fresh. */
+export function devManifest(server: ViteDevServer): Promise<EndpointEntry[]> {
+  return endpointEntries(server.config.root, async (file) => {
+    const env = server.environments.ssr
+    if (!isRunnableDevEnvironment(env)) throw new Error('the ssr environment does not run modules')
+    return env.runner.import(file)
+  })
+}
+
 /** The plugin's configureServer. */
 export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects'>, isComponent: (file: string) => boolean): () => void {
   const limit = bodyLimit()
   trackSoft(server)
+  // The OpenAPI document of the app's endpoints (#1595), made on each request, so an edited schema shows at once.
+  server.middlewares.use('/__clarusjs/openapi.json', (_req, res) => {
+    const pkg = resolve(server.config.root, 'package.json')
+    const own = existsSync(pkg) ? (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: string; version?: string }) : {}
+    devManifest(server).then((entries) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(toOpenApi(entries, { title: own.name ?? 'app', version: own.version ?? '0.0.0' }), null, 2))
+    }, (err: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(`clarusjs: couldn't list the endpoints: ${err.message}`))
+  })
   guardForwardConsole(server)
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.

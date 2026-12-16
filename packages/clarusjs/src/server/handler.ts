@@ -458,6 +458,8 @@ export function createHandler(
     componentData?: Record<string, () => Promise<DataModule>>
     /** Endpoints: .ts files under src/pages (not .load.ts) exporting GET, POST, … handlers. */
     endpoints?: Record<string, () => Promise<EndpointModule>>
+    /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
+    helpers?: string[]
   } = {},
 ): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
@@ -587,7 +589,7 @@ export function createHandler(
     /** site.url: request URLs' origin on Node. */
     site: options.site?.url,
     /** Routes rendered per request ('server' mode), as their files name them. */
-    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.map((r) => r.path)].sort(),
+    serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
     isServerPath(pathname) {
       const trim = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
