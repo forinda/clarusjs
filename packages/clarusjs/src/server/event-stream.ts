@@ -1,0 +1,82 @@
+// #1611: server-sent events from an endpoint. The framing, the headers that keep proxies and compression from holding
+// events back, keep-alive comments, and a signal that aborts when the reader goes away (the Node adapter cancels the
+// body when the client closes; Workers do the same).
+
+/**
+ * One server-sent event. `data` is sent as is when it's a string, otherwise as JSON.
+ * @see https://clarusjs.com/reference/server#eventstream
+ */
+export type ServerEvent = { data: unknown; event?: string; id?: string; retry?: number }
+
+/**
+ * What an event stream's source gets: `send()` writes one event; `signal` aborts when the reader goes away.
+ * @see https://clarusjs.com/reference/server#eventstream
+ */
+export type EventStream = { send(event: ServerEvent): void; signal: AbortSignal }
+
+const encoder = new TextEncoder()
+// A line break in a field would start another field (an injected `id:` or `data:`): removed.
+const field = (value: string) => value.replace(/[\r\n]/g, '')
+
+function frame({ data, event, id, retry }: ServerEvent): string {
+  let out = ''
+  if (event !== undefined) out += `event: ${field(event)}\n`
+  if (id !== undefined) out += `id: ${field(id)}\n`
+  if (retry !== undefined) out += `retry: ${Math.max(0, Math.floor(retry))}\n`
+  const text = typeof data === 'string' ? data : JSON.stringify(data)
+  for (const line of String(text).split(/\r\n|\r|\n/)) out += `data: ${line}\n`
+  return out + '\n'
+}
+
+/**
+ * A `Response` of server-sent events, for an endpoint to return. `source` sends events until it returns (the
+ * stream ends) or throws (the stream fails, reported as an endpoint's failed response is). It stops when the
+ * reader goes away: `signal` aborts, and `send()` does nothing after that. A comment goes every `keepAlive` ms
+ * (default 15 s) while nothing is sent, so proxies don't close a quiet connection.
+ *
+ * @example
+ * ```ts
+ * export const GET: RequestHandler = () => eventStream(async ({ send, signal }) => {
+ *   for (let n = 1; n <= 5 && !signal.aborted; n++) {
+ *     send({ event: 'tick', id: String(n), data: { n } })
+ *     await new Promise((next) => setTimeout(next, 1000))
+ *   }
+ * })
+ * ```
+ * @see https://clarusjs.com/reference/server#eventstream
+ */
+export function eventStream(source: (stream: EventStream) => void | Promise<void>, options: { keepAlive?: number; headers?: HeadersInit } = {}): Response {
+  const gone = new AbortController()
+  let timer: ReturnType<typeof setInterval> | undefined
+  let open = true
+  let quiet = true // nothing sent since the last keep-alive tick
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const write = (text: string) => { if (open && !gone.signal.aborted) controller.enqueue(encoder.encode(text)) }
+      // ponytail: send() doesn't wait for the reader; a source faster than a slow reader grows the queue. Add an
+      // awaitable send() (resolving once controller.desiredSize > 0) when a source needs backpressure.
+      const send = (event: ServerEvent) => { quiet = false; write(frame(event)) }
+      const end = (err?: unknown) => {
+        if (!open) return
+        open = false
+        clearInterval(timer)
+        if (gone.signal.aborted) return
+        if (err === undefined) controller.close()
+        else controller.error(err)
+      }
+      timer = setInterval(() => { if (quiet) write(': ping\n\n'); quiet = true }, options.keepAlive ?? 15_000)
+      ;(async () => source({ send, signal: gone.signal }))().then(() => end(), end)
+    },
+    cancel() {
+      open = false
+      clearInterval(timer)
+      gone.abort()
+    },
+  })
+  const headers = new Headers(options.headers)
+  headers.set('content-type', 'text/event-stream; charset=utf-8')
+  // no-transform: compression (vite preview's, a CDN's) would hold events back to fill its blocks.
+  headers.set('cache-control', 'no-cache, no-transform')
+  headers.set('x-accel-buffering', 'no')
+  return new Response(body, { headers })
+}

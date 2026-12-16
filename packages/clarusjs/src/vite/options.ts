@@ -157,6 +157,13 @@ export type ClarusOptions = {
  */
 export type ApiOptions = {
   /**
+   * The most a request body may hold, in bytes, for every endpoint and page: the server refuses more with 413, and a
+   * defineHandler() without its own `bodyLimit` takes it too. `BODY_LIMIT` (environment) wins over it at run time.
+   * Default 1 MB. A host's own request limit still applies.
+   * @see https://clarusjs.com/reference/vite-plugin#apibodylimit
+   */
+  bodyLimit?: number
+  /**
    * At build, write the OpenAPI 3.1 document of the app's endpoints into dist/client: at `/openapi.json`, or at `path`.
    * Its `info` comes from package.json's name and version unless given. The defineHandler() modules are loaded from the
    * built server for their schemas: one that fails to load fails the build. Default false (the dev server always

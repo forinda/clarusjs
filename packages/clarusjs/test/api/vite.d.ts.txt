@@ -1,5 +1,6 @@
 // ApiOptions
 export type ApiOptions = {
+    bodyLimit?: number;
     openapi?: boolean | {
         path?: string;
         info?: {

@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, and `status()` {since=0.28.0}.
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0} and [`platform`](#platform) {since=0.29.0}.
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
 
@@ -54,6 +54,29 @@ export async function load({ params, status }: LoadContext) {
 - **The page's own `load()` only.** A layout's `+layout.load.ts` or a component's loader can't set it: calling it there is an error.
 - **[Fragment navigation](/guide/fragment-navigation)** gets the page's fragment with the status too, and loads the page normally instead of swapping it in.
 - [Guards](#guard) and [endpoints](#endpoints) don't get `status()`: a guard returns [`error()`](#error), an endpoint its own `Response`.
+
+## platform {since=0.29.0}
+
+What the host passes with the request, to a `load()`, a [guard](#guard) and an [endpoint](#endpoints): on [Cloudflare](/guide/deploy#cloudflare), the Worker's `env` (its bindings: variables, secrets, R2 buckets, KV, D1) and `ctx` (`waitUntil()`). Undefined on Node, where `process.env` holds the variables and services are reached by their SDKs.
+
+```ts
+// src/pages/api/files/[key].ts
+import type { RequestHandler } from 'clarusjs/server'
+
+export const PUT: RequestHandler = async ({ params, request, platform }) => {
+  await platform!.env.FILES.put(params.key, request.body)
+  return new Response(null, { status: 204 })
+}
+```
+
+Type it for your app by adding to the `Platform` interface, with the types Wrangler generates (`wrangler types`):
+
+```ts
+// src/env.d.ts
+declare module 'clarusjs/server' {
+  interface Platform { env: Env; ctx: ExecutionContext }
+}
+```
 
 ## cookies
 
@@ -137,7 +160,7 @@ export const handle: Handle = async ({ cookies, locals, resolve }) => {
 type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
 ```
 
-An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
+An optional `handleError` export in `src/server.ts` hears every unexpected server error: a `load()`, render, guard, endpoint or `handle()` that throws, and an endpoint's streamed response whose source fails after its headers were sent (the answer then ends early; it is logged too). A client that leaves mid-stream is not an error. It gets the error, the request and its [locals](#locals), and is where you report it to an error tracker.
 
 ```ts
 // src/server.ts
@@ -187,6 +210,7 @@ To have the params, query and body checked and typed by a schema first, wrap the
 - **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
 - **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).
+- **Body size:** a body over the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), `BODY_LIMIT`, 1 MB by default) gets `413`, with [problem details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`: `{ type, title, status }`), as `defineHandler()`'s refusals are. An endpoint that takes more sets its own, which may be above the site's: `export const config = { bodyLimit: 50_000_000 }` in its file, or `bodyLimit` in [`defineHandler()`](#definehandler)'s schemas. A host's own request limit still applies.
 
 ## defineHandler() {since=0.29.0}
 
@@ -220,7 +244,7 @@ export const PATCH = defineHandler({
 - **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
 - **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array and a file a `File`. A `GET` or `HEAD` has no body: its schema sees `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
-- **`bodyLimit`:** the most bytes a body may have, 1 MB (1,048,576) by default.
+- **`bodyLimit`:** the most bytes a body may have, which may be above the site's limit (the server lets this route's body through); by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB).
 
 ### Returns
 
@@ -246,6 +270,41 @@ The dev server serves an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) doc
 To publish it with the site, set the plugin's [`api.openapi`](/reference/vite-plugin#apiopenapi) option: the build writes it to `dist/client`.
 
 This site's [optimistic feed](/guide/fetching-recipes#a-feed-posts-and-likes-optimistic) posts to a `defineHandler()` with a hand-written schema (`src/pages/api/demo-posts.ts`): a body of the wrong shape gets the 400 above.
+
+## eventStream() {since=0.29.0}
+
+```ts
+function eventStream(source: (stream: { send(event: ServerEvent): void; signal: AbortSignal }) => void | Promise<void>, options?: { keepAlive?: number; headers?: HeadersInit }): Response
+type ServerEvent = { data: unknown; event?: string; id?: string; retry?: number }
+```
+
+A `Response` of [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events), for an endpoint to return. The browser reads it with `new EventSource(url)`.
+
+```ts
+// src/pages/api/clock.ts
+import { eventStream, type RequestHandler } from 'clarusjs/server'
+
+export const GET: RequestHandler = () =>
+  eventStream(async ({ send, signal }) => {
+    while (!signal.aborted) {
+      send({ event: 'tick', data: { now: Date.now() } })
+      await new Promise((next) => setTimeout(next, 1000))
+    }
+  })
+```
+
+### Parameters
+
+- **`source`:** sends events with `send()` until it returns (the stream ends) or throws (the stream fails, and it's reported as an endpoint's failed response is, to [`handleError()`](#handleerror)).
+- **`send(event)`:** `data` goes as is when it's a string, otherwise as JSON; each of its lines is a `data:` line. `event`, `id` and `retry` are optional; a line break in `event` or `id` is removed.
+- **`signal`:** aborts when the reader goes away (the tab closes, `EventSource.close()`). Stop there, and pass it to work you start. `send()` does nothing after it.
+- **`options.keepAlive`:** a comment line every so many milliseconds while nothing is sent, 15 s by default, so a proxy doesn't close a quiet connection.
+- **`options.headers`:** more headers for the answer.
+
+### Caveats
+
+- **Nothing holds events back:** the answer is `Cache-Control: no-cache, no-transform` (a CDN or proxy neither caches nor compresses it) and `X-Accel-Buffering: no` (nginx sends each event as it comes).
+- **Serverless hosts limit how long a function runs.** A stream that should last longer than that ends there; `EventSource` reconnects on its own, with `Last-Event-ID` set to the last `id` you sent.
 
 ## redirect()
 

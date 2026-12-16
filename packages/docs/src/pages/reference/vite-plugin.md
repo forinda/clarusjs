@@ -201,9 +201,19 @@ At `vite build`, writes `.br` and `.gz` copies next to each HTML, JavaScript, CS
 
 ## api {since=0.29.0}
 
-**Type:** `{ openapi?: boolean | { path?: string; info?: { title?: string; version?: string } } }`
+**Type:** `{ bodyLimit?: number; openapi?: boolean | { path?: string; info?: { title?: string; version?: string } } }`
 
 Options for your endpoints (the `.ts` files under `src/pages`).
+
+### api.bodyLimit
+
+**Type:** `number` (bytes) · **Default:** `1048576` (1 MB)
+
+The most a request body may hold, for the whole site: the dev server, `vite preview` and `clarusjs serve` answer a larger one `413`, and a [`defineHandler()`](/reference/server#definehandler) without its own `bodyLimit` takes it too. The [`BODY_LIMIT`](/guide/environment-variables) environment variable wins over it at run time, so a deploy can change it without a rebuild. A host's own request limit still applies (Vercel 4.5 MB, for example).
+
+```ts
+clarusjs({ api: { bodyLimit: 10 * 1024 * 1024 } }) // 10 MB
+```
 
 ### api.openapi
 

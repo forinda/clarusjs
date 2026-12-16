@@ -155,3 +155,67 @@ test('defineHandler(handler): without schemas, the handler gets the context and 
   const r = await app.fetch(new Request('https://x.test/api/hi?name=Ada'))
   expect(await r.json()).toEqual({ hi: 'Ada' })
 })
+
+test('#1607: an error thrown while an endpoint\'s response streams reaches handleError() and the log; a client that leaves is no error', async () => {
+  const heard: unknown[] = []
+  const broke = new Error('the source broke')
+  let cancelled = false
+  const app = createHandler({}, {
+    hooks: { handleError: ({ error }) => { heard.push(error) } },
+    endpoints: {
+      '/src/pages/api/breaks.ts': async () => ({ GET: () => new Response(new ReadableStream({ pull(c) { if (!c.desiredSize) return; c.enqueue(new TextEncoder().encode('first')); throw broke } })) }),
+      '/src/pages/api/long.ts': async () => ({ GET: () => new Response(new ReadableStream({ pull(c) { c.enqueue(new TextEncoder().encode('x')) }, cancel() { cancelled = true } })) }),
+    },
+  })
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const r = await app.fetch(new Request('https://x.test/api/breaks'))
+    expect(r.status).toBe(200)
+    await expect(r.text()).rejects.toThrow()
+    expect(heard).toEqual([broke])
+    expect(log.mock.calls.some((c) => String(c[0]).includes('src/pages/api/breaks.ts'))).toBe(true)
+    const long = await app.fetch(new Request('https://x.test/api/long'))
+    const reader = long.body!.getReader()
+    await reader.read()
+    await reader.cancel()
+    expect(cancelled).toBe(true)
+    expect(heard).toEqual([broke])
+  } finally { log.mockRestore() }
+})
+
+test('#1608: a plain endpoint that reads a chunked body past the adapter limit answers 413, not 500, and nothing is reported', async () => {
+  const { createServer } = await import('node:http')
+  const heard: unknown[] = []
+  const app = createHandler({}, {
+    hooks: { handleError: ({ error }) => { heard.push(error) } },
+    endpoints: { '/src/pages/api/plain.ts': async () => ({ POST: async ({ request }: { request: Request }) => new Response(String((await request.text()).length)) }) },
+  })
+  const server = createServer(async (req, res) => {
+    const r = await app.fetch(toRequest(req, 'http://x.test', 1000))
+    res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()))
+  })
+  await new Promise<void>((done) => server.listen(0, done))
+  const { port } = server.address() as { port: number }
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/plain`, {
+      method: 'POST', headers: { origin: 'http://x.test' }, duplex: 'half',
+      body: new ReadableStream({ async start(c) { for (let i = 0; i < 20; i++) { c.enqueue(new Uint8Array(1000).fill(120)); await new Promise((r) => setTimeout(r, 1)) } c.close() } }),
+    } as RequestInit)
+    expect(r.status).toBe(413)
+    expect(r.headers.get('content-type')).toBe('application/problem+json')
+    expect(heard).toEqual([])
+  } finally { server.close() }
+})
+
+test('#1614: a form body streamed past bodyLimit (no Content-Length) still answers 413, and a JSON one too', async () => {
+  const h = defineHandler({ body: z.object({ f: z.instanceof(File) }), bodyLimit: 1000 }, () => null)
+  const form = new FormData(); form.append('f', new File([new Uint8Array(5000)], 'a.bin'))
+  const encoded = new Response(form)
+  const stream = (bytes: Uint8Array) => new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += 500) c.enqueue(bytes.slice(i, i + 500)); c.close() } })
+  const ctx = (request: Request) => ({ request, params: {}, url: new URL(request.url), cookies: {} as never, locals: {} })
+  const r = await (h as any)(ctx(new Request('https://x.test/', { method: 'POST', headers: { 'content-type': encoded.headers.get('content-type')! }, body: stream(new Uint8Array(await encoded.arrayBuffer())), duplex: 'half' } as RequestInit)))
+  expect(r.status).toBe(413)
+  const j = defineHandler({ body: z.unknown(), bodyLimit: 1000 }, () => null)
+  const rj = await (j as any)(ctx(new Request('https://x.test/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: stream(new TextEncoder().encode(JSON.stringify('x'.repeat(5000)))), duplex: 'half' } as RequestInit)))
+  expect(rj.status).toBe(413)
+})

@@ -7,7 +7,7 @@ import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
-import { acceptsEncoding, bodyLimit, refused, sendResponse, toRequest } from '../vite/node.ts'
+import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from '../vite/node.ts'
 
 const TEXT = 'charset=utf-8'
 const TYPES: Record<string, string> = {
@@ -21,7 +21,7 @@ const TYPES: Record<string, string> = {
 // Files and folders the build leaves for hosts, not visitors (compared in lower case: some file systems ignore case).
 const HIDDEN = new Set(['_headers', '_redirects', '_routes.json', '.assetsignore', '_worker.js'])
 
-type App = { fetch(request: Request): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string }
+type App = { fetch(request: Request): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
 
 /** @see https://clarusjs.com/guide/deploy#node */
 export type ServeOptions = {
@@ -61,11 +61,13 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
  * @see https://clarusjs.com/guide/deploy#node
  */
 export async function createListener(root = '.', options: Pick<ServeOptions, 'origin' | 'allowedHosts'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
-  const limit = bodyLimit()
+  bodyLimit() // a bad BODY_LIMIT fails first, naming it
   const client = resolve(root, 'dist/client')
   const entry = resolve(root, 'dist/server/index.mjs')
   if (!existsSync(client)) throw new Error(`clarusjs serve: no ${client}; run vite build first`)
   const app = existsSync(entry) ? ((await import(pathToFileURL(entry).href)) as { default: App }).default : undefined
+  // The build's limit (api.bodyLimit, BODY_LIMIT winning, #1619); a site without server code, BODY_LIMIT's.
+  const limit = bodyLimit(undefined, app?.bodyLimit)
   // The base's path: an absolute base (https://cdn.example/docs/) is served at /docs/.
   const base = basePath(app?.base ?? '/')
   const rules = readHeaders(client)
@@ -168,9 +170,11 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
       try {
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
-        const no = refused(req, limit)
-        if (no) return void res.writeHead(no).end()
-        const response = await app.fetch(toRequest(req, origin, limit, res))
+        // The route's own limit, which may be above the site's (#1609); BODY_LIMIT still sets the site's.
+        const most = (await app.routeBodyLimit?.(requestUrl(req, origin), req.method ?? 'GET')) ?? limit
+        const no = refused(req, most)
+        if (no) return sendRefusal(res, no)
+        const response = await app.fetch(toRequest(req, origin, most, res))
         withRules(res, pathname)
         return await sendResponse(res, response)
       } catch (err) {

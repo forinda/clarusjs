@@ -180,6 +180,13 @@ export type Cookies = {
 }
 
 /**
+ * What the host passes with each request (#1613): on Cloudflare, the Worker's `env` (bindings: vars, secrets, R2, KV,
+ * D1) and `ctx` (`waitUntil()`). Undefined on Node. Type it for your app by augmenting this interface:
+ * `declare module 'clarusjs/server' { interface Platform { env: Env } }`.
+ * @see https://clarusjs.com/reference/server#platform
+ */
+export interface Platform {}
+/**
  * What a page's `load()` gets: its route params, the request, its cookies, the locals `handle()` filled, and `url`,
  * the page's URL (#782): with the query, and without `/index.frag.html` or `/__data.json` when the page is asked for
  * as a fragment or as data. A route built once (not 'server') reads its path but not its query: it is built without
@@ -199,7 +206,7 @@ export type Cookies = {
  * ```
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void }
+export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
 
 /**
  * What a folder's `+guard.ts` gets (#457): the page's load() context plus the URL. Return a `Response` (such as
@@ -297,6 +304,9 @@ export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
 export { defineHandler, endpointSchemas } from './endpoint.ts'
+export { eventStream, type EventStream, type ServerEvent } from './event-stream.ts'
+import { endpointSchemas, problem } from './endpoint.ts'
+import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
@@ -436,6 +446,8 @@ export function createHandler(
     base?: string
     /** Fragment navigation: every static and server page also answers at <path>/index.frag.html. */
     fragments?: boolean
+    /** The api.bodyLimit option (#1619). */
+    bodyLimit?: number
     /** URL of the fragment navigation script (with fragments on, every static and server page loads it). */
     navUrl?: string
     /** The build's id (a hash of the client entries' URLs), written into pages and fragments with fragments on (#923). */
@@ -461,7 +473,7 @@ export function createHandler(
     /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
     helpers?: string[]
   } = {},
-): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
@@ -581,6 +593,9 @@ export function createHandler(
   }
 
   // A server route's page, or a guarded client route's data (#1545), by the route the handler lists.
+  const siteLimit = bodyLimit(undefined, options.bodyLimit)
+  // What the host passed with each request (#1613), for the contexts made while answering it.
+  const platforms = new WeakMap<Request, Platform>()
   const listedRoute = (path: string) => routes.find((r) => r.path === path || `${r.path.replace(/\/$/, '')}/${DATA}` === path)
   const handler: ReturnType<typeof createHandler> = {
     routes: routes.map((r) => r.path).sort(),
@@ -588,6 +603,24 @@ export function createHandler(
     base: options.base ?? '/',
     /** site.url: request URLs' origin on Node. */
     site: options.site?.url,
+    /** The most a request body may hold: BODY_LIMIT, else api.bodyLimit, else 1 MB (#1619). */
+    bodyLimit: siteLimit,
+    /**
+     * An endpoint's own body limit (#1609), which may be above the site's: defineHandler({ bodyLimit }), else the
+     * module's exported `config.bodyLimit`; undefined when it has none (the server then uses the site's). Its module is
+     * loaded for it, as answering the request loads it anyway. `url` is the one fetch() gets, its path read exactly as
+     * fetch() reads it (still %-escaped), so the route found here is the one that reads the body.
+     */
+    async routeBodyLimit(url, method) {
+      const pathname = new URL(url).pathname
+      const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+      const found = !match(trimmed) && matchEndpoint(trimmed)
+      if (!found) return undefined
+      let mod: EndpointModule & { config?: { bodyLimit?: unknown } }
+      try { mod = await found.route.load() } catch { return undefined } // fetch() reports the failure
+      const own = endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit ?? mod.config?.bodyLimit
+      return typeof own === 'number' && Number.isSafeInteger(own) && own > 0 ? own : undefined
+    },
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
@@ -651,7 +684,8 @@ export function createHandler(
       }
       return out.sort()
     },
-    async fetch(request) {
+    async fetch(request, platform) {
+      if (platform) platforms.set(request, platform)
       // The request's cookies (Set-Cookie on whatever answers it) and locals, filled by handle() before pages load.
       const jar = cookieJar(request, options.dev === true)
       const locals = {} as Locals
@@ -758,7 +792,7 @@ export function createHandler(
       if (found) {
         // Its folders' guards first (#457), per request like the endpoint.
         try {
-          const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url) })
+          const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) })
           if (stop) {
             visitor.only = true
             // As callEndpoint() answers HEAD: the guard's answer without its body.
@@ -779,7 +813,10 @@ export function createHandler(
           if (options.dev) throw err
           return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
         }
-        const response = await callEndpoint(found.route.file, mod, { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
+        const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) }
+        // For a defineHandler() without its own bodyLimit (#1619); not enumerable, so not in what a handler spreads.
+        Object.defineProperty(context, SITE_LIMIT, { value: siteLimit })
+        const response = await callEndpoint(found.route.file, mod, context, { ...options, report })
         if (response) return response
       }
     }
@@ -862,7 +899,7 @@ export function createHandler(
       // A guard over a route built once would never run in production: an error.
       if (mode === 'static' && !statusPage) {
         try {
-          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
+          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url), platform: platforms.get(request) })
         } catch (err) {
           return fail((err as Error).message, err)
         }
@@ -872,7 +909,7 @@ export function createHandler(
       try {
         // A status page renders within this request, whatever its mode: its guards run per request when they run.
         const guard = !statusPage || data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
-        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url }) : undefined
+        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request) }) : undefined
         if (stop) return errored(stop)
       } catch (err) {
         return fail((err as Error).message, err)
@@ -900,7 +937,7 @@ export function createHandler(
             if (!Number.isInteger(code) || (code !== 200 && (code < 400 || code > 599))) throw new Error(`status(${code}): a page is served with 200 or an error status (400 to 599)`)
             status = code
           }
-          const run = () => mod.load!({ params: found.params, locals, status: setStatus, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
+          const run = () => mod.load!({ params: found.params, locals, status: setStatus, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
           // loads on every request: a shell nobody asks the data for would otherwise stay here.
@@ -940,7 +977,7 @@ export function createHandler(
       if (componentFiles.length) {
         const once = mode !== 'server'
         const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
-        const context = { params: found.params, locals, status: refuse, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
+        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
         try {
           componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
             const name = file.replace(/^\//, '')
@@ -1034,7 +1071,7 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[PREFIX, idPrefix(request.url)]]), () => spaces.run(undefined, () => respond(request))))
+  handler.fetch = (request, platform) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[PREFIX, idPrefix(request.url)]]), () => spaces.run(undefined, () => respond(request, platform))))
   return handler
 }
 
@@ -1254,6 +1291,11 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
   try {
     response = await fn(context)
   } catch (err) {
+    // The adapter's body limit, passed while the endpoint read the body (no Content-Length to refuse it by): the
+    // client's mistake, answered as defineHandler() answers it (#1608), not a server error.
+    if ((err as Record<symbol, unknown> | null)?.[Symbol.for('clarusjs.body-limit')]) {
+      return problem(413, 'Payload too large')
+    }
     await options.report(err, request, context.locals)
     if (options.dev) throw err
     return failure(`${file}: ${method} failed: ${(err as Error)?.message ?? err}`, err)
@@ -1264,7 +1306,30 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     if (options.dev) throw new Error(message)
     return failure(message)
   }
-  return method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response
+  if (method === 'HEAD') {
+    // GET's body is never read: cancelled, so a stream behind it (an eventStream()'s source, its timer) stops.
+    response.body?.cancel().catch(() => {})
+    return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
+  }
+  // An error from the body's source after the headers went out (#1607) can't change the answer, which ends early; it's
+  // reported like any other, and logged. A client that leaves cancels the source: no error.
+  if (!response.body) return response
+  const reader = response.body.getReader()
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        if (done) controller.close()
+        else controller.enqueue(value)
+      } catch (err) {
+        console.error(`[clarusjs] ${file}: ${method}: the response failed while it was sent`, err)
+        await options.report(err, context.request, context.locals)
+        controller.error(err)
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
 }
 
 /**

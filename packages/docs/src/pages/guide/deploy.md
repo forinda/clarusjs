@@ -177,7 +177,7 @@ Under a base (`base: '/docs/'`), Cloudflare serves the folder at the site's root
 ```
  The same happens when a site has more server routes than Pages' 100 routing rules allow: the worker then takes every request.
 
-On Cloudflare, `process.env` holds the project's variables and secrets (with `nodejs_compat` and a compatibility date from 2025-04-01 on), so server code reads them as on any host. See [Environment variables](/guide/environment-variables).
+On Cloudflare, `process.env` holds the project's variables and secrets (with `nodejs_compat` and a compatibility date from 2025-04-01 on), so server code reads them as on any host. See [Environment variables](/guide/environment-variables). Bindings that aren't strings (an R2 bucket, KV, D1) reach a `load()`, a guard or an endpoint as [`platform.env`](/reference/server#platform), and `platform.ctx.waitUntil()` keeps work going after the answer is sent.
 
 ## Node {since=0.17.0}
 
@@ -203,7 +203,7 @@ clarusjs serve --allowed-hosts example.com,.example.org
 ALLOWED_HOSTS=example.com clarusjs serve # the same, from the environment
 ```
 
-**Request bodies are capped at 1 MB.** A larger declared body is answered `413` before any route reads it, and one streamed past the limit fails to read. Raise it with `BODY_LIMIT` (a whole number of bytes) for uploads: `BODY_LIMIT=10485760 clarusjs serve`; any other value (`10MB`, `0`) stops the server at startup with an error. The dev server and `vite preview` use the same limit. Serverless hosts apply their own.
+**Request bodies are capped at 1 MB.** A larger declared body is answered `413` before any route reads it, and one streamed past the limit is answered `413` too. Raise it for the whole site with the plugin's [`api.bodyLimit`](/reference/vite-plugin#apibodylimit) (bytes), or at run time with `BODY_LIMIT`, which wins over it: `BODY_LIMIT=10485760 clarusjs serve`; any other value (`10MB`, `0`) stops the server at startup with an error. The dev server and `vite preview` use the same limit. Serverless hosts apply their own.
 
 `clarusjs serve` serves `dist/client`'s files, sends [server routes](/guide/rendering-modes) and endpoints to the built handler, and applies your [headers](#headers). Hashed assets are cached for a year, and pages are revalidated by their ETag. It needs only `dist/` and the app's dependencies at runtime. To mount the site in a server of your own, use `createListener()`:
 

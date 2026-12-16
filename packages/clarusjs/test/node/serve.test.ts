@@ -379,3 +379,151 @@ test('serve(): without an origin, only localhost, IP addresses and allowedHosts 
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
 }, 120_000)
+
+test('#1619: api.bodyLimit is the built site\'s limit, for the server and a defineHandler() without its own; BODY_LIMIT still wins', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+    'src/pages/api/typed.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = defineHandler({ body: { '~standard': { version: 1, vendor: 't', validate: (v) => ({ value: v }) } } }, ({ body }) => ({ n: body.length }))\n",
+  })
+  await build(root, { api: { bodyLimit: 3_000_000 } })
+  const big = 'x'.repeat(2_000_000)
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  try {
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: big })).text()).toBe('2000000')
+    const typed = await fetch(`http://127.0.0.1:${port}/api/typed`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(big) })
+    expect(await typed.json()).toEqual({ n: 2_000_000 })
+    expect((await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(3_000_001) })).status).toBe(413)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+  process.env.BODY_LIMIT = '100'
+  const small = await serve({ root, port: 0, host: '127.0.0.1' })
+  try {
+    expect((await fetch(`http://127.0.0.1:${(small.address() as AddressInfo).port}/api/echo`, { method: 'POST', body: 'x'.repeat(101) })).status).toBe(413)
+  } finally {
+    delete process.env.BODY_LIMIT
+    await new Promise((done) => small.close(done))
+  }
+}, 120_000)
+
+test('#1609: a route\'s own limit (defineHandler({ bodyLimit }), or a plain endpoint\'s exported config) may be above the site\'s, declared or streamed', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+    'src/pages/api/upload.ts': 'export const config = { bodyLimit: 5000 }\nexport async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+    'src/pages/api/typed.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = defineHandler({ bodyLimit: 5000, body: { '~standard': { version: 1, vendor: 't', validate: (v) => ({ value: v }) } } }, ({ body }) => ({ n: body.length }))\n",
+  })
+  await build(root, { api: { bodyLimit: 1000 } })
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+  const chunked = (n: number) => ({ duplex: 'half', body: new ReadableStream({ start(c) { for (let i = 0; i < n; i += 500) c.enqueue(new Uint8Array(Math.min(500, n - i)).fill(120)); c.close() } }) }) as RequestInit
+  try {
+    expect(await (await fetch(at('/api/upload'), { method: 'POST', body: 'x'.repeat(3000) })).text()).toBe('3000')
+    expect(await (await fetch(at('/api/upload'), { method: 'POST', ...chunked(3000) })).text()).toBe('3000')
+    expect((await fetch(at('/api/upload'), { method: 'POST', body: 'x'.repeat(5001) })).status).toBe(413)
+    expect((await fetch(at('/api/upload'), { method: 'POST', ...chunked(6000) })).status).toBe(413)
+    const typed = await fetch(at('/api/typed'), { method: 'POST', headers: { 'content-type': 'application/json', origin: at('') }, body: JSON.stringify('x'.repeat(3000)) })
+    expect(await typed.json()).toEqual({ n: 3000 })
+    expect((await fetch(at('/api/echo'), { method: 'POST', body: 'x'.repeat(3000) })).status).toBe(413)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)
+
+test('#1609: a route\'s raised limit is looked up on the path fetch() routes on: an encoded path that reaches another route gets the site\'s', async () => {
+  const echo = 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }'
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/upload.ts': `export const config = { bodyLimit: 5000 }\n${echo}`,
+    'src/pages/api/[x].ts': echo,
+  })
+  await build(root, { api: { bodyLimit: 1000 } })
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+  try {
+    expect(await (await fetch(at('/api/upload'), { method: 'POST', body: 'x'.repeat(3000) })).text()).toBe('3000')
+    expect((await fetch(at('/api/%75pload'), { method: 'POST', body: 'x'.repeat(3000) })).status).toBe(413)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)
+
+describe('#1611: eventStream() through a real server', () => {
+  const pages = {
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/events.ts': [
+      "import { eventStream } from 'clarusjs/server'",
+      'const g = (globalThis.__sse ??= {})',
+      'export function GET() {',
+      '  return eventStream(async ({ send, signal }) => {',
+      '    signal.addEventListener("abort", () => { g.aborted = true })',
+      "    send({ data: 'one' })",
+      '    await new Promise((go) => { g.go = go })',
+      "    send({ event: 'tick', id: '2', data: { n: 2 } })",
+      '    await new Promise((stop) => signal.addEventListener("abort", stop))',
+      '  })',
+      '}',
+      'export function POST() { g.go?.(); return new Response("ok") }',
+    ].join('\n'),
+    'src/pages/api/sse-state.ts': 'export const GET = () => Response.json({ aborted: !!globalThis.__sse?.aborted })',
+  }
+  // Each event arrives before the source sends the next: nothing (compression, buffering) holds it back.
+  const run = async (origin: string) => {
+    ;(globalThis as { __sse?: unknown }).__sse = undefined
+    const gone = new AbortController()
+    const res = await fetch(`${origin}/api/events`, { headers: { 'accept-encoding': 'gzip, br' }, signal: gone.signal })
+    expect(res.headers.get('content-type')).toBe('text/event-stream; charset=utf-8')
+    expect(res.headers.get('content-encoding')).toBeNull()
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+    const next = () => Promise.race([reader.read().then((r) => r.value), new Promise((_, no) => setTimeout(() => no(new Error('held back')), 3000))])
+    expect(await next()).toBe('data: one\n\n')
+    await fetch(`${origin}/api/events`, { method: 'POST', headers: { origin } })
+    expect(await next()).toBe('event: tick\nid: 2\ndata: {"n":2}\n\n')
+    gone.abort()
+    await vi.waitFor(async () => expect(await (await fetch(`${origin}/api/sse-state`)).json()).toEqual({ aborted: true }), { timeout: 3000 })
+  }
+
+  test('clarusjs serve', async () => {
+    const root = site(pages)
+    await build(root, {})
+    const server = await serve({ root, port: 0, host: '127.0.0.1' })
+    try {
+      await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+    } finally {
+      await new Promise((done) => server.close(done))
+    }
+  }, 120_000)
+
+  test('vite preview', async () => {
+    const root = site(pages)
+    await build(root, {})
+    const server = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+    try {
+      await run(server.resolvedUrls!.local[0]!.replace(/\/$/, ''))
+    } finally {
+      await server.close()
+    }
+  }, 120_000)
+})
+
+test('a refused request (body declared over the limit, TRACE) is answered with problem details (RFC 9457), as defineHandler()\'s are', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(await request.text()) }' })
+  await build(root, { api: { bodyLimit: 1000 } })
+  const check = async (origin: string) => {
+    const big = await fetch(`${origin}/api/echo`, { method: 'POST', body: 'x'.repeat(2000) })
+    expect(big.status).toBe(413)
+    expect(big.headers.get('content-type')).toBe('application/problem+json')
+    expect(await big.json()).toEqual({ type: 'about:blank', title: 'Payload too large', status: 413 })
+    const trace = await new Promise<{ status?: number; type?: string; body: string }>((done) => {
+      const r = request(`${origin}/api/echo`, { method: 'TRACE' }, (res) => { let body = ''; res.on('data', (c) => (body += c)).on('end', () => done({ status: res.statusCode, type: res.headers['content-type'], body })) })
+      r.end()
+    })
+    expect(trace).toEqual({ status: 501, type: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Not implemented', status: 501 }) })
+  }
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  try { await check(`http://127.0.0.1:${(server.address() as AddressInfo).port}`) } finally { await new Promise((done) => server.close(done)) }
+  const pv = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs({ api: { bodyLimit: 1000 } })] })
+  try { await check(pv.resolvedUrls!.local[0]!.replace(/\/$/, '')) } finally { await pv.close() }
+}, 120_000)

@@ -21,7 +21,7 @@ export type EntryContext = {
   aliases: Alias[]
   modes: ModeTable
   extensions: string[]
-  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head'>
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api'>
   base: string
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
@@ -144,6 +144,8 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
     `  client: ${JSON.stringify(client)},\n` +
     `  base: ${JSON.stringify(base)},\n` +
+    // The api.bodyLimit option (#1619): BODY_LIMIT wins at run time.
+    `  bodyLimit: ${JSON.stringify(options.api?.bodyLimit)},\n` +
     `  fragments: ${options.fragments === true},\n` +
     // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
     `  dev: ${command === 'serve'},\n` +
