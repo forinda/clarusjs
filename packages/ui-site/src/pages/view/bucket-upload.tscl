@@ -1,0 +1,13 @@
+{{-- The bucket-upload block alone (the frame on /blocks/bucket-upload shows it). Out of the nav, search and the sitemap. --}}
+@import '~/theme.css'
+@import '~/view.css'
+@import bucketUploadBlock from '~/registry/blocks/bucket-upload/bucket-upload.tscl'
+
+<cl-head>
+  <meta name="sitemap" content="false" />
+  <meta name="robots" content="noindex" />
+</cl-head>
+
+<div data-ui-preview>
+  <bucketUploadBlock />
+</div>

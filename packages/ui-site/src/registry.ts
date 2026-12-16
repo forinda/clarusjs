@@ -1418,6 +1418,18 @@ export const registry: Entry[] = [
   },
   {
     kind: 'block',
+    name: 'bucket-upload',
+    category: 'Application',
+    title: 'Bucket upload',
+    description: 'Files sent straight to storage with a presigned PUT, each with its own progress, Cancel and Retry, and calls you replace.',
+    files: ['blocks/bucket-upload/bucket-upload.tscl', 'blocks/bucket-upload/data.ts'],
+    parts: ['file-drop.tscl'],
+    uses: ['card', 'file-upload', 'progress', 'button'],
+    island: true,
+    since: '0.2.0',
+  },
+  {
+    kind: 'block',
     name: 'dashboard',
     category: 'Application',
     title: 'Dashboard',
