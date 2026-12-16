@@ -738,11 +738,13 @@ export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
   : T extends string | number | boolean | null ? T
   : T extends undefined | symbol | ((...args: any[]) => unknown) ? never
   : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {}
-  : T extends readonly (infer U)[] ? (U extends undefined | symbol | ((...args: any[]) => unknown) ? null : Serialize<U>)[]
+  : T extends readonly unknown[] ? number extends T['length'] ? Item<T[number]>[] : { -readonly [K in keyof T]: Item<T[K]> }
   : T extends object ? Flat<{ [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'kept' ? K : never]: Serialize<T[K]> }
     & { [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>> }>
   : never
 type Gone = undefined | symbol | ((...args: any[]) => unknown)
+// An array's element: JSON writes undefined, symbols and functions there as null. A tuple stays a tuple (#1601).
+type Item<U> = U extends Gone ? null : Serialize<U>
 // What JSON does with a property's value: keeps it, leaves it out, or (a union with undefined or a function) either.
 type Left<V> = 0 extends 1 & V ? 'kept' : [Exclude<V, Gone>] extends [never] ? 'gone' : [Extract<V, Gone>] extends [never] ? 'kept' : 'maybe'
 type Flat<T> = { [K in keyof T]: T[K] }

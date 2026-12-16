@@ -182,7 +182,9 @@ export type ResponseError = Error & {
 // Serialize
 export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown : T extends {
     toJSON(...args: any[]): infer J;
-} ? Serialize<J> : T extends string | number | boolean | null ? T : T extends undefined | symbol | ((...args: any[]) => unknown) ? never : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {} : T extends readonly (infer U)[] ? (U extends undefined | symbol | ((...args: any[]) => unknown) ? null : Serialize<U>)[] : T extends object ? Flat<{
+} ? Serialize<J> : T extends string | number | boolean | null ? T : T extends undefined | symbol | ((...args: any[]) => unknown) ? never : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {} : T extends readonly unknown[] ? number extends T['length'] ? Item<T[number]>[] : {
+    -readonly [K in keyof T]: Item<T[K]>;
+} : T extends object ? Flat<{
     [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'kept' ? K : never]: Serialize<T[K]>;
 } & {
     [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>>;
@@ -250,6 +252,9 @@ type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends {
 type IO<H> = H extends {
     readonly ' io'?: infer T;
 } ? NonNullable<T> : never;
+
+// Item (not exported here, reached from the exports above)
+type Item<U> = U extends Gone ? null : Serialize<U>;
 
 // Known (not exported here, reached from the exports above)
 type Known = [

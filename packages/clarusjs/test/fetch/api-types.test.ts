@@ -16,3 +16,12 @@ test('without .clarusjs/endpoints.d.ts, api() takes any route and answers any', 
   expectTypeOf<Awaited<ReturnType<typeof api<'/anything', 'GET'>>>>().toBeAny()
   expect(true).toBe(true)
 })
+
+test('#1601: Serialize keeps tuples (each element serialized, undefined and functions as null); bigint is never', () => {
+  expectTypeOf<Serialize<[string, Date, number]>>().toEqualTypeOf<[string, string, number]>()
+  expectTypeOf<Serialize<readonly [number, undefined]>>().toEqualTypeOf<[number, null]>()
+  expectTypeOf<Serialize<{ point: [number, number] }>>().toEqualTypeOf<{ point: [number, number] }>()
+  expectTypeOf<Serialize<Date[]>>().toEqualTypeOf<string[]>()
+  expectTypeOf<Serialize<{ n: bigint }>>().toEqualTypeOf<{ n: never }>()
+  expect(true).toBe(true)
+})

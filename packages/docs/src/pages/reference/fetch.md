@@ -378,7 +378,7 @@ const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body
 type Serialize<T>
 ```
 
-What a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, so a string; a `Map` or `Set` `{}`; functions, symbols and `undefined` left out of objects (a property that may be `undefined` becomes optional), and `null` in arrays. A `defineHandler()` that returns nothing answers 204, so `undefined`.
+What a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, so a string; a `Map` or `Set` `{}`; functions, symbols and `undefined` left out of objects (a property that may be `undefined` becomes optional), and `null` in arrays; a tuple stays a tuple (`[number, Date]` is `[number, string]`). A `bigint` is `never`: `JSON.stringify()` throws on it, so convert it first. A `defineHandler()` that returns nothing answers 204, so `undefined`.
 
 ## configure()
 
