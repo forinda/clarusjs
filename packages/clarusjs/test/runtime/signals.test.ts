@@ -377,6 +377,25 @@ test('#1559: inner effects still run in the batch when their outer one stays', (
 
 // #1559 review: a parent the inner effect pulls first may throw (a derived it reads throws); the inner effect stays
 // markable, so later writes still reach it.
+// #1590 review: the parent's error doesn't cost the inner effect its own update: y=1 is recorded even if nothing
+// writes y again (the parent recovering to the same value doesn't run it).
+test('#1559: an inner effect whose parent throws while pulled still takes its own update', () => {
+  const x = state(0)
+  const y = state(0)
+  const d = derived(() => { if (x.get() === 1) throw new Error('boom'); return true })
+  const seen: number[] = []
+  const stop = effect(() => { if (d.get()) effect(() => { seen.push(y.get()) }) })
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const onError = (e: ErrorEvent) => e.preventDefault()
+  globalThis.addEventListener?.('error', onError)
+  expect(() => batch(() => { y.set(1); x.set(1) })).toThrow('boom')
+  x.set(2)
+  globalThis.removeEventListener?.('error', onError)
+  errors.mockRestore()
+  expect(seen).toEqual([0, 1])
+  stop()
+})
+
 test('#1559: an inner effect whose parent throws while pulled still runs on later writes', () => {
   const x = state(0)
   const y = state(0)
