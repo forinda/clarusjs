@@ -2,6 +2,7 @@
 // so unclosed `{{` in attribute values and unclosed `@if (` stay linear (they used to scan to the end of the file each).
 import { expect, test } from 'vitest'
 import { scan } from '../src/blank.ts'
+import { tokensOf } from '../src/tokens.ts'
 
 const timed = (s: string) => { const t = performance.now(); scan(s); return performance.now() - t }
 
@@ -22,4 +23,16 @@ test('a multi-line @if condition and an attribute hole still close where they en
   const { blank } = scan(s)
   expect(blank.some(([a, b]) => s.slice(a, b).includes('a &&\n  b'))).toBe(true)
   expect(blank.some(([a, b]) => s.slice(a, b) === '{{ t }}')).toBe(true)
+})
+
+// #1590 review: the semantic tokens recover after an unclosed {{ (#880). Many of them must not each rescan the rest
+// of the file (8,000 took about 10 s).
+test.each([
+  ['unclosed {{ in content', '{{ x\n'.repeat(8_000)],
+  ['unclosed {{ opening a string', '{{ "x\n'.repeat(8_000)],
+  ['unclosed {{ with a brace', '{{ {\n'.repeat(8_000)],
+])('tokensOf, %s: 8,000 lines in well under a second', (_, source) => {
+  const t = performance.now()
+  tokensOf(source, new Set())
+  expect(performance.now() - t).toBeLessThan(1000)
 })

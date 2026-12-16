@@ -37,6 +37,24 @@
   :where([data-part='tab'][aria-selected='true']) {
     @apply border-b-(color:--ui-accent) text-(color:--ui-fg) forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:border-b-[color:Highlight] forced-colors:**:text-inherit;
   }
+  /* The indicator (#910): once the tabs island has placed it (data-indicator), one bar under the selected tab, the
+     list's ::after, slides to the next one; the tabs' own underline gives way to it. Before that, the selected tab's
+     underline shows it. */
+  :where([data-part='tabs']) > :where([data-part='list'][data-indicator]) {
+    @apply relative;
+  }
+  :where([data-part='tabs']) > :where([data-part='list'][data-indicator])::after {
+    @apply content-[''] absolute bottom-[calc(var(--ui-space)_*_-0.25)] left-0 w-(--ui-tab-w,0) h-[2px] bg-(color:--ui-accent) [transform:translateX(var(--ui-tab-x,0))] [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard),width_var(--ui-duration-normal)_var(--ui-ease-standard)];
+  }
+  :where([data-part='list'][data-indicator]) > :where([data-part='tab'][aria-selected='true']) {
+    @apply border-b-transparent;
+  }
+  /* Under reduced motion it moves at once: the motion part's rule for parts doesn't reach a ::after. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='tabs']) > :where([data-part='list'][data-indicator])::after {
+      @apply transition-none;
+    }
+  }
   :where([data-part='tabs']) > :where([data-part='panel']) {
     @apply py-(--ui-space-3) px-[calc(var(--ui-space)_*_0.5)] text-(color:--ui-fg);
   }

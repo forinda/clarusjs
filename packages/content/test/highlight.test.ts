@@ -37,7 +37,7 @@ test('tscl blocks are highlighted as templates, and stay static text that compil
   const out = md('```tscl\n@if (on) { <b [x]="y">{{ n }}</b> }\n```\n')
   expect(out).toContain('<div class="code-block language-tscl">')
   expect(out).not.toMatch(/\{\{|@if/) // escaped: shown as text
-  expect(out).toMatch(/--shiki-light:[^"]*">&#64;if</)
+  expect(out).toMatch(/&#64;<span style="--shiki-light:[^"]*">if</) // the @ in the block's colour, as in the editor
   expect(() => compile(out, { file: 'x.tscl', target: 'server' })).not.toThrow()
 })
 

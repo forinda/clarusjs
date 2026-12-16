@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, relative, resolve } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { generateTs, toSourceOffset } from '../../src/check/generate.ts'
+import { generateTs, toSourceOffset, unknownEventMessage } from '../../src/check/generate.ts'
 
 // Most tests here run the type checker (~1 s alone): past Vitest's 5 s on a Windows runner beside the rest of the suite.
 vi.setConfig({ testTimeout: 30_000 })
@@ -1128,4 +1128,16 @@ test('#1567: a method call whose value is used (?? or || in a value) keeps its t
 test('#1567: a handler statement `a && o.f(x)` tests only `a`: a call on the right keeps its value (a Promise)', () => {
   const save = "<script lang=\"ts\">\n  const saver = { run(id: string): Promise<void> { return Promise.resolve() } }\n  let id = state<string | null>(null)\n</script>\n<button (click)=\"id && saver.run(id)\">save</button>\n"
   expect(check({ 'src/components/save.tscl': save })).toEqual([])
+})
+
+// #1590 review: TypeScript prints an event name with a quote in it escaped ("say\"hi"); the message shows it decoded.
+test('unknownEventMessage reads escaped event names', () => {
+  const ts = `Type '"nope"' is not assignable to type '"close" | "say\\"hi" | "it's" | "back\\\\slash"'.`
+  expect(unknownEventMessage({ name: 'nope', owner: '<x-a>' } as never, ts)).toBe('"nope" is not an event of <x-a>: back\\slash, close, it\'s, say"hi')
+})
+
+// #1590 review: the union is read name by name, so a name holding "'. Did you mean" doesn't end it early.
+test('unknownEventMessage reads a name holding the suggestion text', () => {
+  const ts = `Type '"nope"' is not assignable to type '"x'. Did you mean z" | "close"'. Did you mean '"close"'?`
+  expect(unknownEventMessage({ name: 'nope', owner: '<x-a>' } as never, ts)).toBe('"nope" is not an event of <x-a>: close, x\'. Did you mean z')
 })

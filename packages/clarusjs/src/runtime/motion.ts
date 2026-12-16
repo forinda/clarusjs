@@ -4,7 +4,7 @@
 // the element's animations (getAnimations), capped by a timeout.
 import { blocks, detached, forBlock, hasIsland, insertHtml, owner, reshaped, type Ctx } from './dom.ts'
 import type { Signal } from './signals.ts'
-import { effect, onDispose, untrack } from './signals.ts'
+import { effect, later, onDispose, untrack } from './signals.ts'
 
 /**
  * What `@transition (name, options)` takes after the name.
@@ -281,7 +281,8 @@ export function transitionBlock(ctx: Ctx, index: number, which: () => number, br
         const leaving = leave(old)
         if (holding) return
         holding = true
-        void leaving.then(() => { holding = false; void insert(current) })
+        // Wired as if in this run (#1559 review): its bindings update after this effect, which may remove it first.
+        void leaving.then(later(() => { holding = false; void insert(current) }))
       } else if (o.mode === 'in-out') {
         void insert(k).then(() => leave(old))
       } else {

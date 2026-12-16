@@ -78,7 +78,7 @@ const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
  * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
  * its top-level @slot fills are the innermost one's, as the build wraps it.
  */
-export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[] } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[] } {
+export function generateTs(source: string, file: string, options: { loader?: string; componentSuffix?: string; components?: ComponentNames; layouts?: string[] } = {}): { code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills: Fill[]; events: Fill[] } {
   const parsed = parse(source, file)
   const outer = outerIndexIn(parsed.nodes) // an inner @for's $index on an outer list (#585), as the compiler reports it
   if (outer) throw new ClarusError(outer.message, file, source, outer.start)
@@ -88,6 +88,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (options.components) autoImport(parsed, options.components, file, source)
   const mappings: Mapping[] = []
   const fills: Fill[] = []
+  const events: Fill[] = [] // (name) on component tags (#833): where each is, its component and the name
   let code = ''
   const emit = (text: string) => { code += text }
   const factoryNames = new Set<string>() // the factories declared for hovers (below)
@@ -359,6 +360,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // events that bubble: one that doesn't (focus, mouseenter…) would never arrive, so it's reported.
   emit("export type __cl_Bubbling = Exclude<keyof HTMLElementEventMap, 'focus' | 'blur' | 'mouseenter' | 'mouseleave' | 'pointerenter' | 'pointerleave' | 'load' | 'error' | 'scroll' | 'scrollend' | 'toggle' | 'beforetoggle' | 'loadstart' | 'loadeddata' | 'loadedmetadata' | 'play' | 'pause' | 'ended'>\n")
   emit('export type __cl_Ev<T, K> = K extends keyof T ? T[K] : K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : any\n')
+  emit('export type __cl_EvName<E, D, N> = N extends keyof E | D ? N : `${keyof E & string}`\n') // spelled out, not keyof Events
   emit('export type __cl_SlotOf<S, K extends string> = K extends keyof S ? S[K] : any\n')
   // A fill's name must be one of the component's slots (#862): its render throws on any other.
   emit('declare function __cl_fill<S>(): <K extends keyof S & string>(name: K) => void\n')
@@ -720,8 +722,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
             // (name) is the child's @event (#442; $event its value, $info the rest) or a DOM event on what it renders.
             const name = JSON.stringify(a.name)
             emit('  { const ')
+            events.push({ at: code.length, owner: `<${node.tag}>`, name: a.name })
             point('__cl_ev', a.start, a.name.length + 2) // the binding's name: `(change)`
-            emit(`: keyof ${alias(node.tag)}_E | ${alias(node.tag)}_D = ${name}; __cl_use(__cl_ev) }\n`)
+            // A name it doesn't have is reported against its own events only (#833), not every DOM event's.
+            emit(`: __cl_EvName<${alias(node.tag)}_E, ${alias(node.tag)}_D, ${name}> = ${name}; __cl_use(__cl_ev) }\n`)
             emit(`  ;(${handlerAwaits(a.expr) ? 'async ' : ''}($event: __cl_Ev<${alias(node.tag)}_E, ${name}>, $info: { reason?: string; event?: Event; cancel(): void }) => { `)
             guarded()
             emit('{ ')
@@ -834,7 +838,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // method narrows nothing here, `self is never` or `x is never` when `t` is false (an || adds no case) and `self is S`
   // or `x is X` when true (an && takes none away); an `x is B` guard narrows x as __cl_guard does.
   if (guardsUsed) emit('type __cl_Narrow<X, B> = Extract<[Extract<X, B>] extends [never] ? X & B : Extract<X, B>, X>\ndeclare function __cl_method<F, T extends boolean>(f: F, t: T): F extends (...a: any) => this is any ? <S>(self: S, x?: unknown) => self is (T extends true ? S : never) : F extends (x: any, ...rest: any) => x is infer B ? unknown extends B ? <X>(self: unknown, x: X) => x is (T extends true ? X : never) : <X>(self: unknown, x: X) => x is __cl_Narrow<X, B> : <X>(self: unknown, x: X) => x is (T extends true ? X : never)\n')
-  return { code, mappings, loaderSpan, fills }
+  return { code, mappings, loaderSpan, fills, events }
 }
 
 /** What starts the type that stands for a function passed to an island (#833), so its error is found in TypeScript's. */
@@ -862,6 +866,24 @@ export function unknownSlotMessage(fill: Fill, tsMessage: string): string {
   const meant = closest(fill.name, all)
   if (!slots.length) return `${fill.owner} has no named slots: ${meant ? `did you mean "${meant}"? ` : ''}remove @slot('${fill.name}'), or put its content in the tag itself for the default slot`
   return `${fill.owner} has no slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(its slots: ${slots.join(', ')})`
+}
+
+// TypeScript's string literal, escapes decoded ("say\"hi"); one JSON doesn't read (\0) is shown unquoted as is.
+const decode = (lit: string): string => { try { return JSON.parse(lit) as string } catch { return lit.slice(1, -1) } }
+
+/**
+ * TypeScript's error on an event a component doesn't send (#833: Type '"rtae"' is not assignable to type '"rate" |
+ * "close"', its own events only) as the template's: the name, the component and the events it sends.
+ */
+export function unknownEventMessage(use: Fill, tsMessage: string): string {
+  // The union is read name by name (a name may hold any text), up to its closing quote: a near miss (TS2820) then
+  // ends with its suggestion, not one more event. TypeScript's order is its own.
+  const own: string[] = []
+  const name = /\s*("(?:[^"\\]|\\.)*")\s*\|?/y
+  name.lastIndex = tsMessage.indexOf("to type '") + 9
+  for (let m; name.lastIndex > 8 && (m = name.exec(tsMessage)); ) own.push(decode(m[1]!))
+  own.sort()
+  return own.length ? `"${use.name}" is not an event of ${use.owner}: ${own.join(', ')}` : `"${use.name}" is not an event of ${use.owner}, which sends none`
 }
 
 /** The template offset for an offset in the virtual file, or null when it falls in generated scaffolding. */

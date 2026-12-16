@@ -42,6 +42,23 @@
     el.addEventListener('click', click)
     const list = [...el.querySelectorAll<HTMLElement>('[role="tablist"]')].find(own)
     const stopKeys = list ? rovingFocus(list, { onMove: (tab) => tab.click() }) : () => {}
+    // The list's indicator (#910): where the selected tab is, for its ::after to slide to (data-indicator: drawn there,
+    // not by the tab's own underline). Again when a tab's size changes (a font loading, the list wrapping).
+    const place = () => {
+      const tab = [...(list?.querySelectorAll<HTMLElement>('[role="tab"][aria-selected="true"]') ?? [])].find(own)
+      if (!list || !tab) return
+      // From the list's padding edge (where its ::after's left: 0 is), measured before anything changes: set together,
+      // the bar first appears in place instead of growing from nothing.
+      const t = tab.getBoundingClientRect()
+      list.style.setProperty('--ui-tab-x', `${t.left - list.getBoundingClientRect().left - list.clientLeft + list.scrollLeft}px`)
+      list.style.setProperty('--ui-tab-w', `${t.width}px`)
+      list.setAttribute('data-indicator', '')
+    }
+    const resized = new ResizeObserver(place)
+    // The tabs (a full-width list keeps its size while a tab grows: its font loading) and the list (right to left, a
+    // narrower list moves its tabs without resizing them).
+    for (const tab of list?.querySelectorAll('[role="tab"]') ?? []) if (own(tab)) resized.observe(tab)
+    if (list) resized.observe(list)
     const stopSync = effect(() => {
       const selected = value
       for (const tab of el.querySelectorAll<HTMLElement>('[role="tab"]')) {
@@ -49,12 +66,14 @@
         tab.setAttribute('aria-selected', String(tab.dataset.value === selected))
         tab.tabIndex = tab.dataset.value === selected ? 0 : -1
       }
+      place()
       for (const panel of el.querySelectorAll<HTMLElement>('[role="tabpanel"]')) {
         if (own(panel)) panel.hidden = panel.id !== props.id + '-panel-' + selected
       }
     })
     return () => {
       el.removeEventListener('click', click)
+      resized.disconnect()
       stopKeys()
       stopSync()
     }

@@ -687,3 +687,33 @@ test('#1017 review: a pinned leaving row keeps its own width, not its on-screen 
   await frame()
   expect(rows[2]!.style.width).toBe('100px')
 })
+
+// #1559 review: out-in wires the new branch later, after the old one has left; its bindings still update after the
+// @transition's own effect, so a handler clearing what the branch reads before closing it removes it without running
+// them with the cleared state.
+test.each([['cur = undefined; open = false'], ['open = false; cur = undefined']])('#1559: out-in, (click)="%s" removes the late-wired branch, no error', async (writes) => {
+  const island = await mount(`<script>
+  let open = state(false)
+  let cur = state({ spam: true })
+</script>
+<div>
+  <button type="button" class="toggle" (click)="open = !open">Toggle</button>
+  <button type="button" class="close" (click)="${writes}">Close</button>
+  @transition ('fade', { mode: 'out-in' }) { @if (open) { <p class="a">{{ cur.spam ? 'spam' : 'ok' }}</p> } @else { <p class="b">B</p> } }
+</div>
+`)
+  toggle(island)
+  await frame()
+  await settle()
+  await frame()
+  expect(island.querySelector('p.a')?.textContent).toBe('spam')
+  const errors: unknown[] = []
+  const spy = vi.spyOn(console, 'error').mockImplementation((x) => { errors.push(x) })
+  const onError = (e: ErrorEvent) => { errors.push(e.error); e.preventDefault() }
+  addEventListener('error', onError)
+  ;(island.querySelector('button.close') as HTMLElement).click()
+  await frame()
+  removeEventListener('error', onError)
+  spy.mockRestore()
+  expect(errors).toEqual([])
+})

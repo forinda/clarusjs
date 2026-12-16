@@ -128,3 +128,50 @@ test('#863 review: with nested modals open before the region attaches, the list 
   await dialog.getByRole('button', { name: 'Delete project' }).click()
   await expect(dialog.locator('[data-part="toast-list"]')).toHaveCount(1)
 })
+
+// #910 item 3: a dismissed toast fades and collapses before it goes, so the toasts above it slide into its place instead
+// of jumping; a new one fades in. Under reduced motion it goes at once.
+test('#910: a dismissed toast leaves over time and the one above slides down into its place; reduced motion removes it at once', async ({ page }) => {
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  const demo = page.locator('.demo')
+  await demo.getByRole('button', { name: 'Save', exact: true }).click()
+  await demo.getByRole('button', { name: 'Fail', exact: true }).click()
+  const toasts = page.locator('[data-part="toast"]')
+  await expect(toasts).toHaveCount(2)
+  await page.waitForTimeout(400) // the second has finished coming in
+  // The list is anchored at the bottom: the one above the dismissed (last) one slides down into its place.
+  const above = toasts.first()
+  const before = (await above.boundingBox())!.y
+  await toasts.last().locator('[data-part="toast-close"]').click()
+  // Still there, leaving (data-ending-style), not focusable, and the other hasn't jumped in one frame
+  await expect(toasts.last()).toHaveAttribute('data-ending-style', '')
+  expect(await toasts.last().evaluate((el) => (el as HTMLElement).inert)).toBe(true)
+  const soon = (await above.boundingBox())!.y
+  await expect(toasts).toHaveCount(1)
+  const after = (await page.locator('[data-part="toast"]').first().boundingBox())!.y
+  expect(Math.abs(after - before)).toBeGreaterThan(20) // it moved into the gap
+  expect(Math.abs(soon - before)).toBeLessThan(Math.abs(after - before)) // over time, not at once
+
+  // While dragged, it follows the pointer: transform has no transition then (#1590 review); the rest still do.
+  const during = await toasts.first().evaluate((el) => { el.setAttribute('data-swiping', ''); const p = getComputedStyle(el).transitionProperty; el.removeAttribute('data-swiping'); return p })
+  expect(during).not.toContain('transform')
+  expect(during).toContain('opacity')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await demo.getByRole('button', { name: 'Info', exact: true }).click()
+  await expect(toasts).toHaveCount(2)
+  // Timed in the page, click to removal (#1590 review): the runner's own delays aren't the toast's.
+  await toasts.last().evaluate((el) => {
+    const w = window as { __gone?: Promise<number> }
+    w.__gone = new Promise((done) => {
+      el.querySelector('[data-part="toast-close"]')!.addEventListener('click', () => {
+        const t0 = performance.now()
+        new MutationObserver((_, o) => { if (!el.isConnected) { o.disconnect(); done(performance.now() - t0) } }).observe(el.parentNode!, { childList: true })
+      })
+    })
+  })
+  await toasts.last().locator('[data-part="toast-close"]').click()
+  await expect(toasts).toHaveCount(1)
+  expect(await page.evaluate(() => (window as { __gone?: Promise<number> }).__gone)).toBeLessThan(150)
+})

@@ -11,7 +11,6 @@ import {
   transformerNotationFocus,
   transformerNotationHighlight,
 } from '@shikijs/transformers'
-import angularHtml from 'shiki/langs/angular-html.mjs'
 import bash from 'shiki/langs/bash.mjs'
 import css from 'shiki/langs/css.mjs'
 import diff from 'shiki/langs/diff.mjs'
@@ -27,9 +26,10 @@ import zig from 'shiki/langs/zig.mjs'
 // The *-default GitHub themes: their token colours meet WCAG AA contrast (the classic github-light/dark don't).
 import githubDark from 'shiki/themes/github-dark-default.mjs'
 import githubLight from 'shiki/themes/github-light-default.mjs'
+import { tscl } from './tscl-grammar.ts'
 
-// .tscl templates read like Angular's: {{ }}, [prop], (event) and @if/@for, so they borrow its grammar.
-const ALIASES: Record<string, string> = { tscl: 'angular-html', ts: 'typescript', js: 'javascript', sh: 'bash', shell: 'bash', zsh: 'bash', md: 'markdown', yml: 'yaml',
+// .tscl blocks use the VS Code extension's grammar (#880), registered as tscl.
+const ALIASES: Record<string, string> = { ts: 'typescript', js: 'javascript', sh: 'bash', shell: 'bash', zsh: 'bash', md: 'markdown', yml: 'yaml',
   // File extensions Shiki has no alias for (<<< snippets take the language from the extension): C and C++ headers and sources
   h: 'c', hh: 'cpp', hpp: 'cpp', hxx: 'cpp', cc: 'cpp', cxx: 'cpp' }
 
@@ -40,7 +40,7 @@ const light = JSON.parse(JSON.stringify(githubLight).replace(/#6e7781/gi, '#5963
 let highlighter: HighlighterCore | undefined
 const get = () => (highlighter ??= createHighlighterCoreSync({
   themes: [light, githubDark],
-  langs: [angularHtml, bash, css, diff, html, javascript, json, markdown, toml, tsx, typescript, yaml, zig],
+  langs: [bash, css, diff, html, javascript, json, markdown, toml, tsx, typescript, yaml, zig, ...tscl],
   engine: createJavaScriptRegexEngine(),
 }))
 

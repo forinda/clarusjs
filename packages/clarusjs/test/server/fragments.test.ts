@@ -101,3 +101,21 @@ test('toFragment: a </main> in a title or a <textarea> in an attribute doesn\'t 
   expect(frag('<html><body><main data-cl-swap title="</main>"><a>A</a></main></body></html>')).toContain('<a>A</a></main>')
   expect(frag('<html><body><div title="<textarea>">n</div><main data-cl-swap>x</main><textarea></textarea></body></html>')).toBe('<title>clarusjs</title><main data-cl-swap>x</main>')
 })
+
+// #904 item 7 (#905 item 4): a page's <html lang> and dir travel with its fragment, after the title (the parser puts a
+// later <html> start tag's attributes on the root element), and only those two: a page without them adds nothing.
+test('#904: toFragment carries the page\'s <html lang> and dir, and nothing else of that tag', () => {
+  const html = (attrs: string) => `<!doctype html><html${attrs}><head><title>T</title></head><body><h1>Hi</h1></body></html>`
+  expect(toFragment(html(' lang="fr" dir=rtl class="dark" data-theme="x"'))).toBe('<title>T</title><html lang="fr" dir="rtl"><body><h1>Hi</h1></body>')
+  expect(toFragment(html(" LANG='en-GB'"))).toBe('<title>T</title><html lang="en-GB"><body><h1>Hi</h1></body>')
+  expect(toFragment(html(' data-lang="de"'))).toBe('<title>T</title><body><h1>Hi</h1></body>')
+  expect(toFragment(html(''))).toBe('<title>T</title><body><h1>Hi</h1></body>')
+  // An <html lang> written in a comment or a script is not the page's.
+  expect(toFragment(`<!-- <html lang="xx"> --><html lang="sw"><head><title>T</title><script>"<html lang=yy>"</script></head><body>b</body></html>`)).toBe('<title>T</title><html lang="sw"><body>b</body>')
+  // An attribute value is escaped as an attribute (a quote can't end it).
+  expect(toFragment(html(` lang='a"b'`))).toBe('<title>T</title><html lang="a&quot;b"><body><h1>Hi</h1></body>')
+  // #1590 review: a > in another attribute's value doesn't end the tag, and lang= or dir= written inside one isn't
+  // the page's.
+  expect(toFragment(html(' data-note="a > b" lang="fr" dir="rtl"'))).toBe('<title>T</title><html lang="fr" dir="rtl"><body><h1>Hi</h1></body>')
+  expect(toFragment(html(` data-note="a dir=rtl " title='x lang=yy' lang="fr"`))).toBe('<title>T</title><html lang="fr"><body><h1>Hi</h1></body>')
+})

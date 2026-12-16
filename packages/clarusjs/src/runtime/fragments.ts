@@ -59,6 +59,10 @@ export async function swap(
     if (live && doc.contains(spot)) spot.replaceWith(at), kept.set(live, at)
   }
   document.title = doc.title
+  // The new page's language and direction (#904), none if it sets none.
+  const h = document.documentElement
+  h.lang = doc.documentElement.lang
+  h.dir = doc.documentElement.dir
   old.before(next)
   kept.forEach((at, live) => {
     const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }

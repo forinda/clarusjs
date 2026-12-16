@@ -172,9 +172,10 @@
         transform: rotate(360deg);
       }
     }
+    /* Reduced motion: still, as the spinner is (an indeterminate indicator stays visible but still: docs/ui-principles.md). */
     @media (prefers-reduced-motion: reduce) {
       :where([data-part='button-spinner']) {
-        animation-duration: 2s;
+        animation: none;
       }
     }
   }

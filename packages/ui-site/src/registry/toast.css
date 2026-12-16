@@ -27,6 +27,23 @@
     outline: none;
   }
 
+  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
+     swiped, and slides back when let go short. */
+  :where([data-swipe='x']) {
+    touch-action: pan-y;
+  }
+  :where([data-swipe='y']) {
+    touch-action: pan-x;
+  }
+  /* (A sheet's own rules slide it back, with its opening and closing.) */
+  :where([data-swipe]:not([data-swiping], dialog[data-side])) {
+    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
+  }
+  :where([data-swiping]) {
+    cursor: grabbing;
+    user-select: none;
+  }
+
   /* Toast: messages stacked in the bottom corner on the end side (right; left, right to left), above the page; each a
      card with its action and a close. */
   :where([data-part='toast-region']) {
@@ -67,6 +84,28 @@
     color: var(--ui-popover-fg);
     box-shadow: var(--ui-shadow);
     font: var(--ui-font-size)/1.4 var(--ui-font);
+    /* In and out (#910): a new toast fades up; a leaving one (data-ending-style, ui-primitives' exit()) fades and
+       collapses, its gap with it, so the toasts after it slide into its place by layout. transform: the swipe's snap-back. */
+    interpolate-size: allow-keywords;
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), translate var(--ui-duration-fast) var(--ui-ease-standard), block-size var(--ui-duration-normal) var(--ui-ease-standard), padding-block var(--ui-duration-normal) var(--ui-ease-standard), border-block-width var(--ui-duration-normal) var(--ui-ease-standard), margin-block-end var(--ui-duration-normal) var(--ui-ease-standard), transform var(--ui-duration-normal) var(--ui-ease-standard);
+  }
+  @starting-style {
+    :where([data-part='toast']) {
+      opacity: 0;
+      translate: 0 var(--ui-space-2);
+    }
+  }
+  :where([data-part='toast'][data-ending-style]) {
+    opacity: 0;
+    block-size: 0;
+    padding-block: 0;
+    border-block-width: 0;
+    margin-block-end: calc(-1 * var(--ui-space-2));
+    overflow: hidden;
+  }
+  /* Dragged (data-swiping), it follows the pointer: no transform transition until it's let go. */
+  :where([data-part='toast'][data-swiping]) {
+    transition-property: opacity, translate, block-size, padding-block, border-block-width, margin-block-end;
   }
   :where([data-part='toast-message']) {
     flex: 1;
@@ -129,23 +168,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
-     swiped, and slides back when let go short. */
-  :where([data-swipe='x']) {
-    touch-action: pan-y;
-  }
-  :where([data-swipe='y']) {
-    touch-action: pan-x;
-  }
-  /* (A sheet's own rules slide it back, with its opening and closing.) */
-  :where([data-swipe]:not([data-swiping], dialog[data-side])) {
-    transition: transform var(--ui-duration-normal) var(--ui-ease-standard);
-  }
-  :where([data-swiping]) {
-    cursor: grabbing;
-    user-select: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -437,6 +437,24 @@ test('clarusjs explain names the islands the page really has', async ({ page }) 
   expect(explained).toEqual(found)
 })
 
+// #1590 review: an endpoint is explained as one (its file, run on the server), a catch-all one included.
+test('clarusjs explain names the file behind an endpoint, which answers', async ({ request }) => {
+  const { spawnSync } = await import('node:child_process')
+  const { fileURLToPath } = await import('node:url')
+  const cli = fileURLToPath(new URL('../../clarusjs/src/cli/index.ts', import.meta.url))
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const explain = (route: string) => {
+    const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'explain', route, '--root', root, '--json'], { encoding: 'utf8' })
+    expect(run.status, run.stderr).toBe(0)
+    const { mode, endpoint, html } = JSON.parse(run.stdout)
+    return { mode, endpoint, html }
+  }
+  expect(explain('/api/demo-clock')).toEqual({ mode: 'server', endpoint: 'src/pages/api/demo-clock.ts', html: null })
+  expect(explain('/api/demo-rest/a/b')).toEqual({ mode: 'server', endpoint: 'src/pages/api/demo-rest/[...path].ts', html: null })
+  expect((await request.get('/api/demo-clock')).ok()).toBe(true)
+  expect(await (await request.get('/api/demo-rest/a/b')).json()).toEqual({ path: 'a/b' })
+})
+
 test('this site, explained: the table is generated from the manifest at build time', async ({ page }) => {
   const { readFileSync } = await import('node:fs')
   const manifest = JSON.parse(readFileSync(new URL('../dist/clarusjs-manifest.json', import.meta.url), 'utf8'))
@@ -646,6 +664,41 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   await page.goForward()
   await expect(page.locator('h1')).toHaveText('Getting started')
   expect(documents).toEqual(['/guide/holes']) // one document for the whole visit
+})
+
+// #904 item 7: the page that arrives sets <html lang> and dir: its own lang, and no dir when it has none.
+test('fragment navigation sets <html> lang and dir from the page that arrives', async ({ page }) => {
+  const documents: string[] = []
+  page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
+  await page.goto('/guide/holes')
+  await expect(page.locator('cl-island[c="search"]').first()).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => { document.documentElement.lang = 'xx'; document.documentElement.dir = 'rtl' })
+  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  expect(await page.evaluate(() => document.documentElement.dir)).toBe('')
+  expect(documents).toEqual(['/guide/holes']) // by fragment, not a load
+})
+
+test('fragment navigation applies an arriving dir and clears lang when the page sets none', async ({ page }) => {
+  const documents: string[] = []
+  page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
+  // The site has one language and direction, so the arriving fragment is rewritten: dir="rtl", no lang.
+  await page.route('**/guide/lists/index.frag.html', async (route) => {
+    const res = await route.fetch()
+    await route.fulfill({ response: res, body: (await res.text()).replace('<html lang="en">', '<html dir="rtl">') })
+  })
+  await page.goto('/guide/holes')
+  await expect(page.locator('cl-island[c="search"]').first()).toHaveAttribute('data-cl-ready', '')
+  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('')
+  expect(documents).toEqual(['/guide/holes']) // by fragment, not a load
+})
+
+test('the build marks the site for GitHub Pages (.nojekyll, empty)', async () => {
+  expect(readFileSync(resolve(import.meta.dirname, '../dist/client/.nojekyll'), 'utf8')).toBe('')
 })
 
 test('fragment navigation reaches server routes; client routes and failures load normally', async ({ page }) => {
@@ -1465,6 +1518,8 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   await primary.click()
   await expect(bar.getByRole('status')).toContainText('Not quite')
   await expect(bar.getByRole('status')).toContainText('The answer is: src/pages/about.tscl.')
+  // #916 item 9: said once, by the bar: the quiz's own status is out of the accessibility tree in a lesson.
+  await expect(page.getByRole('status').filter({ hasText: 'Not quite' })).toHaveCount(1)
   await expect(page.locator('.lesson-bar')).toHaveClass(/\bbad\b/)
   // Right and wrong are said in words, not only in colour.
   await expect(page.locator('.quiz-options label.wrong')).toHaveText(/src\/about\.html\s*✗ Your pick/)

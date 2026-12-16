@@ -1,7 +1,7 @@
 // vite build: the client build, then the server build, then every page prerendered from it; then what the built site
 // needs beside its pages: the route manifest, 404.html and 500.html, _headers and redirects, the link check, sitemap.xml
 // and robots.txt, precompressed copies, and the deploy adapter's output.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
@@ -140,11 +140,19 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
     }
     if (options.redirects) {
+      // An empty .nojekyll file the app doesn't ship is ours, maybe an earlier build's (emptyOutDir off): it gives way
+      // to a redirect under it (/.nojekyll/old), and is written again below if there's room.
+      const marker = resolve(out, '.nojekyll')
+      if (existsSync(marker) && statSync(marker).isFile() && !statSync(marker).size && !(builder.config.publicDir && existsSync(resolve(builder.config.publicDir, '.nojekyll')))) rmSync(marker)
       writeRedirects(out, options.redirects, basePath(builder.config.base).replace(/\/$/, ''), routes)
       const moved = Object.keys(options.redirects).map((from) => (from.length > 1 ? from.replace(/\/+$/, '') : from))
       pageRoutes.push(...moved)
       clientRoutes.push(...moved)
     }
+    // GitHub Pages deployed from a branch runs Jekyll, which leaves out files starting with _ (__data.json): an empty
+    // .nojekyll turns it off (#917). Other hosts ignore it. One the app ships in public/ (a file, or a folder) is kept,
+    // and so is a folder a redirect made (/.nojekyll/old): after the redirects.
+    if (!existsSync(resolve(out, '.nojekyll'))) writeFileSync(resolve(out, '.nojekyll'), '')
     const issues = checkLinks({
       outDir: out,
       routes: pageRoutes,

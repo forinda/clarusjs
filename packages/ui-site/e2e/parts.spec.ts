@@ -292,3 +292,59 @@ test('dialog backdrop variants: the backdrop dims by data-backdrop (light, dark,
   expect(alpha((await backdrop('dialog-backdrop-none')).bg)).toBeCloseTo(0)
   expect((await backdrop('dialog-backdrop-blur')).filter).toContain('blur(6px)')
 })
+
+// #910 item 6: once attached, the tab list draws one underline (its ::after) under the selected tab, and it slides to the
+// next selected tab instead of jumping; the tabs' own underline gives way to it.
+test('#910: tabs: the indicator lies under the selected tab and slides to the next one', async ({ page }) => {
+  await page.goto('/components/tabs')
+  await page.locator('.demo:not(.example) cl-island[data-cl-ready]').first().waitFor()
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  const list = page.locator('.demo:not(.example) [role="tablist"]').first()
+  const bar = () => list.evaluate((el) => { const s = getComputedStyle(el, '::after'); return { x: new DOMMatrix(s.transform).m41, w: parseFloat(s.width), bg: s.backgroundColor } })
+  const under = async (name: string) => {
+    const [t, l] = [(await tab(name).boundingBox())!, (await list.boundingBox())!]
+    return { x: t.x - l.x, w: t.width }
+  }
+  await expect(list).toHaveAttribute('data-indicator', '')
+  const first = await bar()
+  const selected = await page.locator('.demo:not(.example) [role="tab"][aria-selected="true"]').first().textContent()
+  expect(first.x).toBeCloseTo((await under(selected!.trim())).x, 0)
+  expect(first.w).toBeCloseTo((await under(selected!.trim())).w, 0)
+  expect(first.bg).not.toBe('rgba(0, 0, 0, 0)')
+  // Clicked and sampled in one task (#1590 review): the transition has just started, however slow the runner is.
+  const mid = await tab('yarn').evaluate((t) => { t.click(); return new DOMMatrix(getComputedStyle(t.closest('[role="tablist"]')!, '::after').transform).m41 })
+  const target = await under('yarn')
+  await expect.poll(async () => Math.round((await bar()).x)).toBe(Math.round(target.x))
+  expect(Math.round(mid)).not.toBe(Math.round(target.x)) // under way, not there in one frame
+  expect(await tab('yarn').evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe('rgba(0, 0, 0, 0)') // the list's bar draws it
+})
+
+// #910 item 8: one reduced-motion rule for both spinners: visible but still (docs/ui-principles.md), so neither
+// turns forever for someone who asked for less motion.
+test('#910: under reduced motion the spinner and the button spinner are still', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/components/spinner')
+  const name = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).animationName)
+  expect(await name('[data-part="spinner-mark"]')).toBe('none')
+  await page.goto('/components/button')
+  await page.locator('cl-island[c="button-loading-demo"][data-cl-ready]').waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Click to save' }).click()
+  expect(await name('[data-part="button-spinner"]')).toBe('none')
+  await expect(page.locator('[data-part="button-spinner"]').first()).toBeVisible()
+})
+
+// #1590 review: right to left, the tabs sit at the list's right end, so a narrower list moves them without resizing
+// them; the indicator follows.
+test('#910: right to left, the tabs indicator follows when the list narrows', async ({ page }) => {
+  await page.goto('/components/tabs')
+  const list = page.locator('.demo:not(.example) [role="tablist"]').first()
+  await expect(list).toHaveAttribute('data-indicator', '')
+  await list.evaluate((el) => { el.closest('[data-part="tabs"]')!.setAttribute('dir', 'rtl'); (el as HTMLElement).style.width = '600px' })
+  const offset = () => list.evaluate((el) => {
+    const t = el.querySelector('[aria-selected="true"]')!.getBoundingClientRect()
+    return Math.abs(Math.round(t.left - el.getBoundingClientRect().left - el.clientLeft - new DOMMatrix(getComputedStyle(el, "::after").transform).m41))
+  })
+  await expect.poll(offset).toBe(0)
+  await list.evaluate((el) => { (el as HTMLElement).style.width = '500px' })
+  await expect.poll(offset).toBe(0)
+})

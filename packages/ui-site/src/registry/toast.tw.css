@@ -24,6 +24,22 @@
     @apply outline-none;
   }
 
+  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
+     swiped, and slides back when let go short. */
+  :where([data-swipe='x']) {
+    @apply touch-pan-y;
+  }
+  :where([data-swipe='y']) {
+    @apply touch-pan-x;
+  }
+  /* (A sheet's own rules slide it back, with its opening and closing.) */
+  :where([data-swipe]:not([data-swiping], dialog[data-side])) {
+    @apply [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
+  }
+  :where([data-swiping]) {
+    @apply cursor-grabbing select-none;
+  }
+
   /* Toast: messages stacked in the bottom corner on the end side (right; left, right to left), above the page; each a
      card with its action and a close. */
   :where([data-part='toast-region']) {
@@ -38,7 +54,21 @@
   }
   :where([data-part='toast']) {
     /* Lined up on the message's first line, so a long message wraps under it. */
-    @apply relative flex gap-(--ui-space-2) items-start py-(--ui-space-3) px-[calc(var(--ui-space)_*_3.5)] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow) font-normal text-(length:--ui-font-size) leading-[1.4] font-(family-name:--ui-font);
+    /* In and out (#910): a new toast fades up; a leaving one (data-ending-style, ui-primitives' exit()) fades and
+       collapses, its gap with it, so the toasts after it slide into its place by layout. transform: the swipe's snap-back. */
+    @apply relative flex gap-(--ui-space-2) items-start py-(--ui-space-3) px-[calc(var(--ui-space)_*_3.5)] border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-popover) text-(color:--ui-popover-fg) shadow-(--ui-shadow) font-normal text-(length:--ui-font-size) leading-[1.4] font-(family-name:--ui-font) [interpolate-size:allow-keywords] [transition:opacity_var(--ui-duration-fast)_var(--ui-ease-standard),translate_var(--ui-duration-fast)_var(--ui-ease-standard),block-size_var(--ui-duration-normal)_var(--ui-ease-standard),padding-block_var(--ui-duration-normal)_var(--ui-ease-standard),border-block-width_var(--ui-duration-normal)_var(--ui-ease-standard),margin-block-end_var(--ui-duration-normal)_var(--ui-ease-standard),transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
+  }
+  @starting-style {
+    :where([data-part='toast']) {
+      @apply opacity-0 [translate:0_var(--ui-space-2)];
+    }
+  }
+  :where([data-part='toast'][data-ending-style]) {
+    @apply opacity-0 [block-size:0] [padding-block:0] [border-block-width:0] [margin-block-end:calc(-1_*_var(--ui-space-2))] overflow-hidden;
+  }
+  /* Dragged (data-swiping), it follows the pointer: no transform transition until it's let go. */
+  :where([data-part='toast'][data-swiping]) {
+    @apply [transition-property:opacity,translate,block-size,padding-block,border-block-width,margin-block-end];
   }
   :where([data-part='toast-message']) {
     @apply flex-1 min-w-0 m-0 wrap-anywhere;
@@ -83,22 +113,6 @@
   }
   :where([data-part='toast-kind']) {
     @apply absolute w-[1px] h-[1px] overflow-hidden [clip-path:inset(50%)] whitespace-nowrap;
-  }
-
-  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
-     swiped, and slides back when let go short. */
-  :where([data-swipe='x']) {
-    @apply touch-pan-y;
-  }
-  :where([data-swipe='y']) {
-    @apply touch-pan-x;
-  }
-  /* (A sheet's own rules slide it back, with its opening and closing.) */
-  :where([data-swipe]:not([data-swiping], dialog[data-side])) {
-    @apply [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
-  }
-  :where([data-swiping]) {
-    @apply cursor-grabbing select-none;
   }
 
   @media (prefers-reduced-motion: reduce) {

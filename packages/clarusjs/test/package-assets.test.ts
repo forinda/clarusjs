@@ -21,7 +21,8 @@ test('files from a pnpm-installed package are emitted outside hidden folders, an
   await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
   const out = resolve(root, 'dist/client')
   const emitted = (readdirSync(out, { recursive: true }) as string[]).map((f) => f.split(/[\\/]/))
-  expect(emitted.filter((parts) => parts.some((p) => p.startsWith('.'))).map((parts) => parts.join('/'))).toEqual([])
+  // .nojekyll is meant to be hidden (#917): a marker for GitHub Pages, never an asset a page loads
+  expect(emitted.filter((parts) => parts.join('/') != '.nojekyll' && parts.some((p) => p.startsWith('.'))).map((parts) => parts.join('/'))).toEqual([])
   // the page still links the stylesheet and loads the island, at their new names
   const html = (await import('node:fs')).readFileSync(resolve(out, 'index.html'), 'utf8')
   const sheet = /<link rel="stylesheet" href="\/([^"]+)"/.exec(html)?.[1]

@@ -163,7 +163,7 @@ describe('--flow', () => {
       'src/pages/admin/[id].tscl', 'src/pages/admin/[id].load.ts', 'src/pages/admin/new.tscl', 'src/pages/admin/+layout.tscl', 'src/pages/admin/+layout.load.ts', 'src/layouts/site.tscl',
       'src/pages/+guard.ts', 'src/pages/admin/+guard.ts', 'src/pages/api/[...rest].ts', ...files]) {
       mkdirSync(resolve(root, file, '..'), { recursive: true })
-      writeFileSync(resolve(root, file), file === 'src/server.ts' ? 'export const handle = async ({ resolve }) => resolve()\n' : '')
+      writeFileSync(resolve(root, file), file === 'src/server.ts' ? 'export const handle = async ({ resolve }) => resolve()\n' : file === 'src/pages/api/[...rest].ts' ? 'export const GET = () => new Response()\n' : '')
     }
     return root
   }
@@ -315,6 +315,76 @@ describe('--flow', () => {
       'server endpoint src/pages/api/[...rest].ts answered',
     ])
     expect(steps(root, '/', 'endpoint').map(line)).toEqual(['server handle src/server.ts skipped', 'host file dist/client/index.html answered'])
+  })
+
+  // #854 item 1: plain explain on an endpoint describes a handler, not a server page.
+  test('#854: explain on an endpoint says its handler answers every request, with its guards, and nothing about islands', () => {
+    const result = explain({ root: site(), route: '/api/x' })
+    expect(result.exitCode).toBe(0)
+    expect(result.text).toBe([
+      '/api/[...rest] (for /api/x)',
+      '  Endpoint    src/pages/api/[...rest].ts',
+      '  Answered    on every request, by its handler (dist/server/index.mjs)',
+      '  Guards      src/pages/+guard.ts',
+    ].join('\n'))
+    expect(JSON.parse(result.json)).toMatchObject({ route: '/api/[...rest]', endpoint: 'src/pages/api/[...rest].ts' })
+  })
+
+  // #1590 review: a data file next to an endpoint, on its route, isn't a page: the endpoint is still described.
+  test('#854: a file beside an endpoint with its route (api/[...rest].json) leaves it an endpoint', () => {
+    const result = explain({ root: site(['src/pages/api/[...rest].json']), route: '/api/x' })
+    expect(result.text).toContain('  Endpoint    src/pages/api/[...rest].ts')
+    expect(JSON.parse(result.json)).toMatchObject({ endpoint: 'src/pages/api/[...rest].ts' })
+  })
+
+  // #1590 review: a Markdown page (@clarusjs/content) on an endpoint's route is served first: it's the page.
+  // #1590 review: a Markdown page on an endpoint's route is the page (served first) when the build has it as a page:
+  // the server entry names each configured page source by its file.
+  const built = (root: string, pages: string[]) => {
+    mkdirSync(resolve(root, 'dist/server'), { recursive: true })
+    writeFileSync(resolve(root, 'dist/server/index.mjs'), `const pages = {${pages.map((f) => `"/${f}": () => import("./x.js")`).join(',')}}\n`)
+  }
+  test('#854: a Markdown page the build has on an endpoint\'s route (api/[...rest].md) is the page', () => {
+    const root = site(['src/pages/api/[...rest].md'])
+    built(root, ['src/pages/api/[...rest].md'])
+    const result = explain({ root, route: '/api/x' })
+    expect(result.text).not.toContain('Endpoint')
+    expect(JSON.parse(result.json).endpoint).toBeUndefined()
+  })
+
+  // #1590 review: with @clarusjs/content installed but no Markdown source configured, the .md is data.
+  test('#854: a .md the build doesn\'t have as a page (no markdown() source) is data beside the endpoint', () => {
+    const root = site(['src/pages/api/[...rest].md'])
+    writeFileSync(resolve(root, 'package.json'), JSON.stringify({ devDependencies: { '@clarusjs/content': '*' } }))
+    built(root, ['src/pages/index.tscl'])
+    expect(JSON.parse(explain({ root, route: '/api/x' }).json)).toMatchObject({ endpoint: 'src/pages/api/[...rest].ts' })
+  })
+
+  // #1590 review: a .ts in src/pages exporting no handler is a helper, not an endpoint (the server answers 404).
+  test('#854: a helper module (no GET, POST, …) is not described as an endpoint', () => {
+    const root = site()
+    writeFileSync(resolve(root, 'src/pages/api/[...rest].ts'), 'export const limit = 10\n')
+    const result = explain({ root, route: '/api/x' })
+    expect(result.text).not.toContain('Endpoint')
+    expect(JSON.parse(result.json).endpoint).toBeUndefined()
+  })
+
+  // #1590 review: in an export list the exported name is the one after `as`.
+  test('#854: export { GET as limit } is a helper; export { answer as GET } an endpoint', () => {
+    const root = site()
+    writeFileSync(resolve(root, 'src/pages/api/[...rest].ts'), 'const GET = 1\nexport { GET as limit }\n')
+    expect(JSON.parse(explain({ root, route: '/api/x' }).json).endpoint).toBeUndefined()
+    writeFileSync(resolve(root, 'src/pages/api/[...rest].ts'), 'const answer = () => new Response()\nexport { answer as GET }\n')
+    expect(JSON.parse(explain({ root, route: '/api/x' }).json).endpoint).toBe('src/pages/api/[...rest].ts')
+  })
+
+  // #1590 review: a type-only export is erased: it answers nothing.
+  test('#854: export { type Handler as GET } and export type GET are helpers', () => {
+    const root = site()
+    for (const src of ['type Handler = () => void\nexport { type Handler as GET }\n', 'type H = 1\nexport type { H as GET }\n', 'export type GET = () => void\n', 'export interface POST {}\n']) {
+      writeFileSync(resolve(root, 'src/pages/api/[...rest].ts'), src)
+      expect(JSON.parse(explain({ root, route: '/api/x' }).json).endpoint, src).toBeUndefined()
+    }
   })
 
   test('an unknown flow is an error naming the flows', () => {

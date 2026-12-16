@@ -347,3 +347,69 @@ test('#885 B7: a long chain of effects, each writing the next, is not taken for 
   s[0]!.set(7)
   expect(s[500]!.get()).toBe(7)
 })
+
+// #1559: an effect created inside another (an @if's branch wiring) runs after it in a batch, whatever order the writes
+// came in: the outer one removes the inner one first when the condition turns false, so the inner never sees the new
+// state its guard excludes.
+test.each([['the branch state first', true], ['the condition first', false]])('#1559: one batch writing %s: the inner effect never runs with state its outer guard excludes', (_, branchFirst) => {
+  const open = state(true)
+  const cur = state<{ spam: boolean } | undefined>({ spam: true })
+  const seen: string[] = []
+  const stop = effect(() => {
+    if (open.get()) effect(() => { seen.push(cur.get()!.spam ? 'spam' : 'ok') })
+  })
+  expect(() => batch(() => {
+    if (branchFirst) { cur.set(undefined); open.set(false) } else { open.set(false); cur.set(undefined) }
+  })).not.toThrow()
+  expect(seen).toEqual(['spam'])
+  stop()
+})
+
+test('#1559: inner effects still run in the batch when their outer one stays', () => {
+  const open = state(true)
+  const n = state(1)
+  const seen: number[] = []
+  const stop = effect(() => { if (open.get()) effect(() => { seen.push(n.get()) }) })
+  batch(() => { n.set(2); open.set(true) })
+  expect(seen).toEqual([1, 2])
+  stop()
+})
+
+// #1559 review: a parent the inner effect pulls first may throw (a derived it reads throws); the inner effect stays
+// markable, so later writes still reach it.
+// #1590 review: the parent's error doesn't cost the inner effect its own update: y=1 is recorded even if nothing
+// writes y again (the parent recovering to the same value doesn't run it).
+test('#1559: an inner effect whose parent throws while pulled still takes its own update', () => {
+  const x = state(0)
+  const y = state(0)
+  const d = derived(() => { if (x.get() === 1) throw new Error('boom'); return true })
+  const seen: number[] = []
+  const stop = effect(() => { if (d.get()) effect(() => { seen.push(y.get()) }) })
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const onError = (e: ErrorEvent) => e.preventDefault()
+  globalThis.addEventListener?.('error', onError)
+  expect(() => batch(() => { y.set(1); x.set(1) })).toThrow('boom')
+  x.set(2)
+  globalThis.removeEventListener?.('error', onError)
+  errors.mockRestore()
+  expect(seen).toEqual([0, 1])
+  stop()
+})
+
+test('#1559: an inner effect whose parent throws while pulled still runs on later writes', () => {
+  const x = state(0)
+  const y = state(0)
+  const d = derived(() => { if (x.get() === 1) throw new Error('boom'); return true })
+  const seen: number[] = []
+  const stop = effect(() => { if (d.get()) effect(() => { seen.push(y.get()) }) })
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const onError = (e: ErrorEvent) => e.preventDefault()
+  globalThis.addEventListener?.('error', onError)
+  try { batch(() => { y.set(1); x.set(1) }) } catch {}
+  x.set(2) // d is true again: unchanged, so the outer effect keeps its inner one
+  y.set(2)
+  globalThis.removeEventListener?.('error', onError)
+  errors.mockRestore()
+  expect(seen.at(-1)).toBe(2)
+  stop()
+})

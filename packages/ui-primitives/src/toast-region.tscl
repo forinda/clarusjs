@@ -13,6 +13,7 @@
 <script lang="ts">
   import { dismissToast, subscribeToasts, toasts } from '@clarusjs/ui-primitives'
   import { swipe } from './swipe.ts'
+  import { exit } from './transition.ts'
   import type { Toast } from './toast.ts'
   const props = defProps<{
     /** Names the region for screen readers; give a second region on a page its own. */
@@ -91,8 +92,11 @@
       item.dataset.timing = ''
     }
     // Dismissing the focused toast moves focus to the next one, or back where it came from.
+    // The nearest toast that isn't leaving itself (inert while it goes, #910), that way from el.
+    const live = (el: Element | null, way: 'nextElementSibling' | 'previousElementSibling'): Element | null =>
+      el && ((el as HTMLElement).inert ? live(el[way], way) : el)
     const leave = (id: number, item: HTMLElement) => {
-      const next = item.nextElementSibling ?? item.previousElementSibling
+      const next = live(item.nextElementSibling, 'nextElementSibling') ?? live(item.previousElementSibling, 'previousElementSibling')
       const focused = item.contains(document.activeElement)
       dismissToast(id)
       if (focused) (next instanceof HTMLElement && next.isConnected ? next : origin)?.focus()
@@ -147,7 +151,11 @@
       for (const item of [...list.children] as HTMLElement[]) {
         if (!now.some((t) => String(t.id) === item.dataset.id)) {
           clearTimeout(timers.get(Number(item.dataset.id)))
-          item.remove()
+          // It leaves with its exit transition (#910), out of reach meanwhile; the toasts after it slide up as it collapses.
+          if (!item.inert) {
+            item.inert = true
+            exit(item).then((done) => done && item.remove())
+          }
         }
       }
       for (const t of now) {

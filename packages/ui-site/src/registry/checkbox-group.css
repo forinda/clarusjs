@@ -62,6 +62,12 @@
     background: var(--ui-bg);
     transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
   }
+  /* Under reduced motion the thumb moves at once: the motion part's rule for parts doesn't reach a ::after. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='switch'] input)::after {
+      transition: none;
+    }
+  }
   :where([data-part='switch'] input):checked {
     background: var(--ui-accent);
   }

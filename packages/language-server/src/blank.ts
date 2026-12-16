@@ -139,6 +139,7 @@ export function scan(s: string): Scan {
   const blocks: number[] = [] // open template blocks, each with the element depth it opened at
   let depth = 0 // open elements
   let atLineStart = true
+  let lost = false // a {{ was found with no }} after it
   for (let i = 0; i < s.length; ) {
     if (atLineStart) {
       atLineStart = false
@@ -154,8 +155,23 @@ export function scan(s: string): Scan {
     }
     const c = s[i]!
     if (c === '\n') { atLineStart = true; i++; continue }
+    if (c === '{' && s[i + 1] === '{' && !s.startsWith('{{--', i)) {
+      // After an unclosed one, a hole is looked for only up to the next {{ (many unclosed stay linear). closeHole
+      // returns its limit when it finds no }}.
+      const next = lost ? s.indexOf('{{', i + 2) : -1
+      const limit = next === -1 ? s.length + 1 : next + 1
+      const end = closeHole(s, i, limit)
+      if (end < limit) { out.blank.push([i, end]); i = end; continue }
+      // Unclosed (being typed, #880): the rest of the file is blanked for the HTML view, as before, but still read
+      // (#1590 review), so a later <script> or <style> body and directive are still found.
+      if (!lost) out.blank.push([i, s.length])
+      lost = true
+      i += 2
+      continue
+    }
     if (c === '{' && s[i + 1] === '{') {
-      const end = s.startsWith('{{--', i) ? (s.indexOf('--}}', i + 4) === -1 ? s.length : s.indexOf('--}}', i + 4) + 4) : closeHole(s, i)
+      const e = s.indexOf('--}}', i + 4)
+      const end = e === -1 ? s.length : e + 4
       out.blank.push([i, end])
       i = end
       continue

@@ -110,7 +110,8 @@ test('toggle group: arrow keys move focus between items (one tab stop), Home and
 })
 
 const regionHtml = '<cl-island c="toast-region"><section aria-label="Notifications" data-part="toast-region" data-cl-u="0"><ol aria-live="polite" data-part="toast-list"></ol></section></cl-island>'
-const shown = () => [...document.querySelectorAll('[data-part="toast"] [data-part="toast-message"]')].map((m) => m.textContent)
+// The toasts on show: one leaving (data-closed, inert, while its exit transition runs: #910) isn't.
+const shown = () => [...document.querySelectorAll('[data-part="toast"]:not([data-closed]) [data-part="toast-message"]')].map((m) => m.textContent)
 
 test('toast: a message sent before the region attaches is shown once it does; focus never moves', async () => {
   const { toast, clearToasts } = await import('../src/toast.ts')
@@ -157,7 +158,7 @@ test('toast: Escape dismisses the focused toast; an action runs, then dismisses'
   byText('Undo').click()
   expect(undone).toBe(1)
   expect(shown()).toEqual(['Other'])
-  const other = document.querySelector('[data-part="toast"]') as HTMLElement
+  const other = document.querySelector('[data-part="toast"]:not([data-closed])') as HTMLElement
   other.focus()
   key(other, 'Escape')
   expect(shown()).toEqual([])
@@ -293,7 +294,7 @@ test('toast templates: the general template replaces the default markup; parts a
   expect(item().querySelector('[data-part="toast-message"]')!.textContent).toBe('Saved')
   expect(item().querySelector('[data-part="toast-action"]')).toBeNull()
   ;(item().querySelector('[data-part="toast-close"]') as HTMLElement).click()
-  expect(document.querySelector('[data-part="toast"]')).toBeNull()
+  expect(document.querySelector('[data-part="toast"]:not([data-closed])')).toBeNull() // leaving (#910)
 })
 
 test("toast templates: a kind's template wins for that kind only; its own icon stays", async () => {

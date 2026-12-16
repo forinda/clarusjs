@@ -497,3 +497,12 @@ test('#910: reduced motion stops the overlays\' and panels\' pseudo-elements too
   expect(s).toMatch(/::backdrop/)
   expect(s).toMatch(/::details-content/)
 })
+
+// #1590 review: the motion part's reduced-motion rule reaches parts and their descendants, not their ::before or
+// ::after; one with a transition of its own (the tabs' indicator) stops it there itself.
+test('a ::before or ::after with its own transition has none under reduced motion', () => {
+  const moving = [...css.matchAll(/^\s*([^{}@/]*::(?:after|before))\s*\{[^}]*\btransition:/gm)].map((m) => m[1]!.trim())
+  const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n {2}\}/g)].map((m) => m[1]).join('\n')
+  expect(moving.length).toBeGreaterThan(0)
+  for (const sel of moving) expect(reduced, sel).toMatch(new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{[^}]*transition: none`))
+})

@@ -3,6 +3,7 @@
 // project's files).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
+import { TS } from '../compiler/strip-types.ts'
 import { isPageFile, routeFromFile, routeOrder, routeRegex } from '../server/handler.ts'
 import type { Attach, Manifest, RouteInfo } from '../vite/manifest.ts'
 
@@ -17,9 +18,11 @@ const WHEN: Record<Attach, string> = {
 const kb = (bytes: number) => (bytes ? `${(bytes / 1024).toFixed(1)} KB` : '0 KB')
 const row = (label: string, lines: string[]) => lines.map((l, i) => `  ${(i ? '' : label).padEnd(12)}${l}`)
 
-function describe(path: string, r: RouteInfo): string {
+function describe(path: string, r: RouteInfo, endpoint?: string): string {
   // Layouts and guards (#472), when it has any.
   const parts = [...(r.layouts?.length ? row('Layouts', r.layouts) : []), ...(r.guards?.length ? row('Guards', r.guards) : [])]
+  // An endpoint (#854): its handler answers, nothing is rendered and no island runs.
+  if (endpoint) return [path, ...row('Endpoint', [endpoint]), ...row('Answered', ['on every request, by its handler (dist/server/index.mjs)']), ...parts].join('\n')
   if (r.mode === 'server') {
     return [
       path,
@@ -77,9 +80,10 @@ const FLOW_TITLE: Record<Flow, string> = { full: 'full load', fragment: 'fragmen
 function lookup(manifest: Manifest, path: string, project?: ProjectFiles): { key: string; file?: string; endpoint: boolean } | undefined {
   const sorted = (files: string[]) => files.map((file) => ({ file, route: routeFromFile(`/${file}`) })).sort((a, b) => routeOrder(a.route, b.route))
   const sources = (project?.pages ?? []).filter((f) => isPageFile(`/${f}`) && !/\.(load|d)\.ts$/.test(f))
-  // Endpoints are the .ts files (server-entry.ts); pages the rest (.tscl and the page sources' files).
-  const pages = sorted(sources.filter((f) => !f.endsWith('.ts')))
+  // Endpoints are the .ts files that export a handler; pages the .tscl files and the build's other page files (a .json
+  // beside an endpoint is neither, #1590 review), matched first. See projectFiles.
   const endpoints = sorted(sources.filter((f) => f.endsWith('.ts')))
+  const pages = sorted(sources.filter((f) => !f.endsWith('.ts')))
   const hit = <T extends { route: string }>(list: T[]) => list.find((x) => routeRegex(x.route).test(path))
   const page = hit(pages)
   const endpoint = !page && hit(endpoints)
@@ -191,14 +195,33 @@ function describeFlow(path: string, key: string, t: FlowTrace): string {
   ].join('\n')
 }
 
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+type Export = { type: string; exportKind?: string; declaration?: { id?: { name: string }; declarations?: { id: { name?: string } }[] } | null; specifiers?: { exportKind?: string; exported: { name?: string; value?: string } }[] }
+// Whether a module exports a handler at run time, as the server checks (its value exports, by exported name: not
+// export { GET as limit }, nor a type-only export, which is erased). One that doesn't parse is left an endpoint.
+const answers = (src: string): boolean => {
+  let body: Export[]
+  try { body = (TS.parse(src, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: Export[] }).body } catch { return true }
+  return body.some((n) => n.type === 'ExportNamedDeclaration' && n.exportKind !== 'type' && (n.declaration
+    ? (n.declaration.declarations?.map((d) => d.id.name) ?? [n.declaration.id?.name]).some((x) => METHODS.includes(x!))
+    : (n.specifiers ?? []).some((x) => x.exportKind !== 'type' && METHODS.includes((x.exported.name ?? x.exported.value)!))))
+}
+
 /** The project's src/pages files and handle(), for flowTrace. */
 function projectFiles(root: string): ProjectFiles {
   const pagesDir = resolve(root, 'src/pages')
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   let server = ''
   try { server = readFileSync(resolve(root, 'src/server.ts'), 'utf8') } catch {}
+  const text = (file: string) => { try { return readFileSync(resolve(root, file), 'utf8') } catch { return '' } }
+  // The build's page files: its server entry names each configured page source by its file ("/src/pages/x.md"), so a
+  // .md with no markdown() source (data) isn't one. explain doesn't load the Vite config itself.
+  const entry = text('dist/server/index.mjs')
   return {
-    pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/')),
+    // A .ts exporting no handler is a helper, not an endpoint (the server answers 404 there), read from its source.
+    // ponytail: handlers only re-exported (export * from) aren't seen.
+    pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/'))
+      .filter((f) => (f.endsWith('.ts') ? answers(text(f)) : f.endsWith('.tscl') || entry.includes(`"/${f}"`))),
     handle: /\bexport\s+(?:(?:const|let|var)\s+handle\b|(?:async\s+)?function\s*\*?\s*handle\b|\{[^}]*\bhandle\b[^}]*\})/.test(server),
     exists: (file) => existsSync(resolve(root, file)),
   }
@@ -219,12 +242,14 @@ export function explain(options: { root: string; route?: string; flow?: Flow }):
   // The path alone: a query or #hash doesn't choose the route.
   const path = options.route.replace(/[?#].*$/, '').replace(/(.)\/+$/, '$1') || '/'
   const project = projectFiles(options.root)
-  const key = lookup(manifest, path, project)?.key
+  const found = lookup(manifest, path, project)
+  const key = found?.key
   const route = key && manifest.routes[key]
   if (!route) return { exitCode: 1, text: `No route ${path}. Routes: ${Object.keys(manifest.routes).join(', ')}`, json: '{}' }
   if (options.flow) {
     const trace = flowTrace(manifest, path, options.flow, project)!
     return { exitCode: 0, text: describeFlow(path, key, trace), json: JSON.stringify(trace, null, 2) }
   }
-  return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route), json: JSON.stringify({ route: key, ...route }, null, 2) }
+  const endpoint = found.endpoint ? found.file : undefined
+  return { exitCode: 0, text: describe(key === path ? path : `${key} (for ${path})`, route, endpoint), json: JSON.stringify({ route: key, ...route, ...(endpoint && { endpoint }) }, null, 2) }
 }
