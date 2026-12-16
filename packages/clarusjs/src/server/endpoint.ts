@@ -77,7 +77,8 @@ const KEY = Symbol.for('clarusjs.endpoint')
 export const endpointSchemas = (fn: unknown): EndpointSchemas | undefined => (typeof fn === 'function' ? (fn as unknown as Record<symbol, EndpointSchemas>)[KEY] : undefined)
 
 type Issue = { message: string; path: PropertyKey[] }
-const problem = (status: number, title: string, extra: object = {}) =>
+/** An RFC 9457 problem details answer. @internal */
+export const problem = (status: number, title: string, extra: object = {}) =>
   new Response(JSON.stringify({ type: 'about:blank', title, status, ...extra }), { status, headers: { 'content-type': 'application/problem+json' } })
 const invalid = (part: string, issues: Issue[]) => problem(400, 'Invalid request', { part, issues })
 

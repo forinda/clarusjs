@@ -182,3 +182,27 @@ test('#1607: an error thrown while an endpoint\'s response streams reaches handl
     expect(heard).toEqual([broke])
   } finally { log.mockRestore() }
 })
+
+test('#1608: a plain endpoint that reads a chunked body past the adapter limit answers 413, not 500, and nothing is reported', async () => {
+  const { createServer } = await import('node:http')
+  const heard: unknown[] = []
+  const app = createHandler({}, {
+    hooks: { handleError: ({ error }) => { heard.push(error) } },
+    endpoints: { '/src/pages/api/plain.ts': async () => ({ POST: async ({ request }: { request: Request }) => new Response(String((await request.text()).length)) }) },
+  })
+  const server = createServer(async (req, res) => {
+    const r = await app.fetch(toRequest(req, 'http://x.test', 1000))
+    res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()))
+  })
+  await new Promise<void>((done) => server.listen(0, done))
+  const { port } = server.address() as { port: number }
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/plain`, {
+      method: 'POST', headers: { origin: 'http://x.test' }, duplex: 'half',
+      body: new ReadableStream({ async start(c) { for (let i = 0; i < 20; i++) { c.enqueue(new Uint8Array(1000).fill(120)); await new Promise((r) => setTimeout(r, 1)) } c.close() } }),
+    } as RequestInit)
+    expect(r.status).toBe(413)
+    expect(r.headers.get('content-type')).toBe('application/problem+json')
+    expect(heard).toEqual([])
+  } finally { server.close() }
+})

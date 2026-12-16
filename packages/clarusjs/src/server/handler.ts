@@ -297,6 +297,7 @@ export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
 export { defineHandler, endpointSchemas } from './endpoint.ts'
+import { problem } from './endpoint.ts'
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
@@ -1254,6 +1255,11 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
   try {
     response = await fn(context)
   } catch (err) {
+    // The adapter's body limit, passed while the endpoint read the body (no Content-Length to refuse it by): the
+    // client's mistake, answered as defineHandler() answers it (#1608), not a server error.
+    if ((err as Record<symbol, unknown> | null)?.[Symbol.for('clarusjs.body-limit')]) {
+      return problem(413, 'Payload too large')
+    }
     await options.report(err, request, context.locals)
     if (options.dev) throw err
     return failure(`${file}: ${method} failed: ${(err as Error)?.message ?? err}`, err)
