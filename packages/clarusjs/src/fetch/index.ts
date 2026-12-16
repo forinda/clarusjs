@@ -682,7 +682,10 @@ export const text = (url: string | URL, options?: RequestOptions): Promise<strin
 
 // ---- Streams and uploads (#1612): each its own export, so an island that doesn't use them doesn't ship them ----
 
-/** What events() and ndjson() read: a URL (requested with request()), or a body already fetched. */
+/**
+ * What events() and ndjson() read: a URL (requested with request()), or a body already fetched.
+ * @see https://clarusjs.com/reference/fetch#events
+ */
 export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> | null
 
 /**
@@ -724,7 +727,7 @@ async function* lines(source: StreamSource, options?: RequestOptions): AsyncGene
  * (`break`) cancels the request. An unfinished last frame is dropped, as EventSource does.
  * @example
  * ```ts
- * for await (const { event, data } of events('/api/progress', { signal })) {
+ * for await (const { event, data } of events('/api/progress')) {
  *   if (event === 'done') break
  *   percent.set(JSON.parse(data).percent)
  * }
