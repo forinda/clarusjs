@@ -241,10 +241,13 @@ test('the clarusjs command is built, with a shebang', () => {
 // 278 KB tarball, 1,008 KB unpacked (were 276 and 1,000; batch 17, approved by the maintainer, 2026-12-12): the
 // batch's branches built together (forms' form message, the header and layout warnings, the swap-region check and its
 // review fixes): 283,999 B and 1,025,772 B.
-test('size budget: the published package stays small (tarball 278 KB, unpacked 1,008 KB)', () => {
+// 1,016 KB unpacked (was 1,008; batch 28, pre-approved by the maintainer, 2026-12-16): endpoint() (#1593), the
+// generated endpoint types and api() (#1594) take main to 1,033,252 B unpacked, 1,060 B past 1,008 KB. The tarball
+// stays within 278 KB; no browser asset grows unless a page calls api().
+test('size budget: the published package stays small (tarball 278 KB, unpacked 1,016 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(278 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1008 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1016 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
