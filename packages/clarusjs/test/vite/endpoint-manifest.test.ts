@@ -158,3 +158,10 @@ test('#1597 review: OpenAPI rewrites only $ref, and two routes with the same met
   const doc2 = toOpenApi([{ route: '/x', file: 'x.ts', methods: [{ method: 'GET', params: [], schemas: { response: { $defs: { Node: { type: 'object' } }, type: 'object', properties: { '#/$defs/Node': { const: '#/$defs/Node' }, n: { $ref: '#/$defs/Node' } } } } }] }], { title: 'A', version: '1' }) as any
   expect(doc2.paths['/x'].get.responses['200'].content['application/json'].schema.properties).toEqual({ '#/$defs/Node': { const: '#/$defs/Node' }, n: { $ref: '#/components/schemas/Node' } })
 })
+
+test('#1597 review: a converter that throws a value String() can\'t convert still falls back, with a note', async () => {
+  const odd = { '~standard': { ...broken['~standard'], jsonSchema: { input: () => { throw Object.create(null) }, output: () => { throw Object.create(null) } } } }
+  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: endpoint({ body: odd }, () => null) })))
+  expect(entry!.methods[0]!.notes).toEqual(['body: its JSON Schema failed: (a value that is not an Error)'])
+})

@@ -35,7 +35,9 @@ export function methodSchemas(handler: unknown): MethodInfo {
     try {
       schemas[part] = (part === 'response' ? convert.output : convert.input)({ target: 'draft-2020-12' })
     } catch (err) {
-      notes.push(`${part}: its JSON Schema failed: ${err instanceof Error ? err.message : String(err)}`)
+      let why = '(a value that is not an Error)' // String() throws for some (Object.create(null))
+      try { why = err instanceof Error ? err.message : String(err) } catch {}
+      notes.push(`${part}: its JSON Schema failed: ${why}`)
     }
   }
   return { schemas, notes }
@@ -47,7 +49,11 @@ export type Describe = (file: string, methods: string[]) => Promise<Record<strin
 /** Describe through modules `load` imports (the dev server's runner); one that fails is noted on each method. */
 export const fromModules = (load: (file: string) => Promise<Record<string, unknown>>): Describe => async (file, methods) => {
   let mod: Record<string, unknown>
-  try { mod = await load(file) } catch (err) { return Object.fromEntries(methods.map((m) => [m, { schemas: {}, notes: [`couldn't load the module: ${err instanceof Error ? err.message : String(err)}`] }])) }
+  try { mod = await load(file) } catch (err) {
+    let why = '(a value that is not an Error)'
+    try { why = err instanceof Error ? err.message : String(err) } catch {}
+    return Object.fromEntries(methods.map((m) => [m, { schemas: {}, notes: [`couldn't load the module: ${why}`] }]))
+  }
   return Object.fromEntries(methods.map((m) => [m, methodSchemas(mod[m])]))
 }
 

@@ -70,6 +70,12 @@ test('#1597 review: a public file at the path is refused, even one with an opena
   await expect(build({ openapi: true }, { 'public/openapi.json': '{"openapi":"3.0.0","info":{"title":"mine"}}' })).rejects.toThrow(/openapi: \/openapi\.json would replace a file of the build/)
 }, 60_000)
 
-test('#1597 review: the document is written after the build\'s own files, so one of them at its path is refused, not overwritten', async () => {
-  await expect(build({ openapi: { path: '/sitemap.xml' }, site: { url: 'https://shop.test' } })).rejects.toThrow(/openapi: \/sitemap\.xml would replace a file of the build/)
+test('#1597 review: a path the build writes, replaces or removes later fails the build, not the document', async () => {
+  await expect(build({ openapi: { path: '/sitemap.xml' }, site: { url: 'https://shop.test' } })).rejects.toThrow(/openapi: \/sitemap\.xml is also written by the build/)
+  await expect(build({ openapi: { path: '/.vite/spec.json' } })).rejects.toThrow(/openapi: \/\.vite\/spec\.json is also written by the build/)
+}, 90_000)
+
+test('#1597 review: a page may link to the document: the link check finds it', async () => {
+  const root = await build({ openapi: true }, { 'src/pages/docs.tscl': '<a href="/openapi.json">Spec</a>' })
+  expect(existsSync(resolve(root, 'dist/client/openapi.json'))).toBe(true)
 }, 60_000)
