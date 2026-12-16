@@ -1,5 +1,6 @@
 // Semantic tokens for the template syntax, so editors without the TextMate grammar colour it.
 import { expect, test } from 'vitest'
+import { blankOut, scan } from '../src/blank.ts'
 import { tokensOf, TOKEN_TYPES } from '../src/tokens.ts'
 
 /** Tokens as `line:char text type`, for readable assertions. */
@@ -73,4 +74,14 @@ test('#880: an unclosed {{ before a hole at the very end of the file', () => {
 // a {{ in a string still closes at its own }}.
 test('a hole whose string holds {{ closes at its own }}', () => {
   expect(show('{{ "{{" + a }}\n{{ b }}', [])).toEqual(['0:0 {{ macro', '0:12 }} macro', '1:0 {{ macro', '1:5 }} macro'])
+})
+
+// #1590 review: after an unclosed {{ the HTML view still blanks the rest of the file, but a later <script> body is
+// still a script (no template tokens in it) and a later directive is still one.
+test('#880: after an unclosed {{ a later <script> and directive are still found', () => {
+  const source = '<p>{{ name </p>\n@if (ok) {\n<b>x</b>\n}\n@import c from \'./c.tscl\'\n<script>\nconst t = "{{ a }}"\n</script>\n'
+  expect(show(source, [])).toEqual(['0:3 {{ macro', '1:0 @if keyword', '4:0 @import keyword'])
+  const { scripts, blank } = scan(source)
+  expect(scripts.map(([a, b]) => source.slice(a, b))).toEqual(['\nconst t = "{{ a }}"\n'])
+  expect(blankOut(source, blank)).toBe(source.slice(0, 3) + source.slice(3).replace(/[^\n]/g, ' '))
 })
