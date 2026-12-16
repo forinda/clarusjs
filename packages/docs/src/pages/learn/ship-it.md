@@ -59,4 +59,14 @@ Static pages are files, so any static host serves them. Routes you choose to ren
 
 That's the path: a project, templates, an island, pages with data, Markdown and the head, and a deployed site. See your XP and badges on your progress page.
 
+### Next: an API route
+
+A `.ts` file beside your pages that exports a method is an endpoint, and an island calls it with `api()`:
+
+```ts [src/pages/api/hello.ts]
+export const GET = () => Response.json({ hello: 'world' })
+```
+
+It runs on the server, so the site then needs a host that runs code. [API routes](/guide/api-routes) goes from there to schemas, typed calls and deploying.
+
 In the docs: [Static build](/guide/build), [Deploying](/guide/deploy), [CLI](/reference/cli).

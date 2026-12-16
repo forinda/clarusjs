@@ -81,7 +81,7 @@ This is optional and uses a beta release. To try it in VS Code:
    {
      "compilerOptions": { "strict": true },
      "contentMappers": [{ "package": "clarusjs", "extensions": [".tscl"] }],
-     "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts"]
+     "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts", ".clarusjs/endpoints.d.ts"]
    }
    ```
 

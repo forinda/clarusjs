@@ -588,7 +588,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-rows","/api/demo-rows/","/api/demo-rows/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-greet","/api/demo-greet/","/api/demo-greet/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-rows","/api/demo-rows/","/api/demo-rows/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -5126,4 +5126,21 @@ test('#1617 streaming: server-sent events arrive one by one, then the stream say
   await expect(box.getByRole('status')).toHaveText(/^Receiving… 1(, 2)?$/)
   await expect(box.getByRole('status')).toHaveText('Received 1, 2, 3, 4, 5.')
   await expect(box.getByRole('button', { name: 'Start' })).toBeEnabled()
+})
+
+test('#1631 API routes: the guide\'s island calls /api/demo-greet with api(); a refused body shows its issue; other methods get 405', async ({ page, request }) => {
+  await page.goto('/guide/api-routes')
+  const box = await recipe(page, 'greet-demo')
+  await box.getByRole('button', { name: 'Send' }).click()
+  await expect(box.getByRole('status')).toHaveText('Hello, Ada!')
+  await box.getByLabel('Name').fill('')
+  await box.getByRole('button', { name: 'Send' }).click()
+  await expect(box.getByRole('status')).toHaveText('Enter a name.')
+  const refused = await request.post('/api/demo-greet', { data: { name: '' } })
+  expect(refused.status()).toBe(400)
+  expect(refused.headers()['content-type']).toContain('application/problem+json')
+  expect(await refused.json()).toMatchObject({ status: 400, part: 'body', issues: [{ message: 'Enter a name.', path: ['name'] }] })
+  const get = await request.get('/api/demo-greet')
+  expect(get.status()).toBe(405)
+  expect(get.headers()['allow']).toContain('POST')
 })

@@ -1,0 +1,49 @@
+{{-- The API routes guide's demo (#1631): api() calls the defineHandler() endpoint /api/demo-greet, typed from
+     .clarusjs/endpoints.d.ts. A refusal (a 400 with problem details) shows its first issue. --}}
+
+<script lang="ts">
+  import { api } from 'clarusjs/fetch'
+  let name = state('Ada')
+  let answer = state('')
+  let busy = state(false)
+  async function send(event: SubmitEvent) {
+    event.preventDefault()
+    busy = true
+    try {
+      const { greeting } = await api('/api/demo-greet', 'POST', { body: { name } })
+      answer = greeting
+    } catch (e) {
+      answer = issueOf(e)
+    }
+    busy = false
+  }
+  // The first issue of a 400's problem details, or a general message.
+  function issueOf(e: unknown): string {
+    const data = (e as { data?: { issues?: { message: string }[] } }).data
+    return data?.issues?.[0]?.message ?? 'The request failed.'
+  }
+</script>
+
+<form id="greet-demo" (submit)="send($event)">
+  <label for="greet-name">Name</label>
+  <input id="greet-name" [(value)]="name" autocomplete="off" />
+  <button type="submit" [disabled]="busy">Send</button>
+  <p role="status">{{ answer }}</p>
+</form>
+
+<style scoped>
+  :scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+  :scope p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+</style>
