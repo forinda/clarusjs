@@ -1,5 +1,5 @@
 ---
-title: "Overview"
+title: "All components"
 group: "Components"
 order: 0
 description: "Every component: @clarusjs/ui-primitives' accessible parts, each with a live demo, its props and its keyboard behaviour."
@@ -7,7 +7,7 @@ description: "Every component: @clarusjs/ui-primitives' accessible parts, each w
 
 # Components
 
-<p class="lead">The parts of <code>@clarusjs/ui-primitives</code>, styled by <code>@clarusjs/ui</code>: each page has a live demo, its props and what the keyboard does. For styled components to copy into your app, see the gallery at <a href="https://ui.clarusjs.com">ui.clarusjs.com</a>.</p>
+<p class="lead">The parts of <code>@clarusjs/ui-primitives</code>, styled by <code>@clarusjs/ui</code>: each page has a live demo, its props and what the keyboard does. For styled components to copy into your app, see the gallery at <a href="https://ui.clarusjs.com/components">ui.clarusjs.com</a>.</p>
 
 - [Accordion](/components/accordion): sections that open and close, one open at a time in a group. No JavaScript.
 - [Combobox](/components/combobox): an input that filters a list as you type, one pick or several, options from the server.

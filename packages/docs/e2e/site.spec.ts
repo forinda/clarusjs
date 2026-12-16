@@ -5053,5 +5053,5 @@ test('#1200: /components lists every component page, and the Components links go
   expect((await page.goto('/components'))?.status()).toBe(200)
   const listed = await page.locator('main a').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
   for (const href of parts) expect(listed, href).toContain(href)
-  await expect(page.locator('main a[href="https://ui.clarusjs.com"]')).toHaveCount(1)
+  await expect(page.locator('main a[href="https://ui.clarusjs.com/components"]')).toHaveCount(1)
 })
