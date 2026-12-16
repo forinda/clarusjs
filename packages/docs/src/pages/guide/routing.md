@@ -110,6 +110,8 @@ clarusjs({ pages: [{ dir: 'src/pages' }, { dir: 'src/marketing', prefix: '/promo
 
 Now `src/marketing/index.tscl` is `/promo` and `src/marketing/sale.tscl` is `/promo/sale`. Everything that works in `src/pages` works there: dynamic and catch-all routes, `.load.ts` files, `+layout.tscl` and `+guard.ts`, endpoints. To keep endpoints in a folder of their own, list it in [`api.dirs`](/reference/vite-plugin#apidirs) instead.
 
+A guard goes by URL, not by folder: `src/pages/+guard.ts` still guards the whole site, and `src/pages/promo/+guard.ts` guards `/promo/*`, including the pages from `src/marketing`. Both run, outer first, along with `src/marketing`'s own guards.
+
 ## Listing the pages to build
 
 A static build has to know which pages a dynamic route has. Export `entries()` from a `.load.ts` file next to the page; it returns one object per page, and may be async.

@@ -34,9 +34,19 @@ describe('route folders (#1620)', () => {
     expect(folderOf('/src/pages-old/x.tscl', folders)).toBeUndefined()
   })
 
-  it("looks for guards in the file's own folder", () => {
-    expect(guardFiles('src/marketing/a/b.tscl', folders).map((names) => names[0])).toEqual(['src/marketing/+guard.ts', 'src/marketing/a/+guard.ts', 'src/marketing/a/b/+guard.ts'])
-    expect(guardFiles('/src/api/items.ts', folders).map((names) => names[0])).toEqual(['src/api/+guard.ts', 'src/api/items/+guard.ts'])
+  it('chooses guards by URL: every folder whose prefix covers the route, outer first', () => {
+    // src/pages/+guard.ts guards the whole site, src/pages/promo/+guard.ts guards /promo/*, whichever folder serves it.
+    expect(guardFiles('src/marketing/a/b.tscl', folders).map((names) => names[0])).toEqual([
+      'src/pages/+guard.ts',
+      'src/pages/promo/+guard.ts', 'src/marketing/+guard.ts',
+      'src/pages/promo/a/+guard.ts', 'src/marketing/a/+guard.ts',
+      'src/pages/promo/a/b/+guard.ts', 'src/marketing/a/b/+guard.ts',
+    ])
+    expect(guardFiles('/src/api/items.ts', folders).map((names) => names[0])).toEqual(['src/pages/+guard.ts', 'src/pages/api/+guard.ts', 'src/api/+guard.ts', 'src/pages/api/items/+guard.ts', 'src/api/items/+guard.ts'])
+    // And an API folder's guard covers a page at its URL.
+    expect(guardFiles('src/pages/api/docs.tscl', folders).map((names) => names[0])).toContain('src/api/+guard.ts')
+    // One folder: as before.
+    expect(guardFiles('src/pages/blog/index.tscl').map((names) => names[0])).toEqual(['src/pages/+guard.ts', 'src/pages/blog/+guard.ts'])
   })
 })
 

@@ -28,6 +28,8 @@ function app(extra: Record<string, string> = {}): string {
     'src/marketing/live.load.ts': 'export const load = () => ({ n: 7 })\n',
     'src/api/items.ts': typed,
     'src/api/+guard.ts': "export const guard = ({ request }: { request: Request }) => (request.headers.get('x-key') === 'ok' ? undefined : new Response('no', { status: 401 }))\n",
+    'src/api/bulk/+config.ts': "import type { EndpointConfig } from 'clarusjs/server'\nexport const config: EndpointConfig = { bodyLimit: 3000 }\n",
+    'src/api/bulk/in.ts': 'export const POST = () => new Response()\n',
     'src/uploads/big.ts': 'export const POST = async ({ request }: { request: Request }) => new Response(String((await request.arrayBuffer()).byteLength))\n',
     ...extra,
   }
@@ -56,8 +58,10 @@ test('pages come from each folder, at its prefix; endpoints from API folders, gu
   expect(await ok.json()).toEqual({ hi: 'Ada' })
   expect(await handler.routeBodyLimit('http://x/api/uploads/big', 'POST')).toBe(50_000_000)
   expect(await handler.routeBodyLimit('http://x/api/items', 'POST')).toBeUndefined()
+  // A folder's +config.ts (#1621), loaded with the server.
+  expect(await handler.routeBodyLimit('http://x/api/bulk/in', 'POST')).toBe(3000)
   const doc = JSON.parse(readFileSync(resolve(root, 'dist/client/openapi.json'), 'utf8'))
-  expect(Object.keys(doc.paths).sort()).toEqual(['/api/items', '/api/uploads/big', '/legacy'])
+  expect(Object.keys(doc.paths).sort()).toEqual(['/api/bulk/in', '/api/items', '/api/uploads/big', '/legacy'])
 }, 90_000)
 
 test('a route that is an endpoint in two folders fails the build, naming both files', async () => {

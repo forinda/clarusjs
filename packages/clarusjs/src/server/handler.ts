@@ -240,14 +240,41 @@ export type Guard = (context: GuardContext) => Response | void | Promise<Respons
 type GuardModule = { guard?: Guard }
 
 const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
+/**
+ * @internal The folders over a route file, outer first, from the root ('src/pages', 'src/pages/admin'); x.tscl counts as
+ * inside x/. Chosen by URL (#1620): every route folder whose prefix covers the route gives its folder at each depth, so
+ * src/pages/admin/+guard.ts guards /admin/* whichever folder serves it.
+ */
+export function folderChain(file: string, folders: Folder[] = PAGES): string[] {
+  const segs = routeFromFile(file.startsWith('/') ? file : `/${file}`, folders).split('/').filter(Boolean)
+  const out: string[] = []
+  for (let depth = 0; depth <= segs.length; depth++) for (const folder of folders) {
+    const prefix = folder.prefix.split('/').filter(Boolean)
+    if (prefix.length > depth || prefix.some((p, i) => p !== segs[i])) continue
+    out.push([folder.dir, ...segs.slice(prefix.length, depth)].join('/'))
+  }
+  return out
+}
 /** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
 export function guardFiles(file: string, folders: Folder[] = PAGES): string[][] {
-  const found = folderOf(file, folders)
-  const dir = found?.dir ?? 'src/pages'
-  const parts = (found?.rest ?? file.replace(/^\/?src\/pages\//, '')).split('/')
-  const stem = parts.pop()!.replace(/\.[^.]+$/, '')
-  const below = stem === 'index' ? parts : [...parts, stem]
-  return below.map((_, i) => i).concat(below.length).map((i) => GUARD_EXTENSIONS.map((ext) => [dir, ...below.slice(0, i), `+guard.${ext}`].join('/')))
+  return folderChain(file, folders).map((dir) => GUARD_EXTENSIONS.map((ext) => `${dir}/+guard.${ext}`))
+}
+
+/**
+ * The options a folder's `+config.ts` sets for every endpoint below it (#1621): `export const config: EndpointConfig =
+ * { bodyLimit: 50_000_000 }`. An endpoint's own (`defineHandler()`'s `bodyLimit`, its file's `config`) wins; then the
+ * nearest folder's, outer folders', the folder's entry in `api.dirs`, and the site's (`api.bodyLimit`, `BODY_LIMIT`).
+ * @example
+ * ```ts
+ * // src/pages/api/uploads/+config.ts
+ * import type { EndpointConfig } from 'clarusjs/server'
+ * export const config: EndpointConfig = { bodyLimit: 50_000_000 }
+ * ```
+ * @see https://clarusjs.com/reference/server#folder-config
+ */
+export type EndpointConfig = {
+  /** The most a request body may hold, in bytes; above the site's limit if need be. */
+  bodyLimit?: number
 }
 
 /**
@@ -478,10 +505,30 @@ export function createHandler(
     helpers?: string[]
     /** The route folders (#1620): each file's route (a folder's prefix), its guards, and its folder's options. */
     folders?: Folder[]
+    /** Each folder's +config.ts module (#1621), loaded: options for the endpoints below it. */
+    configs?: Record<string, { config?: unknown }>
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   const folders = options.folders ?? PAGES
+  // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.
+  const folderLimits = new Map<string, number>()
+  for (const [path, mod] of Object.entries(options.configs ?? {})) {
+    const file = path.replace(/^\//, '')
+    const config = mod?.config
+    if (config === null || typeof config !== 'object') throw new Error(`clarusjs: ${file}: it exports no config object (export const config = { bodyLimit: … })`)
+    for (const key of Object.keys(config)) if (key !== 'bodyLimit') throw new Error(`clarusjs: ${file}: config.${key} is not an option (bodyLimit is)`)
+    const value = (config as EndpointConfig).bodyLimit
+    if (value === undefined) continue
+    const limit = limitOf(value)
+    if (limit === undefined) throw new Error(`clarusjs: ${file}: config.bodyLimit: a whole number of bytes above 0, not ${JSON.stringify(value)}`)
+    folderLimits.set(file.replace(/\/\+config\.[cm]?[jt]s$/, ''), limit)
+  }
+  /** An endpoint file's folder limit: the nearest +config.ts's, else its route folder's (api.dirs). */
+  const folderLimit = (file: string): number | undefined => {
+    for (const dir of folderChain(file, folders).reverse()) if (folderLimits.has(dir)) return folderLimits.get(dir)
+    return folderOf(file, folders)?.bodyLimit
+  }
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
   const routes: Route[] = Object.entries(pages)
@@ -625,7 +672,7 @@ export function createHandler(
       if (!found) return undefined
       let mod: EndpointModule & { config?: { bodyLimit?: unknown } }
       try { mod = await found.route.load() } catch { return undefined } // fetch() reports the failure
-      return limitOf(endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit) ?? fileLimit(mod) ?? folderOf(found.route.file, folders)?.bodyLimit
+      return limitOf(endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit) ?? fileLimit(mod) ?? folderLimit(found.route.file)
     },
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
@@ -820,9 +867,9 @@ export function createHandler(
           return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
         }
         const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) }
-        // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), its folder's
-        // (api.dirs, #1620), else the site's; not enumerable, so not in what a handler spreads.
-        Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderOf(found.route.file, folders)?.bodyLimit ?? siteLimit })
+        // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), its folders'
+        // (+config.ts, #1621; api.dirs, #1620), else the site's; not enumerable, so not in what a handler spreads.
+        Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
         const response = await callEndpoint(found.route.file, mod, context, { ...options, report })
         if (response) return response
       }

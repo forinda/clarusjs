@@ -69,7 +69,7 @@ import { createWriteStream } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { Writable } from 'node:stream'
 
-export const config = { bodyLimit: 500 * 1024 * 1024 } // 500 MB, this route only
+export const config = { bodyLimit: 500 * 1024 * 1024 } // 500 MB, this route only (a +config.ts sets it for a folder)
 
 export const PUT: RequestHandler = async ({ request }) => {
   const key = crypto.randomUUID()

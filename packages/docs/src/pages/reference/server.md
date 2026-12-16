@@ -212,7 +212,7 @@ To have the params, query and body checked and typed by a schema first, wrap the
 - **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
 - **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).
-- **Body size:** a body over the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), `BODY_LIMIT`, 1 MB by default) gets `413`, with [problem details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`: `{ type, title, status }`), as `defineHandler()`'s refusals are. An endpoint that takes more sets its own, which may be above the site's: `export const config = { bodyLimit: 50_000_000 }` in its file, or `bodyLimit` in [`defineHandler()`](#definehandler)'s schemas. A host's own request limit still applies.
+- **Body size:** a body over the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), `BODY_LIMIT`, 1 MB by default) gets `413`, with [problem details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`: `{ type, title, status }`), as `defineHandler()`'s refusals are. An endpoint that takes more sets its own, which may be above the site's: `export const config = { bodyLimit: 50_000_000 }` in its file, or `bodyLimit` in [`defineHandler()`](#definehandler)'s schemas; a whole folder of them, with a [`+config.ts`](#folder-config). A host's own request limit still applies.
 
 ## defineHandler() {since=0.29.0}
 
@@ -259,6 +259,33 @@ A `RequestHandler`, so methods, `HEAD`, 405 and the cross-site check work as for
 - **Query and params schemas must accept strings,** as that's what arrives: `z.coerce.number()` or `z.stringbool()`, not `z.number()`, which is a type error here.
 - **The body is read only with a `body` schema.** Without one, the handler reads `request` itself, as in any endpoint.
 - **A schema that throws** (rather than returning issues) is an error: the request answers 500, through [`handleError()`](#handleerror).
+
+## Folder config {since=0.30.0}
+
+```ts
+type EndpointConfig = { bodyLimit?: number }
+```
+
+A `+config.ts` in a folder of endpoints sets options for every endpoint below it, as `+guard.ts` guards them:
+
+```ts
+// src/pages/api/uploads/+config.ts
+import type { EndpointConfig } from 'clarusjs/server'
+
+export const config: EndpointConfig = { bodyLimit: 50_000_000 } // 50 MB, for everything under /api/uploads
+```
+
+The limit an endpoint gets is the first one set, in this order:
+
+1. its own: `bodyLimit` in [`defineHandler()`](#definehandler)'s schemas, else its file's `export const config = { bodyLimit }`;
+2. the nearest folder's `+config.ts`, then the folders above it (`uploads.ts` counts as inside `uploads/`, as for guards);
+3. its folder's entry in [`api.dirs`](/reference/vite-plugin#apidirs);
+4. the site's: [`BODY_LIMIT`](/guide/environment-variables), else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB.
+
+### Caveats
+
+- **Read when the server starts,** with the rest of the build, so a route's limit is known before its body is read. A value that isn't a whole number of bytes above 0, or an option other than `bodyLimit`, stops the build (and the dev server), naming the file.
+- **By URL, across folders:** with several [page folders](/reference/vite-plugin#pages) or [`api.dirs`](/reference/vite-plugin#apidirs), a folder's `+config.ts` (and `+guard.ts`) covers its URL whichever folder serves it: `src/pages/api/+guard.ts` guards `/api/*`, the endpoints in an `api.dirs` folder mounted at `/api` too.
 
 ### OpenAPI in development {since=0.29.0}
 
