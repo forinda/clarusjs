@@ -114,4 +114,8 @@ test('#904: toFragment carries the page\'s <html lang> and dir, and nothing else
   expect(toFragment(`<!-- <html lang="xx"> --><html lang="sw"><head><title>T</title><script>"<html lang=yy>"</script></head><body>b</body></html>`)).toBe('<title>T</title><html lang="sw"><body>b</body>')
   // An attribute value is escaped as an attribute (a quote can't end it).
   expect(toFragment(html(` lang='a"b'`))).toBe('<title>T</title><html lang="a&quot;b"><body><h1>Hi</h1></body>')
+  // #1590 review: a > in another attribute's value doesn't end the tag, and lang= or dir= written inside one isn't
+  // the page's.
+  expect(toFragment(html(' data-note="a > b" lang="fr" dir="rtl"'))).toBe('<title>T</title><html lang="fr" dir="rtl"><body><h1>Hi</h1></body>')
+  expect(toFragment(html(` data-note="a dir=rtl " title='x lang=yy' lang="fr"`))).toBe('<title>T</title><html lang="fr"><body><h1>Hi</h1></body>')
 })

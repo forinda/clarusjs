@@ -1070,8 +1070,10 @@ export function toFragment(html: string): string {
   // The page's language and direction (#904): its <html> tag's lang and dir, after the title (the parser puts a later
   // <html> start tag's attributes on the root element, and the fragment must start with its title). A value keeps its
   // entities; only a quote is escaped, for the double quotes it goes in.
-  const root = /<html\b[^>]*>/i.exec(masked)
-  const attrs = root ? [...html.slice(root.index, root.index + root[0].length).matchAll(/\s(lang|dir)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
+  // The tag and its attributes are read whole, quoted values included (#1590 review): a > or a lang= inside one is text.
+  const root = /<html\b(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(masked)
+  const attrs = root ? [...html.slice(root.index + 5, root.index + root[0].length - 1).matchAll(/([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)]
+    .filter((m) => /^(lang|dir)$/i.test(m[1]!) && m[0].includes('='))
     .map((m) => ` ${m[1]!.toLowerCase()}="${(m[2] ?? m[3] ?? m[4]!).replaceAll('"', '&quot;')}"`).join('') : ''
   const titleHtml = (title ? html.slice(title.index, title.index + title[0].length) : '<title>clarusjs</title>') + (attrs && `<html${attrs}>`)
   // The first element that carries a data-cl-swap attribute (boolean or with a value), attributes parsed properly.
