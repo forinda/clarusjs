@@ -177,7 +177,7 @@ Under a base (`base: '/docs/'`), Cloudflare serves the folder at the site's root
 ```
  The same happens when a site has more server routes than Pages' 100 routing rules allow: the worker then takes every request.
 
-On Cloudflare, `process.env` holds the project's variables and secrets (with `nodejs_compat` and a compatibility date from 2025-04-01 on), so server code reads them as on any host. See [Environment variables](/guide/environment-variables).
+On Cloudflare, `process.env` holds the project's variables and secrets (with `nodejs_compat` and a compatibility date from 2025-04-01 on), so server code reads them as on any host. See [Environment variables](/guide/environment-variables). Bindings that aren't strings (an R2 bucket, KV, D1) reach a `load()`, a guard or an endpoint as [`platform.env`](/reference/server#platform), and `platform.ctx.waitUntil()` keeps work going after the answer is sent.
 
 ## Node {since=0.17.0}
 

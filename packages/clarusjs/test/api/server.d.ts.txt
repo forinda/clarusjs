@@ -106,10 +106,15 @@ export type LoadContext = {
     locals: Locals;
     url: URL;
     status(code: number): void;
+    platform?: Platform;
 };
 
 // Locals
 export interface Locals {
+}
+
+// Platform
+export interface Platform {
 }
 
 // redirect

@@ -12,10 +12,10 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 ## LoadContext
 
 ```ts
-type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void }
+type LoadContext = { params: Record<string, string>; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
 ```
 
-What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, and `status()` {since=0.28.0}.
+What a page's `load()` gets: the route's params, the request, the request's [cookies](#cookies), the [locals](#locals) that [`handle()`](#handle) filled, `url` {since=0.25.0}, `status()` {since=0.28.0} and [`platform`](#platform) {since=0.29.0}.
 
 `url` is the page's URL, with its query. When [fragment navigation](/guide/fragment-navigation) or the [client router](/guide/client-routes) fetches the page as `/index.frag.html` or `/__data.json`, `url` (and `request.url`) are still the page's, so `url.pathname` is the same either way. A route built once (static, or a client route's data) can read `url.pathname` but not its query: it is built without one, for everyone, so reading `url.search` or `url.searchParams` there is an error naming the route, as cookies and headers are. Make the route `'server'` to read the query.
 
@@ -54,6 +54,29 @@ export async function load({ params, status }: LoadContext) {
 - **The page's own `load()` only.** A layout's `+layout.load.ts` or a component's loader can't set it: calling it there is an error.
 - **[Fragment navigation](/guide/fragment-navigation)** gets the page's fragment with the status too, and loads the page normally instead of swapping it in.
 - [Guards](#guard) and [endpoints](#endpoints) don't get `status()`: a guard returns [`error()`](#error), an endpoint its own `Response`.
+
+## platform {since=0.29.0}
+
+What the host passes with the request, to a `load()`, a [guard](#guard) and an [endpoint](#endpoints): on [Cloudflare](/guide/deploy#cloudflare), the Worker's `env` (its bindings: variables, secrets, R2 buckets, KV, D1) and `ctx` (`waitUntil()`). Undefined on Node, where `process.env` holds the variables and services are reached by their SDKs.
+
+```ts
+// src/pages/api/files/[key].ts
+import type { RequestHandler } from 'clarusjs/server'
+
+export const PUT: RequestHandler = async ({ params, request, platform }) => {
+  await platform!.env.FILES.put(params.key, request.body)
+  return new Response(null, { status: 204 })
+}
+```
+
+Type it for your app by adding to the `Platform` interface, with the types Wrangler generates (`wrangler types`):
+
+```ts
+// src/env.d.ts
+declare module 'clarusjs/server' {
+  interface Platform { env: Env; ctx: ExecutionContext }
+}
+```
 
 ## cookies
 

@@ -140,3 +140,15 @@ test('a root guard over a static page names itself and says what to do', async (
   const { errors } = await quietly(() => site.fetch(new Request('https://x.test/')))
   expect(errors).toContain("src/pages/+guard.ts: a guard runs per request, on 'server' routes and on a 'client' route's data; / is built once (a public file): make it 'server' or 'client', or move the guard into the folder it protects")
 })
+
+test('#1613: a guard and a server page\'s load() get what the host passed as platform', async () => {
+  const seen: unknown[] = []
+  const app = createHandler({ '/src/pages/a/index.tscl': async () => ({ render: (p: { n: unknown }) => `<p>${p.n}</p>` }) }, {
+    modes: { '/a': 'server' },
+    guards: { '/src/pages/a/+guard.ts': async () => ({ guard: ({ platform }: { platform?: { env: { N: number } } }) => { seen.push(platform?.env.N) } }) },
+    data: { '/src/pages/a/index.load.ts': async () => ({ load: ({ platform }: { platform?: { env: { N: number } } }) => ({ n: platform?.env.N }) }) },
+  } as never)
+  const r = await app.fetch(new Request('https://x.test/a'), { env: { N: 7 } } as never)
+  expect(await r.text()).toContain('<p>7</p>')
+  expect(seen).toEqual([7])
+})

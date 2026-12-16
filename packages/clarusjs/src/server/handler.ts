@@ -199,7 +199,14 @@ export type Cookies = {
  * ```
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void }
+/**
+ * What the host passes with each request (#1613): on Cloudflare, the Worker's `env` (bindings: vars, secrets, R2, KV,
+ * D1) and `ctx` (`waitUntil()`). Undefined on Node. Type it for your app by augmenting this interface:
+ * `declare module 'clarusjs/server' { interface Platform { env: Env } }`.
+ * @see https://clarusjs.com/reference/server#platform
+ */
+export interface Platform {}
+export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
 
 /**
  * What a folder's `+guard.ts` gets (#457): the page's load() context plus the URL. Return a `Response` (such as
@@ -465,7 +472,7 @@ export function createHandler(
     /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
     helpers?: string[]
   } = {},
-): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
@@ -586,6 +593,8 @@ export function createHandler(
 
   // A server route's page, or a guarded client route's data (#1545), by the route the handler lists.
   const siteLimit = bodyLimit(undefined, options.bodyLimit)
+  // What the host passed with each request (#1613), for the contexts made while answering it.
+  const platforms = new WeakMap<Request, Platform>()
   const listedRoute = (path: string) => routes.find((r) => r.path === path || `${r.path.replace(/\/$/, '')}/${DATA}` === path)
   const handler: ReturnType<typeof createHandler> = {
     routes: routes.map((r) => r.path).sort(),
@@ -674,7 +683,8 @@ export function createHandler(
       }
       return out.sort()
     },
-    async fetch(request) {
+    async fetch(request, platform) {
+      if (platform) platforms.set(request, platform)
       // The request's cookies (Set-Cookie on whatever answers it) and locals, filled by handle() before pages load.
       const jar = cookieJar(request, options.dev === true)
       const locals = {} as Locals
@@ -781,7 +791,7 @@ export function createHandler(
       if (found) {
         // Its folders' guards first (#457), per request like the endpoint.
         try {
-          const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url) })
+          const stop = await guarded(found.route.file, false, { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) })
           if (stop) {
             visitor.only = true
             // As callEndpoint() answers HEAD: the guard's answer without its body.
@@ -802,7 +812,7 @@ export function createHandler(
           if (options.dev) throw err
           return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
         }
-        const context = { request, params: found.params, cookies, locals, url: new URL(request.url) }
+        const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) }
         // For a defineHandler() without its own bodyLimit (#1619); not enumerable, so not in what a handler spreads.
         Object.defineProperty(context, SITE_LIMIT, { value: siteLimit })
         const response = await callEndpoint(found.route.file, mod, context, { ...options, report })
@@ -888,7 +898,7 @@ export function createHandler(
       // A guard over a route built once would never run in production: an error.
       if (mode === 'static' && !statusPage) {
         try {
-          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url) })
+          await guarded(found.route.file, true, { params: found.params, locals, request, cookies, url: new URL(request.url), platform: platforms.get(request) })
         } catch (err) {
           return fail((err as Error).message, err)
         }
@@ -898,7 +908,7 @@ export function createHandler(
       try {
         // A status page renders within this request, whatever its mode: its guards run per request when they run.
         const guard = !statusPage || data[`/${found.route.file.replace(/\.[^./]+$/, '.load.ts')}`]
-        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url }) : undefined
+        const stop = guard && !publicShell ? await guarded(found.route.file, !statusPage && mode !== 'server' && !perData, { params: found.params, locals, request: pageRequest, cookies, url, platform: platforms.get(request) }) : undefined
         if (stop) return errored(stop)
       } catch (err) {
         return fail((err as Error).message, err)
@@ -926,7 +936,7 @@ export function createHandler(
             if (!Number.isInteger(code) || (code !== 200 && (code < 400 || code > 599))) throw new Error(`status(${code}): a page is served with 200 or an error status (400 to 599)`)
             status = code
           }
-          const run = () => mod.load!({ params: found.params, locals, status: setStatus, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
+          const run = () => mod.load!({ params: found.params, locals, status: setStatus, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) })
           // Prerendering a client page: its shell's load() is its __data.json's too (prerender asks for both, in that
           // order), so the shell's head and the data describe the same page. The data request takes it. A server (or dev)
           // loads on every request: a shell nobody asks the data for would otherwise stay here.
@@ -966,7 +976,7 @@ export function createHandler(
       if (componentFiles.length) {
         const once = mode !== 'server'
         const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
-        const context = { params: found.params, locals, status: refuse, ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
+        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
         try {
           componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
             const name = file.replace(/^\//, '')
@@ -1060,7 +1070,7 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[PREFIX, idPrefix(request.url)]]), () => spaces.run(undefined, () => respond(request))))
+  handler.fetch = (request, platform) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[PREFIX, idPrefix(request.url)]]), () => spaces.run(undefined, () => respond(request, platform))))
   return handler
 }
 
