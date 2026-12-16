@@ -55,8 +55,10 @@
       list.setAttribute('data-indicator', '')
     }
     const resized = new ResizeObserver(place)
-    // The tabs, not the list: a full-width list keeps its size while a tab grows (its font loading).
+    // The tabs (a full-width list keeps its size while a tab grows: its font loading) and the list (right to left, a
+    // narrower list moves its tabs without resizing them).
     for (const tab of list?.querySelectorAll('[role="tab"]') ?? []) if (own(tab)) resized.observe(tab)
+    if (list) resized.observe(list)
     const stopSync = effect(() => {
       const selected = value
       for (const tab of el.querySelectorAll<HTMLElement>('[role="tab"]')) {

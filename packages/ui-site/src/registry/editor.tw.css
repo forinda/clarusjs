@@ -186,6 +186,12 @@
   :where([data-part='toggle-button'])::before {
     @apply content-['▸'] inline-block [transition:rotate_var(--ui-duration-normal)_var(--ui-ease-standard)];
   }
+  /* Under reduced motion the arrow turns at once: the motion part's rule for parts doesn't reach a ::before. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='toggle-button'])::before {
+      @apply transition-none;
+    }
+  }
   :where([data-part='toggle-button'][aria-expanded='true'])::before {
     @apply rotate-90;
   }

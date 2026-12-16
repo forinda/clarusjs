@@ -800,6 +800,12 @@
   :where([data-part='list'][data-indicator]) > :where([data-part='tab'][aria-selected='true']) {
     border-bottom-color: transparent;
   }
+  /* Under reduced motion it moves at once: the motion part's rule for parts doesn't reach a ::after. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='tabs']) > :where([data-part='list'][data-indicator])::after {
+      transition: none;
+    }
+  }
   :where([data-part='tabs']) > :where([data-part='panel']) {
     padding: var(--ui-space-3) calc(var(--ui-space) * 0.5);
     color: var(--ui-fg);
@@ -995,6 +1001,12 @@
     border-radius: var(--ui-radius-full);
     background: var(--ui-bg);
     transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  /* Under reduced motion the thumb moves at once: the motion part's rule for parts doesn't reach a ::after. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='switch'] input)::after {
+      transition: none;
+    }
   }
   :where([data-part='switch'] input):checked {
     background: var(--ui-accent);
@@ -2571,6 +2583,12 @@
     content: '▸';
     display: inline-block;
     transition: rotate var(--ui-duration-normal) var(--ui-ease-standard);
+  }
+  /* Under reduced motion the arrow turns at once: the motion part's rule for parts doesn't reach a ::before. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='toggle-button'])::before {
+      transition: none;
+    }
   }
   :where([data-part='toggle-button'][aria-expanded='true'])::before {
     rotate: 90deg;

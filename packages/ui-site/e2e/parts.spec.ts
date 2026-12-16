@@ -311,11 +311,11 @@ test('#910: tabs: the indicator lies under the selected tab and slides to the ne
   expect(first.x).toBeCloseTo((await under(selected!.trim())).x, 0)
   expect(first.w).toBeCloseTo((await under(selected!.trim())).w, 0)
   expect(first.bg).not.toBe('rgba(0, 0, 0, 0)')
-  await tab('yarn').click()
-  const mid = await bar()
+  // Clicked and sampled in one task (#1590 review): the transition has just started, however slow the runner is.
+  const mid = await tab('yarn').evaluate((t) => { t.click(); return new DOMMatrix(getComputedStyle(t.closest('[role="tablist"]')!, '::after').transform).m41 })
   const target = await under('yarn')
   await expect.poll(async () => Math.round((await bar()).x)).toBe(Math.round(target.x))
-  expect(Math.round(mid.x)).not.toBe(Math.round(target.x)) // under way, not there in one frame
+  expect(Math.round(mid)).not.toBe(Math.round(target.x)) // under way, not there in one frame
   expect(await tab('yarn').evaluate((el) => getComputedStyle(el).borderBottomColor)).toBe('rgba(0, 0, 0, 0)') // the list's bar draws it
 })
 
@@ -331,4 +331,20 @@ test('#910: under reduced motion the spinner and the button spinner are still', 
   await page.getByRole('button', { name: 'Click to save' }).click()
   expect(await name('[data-part="button-spinner"]')).toBe('none')
   await expect(page.locator('[data-part="button-spinner"]').first()).toBeVisible()
+})
+
+// #1590 review: right to left, the tabs sit at the list's right end, so a narrower list moves them without resizing
+// them; the indicator follows.
+test('#910: right to left, the tabs indicator follows when the list narrows', async ({ page }) => {
+  await page.goto('/components/tabs')
+  const list = page.locator('.demo:not(.example) [role="tablist"]').first()
+  await expect(list).toHaveAttribute('data-indicator', '')
+  await list.evaluate((el) => { el.closest('[data-part="tabs"]')!.setAttribute('dir', 'rtl'); (el as HTMLElement).style.width = '600px' })
+  const offset = () => list.evaluate((el) => {
+    const t = el.querySelector('[aria-selected="true"]')!.getBoundingClientRect()
+    return Math.abs(Math.round(t.left - el.getBoundingClientRect().left - el.clientLeft - new DOMMatrix(getComputedStyle(el, "::after").transform).m41))
+  })
+  await expect.poll(offset).toBe(0)
+  await list.evaluate((el) => { (el as HTMLElement).style.width = '500px' })
+  await expect.poll(offset).toBe(0)
 })

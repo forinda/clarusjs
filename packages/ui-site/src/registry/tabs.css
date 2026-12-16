@@ -72,6 +72,12 @@
   :where([data-part='list'][data-indicator]) > :where([data-part='tab'][aria-selected='true']) {
     border-bottom-color: transparent;
   }
+  /* Under reduced motion it moves at once: the motion part's rule for parts doesn't reach a ::after. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='tabs']) > :where([data-part='list'][data-indicator])::after {
+      transition: none;
+    }
+  }
   :where([data-part='tabs']) > :where([data-part='panel']) {
     padding: var(--ui-space-3) calc(var(--ui-space) * 0.5);
     color: var(--ui-fg);

@@ -32,6 +32,12 @@
   :where([data-part='switch'] input)::after {
     @apply content-[''] absolute top-[max(2px,calc(var(--ui-space)*0.5))] start-[max(2px,calc(var(--ui-space)*0.5))] w-[max(16px,var(--ui-space-4))] h-[max(16px,var(--ui-space-4))] rounded-full bg-(color:--ui-bg) transition-[inset-inline-start] duration-(--ui-duration-fast) ease-(--ui-ease-standard) forced-colors:bg-[CanvasText];
   }
+  /* Under reduced motion the thumb moves at once: the motion part's rule for parts doesn't reach a ::after. */
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part='switch'] input)::after {
+      @apply transition-none;
+    }
+  }
   :where([data-part='switch'] input):checked {
     @apply bg-(color:--ui-accent) forced-colors:border-[Highlight] forced-colors:bg-[Highlight];
   }
