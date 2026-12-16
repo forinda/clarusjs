@@ -103,9 +103,6 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       if (optOut || dated) writeFileSync(file, html)
       markers.set(page, { out: !!optOut, ...(lastmod === undefined ? {} : { lastmod }) })
     }
-    // GitHub Pages deployed from a branch runs Jekyll, which leaves out files starting with _ (__data.json): an empty
-    // .nojekyll turns it off (#917). Other hosts ignore it. One the app ships in public/ (a file, or a folder) is kept.
-    if (!existsSync(resolve(out, '.nojekyll'))) writeFileSync(resolve(out, '.nojekyll'), '')
     // 404.html, which static hosts serve for unknown paths at any depth: the 404 page with its relative links
     // resolved from the site root (also at /404 itself, so the link check sees what visitors get).
     if (pageRoutes.includes('/404') && !clientRoutes.includes('/404')) {
@@ -148,6 +145,10 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       pageRoutes.push(...moved)
       clientRoutes.push(...moved)
     }
+    // GitHub Pages deployed from a branch runs Jekyll, which leaves out files starting with _ (__data.json): an empty
+    // .nojekyll turns it off (#917). Other hosts ignore it. One the app ships in public/ (a file, or a folder) is kept,
+    // and so is a folder a redirect made (/.nojekyll/old): after the redirects.
+    if (!existsSync(resolve(out, '.nojekyll'))) writeFileSync(resolve(out, '.nojekyll'), '')
     const issues = checkLinks({
       outDir: out,
       routes: pageRoutes,

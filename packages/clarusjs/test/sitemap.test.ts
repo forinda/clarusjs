@@ -307,3 +307,13 @@ test('vite build: a public/.nojekyll of the app\'s own, even a folder, is kept',
   await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
   expect(readFileSync(resolve(root, 'dist/client/.nojekyll/asset.txt'), 'utf8')).toBe('mine')
 }, 120_000)
+
+// #1590 review: a redirect under /.nojekyll/ is written before the marker, which then finds the folder and keeps it.
+test('vite build: a redirect from under /.nojekyll/ still builds', async () => {
+  const { root, w } = repo()
+  w('src/pages/index.tscl', '<h1>Home</h1>')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ redirects: { '/.nojekyll/old': '/' } })] })).buildApp()
+  expect(existsSync(resolve(root, 'dist/client/.nojekyll/old/index.html'))).toBe(true)
+}, 120_000)
