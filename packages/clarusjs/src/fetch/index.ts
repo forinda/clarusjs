@@ -639,7 +639,8 @@ type ReadResult = { text: string; blob: Blob; arrayBuffer: ArrayBuffer; formData
  */
 export function request<A extends keyof ReadResult>(url: string | URL, options: RequestOptions & { as: A; parse?: undefined }): Promise<ReadResult[A]>
 export function request<T = any>(url: string | URL, options?: RequestOptions): Promise<T>
-export async function request(url: string | URL, options: RequestOptions = {}): Promise<unknown> {
+// `send`: how the request goes out; upload() passes XMLHttpRequest's (not in the overloads, so not public).
+export async function request(url: string | URL, options: RequestOptions = {}, send: (url: string | URL, init: RequestInit) => Promise<Response> = fetch): Promise<unknown> {
   const { as, parse, timeout, body, ...init } = options
   if (body !== undefined) {
     const plain = body !== null && typeof body === 'object' && (Array.isArray(body) || [Object.prototype, null].includes(Object.getPrototypeOf(body)))
@@ -650,7 +651,7 @@ export async function request(url: string | URL, options: RequestOptions = {}): 
     } else (init as RequestInit).body = body as BodyInit | null
   }
   if (timeout !== undefined) init.signal = AbortSignal.any([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : [])])
-  const res = await fetch(url, init as RequestInit)
+  const res = await send(url, init as RequestInit)
   if (!res.ok) {
     // Read it (so the request ends: a browser keeps an unread body's request open), and keep it: a 422's errors.
     const data = await Promise.resolve().then(() => read(res, as === 'response' || as === 'stream' ? 'text' : undefined, parse)).catch(() => undefined)
@@ -678,6 +679,152 @@ export const json = <T = any>(url: string | URL, options?: RequestOptions): Prom
  * @see https://clarusjs.com/reference/fetch#text
  */
 export const text = (url: string | URL, options?: RequestOptions): Promise<string> => request<string>(url, { ...options, as: 'text' })
+
+// ---- Streams and uploads (#1612): each its own export, so an island that doesn't use them doesn't ship them ----
+
+/** What events() and ndjson() read: a URL (requested with request()), or a body already fetched. */
+export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> | null
+
+/**
+ * One server-sent event: its `event` ('message' when the frame names none), `data` (its data lines joined with
+ * newlines: JSON.parse it for an object) and `id` (the last id the stream sent).
+ * @see https://clarusjs.com/reference/fetch#events
+ */
+export type ServerSentEvent = { event: string; data: string; id: string }
+
+/** A source's lines as they arrive (\n, \r\n or \r); the body is cancelled once the reader stops early. */
+async function* lines(source: StreamSource, options?: RequestOptions): AsyncGenerator<string> {
+  const body = typeof source === 'string' || source instanceof URL ? await request(source, { ...options, as: 'stream' }) : source instanceof Response ? source.body : source
+  if (!body) return
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buf = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      buf += decoder.decode(value, { stream: !done })
+      // A \r last may be the first half of \r\n: kept for the next chunk, unless the body has ended.
+      for (let m; (m = /\r\n|\r|\n/.exec(buf)) && !(m[0] === '\r' && m.index === buf.length - 1 && !done);) {
+        yield buf.slice(0, m.index)
+        buf = buf.slice(m.index + m[0].length)
+      }
+      if (done) {
+        if (buf) yield buf
+        return
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {})
+  }
+}
+
+/**
+ * Server-sent events from a URL (fetch, so any method and body: `{ method: 'POST', body }`), or from a body already
+ * fetched (`api(…, { as: 'stream' })`), as they arrive. A non-2xx answer throws as request() does; leaving the loop
+ * (`break`) cancels the request. An unfinished last frame is dropped, as EventSource does.
+ * @example
+ * ```ts
+ * for await (const { event, data } of events('/api/progress', { signal })) {
+ *   if (event === 'done') break
+ *   percent.set(JSON.parse(data).percent)
+ * }
+ * ```
+ * @see https://clarusjs.com/reference/fetch#events
+ */
+export function events(source: StreamSource, options?: RequestOptions): AsyncIterable<ServerSentEvent> {
+  return (async function* () {
+    let data: string[] = []
+    let event = ''
+    let id = ''
+    for await (const line of lines(source, options)) {
+      if (!line) {
+        if (data.length) yield { event: event || 'message', data: data.join('\n'), id }
+        data = []
+        event = ''
+        continue
+      }
+      if (line[0] === ':') continue // a comment (a keep-alive ping)
+      const at = line.indexOf(':')
+      const field = at < 0 ? line : line.slice(0, at)
+      const value = at < 0 ? '' : line.slice(at + (line[at + 1] === ' ' ? 2 : 1))
+      if (field === 'data') data.push(value)
+      else if (field === 'event') event = value
+      else if (field === 'id' && !value.includes('\0')) id = value
+    }
+  })()
+}
+
+/**
+ * Newline-delimited JSON (`application/x-ndjson`) from a URL or a fetched body: each line's value as it arrives. Blank
+ * lines are skipped; a line that isn't JSON throws, naming its number. Leaving the loop cancels the request.
+ * @example
+ * ```ts
+ * for await (const row of ndjson<Row>('/api/export')) rows.set([...rows(), row])
+ * ```
+ * @see https://clarusjs.com/reference/fetch#ndjson
+ */
+export function ndjson<T = any>(source: StreamSource, options?: RequestOptions): AsyncIterable<T> {
+  return (async function* () {
+    let n = 0
+    for await (const line of lines(source, options)) {
+      n++
+      if (!line.trim()) continue
+      try {
+        yield JSON.parse(line) as T
+      } catch (err) {
+        throw new Error(`ndjson: line ${n}: ${(err as Error).message}`, { cause: err })
+      }
+    }
+  })()
+}
+
+/**
+ * `upload()`'s options: request()'s, plus `onProgress`, told how much of the body has been sent (`total` is 0 when
+ * the browser can't tell).
+ * @see https://clarusjs.com/reference/fetch#upload
+ */
+export type UploadOptions = RequestOptions & { onProgress?: (progress: { loaded: number; total: number }) => void }
+
+/**
+ * request() with upload progress: sent with XMLHttpRequest, as fetch can't report it, then read the same way (a
+ * non-2xx answer throws with `status` and `data`). The body can be anything XMLHttpRequest sends (a File, Blob,
+ * FormData, string) or a plain object (as JSON), not a stream. `signal` and `timeout` abort it.
+ * @example
+ * ```ts
+ * await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => sent.set(loaded / total) })
+ * ```
+ * @see https://clarusjs.com/reference/fetch#upload
+ */
+export function upload<T = any>(url: string | URL, options: UploadOptions = {}): Promise<T> {
+  const { onProgress, ...rest } = options
+  const send = (to: string | URL, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+    const { signal } = init
+    if (signal?.aborted) return reject(signal.reason)
+    const xhr = new XMLHttpRequest()
+    const abort = () => xhr.abort()
+    signal?.addEventListener('abort', abort, { once: true })
+    const settle = () => signal?.removeEventListener('abort', abort)
+    xhr.open(init.method ?? 'GET', String(to))
+    new Headers(init.headers).forEach((value, key) => xhr.setRequestHeader(key, value))
+    xhr.responseType = 'blob'
+    xhr.withCredentials = init.credentials === 'include'
+    if (onProgress) xhr.upload.addEventListener('progress', (e) => onProgress({ loaded: e.loaded, total: e.lengthComputable ? e.total : 0 }))
+    xhr.onload = () => {
+      settle()
+      const headers = new Headers()
+      for (const line of xhr.getAllResponseHeaders().split(/\r?\n/)) {
+        const at = line.indexOf(':')
+        if (at > 0) headers.append(line.slice(0, at).trim(), line.slice(at + 1).trim())
+      }
+      // A Response can't hold a body for these statuses.
+      resolve(new Response([204, 205, 304].includes(xhr.status) ? null : (xhr.response as Blob), { status: xhr.status, statusText: xhr.statusText, headers }))
+    }
+    xhr.onerror = () => { settle(); reject(new TypeError(`${to}: network error`)) }
+    xhr.onabort = () => { settle(); reject(signal?.reason ?? new DOMException('The upload was aborted', 'AbortError')) }
+    xhr.send((init.body ?? null) as XMLHttpRequestBodyInit | null)
+  })
+  return (request as (url: string | URL, options: RequestOptions, send: typeof fetch) => Promise<T>)(url, rest, send as typeof fetch)
+}
 
 // ---- api(): endpoints called by their route, typed through .clarusjs/endpoints.d.ts (#1594) ----
 

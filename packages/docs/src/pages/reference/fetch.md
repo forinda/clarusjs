@@ -349,6 +349,57 @@ text(url, options?): Promise<string>
 
 `request()` with `as: 'text'`.
 
+## events() {since=0.30.0}
+
+```ts
+events(source: string | URL | Response | ReadableStream | null, options?): AsyncIterable<{ event: string; data: string; id: string }>
+```
+
+Server-sent events (such as [`eventStream()`](/reference/server#eventstream) sends) as an async iterable, each as it arrives. `source` is a URL, requested with `request()` and its options (any method and body, which `EventSource` can't send), or a body already fetched (`request(url, { as: 'stream' })`). `event` is `'message'` when the frame names none; `data` is the frame's data lines joined with newlines (`JSON.parse` it for an object); `id` is the last id the stream sent.
+
+```ts
+for await (const { event, data } of events('/api/progress', { signal })) {
+  if (event === 'done') break
+  percent = JSON.parse(data).percent
+}
+```
+
+### Caveats
+
+- **A non-2xx answer throws** as `request()`'s does, before the first event.
+- **Leaving the loop** (`break`, `return`, an error) cancels the request. So does `signal`.
+- **No reconnecting:** unlike `EventSource`, it reads one answer. Comments (keep-alive pings) are skipped, and an unfinished last frame is dropped.
+
+## ndjson() {since=0.30.0}
+
+```ts
+ndjson<T = any>(source: string | URL | Response | ReadableStream | null, options?): AsyncIterable<T>
+```
+
+Newline-delimited JSON (`application/x-ndjson`, one value per line), each value as its line arrives. `source` as for [`events()`](#events). Blank lines are skipped; a line that isn't JSON throws, naming its number. Leaving the loop cancels the request.
+
+```ts
+for await (const row of ndjson<Row>('/api/export')) rows = [...rows, row]
+```
+
+## upload() {since=0.30.0}
+
+```ts
+upload<T = any>(url, options?: RequestOptions & { onProgress?(progress: { loaded: number; total: number }): void }): Promise<T>
+```
+
+`request()` with upload progress: sent with `XMLHttpRequest`, since `fetch` can't report how much of a body has been sent, then read and checked as `request()` does (`as`, `parse`, a non-2xx answer throws with `status` and `data`). `onProgress` hears the bytes sent so far; `total` is 0 when the browser can't tell.
+
+```ts
+await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => { sent = loaded / total } })
+```
+
+### Caveats
+
+- **The body** is anything `XMLHttpRequest` sends (a `File`, `Blob`, `FormData`, string) or a plain object or array (as JSON), not a stream.
+- **`signal` and `timeout` abort it,** rejecting with the signal's reason (an `AbortError`, or a `TimeoutError`).
+- **`credentials: 'include'`** sends cookies to another origin; by default only same-origin requests carry them, as with `fetch`.
+
 ## api() {since=0.29.0}
 
 ```ts

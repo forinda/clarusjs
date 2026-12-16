@@ -29,7 +29,7 @@ const put = await fetch(signed.url, { method: 'PUT', body: file, headers: { 'con
 if (!put.ok) throw new Error('The upload failed.')
 ```
 
-For progress, send it with `XMLHttpRequest` instead, as in [Uploads](/guide/uploads#showing-progress).
+For progress, send it with [`upload()`](/reference/fetch#upload) instead, with the same method, body and headers, as in [Uploads](/guide/uploads#showing-progress).
 
 ## Signing on Node and Vercel
 
