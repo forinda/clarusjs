@@ -13,7 +13,7 @@ export const isEndpointFile = (file: string): boolean => /^src\/pages\/(.*\/)?[^
 export function writeRouteTypes(root: string): boolean {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   const files = walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/'))
-  const endpoints = files.filter(isEndpointFile).map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) ?? [] }))
+  const endpoints = files.filter(isEndpointFile).map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) }))
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
   let changed = false
   for (const [name, text] of [['routes.d.ts', routesDeclaration(files)], ['endpoints.d.ts', endpointsDeclaration(endpoints)]] as const) {

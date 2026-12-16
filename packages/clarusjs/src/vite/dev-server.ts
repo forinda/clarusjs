@@ -60,7 +60,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     const pkg = resolve(server.config.root, 'package.json')
     const own = existsSync(pkg) ? (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: string; version?: string }) : {}
     devManifest(server).then((entries) => {
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(toOpenApi(entries, { title: own.name ?? 'app', version: own.version ?? '0.0.0' }), null, 2))
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(toOpenApi(entries, { title: own.name ?? 'app', version: own.version ?? '0.0.0' }, server.config.base), null, 2))
     }, (err: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(`clarusjs: couldn't list the endpoints: ${err.message}`))
   })
   guardForwardConsole(server)

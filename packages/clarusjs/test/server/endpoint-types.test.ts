@@ -24,12 +24,14 @@ test('query and params schemas must accept strings', () => {
   const ok = [
     endpoint({ query: z.object({ n: z.coerce.number(), s: z.string(), a: z.array(z.string()), b: z.stringbool() }) }, () => null),
     endpoint({ params: z.object({ id: z.coerce.number() }) }, () => null),
+    // #1597 review: a string enum takes strings too
+    endpoint({ query: z.object({ status: z.enum(['draft', 'published']).optional() }), params: z.object({ kind: z.enum(['a', 'b']) }) }, () => null),
   ]
   // @ts-expect-error a query schema must accept strings
   const query = endpoint({ query: z.object({ n: z.number() }) }, () => null)
   // @ts-expect-error a params schema must accept strings
   const params = endpoint({ params: z.object({ id: z.number() }) }, () => null)
-  expect([...ok, query, params]).toHaveLength(4)
+  expect([...ok, query, params]).toHaveLength(5)
 })
 
 test('with a response schema, the handler returns that data or a Response', () => {

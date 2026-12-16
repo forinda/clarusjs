@@ -22,10 +22,10 @@ export type ActionOptions<I, R> = {
 // api
 export declare function api<R extends EndpointRoute, M extends MethodOf<R>>(route: R, method: M, ...args: {} extends ApiInput<R, M> ? [
     input?: ApiInput<R, M>,
-    options?: Omit<RequestOptions, 'body' | 'method'>
+    options?: ApiOptions
 ] : [
     input: ApiInput<R, M>,
-    options?: Omit<RequestOptions, 'body' | 'method'>
+    options?: ApiOptions
 ]): Promise<ApiOutput<R, M>>;
 
 // ApiInput
@@ -38,7 +38,7 @@ export type ApiInput<R, M> = Known extends false ? {
 ] extends [
     never
 ] ? {} : {
-    [K in ParamKeys<R>]: string;
+    [K in ParamKeys<R>]: string | number;
 }> & {
     query?: Record<string, QueryValue>;
     body?: RequestOptions['body'];
@@ -46,13 +46,13 @@ export type ApiInput<R, M> = Known extends false ? {
     ParamKeys<R>
 ] extends [
     never
-] ? {} : [
+] ? {} : {
+    [K in ParamKeys<R>]: string | number;
+} & ([
     InputOf<Schemas<HandlerOf<R, M>>, 'params'>
 ] extends [
     never
-] ? {
-    [K in ParamKeys<R>]: string;
-} : Fields<InputOf<Schemas<HandlerOf<R, M>>, 'params'>>> & ([
+] ? {} : Fields<InputOf<Schemas<HandlerOf<R, M>>, 'params'>>)> & ([
     InputOf<Schemas<HandlerOf<R, M>>, 'query'>
 ] extends [
     never
@@ -64,16 +64,16 @@ export type ApiInput<R, M> = Known extends false ? {
     never
 ] ? {
     body?: undefined;
-} : Opt<'body', InputOf<Schemas<HandlerOf<R, M>>, 'body'>>);
+} : Body<InputOf<Schemas<HandlerOf<R, M>>, 'body'>>);
 
 // ApiOutput
-export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> extends {
-    returns: infer T;
-} ? [
-    Exclude<Awaited<T>, Response>
+export type ApiOutput<R, M> = Known extends false ? any : M extends 'HEAD' ? undefined : [
+    IO<HandlerOf<R, M>>
 ] extends [
     never
-] ? unknown : Serialize<Exclude<Awaited<T>, Response>> : unknown;
+] ? unknown : IO<HandlerOf<R, M>> extends {
+    returns: infer T;
+} ? Answer<Exclude<Awaited<T>, Response>> : unknown;
 
 // batch
 export declare function batch<T>(load: (keys: string[], ctx: {
@@ -186,15 +186,34 @@ export type ResponseError = Error & {
 // Serialize
 export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown : T extends {
     toJSON(...args: any[]): infer J;
-} ? Serialize<J> : T extends string | number | boolean | null ? T : T extends undefined | symbol | ((...args: any[]) => unknown) ? never : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {} : T extends readonly (infer U)[] ? (U extends undefined | symbol | ((...args: any[]) => unknown) ? null : Serialize<U>)[] : T extends object ? {
-    [K in keyof T as K extends symbol ? never : T[K] extends undefined | symbol | ((...args: any[]) => unknown) ? never : K]: Serialize<T[K]>;
-} : never;
+} ? Serialize<J> : T extends string | number | boolean | null ? T : T extends undefined | symbol | ((...args: any[]) => unknown) ? never : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {} : T extends readonly (infer U)[] ? (U extends undefined | symbol | ((...args: any[]) => unknown) ? null : Serialize<U>)[] : T extends object ? Flat<{
+    [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'kept' ? K : never]: Serialize<T[K]>;
+} & {
+    [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>>;
+}> : never;
 
 // setData
 export declare function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => T)): void;
 
 // text
 export declare const text: (url: string | URL, options?: RequestOptions) => Promise<string>;
+
+// Answer (not exported here, reached from the exports above)
+type Answer<X> = [
+    X
+] extends [
+    never
+] ? unknown : Serialize<Exclude<X, undefined | void>> | (undefined extends X ? undefined : never);
+
+// ApiOptions (not exported here, reached from the exports above)
+type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'>;
+
+// Body (not exported here, reached from the exports above)
+type Body<T> = undefined extends T ? {
+    body?: T | FormData;
+} : {
+    body: T | FormData;
+};
 
 // Fetcher (not exported here, reached from the exports above)
 type Fetcher<T> = (ctx: {
@@ -206,8 +225,16 @@ type Fields<T> = unknown extends T ? Record<string, string | number | boolean | 
     [K in keyof T]: Loose<T[K]>;
 };
 
+// Flat (not exported here, reached from the exports above)
+type Flat<T> = {
+    [K in keyof T]: T[K];
+};
+
+// Gone (not exported here, reached from the exports above)
+type Gone = undefined | symbol | ((...args: any[]) => unknown);
+
 // HandlerOf (not exported here, reached from the exports above)
-type HandlerOf<R, M> = R extends keyof Endpoints ? M extends keyof Endpoints[R] ? Endpoints[R][M] : never : never;
+type HandlerOf<R, M> = R extends keyof Endpoints ? M extends keyof Endpoints[R] ? Endpoints[R][M] : M extends 'HEAD' ? HandlerOf<R, 'GET'> : never : never;
 
 // InputOf (not exported here, reached from the exports above)
 type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends {
@@ -232,6 +259,17 @@ type Known = [
     never
 ] ? false : true;
 
+// Left (not exported here, reached from the exports above)
+type Left<V> = 0 extends 1 & V ? 'kept' : [
+    Exclude<V, Gone>
+] extends [
+    never
+] ? 'gone' : [
+    Extract<V, Gone>
+] extends [
+    never
+] ? 'kept' : 'maybe';
+
 // Loose (not exported here, reached from the exports above)
 type Loose<T> = unknown extends T ? string | number | boolean : T;
 
@@ -239,7 +277,7 @@ type Loose<T> = unknown extends T ? string | number | boolean : T;
 type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS';
 
 // MethodOf (not exported here, reached from the exports above)
-type MethodOf<R> = R extends keyof Endpoints ? keyof Endpoints[R] & Method : Method;
+type MethodOf<R> = R extends keyof Endpoints ? (keyof Endpoints[R] & Method) | ('GET' extends keyof Endpoints[R] ? 'HEAD' : never) : Method;
 
 // Opt (not exported here, reached from the exports above)
 type Opt<K extends string, T> = {} extends T ? {
@@ -265,6 +303,10 @@ type ReadResult = {
 };
 
 // Schemas (not exported here, reached from the exports above)
-type Schemas<H> = IO<H> extends {
+type Schemas<H> = [
+    IO<H>
+] extends [
+    never
+] ? never : IO<H> extends {
     schemas: infer S;
 } ? S : never;

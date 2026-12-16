@@ -1,0 +1,5 @@
+---
+'clarusjs': patch
+---
+
+Typed endpoints, from review: `api()` takes any body for a plain handler, and `FormData` for an `endpoint()`; leaving out a body is a type error unless its schema takes `undefined`; a route's file-name params stay required with a params schema that leaves them out; HEAD is typed where GET is, and answers `undefined` (`request()` reads no body for a HEAD); an endpoint returning nothing types `undefined`; a property that may be `undefined` is optional in `Serialize`; `as` and `parse` are `request()`'s, not `api()`'s. Query and params schemas may be string enums. An endpoint exported by destructuring, or re-exported with `export *`, is typed and served. Repeated query and form keys are parsed in linear time; a body the Node server stops at its limit answers 413. OpenAPI: `endpoint()` through a namespace import, `$defs` as components, unique operation ids, routes sharing a path kept, the site's base as `servers`, a converter throwing anything noted; the build's schema process ends once it answers, and `openapi.path` can't replace a page.

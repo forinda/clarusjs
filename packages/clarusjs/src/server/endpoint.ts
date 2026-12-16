@@ -58,10 +58,10 @@ export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'par
  */
 export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & { readonly ' io'?: { readonly schemas: S; readonly returns: R } }
 
-// Query and params arrive as strings: their schemas must accept them (a string, an array of strings for a repeated
+// Query and params arrive as strings: their schemas must accept them (a string or string enum, strings for a repeated
 // query key, or anything, as coercing schemas often declare). One that can't (z.number()) is a type error here.
 type TakesStrings<I> = unknown extends I ? true
-  : I extends object ? (false extends { [K in keyof I]-?: unknown extends I[K] ? true : string extends I[K] ? true : string[] extends I[K] ? true : false }[keyof I] ? false : true)
+  : I extends object ? (false extends { [K in keyof I]-?: unknown extends I[K] ? true : [Extract<I[K], string | readonly string[]>] extends [never] ? false : true }[keyof I] ? false : true)
   : false
 type StringInputs<S> =
   & (S extends { query: infer Q } ? TakesStrings<InferInput<Q>> extends true ? unknown : { query: 'a query schema must accept strings (coerce: z.coerce.number())' } : unknown)
@@ -90,7 +90,7 @@ async function check(schema: StandardSchemaV1, value: unknown): Promise<{ value:
 // A key once: its value; repeated: all of them, in order.
 function entries(pairs: Iterable<[string, FormDataEntryValue]>): Record<string, unknown> {
   const out: Record<string, unknown> = Object.create(null) // ?constructor=x is a key, not Object's own member
-  for (const [k, v] of pairs) { const o = out[k]; out[k] = o === undefined ? v : Array.isArray(o) ? [...o, v] : [o, v] }
+  for (const [k, v] of pairs) { const o = out[k]; if (Array.isArray(o)) o.push(v); else out[k] = o === undefined ? v : [o, v] }
   return out
 }
 
@@ -103,7 +103,10 @@ async function bytesOf(request: Request, limit: number): Promise<Uint8Array<Arra
   const chunks: Uint8Array[] = []
   let total = 0
   for (;;) {
-    const { done, value } = await reader.read()
+    let next: ReadableStreamReadResult<Uint8Array>
+    // The Node adapter stops a body at its own limit with a RangeError: too large too.
+    try { next = await reader.read() } catch (err) { if (err instanceof RangeError) return TOO_LARGE; throw err }
+    const { done, value } = next
     if (done) break
     total += value.length
     if (total > limit) { await reader.cancel(); return TOO_LARGE }

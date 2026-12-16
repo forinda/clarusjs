@@ -610,14 +610,14 @@ export type RequestOptions = Omit<RequestInit, 'body'> & {
  */
 export type ResponseError = Error & { status: number; data: unknown }
 
-const read = (res: Response, as: ReadAs | undefined, parse: RequestOptions['parse']): unknown => {
+const read = (res: Response, as: ReadAs | undefined, parse: RequestOptions['parse'], head?: boolean): unknown => {
   const type = res.headers.get('content-type')?.split(';')[0]!.trim().toLowerCase() ?? ''
   const own = parse?.[type]
   if (own) return own(res)
   if (as === 'response') return res
   if (as === 'stream') return res.body
   if (as) return res[as]()
-  if (res.status === 204) return undefined
+  if (res.status === 204 || head) return undefined // no body, whatever its type says
   if (type === 'application/json' || type.endsWith('+json')) return res.json()
   return type.startsWith('text/') || type.endsWith('xml') ? res.text() : res.blob()
 }
@@ -656,7 +656,7 @@ export async function request(url: string | URL, options: RequestOptions = {}): 
     const data = await Promise.resolve().then(() => read(res, as === 'response' || as === 'stream' ? 'text' : undefined, parse)).catch(() => undefined)
     throw Object.assign(new Error(`${url}: ${res.status} ${res.statusText}`.trim()), { status: res.status, data })
   }
-  return read(res, as, parse)
+  return read(res, as, parse, init.method?.toUpperCase() === 'HEAD')
 }
 
 /**
@@ -695,17 +695,21 @@ type Known = [keyof Endpoints] extends [never] ? false : true
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type EndpointRoute = Known extends true ? keyof Endpoints & string : string
-type MethodOf<R> = R extends keyof Endpoints ? keyof Endpoints[R] & Method : Method
-type HandlerOf<R, M> = R extends keyof Endpoints ? M extends keyof Endpoints[R] ? Endpoints[R][M] : never : never
+// HEAD as the server answers it: an endpoint's own, or its GET's (without the body).
+type MethodOf<R> = R extends keyof Endpoints ? (keyof Endpoints[R] & Method) | ('GET' extends keyof Endpoints[R] ? 'HEAD' : never) : Method
+type HandlerOf<R, M> = R extends keyof Endpoints ? M extends keyof Endpoints[R] ? Endpoints[R][M] : M extends 'HEAD' ? HandlerOf<R, 'GET'> : never : never
 // An endpoint() handler's schemas and answer, from its type; a plain RequestHandler has neither.
 type IO<H> = H extends { readonly ' io'?: infer T } ? NonNullable<T> : never
-type Schemas<H> = IO<H> extends { schemas: infer S } ? S : never
+type Schemas<H> = [IO<H>] extends [never] ? never : IO<H> extends { schemas: infer S } ? S : never
 
 // The params a route's file name gives: [id] → id, [...rest] and [[...rest]] → rest.
 type ParamKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends `[...${infer N}` ? N : K extends `...${infer N}` ? N : K) | ParamKeys<Rest> : never
 type Loose<T> = unknown extends T ? string | number | boolean : T
 type Fields<T> = unknown extends T ? Record<string, string | number | boolean | (string | number | boolean)[] | undefined> : { [K in keyof T]: Loose<T[K]> }
 type Opt<K extends string, T> = {} extends T ? { [P in K]?: T } : { [P in K]: T }
+// A body may be left out only when its schema takes undefined (the server checks undefined, not {}); form data is sent as
+// the server reads it, so it goes too.
+type Body<T> = undefined extends T ? { body?: T | FormData } : { body: T | FormData }
 type QueryValue = string | number | boolean | undefined | (string | number | boolean)[]
 type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: infer X } ? X extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly input: infer I } ? I : unknown : unknown : never
 
@@ -716,10 +720,10 @@ type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: i
  */
 export type ApiInput<R, M> = Known extends false ? { params?: Record<string, string | number>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
   : Schemas<HandlerOf<R, M>> extends never
-    ? Opt<'params', [ParamKeys<R>] extends [never] ? {} : { [K in ParamKeys<R>]: string }> & { query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
-    : Opt<'params', [ParamKeys<R>] extends [never] ? {} : [InputOf<Schemas<HandlerOf<R, M>>, 'params'>] extends [never] ? { [K in ParamKeys<R>]: string } : Fields<InputOf<Schemas<HandlerOf<R, M>>, 'params'>>>
+    ? Opt<'params', [ParamKeys<R>] extends [never] ? {} : { [K in ParamKeys<R>]: string | number }> & { query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
+    : Opt<'params', [ParamKeys<R>] extends [never] ? {} : { [K in ParamKeys<R>]: string | number } & ([InputOf<Schemas<HandlerOf<R, M>>, 'params'>] extends [never] ? {} : Fields<InputOf<Schemas<HandlerOf<R, M>>, 'params'>>)>
       & ([InputOf<Schemas<HandlerOf<R, M>>, 'query'>] extends [never] ? { query?: Record<string, QueryValue> } : Opt<'query', Fields<InputOf<Schemas<HandlerOf<R, M>>, 'query'>>>)
-      & ([InputOf<Schemas<HandlerOf<R, M>>, 'body'>] extends [never] ? { body?: undefined } : Opt<'body', InputOf<Schemas<HandlerOf<R, M>>, 'body'>>)
+      & ([InputOf<Schemas<HandlerOf<R, M>>, 'body'>] extends [never] ? { body?: undefined } : Body<InputOf<Schemas<HandlerOf<R, M>>, 'body'>>)
 
 /**
  * The data a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, a `Map` or
@@ -732,14 +736,24 @@ export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
   : T extends undefined | symbol | ((...args: any[]) => unknown) ? never
   : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {}
   : T extends readonly (infer U)[] ? (U extends undefined | symbol | ((...args: any[]) => unknown) ? null : Serialize<U>)[]
-  : T extends object ? { [K in keyof T as K extends symbol ? never : T[K] extends undefined | symbol | ((...args: any[]) => unknown) ? never : K]: Serialize<T[K]> }
+  : T extends object ? Flat<{ [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'kept' ? K : never]: Serialize<T[K]> }
+    & { [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>> }>
   : never
+type Gone = undefined | symbol | ((...args: any[]) => unknown)
+// What JSON does with a property's value: keeps it, leaves it out, or (a union with undefined or a function) either.
+type Left<V> = 0 extends 1 & V ? 'kept' : [Exclude<V, Gone>] extends [never] ? 'gone' : [Extract<V, Gone>] extends [never] ? 'kept' : 'maybe'
+type Flat<T> = { [K in keyof T]: T[K] }
 
 /**
- * What `api()` resolves to: an `endpoint()`'s data as JSON gives it back; `unknown` for a plain handler or one that returns only a `Response`.
+ * What `api()` resolves to: an `endpoint()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`.
  * @see https://clarusjs.com/reference/fetch#api
  */
-export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> extends { returns: infer T } ? [Exclude<Awaited<T>, Response>] extends [never] ? unknown : Serialize<Exclude<Awaited<T>, Response>> : unknown
+export type ApiOutput<R, M> = Known extends false ? any : M extends 'HEAD' ? undefined : [IO<HandlerOf<R, M>>] extends [never] ? unknown : IO<HandlerOf<R, M>> extends { returns: infer T } ? Answer<Exclude<Awaited<T>, Response>> : unknown
+// Data as JSON gives it back; nothing returned is a 204 (undefined); only a Response: unknown.
+type Answer<X> = [X] extends [never] ? unknown : Serialize<Exclude<X, undefined | void>> | (undefined extends X ? undefined : never)
+
+// The answer is the endpoint's data: to read it another way (as, parse), use request().
+type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'>
 
 /**
  * Calls an endpoint by its route: `params` put in (encoded), `query` as the query string (an array repeats its key),
@@ -752,7 +766,7 @@ export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> ex
  * ```
  * @see https://clarusjs.com/reference/fetch#api
  */
-export function api<R extends EndpointRoute, M extends MethodOf<R>>(route: R, method: M, ...args: {} extends ApiInput<R, M> ? [input?: ApiInput<R, M>, options?: Omit<RequestOptions, 'body' | 'method'>] : [input: ApiInput<R, M>, options?: Omit<RequestOptions, 'body' | 'method'>]): Promise<ApiOutput<R, M>>
+export function api<R extends EndpointRoute, M extends MethodOf<R>>(route: R, method: M, ...args: {} extends ApiInput<R, M> ? [input?: ApiInput<R, M>, options?: ApiOptions] : [input: ApiInput<R, M>, options?: ApiOptions]): Promise<ApiOutput<R, M>>
 export function api(route: string, method: string, input: { params?: Record<string, unknown>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] } = {}, options: RequestOptions = {}): Promise<unknown> {
   const query = new URLSearchParams()
   for (const [k, v] of Object.entries(input.query ?? {})) for (const x of Array.isArray(v) ? v : v === undefined ? [] : [v]) query.append(k, String(x))

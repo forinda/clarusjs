@@ -35,7 +35,7 @@ export function methodSchemas(handler: unknown): MethodInfo {
     try {
       schemas[part] = (part === 'response' ? convert.output : convert.input)({ target: 'draft-2020-12' })
     } catch (err) {
-      notes.push(`${part}: its JSON Schema failed: ${(err as Error).message}`)
+      notes.push(`${part}: its JSON Schema failed: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
   return { schemas, notes }
@@ -51,9 +51,10 @@ export const fromModules = (load: (file: string) => Promise<Record<string, unkno
   return Object.fromEntries(methods.map((m) => [m, methodSchemas(mod[m])]))
 }
 
-// ponytail: an endpoint() module is told by its import from clarusjs/server; one made through your own wrapper is
-// listed as a plain endpoint (methods and params, no schemas). Describe every module to see through wrappers.
-const usesEndpoint = (source: string) => /import\s*\{[^}]*\bendpoint\b[^}]*\}\s*from\s*['"]clarusjs\/server['"]/.test(source)
+// ponytail: an endpoint() module is told by its import from clarusjs/server (named or namespace; a module importing
+// only other things from there is loaded for nothing); one made through your own wrapper is listed as a plain endpoint
+// (methods and params, no schemas). Describe every module to see through wrappers.
+const usesEndpoint = (source: string) => /\bfrom\s*['"]clarusjs\/server['"]/.test(source)
 const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
 
 /**
@@ -85,6 +86,7 @@ async function described(serverEntry: string, wanted: Record<string, string[]>):
       out[file] = Object.fromEntries(methods.map((m) => [m, methodSchemas(mod[m])]))
     }
     writeSync(3, JSON.stringify(out))
+    process.exit(0) // a module's timer or open handle must not hold the build
   `
   // Its result on its own pipe (fd 3): stdout and stderr are the app's, for its logs.
   const child = spawn(process.execPath, ['--input-type=module', '-e', script, serverEntry, JSON.stringify(wanted)], { stdio: ['ignore', 'inherit', 'pipe', 'pipe'] })
@@ -111,26 +113,55 @@ export async function endpointEntries(root: string, describe: Describe): Promise
   return entries.sort((a, b) => (a.route < b.route ? -1 : 1))
 }
 
-/** The endpoint files under src/pages (relative, forward slashes) that export a method, with those methods. */
+/**
+ * The endpoint files under src/pages (relative, forward slashes) that export a method, with those methods.
+ * ponytail: a module that only re-exports (export *) has methods the source doesn't show, so it isn't listed here
+ * (the server still answers it, and api() types it); listing it means loading it, as the server does.
+ */
 export function endpointSources(root: string): { file: string; methods: string[] }[] {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/')).filter(isEndpointFile)
     .map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) ?? [] })).filter((e) => e.methods.length)
 }
 
+// A schema's $defs become components (named as they were, a clash numbered), with the #/$defs/ refs to them.
+// ponytail: the same $defs in two schemas are kept twice (Node, Node2); compare them to share one.
+function hoist(schema: JsonSchema | null | undefined, components: Record<string, JsonSchema>): JsonSchema | null | undefined {
+  if (!schema?.$defs) return schema
+  const { $defs, ...rest } = schema as JsonSchema & { $defs: Record<string, JsonSchema> }
+  const names: Record<string, string> = {}
+  for (const name of Object.keys($defs)) {
+    let n = name
+    for (let i = 2; n in components || n === 'Problem' || Object.values(names).includes(n); i++) n = `${name}${i}`
+    names[name] = n
+  }
+  const rebase = <T>(x: T): T => JSON.parse(JSON.stringify(x).replace(/"#\/\$defs\/([^"]+)"/g, (m, n: string) => (names[n] ? JSON.stringify(`#/components/schemas/${names[n]}`) : m)))
+  for (const [name, def] of Object.entries($defs)) components[names[name]!] = rebase(def)
+  return rebase(rest)
+}
+
 const pascal = (s: string) => s.replace(/(^|[^a-zA-Z0-9]+)([a-zA-Z0-9])/g, (_, __, c: string) => c.toUpperCase())
 const PROBLEM = { description: 'Problem details', content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } } } }
 
-/** The OpenAPI 3.1 document for `entries`. A schema with no JSON Schema is `{}`, with the reason in `x-clarusjs-note`. */
-export function toOpenApi(entries: EndpointEntry[], info: { title: string; version: string }): Record<string, unknown> {
+/**
+ * The OpenAPI 3.1 document for `entries`. A schema with no JSON Schema is `{}`, with the reason in `x-clarusjs-note`;
+ * under a `base` (the site's), that is its server.
+ */
+export function toOpenApi(entries: EndpointEntry[], info: { title: string; version: string }, base = '/'): Record<string, unknown> {
   const paths: Record<string, Record<string, unknown>> = {}
+  const components: Record<string, JsonSchema> = {}
+  const ids = new Set<string>()
   for (const { route, methods } of entries) {
     const segments = route.split('/').filter(Boolean)
     const tag = (segments[0] === 'api' ? segments[1] : segments[0])?.replace(/^\[+\.*|\]+$/g, '') ?? 'root'
     const path = route.replace(/\[+(?:\.\.\.)?([^\]]+)\]+/g, '{$1}')
     const id = segments.map((s) => (s.startsWith('[') ? 'By' + pascal(s.replace(/[[\].]/g, '')) : pascal(s))).join('')
-    const item: Record<string, unknown> = (paths[path] = {})
-    for (const { method, params, schemas, notes } of methods) {
+    const item: Record<string, unknown> = (paths[path] ??= {}) // [id] and [...id] are both /{id}
+    for (const { method, params, schemas: own, notes } of methods) {
+      const schemas = Object.fromEntries(Object.entries(own).map(([part, s]) => [part, hoist(s, components)])) as typeof own
+      let operationId = method.toLowerCase() + id
+      for (let i = 2; ids.has(operationId); i++) operationId = method.toLowerCase() + id + i // foo-bar, foo_bar
+      ids.add(operationId)
       const props = (s: JsonSchema | null | undefined) => ((s?.properties ?? {}) as Record<string, JsonSchema>)
       const required = (s: JsonSchema | null | undefined) => ((s?.required ?? []) as string[])
       const parameters = [
@@ -139,7 +170,7 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
       ]
       const checked = 'params' in schemas || 'query' in schemas || 'body' in schemas
       item[method.toLowerCase()] = {
-        operationId: method.toLowerCase() + id,
+        operationId,
         tags: [tag],
         ...(parameters.length ? { parameters } : {}),
         ...('body' in schemas ? { requestBody: { required: true, content: { 'application/json': { schema: schemas.body ?? {} } } } } : {}),
@@ -155,8 +186,9 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
   return {
     openapi: '3.1.0',
     info,
+    ...(base.startsWith('/') && base !== '/' ? { servers: [{ url: base.replace(/\/$/, '') }] } : {}),
     paths,
-    components: { schemas: { Problem: { type: 'object', properties: {
+    components: { schemas: { ...components, Problem: { type: 'object', properties: {
       type: { type: 'string' }, title: { type: 'string' }, status: { type: 'integer' }, part: { enum: ['params', 'query', 'body'] },
       issues: { type: 'array', items: { type: 'object', properties: { message: { type: 'string' }, path: { type: 'array', items: { type: ['string', 'number'] } } } } },
     } } } },

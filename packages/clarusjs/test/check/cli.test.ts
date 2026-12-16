@@ -1072,3 +1072,44 @@ test('#833: (clsoe) and a component with 35 events: every event named, once', ()
     `src/pages/index.tscl:6 "nope" is not an event of <many-events>: ${names}`,
   ])
 }, 30_000) // tsc processes: slow on Windows runners
+
+test('#1597 review: api() types: plain bodies, optional and form bodies, filename params, HEAD, empty answers, readers, export * and destructured exports', () => {
+  const root = project({
+    'src/pages/index.tscl': '<p>home</p>\n',
+    'src/pages/api/posts.ts': [
+      "import { endpoint } from 'clarusjs/server'",
+      "import { z } from 'zod'",
+      'export const POST = endpoint({ body: z.object({ name: z.string().optional() }) }, () => ({ ok: true as const, note: undefined as string | undefined }))',
+      'export const PUT = endpoint({ body: z.object({ name: z.string() }) }, () => undefined)',
+      'export const DELETE = endpoint({}, () => (Math.random() > 0.5 ? { gone: true } : undefined))',
+      'export const GET = endpoint({}, () => ({ n: 1 }))',
+      '',
+    ].join('\n'),
+    'src/pages/api/raw.ts': "export const POST = () => new Response('x')\n",
+    'src/pages/api/items/[id].ts': "import { endpoint } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const GET = endpoint({ params: z.object({ extra: z.string().optional() }) }, () => null)\n",
+    'src/pages/api/star.ts': "export * from '../../handlers/star.ts'\n",
+    'src/handlers/star.ts': "export const GET = () => new Response('x')\nexport const helper = 1\n",
+    'src/pages/api/split.ts': "const h = { GET: () => new Response('x') }\nexport const { GET } = h\n",
+    'src/server/calls.ts': [
+      "import { api } from 'clarusjs/fetch'",
+      "export const plainBody = () => [api('/api/raw', 'POST', { body: { a: 1 } }), api('/api/raw', 'POST', { body: new FormData() })]",
+      "export const omitted = () => api('/api/posts', 'POST')",
+      "export const empty = () => api('/api/posts', 'POST', { body: {} })",
+      "export const form = () => api('/api/posts', 'POST', { body: new FormData() })",
+      "export const noId = () => api('/api/items/[id]', 'GET')",
+      "export const head = async () => { const v: undefined = await api('/api/posts', 'HEAD'); return v }",
+      "export const optional = async () => { const r = await api('/api/posts', 'POST', { body: {} }); const n: string = r.note; return n }",
+      "export const nothing = async () => { const v: undefined = await api('/api/posts', 'PUT', { body: { name: 'a' } }); return v }",
+      "export const maybe = async () => { const r = await api('/api/posts', 'DELETE'); return r.gone }",
+      "export const asResponse = () => api('/api/posts', 'GET', {}, { as: 'response' })",
+      "export const star = () => api('/api/star', 'GET')",
+      "export const split = () => api('/api/split', 'GET')",
+      '',
+    ].join('\n'),
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules/zod'), resolve(root, 'node_modules/zod'), 'junction')
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.message.slice(0, 90)}`)).toEqual([3, 6, 8, 10, 11].map((n) => expect.stringContaining(`src/server/calls.ts:${n} `)))
+})

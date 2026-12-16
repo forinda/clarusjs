@@ -76,9 +76,10 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const own = options.openapi === true ? {} : options.openapi
       const pkgFile = resolve(builder.config.root, 'package.json')
       const pkg = (existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')) : {}) as { name?: string; version?: string }
-      const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root)), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' })
+      const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root)), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' }, builder.config.base)
       const file = resolve(out, (own.path ?? '/openapi.json').replace(/^\/+/, ''))
       if (!file.startsWith(resolve(out) + sep)) throw new Error(`openapi: path ${own.path} is outside the build`)
+      if (existsSync(file)) throw new Error(`openapi: ${own.path} would replace a file of the build`)
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, JSON.stringify(doc, null, 2))
     }

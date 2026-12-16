@@ -4,7 +4,12 @@
 import { TS } from '../compiler/strip-types.ts'
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
-type Export = { type: string; exportKind?: string; declaration?: { id?: { name: string }; declarations?: { id: { name?: string } }[] } | null; specifiers?: { exportKind?: string; exported: { name?: string; value?: string } }[] }
+type Pattern = { type: string; name?: string; properties?: { type: string; value?: Pattern; argument?: Pattern }[]; elements?: (Pattern | null)[]; argument?: Pattern; left?: Pattern }
+type Export = { type: string; exportKind?: string; declaration?: { id?: { name: string }; declarations?: { id: Pattern }[] } | null; specifiers?: { exportKind?: string; exported: { name?: string; value?: string } }[] }
+
+// The names a declaration binds: GET, or each one in { GET, POST: post } (GET, post), [PUT], ...rest and defaults.
+const bound = (p: Pattern | null | undefined): string[] => (!p ? [] : p.type === 'Identifier' ? [p.name!]
+  : [...(p.properties ?? []).map((q) => q.value ?? q.argument), ...(p.elements ?? []), p.argument, p.left].flatMap(bound))
 
 /** The HTTP methods a module exports a handler for, in source order; null when it doesn't parse or has export *. */
 export function exportedMethods(source: string): string[] | null {
@@ -13,7 +18,7 @@ export function exportedMethods(source: string): string[] | null {
   // export * may bring methods this file doesn't name: unknown, as for a file that doesn't parse.
   if (body.some((n) => n.type === 'ExportAllDeclaration')) return null
   return body.flatMap((n) => (n.type !== 'ExportNamedDeclaration' || n.exportKind === 'type' ? []
-    : n.declaration ? (n.declaration.declarations?.map((d) => d.id.name) ?? [n.declaration.id?.name])
+    : n.declaration ? (n.declaration.declarations?.flatMap((d) => bound(d.id)) ?? [n.declaration.id?.name])
     : (n.specifiers ?? []).filter((x) => x.exportKind !== 'type').map((x) => x.exported.name ?? x.exported.value)))
     .filter((x): x is string => METHODS.includes(x!))
 }

@@ -57,3 +57,8 @@ test('review: the query string is built without URLSearchParams.size (missing in
   }
   expect(fn.mock.calls[0]![0]).toBe('/api/items?a=1')
 })
+
+test('#1597 review: a HEAD answer has no body to read, even with a JSON content type', async () => {
+  stub(() => new Response(null, { status: 200, headers: { 'content-type': 'application/json' } }))
+  expect(await api('/api/items', 'HEAD')).toBeUndefined()
+})

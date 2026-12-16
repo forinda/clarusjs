@@ -109,3 +109,16 @@ test('review: a malformed form body is a 400 for the body, not a 500', async () 
   expect(r.status).toBe(400)
   expect(await r.json()).toMatchObject({ part: 'body', issues: [{ message: 'Invalid form data', path: [] }] })
 })
+
+test('#1597 review: many repeated query keys parse in linear time', async () => {
+  const at = performance.now()
+  const r = await call('/api/echo?' + 'a=v&'.repeat(30_000))
+  expect(r.status).toBe(200)
+  expect(performance.now() - at).toBeLessThan(1000) // copying the array per key took seconds
+})
+
+test('#1597 review: a body the adapter stops at its own limit (RangeError while reading) answers 413', async () => {
+  const body = new ReadableStream({ pull(c) { c.error(new RangeError('request body over 10 bytes')) } })
+  const r = await call('/api/form', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body, duplex: 'half' } as RequestInit)
+  expect(r.status).toBe(413)
+})

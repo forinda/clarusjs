@@ -173,5 +173,9 @@ type StringInputs<S> = (S extends {
 
 // TakesStrings (not exported here, reached from the exports above)
 type TakesStrings<I> = unknown extends I ? true : I extends object ? (false extends {
-    [K in keyof I]-?: unknown extends I[K] ? true : string extends I[K] ? true : string[] extends I[K] ? true : false;
+    [K in keyof I]-?: unknown extends I[K] ? true : [
+        Extract<I[K], string | readonly string[]>
+    ] extends [
+        never
+    ] ? false : true;
 }[keyof I] ? false : true) : false;

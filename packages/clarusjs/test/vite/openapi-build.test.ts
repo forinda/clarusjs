@@ -45,3 +45,13 @@ test('an endpoint() module that throws when loaded fails the build, naming its f
   const broken = "import { endpoint } from 'clarusjs/server'\nthrow new Error('no database url')\nexport const GET = endpoint({}, () => null)\n"
   await expect(build({ openapi: true }, { 'src/pages/api/broken.ts': broken })).rejects.toThrow(/src\/pages\/api\/broken\.ts.*no database url/s)
 }, 60_000)
+
+test('#1597 review: an endpoint() module that keeps a timer running at import doesn\'t hold the build', async () => {
+  const ticking = "import { endpoint } from 'clarusjs/server'\nsetInterval(() => {}, 1000)\nexport const GET = endpoint({}, () => null)\n"
+  const root = await build({ openapi: true }, { 'src/pages/api/ticking.ts': ticking })
+  expect(existsSync(resolve(root, 'dist/client/openapi.json'))).toBe(true)
+}, 30_000)
+
+test('#1597 review: a path that would replace a built page fails the build', async () => {
+  await expect(build({ openapi: { path: '/index.html' } })).rejects.toThrow(/openapi: \/index\.html would replace/)
+}, 60_000)

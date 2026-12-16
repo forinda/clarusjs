@@ -352,10 +352,10 @@ text(url, options?): Promise<string>
 ## api() {since=0.29.0}
 
 ```ts
-function api(route: EndpointRoute, method: Method, input?: { params?; query?; body? }, options?: Omit<RequestOptions, 'body' | 'method'>): Promise<Answer>
+function api(route: EndpointRoute, method: Method, input?: { params?; query?; body? }, options?: Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'>): Promise<Answer>
 ```
 
-Calls one of your [endpoints](/reference/server#endpoints) by its route: `params` put in (each segment encoded, a catch-all's value segment by segment), `query` as the query string (an array repeats its key; numbers and booleans as strings; `undefined` left out), and `body` sent as [`request()`](#request) sends it (an object as JSON, `FormData` as is). The URL is under the site's base. The answer is read and errors thrown as `request()` does them.
+Calls one of your [endpoints](/reference/server#endpoints) by its route: `params` put in (each segment encoded, a catch-all's value segment by segment), `query` as the query string (an array repeats its key; numbers and booleans as strings; `undefined` left out), and `body` sent as [`request()`](#request) sends it (an object as JSON, `FormData` as is). The URL is under the site's base. The answer is read and errors thrown as `request()` does them; a HEAD (an endpoint's own, or its GET's) answers `undefined`. To read an answer another way (`as`, `parse`), call [`request()`](#request).
 
 ```ts
 import { api } from 'clarusjs/fetch'
@@ -378,7 +378,7 @@ const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body
 type Serialize<T>
 ```
 
-What a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, so a string; a `Map` or `Set` `{}`; functions, symbols and `undefined` left out of objects, and `null` in arrays.
+What a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, so a string; a `Map` or `Set` `{}`; functions, symbols and `undefined` left out of objects (a property that may be `undefined` becomes optional), and `null` in arrays. An `endpoint()` that returns nothing answers 204, so `undefined`.
 
 ## configure()
 

@@ -203,7 +203,7 @@ At `vite build`, writes `.br` and `.gz` copies next to each HTML, JavaScript, CS
 
 **Type:** `boolean | { path?: string; info?: { title?: string; version?: string } }` · **Default:** `false`
 
-At `vite build`, writes the [OpenAPI 3.1 document](/reference/server#openapi-in-development) of your endpoints into `dist/client`: at `/openapi.json`, or at `path`. Its `info` comes from `package.json`'s `name` and `version` unless given. The [`endpoint()`](/reference/server#endpoint) modules are loaded from the built server, in their own process, for their schemas; one that fails to load fails the build, naming its file. The dev server serves the document at `/__clarusjs/openapi.json` whether this is on or not.
+At `vite build`, writes the [OpenAPI 3.1 document](/reference/server#openapi-in-development) of your endpoints into `dist/client`: at `/openapi.json`, or at `path`. Its `info` comes from `package.json`'s `name` and `version` unless given. The [`endpoint()`](/reference/server#endpoint) modules are loaded from the built server, in their own process, for their schemas; one that fails to load fails the build, naming its file, as does a `path` that would replace a page. Under a [`base`](https://vite.dev/config/shared-options#base), the document's `servers` is that base. The dev server serves the document at `/__clarusjs/openapi.json` whether this is on or not.
 
 ```ts
 clarusjs({ openapi: { path: '/api/openapi.json', info: { title: 'Shop API' } } })

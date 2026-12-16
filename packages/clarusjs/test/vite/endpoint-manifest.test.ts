@@ -97,3 +97,35 @@ test('toOpenApi: paths, operation ids, tags, parameters, request body, responses
   expect(health['x-clarusjs-note']).toEqual(['body: the schema (old) has no JSON Schema converter'])
   expect(doc.components.schemas.Problem.properties).toHaveProperty('issues')
 })
+
+test('#1597 review: a converter that throws a non-Error still falls back to {} with a note', async () => {
+  const odd = { '~standard': { ...broken['~standard'], jsonSchema: { input: () => { throw null }, output: () => { throw null } } } }
+  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: endpoint({ body: odd }, () => null) })))
+  expect(entry!.methods[0]!.notes).toEqual(['body: its JSON Schema failed: null'])
+})
+
+test('#1597 review: endpoint() through a namespace import is loaded for its schemas', async () => {
+  const root = project({ 'src/pages/api/x.ts': "import * as server from 'clarusjs/server'\nexport const POST = server.endpoint({}, () => null)\n" })
+  const loaded: string[] = []
+  await endpointEntries(root, fromModules(async (file) => { loaded.push(file); return {} }))
+  expect(loaded).toEqual(['/src/pages/api/x.ts'])
+})
+
+test('#1597 review: OpenAPI keeps both routes that map to one path, unique operation ids, $defs as components, and the base as its server', () => {
+  const doc = toOpenApi([
+    { route: '/api/foo-bar', file: 'a.ts', methods: [{ method: 'GET', params: [], schemas: {} }] },
+    { route: '/api/foo_bar', file: 'b.ts', methods: [{ method: 'GET', params: [], schemas: {} }] },
+    { route: '/users/[...id]', file: 'c.ts', methods: [{ method: 'POST', params: ['id'], schemas: {} }] },
+    { route: '/users/[id]', file: 'd.ts', methods: [{ method: 'GET', params: ['id'], schemas: {
+      response: { type: 'object', properties: { tree: { $ref: '#/$defs/Node' } }, $defs: { Node: { type: 'object', properties: { kids: { type: 'array', items: { $ref: '#/$defs/Node' } } } } } },
+    } }] },
+  ], { title: 'A', version: '1' }, '/docs/') as any
+  expect(Object.keys(doc.paths['/users/{id}'])).toEqual(['post', 'get'])
+  expect([doc.paths['/api/foo-bar'].get.operationId, doc.paths['/api/foo_bar'].get.operationId]).toEqual(['getApiFooBar', 'getApiFooBar2'])
+  const schema = doc.paths['/users/{id}'].get.responses['200'].content['application/json'].schema
+  expect(schema).toEqual({ type: 'object', properties: { tree: { $ref: '#/components/schemas/Node' } } })
+  expect(doc.components.schemas.Node).toEqual({ type: 'object', properties: { kids: { type: 'array', items: { $ref: '#/components/schemas/Node' } } } })
+  expect(doc.servers).toEqual([{ url: '/docs' }])
+  expect((toOpenApi([], { title: 'A', version: '1' }) as any).servers).toBeUndefined()
+})

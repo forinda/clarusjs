@@ -13,6 +13,8 @@ test('exportedMethods: value exports by exported name; type-only and renamed-awa
   expect(exportedMethods('export const = ;')).toBeNull()
   // review: export * may re-export methods, which can't be told from this file: unknown, so still an endpoint
   expect(exportedMethods("export * from './impl.ts'")).toBeNull()
+  // #1597 review: names bound by a destructuring export
+  expect(exportedMethods('export const { GET, POST: post } = h; export const [PUT] = l; export const { ...DELETE } = r')).toEqual(['GET', 'PUT', 'DELETE'])
 })
 
 test('endpointsDeclaration: each endpoint route → its methods as typeof import; a module with none is left out', () => {
