@@ -163,7 +163,7 @@ describe('--flow', () => {
       'src/pages/admin/[id].tscl', 'src/pages/admin/[id].load.ts', 'src/pages/admin/new.tscl', 'src/pages/admin/+layout.tscl', 'src/pages/admin/+layout.load.ts', 'src/layouts/site.tscl',
       'src/pages/+guard.ts', 'src/pages/admin/+guard.ts', 'src/pages/api/[...rest].ts', ...files]) {
       mkdirSync(resolve(root, file, '..'), { recursive: true })
-      writeFileSync(resolve(root, file), file === 'src/server.ts' ? 'export const handle = async ({ resolve }) => resolve()\n' : '')
+      writeFileSync(resolve(root, file), file === 'src/server.ts' ? 'export const handle = async ({ resolve }) => resolve()\n' : file === 'src/pages/api/[...rest].ts' ? 'export const GET = () => new Response()\n' : '')
     }
     return root
   }
@@ -339,7 +339,24 @@ describe('--flow', () => {
 
   // #1590 review: a Markdown page (@clarusjs/content) on an endpoint's route is served first: it's the page.
   test('#854: a Markdown page on an endpoint\'s route (api/[...rest].md) is the page', () => {
+    const root = site(['src/pages/api/[...rest].md'])
+    writeFileSync(resolve(root, 'package.json'), JSON.stringify({ devDependencies: { '@clarusjs/content': '*' } }))
+    const result = explain({ root, route: '/api/x' })
+    expect(result.text).not.toContain('Endpoint')
+    expect(JSON.parse(result.json).endpoint).toBeUndefined()
+  })
+
+  // #1590 review: without @clarusjs/content, Markdown isn't a page source: a .md there is data, the endpoint answers.
+  test('#854: without @clarusjs/content, api/[...rest].md beside the endpoint is data', () => {
     const result = explain({ root: site(['src/pages/api/[...rest].md']), route: '/api/x' })
+    expect(JSON.parse(result.json)).toMatchObject({ endpoint: 'src/pages/api/[...rest].ts' })
+  })
+
+  // #1590 review: a .ts in src/pages exporting no handler is a helper, not an endpoint (the server answers 404).
+  test('#854: a helper module (no GET, POST, …) is not described as an endpoint', () => {
+    const root = site()
+    writeFileSync(resolve(root, 'src/pages/api/[...rest].ts'), 'export const limit = 10\n')
+    const result = explain({ root, route: '/api/x' })
     expect(result.text).not.toContain('Endpoint')
     expect(JSON.parse(result.json).endpoint).toBeUndefined()
   })

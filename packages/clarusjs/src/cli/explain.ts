@@ -81,8 +81,8 @@ function lookup(manifest: Manifest, path: string, project?: ProjectFiles): { key
   const sources = (project?.pages ?? []).filter((f) => isPageFile(`/${f}`) && !/\.(load|d)\.ts$/.test(f))
   // Endpoints are the .ts files (server-entry.ts); pages the rest (.tscl and the page sources' files), matched first.
   // Another file on an endpoint's route (a .json beside it) is data, not a page (#1590 review); a .tscl or a Markdown
-  // page (@clarusjs/content) there is the page. ponytail: explain doesn't load the config, so another source's files
-  // on an endpoint's route read as data.
+  // page (with @clarusjs/content, see projectFiles) there is the page. ponytail: explain doesn't load the config, so
+  // another source's files on an endpoint's route read as data.
   const endpoints = sorted(sources.filter((f) => f.endsWith('.ts')))
   const taken = new Set(endpoints.map((e) => e.route))
   const pages = sorted(sources.filter((f) => !f.endsWith('.ts') && (/\.(tscl|md)$/.test(f) || !taken.has(routeFromFile(`/${f}`)))))
@@ -197,14 +197,22 @@ function describeFlow(path: string, key: string, t: FlowTrace): string {
   ].join('\n')
 }
 
+const HANDLER = /\bexport\s+(?:(?:const|let|var)\s+(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|(?:async\s+)?function\s*\*?\s*(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|\{[^}]*\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b[^}]*\})/
+
 /** The project's src/pages files and handle(), for flowTrace. */
 function projectFiles(root: string): ProjectFiles {
   const pagesDir = resolve(root, 'src/pages')
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   let server = ''
   try { server = readFileSync(resolve(root, 'src/server.ts'), 'utf8') } catch {}
+  const text = (file: string) => { try { return readFileSync(resolve(root, file), 'utf8') } catch { return '' } }
+  // Markdown pages need @clarusjs/content (markdown() in the config, which explain doesn't load): without it a .md is data.
+  const markdown = /"@clarusjs\/content"/.test(text('package.json'))
   return {
-    pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/')),
+    // A .ts exporting no handler is a helper, not an endpoint (the server answers 404 there), read from its source.
+    // ponytail: handlers only re-exported (export * from) aren't seen.
+    pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/'))
+      .filter((f) => (f.endsWith('.ts') ? HANDLER.test(text(f)) : !f.endsWith('.md') || markdown)),
     handle: /\bexport\s+(?:(?:const|let|var)\s+handle\b|(?:async\s+)?function\s*\*?\s*handle\b|\{[^}]*\bhandle\b[^}]*\})/.test(server),
     exists: (file) => existsSync(resolve(root, file)),
   }
