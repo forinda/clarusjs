@@ -29,7 +29,8 @@ function describe(path: string, r: RouteInfo, endpoint?: string): string {
       path,
       ...row('Rendered', ['on every request, by dist/server/index.mjs']),
       ...row('Data', [r.loader === 'request' ? `load() runs on every request${r.cookies ? ', and reads cookies' : ''}` : 'no loader']),
-      ...row('Islands', ['decided per request']),
+      // The components it may ship (#1649); a manifest from before that says only that it's decided per request.
+      ...row('Islands', r.mayShip ? (r.mayShip.length ? r.mayShip.map((f) => `may ship ${f}`) : ['none']) : ['decided per request']),
       ...parts,
     ].join('\n')
   }

@@ -408,3 +408,10 @@ describe('--flow', () => {
     expect(JSON.parse(run.stdout).steps.at(-1)).toEqual({ where: 'server', kind: 'render', file: 'src/pages/admin/new.tscl', outcome: 'answered' })
   })
 })
+
+test('#1649: a server route lists the islands it may ship; none when it has none', () => {
+  const route = (mayShip: string[]) => ({ mode: 'server' as const, html: null, loader: null, islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [], mayShip })
+  const root = project({ version: 1, routes: { '/a': route(['src/components/counter.tscl', 'src/components/todo.tscl']), '/b': route([]) } })
+  expect(explain({ root, route: '/a' }).text).toContain(['  Islands     may ship src/components/counter.tscl', '              may ship src/components/todo.tscl'].join('\n'))
+  expect(explain({ root, route: '/b' }).text).toContain('  Islands     none')
+})

@@ -410,7 +410,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
       try {
-        await buildApp(builder, options, files, readMs)
+        await buildApp(builder, options, files, readMs, aliases)
       } finally {
         buildConversions = buildInputs = undefined
         // A builder can run buildApp() again: the next build lists folders, names and real paths afresh (a component

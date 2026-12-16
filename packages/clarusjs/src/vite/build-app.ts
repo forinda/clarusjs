@@ -19,8 +19,9 @@ import { checkHeaders, headerConflicts, headersFor, readHeaders, writeHeaders } 
 import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
-import { routeParts, type Files } from './graph.ts'
-import { checkRouteClash } from './server-entry.ts'
+import { mayShip, routeParts, type Files } from './graph.ts'
+import type { Alias } from './aliases.ts'
+import { checkRouteClash, endpointFiles } from './server-entry.ts'
 import type { ClarusOptions } from './options.ts'
 import { duration, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
 import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
@@ -29,7 +30,7 @@ import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
  * The plugin's buildApp: the whole build, in order (the server build needs the client's hashed URLs, prerendering the
  * server build). `readMs`: how long the config hook took to read the components, for the closing line.
  */
-export async function buildApp(builder: ViteBuilder, options: ClarusOptions, files: Files, readMs = 0): Promise<void> {
+export async function buildApp(builder: ViteBuilder, options: ClarusOptions, files: Files, readMs = 0, aliases: Alias[] = []): Promise<void> {
   const { client, ssr } = builder.environments
   if (!client || !ssr) return
   // vite build --watch: Vite's own per-environment watchers would rebuild client and server separately, in any
@@ -63,12 +64,13 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const onRoute = (_: number, total: number, route: string) => (rendering ??= progress('prerendering', total, say)).tick(route)
     const { routes, readers, loaded, server } = await prerender(entry, out, manifestFile, undefined, onRoute)
     rendering?.done()
-    const parts = routeParts(builder.config.root, files)
-    writeManifest(dist, routes, builder.config.base, loaded, server, parts)
+    const parts = routeParts(builder.config.root, files, endpointFiles(builder.config.root, files.folders))
+    const ships = mayShip(builder.config.root, files, aliases)
+    writeManifest(dist, routes, builder.config.base, loaded, server, parts, ships)
     // Pages that read the manifest saw none on the first pass: render them again now that it exists.
     if (readers.length) {
       await prerender(entry, out, manifestFile, readers)
-      writeManifest(dist, routes, builder.config.base, loaded, server, parts)
+      writeManifest(dist, routes, builder.config.base, loaded, server, parts, ships)
     }
     const prerenderMs = lap()
     // The OpenAPI document (#1596), from the built server's defineHandler() modules: made now (a module that fails stops the

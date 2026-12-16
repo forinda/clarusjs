@@ -18,3 +18,10 @@ test('only the file name counts: a _ folder above the project hides nothing', ()
   expect(isPageFile('/home/me/_work/site/src/pages/_about.tscl')).toBe(false)
   expect(isPageFile('/src/pages/+layout.tscl')).toBe(false)
 })
+
+test('a _ endpoint is left out of the endpoint list (types, manifest, function paths) too', async () => {
+  const { isEndpointFile } = await import('../../src/check/route-types.ts')
+  expect(isEndpointFile('src/pages/api/_util.ts')).toBe(false)
+  expect(isEndpointFile('src/pages/api/users.ts')).toBe(true)
+  expect(isEndpointFile('src/pages/api/+config.ts')).toBe(false)
+})

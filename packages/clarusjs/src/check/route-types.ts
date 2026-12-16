@@ -10,7 +10,7 @@ import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 /** A file the server serves as an endpoint, if it exports a method: a .ts in a route folder, not a loader, declaration or +file. */
 export const isEndpointFile = (file: string, folders: Folder[] = PAGES): boolean => {
   const rest = folderOf(file, folders)?.rest
-  return rest !== undefined && /^(.*\/)?[^/+][^/]*\.ts$/.test(rest) && !/\.(load|d)\.ts$/.test(rest)
+  return rest !== undefined && /^(.*\/)?[^/+_][^/]*\.ts$/.test(rest) && !/\.(load|d)\.ts$/.test(rest)
 }
 
 // Each endpoint file's methods by its path, kept until its size or mtime changes: the dev server writes the types on
