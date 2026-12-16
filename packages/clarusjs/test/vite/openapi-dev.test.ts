@@ -44,3 +44,19 @@ test('dev server: /__clarusjs/openapi.json lists plain and defineHandler() endpo
     await server.close()
   }
 }, 30_000)
+
+test('#1619: the dev server takes api.bodyLimit as its body limit', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-devlimit-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/pages/index.tscl', '<h1>Home</h1>\n')
+  w('src/pages/api/echo.ts', 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs({ api: { bodyLimit: 2000 } })] })
+  await server.listen()
+  const url = server.resolvedUrls!.local[0]!
+  try {
+    expect(await (await fetch(new URL('/api/echo', url), { method: 'POST', body: 'x'.repeat(1500) })).text()).toBe('1500')
+    expect((await fetch(new URL('/api/echo', url), { method: 'POST', body: 'x'.repeat(2001) })).status).toBe(413)
+  } finally { await server.close() }
+}, 60_000)

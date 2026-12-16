@@ -379,3 +379,31 @@ test('serve(): without an origin, only localhost, IP addresses and allowedHosts 
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
 }, 120_000)
+
+test('#1619: api.bodyLimit is the built site\'s limit, for the server and a defineHandler() without its own; BODY_LIMIT still wins', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }',
+    'src/pages/api/typed.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = defineHandler({ body: { '~standard': { version: 1, vendor: 't', validate: (v) => ({ value: v }) } } }, ({ body }) => ({ n: body.length }))\n",
+  })
+  await build(root, { api: { bodyLimit: 3_000_000 } })
+  const big = 'x'.repeat(2_000_000)
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const { port } = server.address() as AddressInfo
+  try {
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: big })).text()).toBe('2000000')
+    const typed = await fetch(`http://127.0.0.1:${port}/api/typed`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(big) })
+    expect(await typed.json()).toEqual({ n: 2_000_000 })
+    expect((await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', body: 'x'.repeat(3_000_001) })).status).toBe(413)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+  process.env.BODY_LIMIT = '100'
+  const small = await serve({ root, port: 0, host: '127.0.0.1' })
+  try {
+    expect((await fetch(`http://127.0.0.1:${(small.address() as AddressInfo).port}/api/echo`, { method: 'POST', body: 'x'.repeat(101) })).status).toBe(413)
+  } finally {
+    delete process.env.BODY_LIMIT
+    await new Promise((done) => small.close(done))
+  }
+}, 120_000)

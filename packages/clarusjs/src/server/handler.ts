@@ -298,6 +298,7 @@ export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response 
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
 export { defineHandler, endpointSchemas } from './endpoint.ts'
 import { problem } from './endpoint.ts'
+import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
@@ -437,6 +438,8 @@ export function createHandler(
     base?: string
     /** Fragment navigation: every static and server page also answers at <path>/index.frag.html. */
     fragments?: boolean
+    /** The api.bodyLimit option (#1619). */
+    bodyLimit?: number
     /** URL of the fragment navigation script (with fragments on, every static and server page loads it). */
     navUrl?: string
     /** The build's id (a hash of the client entries' URLs), written into pages and fragments with fragments on (#923). */
@@ -462,7 +465,7 @@ export function createHandler(
     /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
     helpers?: string[]
   } = {},
-): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
@@ -582,6 +585,7 @@ export function createHandler(
   }
 
   // A server route's page, or a guarded client route's data (#1545), by the route the handler lists.
+  const siteLimit = bodyLimit(undefined, options.bodyLimit)
   const listedRoute = (path: string) => routes.find((r) => r.path === path || `${r.path.replace(/\/$/, '')}/${DATA}` === path)
   const handler: ReturnType<typeof createHandler> = {
     routes: routes.map((r) => r.path).sort(),
@@ -589,6 +593,8 @@ export function createHandler(
     base: options.base ?? '/',
     /** site.url: request URLs' origin on Node. */
     site: options.site?.url,
+    /** The most a request body may hold: BODY_LIMIT, else api.bodyLimit, else 1 MB (#1619). */
+    bodyLimit: siteLimit,
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
     /** Whether a URL path belongs to a server route (what a host must send to this handler instead of a file). */
@@ -780,7 +786,10 @@ export function createHandler(
           if (options.dev) throw err
           return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
         }
-        const response = await callEndpoint(found.route.file, mod, { request, params: found.params, cookies, locals, url: new URL(request.url) }, { ...options, report })
+        const context = { request, params: found.params, cookies, locals, url: new URL(request.url) }
+        // For a defineHandler() without its own bodyLimit (#1619); not enumerable, so not in what a handler spreads.
+        Object.defineProperty(context, SITE_LIMIT, { value: siteLimit })
+        const response = await callEndpoint(found.route.file, mod, context, { ...options, report })
         if (response) return response
       }
     }

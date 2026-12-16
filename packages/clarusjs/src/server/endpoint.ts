@@ -3,6 +3,7 @@
 // RequestHandler, so method dispatch, HEAD, 405, the cross-site write check, guards and handle() are unchanged. The
 // schemas stay on the handler (endpointSchemas) for the dev manifest and OpenAPI; its I/O types for the client's api().
 
+import { SITE_LIMIT } from './body-limit.ts'
 import type { GuardContext, RequestHandler } from './handler.ts'
 
 type StandardPath = ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
@@ -151,7 +152,7 @@ export function defineHandler(schemas: EndpointSchemas | ((context: never) => un
       const mime = type.split(';')[0]!.trim().toLowerCase()
       const json = mime === 'application/json' || mime.endsWith('+json')
       if (request.method !== 'GET' && request.method !== 'HEAD' && (json || mime === 'application/x-www-form-urlencoded' || mime === 'multipart/form-data')) {
-        const body$ = counted(request, schemas.bodyLimit ?? DEFAULT_BODY_LIMIT)
+        const body$ = counted(request, schemas.bodyLimit ?? (context as Record<symbol, number | undefined>)[SITE_LIMIT] ?? DEFAULT_BODY_LIMIT)
         if (body$ === TOO_LARGE) return problem(413, 'Payload too large')
         const { read, over } = body$
         if (json) {

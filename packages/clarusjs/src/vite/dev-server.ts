@@ -52,8 +52,8 @@ export function devManifest(server: ViteDevServer): Promise<EndpointEntry[]> {
 }
 
 /** The plugin's configureServer. */
-export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects'>, isComponent: (file: string) => boolean): () => void {
-  const limit = bodyLimit()
+export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean): () => void {
+  const limit = bodyLimit(undefined, options.api?.bodyLimit) // #1619
   trackSoft(server)
   // The OpenAPI document of the app's endpoints (#1595), made on each request, so an edited schema shows at once.
   server.middlewares.use('/__clarusjs/openapi.json', (_req, res) => {

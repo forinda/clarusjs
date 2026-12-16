@@ -220,7 +220,7 @@ export const PATCH = defineHandler({
 - **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
 - **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array and a file a `File`. A `GET` or `HEAD` has no body: its schema sees `undefined`.
 - **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
-- **`bodyLimit`:** the most bytes a body may have, 1 MB (1,048,576) by default.
+- **`bodyLimit`:** the most bytes a body may have; by default the site's limit (`BODY_LIMIT`, else [`api.bodyLimit`](/reference/vite-plugin#apibodylimit), else 1 MB).
 
 ### Returns
 

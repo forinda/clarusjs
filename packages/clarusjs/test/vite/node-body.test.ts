@@ -115,3 +115,10 @@ test("request.signal aborts behind a middleware that holds res.on listeners unti
     await new Promise((done) => server.close(done))
   }
 })
+
+test('#1619: bodyLimit(env, option): BODY_LIMIT wins, then the api.bodyLimit option, then 1 MB', () => {
+  expect(bodyLimit(undefined, 5000)).toBe(5000)
+  expect(bodyLimit('7000', 5000)).toBe(7000)
+  expect(bodyLimit(undefined, undefined)).toBe(1024 * 1024)
+  expect(() => bodyLimit(undefined, 0)).toThrow('api.bodyLimit must be a positive whole number of bytes, got 0')
+})
