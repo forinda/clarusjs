@@ -16,6 +16,7 @@ export function tokensOf(source: string, components: Set<string>): Token[] {
   const bodies = new Map([...scripts, ...styles])
   const blanked = new Set(blank.map(([start]) => start)) // a directive the HTML view blanks is one (not a line inside an element)
   let atLineStart = true
+  let lost = false // a {{ was found unclosed by a search of the whole file
   for (let i = 0; i < source.length; ) {
     const body = bodies.get(i)
     if (body !== undefined && body > i) { i = body; continue }
@@ -41,10 +42,16 @@ export function tokensOf(source: string, components: Set<string>): Token[] {
     }
     if (source.startsWith('{{', i)) {
       spans.push([i, i + 2, T.macro])
-      // Nested braces and strings skipped. A limit past the end tells "no }}" (length + 1) from a }} ending the file.
-      const e = closeHole(source, i, source.length + 1)
+      // Nested braces and strings skipped. closeHole returns its limit when it finds no }}: the limit is one past the
+      // next {{ (a }} just before it still closes), or past the end of the file.
+      const next = source.indexOf('{{', i + 2)
+      let limit = next === -1 ? source.length + 1 : next + 1
+      let e = closeHole(source, i, limit)
+      // A {{ inside the hole (in a string, say): the whole file is searched, until one search finds no }}.
+      // ponytail: after that, a hole holding {{ is coloured as unclosed; it keeps many unclosed {{ linear.
+      if (e === limit && limit <= source.length && !lost) e = closeHole(source, i, (limit = source.length + 1))
       // Unclosed (being typed, #880): its {{ is marked and the rest of the file is still read.
-      if (e > source.length) { i += 2; continue }
+      if (e === limit) { lost ||= limit > source.length; i += 2; continue }
       spans.push([e - 2, e, T.macro])
       i = e
       continue

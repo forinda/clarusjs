@@ -68,3 +68,9 @@ test('#880: after an unclosed {{ the rest of the file is still coloured', () => 
 test('#880: an unclosed {{ before a hole at the very end of the file', () => {
   expect(show('{{ incomplete\n<card />\n{{ valid }}', ['card'])).toEqual(['0:0 {{ macro', '1:1 card type', '2:0 {{ macro', '2:9 }} macro'])
 })
+
+// #1590 review: holes are first searched only up to the next {{ (so many unclosed ones stay linear); a hole holding
+// a {{ in a string still closes at its own }}.
+test('a hole whose string holds {{ closes at its own }}', () => {
+  expect(show('{{ "{{" + a }}\n{{ b }}', [])).toEqual(['0:0 {{ macro', '0:12 }} macro', '1:0 {{ macro', '1:5 }} macro'])
+})
