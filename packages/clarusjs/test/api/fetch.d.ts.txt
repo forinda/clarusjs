@@ -102,6 +102,9 @@ export type EndpointRoute = Known extends true ? keyof Endpoints & string : stri
 export interface Endpoints {
 }
 
+// events
+export declare function events(source: StreamSource, options?: RequestOptions): AsyncIterable<ServerSentEvent>;
+
 // Handlers
 export type Handlers = {
     onSuccess?(value: unknown, ctx: {
@@ -117,6 +120,9 @@ export declare function invalidate(prefix?: unknown[]): void;
 
 // json
 export declare const json: <T = any>(url: string | URL, options?: RequestOptions) => Promise<T>;
+
+// ndjson
+export declare function ndjson<T = any>(source: StreamSource, options?: RequestOptions): AsyncIterable<T>;
 
 // prefetch
 export declare function prefetch<T>(key: unknown[], fetcher: (ctx: {
@@ -196,11 +202,32 @@ export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown :
     [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>>;
 }> : never;
 
+// ServerSentEvent
+export type ServerSentEvent = {
+    event: string;
+    data: string;
+    id: string;
+};
+
 // setData
 export declare function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => T)): void;
 
+// StreamSource
+export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> | null;
+
 // text
 export declare const text: (url: string | URL, options?: RequestOptions) => Promise<string>;
+
+// upload
+export declare function upload<T = any>(url: string | URL, options?: UploadOptions): Promise<T>;
+
+// UploadOptions
+export type UploadOptions = RequestOptions & {
+    onProgress?: (progress: {
+        loaded: number;
+        total: number;
+    }) => void;
+};
 
 // Answer (not exported here, reached from the exports above)
 type Answer<X> = [

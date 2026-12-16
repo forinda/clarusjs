@@ -46,6 +46,8 @@ import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { checkModes, checkPattern } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
+import { folderOf } from '../server/folders.ts'
+import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, type Files } from './graph.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
@@ -56,7 +58,7 @@ import { buildApp } from './build-app.ts'
 import { configurePreview } from './preview.ts'
 import { configureDev, devManifest } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
-export type { ApiOptions, ClarusOptions, LinkLevel, Source, SourceContext } from './options.ts'
+export type { ApiFolder, ApiOptions, ClarusOptions, LinkLevel, PagesFolder, Source, SourceContext } from './options.ts'
 export type { HeadTag } from '../server/head.ts'
 export { clientUrlFor } from './shared.ts'
 
@@ -118,6 +120,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')
   }
   const extensions = ['.tscl', ...sources.map((src) => src.extension)]
+  // The route folders (#1620): page folders first, then the API folders. `inPages`: a path from the root is in a page folder.
+  const folders = resolveFolders(options)
+  const pageFolders = folders.filter((f) => !f.api)
+  const inPages = (rel: string) => !!folderOf(rel, pageFolders)
   // Component files of every kind, read as .tscl text (a source's output, or the file itself).
   // Page sources only apply under src/pages: elsewhere (src/parts, …) their files are plain files, not components.
   // The project's path aliases (set in the config hook, once the root and Vite's own aliases are known).
@@ -162,10 +168,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // One walk however the folder is spelled (Windows: a short name, backslashes); paths given back in the caller's.
       const key = normalizePath(real(dir))
       if (!walks.has(key)) walks.set(key, findClarusFiles(dir, extensions).map((f) => relative(dir, f)))
-      return walks.get(key)!.map((f) => join(dir, f)).filter((f) => f.endsWith('.tscl') || f.includes(`${sep}src${sep}pages${sep}`))
+      return walks.get(key)!.map((f) => join(dir, f)).filter((f) => f.endsWith('.tscl') || pageFolders.some((p) => normalizePath(f).includes(`/${p.dir}/`)))
     },
-    pages: (root) => files.find(resolve(root, 'src/pages')).filter((f) => isPageFile(f.split(sep).join('/'))),
-    layouts: (file, root) => layoutsFor(root, file, options.layouts ?? []),
+    folders,
+    pages: (root) => pageFolders.flatMap((p) => files.find(resolve(root, p.dir))).filter((f) => isPageFile(f.split(sep).join('/'))),
+    layouts: (file, root) => layoutsFor(root, file, options.layouts ?? [], folders),
     // Worked out once per root (#887: a docs build asked 1,428 times, ~13 s), again in dev once a file is added or
     // removed (configureServer, and build-app.ts's watch rebuilds). The names are also written to .clarusjs/components.json, for the editor.
     // ponytail: a library installed while the dev server runs needs a restart.
@@ -176,14 +183,15 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return names.get(key)
     },
     forget: () => (names.clear(), walks.clear(), forgetReal()),
-    components: (appRoot, onRead, onDependency) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot, onDependency) }, extensions, aliases, files.names(appRoot)),
+    // From src/ and the page folders outside it (#1620): their pages, and what they import, need client entries too.
+    components: (appRoot, onRead, onDependency) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...pageFolders.filter((p) => !`${p.dir}/`.startsWith('src/')).flatMap((p) => files.find(resolve(appRoot, p.dir))), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot, onDependency) }, extensions, aliases, files.names(appRoot)),
     read: (file, appRoot, onDependency) => {
       const code = readFileSync(file, 'utf8')
       const src = sources.find((x) => file.endsWith(x.extension))
       if (!src) return code
       // Real paths on both sides: the app root may be a symlink or a Windows short name while the file is resolved
       const rel = relative(real(appRoot), real(file)).split(sep).join('/')
-      return convert(src, code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: (dep) => onDependency?.(dep) })
+      return convert(src, code, file, { route: inPages(rel) ? routeFromFile(`/${rel}`, folders) : '', root: appRoot, addDependency: (dep) => onDependency?.(dep) })
     },
   }
   const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
@@ -228,8 +236,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
     // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
-    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts,
-      endpoints: () => (devServer ? devManifest(devServer) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server'))) },
+    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts, folders,
+      endpoints: () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server'))) },
     config(userConfig, env) {
       building = env.command === 'build' && !env.isPreview
       preview = !!env.isPreview
@@ -468,7 +476,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null
         const file = id.replace(/\?.*$/, '')
-        if (!sources.some((x) => file.endsWith(x.extension)) || !normalizePath(file).startsWith(normalizePath(resolve(root, 'src/pages')) + '/')) return null
+        if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(relative(root, file).split(sep).join('/'))) return null
         return readFileSync(file, 'utf8')
       }
       return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls() })
@@ -485,10 +493,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // A page source's file is compiled from the .tscl text it produces: only under src/pages, and never when it is
         // imported as text or a URL (CHANGELOG.md?raw stays a string).
         const src = sources.find((x) => file.endsWith(x.extension))
-        if (src && (/[?&](raw|url|inline)\b/.test(id) || !normalizePath(file).startsWith(normalizePath(resolve(root, 'src/pages')) + '/'))) return null
         const rel = relative(root, file).split(sep).join('/')
+        if (src && (/[?&](raw|url|inline)\b/.test(id) || !inPages(rel))) return null
         const code = src
-          ? convert(src, raw, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root, addDependency: (dep) => this.addWatchFile(dep) })
+          ? convert(src, raw, file, { route: inPages(rel) ? routeFromFile(`/${rel}`, folders) : '', root, addDependency: (dep) => this.addWatchFile(dep) })
           : raw
         // ?render: a component's server render function, used in the browser to render children of islands.
         const renderQuery = /[?&]render\b/.test(id)
@@ -522,7 +530,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // moduleType: a source extension may have its own built-in type in Rolldown (.txt is text); the output is JS.
           const collapseWhitespace = command === 'build' && options.collapseWhitespace !== false
           // A component with a loader (#97) reads what it loaded, by its path from the root.
-          const loader = componentLoaderOf(root, file) ? relative(root, file).split(sep).join('/') : undefined
+          const loader = componentLoaderOf(root, file, folders) ? relative(root, file).split(sep).join('/') : undefined
           // Dev: an island's module swaps itself in place when its file changes (#53).
           const hot = command === 'serve' && target === 'client' ? '/cl-hot.js' : undefined
           // A page's folder and config layouts (#456): its template is wrapped in them.
@@ -532,7 +540,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
           // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.
-          if (command === 'build' && consumer === 'server' && !renderQuery && rel.startsWith('src/pages/') && isPageFile(`/${rel}`)) {
+          if (command === 'build' && consumer === 'server' && !renderQuery && inPages(rel) && isPageFile(`/${rel}`)) {
             (compiling ??= progress('compiling pages', files.pages(root).length, { logger: this.environment.logger, live: false })).tick(rel)
           }
           return { code: out.code, map: null, moduleType: 'js' }

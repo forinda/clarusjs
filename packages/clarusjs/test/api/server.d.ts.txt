@@ -34,6 +34,11 @@ export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & {
     };
 };
 
+// EndpointConfig
+export type EndpointConfig = {
+    bodyLimit?: number;
+};
+
 // EndpointContext
 export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'params'> & {
     params: S extends {

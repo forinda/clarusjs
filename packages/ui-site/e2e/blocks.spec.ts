@@ -608,3 +608,50 @@ test('#1183: an Inspiration link to clarusjs-inspo in the header, the drawer and
   await expect(page.locator('main .lead a[href="https://inspo.clarusjs.com"]')).toHaveCount(1)
   await expect(page.locator('header a[href="https://inspo.clarusjs.com"]').first()).toHaveText(/Inspiration/)
 })
+
+test.describe('bucket-upload block (#1618)', () => {
+  const open = async (page: import('@playwright/test').Page) => {
+    await page.goto('/view/bucket-upload')
+    await page.locator('cl-island[c="bucket-upload"][data-cl-ready]').waitFor({ state: 'attached' })
+  }
+  const file = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from('hello') })
+  const row = (page: import('@playwright/test').Page, name: string) => page.locator('.bucket-upload-row', { hasText: name })
+
+  test('each file is sent as it is picked, with its own progress; a failed one is retried', async ({ page }) => {
+    await open(page)
+    await page.locator('#bucket-upload-files').setInputFiles([file('notes.txt'), file('flaky.txt')])
+    await expect(row(page, 'notes.txt').getByRole('status')).toHaveText('Uploaded')
+    await expect(row(page, 'notes.txt').locator('progress')).toHaveAttribute('value', '100')
+    await expect(row(page, 'flaky.txt').getByRole('status')).toHaveText('The connection dropped.')
+    await row(page, 'flaky.txt').getByRole('button', { name: 'Retry flaky.txt' }).click()
+    await expect(row(page, 'flaky.txt').getByRole('status')).toHaveText('Uploaded')
+    await page.getByRole('button', { name: 'Clear finished' }).click()
+    await expect(page.getByRole('list', { name: 'Uploads' })).toBeHidden()
+  })
+
+  test('Cancel stops a file while it is sending, and Retry sends it again', async ({ page }) => {
+    await open(page)
+    await page.locator('#bucket-upload-files').setInputFiles([file('report.txt')])
+    await row(page, 'report.txt').getByRole('button', { name: 'Cancel report.txt' }).click()
+    await expect(row(page, 'report.txt').getByRole('status')).toHaveText('Cancelled.')
+    await row(page, 'report.txt').getByRole('button', { name: 'Retry report.txt' }).click()
+    await expect(row(page, 'report.txt').getByRole('status')).toHaveText('Uploaded')
+  })
+
+  test('a file already sent is not sent again after Clear finished, when the picker adds another', async ({ page }) => {
+    await open(page)
+    await page.locator('#bucket-upload-files').setInputFiles([file('a.txt')])
+    await expect(row(page, 'a.txt').getByRole('status')).toHaveText('Uploaded')
+    await page.getByRole('button', { name: 'Clear finished' }).click()
+    await page.locator('#bucket-upload-files').setInputFiles([file('b.txt')])
+    await expect(row(page, 'b.txt').getByRole('status')).toHaveText('Uploaded')
+    await expect(page.locator('.bucket-upload-row')).toHaveCount(1)
+  })
+
+  test('no accessibility violations, with files listed', async ({ page }) => {
+    await open(page)
+    await page.locator('#bucket-upload-files').setInputFiles([file('notes.txt'), file('flaky.txt')])
+    await expect(row(page, 'flaky.txt').getByRole('status')).toHaveText('The connection dropped.')
+    expect(await axeViolations(page)).toEqual([])
+  })
+})

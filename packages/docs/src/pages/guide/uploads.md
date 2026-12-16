@@ -44,17 +44,21 @@ Try it: the demo below sends a file to an endpoint like this one, which checks t
 
 ## Showing progress
 
-`fetch()` doesn't report how much of a body has been sent; `XMLHttpRequest` does, through `upload.onprogress`:
+`fetch()` doesn't report how much of a body has been sent. [`upload()`](/reference/fetch#upload) from `clarusjs/fetch` does: it's [`request()`](/reference/fetch#request) sent with `XMLHttpRequest`, with an `onProgress` option:
 
 ```ts
-const xhr = new XMLHttpRequest()
-xhr.open('POST', '/api/avatar')
-xhr.upload.onprogress = (e) => { if (e.lengthComputable) percent = Math.round((e.loaded / e.total) * 100) }
-xhr.onload = () => { /* xhr.status, xhr.response */ }
-xhr.send(form) // a FormData
+import { upload } from 'clarusjs/fetch'
+
+const ctl = new AbortController()
+const saved = await upload('/api/avatar', {
+  method: 'POST',
+  body: form, // a FormData
+  signal: ctl.signal, // ctl.abort() cancels it
+  onProgress: ({ loaded, total }) => { if (total) percent = Math.round((loaded / total) * 100) },
+})
 ```
 
-`xhr.abort()` cancels it. The demo above is this, in an island.
+The answer is read as `request()` reads it, and a refusal throws with its `status` and `data` (the problem details: `data.title` is `'Payload too large'` for a 413). The demo above is this, in an island.
 
 ## Large files
 
@@ -69,7 +73,7 @@ import { createWriteStream } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { Writable } from 'node:stream'
 
-export const config = { bodyLimit: 500 * 1024 * 1024 } // 500 MB, this route only
+export const config = { bodyLimit: 500 * 1024 * 1024 } // 500 MB, this route only (a +config.ts sets it for a folder)
 
 export const PUT: RequestHandler = async ({ request }) => {
   const key = crypto.randomUUID()

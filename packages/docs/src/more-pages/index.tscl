@@ -1,0 +1,17 @@
+{{-- A page from another page folder (#1620): src/more-pages, mounted at /demos/folder by the plugin's pages option
+     (vite.config.ts). Its counter is an island, as on a page in src/pages. --}}
+@import docsLayout from '~/layouts/docs.tscl'
+@import folderCounter from '~/components/folder-counter.tscl'
+
+<docsLayout
+  [title]="'A page from another folder'"
+  [path]="'/guide/routing'"
+  [source]="'/demos/folder'"
+  [description]="'A page in src/more-pages, mounted at /demos/folder by the pages option.'"
+>
+  <cl-head><meta name="robots" content="noindex" /></cl-head>
+  <h1>A page from another folder</h1>
+  <p>This page is <code>src/more-pages/index.tscl</code>. The site's <code>pages</code> option mounts that folder at <code>/demos/folder</code>, beside <code>src/pages</code>.</p>
+  <folderCounter />
+  <p>Back to <a href="/guide/routing#other-page-folders">Other page folders</a>.</p>
+</docsLayout>

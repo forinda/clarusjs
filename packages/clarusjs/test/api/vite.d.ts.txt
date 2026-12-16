@@ -1,3 +1,8 @@
+// ApiFolder
+export type ApiFolder = PagesFolder & {
+    bodyLimit?: number;
+};
+
 // ApiOptions
 export type ApiOptions = {
     bodyLimit?: number;
@@ -8,11 +13,13 @@ export type ApiOptions = {
             version?: string;
         };
     };
+    dirs?: ApiFolder[];
 };
 
 // ClarusOptions
 export type ClarusOptions = {
     routes?: ModeTable;
+    pages?: PagesFolder[];
     layouts?: {
         layout: string;
         include?: RoutePattern[];
@@ -64,6 +71,12 @@ export type HeadTag = [
 
 // LinkLevel
 export type LinkLevel = 'error' | 'warn' | 'off';
+
+// PagesFolder
+export type PagesFolder = {
+    dir: string;
+    prefix?: string;
+};
 
 // Source
 export type Source = {

@@ -16,6 +16,13 @@ export type ClarusOptions = {
   /** When each route renders: { '/account/*': 'server' }. Routes default to 'static' (prerendered at build). */
   routes?: ModeTable
   /**
+   * The folders pages come from (#1620), from the app root: `[{ dir: 'src/pages' }, { dir: 'src/marketing', prefix: '/promo' }]`.
+   * A `prefix` mounts a folder's routes under it. Each holds pages, layouts, guards and endpoints, as src/pages does.
+   * Default: `[{ dir: 'src/pages' }]`.
+   * @see https://clarusjs.com/reference/vite-plugin#pages
+   */
+  pages?: PagesFolder[]
+  /**
    * Layouts by route (#456), outermost first, around the folder layouts (`+layout.tscl`): `{ layout: '/src/layouts/site.tscl',
    * include: ['/*'], exclude: ['/embed/*'] }` (patterns as in `routes`; include defaults to every route). A page with
    * `@layout none` gets none.
@@ -171,6 +178,31 @@ export type ApiOptions = {
    * @see https://clarusjs.com/reference/vite-plugin#api
    */
   openapi?: boolean | { path?: string; info?: { title?: string; version?: string } }
+  /**
+   * Folders of endpoints only (#1620), each mounted at its `prefix`: `[{ dir: 'src/api', prefix: '/api' }]`. The same
+   * rules as endpoints under the pages folders (methods, defineHandler(), +guard.ts); a folder's `bodyLimit` is the limit
+   * of every endpoint in it that sets none of its own. A route that is an endpoint in two folders is an error.
+   * @see https://clarusjs.com/reference/vite-plugin#apidirs
+   */
+  dirs?: ApiFolder[]
+}
+/**
+ * A folder of pages, under `pages` in the plugin's options.
+ * @see https://clarusjs.com/reference/vite-plugin#pages
+ */
+export type PagesFolder = {
+  /** The folder, from the app root: `'src/pages'`. */
+  dir: string
+  /** The path its routes are mounted under: `'/promo'`. Default: none (the site's root). */
+  prefix?: string
+}
+/**
+ * A folder of endpoints, under `api.dirs` in the plugin's options.
+ * @see https://clarusjs.com/reference/vite-plugin#apidirs
+ */
+export type ApiFolder = PagesFolder & {
+  /** The body limit of every endpoint in it that sets none of its own, in bytes; above `api.bodyLimit` if need be. */
+  bodyLimit?: number
 }
 /**
  * How a build reports a broken link: fail (`'error'`), print a warning, or skip the check.

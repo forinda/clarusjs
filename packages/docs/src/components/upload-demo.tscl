@@ -1,35 +1,35 @@
-{{-- The Uploads guide's demo: a file sent with XMLHttpRequest, for its upload progress, to a defineHandler() that
-     checks it and names it. --}}
+{{-- The Uploads guide's demo: a file sent with upload() from clarusjs/fetch, for its upload progress, to a
+     defineHandler() that checks it and names it. --}}
 
 <script>
   import { withBase } from 'clarusjs/navigation'
+  import { upload } from 'clarusjs/fetch'
   let file = new Blob() // the chosen file (a File is a Blob); `chosen` says whether there is one
   let chosen = state('')
   let percent = state(-1) // -1: not sending
   let said = state('')
-  let xhr
+  let ctl = new AbortController()
   function pick(f) {
     file = f ?? new Blob()
     chosen = f ? f.name : ''
   }
-  function send() {
+  // A refusal is problem details (RFC 9457), on the error's data: a schema's issues, or a title such as 'Payload too large' (413).
+  function why(e) {
+    return e.name === 'AbortError' ? 'Cancelled.' : (e.data?.issues?.[0]?.message ?? e.data?.title ?? 'The upload failed.')
+  }
+  async function send() {
     const body = new FormData()
     body.append('file', file)
-    xhr = new XMLHttpRequest()
-    xhr.open('POST', withBase('/api/demo-file'))
-    xhr.responseType = 'json'
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) percent = Math.round((e.loaded / e.total) * 100) }
-    xhr.onload = () => {
-      percent = -1
-      const r = xhr.response
-      // A refusal is problem details (RFC 9457): a schema's issues, or a title such as 'Payload too large' (413).
-      said = xhr.status === 200 ? 'Stored as ' + r.key + ' (' + r.size + ' bytes).' : (r?.issues?.[0]?.message ?? r?.title ?? 'The upload failed.')
-    }
-    xhr.onerror = () => { percent = -1; said = 'The upload failed.' }
-    xhr.onabort = () => { percent = -1; said = 'Cancelled.' }
+    ctl = new AbortController()
     percent = 0
     said = ''
-    xhr.send(body)
+    try {
+      const r = await upload(withBase('/api/demo-file'), { method: 'POST', body, signal: ctl.signal, onProgress: ({ loaded, total }) => { if (total) percent = Math.round((loaded / total) * 100) } })
+      said = 'Stored as ' + r.key + ' (' + r.size + ' bytes).'
+    } catch (e) {
+      said = why(e)
+    }
+    percent = -1
   }
 </script>
 
@@ -37,7 +37,7 @@
   <label>A PNG, JPEG, PDF or text file (up to 2 MB) <input type="file" (change)="pick($event.target.files[0])" /></label>
   <p>
     <button type="button" [disabled]="!chosen || percent >= 0" (click)="send()">Upload</button>
-    <button type="button" [disabled]="percent < 0" (click)="xhr.abort()">Cancel</button>
+    <button type="button" [disabled]="percent < 0" (click)="ctl.abort()">Cancel</button>
   </p>
   <progress max="100" [value]="percent < 0 ? 0 : percent" aria-label="Upload progress"></progress>
   <p role="status">{{ percent >= 0 ? 'Uploading ' + chosen + '… ' + percent + '%' : said }}</p>

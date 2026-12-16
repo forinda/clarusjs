@@ -8,6 +8,7 @@ import { relative, resolve } from 'node:path'
 import { importsFrom } from '../check/endpoint-exports.ts'
 import { isEndpointFile, methodsOf } from '../check/route-types.ts'
 import { routeFromFile } from '../server/handler.ts'
+import { PAGES, type Folder } from '../server/folders.ts'
 import type { StandardSchemaV1 } from '../server/endpoint.ts'
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
@@ -83,9 +84,9 @@ const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)
  * Describe through the built server (#1596): its defineHandler() modules loaded in a fresh Node process, all at once (as
  * prerendering runs it). A module that fails to load fails the build, naming its file.
  */
-export function fromBuild(serverEntry: string, root: string): Describe {
+export function fromBuild(serverEntry: string, root: string, folders: Folder[] = PAGES): Describe {
   let all: Promise<Record<string, Record<string, MethodInfo>>> | undefined
-  const wanted = () => Object.fromEntries(endpointSources(root).filter((e) => !e.methods || usesEndpoint(readFileSync(resolve(root, e.file), 'utf8'))).map((e) => [`/${e.file}`, e.methods]))
+  const wanted = () => Object.fromEntries(endpointSources(root, folders).filter((e) => !e.methods || usesEndpoint(readFileSync(resolve(root, e.file), 'utf8'))).map((e) => [`/${e.file}`, e.methods]))
   return async (file) => (await (all ??= described(serverEntry, wanted())))[file] ?? {}
 }
 
@@ -125,11 +126,11 @@ async function described(serverEntry: string, wanted: Record<string, string[] | 
   return JSON.parse(result) as Record<string, Record<string, MethodInfo>>
 }
 
-/** Every endpoint under `root`'s src/pages, read from its source; `describe` is asked only for defineHandler() modules. */
-export async function endpointEntries(root: string, describe: Describe): Promise<EndpointEntry[]> {
+/** Every endpoint in `root`'s route folders, read from its source; `describe` is asked only for defineHandler() modules. */
+export async function endpointEntries(root: string, describe: Describe, folders: Folder[] = PAGES): Promise<EndpointEntry[]> {
   const entries: EndpointEntry[] = []
-  for (const { file, methods } of endpointSources(root)) {
-    const route = routeFromFile(`/${file}`)
+  for (const { file, methods } of endpointSources(root, folders)) {
+    const route = routeFromFile(`/${file}`, folders)
     // An export * module's methods are known only by loading it (as the server does).
     const info = !methods || usesEndpoint(readFileSync(resolve(root, file), 'utf8')) ? await describe(`/${file}`, methods) : {}
     entries.push({ route, file, methods: (methods ?? Object.keys(info)).map((method) => {
@@ -140,10 +141,10 @@ export async function endpointEntries(root: string, describe: Describe): Promise
   return entries.sort((a, b) => (a.route < b.route ? -1 : 1))
 }
 
-/** The endpoint files under src/pages (relative, forward slashes) that export a method, with those methods (null: export *, known by loading it). */
-export function endpointSources(root: string): { file: string; methods: string[] | null }[] {
+/** The endpoint files in the route folders (relative, forward slashes) that export a method, with those methods (null: export *, known by loading it). */
+export function endpointSources(root: string, folders: Folder[] = PAGES): { file: string; methods: string[] | null }[] {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
-  return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/')).filter(isEndpointFile)
+  return folders.flatMap((f) => walk(resolve(root, f.dir))).map((f) => relative(root, f).replace(/\\/g, '/')).filter((f) => isEndpointFile(f, folders))
     .map((file) => ({ file, methods: methodsOf(resolve(root, file)) })).filter((e) => e.methods?.length !== 0)
 }
 

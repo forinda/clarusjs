@@ -309,7 +309,24 @@ Pointing at a link is a good guess that it's next. `prefetch()` fetches it into 
 
 <recipeUpload />
 
-`fetch` doesn't report upload progress. For a progress bar on large files, use `XMLHttpRequest`'s `upload.onprogress` inside the action's function: `action()` takes any function that returns a promise.
+`fetch` doesn't report upload progress. For a progress bar on large files, call [`upload()`](/reference/fetch#upload) inside the action's function (`action()` takes any function that returns a promise), with `onProgress` setting a signal the template reads.
+
+## Reading a stream as it arrives
+
+[`events()`](/reference/fetch#events) and [`ndjson()`](/reference/fetch#ndjson) read a streamed answer as an async iterable, a value at a time. `events()` takes any method and body, which `EventSource` can't (a chat answer to a `POST`, say):
+
+```ts
+import { events } from 'clarusjs/fetch'
+
+let answer = state('')
+async function ask(question: string) {
+  answer = ''
+  for await (const { event, data } of events('/api/chat', { method: 'POST', body: { question } })) {
+    if (event === 'done') break // leaving the loop cancels the request
+    answer += JSON.parse(data).text
+  }
+}
+```
 
 ## Server data first, then fresh in the browser
 

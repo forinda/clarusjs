@@ -1,0 +1,146 @@
+{{--
+  Bucket upload: files dropped or picked go straight to storage, each signed by your server first (a presigned PUT),
+  with its own progress bar, a Cancel while it's sending and a Retry if it failed. The calls are in data.ts beside it:
+  replace sign and put with your own. Copy the page into src/pages/ (as uploads.tscl), data.ts beside it, and the
+  components it imports into src/components/ui/.
+--}}
+@import uiCard from '~/components/ui/card.tscl'
+@import uiFileUpload from '~/components/ui/file-upload.tscl'
+@import uiProgress from '~/components/ui/progress.tscl'
+@import uiButton from '~/components/ui/button.tscl'
+
+<script>
+  import { put, sign } from './data.ts'
+  // One row per file sent: waiting, sending (with how much has gone), done, or failed (with why).
+  let rows = state([])
+  let next = 0
+  const controllers = new Map()
+  // Every file sent so far: the picker hands back earlier files with each new pick, and Clear finished only hides rows.
+  const seen = new WeakSet()
+  const units = (bytes) => (bytes >= 1024 * 1024 ? Math.round((bytes / 1024 / 1024) * 10) / 10 + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB')
+  const update = (id, change) => { rows = rows.map((r) => (r.id === id ? { ...r, ...change } : r)) }
+  // Why a send failed, in words: cancelled, or the error's own message.
+  function why(e, cancelled) {
+    return cancelled ? 'Cancelled.' : (e?.message ?? 'The upload failed.')
+  }
+  async function send(row) {
+    const ctl = new AbortController()
+    controllers.set(row.id, ctl)
+    update(row.id, { status: 'sending', done: 0, error: '' })
+    try {
+      const signed = await sign(row.file, { signal: ctl.signal })
+      await put(row.file, signed, { signal: ctl.signal, onProgress: (done) => update(row.id, { done }) })
+      update(row.id, { status: 'done', done: 1 })
+    } catch (e) {
+      update(row.id, { status: 'failed', error: why(e, ctl.signal.aborted) })
+    } finally {
+      controllers.delete(row.id)
+    }
+  }
+  function added(files) {
+    const fresh = files.filter((f) => !seen.has(f)).map((file) => (seen.add(file), { id: next++, file, status: 'waiting', done: 0, error: '' }))
+    rows = [...rows, ...fresh]
+    for (const row of fresh) send(row)
+  }
+  const cancel = (id) => controllers.get(id)?.abort()
+  const retry = (id) => send(rows.find((r) => r.id === id))
+  const clear = () => { rows = rows.filter((r) => r.status === 'sending' || r.status === 'waiting') }
+</script>
+
+<cl-head>
+  <title>Upload files</title>
+</cl-head>
+
+<main class="bucket-upload" aria-labelledby="bucket-upload-title">
+  <uiCard>
+    @slot('header') {
+      <h1 id="bucket-upload-title" class="bucket-upload-title">Upload files</h1>
+      <p class="bucket-upload-lead">They go straight to storage, each with its own progress.</p>
+    }
+    <uiFileUpload id="bucket-upload-files" label="Files" description="Any file, up to 50 MB each." [maxSize]="50 * 1024 * 1024" (change)="added($event)" />
+    @if (rows.length) {
+      <ul class="bucket-upload-list" aria-label="Uploads">
+        @for (row of rows; track row.id) {
+          <li class="bucket-upload-row" [data-status]="row.status">
+            <span class="bucket-upload-name">{{ row.file.name }}</span>
+            <span class="bucket-upload-size">{{ units(row.file.size) }}</span>
+            <uiProgress [value]="Math.round(row.done * 100)" [label]="'Uploading ' + row.file.name" />
+            <span class="bucket-upload-status" role="status">
+              {{ row.status === 'done' ? 'Uploaded' : row.status === 'failed' ? row.error : Math.round(row.done * 100) + '%' }}
+            </span>
+            @if (row.status === 'sending') {
+              <uiButton variant="ghost" size="sm" [aria-label]="'Cancel ' + row.file.name" (click)="cancel(row.id)">Cancel</uiButton>
+            } @else if (row.status === 'failed') {
+              <uiButton variant="outline" size="sm" [aria-label]="'Retry ' + row.file.name" (click)="retry(row.id)">Retry</uiButton>
+            }
+          </li>
+        }
+      </ul>
+      <uiButton variant="ghost" size="sm" (click)="clear()">Clear finished</uiButton>
+    }
+  </uiCard>
+</main>
+
+<style scoped>
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(:scope) {
+      display: grid;
+      place-items: start center;
+      min-height: 100vh;
+      padding: var(--ui-space-6) var(--ui-space-4);
+      background: var(--ui-muted-bg);
+      color: var(--ui-fg);
+      font: var(--ui-font-size) var(--ui-font);
+    }
+    :where(:scope [data-part='card']) {
+      width: 100%;
+      max-width: 560px;
+    }
+  }
+</style>
+
+<style global>
+  /* What sits inside the card: global (a block's scoped rules stop at the card), on bucket-upload- classes, zero specificity. */
+  @layer theme, base, components, utilities;
+  @layer components {
+    :where(.bucket-upload-title) {
+      margin: 0;
+      font-size: calc(var(--ui-font-size) * 1.25);
+    }
+    :where(.bucket-upload-lead) {
+      margin: 0;
+      color: var(--ui-muted);
+    }
+    :where(.bucket-upload-list) {
+      display: grid;
+      gap: var(--ui-space-3);
+      margin: var(--ui-space-4) 0 var(--ui-space-2);
+      padding: 0;
+      list-style: none;
+    }
+    :where(.bucket-upload-row) {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--ui-space-1) var(--ui-space-3);
+      align-items: center;
+    }
+    :where(.bucket-upload-name) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    :where(.bucket-upload-size),
+    :where(.bucket-upload-status) {
+      color: var(--ui-muted);
+      font-size: calc(var(--ui-font-size) * 0.875);
+    }
+    :where(.bucket-upload-row [data-part='progress']) {
+      grid-column: 1 / -1;
+    }
+    :where(.bucket-upload-row[data-status='failed'] .bucket-upload-status) {
+      color: var(--ui-danger);
+    }
+  }
+</style>

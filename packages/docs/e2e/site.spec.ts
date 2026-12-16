@@ -588,7 +588,7 @@ test('the generated Netlify function serves only the server routes', async () =>
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')
   expect(fn).toContain('import handler from "../../../dist/server/index.mjs"')
   // The pages and endpoints, each with its fragment path (endpoints have none: a 404).
-  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
+  expect(fn).toContain('export const config = {"path":["/api/demo-auth","/api/demo-auth/","/api/demo-auth/index.frag.html","/api/demo-bucket/:key","/api/demo-bucket/:key/","/api/demo-bucket/:key/index.frag.html","/api/demo-cities","/api/demo-cities/","/api/demo-cities/index.frag.html","/api/demo-clock","/api/demo-clock/","/api/demo-clock/index.frag.html","/api/demo-events","/api/demo-events/","/api/demo-events/index.frag.html","/api/demo-export","/api/demo-export/","/api/demo-export/index.frag.html","/api/demo-file","/api/demo-file/","/api/demo-file/index.frag.html","/api/demo-likes","/api/demo-likes/","/api/demo-likes/index.frag.html","/api/demo-posts","/api/demo-posts/","/api/demo-posts/index.frag.html","/api/demo-presign","/api/demo-presign/","/api/demo-presign/index.frag.html","/api/demo-profile","/api/demo-profile/","/api/demo-profile/index.frag.html","/api/demo-records","/api/demo-records/","/api/demo-records/index.frag.html","/api/demo-report-run","/api/demo-report-run/","/api/demo-report-run/index.frag.html","/api/demo-rest/:path+","/api/demo-rest/:path+/","/api/demo-rest/:path+/index.frag.html","/api/demo-rows","/api/demo-rows/","/api/demo-rows/index.frag.html","/api/demo-session","/api/demo-session/","/api/demo-session/index.frag.html","/api/demo-stats","/api/demo-stats/","/api/demo-stats/index.frag.html","/api/demo-upload","/api/demo-upload/","/api/demo-upload/index.frag.html","/api/demo-vendor","/api/demo-vendor/","/api/demo-vendor/index.frag.html","/api/demo-weather","/api/demo-weather/","/api/demo-weather/index.frag.html","/demos/client-members/__data.json","/demos/sign-in-elsewhere","/demos/sign-in-elsewhere/","/demos/sign-in-elsewhere/index.frag.html","/demos/slow-report","/demos/slow-report/","/demos/slow-report/index.frag.html","/members","/members/","/members/index.frag.html","/server-demo","/server-demo/","/server-demo/index.frag.html"],"preferStatic":true}')
 })
 
 test('client tour: rendered in the browser, navigated without reloads, islands attached', async ({ page }) => {
@@ -5089,6 +5089,34 @@ test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simul
   expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
   signed.searchParams.delete('sig')
   expect((await page.request.put(signed.href, { data: 'x', headers: { 'content-type': 'text/plain' } })).status()).toBe(403)
+})
+
+test('#1620 route folders: a page from src/more-pages, with an island, at /demos/folder, an endpoint from src/endpoints at /api', async ({ page, request }) => {
+  await page.goto('/demos/folder')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A page from another folder')
+  await expect(page.locator('cl-island[c="folder-counter"][data-cl-ready]')).toBeAttached()
+  await page.getByRole('button', { name: /^Clicked/ }).click()
+  await expect(page.getByRole('button', { name: /^Clicked/ })).toHaveText('Clicked 1 time')
+  const rows = await request.get('/api/demo-rows')
+  expect(rows.headers()['content-type']).toContain('application/x-ndjson')
+  expect((await rows.text()).trim().split('\n').map((l) => JSON.parse(l).name)).toEqual(['Ada', 'Grace', 'Alan', 'Edsger', 'Barbara'])
+})
+
+test('#1612 streaming: ndjson() and events() read values as they arrive; Stop aborts the request and ends the loop', async ({ page }) => {
+  await page.goto('/guide/streaming')
+  const box = await recipe(page, 'reader-demo')
+  await box.getByRole('button', { name: 'Read rows' }).click()
+  await expect(box.getByRole('status')).toHaveText(/^Receiving… Ada(, Grace)?$/)
+  await expect(box.getByRole('status')).toHaveText('Received Ada, Grace, Alan, Edsger, Barbara.')
+  await box.getByRole('button', { name: 'Read events' }).click()
+  await expect(box.getByRole('status')).toHaveText(/^Receiving… tick 1/)
+  await box.getByRole('button', { name: 'Stop' }).click()
+  await expect(box.getByRole('status')).toHaveText(/^Stopped after tick 1(, tick 2)?\.$/)
+  await expect(box.getByRole('button', { name: 'Read events' })).toBeEnabled()
+  // The loop ended: nothing more arrives after Stop.
+  const text = await box.getByRole('status').textContent()
+  await page.waitForTimeout(1000)
+  await expect(box.getByRole('status')).toHaveText(text!)
 })
 
 test('#1617 streaming: server-sent events arrive one by one, then the stream says done', async ({ page }) => {

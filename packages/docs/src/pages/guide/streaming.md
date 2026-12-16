@@ -40,7 +40,7 @@ Try it:
 
 - **`EventSource` reconnects** when the stream ends, sending the last `id` as `Last-Event-ID`. Send a last event (`done` here) and close it, or the browser asks again.
 - **Events aren't held back:** the answer tells proxies and CDNs not to buffer or compress it.
-- **It's a `GET`,** so it carries cookies but no body. Pass what it needs in the query.
+- **It's a `GET`,** so it carries cookies but no body. Pass what it needs in the query, or read the stream with [`events()`](/reference/fetch#events) from `clarusjs/fetch`, which takes any method and body (it doesn't reconnect).
 
 ## NDJSON
 
@@ -66,17 +66,17 @@ export const GET: RequestHandler = () => {
 }
 ```
 
-Read it with [`request()`](/guide/fetching)'s `as: 'stream'`, a line at a time:
+Read it with [`ndjson()`](/reference/fetch#ndjson) from `clarusjs/fetch`, a value at a time as the lines arrive:
 
 ```ts
-const stream = await request('/api/rows', { as: 'stream' })
-let rest = ''
-for await (const text of stream.pipeThrough(new TextDecoderStream())) {
-  const lines = (rest + text).split('\n')
-  rest = lines.pop()!
-  for (const line of lines) if (line) rows = [...rows, JSON.parse(line)]
-}
+import { ndjson } from 'clarusjs/fetch'
+
+for await (const row of ndjson<Row>('/api/rows')) rows = [...rows, row]
 ```
+
+[`events()`](/reference/fetch#events) reads server-sent events the same way, without `EventSource`, so with any method and body. Leaving the loop, or aborting its `signal`, cancels the request. Here both read as the answer arrives, and Stop aborts:
+
+<readerDemo />
 
 ## Downloads
 

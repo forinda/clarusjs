@@ -44,6 +44,16 @@ Layouts chosen by route. `layout` is the file, from the app root (`'/src/layouts
 clarusjs({ layouts: [{ layout: '/src/layouts/site.tscl', exclude: ['/embed/*'] }] })
 ```
 
+## pages {since=0.30.0}
+
+**Type:** `{ dir: string; prefix?: string }[]` · **Default:** `[{ dir: 'src/pages' }]`
+
+The folders your pages come from, each from the app root. A `prefix` mounts a folder's routes under it: with `{ dir: 'src/marketing', prefix: '/promo' }`, `src/marketing/sale.tscl` is `/promo/sale`. Each folder holds pages, [layouts](/guide/layouts#folder-layouts), [guards](/guide/auth#guarding-a-folder) and endpoints, as `src/pages` does. Folders can't overlap, a `prefix` is a plain path (no `[param]`), and two files of one route, in one folder or two, stop the build. See [Other page folders](/guide/routing#other-page-folders).
+
+```ts
+clarusjs({ pages: [{ dir: 'src/pages' }, { dir: 'src/marketing', prefix: '/promo' }] })
+```
+
 ## components
 
 **Type:** `{ dirs?: string[]; auto?: boolean; libraries?: (string | { from: string; prefix?: string })[] }` · **Default:** `{ dirs: ['src/components', 'src/layouts'], auto: true }`
@@ -201,9 +211,9 @@ At `vite build`, writes `.br` and `.gz` copies next to each HTML, JavaScript, CS
 
 ## api {since=0.29.0}
 
-**Type:** `{ bodyLimit?: number; openapi?: boolean | { path?: string; info?: { title?: string; version?: string } } }`
+**Type:** `{ bodyLimit?: number; openapi?: boolean | { path?: string; info?: { title?: string; version?: string } }; dirs?: { dir: string; prefix?: string; bodyLimit?: number }[] }`
 
-Options for your endpoints (the `.ts` files under `src/pages`).
+Options for your endpoints (the `.ts` files in the page folders, and in [`api.dirs`](#apidirs)).
 
 ### api.bodyLimit
 
@@ -226,6 +236,23 @@ clarusjs({ api: { openapi: { path: '/api/openapi.json', info: { title: 'Shop API
 ```
 
 The file is public like the rest of `dist/client`: it lists every endpoint and what it takes. Leave it off for endpoints you don't want described.
+
+### api.dirs {since=0.30.0}
+
+**Type:** `{ dir: string; prefix?: string; bodyLimit?: number }[]` · **Default:** `[]`
+
+Folders of endpoints only, each from the app root and mounted at its `prefix`: with `{ dir: 'src/api', prefix: '/api' }`, `src/api/items/[id].ts` answers `/api/items/42`. Their files follow the same rules as endpoints in a page folder: methods, [`defineHandler()`](/reference/server#definehandler), `+guard.ts` in a folder. A folder's `bodyLimit` is the limit of every endpoint in it that sets none of its own (`defineHandler()`'s `bodyLimit` or the file's `export const config = { bodyLimit }`), and may be above [`api.bodyLimit`](#apibodylimit). Endpoints in the page folders keep working; one route served by endpoint files in two folders stops the build, naming both. `clarusjs check`, [typed `api()`](/reference/fetch#api) and the OpenAPI document read these folders too.
+
+```ts
+clarusjs({
+  api: {
+    dirs: [
+      { dir: 'src/api', prefix: '/api' },
+      { dir: 'src/uploads', prefix: '/api/uploads', bodyLimit: 50_000_000 },
+    ],
+  },
+})
+```
 
 ## headers {since=0.17.0}
 

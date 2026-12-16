@@ -49,7 +49,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       for (const warning of headerConflicts(options.headers, builder.config.build.assetsDir)) logger.warn(warning)
     }
     checkRouteClash(builder.config.root, files)
-    checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`)))
+    checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`, files.folders)))
     await builder.build(client)
     const clientMs = lap()
     await builder.build(ssr)
@@ -79,7 +79,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const own = wantsOpenapi === true ? {} : wantsOpenapi
       const pkgFile = resolve(builder.config.root, 'package.json')
       const pkg = (existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')) : {}) as { name?: string; version?: string }
-      const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root)), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' }, builder.config.base)
+      const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root, files.folders), files.folders), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' }, builder.config.base)
       const file = resolve(out, (own.path ?? '/openapi.json').replace(/^\/+/, ''))
       if (!file.startsWith(resolve(out) + sep)) throw new Error(`openapi: path ${own.path} is outside the build`)
       const path = own.path ?? '/openapi.json'
@@ -160,7 +160,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.
-    checkPublicGuards(builder.config.root, builder.config.publicDir)
+    checkPublicGuards(builder.config.root, builder.config.publicDir, files.folders)
     for (const clash of baseClashes(builder.config.base, [...pageRoutes, ...server.map((x) => x.route)], publicFiles(builder.config.publicDir), Object.keys(options.redirects ?? {}))) {
       builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
     }
@@ -191,7 +191,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // a same-origin link outside the base: a warning (GitHub Pages' sibling sites share the origin)
     const levels = { pages: options.links?.pages ?? 'error', anchors: options.links?.anchors ?? 'warn', outside: options.links?.outside ?? 'warn' }
     // Each problem names the page's source file, and the line where the link is written literally.
-    const sourceOf = new Map(files.pages(builder.config.root).map((f) => [routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`), f]))
+    const sourceOf = new Map(files.pages(builder.config.root).map((f) => [routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`, files.folders), f]))
     const fileOf = (page: string) => sourceOf.get(page) ?? [...sourceOf].find(([route]) => routeRegex(route).test(page))?.[1]
     const locate = (page: string, href: string) => {
       const file = fileOf(page)
@@ -225,7 +225,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     if (errors.length) throw new Error(`clarusjs: broken links:\n  ${errors.join('\n  ')}`)
     // sitemap.xml: static pages (not client shells, not noindex), dated by their source file's last commit.
     if (options.site && options.sitemap !== false) {
-      const dates = gitDates(builder.config.root, 'src/pages')
+      const dates = new Map(files.folders.filter((f) => !f.api).flatMap((f) => [...gitDates(builder.config.root, f.dir)]))
       const epoch = process.env.SOURCE_DATE_EPOCH ? Number(process.env.SOURCE_DATE_EPOCH) : undefined
       const exclude = (typeof options.sitemap === 'object' ? options.sitemap.exclude ?? [] : [])
         .map((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*/g, (s) => (s === '**' ? '.*' : '[^/]+'))}$`))

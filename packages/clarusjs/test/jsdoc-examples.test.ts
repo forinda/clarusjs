@@ -21,7 +21,7 @@ const PLACEHOLDERS: Record<string, string[]> = {
   'clarusjs/src/compiler/index.ts': ['source'],
   'clarusjs/src/compiler/lint.ts': ['source'],
   'clarusjs/src/compiler/parse.ts': ['source'],
-  'clarusjs/src/fetch/index.ts': ['body', 'id', 'Item', 'page', 'title', 'toast', 'User'],
+  'clarusjs/src/fetch/index.ts': ['body', 'file', 'id', 'Item', 'page', 'percent', 'Row', 'rows', 'sent', 'signedUrl', 'title', 'toast', 'User'],
   'clarusjs/src/runtime/env.ts': ['tick'],
   'clarusjs/src/runtime/navigation.ts': ['analytics', 'confirmLeave', 'dirty', 'input', 'post', 'report', 'signedIn'],
   'clarusjs/src/runtime/signals.ts': ['count', 'delay', 'first', 'last', 'log', 'page', 'query', 'tick', 'width'],

@@ -196,6 +196,13 @@ describe('--flow', () => {
     ])
   })
 
+  test('#1620: a .tscl in an API folder is a helper component, not a page: the endpoint at its route still answers', () => {
+    const root = site(['src/v/[...rest].tscl'])
+    const folders = [{ dir: 'src/pages', prefix: '' }, { dir: 'src/v', prefix: '/api', api: true as const }]
+    const trace = JSON.parse(explain({ root, route: '/api/a/b', flow: 'endpoint', folders }).json).steps as { file: string }[]
+    expect(trace.at(-1)!.file).toBe('src/pages/api/[...rest].ts')
+  })
+
   test('full load of a static page: the host answers with its file; handle() is skipped; its islands attach', () => {
     expect(steps(site(['src/server.ts']), '/', 'full').map(line)).toEqual([
       'server handle src/server.ts skipped',
