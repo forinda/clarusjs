@@ -17,13 +17,14 @@ export type Cookies = {
     delete(name: string, options?: Pick<CookieOptions, 'path' | 'domain'>): void;
 };
 
-// endpoint
-export declare function endpoint<const S extends EndpointSchemas & {
+// defineHandler
+export declare function defineHandler<const S extends EndpointSchemas & {
     response: StandardSchemaV1;
 }>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>;
-export declare function endpoint<const S extends EndpointSchemas & {
+export declare function defineHandler<const S extends EndpointSchemas & {
     response?: undefined;
 }, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>;
+export declare function defineHandler<R>(handler: (context: EndpointContext<{}>) => Returns<R>): Endpoint<{}, R>;
 
 // Endpoint
 export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & {

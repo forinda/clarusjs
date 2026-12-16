@@ -1,11 +1,11 @@
 // #1595: the endpoint manifest (each route, its methods, their params and JSON Schemas) and the OpenAPI document made
-// from it. Plain endpoints are read from their source; only endpoint() modules are loaded, for their schemas.
+// from it. Plain endpoints are read from their source; only defineHandler() modules are loaded, for their schemas.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
-import { endpoint } from '../../src/server/handler.ts'
+import { defineHandler } from '../../src/server/handler.ts'
 import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from '../../src/vite/endpoint-manifest.ts'
 
 function project(files: Record<string, string>): string {
@@ -20,9 +20,9 @@ function project(files: Record<string, string>): string {
 const noJson = { '~standard': { version: 1 as const, vendor: 'old', validate: (v: unknown) => ({ value: v }) } }
 const broken = { '~standard': { version: 1 as const, vendor: 'x', validate: (v: unknown) => ({ value: v }), jsonSchema: { input: () => { throw new Error('cannot') }, output: () => { throw new Error('cannot') } } } }
 
-test('endpointEntries: plain endpoints from their source (methods, params); endpoint() modules loaded for their schemas', async () => {
+test('endpointEntries: plain endpoints from their source (methods, params); defineHandler() modules loaded for their schemas', async () => {
   const root = project({
-    'src/pages/api/users/[id].ts': "import { endpoint } from 'clarusjs/server'\nexport const PATCH = 1\nexport const GET = 2\n",
+    'src/pages/api/users/[id].ts': "import { defineHandler } from 'clarusjs/server'\nexport const PATCH = 1\nexport const GET = 2\n",
     'src/pages/api/plain/[...path].ts': 'export const GET = () => new Response()\n',
     'src/pages/api/helpers.ts': 'export const helper = 1\n',
   })
@@ -30,7 +30,7 @@ test('endpointEntries: plain endpoints from their source (methods, params); endp
   const entries = await endpointEntries(root, fromModules(async (file) => {
     loaded.push(file)
     return {
-      PATCH: endpoint({ params: z.object({ id: z.coerce.number() }), body: z.object({ name: z.string() }), response: z.object({ id: z.number() }) }, () => ({ id: 1 })),
+      PATCH: defineHandler({ params: z.object({ id: z.coerce.number() }), body: z.object({ name: z.string() }), response: z.object({ id: z.number() }) }, () => ({ id: 1 })),
       GET: () => new Response(),
     }
   }))
@@ -47,15 +47,15 @@ test('endpointEntries: plain endpoints from their source (methods, params); endp
 })
 
 test('endpointEntries: a schema without JSON Schema, or whose converter throws, is null with a note', async () => {
-  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
-  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: endpoint({ body: noJson, query: broken }, () => null) })))
+  const root = project({ 'src/pages/api/x.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: defineHandler({ body: noJson, query: broken }, () => null) })))
   const post = entry!.methods[0]!
   expect(post.schemas).toEqual({ body: null, query: null })
   expect(post.notes).toEqual(['query: its JSON Schema failed: cannot', 'body: the schema (old) has no JSON Schema converter'])
 })
 
 test('endpointEntries: a module that fails to load keeps its methods, with a note', async () => {
-  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const root = project({ 'src/pages/api/x.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
   const [entry] = await endpointEntries(root, fromModules(async () => { throw new Error('boom') }))
   expect(entry!.methods).toEqual([{ method: 'POST', params: [], schemas: {}, notes: ["couldn't load the module: boom"] }])
 })
@@ -100,13 +100,13 @@ test('toOpenApi: paths, operation ids, tags, parameters, request body, responses
 
 test('#1597 review: a converter that throws a non-Error still falls back to {} with a note', async () => {
   const odd = { '~standard': { ...broken['~standard'], jsonSchema: { input: () => { throw null }, output: () => { throw null } } } }
-  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
-  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: endpoint({ body: odd }, () => null) })))
+  const root = project({ 'src/pages/api/x.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: defineHandler({ body: odd }, () => null) })))
   expect(entry!.methods[0]!.notes).toEqual(['body: its JSON Schema failed: null'])
 })
 
-test('#1597 review: endpoint() through a namespace import is loaded for its schemas', async () => {
-  const root = project({ 'src/pages/api/x.ts': "import * as server from 'clarusjs/server'\nexport const POST = server.endpoint({}, () => null)\n" })
+test('#1597 review: defineHandler() through a namespace import is loaded for its schemas', async () => {
+  const root = project({ 'src/pages/api/x.ts': "import * as server from 'clarusjs/server'\nexport const POST = server.defineHandler({}, () => null)\n" })
   const loaded: string[] = []
   await endpointEntries(root, fromModules(async (file) => { loaded.push(file); return {} }))
   expect(loaded).toEqual(['/src/pages/api/x.ts'])
@@ -139,7 +139,7 @@ test('#1597 review: clarusjs/server named in a comment or a string is not an imp
 })
 
 test('#1597 review: a module that throws a non-Error when loaded is noted, not a failed list', async () => {
-  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const root = project({ 'src/pages/api/x.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
   const [entry] = await endpointEntries(root, fromModules(async () => { throw null }))
   expect(entry!.methods[0]!.notes).toEqual(["couldn't load the module: null"])
 })
@@ -161,19 +161,19 @@ test('#1597 review: OpenAPI rewrites only $ref, and two routes with the same met
 
 test('#1597 review: a converter that throws a value String() can\'t convert still falls back, with a note', async () => {
   const odd = { '~standard': { ...broken['~standard'], jsonSchema: { input: () => { throw Object.create(null) }, output: () => { throw Object.create(null) } } } }
-  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
-  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: endpoint({ body: odd }, () => null) })))
+  const root = project({ 'src/pages/api/x.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const [entry] = await endpointEntries(root, fromModules(async () => ({ POST: defineHandler({ body: odd }, () => null) })))
   expect(entry!.methods[0]!.notes).toEqual(['body: its JSON Schema failed: (a value that is not an Error)'])
 })
 
 test('#1597 review: an export * endpoint is loaded for its methods; a body schema that takes undefined is an optional requestBody', async () => {
   const root = project({
     'src/pages/api/star.ts': "export * from '../../handlers/star.ts'\n",
-    'src/pages/api/opt.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n",
+    'src/pages/api/opt.ts': "import { defineHandler } from 'clarusjs/server'\nexport const POST = 1\n",
   })
   const entries = await endpointEntries(root, fromModules(async (file) => (file.endsWith('star.ts')
     ? { GET: () => new Response(), helper: 1 }
-    : { POST: endpoint({ body: z.object({ n: z.number() }).optional() }, () => null) })))
+    : { POST: defineHandler({ body: z.object({ n: z.number() }).optional() }, () => null) })))
   expect(entries.find((e) => e.route === '/api/star')!.methods).toEqual([{ method: 'GET', params: [], schemas: {} }])
   const doc = toOpenApi(entries, { title: 'A', version: '1' }) as any
   expect(doc.paths['/api/opt'].post.requestBody.required).toBe(false)

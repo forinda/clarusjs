@@ -177,7 +177,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 An island calls it with `fetch('/api/items')`, and the visitor's cookies go along, so `handle()` has resolved the session. A token for a third-party API stays in the endpoint and never reaches the browser.
 
-To have the params, query and body checked and typed by a schema first, wrap the handler in [`endpoint()`](#endpoint).
+To have the params, query and body checked and typed by a schema first, wrap the handler in [`defineHandler()`](#definehandler).
 
 ### Caveats
 
@@ -188,21 +188,22 @@ To have the params, query and body checked and typed by a schema first, wrap the
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
 - **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).
 
-## endpoint() {since=0.29.0}
+## defineHandler() {since=0.29.0}
 
 ```ts
-function endpoint(schemas: EndpointSchemas, handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
+function defineHandler(schemas: EndpointSchemas, handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
+function defineHandler(handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
 type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
 ```
 
-An [endpoint](#endpoints) whose params, query and body are checked and parsed by [Standard Schemas](https://standardschema.dev) (Zod, Valibot, ArkType…) before its handler runs. The handler gets them typed, with the rest of an endpoint's context (the request, `url`, cookies and locals), and returns a `Response` or data to send as JSON.
+An [endpoint](#endpoints) whose params, query and body are checked and parsed by [Standard Schemas](https://standardschema.dev) (Zod, Valibot, ArkType…) before its handler runs. The handler gets them typed, with the rest of an endpoint's context (the request, `url`, cookies and locals), and returns a `Response` or data to send as JSON. Without schemas (`defineHandler(handler)`), nothing is checked: the handler gets the params and query as strings, and its data is typed for [`api()`](/reference/fetch#api) all the same.
 
 ```ts
 // src/pages/api/users/[id].ts
-import { endpoint } from 'clarusjs/server'
+import { defineHandler } from 'clarusjs/server'
 import { z } from 'zod'
 
-export const PATCH = endpoint({
+export const PATCH = defineHandler({
   params: z.object({ id: z.coerce.number() }),
   query: z.object({ notify: z.stringbool().optional() }),
   body: z.object({ name: z.string().min(1) }),
@@ -235,15 +236,15 @@ A `RequestHandler`, so methods, `HEAD`, 405 and the cross-site check work as for
 
 ### OpenAPI in development {since=0.29.0}
 
-The dev server serves an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) document of your endpoints at `/__clarusjs/openapi.json`, made on each request, so an edited schema shows at once: open it in Swagger UI, or import it into an API client. Every endpoint is there with its methods and path params; an `endpoint()`'s are described by its schemas (params and query as parameters, the body as the request body, `response` as the 200 answer, and the 400 and 413 problem details).
+The dev server serves an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) document of your endpoints at `/__clarusjs/openapi.json`, made on each request, so an edited schema shows at once: open it in Swagger UI, or import it into an API client. Every endpoint is there with its methods and path params; a `defineHandler()`'s are described by its schemas (params and query as parameters, the body as the request body, `response` as the 200 answer, and the 400 and 413 problem details).
 
 - **Schemas become JSON Schema** through [Standard JSON Schema](https://standardschema.dev/json-schema): Zod 4 and ArkType have it built in; for Valibot, wrap a schema with `toStandardJsonSchema()` from `@valibot/to-json-schema`. A schema without it is `{}` in the document, with the reason in `x-clarusjs-note`.
-- **Plain endpoints are read, not run:** their methods come from their source. Only `endpoint()` modules are loaded, to read their schemas.
+- **Plain endpoints are read, not run:** their methods come from their source. Only `defineHandler()` modules are loaded, to read their schemas.
 - **A `.ts` file under `src/pages` that exports no method** (a helper module) is no endpoint and no server route.
 
 To publish it with the site, set the plugin's [`openapi`](/reference/vite-plugin#openapi) option: the build writes it to `dist/client`.
 
-This site's [optimistic feed](/guide/fetching-recipes#a-feed-posts-and-likes-optimistic) posts to an `endpoint()` with a hand-written schema (`src/pages/api/demo-posts.ts`): a body of the wrong shape gets the 400 above.
+This site's [optimistic feed](/guide/fetching-recipes#a-feed-posts-and-likes-optimistic) posts to a `defineHandler()` with a hand-written schema (`src/pages/api/demo-posts.ts`): a body of the wrong shape gets the 400 above.
 
 ## redirect()
 

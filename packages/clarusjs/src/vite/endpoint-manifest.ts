@@ -1,4 +1,4 @@
-// The endpoint manifest (#1595): each endpoint's route, methods, params and, for an endpoint(), its schemas as JSON
+// The endpoint manifest (#1595): each endpoint's route, methods, params and, for a defineHandler(), its schemas as JSON
 // Schema; and the OpenAPI 3.1 document made from it. For the dev server (/__clarusjs/openapi.json, the plugin's
 // api.endpoints() for devtools) and the build's openapi option (#1596).
 
@@ -16,11 +16,11 @@ type Part = 'params' | 'query' | 'body' | 'response'
 /** One endpoint: its route and file, and per method its params and schemas (null: a schema with no JSON Schema). */
 export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes?: string[] }[] }
 
-/** What one method's handler says of itself: its endpoint() schemas as JSON Schema (null: none), and why one is missing. */
+/** What one method's handler says of itself: its defineHandler() schemas as JSON Schema (null: none), and why one is missing. */
 export type MethodInfo = { schemas: Partial<Record<Part, JsonSchema | null>>; bodyOptional?: true; notes: string[] }
 
 /**
- * An endpoint() handler's schemas as JSON Schema, through Standard JSON Schema (null, with a note, for one without it or
+ * A defineHandler() handler's schemas as JSON Schema, through Standard JSON Schema (null, with a note, for one without it or
  * whose converter throws); nothing for a plain handler. Self-contained: the build runs its source in another process.
  */
 export function methodSchemas(handler: unknown): MethodInfo {
@@ -53,7 +53,7 @@ export function methodSchemas(handler: unknown): MethodInfo {
   return { schemas, ...(bodyOptional ? { bodyOptional } : {}), notes }
 }
 
-/** How endpointEntries() learns an endpoint() module's schemas: by its /src/… id and the methods it exports. */
+/** How endpointEntries() learns a defineHandler() module's schemas: by its /src/… id and the methods it exports. */
 export type Describe = (file: string, methods: string[] | null) => Promise<Record<string, MethodInfo>>
 
 /** Describe through modules `load` imports (the dev server's runner); one that fails is noted on each method. */
@@ -67,14 +67,14 @@ export const fromModules = (load: (file: string) => Promise<Record<string, unkno
   return Object.fromEntries((methods ?? Object.keys(mod).filter((k) => METHODS.includes(k))).map((m) => [m, methodSchemas(mod[m])]))
 }
 
-// ponytail: an endpoint() module is told by its import from clarusjs/server (named or namespace; a module importing
+// ponytail: a defineHandler() module is told by its import from clarusjs/server (named or namespace; a module importing
 // only other things from there is loaded for nothing); one made through your own wrapper is listed as a plain endpoint
 // (methods and params, no schemas). Describe every module to see through wrappers.
 const usesEndpoint = (source: string) => importsFrom(source, 'clarusjs/server')
 const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
 
 /**
- * Describe through the built server (#1596): its endpoint() modules loaded in a fresh Node process, all at once (as
+ * Describe through the built server (#1596): its defineHandler() modules loaded in a fresh Node process, all at once (as
  * prerendering runs it). A module that fails to load fails the build, naming its file.
  */
 export function fromBuild(serverEntry: string, root: string): Describe {
@@ -115,7 +115,7 @@ async function described(serverEntry: string, wanted: Record<string, string[] | 
   return JSON.parse(result) as Record<string, Record<string, MethodInfo>>
 }
 
-/** Every endpoint under `root`'s src/pages, read from its source; `describe` is asked only for endpoint() modules. */
+/** Every endpoint under `root`'s src/pages, read from its source; `describe` is asked only for defineHandler() modules. */
 export async function endpointEntries(root: string, describe: Describe): Promise<EndpointEntry[]> {
   const entries: EndpointEntry[] = []
   for (const { file, methods } of endpointSources(root)) {

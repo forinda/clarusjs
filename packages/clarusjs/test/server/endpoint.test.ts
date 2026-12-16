@@ -1,33 +1,33 @@
-// #1593: endpoint(schemas, handler) validates and parses params, query and body with Standard Schemas before the
+// #1593: defineHandler(schemas, handler) validates and parses params, query and body with Standard Schemas before the
 // handler runs, answers 400 (or 413) as problem details, and sends returned data as JSON.
 import { expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { Readable } from 'node:stream'
-import { createHandler, endpoint, endpointSchemas } from '../../src/server/handler.ts'
+import { createHandler, defineHandler, endpointSchemas } from '../../src/server/handler.ts'
 import { toRequest } from '../../src/vite/node.ts'
 
 const seen: unknown[] = []
-const user = endpoint({
+const user = defineHandler({
   params: z.object({ id: z.coerce.number() }),
   query: z.object({ notify: z.stringbool().optional(), tag: z.array(z.string()).optional() }),
   body: z.object({ name: z.string() }),
 }, ({ params, query, body }) => { seen.push({ params, query, body }); return { ok: true } })
 
-const small = endpoint({ body: z.object({ a: z.string() }), bodyLimit: 10 }, () => ({ ok: true }))
-const form = endpoint({ body: z.object({ a: z.union([z.string(), z.array(z.string())]), b: z.string().optional(), f: z.instanceof(File).optional() }) }, ({ body }) => { seen.push(body); return { ok: true } })
+const small = defineHandler({ body: z.object({ a: z.string() }), bodyLimit: 10 }, () => ({ ok: true }))
+const form = defineHandler({ body: z.object({ a: z.union([z.string(), z.array(z.string())]), b: z.string().optional(), f: z.instanceof(File).optional() }) }, ({ body }) => { seen.push(body); return { ok: true } })
 
 const h = createHandler(
   { '/src/pages/index.tscl': async () => ({ render: () => '<h1>home</h1>' }) },
   {
     endpoints: {
-      '/src/pages/api/users/[id].ts': async () => ({ PATCH: user, GET: endpoint({ body: z.undefined().optional() }, ({ body }) => ({ body: body ?? null })) }),
+      '/src/pages/api/users/[id].ts': async () => ({ PATCH: user, GET: defineHandler({ body: z.undefined().optional() }, ({ body }) => ({ body: body ?? null })) }),
       '/src/pages/api/small.ts': async () => ({ POST: small }),
       '/src/pages/api/form.ts': async () => ({ POST: form }),
-      '/src/pages/api/raw.ts': async () => ({ POST: endpoint({}, async ({ request }) => ({ text: await request.text() })) }),
-      '/src/pages/api/async.ts': async () => ({ POST: endpoint({ body: { '~standard': { version: 1, vendor: 't', validate: async (v: unknown) => ({ value: { got: v } }) } } }, ({ body }) => body) }),
-      '/src/pages/api/throws.ts': async () => ({ POST: endpoint({ body: { '~standard': { version: 1, vendor: 't', validate: () => { throw new Error('schema broke') } } } }, () => ({})) }),
-      '/src/pages/api/echo.ts': async () => ({ GET: endpoint({}, ({ query }) => new Response(JSON.stringify(query))) }),
-      '/src/pages/api/response.ts': async () => ({ GET: endpoint({}, () => new Response('as is', { status: 202 })) }),
+      '/src/pages/api/raw.ts': async () => ({ POST: defineHandler({}, async ({ request }) => ({ text: await request.text() })) }),
+      '/src/pages/api/async.ts': async () => ({ POST: defineHandler({ body: { '~standard': { version: 1, vendor: 't', validate: async (v: unknown) => ({ value: { got: v } }) } } }, ({ body }) => body) }),
+      '/src/pages/api/throws.ts': async () => ({ POST: defineHandler({ body: { '~standard': { version: 1, vendor: 't', validate: () => { throw new Error('schema broke') } } } }, () => ({})) }),
+      '/src/pages/api/echo.ts': async () => ({ GET: defineHandler({}, ({ query }) => new Response(JSON.stringify(query))) }),
+      '/src/pages/api/response.ts': async () => ({ GET: defineHandler({}, () => new Response('as is', { status: 202 })) }),
     },
     site: { url: 'https://x.test' },
   },
@@ -131,8 +131,8 @@ test('#1597 review: a body the Node adapter stops at its own limit answers 413; 
 
 test('#1597 review: through a real Node server, a chunked body over either limit gets its 413 (the socket stays open for it)', async () => {
   const { createServer } = await import('node:http')
-  const big = endpoint({ body: z.unknown(), bodyLimit: 1000 }, () => null)
-  const plain = endpoint({ body: z.unknown() }, () => null)
+  const big = defineHandler({ body: z.unknown(), bodyLimit: 1000 }, () => null)
+  const plain = defineHandler({ body: z.unknown() }, () => null)
   const app = createHandler({}, { endpoints: { '/src/pages/api/own.ts': async () => ({ POST: big }), '/src/pages/api/adapter.ts': async () => ({ POST: plain }) } })
   const server = createServer(async (req, res) => {
     const r = await app.fetch(toRequest(req, 'http://x.test', req.url === '/api/adapter' ? 1000 : 10_000_000))
@@ -147,4 +147,11 @@ test('#1597 review: through a real Node server, a chunked body over either limit
   try {
     for (const path of ['/api/own', '/api/adapter']) expect((await send(path)).status, path).toBe(413)
   } finally { server.close() }
+})
+
+test('defineHandler(handler): without schemas, the handler gets the context and its data is sent as JSON', async () => {
+  const { defineHandler } = await import('../../src/server/handler.ts')
+  const app = createHandler({}, { endpoints: { '/src/pages/api/hi.ts': async () => ({ GET: defineHandler(({ query }) => ({ hi: query.name })) }) } })
+  const r = await app.fetch(new Request('https://x.test/api/hi?name=Ada'))
+  expect(await r.json()).toEqual({ hi: 'Ada' })
 })

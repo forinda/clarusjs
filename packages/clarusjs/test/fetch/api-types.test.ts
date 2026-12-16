@@ -1,5 +1,5 @@
 // #1594, checked by `pnpm typecheck`: Serialize<T> is what a value becomes once sent as JSON and read back, the type
-// api() gives an endpoint()'s answer. Without the generated endpoints, api() takes any route and answers any.
+// api() gives a defineHandler()'s answer. Without the generated endpoints, api() takes any route and answers any.
 import { expect, expectTypeOf, test } from 'vitest'
 import type { Serialize, api } from '../../src/fetch/index.ts'
 

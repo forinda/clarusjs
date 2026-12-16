@@ -7,13 +7,13 @@ import { createServer } from 'vite'
 import { expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
-test('dev server: /__clarusjs/openapi.json lists plain and endpoint() endpoints; api.endpoints() is the manifest', async () => {
+test('dev server: /__clarusjs/openapi.json lists plain and defineHandler() endpoints; api.endpoints() is the manifest', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-openapi-'))
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   w('package.json', JSON.stringify({ name: 'shop', version: '2.0.0', type: 'module' }))
   w('src/pages/index.tscl', '<h1>Home</h1>\n')
   w('src/pages/api/plain/[id].ts', 'export const GET = () => new Response()\n')
-  const typed = (field: string) => `import { endpoint } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const POST = endpoint({ body: z.object({ ${field}: z.string() }) }, () => ({ ok: true }))\n`
+  const typed = (field: string) => `import { defineHandler } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const POST = defineHandler({ body: z.object({ ${field}: z.string() }) }, () => ({ ok: true }))\n`
   w('src/pages/api/items.ts', typed('name'))
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')

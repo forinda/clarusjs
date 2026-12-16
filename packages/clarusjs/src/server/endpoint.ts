@@ -1,4 +1,4 @@
-// endpoint(schemas, handler) (#1593): an endpoint's params, query and body validated and parsed with Standard Schemas
+// defineHandler(schemas, handler) (#1593): an endpoint's params, query and body validated and parsed with Standard Schemas
 // before its handler runs, the handler typed from them, and its returned data sent as JSON. It returns a plain
 // RequestHandler, so method dispatch, HEAD, 405, the cross-site write check, guards and handle() are unchanged. The
 // schemas stay on the handler (endpointSchemas) for the dev manifest and OpenAPI; its I/O types for the client's api().
@@ -11,7 +11,7 @@ type StandardResult<T> = { readonly value: T; readonly issues?: undefined } | { 
 /**
  * A Standard Schema (https://standardschema.dev): Zod, Valibot, ArkType… with its input and output types, and, where
  * the library has it, Standard JSON Schema's converters (for OpenAPI). Declared here, so there's no dependency.
- * @see https://clarusjs.com/reference/server#endpoint
+ * @see https://clarusjs.com/reference/server#definehandler
  */
 export type StandardSchemaV1<I = unknown, O = I> = {
   readonly '~standard': {
@@ -24,26 +24,26 @@ export type StandardSchemaV1<I = unknown, O = I> = {
 }
 /**
  * What a schema accepts.
- * @see https://clarusjs.com/reference/server#endpoint
+ * @see https://clarusjs.com/reference/server#definehandler
  */
 export type InferInput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly input: infer I } ? I : unknown : unknown
 /**
  * What a schema gives back once valid.
- * @see https://clarusjs.com/reference/server#endpoint
+ * @see https://clarusjs.com/reference/server#definehandler
  */
 export type InferOutput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly output: infer O } ? O : unknown : unknown
 
 /**
- * `endpoint()`'s schemas, each optional: `params` (the route's), `query`, `body` (JSON or form data, by Content-Type),
+ * `defineHandler()`'s schemas, each optional: `params` (the route's), `query`, `body` (JSON or form data, by Content-Type),
  * `response` (documents what the handler returns, not checked at runtime), and `bodyLimit` in bytes (1 MB).
- * @see https://clarusjs.com/reference/server#endpoint
+ * @see https://clarusjs.com/reference/server#definehandler
  */
 export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
 
 /**
- * What an `endpoint()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas
+ * What a `defineHandler()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas
  * (without one: the route's params as strings, the query's values as strings or arrays of them, no body).
- * @see https://clarusjs.com/reference/server#endpoint
+ * @see https://clarusjs.com/reference/server#definehandler
  */
 export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'params'> & {
   params: S extends { params: infer P extends StandardSchemaV1 } ? InferOutput<P> : Record<string, string>
@@ -52,9 +52,9 @@ export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'par
 }
 
 /**
- * A handler made by `endpoint()`: a `RequestHandler` whose type also carries its schemas and what it returns, for the
+ * A handler made by `defineHandler()`: a `RequestHandler` whose type also carries its schemas and what it returns, for the
  * client's typed `api()`.
- * @see https://clarusjs.com/reference/server#endpoint
+ * @see https://clarusjs.com/reference/server#definehandler
  */
 export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & { readonly ' io'?: { readonly schemas: S; readonly returns: R } }
 
@@ -73,7 +73,7 @@ type Returns<T> = T | Promise<T>
 export const DEFAULT_BODY_LIMIT = 1024 * 1024
 const KEY = Symbol.for('clarusjs.endpoint')
 
-/** @internal An `endpoint()` handler's schemas (undefined for any other function). */
+/** @internal A `defineHandler()` handler's schemas (undefined for any other function). */
 export const endpointSchemas = (fn: unknown): EndpointSchemas | undefined => (typeof fn === 'function' ? (fn as unknown as Record<symbol, EndpointSchemas>)[KEY] : undefined)
 
 type Issue = { message: string; path: PropertyKey[] }
@@ -123,23 +123,26 @@ async function bytesOf(request: Request, limit: number): Promise<Uint8Array<Arra
  * before `handler` runs, which gets them typed. A request that fails answers 400 `application/problem+json` naming the
  * part (`params`, `query`, `body`) and its issues; a body over `bodyLimit` (1 MB) answers 413. The body is read by
  * Content-Type: JSON, or form data (a repeated key's values as an array, files as `File`); a GET or HEAD has none.
- * Return a `Response`, or data to send as JSON (nothing: 204). Query and params schemas must accept strings.
+ * Return a `Response`, or data to send as JSON (nothing: 204). Query and params schemas must accept strings. Without
+ * schemas, `defineHandler(handler)` checks nothing, and still types its data for `api()`.
  * @example
  * ```ts
  * // src/pages/api/users/[id].ts
- * import { endpoint } from 'clarusjs/server'
+ * import { defineHandler } from 'clarusjs/server'
  * import { z } from 'zod'
  *
- * export const PATCH = endpoint({
+ * export const PATCH = defineHandler({
  *   params: z.object({ id: z.coerce.number() }),
  *   body: z.object({ name: z.string() }),
  * }, async ({ params, body }) => ({ user: await rename(params.id, body.name) }))
  * ```
- * @see https://clarusjs.com/reference/server#endpoint
+ * @see https://clarusjs.com/reference/server#definehandler
  */
-export function endpoint<const S extends EndpointSchemas & { response: StandardSchemaV1 }>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>
-export function endpoint<const S extends EndpointSchemas & { response?: undefined }, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>
-export function endpoint(schemas: EndpointSchemas, handler: (context: never) => unknown): RequestHandler {
+export function defineHandler<const S extends EndpointSchemas & { response: StandardSchemaV1 }>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>
+export function defineHandler<const S extends EndpointSchemas & { response?: undefined }, R>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<R>): Endpoint<S, R>
+export function defineHandler<R>(handler: (context: EndpointContext<{}>) => Returns<R>): Endpoint<{}, R>
+export function defineHandler(schemas: EndpointSchemas | ((context: never) => unknown), handler?: (context: never) => unknown): RequestHandler {
+  if (typeof schemas === 'function') [schemas, handler] = [{}, schemas]
   const answer: RequestHandler = async (context) => {
     const params = schemas.params ? await check(schemas.params, context.params) : { value: context.params }
     if (params.issues) return invalid('params', params.issues)

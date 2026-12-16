@@ -1,5 +1,5 @@
 // #1596: the openapi option writes the OpenAPI document of the app's endpoints into the build (dist/client), made from
-// the built server: endpoint() modules are loaded there for their schemas. Off by default.
+// the built server: defineHandler() modules are loaded there for their schemas. Off by default.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
@@ -9,7 +9,7 @@ import clarusjs from '../../src/vite/plugin.ts'
 import type { ClarusOptions } from '../../src/vite/options.ts'
 
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
-const typed = "import { endpoint } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const POST = endpoint({ body: z.object({ name: z.string() }) }, () => ({ ok: true }))\n"
+const typed = "import { defineHandler } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const POST = defineHandler({ body: z.object({ name: z.string() }) }, () => ({ ok: true }))\n"
 
 async function build(options: ClarusOptions, extra: Record<string, string> = {}, again?: string) {
   if (again) {
@@ -45,13 +45,13 @@ test('openapi: { path, info } writes there, with that title', async () => {
   expect(doc.info).toEqual({ title: 'Shop API', version: '3.1.0' })
 }, 60_000)
 
-test('an endpoint() module that throws when loaded fails the build, naming its file', async () => {
-  const broken = "import { endpoint } from 'clarusjs/server'\nthrow new Error('no database url')\nexport const GET = endpoint({}, () => null)\n"
+test('a defineHandler() module that throws when loaded fails the build, naming its file', async () => {
+  const broken = "import { defineHandler } from 'clarusjs/server'\nthrow new Error('no database url')\nexport const GET = defineHandler({}, () => null)\n"
   await expect(build({ openapi: true }, { 'src/pages/api/broken.ts': broken })).rejects.toThrow(/src\/pages\/api\/broken\.ts.*no database url/s)
 }, 60_000)
 
-test('#1597 review: an endpoint() module that keeps a timer running at import doesn\'t hold the build', async () => {
-  const ticking = "import { endpoint } from 'clarusjs/server'\nsetInterval(() => {}, 1000)\nexport const GET = endpoint({}, () => null)\n"
+test('#1597 review: a defineHandler() module that keeps a timer running at import doesn\'t hold the build', async () => {
+  const ticking = "import { defineHandler } from 'clarusjs/server'\nsetInterval(() => {}, 1000)\nexport const GET = defineHandler({}, () => null)\n"
   const root = await build({ openapi: true }, { 'src/pages/api/ticking.ts': ticking })
   expect(existsSync(resolve(root, 'dist/client/openapi.json'))).toBe(true)
 }, 30_000)

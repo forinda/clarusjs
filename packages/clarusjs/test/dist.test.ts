@@ -242,7 +242,7 @@ test('the clarusjs command is built, with a shebang', () => {
 // batch's branches built together (forms' form message, the header and layout warnings, the swap-region check and its
 // review fixes): 283,999 B and 1,025,772 B.
 // 282 KB tarball, 1,028 KB unpacked (were 278 and 1,008; batch 28, pre-approved by the maintainer, 2026-12-16):
-// endpoint() (#1593), the generated endpoint types and api() (#1594), the endpoint manifest and dev OpenAPI (#1595) and
+// defineHandler() (#1593), the generated endpoint types and api() (#1594), the endpoint manifest and dev OpenAPI (#1595) and
 // the openapi build option (#1596) take main to 285,326 / 1,044,771 B, 654 B and 12.3 KB past. No browser asset grows
 // unless a page calls api(). Its review fixes (#1597: api() types, export forms, OpenAPI $defs and collisions) take
 // unpacked to 1,049,258 B, 682 B past 1,024 KB: 1,028 KB. Its follow-ups (the OpenAPI write checked at the end of the

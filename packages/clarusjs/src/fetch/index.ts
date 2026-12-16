@@ -698,7 +698,7 @@ export type EndpointRoute = Known extends true ? keyof Endpoints & string : stri
 // HEAD as the server answers it: an endpoint's own, or its GET's (without the body).
 type MethodOf<R> = R extends keyof Endpoints ? (keyof Endpoints[R] & Method) | ('GET' extends keyof Endpoints[R] ? 'HEAD' : never) : Method
 type HandlerOf<R, M> = R extends keyof Endpoints ? M extends keyof Endpoints[R] ? Endpoints[R][M] : M extends 'HEAD' ? HandlerOf<R, 'GET'> : never : never
-// An endpoint() handler's schemas and answer, from its type; a plain RequestHandler has neither.
+// A defineHandler() handler's schemas and answer, from its type; a plain RequestHandler has neither.
 type IO<H> = H extends { readonly ' io'?: infer T } ? NonNullable<T> : never
 type Schemas<H> = [IO<H>] extends [never] ? never : IO<H> extends { schemas: infer S } ? S : never
 
@@ -715,7 +715,7 @@ type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: i
 
 /**
  * What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's an
- * `endpoint()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans.
+ * `defineHandler()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans.
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type ApiInput<R, M> = Known extends false ? { params?: Record<string, string | number>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
@@ -745,7 +745,7 @@ type Left<V> = 0 extends 1 & V ? 'kept' : [Exclude<V, Gone>] extends [never] ? '
 type Flat<T> = { [K in keyof T]: T[K] }
 
 /**
- * What `api()` resolves to: an `endpoint()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`.
+ * What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`.
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type ApiOutput<R, M> = Known extends false ? any : M extends 'HEAD' ? undefined : [IO<HandlerOf<R, M>>] extends [never] ? unknown : IO<HandlerOf<R, M>> extends { returns: infer T } ? Answer<Exclude<Awaited<T>, Response>> : unknown
@@ -759,7 +759,7 @@ type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'> & { a
  * Calls an endpoint by its route: `params` put in (encoded), `query` as the query string (an array repeats its key),
  * `body` sent as `request()` sends it (an object as JSON), under the site's base. With the generated
  * `.clarusjs/endpoints.d.ts`, the route, method and input are checked against the endpoint, and the answer is typed.
- * A non-2xx answer throws like `request()`: a 400 from `endpoint()` has the problem details as `data`.
+ * A non-2xx answer throws like `request()`: a 400 from `defineHandler()` has the problem details as `data`.
  * @example
  * ```ts
  * const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body: { name: 'Ada' } })

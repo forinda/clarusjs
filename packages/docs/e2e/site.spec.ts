@@ -572,7 +572,7 @@ test('#1347: a catch-all endpoint answers at any depth below its folder, with th
   expect((await request.get('/api/demo-rest')).status()).toBe(404)
 })
 
-test('#1593: an endpoint() refuses a body its schema rejects, with problem details naming the part', async ({ request, baseURL }) => {
+test('#1593: a defineHandler() refuses a body its schema rejects, with problem details naming the part', async ({ request, baseURL }) => {
   const headers = { origin: new URL(baseURL!).origin }
   const bad = await request.post('/api/demo-posts', { headers, data: { text: 1 } })
   expect(bad.status()).toBe(400)

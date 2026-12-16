@@ -147,7 +147,7 @@ export type ClarusOptions = {
   compress?: boolean
   /**
    * At build, write the OpenAPI 3.1 document of the app's endpoints into dist/client: at `/openapi.json`, or at `path`.
-   * Its `info` comes from package.json's name and version unless given. The endpoint() modules are loaded from the
+   * Its `info` comes from package.json's name and version unless given. The defineHandler() modules are loaded from the
    * built server for their schemas: one that fails to load fails the build. Default false (the dev server always
    * serves it at `/__clarusjs/openapi.json`).
    * @see https://clarusjs.com/reference/vite-plugin#openapi

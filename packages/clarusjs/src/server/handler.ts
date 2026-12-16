@@ -296,7 +296,7 @@ export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response 
 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
-export { endpoint, endpointSchemas } from './endpoint.ts'
+export { defineHandler, endpointSchemas } from './endpoint.ts'
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }

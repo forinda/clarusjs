@@ -71,7 +71,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeManifest(dist, routes, builder.config.base, loaded, server, parts)
     }
     const prerenderMs = lap()
-    // The OpenAPI document (#1596), from the built server's endpoint() modules: made now (a module that fails stops the
+    // The OpenAPI document (#1596), from the built server's defineHandler() modules: made now (a module that fails stops the
     // build early).
     let openapi: { file: string; path: string; text: string } | undefined
     if (options.openapi) {

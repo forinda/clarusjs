@@ -363,12 +363,12 @@ import { api } from 'clarusjs/fetch'
 const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body: { name: 'Ada' } })
 ```
 
-`clarusjs check` and the dev server write `.clarusjs/endpoints.d.ts`: every endpoint's route and the types of its handlers. With it, a route or method that doesn't exist is a type error, and for an [`endpoint()`](/reference/server#endpoint) so are params, query or a body its schemas don't take; the answer is typed as what its data becomes once sent as JSON ([`Serialize`](#serialize)). Add `.clarusjs/endpoints.d.ts` to your tsconfig's `include` for your editor, as for `routes.d.ts`.
+`clarusjs check` and the dev server write `.clarusjs/endpoints.d.ts`: every endpoint's route and the types of its handlers. With it, a route or method that doesn't exist is a type error, and for a [`defineHandler()`](/reference/server#definehandler) so are params, query or a body its schemas don't take; the answer is typed as what its data becomes once sent as JSON ([`Serialize`](#serialize)). Add `.clarusjs/endpoints.d.ts` to your tsconfig's `include` for your editor, as for `routes.d.ts`.
 
 ### Caveats
 
-- **A plain handler's answer is `unknown`:** only an `endpoint()` says what it returns. Check it, or give its type yourself.
-- **A failed check throws:** an `endpoint()` that refuses the request answers 400, so `api()` throws a `ResponseError` whose `data` is the problem details (`part`, `issues`).
+- **A plain handler's answer is `unknown`:** only a `defineHandler()` says what it returns. Check it, or give its type yourself.
+- **A failed check throws:** a `defineHandler()` that refuses the request answers 400, so `api()` throws a `ResponseError` whose `data` is the problem details (`part`, `issues`).
 - **Values a schema coerces** (`z.coerce.number()`) take a string, number or boolean.
 - **In the browser:** the URL is relative to the site. On the server, call your code directly rather than your own endpoint.
 
@@ -378,7 +378,7 @@ const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body
 type Serialize<T>
 ```
 
-What a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, so a string; a `Map` or `Set` `{}`; functions, symbols and `undefined` left out of objects (a property that may be `undefined` becomes optional), and `null` in arrays. An `endpoint()` that returns nothing answers 204, so `undefined`.
+What a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, so a string; a `Map` or `Set` `{}`; functions, symbols and `undefined` left out of objects (a property that may be `undefined` becomes optional), and `null` in arrays. A `defineHandler()` that returns nothing answers 204, so `undefined`.
 
 ## configure()
 

@@ -42,7 +42,7 @@ function guardForwardConsole(server: ViteDevServer): void {
   }) as typeof hot.on
 }
 
-/** The endpoint manifest from the dev server (#1595): endpoint() modules loaded through its SSR runner, fresh. */
+/** The endpoint manifest from the dev server (#1595): defineHandler() modules loaded through its SSR runner, fresh. */
 export function devManifest(server: ViteDevServer): Promise<EndpointEntry[]> {
   return endpointEntries(server.config.root, fromModules(async (file) => {
     const env = server.environments.ssr
