@@ -437,6 +437,24 @@ test('clarusjs explain names the islands the page really has', async ({ page }) 
   expect(explained).toEqual(found)
 })
 
+// #1590 review: an endpoint is explained as one (its file, run on the server), a catch-all one included.
+test('clarusjs explain names the file behind an endpoint, which answers', async ({ request }) => {
+  const { spawnSync } = await import('node:child_process')
+  const { fileURLToPath } = await import('node:url')
+  const cli = fileURLToPath(new URL('../../clarusjs/src/cli/index.ts', import.meta.url))
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const explain = (route: string) => {
+    const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'explain', route, '--root', root, '--json'], { encoding: 'utf8' })
+    expect(run.status, run.stderr).toBe(0)
+    const { mode, endpoint, html } = JSON.parse(run.stdout)
+    return { mode, endpoint, html }
+  }
+  expect(explain('/api/demo-clock')).toEqual({ mode: 'server', endpoint: 'src/pages/api/demo-clock.ts', html: null })
+  expect(explain('/api/demo-rest/a/b')).toEqual({ mode: 'server', endpoint: 'src/pages/api/demo-rest/[...path].ts', html: null })
+  expect((await request.get('/api/demo-clock')).ok()).toBe(true)
+  expect(await (await request.get('/api/demo-rest/a/b')).json()).toEqual({ path: 'a/b' })
+})
+
 test('this site, explained: the table is generated from the manifest at build time', async ({ page }) => {
   const { readFileSync } = await import('node:fs')
   const manifest = JSON.parse(readFileSync(new URL('../dist/clarusjs-manifest.json', import.meta.url), 'utf8'))
