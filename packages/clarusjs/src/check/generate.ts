@@ -868,13 +868,16 @@ export function unknownSlotMessage(fill: Fill, tsMessage: string): string {
   return `${fill.owner} has no slot "${fill.name}": ${meant ? `did you mean "${meant}"? ` : ''}(its slots: ${slots.join(', ')})`
 }
 
+// TypeScript's string literal, escapes decoded ("say\"hi"); one JSON doesn't read (\0) is shown unquoted as is.
+const decode = (lit: string): string => { try { return JSON.parse(lit) as string } catch { return lit.slice(1, -1) } }
+
 /**
  * TypeScript's error on an event a component doesn't send (#833: Type '"rtae"' is not assignable to type '"rate" |
  * "close"', its own events only) as the template's: the name, the component and the events it sends.
  */
 export function unknownEventMessage(use: Fill, tsMessage: string): string {
   // TypeScript's order is its own; a near miss (TS2820) ends with its suggestion, not one more event.
-  const own = [...(/to type '(.*?)'(?:\. Did you mean|\.?$)/.exec(tsMessage)?.[1] ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1]!).sort()
+  const own = [...(/to type '(.*?)'(?:\. Did you mean|\.?$)/.exec(tsMessage)?.[1] ?? '').matchAll(/"(?:[^"\\]|\\.)*"/g)].map((m) => decode(m[0])).sort()
   return own.length ? `"${use.name}" is not an event of ${use.owner}: ${own.join(', ')}` : `"${use.name}" is not an event of ${use.owner}, which sends none`
 }
 
