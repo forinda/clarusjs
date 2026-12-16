@@ -372,6 +372,8 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       allowImportingTsExtensions: true,
       noImplicitAny: false,
       skipLibCheck: true,
+      // Whole types in messages (#1590 review): a component's events are read from one, and a long union is shortened.
+      noErrorTruncation: true,
       rootDirs: ['..', './virtual'],
       paths,
     },
@@ -450,7 +452,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     const fill = m[4] === 'TS2345' ? g.fills?.find((f) => f.at === offset) : undefined
     if (fill) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: unknownSlotMessage(fill, m[5]!) }); continue }
     // An event the tag's component doesn't send (#833): named, with the events it does.
-    const event = m[4] === 'TS2322' ? g.events?.find((e) => e.at === offset) : undefined
+    const event = m[4] === 'TS2322' || m[4] === 'TS2820' ? g.events?.find((e) => e.at === offset) : undefined
     if (event) { diagnostics.push({ file: g.file, ...at, severity: 'error', code: 'clarus', message: unknownEventMessage(event, m[5]!) }); continue }
     // A function passed to an island (#833): the template's error too.
     const toIsland = islandInputMessage(m[5]!)

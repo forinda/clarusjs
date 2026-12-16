@@ -1004,3 +1004,22 @@ test('#833: (rtae) on a component with events: "rtae" is not an event of <star-r
   writeFileSync(resolve(root, 'src/components/plain-box.tscl'), '<div class="box"><slot /></div>\n')
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.message}`)).toEqual(['src/pages/index.tscl:6 "opne" is not an event of <plain-box>, which sends none'])
 }, 30_000) // tsc processes: slow on Windows runners
+
+// #1590 review: a near miss (TypeScript's TS2820, "Did you mean…") gets the same message, its suggestion not listed
+// twice, and a component with many events has every one named (TypeScript shortens long unions unless told not to).
+test('#833: (clsoe) and a component with 35 events: every event named, once', () => {
+  const many = Array.from({ length: 35 }, (_, i) => `ev${String(i).padStart(2, '0')}: void`).join('; ')
+  const root = project({
+    'src/components/star-rating.tscl': '<script lang="ts">\n  const emit = defEvents<{ rate: number; \'value-change\': number; close: void }>()\n</script>\n\n<button (click)="emit(\'rate\', 1)">rate</button>\n',
+    'src/components/many-events.tscl': `<script lang="ts">\n  const emit = defEvents<{ ${many} }>()\n</script>\n\n<button (click)="emit('ev00')">go</button>\n`,
+    'src/pages/index.tscl': '<script lang="ts">\n  let n = state(0)\n</script>\n\n<star-rating (clsoe)="n++" />\n<many-events (nope)="n++" />\n<p>{{ n }}</p>\n',
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const found = check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.message}`)
+  const names = Array.from({ length: 35 }, (_, i) => `ev${String(i).padStart(2, '0')}`).join(', ')
+  expect(found).toEqual([
+    'src/pages/index.tscl:5 "clsoe" is not an event of <star-rating>: close, rate, value-change',
+    `src/pages/index.tscl:6 "nope" is not an event of <many-events>: ${names}`,
+  ])
+}, 30_000) // tsc processes: slow on Windows runners

@@ -873,7 +873,8 @@ export function unknownSlotMessage(fill: Fill, tsMessage: string): string {
  * "close"', its own events only) as the template's: the name, the component and the events it sends.
  */
 export function unknownEventMessage(use: Fill, tsMessage: string): string {
-  const own = [...(/to type '(.*)'/.exec(tsMessage)?.[1] ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1]!).sort() // TypeScript's order is its own
+  // TypeScript's order is its own; a near miss (TS2820) ends with its suggestion, not one more event.
+  const own = [...(/to type '(.*?)'(?:\. Did you mean|\.?$)/.exec(tsMessage)?.[1] ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1]!).sort()
   return own.length ? `"${use.name}" is not an event of ${use.owner}: ${own.join(', ')}` : `"${use.name}" is not an event of ${use.owner}, which sends none`
 }
 
