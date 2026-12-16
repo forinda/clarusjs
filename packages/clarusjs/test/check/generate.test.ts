@@ -1135,3 +1135,9 @@ test('unknownEventMessage reads escaped event names', () => {
   const ts = `Type '"nope"' is not assignable to type '"close" | "say\\"hi" | "it's" | "back\\\\slash"'.`
   expect(unknownEventMessage({ name: 'nope', owner: '<x-a>' } as never, ts)).toBe('"nope" is not an event of <x-a>: back\\slash, close, it\'s, say"hi')
 })
+
+// #1590 review: the union is read name by name, so a name holding "'. Did you mean" doesn't end it early.
+test('unknownEventMessage reads a name holding the suggestion text', () => {
+  const ts = `Type '"nope"' is not assignable to type '"x'. Did you mean z" | "close"'. Did you mean '"close"'?`
+  expect(unknownEventMessage({ name: 'nope', owner: '<x-a>' } as never, ts)).toBe('"nope" is not an event of <x-a>: close, x\'. Did you mean z')
+})
