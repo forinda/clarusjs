@@ -2,7 +2,7 @@
 title: "API routes"
 group: "Build & deploy"
 order: 6
-description: "Endpoints from file to deploy: a .ts file per route, its methods and context, defineHandler() with schemas, body limits, calling it with typed api(), testing, OpenAPI, and the server deploy it needs."
+description: "Endpoints from file to deploy: a .ts file per route, defineHandler() with schemas, typed api() calls, testing, OpenAPI, and the server deploy it needs."
 ---
 
 # API routes

@@ -2,7 +2,7 @@
 title: "HTML attributes"
 group: "Templates"
 order: 2
-description: "Attributes you can put on an interactive component tag, the island element's, and the data-cl- attributes you can read or set: data-cl-ready, data-cl-error, data-cl-swap, data-cl-persist, data-cl-navigating."
+description: "Attributes for an interactive component tag and the island element, and the data-cl- attributes a page can read or set: ready, error, swap, persist, navigating."
 ---
 
 # HTML attributes
