@@ -704,9 +704,12 @@ type Schemas<H> = [IO<H>] extends [never] ? never : IO<H> extends { schemas: inf
 
 // The params a route's file name gives: [id] → id, [...rest] and [[...rest]] → rest.
 type ParamKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends `[...${infer N}` ? N : K extends `...${infer N}` ? N : K) | ParamKeys<Rest> : never
-// An optional catch-all ([[...rest]]) may be left out: its empty value is its folder.
+// An optional catch-all ([[...rest]]) may be left out: its empty value is its folder. A name a required segment also
+// uses stays required.
 type OptionalKeys<R> = R extends `${string}[[...${infer N}]]${infer Rest}` ? N | OptionalKeys<Rest> : never
-type ParamMap<R> = { [K in Exclude<ParamKeys<R>, OptionalKeys<R>>]: string | number } & { [K in OptionalKeys<R>]?: string | number }
+type RequiredKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends `[${string}` ? never : K extends `...${infer N}` ? N : K) | RequiredKeys<Rest> : never
+type OnlyOptional<R> = Exclude<OptionalKeys<R>, RequiredKeys<R>>
+type ParamMap<R> = { [K in Exclude<ParamKeys<R>, OnlyOptional<R>>]: string | number } & { [K in OnlyOptional<R>]?: string | number }
 type Loose<T> = unknown extends T ? string | number | boolean : T
 type Fields<T> = unknown extends T ? Record<string, string | number | boolean | (string | number | boolean)[] | undefined> : { [K in keyof T]: Loose<T[K]> }
 type Opt<K extends string, T> = {} extends T ? { [P in K]?: T } : { [P in K]: T }
@@ -738,13 +741,18 @@ export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
   : T extends string | number | boolean | null ? T
   : T extends undefined | symbol | ((...args: any[]) => unknown) ? never
   : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {}
-  : T extends readonly unknown[] ? number extends T['length'] ? Item<T[number]>[] : { -readonly [K in keyof T]: Item<T[K]> }
+  : T extends readonly unknown[] ? [Extra<T>] extends [never] ? Mapped<T> : number extends T['length'] ? Item<T[number]>[] : Built<T>
   : T extends object ? Flat<{ [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'kept' ? K : never]: Serialize<T[K]> }
     & { [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>> }>
   : never
 type Gone = undefined | symbol | ((...args: any[]) => unknown)
 // An array's element: JSON writes undefined, symbols and functions there as null. A tuple stays a tuple (#1601).
 type Item<U> = U extends Gone ? null : Serialize<U>
+// An array or tuple, mapped: a tuple stays a tuple, with its optional and rest elements (#1601). One with extra
+// properties (which JSON drops) is rebuilt element by element up to its length instead.
+type Mapped<E extends readonly unknown[]> = { -readonly [K in keyof E]: Item<E[K]> }
+type Extra<T> = Exclude<keyof T, keyof unknown[] | `${number}`>
+type Built<T extends readonly unknown[], A extends unknown[] = []> = A['length'] extends T['length'] ? A : Built<T, [...A, Item<T[A['length']]>]>
 // What JSON does with a property's value: keeps it, leaves it out, or (a union with undefined or a function) either.
 type Left<V> = 0 extends 1 & V ? 'kept' : [Exclude<V, Gone>] extends [never] ? 'gone' : [Extract<V, Gone>] extends [never] ? 'kept' : 'maybe'
 type Flat<T> = { [K in keyof T]: T[K] }

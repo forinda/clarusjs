@@ -193,3 +193,12 @@ test('#1602: the build describes a long endpoint list (it goes to the schema pro
   const describe = fromBuild(resolve(root, 'entry.mjs'), root)
   expect(Object.keys(await describe(`/src/pages/api/${name(2499)}.ts`, ['GET']))).toEqual(['GET'])
 }, 60_000)
+
+test('#1605 review: form types are listed only for a flat object of scalar fields (a form can\'t send an array of one or a nested object)', () => {
+  const doc = (body: Record<string, unknown>) => (toOpenApi([{ route: '/r', file: 'r.ts', methods: [{ method: 'POST', params: [], schemas: { body } }] }], { title: 'A', version: '1' }) as any).paths['/r'].post.requestBody.content
+  expect(Object.keys(doc({ type: 'object', properties: { name: { type: 'string' }, n: { type: 'number' }, on: { type: 'boolean' } } }))).toEqual(['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'])
+  expect(Object.keys(doc({ type: 'object', properties: { tags: { type: 'array', items: { type: 'string' } } } }))).toEqual(['application/json'])
+  expect(Object.keys(doc({ type: 'object', properties: { at: { type: 'object' } } }))).toEqual(['application/json'])
+  expect(Object.keys(doc({ type: 'array' }))).toEqual(['application/json'])
+  expect(Object.keys(doc({}))).toEqual(['application/json'])
+})

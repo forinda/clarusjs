@@ -182,9 +182,11 @@ export type ResponseError = Error & {
 // Serialize
 export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown : T extends {
     toJSON(...args: any[]): infer J;
-} ? Serialize<J> : T extends string | number | boolean | null ? T : T extends undefined | symbol | ((...args: any[]) => unknown) ? never : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {} : T extends readonly unknown[] ? number extends T['length'] ? Item<T[number]>[] : {
-    -readonly [K in keyof T]: Item<T[K]>;
-} : T extends object ? Flat<{
+} ? Serialize<J> : T extends string | number | boolean | null ? T : T extends undefined | symbol | ((...args: any[]) => unknown) ? never : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {} : T extends readonly unknown[] ? [
+    Extra<T>
+] extends [
+    never
+] ? Mapped<T> : number extends T['length'] ? Item<T[number]>[] : Built<T> : T extends object ? Flat<{
     [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'kept' ? K : never]: Serialize<T[K]>;
 } & {
     [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>>;
@@ -215,6 +217,16 @@ type Body<T> = undefined extends T ? {
 } : {
     body: T | FormData;
 };
+
+// Built (not exported here, reached from the exports above)
+type Built<T extends readonly unknown[], A extends unknown[] = [
+]> = A['length'] extends T['length'] ? A : Built<T, [
+    ...A,
+    Item<T[A['length']]>
+]>;
+
+// Extra (not exported here, reached from the exports above)
+type Extra<T> = Exclude<keyof T, keyof unknown[] | `${number}`>;
 
 // Fetcher (not exported here, reached from the exports above)
 type Fetcher<T> = (ctx: {
@@ -277,11 +289,19 @@ type Left<V> = 0 extends 1 & V ? 'kept' : [
 // Loose (not exported here, reached from the exports above)
 type Loose<T> = unknown extends T ? string | number | boolean : T;
 
+// Mapped (not exported here, reached from the exports above)
+type Mapped<E extends readonly unknown[]> = {
+    -readonly [K in keyof E]: Item<E[K]>;
+};
+
 // Method (not exported here, reached from the exports above)
 type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS';
 
 // MethodOf (not exported here, reached from the exports above)
 type MethodOf<R> = R extends keyof Endpoints ? (keyof Endpoints[R] & Method) | ('GET' extends keyof Endpoints[R] ? 'HEAD' : never) : Method;
+
+// OnlyOptional (not exported here, reached from the exports above)
+type OnlyOptional<R> = Exclude<OptionalKeys<R>, RequiredKeys<R>>;
 
 // Opt (not exported here, reached from the exports above)
 type Opt<K extends string, T> = {} extends T ? {
@@ -298,9 +318,9 @@ type ParamKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends 
 
 // ParamMap (not exported here, reached from the exports above)
 type ParamMap<R> = {
-    [K in Exclude<ParamKeys<R>, OptionalKeys<R>>]: string | number;
+    [K in Exclude<ParamKeys<R>, OnlyOptional<R>>]: string | number;
 } & {
-    [K in OptionalKeys<R>]?: string | number;
+    [K in OnlyOptional<R>]?: string | number;
 };
 
 // QueryValue (not exported here, reached from the exports above)
@@ -315,6 +335,9 @@ type ReadResult = {
     response: Response;
     stream: ReadableStream<Uint8Array> | null;
 };
+
+// RequiredKeys (not exported here, reached from the exports above)
+type RequiredKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends `[${string}` ? never : K extends `...${infer N}` ? N : K) | RequiredKeys<Rest> : never;
 
 // Schemas (not exported here, reached from the exports above)
 type Schemas<H> = [

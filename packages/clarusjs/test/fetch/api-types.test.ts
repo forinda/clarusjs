@@ -25,3 +25,10 @@ test('#1601: Serialize keeps tuples (each element serialized, undefined and func
   expectTypeOf<Serialize<{ n: bigint }>>().toEqualTypeOf<{ n: never }>()
   expect(true).toBe(true)
 })
+
+test('#1605 review: Serialize keeps a tuple with extra properties a tuple (JSON drops the properties), and optional and rest elements', () => {
+  expectTypeOf<Serialize<[number] & { extra: string }>>().toEqualTypeOf<[number]>()
+  expectTypeOf<Serialize<[string, number?]>>().toEqualTypeOf<[string, (number | null)?]>()
+  expectTypeOf<Serialize<[Date, ...number[]]>>().toEqualTypeOf<[string, ...number[]]>()
+  expect(true).toBe(true)
+})
