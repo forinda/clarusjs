@@ -1,6 +1,6 @@
 // The endpoint manifest (#1595): each endpoint's route, methods, params and, for a defineHandler(), its schemas as JSON
 // Schema; and the OpenAPI 3.1 document made from it. For the dev server (/__clarusjs/openapi.json, the plugin's
-// api.endpoints() for devtools) and the build's openapi option (#1596).
+// api.endpoints() for devtools) and the build's api.openapi option (#1596).
 
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'

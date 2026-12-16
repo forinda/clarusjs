@@ -199,14 +199,20 @@ At `vite build`, each run of whitespace in template text becomes one character: 
 
 At `vite build`, writes `.br` and `.gz` copies next to each HTML, JavaScript, CSS, SVG, JSON and XML file in `dist/client` (with Node's own `zlib`, best compression), keeping each only when it's smaller than the original. For servers that send precompressed files as they are: nginx (`gzip_static`, `brotli_static`), Caddy (`precompressed`). Netlify, Vercel, Cloudflare and most static hosts compress on their own, so leave it off there. `vite preview` serves the copies too (brotli first, then gzip, as the browser's `Accept-Encoding` allows, with `Vary: Accept-Encoding`), so what you measure there is what such a server sends. Pages that server routes render per request are compressed by the host, or by a small wrapper around the handler.
 
-## openapi {since=0.29.0}
+## api {since=0.29.0}
 
-**Type:** `boolean | { path?: string; info?: { title?: string; version?: string } }` · **Default:** `false`
+**Type:** `{ openapi?: boolean | { path?: string; info?: { title?: string; version?: string } } }`
+
+Options for your endpoints (the `.ts` files under `src/pages`).
+
+### api.openapi
+
+**Default:** `false`
 
 At `vite build`, writes the [OpenAPI 3.1 document](/reference/server#openapi-in-development) of your endpoints into `dist/client`: at `/openapi.json`, or at `path`. Its `info` comes from `package.json`'s `name` and `version` unless given. The [`defineHandler()`](/reference/server#definehandler) modules are loaded from the built server, in their own process, for their schemas; one that fails to load fails the build, naming its file, as does a `path` that would replace a page. Under a [`base`](https://vite.dev/config/shared-options#base), the document's `servers` is that base. The dev server serves the document at `/__clarusjs/openapi.json` whether this is on or not.
 
 ```ts
-clarusjs({ openapi: { path: '/api/openapi.json', info: { title: 'Shop API' } } })
+clarusjs({ api: { openapi: { path: '/api/openapi.json', info: { title: 'Shop API' } } } })
 ```
 
 The file is public like the rest of `dist/client`: it lists every endpoint and what it takes. Leave it off for endpoints you don't want described.

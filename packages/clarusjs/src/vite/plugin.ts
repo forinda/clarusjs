@@ -56,7 +56,7 @@ import { buildApp } from './build-app.ts'
 import { configurePreview } from './preview.ts'
 import { configureDev, devManifest } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
-export type { ClarusOptions, LinkLevel, Source, SourceContext } from './options.ts'
+export type { ApiOptions, ClarusOptions, LinkLevel, Source, SourceContext } from './options.ts'
 export type { HeadTag } from '../server/head.ts'
 export { clientUrlFor } from './shared.ts'
 

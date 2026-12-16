@@ -243,7 +243,7 @@ The dev server serves an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) doc
 - **It is served where the dev server is:** with `vite --host`, anyone on your network can read it, as they can your pages.
 - **A `.ts` file under `src/pages` that exports no method** (a helper module) is no endpoint and no server route.
 
-To publish it with the site, set the plugin's [`openapi`](/reference/vite-plugin#openapi) option: the build writes it to `dist/client`.
+To publish it with the site, set the plugin's [`api.openapi`](/reference/vite-plugin#apiopenapi) option: the build writes it to `dist/client`.
 
 This site's [optimistic feed](/guide/fetching-recipes#a-feed-posts-and-likes-optimistic) posts to a `defineHandler()` with a hand-written schema (`src/pages/api/demo-posts.ts`): a body of the wrong shape gets the 400 above.
 

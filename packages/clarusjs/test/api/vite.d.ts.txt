@@ -1,3 +1,14 @@
+// ApiOptions
+export type ApiOptions = {
+    openapi?: boolean | {
+        path?: string;
+        info?: {
+            title?: string;
+            version?: string;
+        };
+    };
+};
+
 // ClarusOptions
 export type ClarusOptions = {
     routes?: ModeTable;
@@ -37,13 +48,7 @@ export type ClarusOptions = {
     robots?: boolean;
     collapseWhitespace?: boolean;
     compress?: boolean;
-    openapi?: boolean | {
-        path?: string;
-        info?: {
-            title?: string;
-            version?: string;
-        };
-    };
+    api?: ApiOptions;
 };
 
 // default

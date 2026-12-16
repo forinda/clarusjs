@@ -74,8 +74,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // The OpenAPI document (#1596), from the built server's defineHandler() modules: made now (a module that fails stops the
     // build early).
     let openapi: { file: string; path: string; text: string } | undefined
-    if (options.openapi) {
-      const own = options.openapi === true ? {} : options.openapi
+    const wantsOpenapi = options.api?.openapi
+    if (wantsOpenapi) {
+      const own = wantsOpenapi === true ? {} : wantsOpenapi
       const pkgFile = resolve(builder.config.root, 'package.json')
       const pkg = (existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')) : {}) as { name?: string; version?: string }
       const doc = toOpenApi(await endpointEntries(builder.config.root, fromBuild(entry, builder.config.root)), { title: own.info?.title ?? pkg.name ?? 'app', version: own.info?.version ?? pkg.version ?? '0.0.0' }, builder.config.base)
