@@ -11,7 +11,12 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   // A failing test keeps its trace in test-results/ (CI uploads that folder): open it with `npx playwright show-trace`.
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /ranking\.spec/ },
+    // Timing budgets (ranking.spec.ts) run after everything else, one test at a time: under a full parallel run other
+    // workers' CPU use made them fail now and then, with code that measures well inside them alone.
+    { name: 'timing', use: { ...devices['Desktop Chrome'] }, testMatch: /ranking\.spec/, dependencies: ['chromium'], fullyParallel: false },
+  ],
   webServer: {
     command: `pnpm build && pnpm preview --port ${port} --strictPort`,
     env: { NO_ANALYTICS: '1' }, // no Tag Manager in the tested build (src/head.ts)
