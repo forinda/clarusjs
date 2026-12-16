@@ -219,3 +219,14 @@ test('#1614: a form body streamed past bodyLimit (no Content-Length) still answe
   const rj = await (j as any)(ctx(new Request('https://x.test/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: stream(new TextEncoder().encode(JSON.stringify('x'.repeat(5000)))), duplex: 'half' } as RequestInit)))
   expect(rj.status).toBe(413)
 })
+
+test('#1605 review: a defineHandler() without its own bodyLimit takes its file\'s config.bodyLimit before the site\'s', async () => {
+  const { createHandler } = await import('../../src/server/handler.ts')
+  const { defineHandler } = await import('../../src/server/endpoint.ts')
+  const body = { '~standard': { version: 1 as const, vendor: 't', validate: (v: unknown) => ({ value: v }) } }
+  const POST = defineHandler({ body }, ({ body }) => ({ n: String(body).length }))
+  const app = createHandler({}, { bodyLimit: 1000, endpoints: { '/src/pages/api/x.ts': async () => ({ POST, config: { bodyLimit: 5000 } }) } } as never)
+  const send = (n: number) => app.fetch(new Request('https://x.test/api/x', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body: JSON.stringify('x'.repeat(n)) }))
+  expect(await (await send(3000)).json()).toEqual({ n: 3000 })
+  expect((await send(6000)).status).toBe(413)
+})

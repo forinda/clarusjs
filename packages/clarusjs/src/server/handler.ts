@@ -618,8 +618,7 @@ export function createHandler(
       if (!found) return undefined
       let mod: EndpointModule & { config?: { bodyLimit?: unknown } }
       try { mod = await found.route.load() } catch { return undefined } // fetch() reports the failure
-      const own = endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit ?? mod.config?.bodyLimit
-      return typeof own === 'number' && Number.isSafeInteger(own) && own > 0 ? own : undefined
+      return limitOf(endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit) ?? fileLimit(mod)
     },
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
@@ -814,8 +813,9 @@ export function createHandler(
           return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
         }
         const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) }
-        // For a defineHandler() without its own bodyLimit (#1619); not enumerable, so not in what a handler spreads.
-        Object.defineProperty(context, SITE_LIMIT, { value: siteLimit })
+        // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), else the site's;
+        // not enumerable, so not in what a handler spreads.
+        Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? siteLimit })
         const response = await callEndpoint(found.route.file, mod, context, { ...options, report })
         if (response) return response
       }
@@ -1266,6 +1266,11 @@ function builtOnce(route: string, request: Request, page = new URL(request.url))
   })
   return { request: proxied, cookies, url }
 }
+
+/** A body limit as given (a positive whole number of bytes), else undefined. */
+const limitOf = (value: unknown): number | undefined => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined)
+/** An endpoint file's own body limit: `export const config = { bodyLimit }` (#1609). */
+const fileLimit = (mod: object): number | undefined => limitOf((mod as { config?: { bodyLimit?: unknown } }).config?.bodyLimit)
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
