@@ -197,7 +197,12 @@ function describeFlow(path: string, key: string, t: FlowTrace): string {
   ].join('\n')
 }
 
-const HANDLER = /\bexport\s+(?:(?:const|let|var)\s+(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|(?:async\s+)?function\s*\*?\s*(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|\{[^}]*\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b[^}]*\})/
+const METHOD = 'GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS'
+// Whether a module's source exports a handler: declared (export const GET, export function POST), or in an export list
+// by its exported name (the one after `as`: export { answer as GET }, not export { GET as limit }).
+const answers = (src: string) =>
+  new RegExp(`\\bexport\\s+(?:(?:const|let|var)\\s+|(?:async\\s+)?function\\s*\\*?\\s*)(?:${METHOD})\\b`).test(src) ||
+  [...src.matchAll(/\bexport\s*\{([^}]*)\}/g)].some((m) => m[1]!.split(',').some((x) => new RegExp(`^(?:${METHOD})$`).test(x.split(/\sas\s/).pop()!.trim())))
 
 /** The project's src/pages files and handle(), for flowTrace. */
 function projectFiles(root: string): ProjectFiles {
@@ -212,7 +217,7 @@ function projectFiles(root: string): ProjectFiles {
     // A .ts exporting no handler is a helper, not an endpoint (the server answers 404 there), read from its source.
     // ponytail: handlers only re-exported (export * from) aren't seen.
     pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/'))
-      .filter((f) => (f.endsWith('.ts') ? HANDLER.test(text(f)) : !f.endsWith('.md') || markdown)),
+      .filter((f) => (f.endsWith('.ts') ? answers(text(f)) : !f.endsWith('.md') || markdown)),
     handle: /\bexport\s+(?:(?:const|let|var)\s+handle\b|(?:async\s+)?function\s*\*?\s*handle\b|\{[^}]*\bhandle\b[^}]*\})/.test(server),
     exists: (file) => existsSync(resolve(root, file)),
   }

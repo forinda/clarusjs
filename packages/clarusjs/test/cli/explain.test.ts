@@ -361,6 +361,15 @@ describe('--flow', () => {
     expect(JSON.parse(result.json).endpoint).toBeUndefined()
   })
 
+  // #1590 review: in an export list the exported name is the one after `as`.
+  test('#854: export { GET as limit } is a helper; export { answer as GET } an endpoint', () => {
+    const root = site()
+    writeFileSync(resolve(root, 'src/pages/api/[...rest].ts'), 'const GET = 1\nexport { GET as limit }\n')
+    expect(JSON.parse(explain({ root, route: '/api/x' }).json).endpoint).toBeUndefined()
+    writeFileSync(resolve(root, 'src/pages/api/[...rest].ts'), 'const answer = () => new Response()\nexport { answer as GET }\n')
+    expect(JSON.parse(explain({ root, route: '/api/x' }).json).endpoint).toBe('src/pages/api/[...rest].ts')
+  })
+
   test('an unknown flow is an error naming the flows', () => {
     const result = explain({ root: site(), route: '/', flow: 'nope' as never })
     expect(result.exitCode).toBe(1)
