@@ -26,6 +26,19 @@ export const refused = (req: IncomingMessage, limit = bodyLimit()): number | und
  * With `res`, `request.signal` aborts when the client goes away before the answer is sent, so work it started (a model
  * call, a long query) can stop.
  */
+/**
+ * The URL toRequest() gives the Request, so what looks a route up before (a route's body limit, #1609) reads the
+ * same path fetch() routes on.
+ */
+export function requestUrl(req: Pick<IncomingMessage, 'url' | 'headers'>, origin?: string): string {
+  const host = req.headers.host
+  const base = origin ? new URL(origin).origin : `http://${host && HOST.test(host) ? host : 'localhost'}`
+  // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
+  let path = req.url ?? '/'
+  if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }
+  return base + path
+}
+
 export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLimit(), res?: ServerResponse): Request {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers)) {
@@ -43,16 +56,11 @@ export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLim
       else out.enqueue(chunk)
     },
   }))
-  const host = req.headers.host
-  const base = origin ? new URL(origin).origin : `http://${host && HOST.test(host) ? host : 'localhost'}`
-  // An absolute target (GET http://other/x) keeps its path only; //x after the origin is a path, not a host.
-  let path = req.url ?? '/'
-  if (!path.startsWith('/')) try { const url = new URL(path); path = url.pathname + url.search } catch { path = '/' }
   const gone = new AbortController()
   // addListener, not on/once: vite preview's compression replaces res.on and holds its listeners until the answer
   // starts, so 'close' before that (the client gone mid-guard) would never reach them. 'close' fires once.
   res?.addListener('close', () => { if (!res.writableFinished) gone.abort() })
-  return new Request(base + path, { method, headers, body, signal: gone.signal, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
+  return new Request(requestUrl(req, origin), { method, headers, body, signal: gone.signal, ...(body ? { duplex: 'half' } : {}) } as RequestInit)
 }
 
 /**

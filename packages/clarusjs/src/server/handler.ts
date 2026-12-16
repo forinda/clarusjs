@@ -602,7 +602,7 @@ export function createHandler(
      * fetch() reads it (still %-escaped), so the route found here is the one that reads the body.
      */
     async routeBodyLimit(url, method) {
-      const pathname = new URL(url, 'http://x').pathname
+      const pathname = new URL(url).pathname
       const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
       const found = !match(trimmed) && matchEndpoint(trimmed)
       if (!found) return undefined

@@ -7,7 +7,7 @@ import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
-import { acceptsEncoding, bodyLimit, refused, sendResponse, toRequest } from '../vite/node.ts'
+import { acceptsEncoding, bodyLimit, refused, requestUrl, sendResponse, toRequest } from '../vite/node.ts'
 
 const TEXT = 'charset=utf-8'
 const TYPES: Record<string, string> = {
@@ -171,7 +171,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
         // The route's own limit, which may be above the site's (#1609); BODY_LIMIT still sets the site's.
-        const most = (await app.routeBodyLimit?.(req.url, req.method ?? 'GET')) ?? limit
+        const most = (await app.routeBodyLimit?.(requestUrl(req, origin), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return void res.writeHead(no).end()
         const response = await app.fetch(toRequest(req, origin, most, res))

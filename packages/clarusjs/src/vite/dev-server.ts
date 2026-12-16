@@ -10,7 +10,7 @@ import { routeFromFile } from '../server/handler.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
 import { reloadPages, trackSoft } from './hmr.ts'
-import { bodyLimit, refused, sendResponse, toRequest } from './node.ts'
+import { bodyLimit, refused, requestUrl, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
 import { redirectFor } from './redirects.ts'
 import { ENTRY } from './shared.ts'
@@ -138,7 +138,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
         }
         const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined> } }>(ENTRY)
         // The route's own limit, which may be above the site's (#1609), for the URL fetch() gets.
-        const most = (await app.default.routeBodyLimit(req.url ?? '/', req.method ?? 'GET')) ?? limit
+        const most = (await app.default.routeBodyLimit(requestUrl(req), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return void res.writeHead(no).end()
         let response = await app.default.fetch(toRequest(req, undefined, most, res))
