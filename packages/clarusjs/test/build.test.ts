@@ -430,7 +430,10 @@ test('#40: a page links the stylesheets it imports, processed and hashed by Vite
 // 4 KB: #431 (request() for any response type, bodies, timeout, abort(), callbacks and configure()) takes the whole
 // module from 2,535 B to 3,190 B, and #429's action() adds ~0.4 KB. An island pays only for what it imports: the
 // common resource + json is checked on its own below (2,070 B before #431, 2,689 B with it).
-test('size budget: clarusjs/fetch stays within 4 KB gzip on its own, and a site without it ships none of it', async () => {
+// 5 KB (batch 31, pre-approved, 2026-12-16): events(), ndjson() and upload() (#1612) take the whole module to 5,041 B,
+// 945 B past 4 KB. Each is its own export: an island importing one pays 361 B (ndjson), 469 B (events) or 523 B
+// (upload) on top of request()'s 771 B, and one importing none pays nothing.
+test('size budget: clarusjs/fetch stays within 5 KB gzip on its own, and a site without it ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -438,7 +441,7 @@ test('size budget: clarusjs/fetch stays within 4 KB gzip on its own, and a site 
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(4 * KB)
+  expect(size, `clarusjs/fetch: ${size} B gzip`).toBeLessThanOrEqual(5 * KB)
   // The fixture site doesn't fetch: none of it is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   for (const f of assets) for (const marker of ['batch: no answer for', 'onStart']) expect(readFileSync(resolve(client, 'assets', f), 'utf8'), `${f}: ${marker}`).not.toContain(marker)
