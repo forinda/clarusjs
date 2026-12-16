@@ -82,6 +82,7 @@ jobs:
 ```
 
 - **Why `dist/client`:** it's the whole static site, `404.html` included, which GitHub Pages sends for unknown paths. Pages runs no code, so the site's routes must all be static (no [server routes](/guide/rendering-modes) or endpoints).
+- **`.nojekyll` is in `dist/client` already:** the build writes it (empty) so Jekyll, which GitHub Pages runs for a site deployed from a branch, keeps files starting with `_` such as `__data.json`. With `actions/deploy-pages`, as above, Jekyll doesn't run and the file does nothing. One you put in `public/` is kept, not written over.
 - **`_headers` and `_redirects` are ignored there:** GitHub Pages reads neither. Each redirect still works, through the page the build writes at its old path.
 - **Variants:** with a custom domain (`docs.my-lib.dev`), the site is at its domain's root again: remove `base` (or set `'/'`) and add `public/CNAME` with the domain. For a user or organisation site (`<you>.github.io`, from the repository of that name), there's no base either. To try the base locally, `vite build --base /my-lib/ && vite preview --base /my-lib/`.
 

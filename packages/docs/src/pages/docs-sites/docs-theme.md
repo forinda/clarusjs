@@ -65,3 +65,38 @@ export const config: ThemeConfig = {
 `codeGroups: 'scroll'` suits a site whose groups hold many files: the tabs stay on one row and the code doesn't move down. A group's own `:wrap` or `:scroll` wins ([Many tabs, one row](/docs-sites/code-blocks#many-tabs-one-row)).
 
 A page belongs to the section whose sidebar lists it: the section is marked in the header, its groups fill the sidebar, and previous/next follow its order. Pages in no section, like a home page, get the header and footer only.
+
+## Config reference
+
+### ThemeConfig
+
+What the layout's `config` input takes (`import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'`). Only `brand` and `sections` are required.
+
+| Field | Type | Default | What it does |
+|---|---|---|---|
+| `brand` | `{ text, accent?, logo? }` | | The name in the header; `accent` is shown in the brand colour, `logo` before it |
+| `sections` | `Section[]` | | The header's sections, each with its sidebar `groups`; `menu` groups sections under one header button, `switch: false` leaves one out of the drawer's switch ([Sidebar](/docs-sites/sidebar)) |
+| `siteUrl` | `string` | | The public address, for each page's structured data (no trailing slash) |
+| `social` | `{ label, href, icon }[]` | `[]` | Icon links at the right of the header and the bottom of the drawer; `icon` is `'github'`, `'npm'` or `'link'` |
+| `links` | `{ label, href }[]` | `[]` | Links to your other sites in the header, with ↗, from 700px wide ([Sidebar](/docs-sites/sidebar)) |
+| `menuLinks` | `{ label, href }[]` | `[]` | Links at the bottom of the phone drawer, before `social` |
+| `editLink` | `string \| (path) => string` | none | "Edit this page": a pattern with `:file` (the page's file under the pages folder), or a function of the route ([Edit links and last updated](/docs-sites/sidebar#edit-links-and-last-updated)) |
+| `pages` | `PageInfo[]` | | The pages as `themeDocs()` reads them (`import pages from 'virtual:theme-docs/pages'`), for `editLink` patterns and "Last updated" |
+| `learn` | `{ section, progress, layout? }` | none | The section whose pages are lessons, its progress page, and where a step's code goes ([Lessons](/docs-sites/lessons)) |
+| `search` | `boolean` | `false` | A search button, and Ctrl/⌘K and `/`, in the header ([Search](/docs-sites/search)) |
+| `codeGroups` | `'wrap' \| 'scroll'` | `'wrap'` | How a `::: code-group`'s tabs lay out when they don't fit ([Many tabs, one row](/docs-sites/code-blocks#many-tabs-one-row)) |
+| `viewTransitions` | `boolean` | `false` | Page changes cross-fade as view transitions where the browser has them; needs fragment navigation or client routes ([Navigation](/guide/navigation)) |
+| `footer` | `string` | | The site footer's text |
+| `versions` | `Versions \| null` | none | The version menu (`import versions from 'virtual:theme-docs/versions'`) ([Versioned docs](/docs-sites/versioned-docs)) |
+
+### themeDocs()
+
+The theme's Vite plugin (`import { themeDocs } from '@clarusjs/theme-docs/vite.js'`), listed before `clarusjs()`. Every option is optional.
+
+| Option | Type | Default | What it does |
+|---|---|---|---|
+| `pages` | `string` | `'src/pages'` | The pages folder it reads for the sidebar, `virtual:theme-docs/pages`, search and llms.txt, from the Vite root |
+| `search` | `boolean` | on | `false` writes no search index (it goes to the client output's `search/` after the build) ([Search](/docs-sites/search)) |
+| `llms` | `{ title, summary?, site? }` | none | Writes `llms.txt` and `llms-full.txt` after the build ([llms.txt](/docs-sites/llms-txt)) |
+| `versions` | `{ current, links?, menu?, all? }` | none | Versioned docs: serves `virtual:theme-docs/versions` from `versions.json` beside the Vite config ([Versioned docs](/docs-sites/versioned-docs)) |
+| `components` | `{ header?, sidebar?, contents?, pageFooter?, footer? }` | none | Parts of the layout replaced by files of your own, from the Vite root ([Replacing a part](/docs-sites/customizing#replacing-a-part)) |

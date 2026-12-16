@@ -103,6 +103,19 @@ npx @clarusjs/ai skill
 
 That writes `.claude/skills/clarusjs/SKILL.md`. `--out` puts it elsewhere: a folder gets `SKILL.md` (`--out .agents/skills/clarusjs`), and a path ending in `.md` or `.mdc` is the file itself (`--out .cursor/rules/clarusjs.mdc` for a Cursor rule). Other agents that read the [Agent Skills](https://agentskills.io) format take the same file, published at [/skills/clarusjs/SKILL.md](/skills/clarusjs/SKILL.md). Every example in it is compiled by a test: the wrong ones must fail, the right ones must pass.
 
+## From code
+
+The package's commands are also functions, for scripts and other tools:
+
+| Import | Exports |
+|---|---|
+| `@clarusjs/ai` | the MCP server (what `npx @clarusjs/ai` starts) |
+| `@clarusjs/ai/docs` | `loadDocs(fetch, cacheDir)` (llms-full.txt, cached a day), `sections(text)`, `search(text, query, limit?)`, `DOCS_URL` |
+| `@clarusjs/ai/agents` | `writeAgents(root, file?)` (returns `'created'`, `'added'`, `'updated'` or `'unchanged'`), `guidance()`, `section()`, and the `START`/`END` markers |
+| `@clarusjs/ai/skill` | `skill()` (SKILL.md's text) and `installSkill(root, out?)` (returns the file written) |
+
+These docs use them in their tests: the site's own `AGENTS.md` must hold the current `guidance()`, and its published SKILL.md must equal `skill()`.
+
 ## llms.txt
 
 These docs are also plain text for tools: [llms.txt](/docs-sites/llms-txt) lists every page, and `llms-full.txt` has all of them in one file. Point an agent without the MCP server at `https://clarusjs.com/llms-full.txt`, or add it to a tool's docs sources (Cursor's `@Docs`, for example).
