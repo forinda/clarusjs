@@ -465,7 +465,7 @@ export function createHandler(
     /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
     helpers?: string[]
   } = {},
-): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(pathname: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+): { fetch(request: Request): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
@@ -598,9 +598,11 @@ export function createHandler(
     /**
      * An endpoint's own body limit (#1609), which may be above the site's: defineHandler({ bodyLimit }), else the
      * module's exported `config.bodyLimit`; undefined when it has none (the server then uses the site's). Its module is
-     * loaded for it, as answering the request loads it anyway.
+     * loaded for it, as answering the request loads it anyway. `url` is the one fetch() gets, its path read exactly as
+     * fetch() reads it (still %-escaped), so the route found here is the one that reads the body.
      */
-    async routeBodyLimit(pathname, method) {
+    async routeBodyLimit(url, method) {
+      const pathname = new URL(url, 'http://x').pathname
       const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
       const found = !match(trimmed) && matchEndpoint(trimmed)
       if (!found) return undefined

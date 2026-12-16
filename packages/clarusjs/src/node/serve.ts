@@ -21,7 +21,7 @@ const TYPES: Record<string, string> = {
 // Files and folders the build leaves for hosts, not visitors (compared in lower case: some file systems ignore case).
 const HIDDEN = new Set(['_headers', '_redirects', '_routes.json', '.assetsignore', '_worker.js'])
 
-type App = { fetch(request: Request): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(pathname: string, method: string): Promise<number | undefined> }
+type App = { fetch(request: Request): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
 
 /** @see https://clarusjs.com/guide/deploy#node */
 export type ServeOptions = {
@@ -171,7 +171,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
         // The route's own limit, which may be above the site's (#1609); BODY_LIMIT still sets the site's.
-        const most = (await app.routeBodyLimit?.(inBase, req.method ?? 'GET')) ?? limit
+        const most = (await app.routeBodyLimit?.(req.url, req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return void res.writeHead(no).end()
         const response = await app.fetch(toRequest(req, origin, most, res))

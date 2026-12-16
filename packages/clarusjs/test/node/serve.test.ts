@@ -431,3 +431,21 @@ test('#1609: a route\'s own limit (defineHandler({ bodyLimit }), or a plain endp
     await new Promise((done) => server.close(done))
   }
 }, 120_000)
+
+test('#1609: a route\'s raised limit is looked up on the path fetch() routes on: an encoded path that reaches another route gets the site\'s', async () => {
+  const echo = 'export async function POST({ request }) { return new Response(String((await request.arrayBuffer()).byteLength)) }'
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/upload.ts': `export const config = { bodyLimit: 5000 }\n${echo}`,
+    'src/pages/api/[x].ts': echo,
+  })
+  await build(root, { api: { bodyLimit: 1000 } })
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+  try {
+    expect(await (await fetch(at('/api/upload'), { method: 'POST', body: 'x'.repeat(3000) })).text()).toBe('3000')
+    expect((await fetch(at('/api/%75pload'), { method: 'POST', body: 'x'.repeat(3000) })).status).toBe(413)
+  } finally {
+    await new Promise((done) => server.close(done))
+  }
+}, 120_000)
