@@ -8,6 +8,7 @@ import { isEndpointFile } from '../check/route-types.ts'
 import { normalizePath } from 'vite'
 import { routeError, routeFromFile } from '../server/handler.ts'
 import type { ModeTable } from '../server/modes.ts'
+import { PAGES, type Folder } from '../server/folders.ts'
 import type { Alias } from './aliases.ts'
 import { clientPages, componentLoaderOf, pageGraph, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
@@ -32,11 +33,11 @@ export type EntryContext = {
  * folder, two catch-alls of one folder), or a catch-all that isn't its route's last segment: each problem, on the file
  * it is reported at (`text`: the build's error). Files relative to the root, with forward slashes.
  */
-export function routeProblems(pages: string[]): { file: string; message: string; text: string }[] {
+export function routeProblems(pages: string[], folders: Folder[] = PAGES): { file: string; message: string; text: string }[] {
   const out: { file: string; message: string; text: string }[] = []
   const seen = new Map<string, string>()
   for (const file of pages) {
-    const route = routeFromFile(`/${file}`)
+    const route = routeFromFile(`/${file}`, folders)
     const error = routeError(route)
     if (error) {
       out.push({ file, message: error, text: `clarusjs: ${file}: ${error}` })
@@ -48,7 +49,7 @@ export function routeProblems(pages: string[]): { file: string; message: string;
     if (other !== undefined) {
       const message = shape.endsWith('/*')
         ? `${other} and ${file} are both catch-alls of ${shape.slice(0, -2) || '/'}: remove one`
-        : `${other} and ${file} are both the page ${routeFromFile(`/${other}`)}: rename or remove one`
+        : `${other} and ${file} are both the page ${routeFromFile(`/${other}`, folders)}: rename or remove one`
       out.push({ file, message, text: `clarusjs: ${message}` })
     } else seen.set(shape, file)
   }
@@ -56,24 +57,48 @@ export function routeProblems(pages: string[]): { file: string; message: string;
 }
 
 /** The build's error for the first of routeProblems, or undefined. */
-export const routeClash = (pages: string[]): string | undefined => routeProblems(pages)[0]?.text
+export const routeClash = (pages: string[], folders: Folder[] = PAGES): string | undefined => routeProblems(pages, folders)[0]?.text
 
-/** Throws when two page files are one route (routeClash). */
+/**
+ * Two endpoint files of one route in different folders (#1620): a page folder's and an API folder's, or two API
+ * folders'. Files from the root, as endpointFiles lists them.
+ */
+export function endpointClash(endpoints: string[], folders: Folder[]): string | undefined {
+  const seen = new Map<string, string>()
+  for (const file of endpoints) {
+    const shape = routeFromFile(`/${file}`, folders).replace(/\/\[[^/\]]+\](?=\/|$)/g, '/[]')
+    const other = seen.get(shape)
+    if (other !== undefined) return `clarusjs: ${other} and ${file} are both the endpoint ${routeFromFile(`/${file}`, folders)}: rename or remove one`
+    seen.set(shape, file)
+  }
+  return undefined
+}
+
+/** Throws when two page files are one route (routeClash), or two endpoint files (endpointClash). */
 export function checkRouteClash(root: string, files: Files): void {
-  const clash = routeClash(files.pages(root).map((f) => relative(root, f).split(sep).join('/')))
+  const clash = routeClash(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), files.folders) ??
+    endpointClash(endpointFiles(root, files.folders).filter((f) => exportedMethods(readFileSync(resolve(root, f), 'utf8'))?.length !== 0), files.folders)
   if (clash) throw new Error(clash)
 }
 
-/** The server entry's code. */
-/** src/pages .ts files that export no method (helper modules), as /src/… ids. */
-function helperModules(root: string): string[] {
+/** Every endpoint file (a .ts in a route folder, not a loader, declaration or + file), from the root, with forward slashes. */
+export function endpointFiles(root: string, folders: Folder[] = PAGES): string[] {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
-  return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).split(sep).join('/')).filter((f) => isEndpointFile(f) && exportedMethods(readFileSync(resolve(root, f), 'utf8'))?.length === 0).map((f) => `/${f}`).sort()
+  return folders.flatMap((f) => walk(resolve(root, f.dir))).map((f) => relative(root, f).split(sep).join('/')).filter((f) => isEndpointFile(f, folders))
 }
 
+/** The route folders' .ts files that export no method (helper modules), as /src/… ids. */
+function helperModules(root: string, folders: Folder[]): string[] {
+  return endpointFiles(root, folders).filter((f) => exportedMethods(readFileSync(resolve(root, f), 'utf8'))?.length === 0).map((f) => `/${f}`).sort()
+}
+
+/** The server entry's code. */
 export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls }: EntryContext): string {
   checkRouteClash(root, files)
-  const glob = (dir: string) => JSON.stringify(extensions.map((e) => `${dir}/**/*${e}`))
+  const folders = files.folders
+  const pageDirs = folders.filter((f) => !f.api).map((f) => `/${f.dir}`)
+  const dirs = folders.map((f) => `/${f.dir}`)
+  const glob = (patterns: string[]) => JSON.stringify(patterns)
   // Dev (#1170): a source URL under Vite's base (the build's URLs carry it already). In dev the base is a path.
   const dev = (url: string) => base.replace(/\/$/, '') + url
   const loaderUrl = urls?.get(LOADER_ENTRY) ?? dev('/cl-loader.js')
@@ -85,14 +110,14 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   // Each page's component loaders (#97): those of the components it uses, by Vite path.
   const componentLoaders: Record<string, string[]> = {}
   for (const [route, { components }] of graph) {
-    const loaders = components.map((c) => componentLoaderOf(root, c)).filter((f): f is string => !!f && !relative(root, f).startsWith('..'))
+    const loaders = components.map((c) => componentLoaderOf(root, c, files.folders)).filter((f): f is string => !!f && !relative(root, f).startsWith('..'))
     if (loaders.length) componentLoaders[route] = loaders.map((f) => `/${relative(root, f).split(sep).join('/')}`).sort()
   }
   // Dev (#728): each component the page uses that has a <style>, as its own stylesheet, in the order the build's one
   // stylesheet has them (so rules of equal specificity come out the same), after the page's imported sheets.
   // The components the pages use (not every reachable one: walking them all costs most of a rebuild), each with a
   // <style>, in the build's order (styleOrder): as src/ lists them, then the rest (packages) by path.
-  const pageOf = new Map(files.pages(root).map((p) => [routeFromFile(`/${relative(root, p).split(sep).join('/')}`), p]))
+  const pageOf = new Map(files.pages(root).map((p) => [routeFromFile(`/${relative(root, p).split(sep).join('/')}`, files.folders), p]))
   const key = (f: string) => normalizePath(real(f))
   const used = new Map<string, string>()
   if (!urls) for (const [route, { components }] of graph) for (const f of [...components, pageOf.get(route) ?? '']) if (f && !used.has(key(f))) used.set(key(f), f)
@@ -124,22 +149,24 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   return `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
     `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
-    `registerViews(import.meta.glob(${JSON.stringify(['/src/**/*.tscl', ...extensions.slice(1).map((e) => `/src/pages/**/*${e}`)])}))\n` +
+    `registerViews(import.meta.glob(${glob(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}))\n` +
     `export { render }\n` +
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
-    `export const __cl_endpoints = import.meta.glob(['/src/pages/**/*.ts', '!/src/pages/**/*.load.ts', '!/src/pages/**/*.d.ts', '!/src/pages/**/+*'])\n` +
-    `export default createHandler(import.meta.glob(${glob('/src/pages')}), {\n` +
+    `export const __cl_endpoints = import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))})\n` +
+    `export default createHandler(import.meta.glob(${glob(pageDirs.flatMap((d) => extensions.map((e) => `${d}/**/*${e}`)))}), {\n` +
     `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
-    `  data: import.meta.glob('/src/pages/**/*.load.ts'),\n` +
-    // Component loaders (#97): a .load.ts next to a component outside src/pages, run for the pages that use it.
+    `  data: import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/*.load.ts`))}),\n` +
+    // The route folders (#1620): each file's route, guards and folder options.
+    `  folders: ${JSON.stringify(folders)},\n` +
+    // Component loaders (#97): a .load.ts next to a component outside the route folders, run for the pages that use it.
     `  componentLoaders: ${JSON.stringify(componentLoaders)},\n` +
     // A folder layout's +layout.load.ts too (#472): a glob of its own, since the ! above would drop it.
-    `  componentData: { ...import.meta.glob(['/src/**/*.load.ts', '!/src/pages/**']), ...import.meta.glob('/src/pages/**/+layout.load.ts') },\n` +
-    // Endpoints: the other .ts files under src/pages, exporting GET, POST, … (see the server reference).
-    `  guards: import.meta.glob('/src/pages/**/+guard.{ts,js,mts,mjs}'),\n` +
+    `  componentData: { ...import.meta.glob(${glob(['/src/**/*.load.ts', ...dirs.map((d) => `!${d}/**`)])}), ...import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/+layout.load.ts`))}) },\n` +
+    // Endpoints: the other .ts files in the route folders, exporting GET, POST, … (see the server reference).
+    `  guards: import.meta.glob(${glob(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}),\n` +
     `  endpoints: __cl_endpoints,\n` +
     // Helper modules (#1595): .ts files there that export no method, read from their source; not server routes.
-    `  helpers: ${JSON.stringify(helperModules(root))},\n` +
+    `  helpers: ${JSON.stringify(helperModules(root, folders))},\n` +
     `  modes: ${JSON.stringify(modes)},\n` +
     `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
     `  client: ${JSON.stringify(client)},\n` +

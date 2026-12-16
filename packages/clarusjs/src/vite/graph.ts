@@ -12,11 +12,14 @@ import { modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
 import { guardFiles, isPageFile, routeFromFile } from '../server/handler.ts'
 import { iconsFor, real } from './shared.ts'
 import { folderLayouts } from './folder-layouts.ts'
+import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 
 /** How the plugin finds and reads component files: .tscl, plus the extensions of its page sources. */
 export type Files = {
   find(dir: string): string[]
-  /** The page files under src/pages: not the + files (layouts). */
+  /** The route folders (#1620), page folders first. */
+  folders: Folder[]
+  /** The page files in the page folders: not the + files (layouts). */
   pages(root: string): string[]
   /** A page's folder and config layouts (#456), for compile(); undefined for other files. */
   layouts(file: string, root: string): string[] | undefined
@@ -118,7 +121,7 @@ export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Ma
     for (const layout of pageLayouts(root, file, files)) collect(resolve(root, `.${layout}`), css, seen)
     collect(file, css, seen)
     seen.delete(file)
-    pages.set(routeFromFile(`/${relative(root, file).split(sep).join('/')}`), { css, components: [...seen] })
+    pages.set(routeFromFile(`/${relative(root, file).split(sep).join('/')}`, files.folders), { css, components: [...seen] })
   }
   return pages
 }
@@ -137,8 +140,8 @@ export function pageLayouts(root: string, file: string, files: Files): string[] 
 export function routeParts(root: string, files: Files): RouteParts[] {
   return files.pages(root).map((file) => {
     const rel = relative(root, file).split(sep).join('/')
-    const guards = guardFiles(rel).flatMap((names) => names.find((name) => existsSync(resolve(root, name))) ?? [])
-    return { route: routeFromFile(`/${rel}`), layouts: pageLayouts(root, file, files).map((l) => l.replace(/^\//, '')), guards }
+    const guards = guardFiles(rel, files.folders).flatMap((names) => names.find((name) => existsSync(resolve(root, name))) ?? [])
+    return { route: routeFromFile(`/${rel}`, files.folders), layouts: pageLayouts(root, file, files).map((l) => l.replace(/^\//, '')), guards }
   })
 }
 
@@ -146,25 +149,25 @@ export function routeParts(root: string, files: Files): RouteParts[] {
  * A page's layouts (#456), outermost first, as root paths: the config layouts whose patterns take its route, then each
  * +layout.tscl from src/pages down to its folder. None for a file that isn't a page.
  */
-export function layoutsFor(root: string, file: string, config: LayoutConfig[]): string[] | undefined {
+export function layoutsFor(root: string, file: string, config: LayoutConfig[], folders: Folder[] = PAGES): string[] | undefined {
   // Each once (#847): one listed twice, or both in the config and a folder layout, would wrap the page twice.
-  const chain = layoutChain(root, file, config)
+  const chain = layoutChain(root, file, config, folders)
   return chain && [...new Set(chain)]
 }
 
 type LayoutConfig = { layout: string; include?: string[]; exclude?: string[] }
 
 /** layoutsFor's chain as configured, duplicates and all. */
-function layoutChain(root: string, file: string, config: LayoutConfig[]): string[] | undefined {
-  const pages = resolve(root, 'src/pages')
-  const rel = relative(pages, file)
-  if (rel.startsWith('..') || isAbsolute(rel) || !isPageFile(file.split(sep).join('/'))) return undefined
-  const route = routeFromFile(`/src/pages/${rel.split(sep).join('/')}`)
+function layoutChain(root: string, file: string, config: LayoutConfig[], folders: Folder[] = PAGES): string[] | undefined {
+  const rel = relative(root, file)
+  const pageFolders = folders.filter((f) => !f.api)
+  if (rel.startsWith('..') || isAbsolute(rel) || !isPageFile(file.split(sep).join('/')) || !folderOf(rel.split(sep).join('/'), pageFolders)) return undefined
+  const route = routeFromFile(`/${rel.split(sep).join('/')}`, folders)
   return [
     ...config
       .filter((l) => (l.include ?? ['/*']).some((p) => routeMatches(route, p)) && !(l.exclude ?? []).some((p) => routeMatches(route, p)))
       .map((l) => l.layout.replace(/^\.\//, '/')), // './src/x' is the root path '/src/x' (#1077)
-    ...folderLayouts(root, file) ?? [],
+    ...folderLayouts(root, file, pageFolders.map((f) => f.dir)) ?? [],
   ]
 }
 
@@ -175,7 +178,7 @@ function layoutChain(root: string, file: string, config: LayoutConfig[]): string
  */
 export function layoutWarnings(root: string, files: Files, config: LayoutConfig[]): string[] {
   const out: string[] = []
-  const pages = files.pages(root).map((file) => ({ file, route: routeFromFile(`/${relative(root, file).split(sep).join('/')}`) }))
+  const pages = files.pages(root).map((file) => ({ file, route: routeFromFile(`/${relative(root, file).split(sep).join('/')}`, files.folders) }))
   if (!pages.length) return out
   config.forEach((l, i) => {
     for (const key of ['include', 'exclude'] as const) for (const p of l[key] ?? []) {
@@ -203,7 +206,7 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
   const add = (map: Map<string, string[]>, key: string, route: string) => { if (!map.has(key)) map.set(key, []); map.get(key)!.push(route) }
   for (const { file, route } of pages) {
     if (!pageLayouts(root, file, files).length) continue // none, or @layout none
-    const chain = layoutChain(root, file, config) ?? []
+    const chain = layoutChain(root, file, config, files.folders) ?? []
     for (const layout of new Set(chain.filter((l, i) => chain.indexOf(l) !== i))) add(twice, layout, route)
     const unique = [...new Set(chain)]
     const documents = unique.filter(rendersHtml)
@@ -223,12 +226,12 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
 }
 
 /**
- * A component's loader (#97): a .load.ts next to a .tscl outside src/pages (there it's the page's data), or none. A
- * folder layout's is its +layout.load.ts (#472).
+ * A component's loader (#97): a .load.ts next to a .tscl outside the route folders (there it's the page's data), or
+ * none. A folder layout's is its +layout.load.ts (#472).
  */
-export function componentLoaderOf(root: string, file: string): string | undefined {
+export function componentLoaderOf(root: string, file: string, folders: Folder[] = PAGES): string | undefined {
   if (!file.endsWith('.tscl')) return undefined
-  if (real(file).startsWith(real(resolve(root, 'src/pages')) + sep) && !file.endsWith(`${sep}+layout.tscl`) && !file.endsWith('/+layout.tscl')) return undefined
+  if (folders.some((f) => real(file).startsWith(real(resolve(root, f.dir)) + sep)) && !file.endsWith(`${sep}+layout.tscl`) && !file.endsWith('/+layout.tscl')) return undefined
   const loader = file.replace(/\.tscl$/, '.load.ts')
   return existsSync(loader) ? loader : undefined
 }
@@ -237,7 +240,7 @@ export function componentLoaderOf(root: string, file: string): string | undefine
 export function clientPages(appRoot: string, modes: ModeTable, files: Files): Map<string, string> {
   const pages = new Map<string, string>()
   for (const file of files.pages(appRoot)) {
-    const route = routeFromFile(`/${relative(appRoot, file).split(sep).join('/')}`)
+    const route = routeFromFile(`/${relative(appRoot, file).split(sep).join('/')}`, files.folders)
     if (modeFor(route, modes) === 'client') pages.set(route, file)
   }
   return pages

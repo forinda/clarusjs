@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { exportedMethods } from '../check/endpoint-exports.ts'
 import { isPageFile, routeFromFile, routeOrder, routeRegex } from '../server/handler.ts'
+import { PAGES, type Folder } from '../server/folders.ts'
 import type { Attach, Manifest, RouteInfo } from '../vite/manifest.ts'
 
 export type ExplainResult = { exitCode: 0 | 1; text: string; json: string }
@@ -68,8 +69,8 @@ export type FlowStep = {
   note?: string
 }
 export type FlowTrace = { route: string; flow: Flow; steps: FlowStep[] }
-/** What explain reads from the project besides the manifest: src/pages' files (root-relative), handle() in src/server.ts, and a file test. */
-export type ProjectFiles = { pages: string[]; handle: boolean; exists(file: string): boolean }
+/** What explain reads from the project besides the manifest: the route folders' files (root-relative), handle() in src/server.ts, and a file test. `folders`: the route folders (#1620), default src/pages. */
+export type ProjectFiles = { pages: string[]; handle: boolean; exists(file: string): boolean; folders?: Folder[] }
 
 const FLOW_TITLE: Record<Flow, string> = { full: 'full load', fragment: 'fragment navigation', back: 'Back or Forward', client: 'client navigation', endpoint: 'request' }
 
@@ -78,7 +79,7 @@ const FLOW_TITLE: Record<Flow, string> = { full: 'full load', fragment: 'fragmen
  * each in the server's route order (routeOrder). `file`: its source in src/pages, when the project has it.
  */
 function lookup(manifest: Manifest, path: string, project?: ProjectFiles): { key: string; file?: string; endpoint: boolean } | undefined {
-  const sorted = (files: string[]) => files.map((file) => ({ file, route: routeFromFile(`/${file}`) })).sort((a, b) => routeOrder(a.route, b.route))
+  const sorted = (files: string[]) => files.map((file) => ({ file, route: routeFromFile(`/${file}`, project?.folders) })).sort((a, b) => routeOrder(a.route, b.route))
   const sources = (project?.pages ?? []).filter((f) => isPageFile(`/${f}`) && !/\.(load|d)\.ts$/.test(f))
   // Endpoints are the .ts files that export a handler; pages the .tscl files and the build's other page files (a .json
   // beside an endpoint is neither, #1590 review), matched first. See projectFiles.
@@ -198,9 +199,8 @@ function describeFlow(path: string, key: string, t: FlowTrace): string {
 // Whether a module exports a handler at run time, as the server checks. One that doesn't parse is left an endpoint.
 const answers = (src: string): boolean => exportedMethods(src)?.length !== 0
 
-/** The project's src/pages files and handle(), for flowTrace. */
-function projectFiles(root: string): ProjectFiles {
-  const pagesDir = resolve(root, 'src/pages')
+/** The project's route folders' files and handle(), for flowTrace. */
+function projectFiles(root: string, folders: Folder[] = PAGES): ProjectFiles {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   let server = ''
   try { server = readFileSync(resolve(root, 'src/server.ts'), 'utf8') } catch {}
@@ -211,14 +211,15 @@ function projectFiles(root: string): ProjectFiles {
   return {
     // A .ts exporting no handler is a helper, not an endpoint (the server answers 404 there), read from its source.
     // ponytail: handlers only re-exported (export * from) aren't seen.
-    pages: walk(pagesDir).map((f) => relative(root, f).split(sep).join('/'))
+    pages: folders.flatMap((f) => walk(resolve(root, f.dir))).map((f) => relative(root, f).split(sep).join('/'))
       .filter((f) => (f.endsWith('.ts') ? answers(text(f)) : f.endsWith('.tscl') || entry.includes(`"/${f}"`))),
     handle: /\bexport\s+(?:(?:const|let|var)\s+handle\b|(?:async\s+)?function\s*\*?\s*handle\b|\{[^}]*\bhandle\b[^}]*\})/.test(server),
     exists: (file) => existsSync(resolve(root, file)),
+    folders,
   }
 }
 
-export function explain(options: { root: string; route?: string; flow?: Flow }): ExplainResult {
+export function explain(options: { root: string; route?: string; flow?: Flow; folders?: Folder[] }): ExplainResult {
   let manifest: Manifest
   try {
     manifest = JSON.parse(readFileSync(resolve(options.root, 'dist/clarusjs-manifest.json'), 'utf8')) as Manifest
@@ -232,7 +233,7 @@ export function explain(options: { root: string; route?: string; flow?: Flow }):
   }
   // The path alone: a query or #hash doesn't choose the route.
   const path = options.route.replace(/[?#].*$/, '').replace(/(.)\/+$/, '$1') || '/'
-  const project = projectFiles(options.root)
+  const project = projectFiles(options.root, options.folders)
   const found = lookup(manifest, path, project)
   const key = found?.key
   const route = key && manifest.routes[key]

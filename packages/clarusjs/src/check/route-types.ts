@@ -5,9 +5,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { relative, resolve } from 'node:path'
 import { exportedMethods } from './endpoint-exports.ts'
 import { endpointsDeclaration, routesDeclaration } from './generate.ts'
+import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 
-/** A file the server serves as an endpoint, if it exports a method: a .ts under src/pages, not a loader, declaration or +file. */
-export const isEndpointFile = (file: string): boolean => /^src\/pages\/(.*\/)?[^/+][^/]*\.ts$/.test(file) && !/\.(load|d)\.ts$/.test(file)
+/** A file the server serves as an endpoint, if it exports a method: a .ts in a route folder, not a loader, declaration or +file. */
+export const isEndpointFile = (file: string, folders: Folder[] = PAGES): boolean => {
+  const rest = folderOf(file, folders)?.rest
+  return rest !== undefined && /^(.*\/)?[^/+][^/]*\.ts$/.test(rest) && !/\.(load|d)\.ts$/.test(rest)
+}
 
 // Each endpoint file's methods by its path, kept until its size or mtime changes: the dev server writes the types on
 // every save under src/pages, so only the saved file is parsed again (#1604).
@@ -25,13 +29,13 @@ export function methodsOf(file: string): string[] | null {
 }
 
 /** Writes both files (only those whose text changed); true when one did. */
-export function writeRouteTypes(root: string): boolean {
+export function writeRouteTypes(root: string, folders: Folder[] = PAGES): boolean {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
-  const files = walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/'))
-  const endpoints = files.filter(isEndpointFile).map((file) => ({ file, methods: methodsOf(resolve(root, file)) }))
+  const files = folders.flatMap((f) => walk(resolve(root, f.dir))).map((f) => relative(root, f).replace(/\\/g, '/'))
+  const endpoints = files.filter((f) => isEndpointFile(f, folders)).map((file) => ({ file, methods: methodsOf(resolve(root, file)) }))
   mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
   let changed = false
-  for (const [name, text] of [['routes.d.ts', routesDeclaration(files)], ['endpoints.d.ts', endpointsDeclaration(endpoints)]] as const) {
+  for (const [name, text] of [['routes.d.ts', routesDeclaration(files, folders)], ['endpoints.d.ts', endpointsDeclaration(endpoints, folders)]] as const) {
     const at = resolve(root, '.clarusjs', name)
     if (existsSync(at) && readFileSync(at, 'utf8') === text) continue
     writeFileSync(at, text)

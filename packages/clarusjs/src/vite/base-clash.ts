@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { basePath } from '../server/head.ts'
 import { segmentParam } from '../server/handler.ts'
+import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 
 /**
  * Paths that start with the base itself (base `/about/`: the route `/about`, the public file `/about/logo.png`): their
@@ -51,22 +52,30 @@ export function publicFiles(dir: string | false): string[] {
  * Public files under a folder a +guard protects, with the guard ("/members/a.pdf (members/+guard.ts)"): public/ is
  * served before any route, so no guard runs for them. The site-wide src/pages/+guard isn't counted.
  */
-export function publicUnderGuards(files: readonly string[], guards: readonly string[]): string[] {
-  const folders = guards.map((g) => g.replace(/^src\/pages\//, '')).filter((g) => g.includes('/'))
-  return files.flatMap((file) => folders.filter((g) => file.startsWith(`/${g.slice(0, g.lastIndexOf('/'))}/`)).map((g) => `${file} (${g})`))
+export function publicUnderGuards(files: readonly string[], guards: readonly string[], folders: Folder[] = PAGES): string[] {
+  // Each guard's URL folder: its route folder's prefix and its folder in there (#1620).
+  const at = guards.flatMap((g) => {
+    const found = folderOf(g, folders)
+    if (!found) return []
+    const path = found.prefix + (found.rest.includes('/') ? `/${found.rest.slice(0, found.rest.lastIndexOf('/'))}` : '')
+    return path ? [{ path, name: found.rest }] : []
+  })
+  return files.flatMap((file) => at.filter((g) => file.startsWith(`${g.path}/`)).map((g) => `${file} (${g.name})`))
 }
 
-/** The guards under src/pages, as root-relative paths. */
-export function guardsIn(root: string): string[] {
-  try {
-    return readdirSync(join(root, 'src/pages'), { recursive: true, encoding: 'utf8' }).map((f) => `src/pages/${f.split(sep).join('/')}`).filter((f) => /(^|\/)\+guard\.[cm]?[jt]s$/.test(f))
-  } catch {
-    return []
-  }
+/** The guards in the route folders, as root-relative paths. */
+export function guardsIn(root: string, folders: Folder[] = PAGES): string[] {
+  return folders.flatMap((folder) => {
+    try {
+      return readdirSync(join(root, folder.dir), { recursive: true, encoding: 'utf8' }).map((f) => `${folder.dir}/${f.split(sep).join('/')}`).filter((f) => /(^|\/)\+guard\.[cm]?[jt]s$/.test(f))
+    } catch {
+      return []
+    }
+  })
 }
 
 /** Throws when a public file sits under a guarded folder (build and dev alike, so it can't pass in dev and leak later). */
-export function checkPublicGuards(root: string, publicDir: string | false): void {
-  const found = publicUnderGuards(publicFiles(publicDir), guardsIn(root))
+export function checkPublicGuards(root: string, publicDir: string | false, folders: Folder[] = PAGES): void {
+  const found = publicUnderGuards(publicFiles(publicDir), guardsIn(root, folders), folders)
   if (found.length) throw new Error(`clarusjs: public files are served before any route, so their folder's guard never runs for them: ${found.join(', ')}. Move them out of public/ and serve them from an endpoint under the guard.`)
 }

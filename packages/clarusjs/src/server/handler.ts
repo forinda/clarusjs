@@ -241,11 +241,13 @@ type GuardModule = { guard?: Guard }
 
 const GUARD_EXTENSIONS = ['ts', 'js', 'mts', 'mjs']
 /** @internal The +guard files over a page file, outer first; x.tscl counts as inside x/. */
-export function guardFiles(file: string): string[][] {
-  const parts = file.replace(/^\/?src\/pages\//, '').split('/')
+export function guardFiles(file: string, folders: Folder[] = PAGES): string[][] {
+  const found = folderOf(file, folders)
+  const dir = found?.dir ?? 'src/pages'
+  const parts = (found?.rest ?? file.replace(/^\/?src\/pages\//, '')).split('/')
   const stem = parts.pop()!.replace(/\.[^.]+$/, '')
-  const folders = stem === 'index' ? parts : [...parts, stem]
-  return folders.map((_, i) => i).concat(folders.length).map((i) => GUARD_EXTENSIONS.map((ext) => ['src/pages', ...folders.slice(0, i), `+guard.${ext}`].join('/')))
+  const below = stem === 'index' ? parts : [...parts, stem]
+  return below.map((_, i) => i).concat(below.length).map((i) => GUARD_EXTENSIONS.map((ext) => [dir, ...below.slice(0, i), `+guard.${ext}`].join('/')))
 }
 
 /**
@@ -307,6 +309,7 @@ export { defineHandler, endpointSchemas } from './endpoint.ts'
 export { eventStream, type EventStream, type ServerEvent } from './event-stream.ts'
 import { endpointSchemas, problem } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
+import { folderOf, PAGES, type Folder } from './folders.ts'
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
@@ -425,9 +428,10 @@ export function isPageFile(file: string): boolean {
 }
 
 /** @internal clarusjs's own build and server code call this; apps don't. */
-export function routeFromFile(file: string): string {
-  const path = file.replace(/^.*?\/src\/pages/, '').replace(/\.[^./]+$/, '').replace(/\/index$/, '')
-  return path || '/'
+export function routeFromFile(file: string, folders: Folder[] = PAGES): string {
+  const found = folderOf(file, folders)
+  const path = (found ? `/${found.rest}` : file).replace(/\.[^./]+$/, '').replace(/\/index$/, '')
+  return ((found?.prefix ?? '') + path) || '/'
 }
 
 /** @internal clarusjs's own build and server code call this; apps don't. */
@@ -472,19 +476,22 @@ export function createHandler(
     endpoints?: Record<string, () => Promise<EndpointModule>>
     /** Endpoint files the build found to export no method (helper modules): not server routes (#1595). @internal */
     helpers?: string[]
+    /** The route folders (#1620): each file's route (a folder's prefix), its guards, and its folder's options. */
+    folders?: Folder[]
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
+  const folders = options.folders ?? PAGES
   options = { ...options, data: detached(options.data), guards: detached(options.guards), componentData: detached(options.componentData), endpoints: detached(options.endpoints) }
   // Static routes first, then dynamic ones with more fixed segments first: /users/new beats /users/[id] (byOrder).
   const routes: Route[] = Object.entries(pages)
     .filter(([file]) => isPageFile(file))
-    .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file), file) }))
+    .map(([file, load]) => ({ path: routeFromFile(file, folders), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file, folders), file) }))
     .sort(byOrder)
   // Endpoints (src/pages/api/items.ts → /api/items), matched after pages; most fixed segments first, as for pages.
   const endpointRoutes = Object.entries(options.endpoints ?? {})
     .filter(([file]) => isPageFile(file)) // +guard.ts is a guard, not an endpoint
-    .map(([file, load]) => ({ path: routeFromFile(file), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file), file) }))
+    .map(([file, load]) => ({ path: routeFromFile(file, folders), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file, folders), file) }))
     .sort(byOrder)
   const matchEndpoint = (pathname: string) => {
     for (const route of endpointRoutes) {
@@ -518,8 +525,8 @@ export function createHandler(
    * built once (not 'server') can't read cookies or headers in its guards, as in load(). Throws naming the guard.
    */
   async function guarded(file: string, once: boolean, context: GuardContext): Promise<Response | undefined> {
-    const route = routeFromFile(`/${file.replace(/^\//, '')}`)
-    for (const names of guardFiles(file)) {
+    const route = routeFromFile(`/${file.replace(/^\//, '')}`, folders)
+    for (const names of guardFiles(file, folders)) {
       if (context.request.signal.aborted) return gone() // the client gone (#868): no next guard
       const key = names.map((name) => `/${name}`).find((name) => guards[name])
       if (!key) continue
@@ -539,7 +546,7 @@ export function createHandler(
   }
   const modes = options.modes ?? {}
   /** A client route under a +guard (#1545): its markup stays public files, its __data.json is answered per request. */
-  const guardedData = (route: Route) => modeFor(route.path, modes) === 'client' && guardFiles(route.file).some((names) => names.some((name) => guards[`/${name}`]))
+  const guardedData = (route: Route) => modeFor(route.path, modes) === 'client' && guardFiles(route.file, folders).some((names) => names.some((name) => guards[`/${name}`]))
   const loaderUrl = options.loaderUrl ?? '/cl-loader.js'
   // A fragment from another deploy than the page's is refused by the navigator, which then loads the page (#923).
   const buildMeta = options.build && options.fragments ? `<meta name="cl-build" content="${escape(options.build)}">` : ''
@@ -618,7 +625,7 @@ export function createHandler(
       if (!found) return undefined
       let mod: EndpointModule & { config?: { bodyLimit?: unknown } }
       try { mod = await found.route.load() } catch { return undefined } // fetch() reports the failure
-      return limitOf(endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit) ?? fileLimit(mod)
+      return limitOf(endpointSchemas(mod[method as keyof EndpointModule])?.bodyLimit) ?? fileLimit(mod) ?? folderOf(found.route.file, folders)?.bodyLimit
     },
     /** Routes rendered per request ('server' mode), as their files name them. */
     serverRoutes: [...routes.filter((r) => modeFor(r.path, modes) === 'server').map((r) => r.path), ...routes.filter(guardedData).map((r) => `${r.path.replace(/\/$/, '')}/${DATA}`), ...endpointRoutes.filter((r) => !options.helpers?.includes(`/${r.file}`)).map((r) => r.path)].sort(),
@@ -813,9 +820,9 @@ export function createHandler(
           return failure(`${found.route.file}: import failed: ${(err as Error)?.message ?? err}`, err)
         }
         const context = { request, params: found.params, cookies, locals, url: new URL(request.url), platform: platforms.get(request) }
-        // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), else the site's;
-        // not enumerable, so not in what a handler spreads.
-        Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? siteLimit })
+        // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), its folder's
+        // (api.dirs, #1620), else the site's; not enumerable, so not in what a handler spreads.
+        Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderOf(found.route.file, folders)?.bodyLimit ?? siteLimit })
         const response = await callEndpoint(found.route.file, mod, context, { ...options, report })
         if (response) return response
       }

@@ -99,6 +99,17 @@ On a host, the adapters send a server catch-all's paths to the server:
 This site has a catch-all endpoint: [/api/demo-rest/a/b](/api/demo-rest/a/b) answers `{"path":"a/b"}`, from `src/pages/api/demo-rest/[...path].ts`.
 :::
 
+## Other page folders {since=0.30.0}
+
+Pages can come from other folders than `src/pages`, each mounted at a path: the [`pages`](/reference/vite-plugin#pages) option lists them. A section kept apart from the rest of the site, say:
+
+```ts
+// vite.config.ts
+clarusjs({ pages: [{ dir: 'src/pages' }, { dir: 'src/marketing', prefix: '/promo' }] })
+```
+
+Now `src/marketing/index.tscl` is `/promo` and `src/marketing/sale.tscl` is `/promo/sale`. Everything that works in `src/pages` works there: dynamic and catch-all routes, `.load.ts` files, `+layout.tscl` and `+guard.ts`, endpoints. To keep endpoints in a folder of their own, list it in [`api.dirs`](/reference/vite-plugin#apidirs) instead.
+
 ## Listing the pages to build
 
 A static build has to know which pages a dynamic route has. Export `entries()` from a `.load.ts` file next to the page; it returns one object per page, and may be async.

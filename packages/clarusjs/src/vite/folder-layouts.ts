@@ -15,12 +15,16 @@ export function appRootOf(file: string): string | undefined {
 
 /**
  * A page's folder layouts, outermost first, as root paths (`/src/pages/docs/+layout.tscl`); undefined for a file that
- * isn't a page: outside src/pages, or a + file (a layout, a guard), as `isPageFile` (server/handler.ts) has it.
+ * isn't a page: outside the page folders (`dirs`, from the root), or a + file (a layout, a guard), as `isPageFile`
+ * (server/handler.ts) has it.
+ * ponytail: the editor (appRootOf, no Vite config) knows src/pages only; pages in other folders get their layouts from
+ * `clarusjs check` and the build.
  */
-export function folderLayouts(root: string, file: string): string[] | undefined {
-  const pages = resolve(root, 'src/pages')
+export function folderLayouts(root: string, file: string, dirs: string[] = ['src/pages']): string[] | undefined {
+  const pages = dirs.map((d) => resolve(root, d)).find((d) => { const r = relative(d, file); return !r.startsWith('..') && !isAbsolute(r) })
+  if (!pages) return undefined
   const rel = relative(pages, file)
-  if (rel.startsWith('..') || isAbsolute(rel) || /(^|[\\/])\+[^\\/]*$/.test(rel)) return undefined
+  if (/(^|[\\/])\+[^\\/]*$/.test(rel)) return undefined
   // In dev, adding or removing a +layout.tscl compiles the pages under it again (configureServer: relayout).
   const out: string[] = []
   const folders = dirname(rel) === '.' ? [] : dirname(rel).split(sep)

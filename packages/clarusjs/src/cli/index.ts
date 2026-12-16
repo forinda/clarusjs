@@ -43,8 +43,10 @@ program
   .option('--root <dir>', 'project folder', '.')
   .option('--json', 'print the route manifest entry (or, with --flow, the trace) as JSON')
   .option('--flow <kind>', 'trace one navigation to the route, step by step: full, fragment, back, client or endpoint')
-  .action((route: string | undefined, options: { root: string; json?: boolean; flow?: Flow }) => {
-    const result = explain({ root: options.root, route, flow: options.flow })
+  .action(async (route: string | undefined, options: { root: string; json?: boolean; flow?: Flow }) => {
+    // The route folders (#1620) from the Vite config, as check reads them; only to name a route's source file.
+    const { folders } = route === undefined ? { folders: undefined } : await loadProject(options.root)
+    const result = explain({ root: options.root, route, flow: options.flow, folders })
     if (result.exitCode) console.error(result.text)
     else console.log(options.json ? result.json : result.text)
     process.exitCode = result.exitCode

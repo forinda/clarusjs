@@ -7,6 +7,7 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
 import { routeFromFile } from '../server/handler.ts'
+import type { Folder } from '../server/folders.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
 import { reloadPages, trackSoft } from './hmr.ts'
@@ -43,12 +44,12 @@ function guardForwardConsole(server: ViteDevServer): void {
 }
 
 /** The endpoint manifest from the dev server (#1595): defineHandler() modules loaded through its SSR runner, fresh. */
-export function devManifest(server: ViteDevServer): Promise<EndpointEntry[]> {
+export function devManifest(server: ViteDevServer, folders: Folder[]): Promise<EndpointEntry[]> {
   return endpointEntries(server.config.root, fromModules(async (file) => {
     const env = server.environments.ssr
     if (!isRunnableDevEnvironment(env)) throw new Error('the ssr environment does not run modules')
     return env.runner.import(file)
-  }))
+  }), folders)
 }
 
 /** The plugin's configureServer. */
@@ -59,15 +60,15 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   server.middlewares.use('/__clarusjs/openapi.json', (_req, res) => {
     const pkg = resolve(server.config.root, 'package.json')
     const own = existsSync(pkg) ? (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: string; version?: string }) : {}
-    devManifest(server).then((entries) => {
+    devManifest(server, files.folders).then((entries) => {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(toOpenApi(entries, { title: own.name ?? 'app', version: own.version ?? '0.0.0' }, server.config.base), null, 2))
     }, (err: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(`clarusjs: couldn't list the endpoints: ${err.message}`))
   })
   guardForwardConsole(server)
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
-  const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`))
-  checkPublicGuards(server.config.root, server.config.publicDir)
+  const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`, files.folders))
+  checkPublicGuards(server.config.root, server.config.publicDir, files.folders)
   for (const clash of baseClashes(server.config.base, devRoutes, publicFiles(server.config.publicDir), Object.keys(options.redirects ?? {}))) {
     server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
   }
@@ -93,14 +94,16 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     if (islands) server.environments.client.hot.send({ type: 'full-reload' })
     else reloadPages(server, { t: Date.now(), islands: [] })
   }
-  const pagesDir = normalizePath(resolve(server.config.root, 'src/pages')) + '/'
+  // The route folders (#1620): a +layout.tscl in a page folder, a change in any (route types).
+  const pageDirs = files.folders.filter((f) => !f.api).map((f) => normalizePath(resolve(server.config.root, f.dir)) + '/')
+  const routeDirs = files.folders.map((f) => normalizePath(resolve(server.config.root, f.dir)) + '/')
   // A component file added or removed. A change to one is an ordinary module update.
   const addedOrRemoved = (file: string) => {
     const path = normalizePath(file)
     if (!isComponent(path)) return
     // A +layout.tscl (#472): the pages under its folder were compiled without it (or with it).
     const folder = dirname(path) + '/'
-    if (/\/\+layout\.tscl$/.test(path) && folder.startsWith(pagesDir)) return recompile((f) => normalizePath(f).startsWith(folder))
+    if (/\/\+layout\.tscl$/.test(path) && pageDirs.some((d) => folder.startsWith(d))) return recompile((f) => normalizePath(f).startsWith(folder))
     // Any other (#1133): any page or component may use its tag (an automatic name now, or none any more) or @import
     // it (which failed while it didn't exist).
     recompile(() => true)
@@ -112,14 +115,14 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   let typesTimer: ReturnType<typeof setTimeout> | undefined
   const writeTypes = (tell: boolean) => {
     try {
-      if (writeRouteTypes(server.config.root) && tell) server.environments.client.hot.send({ type: 'custom', event: 'clarusjs:routes', data: {} })
+      if (writeRouteTypes(server.config.root, files.folders) && tell) server.environments.client.hot.send({ type: 'custom', event: 'clarusjs:routes', data: {} })
     } catch (err) {
       server.config.logger.warn(`clarusjs: couldn't write .clarusjs/ route types: ${(err as Error).message}`)
     }
   }
   writeTypes(false)
   const pagesChanged = (file: string) => {
-    if (!normalizePath(file).startsWith(pagesDir)) return
+    if (!routeDirs.some((d) => normalizePath(file).startsWith(d))) return
     clearTimeout(typesTimer)
     typesTimer = setTimeout(() => writeTypes(true), 100)
   }

@@ -19,6 +19,7 @@ import { findClarusFiles, importedComponents, reachableComponents } from '../vit
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
+import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 import { routeProblems } from '../vite/server-entry.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
@@ -157,7 +158,7 @@ export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -175,9 +176,14 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   const generated = new Map<string, { file: string; source: string; original?: string; code: string; mappings: Mapping[]; loaderSpan?: [number, number]; fills?: Fill[]; events?: Fill[]; fromPackage?: boolean }>()
   const sources = options.sources ?? []
   const aliases = projectAliases(root, options.viteAliases)
-  // Every .tscl file, and the page sources' files under src/pages (elsewhere they are plain files, as in the build).
-  const pageFiles = findClarusFiles(resolve(root, 'src'), ['.tscl', ...sources.map((x) => x.extension)])
-    .filter((f) => f.endsWith('.tscl') || f.startsWith(resolve(root, 'src/pages') + sep))
+  // The route folders (#1620): a page is a file in a page folder.
+  const folders = options.folders ?? PAGES
+  const pageFolders = folders.filter((f) => !f.api)
+  const inPages = (path: string) => !!folderOf(posix(relative(root, path)), pageFolders)
+  // Every .tscl file, and the page sources' files in the page folders (elsewhere they are plain files, as in the build).
+  const exts = ['.tscl', ...sources.map((x) => x.extension)]
+  const pageFiles = [...new Set([resolve(root, 'src'), ...pageFolders.map((f) => resolve(root, f.dir))].flatMap((dir) => findClarusFiles(dir, exts)))]
+    .filter((f) => f.endsWith('.tscl') || inPages(f))
   const views: { file: string; source: string }[] = []
   const fixed: string[] = []
   // Children of islands render in the browser too: the build compiles them as render modules (?render), which can't
@@ -190,18 +196,17 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   })
   // One walk (#887 P9): what an island imports, and each client route's page (the plugin's routes table renders the page
   // and everything it uses in the browser), and all they reach.
-  const pagesDir = resolve(root, 'src/pages') + sep
   const browser: string[] = []
   for (const island of islands) {
     touch()
     browser.push(...importedComponents(root, realpathSync(island), readRaw, ['.tscl'], aliases, names))
   }
   for (const page of pageFiles) {
-    if (page.endsWith('.tscl') && page.startsWith(pagesDir) && modeFor(routeFromFile(`/${posix(relative(root, page))}`), options.routes ?? {}) === 'client') browser.push(page)
+    if (page.endsWith('.tscl') && inPages(page) && modeFor(routeFromFile(`/${posix(relative(root, page))}`, folders), options.routes ?? {}) === 'client') browser.push(page)
   }
   const inIslands = new Set(reachableComponents(root, browser, readRaw, ['.tscl'], aliases, names))
   // Routes the build refuses (#1347): a catch-all that isn't last, two files of one route; on the file named.
-  for (const p of routeProblems(pageFiles.filter((f) => f.startsWith(pagesDir) && isPageFile(posix(f))).map((f) => posix(relative(root, f))))) {
+  for (const p of routeProblems(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
     diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
   }
   for (const path of pageFiles) {
@@ -225,7 +230,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       }
     }
     try {
-      if (src) source = src.toTscl(original, path, { route: routeFromFile(`/${file}`), root, addDependency: () => {} })
+      if (src) source = src.toTscl(original, path, { route: routeFromFile(`/${file}`, folders), root, addDependency: () => {} })
     } catch (err) {
       diagnostics.push({ file, line: 1, column: 1, severity: 'error', code: 'clarus', message: (err as Error).message })
       continue
@@ -246,7 +251,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       diagnostics.push({ file, ...(src ? (at === null ? { line: 1, column: 1 } : position(original, at)) : { line: err.line, column: err.column }), severity, code: 'clarus', message })
     }
     // Its folder and config layouts wrap a page (#847): its top-level @slot fills are theirs, as in the build.
-    const layouts = layoutsFor(root, path, options.layouts ?? [])
+    const layouts = layoutsFor(root, path, options.layouts ?? [], folders)
     let generatedOk = true
     try {
       const loader = loaderOf(path)
@@ -347,7 +352,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // The routes: every page → its params, so href() from clarusjs/navigation only takes real routes. Also for apps'
   // own tsconfig (add .clarusjs/routes.d.ts to include).
   // The endpoints too: each route → its handlers, so api() from clarusjs/fetch only takes real endpoints (#1594).
-  writeRouteTypes(root)
+  writeRouteTypes(root, folders)
 
   // A component's server side as a DOM-environment test imports it (x.tscl?render, #894). A script file (no import or
   // export), so apps can include it in their own tsconfig too.
