@@ -2,6 +2,7 @@
      checks it and names it. --}}
 
 <script>
+  import { withBase } from 'clarusjs/navigation'
   let file = new Blob() // the chosen file (a File is a Blob); `chosen` says whether there is one
   let chosen = state('')
   let percent = state(-1) // -1: not sending
@@ -15,7 +16,7 @@
     const body = new FormData()
     body.append('file', file)
     xhr = new XMLHttpRequest()
-    xhr.open('POST', '/api/demo-file')
+    xhr.open('POST', withBase('/api/demo-file'))
     xhr.responseType = 'json'
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) percent = Math.round((e.loaded / e.total) * 100) }
     xhr.onload = () => {

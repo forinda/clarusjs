@@ -1,13 +1,14 @@
 {{-- The Streaming guide's demo: an EventSource reading /api/demo-events, an eventStream() endpoint. --}}
 
 <script>
+  import { withBase } from 'clarusjs/navigation'
   let ticks = state([])
   let running = state(false)
   let source
   function start() {
     ticks = []
     running = true
-    source = new EventSource('/api/demo-events')
+    source = new EventSource(withBase('/api/demo-events')) // a URL in a script gets the site's base this way
     source.addEventListener('tick', (e) => { ticks = [...ticks, JSON.parse(e.data).n] })
     source.addEventListener('done', stop)
   }

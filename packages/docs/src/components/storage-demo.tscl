@@ -3,6 +3,7 @@
 
 <script>
   import { request } from 'clarusjs/fetch'
+  import { withBase } from 'clarusjs/navigation'
   let file = new Blob()
   let chosen = state('')
   let busy = state(false)
@@ -18,9 +19,10 @@
     said = ''
     link = ''
     try {
-      const type = file.type || 'application/octet-stream'
-      const signed = await request('/api/demo-presign', { method: 'POST', body: { type, size: file.size } })
-      const put = await fetch(signed.url, { method: 'PUT', body: file, headers: { 'content-type': type } })
+      const picked = file // kept: picking another file while this one is signed doesn't change what is sent
+      const type = picked.type || 'application/octet-stream'
+      const signed = await request(withBase('/api/demo-presign'), { method: 'POST', body: { type, size: picked.size } })
+      const put = await fetch(withBase(signed.url), { method: 'PUT', body: picked, headers: { 'content-type': type } })
       if (!put.ok) throw new Error('The bucket refused it (' + put.status + ').')
       link = '/api/demo-bucket/' + signed.key
       said = 'Uploaded straight to the bucket as ' + signed.key + '.'

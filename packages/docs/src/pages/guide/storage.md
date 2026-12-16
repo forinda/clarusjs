@@ -14,7 +14,7 @@ description: "Files in S3, R2 and S3-compatible stores: the endpoint signs an up
 1. The island asks your endpoint for an upload URL, with the file's type and size.
 2. The endpoint checks the visitor, picks a key, and signs a `PUT` URL for it, valid for a minute.
 3. The browser `PUT`s the file to that URL.
-4. The island tells your endpoint it's done; the endpoint checks the object is there (a `HEAD`) before it records it.
+4. The island tells your endpoint it's done; the endpoint checks the object is there and its size (a `HEAD`) before it records it.
 
 Try it: this demo does steps 1 to 3 against a simulated bucket on this site, which takes a `PUT` only with a valid, unexpired signature.
 
@@ -42,17 +42,31 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { z } from 'zod'
 
-const s3 = new S3Client({ region: process.env.S3_REGION })
+// WHEN_REQUIRED: no checksum of an empty body in the URL, which some S3-compatible stores check against the upload.
+const s3 = new S3Client({ region: process.env.S3_REGION, requestChecksumCalculation: 'WHEN_REQUIRED' })
 const body = z.object({ type: z.enum(['image/png', 'image/jpeg', 'application/pdf']), size: z.number().max(50_000_000) })
 
 export const POST = defineHandler({ body }, async ({ body, locals }) => {
   const key = `uploads/${locals.user.id}/${crypto.randomUUID()}`
-  const command = new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, ContentType: body.type, ContentLength: body.size })
-  return { key, url: await getSignedUrl(s3, command, { expiresIn: 60 }) }
+  const command = new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, ContentType: body.type })
+  // content-type signed: a PUT with another type fails the signature check.
+  return { key, url: await getSignedUrl(s3, command, { expiresIn: 60, signableHeaders: new Set(['content-type']) }) }
 })
 ```
 
-Signing `ContentType` and `ContentLength` means the bucket refuses a `PUT` with another type or size than the one you checked.
+Signing `content-type` means the bucket refuses a `PUT` with another type than the one you checked. The size isn't bound by the URL: check it when the upload is done, and delete an object that's too large:
+
+```ts
+// src/pages/api/upload-done.ts: the island calls it with the key once the PUT succeeded
+import { DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
+
+const head = await s3.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: body.key }))
+if ((head.ContentLength ?? 0) > 50_000_000) {
+  await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: body.key }))
+  return Response.json({ error: 'Too large' }, { status: 413 })
+}
+// record it
+```
 
 ## Signing on Cloudflare Workers
 
@@ -115,6 +129,6 @@ The same code works with any store that speaks the S3 API (Backblaze B2, Digital
 ## Checks
 
 - **Pick the key on the server,** under the visitor's own prefix, and never from the file name.
-- **Check the type and size before signing,** and sign them, so the bucket enforces them.
+- **Check the type and size before signing,** and sign the type, so the bucket enforces it. The URL doesn't bind the size: check it afterwards.
 - **Keep the expiry short:** a minute is enough to start an upload.
-- **Confirm before you record it:** the browser saying it's done isn't proof; `HEAD` the key from the server.
+- **Confirm before you record it:** the browser saying it's done isn't proof; `HEAD` the key from the server, check its size, and delete it if it's too large.

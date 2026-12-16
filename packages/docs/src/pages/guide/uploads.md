@@ -66,13 +66,20 @@ On your own server (`clarusjs serve`), a plain endpoint can pass the body on as 
 // src/pages/api/files/[name].ts
 import type { RequestHandler } from 'clarusjs/server'
 import { createWriteStream } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { Writable } from 'node:stream'
 
 export const config = { bodyLimit: 500 * 1024 * 1024 } // 500 MB, this route only
 
 export const PUT: RequestHandler = async ({ request }) => {
   const key = crypto.randomUUID()
-  await request.body!.pipeTo(Writable.toWeb(createWriteStream(`/var/uploads/${key}`)))
+  const path = `/var/uploads/${key}`
+  try {
+    await request.body!.pipeTo(Writable.toWeb(createWriteStream(path)))
+  } catch (err) {
+    await rm(path, { force: true }) // no partial file left behind (past the limit, or the client left)
+    throw err // past config.bodyLimit, this is still answered 413
+  }
   return Response.json({ key }, { status: 201 })
 }
 ```

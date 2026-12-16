@@ -1,6 +1,8 @@
 // The simulated bucket's signing: an HMAC over the method, key, type and expiry, as S3's presigned URLs carry one.
 // A helper module under src/pages (no method exported), so not an endpoint.
-const secret = new TextEncoder().encode(process.env.DEMO_BUCKET_SECRET ?? 'clarusjs-docs-demo-only')
+// DEMO_BUCKET_SECRET when set; else a random key for this process, never one written in the repository (the demo's
+// bucket lives in this process's memory anyway, so signing and uploading happen in the same one).
+const secret = process.env.DEMO_BUCKET_SECRET ? new TextEncoder().encode(process.env.DEMO_BUCKET_SECRET) : crypto.getRandomValues(new Uint8Array(32))
 const hmac = () => crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
 const message = (method: string, key: string, type: string, expires: number) => new TextEncoder().encode(`${method}\n${key}\n${type}\n${expires}`)
 

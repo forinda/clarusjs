@@ -50,13 +50,17 @@ For a list the browser can show as it arrives, send a JSON value per line:
 // src/pages/api/rows.ts
 import type { RequestHandler } from 'clarusjs/server'
 
-export const GET: RequestHandler = ({ request }) => {
+export const GET: RequestHandler = () => {
   const encoder = new TextEncoder()
+  const rows = db.rows()[Symbol.asyncIterator]()
+  // A row per pull(): read as fast as the client reads, so a slow one doesn't queue the whole result.
   const body = new ReadableStream({
-    async start(controller) {
-      for await (const row of db.rows({ signal: request.signal })) controller.enqueue(encoder.encode(JSON.stringify(row) + '\n'))
-      controller.close()
+    async pull(controller) {
+      const { done, value } = await rows.next()
+      if (done) controller.close()
+      else controller.enqueue(encoder.encode(JSON.stringify(value) + '\n'))
     },
+    cancel: () => rows.return?.(), // the visitor left: stop the query
   })
   return new Response(body, { headers: { 'content-type': 'application/x-ndjson' } })
 }

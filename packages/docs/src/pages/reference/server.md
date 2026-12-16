@@ -73,6 +73,8 @@ Type it for your app by adding to the `Platform` interface, with the types Wrang
 
 ```ts
 // src/env.d.ts
+import 'clarusjs/server' // a module, so this adds to clarusjs/server's types instead of replacing them
+
 declare module 'clarusjs/server' {
   interface Platform { env: Env; ctx: ExecutionContext }
 }
