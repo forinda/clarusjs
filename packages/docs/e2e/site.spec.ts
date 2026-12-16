@@ -662,6 +662,27 @@ test('fragment navigation sets <html> lang and dir from the page that arrives', 
   expect(documents).toEqual(['/guide/holes']) // by fragment, not a load
 })
 
+test('fragment navigation applies an arriving dir and clears lang when the page sets none', async ({ page }) => {
+  const documents: string[] = []
+  page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
+  // The site has one language and direction, so the arriving fragment is rewritten: dir="rtl", no lang.
+  await page.route('**/guide/lists/index.frag.html', async (route) => {
+    const res = await route.fetch()
+    await route.fulfill({ response: res, body: (await res.text()).replace('<html lang="en">', '<html dir="rtl">') })
+  })
+  await page.goto('/guide/holes')
+  await expect(page.locator('cl-island[c="search"]').first()).toHaveAttribute('data-cl-ready', '')
+  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('')
+  expect(documents).toEqual(['/guide/holes']) // by fragment, not a load
+})
+
+test('the build marks the site for GitHub Pages (.nojekyll, empty)', async () => {
+  expect(readFileSync(resolve(import.meta.dirname, '../dist/client/.nojekyll'), 'utf8')).toBe('')
+})
+
 test('fragment navigation reaches server routes; client routes and failures load normally', async ({ page }) => {
   const documents: string[] = []
   page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
