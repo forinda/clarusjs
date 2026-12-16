@@ -1,0 +1,19 @@
+{{-- components/toggle: one toggle, and a group of one-of-several. --}}
+@import uiToggle from '@clarusjs/ui-primitives/toggle.tscl'
+@import uiToggleGroup from '@clarusjs/ui-primitives/toggle-group.tscl'
+@import uiToggleItem from '@clarusjs/ui-primitives/toggle-item.tscl'
+
+<script lang="ts">
+  let bold = state(false)
+  let align = state('left')
+</script>
+
+<div class="part-demo" data-gallery="toggle">
+  <uiToggle [(pressed)]="bold" aria-label="Bold"><strong>B</strong></uiToggle>
+  <uiToggleGroup label="Alignment" [(value)]="align">
+    <uiToggleItem value="left">Left</uiToggleItem>
+    <uiToggleItem value="center">Center</uiToggleItem>
+    <uiToggleItem value="right">Right</uiToggleItem>
+  </uiToggleGroup>
+  <p class="part-out">Bold {{ bold ? 'on' : 'off' }}, aligned {{ align }}.</p>
+</div>

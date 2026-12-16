@@ -1,0 +1,15 @@
+{{-- components/file-drop: pick or drop up to three images or PDFs of 5 MB each; refusals are said. --}}
+@import uiFileDrop from '@clarusjs/ui-primitives/file-drop.tscl'
+
+<script lang="ts">
+  let files = state<File[]>([])
+  let refused = state('')
+  function reject(list: { file: File; reason: 'type' | 'size' | 'count' }[]) {
+    refused = list.map(({ file, reason }) => `${file.name}: ${reason === 'type' ? 'not an image or PDF' : reason === 'size' ? 'over 5 MB' : 'more than three files'}`).join('; ')
+  }
+</script>
+
+<div class="part-demo" data-gallery="file-drop">
+  <uiFileDrop id="demo-docs" name="docs" accept="image/*,.pdf" [maxSize]="5_000_000" [maxFiles]="3" hint="Images or PDFs, up to 5 MB each, three at most." [(files)]="files" (change)="refused = ''" (reject)="reject($event)" />
+  <p class="part-out" role="status">{{ refused || files.length + (files.length === 1 ? ' file' : ' files') + ' picked.' }}</p>
+</div>

@@ -94,10 +94,10 @@ console.log(inputs.map((i) => `${i.name}: ${i.type}`))
 ## lint()
 
 ```ts
-lint(source: string, file: string, levels?: LintConfig, rules?: LintRuleDef[]): LintMessage[]
+lint(source: string, file: string, levels?: LintConfig, rules?: LintRuleDef[], options?: { envPrefix?: string | string[] }): LintMessage[]
 ```
 
-Runs the [lint rules](/guide/lint) on one `.tscl` file: the built-in ones and `rules`, at their `levels` (`'warn'` by default, `'error'` or `'off'`). Each finding has its `rule`, `severity` (`'warning'` or `'error'`), `message`, `file`, `line`, `column` and `start` offset, and a `fix` when it has one. A `{{-- clarusjs-ignore --}}` comment skips its line and the next. Like `parse`, it throws a located `ClarusError` for a syntax error.
+Runs the [lint rules](/guide/lint) on one `.tscl` file: the built-in ones and `rules`, at their `levels` (`'warn'` by default, `'error'` or `'off'`). Each finding has its `rule`, `severity` (`'warning'` or `'error'`), `message`, `file`, `line`, `column` and `start` offset, and a `fix` when it has one. A `{{-- clarusjs-ignore --}}` comment skips its line and the next. `options.envPrefix` is Vite's (`'VITE_'` by default), for the rule on environment variables in browser code; `clarusjs check` passes the project's. Like `parse`, it throws a located `ClarusError` for a syntax error.
 
 ```ts
 import { lint } from 'clarusjs/compiler'
@@ -106,6 +106,33 @@ for (const m of lint(source, 'src/components/card.tscl')) console.log(`${m.line}
 ```
 
 `lintRules` is the list of built-in rules, and `LintRuleDef` the type of one. See [Writing a rule](/guide/lint#writing-a-rule).
+
+## libraryNames() {since=0.16.0}
+
+```ts
+libraryNames(libraries: { name: string; prefix: string; files: string[] }[]): ComponentNames
+```
+
+Tag names for [components from libraries](/guide/components#components-from-libraries): each file's prefix, folders and name joined with hyphens (`ui` + `dialog.tscl` is `ui-dialog`), mapped to `<package>/<file>`. Only names with a hyphen count. A name two libraries share maps to both paths, which `check` reports as ambiguous where it's used.
+
+```ts
+libraryNames([{ name: '@clarusjs/ui-primitives', prefix: 'ui', files: ['dialog.tscl'] }])
+// { 'ui-dialog': '@clarusjs/ui-primitives/dialog.tscl' }
+```
+
+## withLibraries() {since=0.16.0}
+
+```ts
+withLibraries(own: ComponentNames, libraries: ComponentNames): ComponentNames
+```
+
+The app's own component names with the libraries' added; a name the app's own components have stays theirs. Pass the result as `compile()`'s `components`:
+
+```ts
+import { COMPONENT_DIRS, componentIndex, libraryNames, withLibraries } from 'clarusjs/compiler'
+
+const components = withLibraries(componentIndex(files, COMPONENT_DIRS).names, libraryNames(libraries))
+```
 
 ## applyFixes() {since=0.16.0}
 

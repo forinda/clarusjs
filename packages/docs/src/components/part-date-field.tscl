@@ -1,0 +1,14 @@
+{{-- components/date-field: a date and a time, typed in segments. --}}
+@import uiDateField from '@clarusjs/ui-primitives/date-field.tscl'
+@import uiTimeField from '@clarusjs/ui-primitives/time-field.tscl'
+
+<script lang="ts">
+  let day = state('2026-12-17')
+  let start = state('09:30')
+</script>
+
+<div class="part-demo" data-gallery="date-field">
+  <uiDateField id="demo-day" label="Date" min="2026-01-01" [(value)]="day" />
+  <uiTimeField id="demo-start" label="Starts at" [(value)]="start" />
+  <p class="part-out">{{ day || 'no date' }} at {{ start || 'no time' }}.</p>
+</div>

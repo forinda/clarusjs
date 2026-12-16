@@ -202,7 +202,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 An island calls it with `fetch('/api/items')`, and the visitor's cookies go along, so `handle()` has resolved the session. A token for a third-party API stays in the endpoint and never reaches the browser.
 
-To have the params, query and body checked and typed by a schema first, wrap the handler in [`defineHandler()`](#definehandler).
+To have the params, query and body checked and typed by a schema first, wrap the handler in [`defineHandler()`](#definehandler). From file to deploy, with an island calling one: [API routes](/guide/api-routes).
 
 ### Caveats
 

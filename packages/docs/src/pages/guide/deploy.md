@@ -53,6 +53,8 @@ A site's pages are static unless the [`routes`](/reference/vite-plugin#routes) o
 
 Upload `dist/client`. A host should send `404.html` (with status 404) for unknown paths, and serve `<path>/index.html` at `<path>/`. Most do both. For a site under a path, such as `example.com/docs/` or a GitHub Pages project site, set Vite's `base` (see [A site under a path](#a-site-under-a-path)). Then upload the folder's contents to that path.
 
+The folder also holds an empty `.nojekyll`. GitHub Pages, deployed from a branch, runs Jekyll, which leaves out files whose names start with `_`, such as client routes' `__data.json`; this file turns Jekyll off. Other hosts ignore it. A `.nojekyll` of your own in `public/` is kept as it is.
+
 On a server of your own, with nginx for example, serve the folder like this. With [`compress: true`](/reference/vite-plugin#compress), the `.br` and `.gz` copies are sent as they are:
 
 ```nginx [nginx.conf]

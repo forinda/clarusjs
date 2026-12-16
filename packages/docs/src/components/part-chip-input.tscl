@@ -1,0 +1,11 @@
+{{-- components/chip-input: tags typed into one field, each a chip. --}}
+@import uiChipInput from '@clarusjs/ui-primitives/chip-input.tscl'
+
+<script lang="ts">
+  let tags = state(['islands', 'signals'])
+</script>
+
+<div class="part-demo" data-gallery="chip-input">
+  <uiChipInput id="demo-tags" label="Tags" name="tag" [(values)]="tags" />
+  <p class="part-out">{{ tags.length }} {{ tags.length === 1 ? 'tag' : 'tags' }}: {{ tags.join(', ') }}</p>
+</div>

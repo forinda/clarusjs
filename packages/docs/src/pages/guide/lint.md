@@ -115,6 +115,7 @@ What `check` gets:
 | `reads(name)` | whether the template, the script or an input's type or default reads `name` |
 | `report(start, message, fix?)` | a finding at `start`, an offset in the file: an element's, an attribute's or an `@input`'s `start`. `fix`, `{ start, end, text }`, replaces that part of the file with `text` under `--fix` |
 | `file`, `source` | the file's path and text |
+| `envPrefix` | the prefixes of the environment variables Vite sends to the browser: the project's `envPrefix`, `['VITE_']` by default |
 
 Test a rule with `lint(source, file, levels, rules)` from `clarusjs/compiler`, which returns the findings with their line and column. A rule that throws is reported as an error at the top of the file, so a bug in it doesn't stop the other rules.
 

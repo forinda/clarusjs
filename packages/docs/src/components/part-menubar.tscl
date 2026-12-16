@@ -1,0 +1,30 @@
+{{-- components/menubar: File and Edit menus in one bar. --}}
+@import uiMenubar from '@clarusjs/ui-primitives/menubar.tscl'
+@import uiMenu from '@clarusjs/ui-primitives/menu.tscl'
+@import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
+@import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
+@import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
+
+<script lang="ts">
+  let last = state('nothing yet')
+</script>
+
+<div class="part-demo" data-gallery="menubar">
+  <uiMenubar label="Editor">
+    <uiMenu id="demo-mb-file" (select)="last = 'File: ' + $event">
+      <uiMenuTrigger role="menuitem">File</uiMenuTrigger>
+      <uiMenuList>
+        <uiMenuItem value="new">New</uiMenuItem>
+        <uiMenuItem value="open">Open…</uiMenuItem>
+      </uiMenuList>
+    </uiMenu>
+    <uiMenu id="demo-mb-edit" (select)="last = 'Edit: ' + $event">
+      <uiMenuTrigger role="menuitem">Edit</uiMenuTrigger>
+      <uiMenuList>
+        <uiMenuItem value="undo">Undo</uiMenuItem>
+        <uiMenuItem value="redo">Redo</uiMenuItem>
+      </uiMenuList>
+    </uiMenu>
+  </uiMenubar>
+  <p class="part-out">Last: {{ last }}</p>
+</div>

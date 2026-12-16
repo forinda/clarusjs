@@ -1,0 +1,12 @@
+{{-- components/autocomplete: a city, typed or picked from suggestions, completed in place. --}}
+@import uiAutocomplete from '@clarusjs/ui-primitives/autocomplete.tscl'
+
+<script lang="ts">
+  let city = state('')
+  const cities = ['Amsterdam', 'Athens', 'Berlin', 'Lagos', 'Lisbon', 'London', 'Nairobi', 'Oslo', 'Paris', 'Prague']
+</script>
+
+<div class="part-demo" data-gallery="autocomplete">
+  <uiAutocomplete id="demo-city" label="City" placeholder="Start typing" [suggestions]="cities" inline [(value)]="city" />
+  <p class="part-out">City: {{ city || 'none' }}</p>
+</div>

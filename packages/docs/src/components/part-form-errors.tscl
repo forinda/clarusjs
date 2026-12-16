@@ -1,0 +1,25 @@
+{{-- components/form-errors: the summary after a failed submit, each message a link to its field. --}}
+@import uiFormErrors from '@clarusjs/ui-primitives/form-errors.tscl'
+@import uiField from '@clarusjs/ui-primitives/field.tscl'
+
+<script lang="ts">
+  let email = state('')
+  let name = state('')
+  let errors = state<{ path: string; message: string }[]>([])
+  function submit(event: SubmitEvent) {
+    event.preventDefault()
+    errors = [
+      ...(name.trim() ? [] : [{ path: 'name', message: 'Enter your name.' }]),
+      ...(email.includes('@') ? [] : [{ path: 'email', message: 'Enter an email address.' }]),
+    ]
+  }
+</script>
+
+<form class="part-demo" data-gallery="form-errors" novalidate (submit)="submit($event)">
+  @if (errors.length) {
+    <uiFormErrors [errors]="errors" [ids]="{ name: 'demo-fe-name', email: 'demo-fe-email' }" />
+  }
+  <uiField id="demo-fe-name" label="Name" [(value)]="name" />
+  <uiField id="demo-fe-email" label="Email" type="email" [(value)]="email" />
+  <button type="submit">Sign up</button>
+</form>

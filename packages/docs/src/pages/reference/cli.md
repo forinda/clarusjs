@@ -2,7 +2,7 @@
 title: "CLI"
 group: "APIs"
 order: 3
-description: "The clarusjs command line: check, explain, migrate and serve."
+description: "The clarusjs command line: check, explain, migrate, serve, and the mapper TypeScript starts."
 ---
 
 # CLI
@@ -122,3 +122,7 @@ clarusjs serve [dir] [--port 3000] [--host 0.0.0.0] [--origin url] [--allowed-ho
 | `--allowed-hosts hosts` | without an origin, the `Host` names served besides `localhost` and IP addresses: `a.com,.b.com` (a leading `.` allows subdomains) or `*` (any) (default: `$ALLOWED_HOSTS`) |
 
 Each request gets a file from `dist/client` (a page from `<path>/index.html`), else a server route or endpoint, else `404.html` with status 404. It applies `dist/client/_headers` (see [headers](/reference/vite-plugin#headers)) and sends files with an ETag. Hashed assets are cached for a year, and everything else is revalidated (`Cache-Control: no-cache`). The `.br` and `.gz` copies from [`compress: true`](/reference/vite-plugin#compress) are sent when the browser accepts them. On `SIGTERM` it finishes the requests in flight, then exits.
+
+## clarusjs mapper
+
+The content mapper that lets TypeScript 7.1 read `.tscl` files. You don't run it: TypeScript starts it when your tsconfig names it (see [Editor setup](/guide/editor)), and it talks to TypeScript over stdin and stdout.

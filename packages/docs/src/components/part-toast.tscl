@@ -1,0 +1,20 @@
+{{-- components/toast: toast() from anywhere, shown by a <toast-region> (the site's layout would have one; this demo brings its own). --}}
+@import uiToastRegion from '@clarusjs/ui-primitives/toast-region.tscl'
+
+<script lang="ts">
+  import { toast } from '@clarusjs/ui-primitives'
+  let undone = state(0)
+  const saved = () => toast('Saved', { type: 'success' })
+  const failed = () => toast('Upload failed', { type: 'error' })
+  const archived = () => toast('Archived', { action: { label: 'Undo', onClick: () => undone++ } })
+</script>
+
+<div class="part-demo" data-gallery="toast">
+  <p>
+    <button type="button" (click)="saved()">Save</button>
+    <button type="button" (click)="failed()">Fail</button>
+    <button type="button" (click)="archived()">Archive</button>
+  </p>
+  <p class="part-out">Undone {{ undone }} {{ undone === 1 ? 'time' : 'times' }}.</p>
+  <uiToastRegion label="Demo notifications" />
+</div>

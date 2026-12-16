@@ -120,7 +120,7 @@ clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
 
 ## head
 
-**Type:** `{ titleTemplate?: string; tags?: [tag, attrs, content?][] }`
+**Type:** `{ titleTemplate?: string; tags?: [tag, attrs, content?][]; jsonLd?: object | object[] }`
 
 Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<title>`. `tags` (`['meta', { name: 'theme-color', content: '#fff' }]`) go on every page, unless the page has its own tag with the same key: `title`, `meta` by `name`, `property`, `charset` or `http-equiv`, the canonical `link`, `base`.
 

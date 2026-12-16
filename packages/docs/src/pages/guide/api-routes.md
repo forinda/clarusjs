@@ -1,0 +1,116 @@
+---
+title: "API routes"
+group: "Build & deploy"
+order: 6
+description: "Endpoints from file to deploy: a .ts file per route, defineHandler() with schemas, typed api() calls, testing, OpenAPI, and the server deploy it needs."
+---
+
+# API routes
+
+<p class="lead">An API route is a <code>.ts</code> file beside your pages that exports a handler per HTTP method. It runs on the server, takes a <code>Request</code> and answers a <code>Response</code>, and your islands call it with <code>api()</code>, typed from the file.</p>
+
+## A file per route
+
+A `.ts` file under `src/pages` that exports `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS` is an endpoint, at its file's route, as for pages ([Routing](/guide/routing)): `src/pages/api/notes.ts` answers `/api/notes`, `src/pages/api/notes/[id].ts` answers `/api/notes/42`, and `[...path].ts` catches the rest.
+
+```ts [src/pages/api/notes.ts]
+import type { RequestHandler } from 'clarusjs/server'
+import { listNotes, saveNote } from '../../server/notes.ts'
+
+export const GET: RequestHandler = ({ locals }) => Response.json(listNotes(locals.user))
+
+export const POST: RequestHandler = async ({ request, locals }) => {
+  const note = await saveNote(locals.user, await request.json())
+  return Response.json(note, { status: 201 })
+}
+```
+
+- **Methods:** `HEAD` runs `GET` without the body. A method the file doesn't export gets a 405, with an `Allow` header listing those it does.
+- **The context** is a `load()`'s: `request`, `url`, `params`, [`cookies`](/reference/server#cookies), the [`locals`](/reference/server#locals) your `handle()` filled (the signed-in user, say) and [`platform`](/reference/server#platform) (the host's bindings, on Cloudflare). There is no `status()`: the status goes on the `Response`.
+- **A page wins a shared path,** and a `.ts` file that exports no method is a helper module, not a route.
+- **Endpoints in a folder of their own:** list it in [`api.dirs`](/reference/vite-plugin#apidirs) with a prefix (`{ dir: 'src/api', prefix: '/api' }`). It holds endpoints only.
+
+## Checked and typed: defineHandler()
+
+Wrap a handler in [`defineHandler()`](/reference/server#definehandler) to have its params, query and body checked by a [Standard Schema](https://standardschema.dev) (Zod, Valibot, ArkType) before it runs. It gets them parsed and typed, and returns data, sent as JSON:
+
+```ts [src/pages/api/greet.ts]
+import { defineHandler } from 'clarusjs/server'
+import { z } from 'zod'
+
+export const POST = defineHandler({ body: z.object({ name: z.string().trim().min(1, 'Enter a name.') }) }, ({ body }) => ({
+  greeting: `Hello, ${body.name}!`,
+}))
+```
+
+A request its schemas refuse never reaches the handler: it gets a 400 with [problem details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`), naming the part and its issues:
+
+```json
+{ "type": "about:blank", "title": "Invalid request", "status": 400, "part": "body", "issues": [{ "message": "Enter a name.", "path": ["name"] }] }
+```
+
+Params and query arrive as strings, so their schemas coerce (`z.coerce.number()`). Data the handler returns is sent with `Response.json()`, and nothing at all answers 204. Return a `Response` yourself for another status or headers.
+
+## Calling it: api()
+
+An island calls an endpoint by its route with [`api()`](/reference/fetch#api) from `clarusjs/fetch`. `clarusjs check` and the dev server write `.clarusjs/endpoints.d.ts`, so a route or method that doesn't exist is a type error, and so is a body the schema doesn't take; the answer is typed as the handler's data. Add the file to your tsconfig's `include` ([Getting started](/guide/getting-started)).
+
+```ts
+import { api } from 'clarusjs/fetch'
+
+const { greeting } = await api('/api/greet', 'POST', { body: { name } })
+```
+
+A refusal throws, with the problem details as its `data`: `e.data.issues[0].message` is the first issue. This site's endpoint `/api/demo-greet` is the example above, with a hand-written schema; send an empty name to see the 400:
+
+<greetDemo />
+
+The visitor's cookies go along with `api()`, so `handle()` has resolved their session. A token for another API stays in the endpoint and never reaches the browser.
+
+## What the server does for you
+
+- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` from another origin gets a 403, which blocks cross-site request forgery. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node). The rules: [Endpoints](/reference/server#endpoints).
+- **Private when signed in:** an answer to a request with a `Cookie` or `Authorization` header, and no `Cache-Control` of its own, gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else.
+- **Bodies are limited:** 1 MB by default; over it, a 413 with problem details. Raise it for one endpoint with `export const config = { bodyLimit: 50_000_000 }` in its file (or `bodyLimit` in `defineHandler()`'s schemas), for a folder with a [`+config.ts`](/reference/server#folder-config), or for the site with [`api.bodyLimit`](/reference/vite-plugin#apibodylimit). See [Uploads](/guide/uploads).
+- **`request.signal` aborts when the visitor leaves:** pass it to slow work (`fetch(url, { signal: request.signal })`) so it stops too.
+
+## Testing
+
+The handler `vite build` writes, `dist/server/index.mjs`, answers a `Request` as it does when deployed, endpoints included, with no server and no port:
+
+```ts
+import handler from '../dist/server/index.mjs'
+
+const res = await handler.fetch(new Request('http://localhost/api/greet', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+  body: JSON.stringify({ name: '' }),
+}))
+expect(res.status).toBe(400)
+```
+
+Send `origin` as a browser does when the request carries a `Cookie`. More in [Testing](/guide/testing#test-pages-and-endpoints).
+
+## OpenAPI and devtools
+
+In development, `/__clarusjs/openapi.json` is an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) document of your endpoints, made on each request: open it in Swagger UI or an API client. A `defineHandler()`'s schemas describe its params, query, body and answer ([OpenAPI in development](/reference/server#openapi-in-development)). Set [`api.openapi`](/reference/vite-plugin#apiopenapi) to publish it with the site.
+
+A Vite plugin of your own (devtools, say) can read the same list from the clarusjs plugin while the dev server runs:
+
+```ts
+const clarus = server.config.plugins.find((p) => p.name === 'clarusjs')
+const endpoints = await clarus.api.endpoints() // [{ route, file, methods: [{ method, params, schemas }] }]
+```
+
+Each method's `schemas` are its `defineHandler()` schemas as JSON Schema (`null` for one without a converter). It rejects outside the dev server.
+
+## Deploying
+
+Endpoints are server routes: they need a host that runs code, through an [adapter](/guide/deploy) (Netlify, Vercel, Cloudflare) or [`clarusjs serve`](/guide/deploy#node) on Node. A static host (GitHub Pages, a bucket) serves the pages but not the endpoints.
+
+## More
+
+- [Uploads](/guide/uploads): files in a form, their size and progress.
+- [Storage](/guide/storage): sending files straight to S3, R2 and the others with a signed URL.
+- [Streaming](/guide/streaming): answers sent as they're made, server-sent events and NDJSON.
+- [Authentication](/guide/auth): sessions in `handle()`, and guarding endpoints with `+guard.ts`.

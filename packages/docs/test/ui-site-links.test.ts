@@ -7,11 +7,14 @@ import { expect, test } from 'vitest'
 const pages = resolve(import.meta.dirname, '../src/pages')
 const uiPages = resolve(import.meta.dirname, '../../ui-site/src/pages/components')
 // A part whose styled version has another name there.
-const STYLED: Record<string, string> = { radio: 'radio-group' }
+const STYLED: Record<string, string> = { radio: 'radio-group', 'file-drop': 'file-upload', 'otp-field': 'otp-input' }
+// A part with no styled version there (yet).
+const UNSTYLED = new Set(['form-errors'])
 
 test('each component page links to its styled version on ui.clarusjs.com, which exists', () => {
   for (const file of readdirSync(resolve(pages, 'components')).filter((f) => f.endsWith('.md') && f !== 'index.md')) { // index.md lists the parts
     const name = file.replace(/\.md$/, '')
+    if (UNSTYLED.has(name)) continue
     const styled = STYLED[name] ?? name
     const text = readFileSync(resolve(pages, 'components', file), 'utf8')
     expect(text, file).toContain(`(https://ui.clarusjs.com/components/${styled})`)

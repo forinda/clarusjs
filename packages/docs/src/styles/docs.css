@@ -354,3 +354,19 @@ a.repl-share { display: inline-flex; align-items: center; text-decoration: none;
 .repl-download { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--ui-radius-sm, 4px); cursor: pointer; }
 .repl-download:hover { border-color: var(--accent); color: var(--accent); }
 .repl-download:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Component pages (#1632, #1633): each part's demo in one frame, as the gallery's (ui-gallery.tscl). */
+:where(.part-demo) {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+:where(.part-demo p) {
+  margin: 0;
+}
+:where(.part-demo > *) {
+  max-width: 100%;
+}
