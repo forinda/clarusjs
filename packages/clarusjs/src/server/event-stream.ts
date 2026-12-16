@@ -37,7 +37,10 @@ function frame({ data, event, id, retry }: ServerEvent): string {
  * @example
  * ```ts
  * export const GET: RequestHandler = () => eventStream(async ({ send, signal }) => {
- *   for await (const tick of ticks(signal)) send({ event: 'tick', data: tick })
+ *   for (let n = 1; n <= 5 && !signal.aborted; n++) {
+ *     send({ event: 'tick', id: String(n), data: { n } })
+ *     await new Promise((next) => setTimeout(next, 1000))
+ *   }
  * })
  * ```
  * @see https://clarusjs.com/reference/server#eventstream
