@@ -6,7 +6,7 @@ import { resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { PreviewServer } from 'vite'
 import { canonical, headersFor, readHeaders } from './headers.ts'
-import { acceptsEncoding, bodyLimit, refused, requestUrl, sendResponse, toRequest } from './node.ts'
+import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import { SERVER_OUT } from './shared.ts'
 
 /** The plugin's configurePreviewServer. appType 'custom' turns off Vite's own lookup. */
@@ -47,7 +47,7 @@ export function configurePreview(server: PreviewServer): () => void {
         // The build's limit (api.bodyLimit, BODY_LIMIT winning) (#1619)
         const most = (await app.default.routeBodyLimit?.(requestUrl(req), req.method ?? 'GET')) ?? bodyLimit(undefined, app.default.bodyLimit)
         const no = refused(req, most)
-        if (no) return void res.writeHead(no).end()
+        if (no) return sendRefusal(res, no)
         const response = await app.default.fetch(toRequest(req, undefined, most, res))
         if (response.status === 404) return next()
         await sendResponse(res, response)

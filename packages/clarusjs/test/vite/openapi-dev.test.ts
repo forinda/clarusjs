@@ -57,6 +57,8 @@ test('#1619: the dev server takes api.bodyLimit as its body limit', async () => 
   const url = server.resolvedUrls!.local[0]!
   try {
     expect(await (await fetch(new URL('/api/echo', url), { method: 'POST', body: 'x'.repeat(1500) })).text()).toBe('1500')
-    expect((await fetch(new URL('/api/echo', url), { method: 'POST', body: 'x'.repeat(2001) })).status).toBe(413)
+    const big = await fetch(new URL('/api/echo', url), { method: 'POST', body: 'x'.repeat(2001) })
+    expect(big.status).toBe(413)
+    expect(await big.json()).toEqual({ type: 'about:blank', title: 'Payload too large', status: 413 })
   } finally { await server.close() }
 }, 60_000)

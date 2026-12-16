@@ -10,7 +10,7 @@ import { routeFromFile } from '../server/handler.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
 import { reloadPages, trackSoft } from './hmr.ts'
-import { bodyLimit, refused, requestUrl, sendResponse, toRequest } from './node.ts'
+import { bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
 import { redirectFor } from './redirects.ts'
 import { ENTRY } from './shared.ts'
@@ -140,7 +140,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
         // The route's own limit, which may be above the site's (#1609), for the URL fetch() gets.
         const most = (await app.default.routeBodyLimit(requestUrl(req), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
-        if (no) return void res.writeHead(no).end()
+        if (no) return sendRefusal(res, no)
         let response = await app.default.fetch(toRequest(req, undefined, most, res))
         const html = response.headers.get('content-type')?.startsWith('text/html')
         // The 404 page (HTML) is the answer; a plain 404 falls through to Vite.

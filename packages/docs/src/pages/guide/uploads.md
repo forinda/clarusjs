@@ -35,7 +35,7 @@ export const POST = defineHandler({ body, bodyLimit: MAX + 64 * 1024 }, async ({
 ```
 
 - **A file that fails the schema** gets a `400` with the issues, as any body does.
-- **`bodyLimit`** is the most bytes this route takes. It may be above the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), 1 MB by default): only this route takes more. A body past it gets a `413` while it arrives, before the whole of it is read. Leave room for the form's own bytes (field names, boundaries) above the file's size.
+- **`bodyLimit`** is the most bytes this route takes. It may be above the site's limit ([`api.bodyLimit`](/reference/vite-plugin#apibodylimit), 1 MB by default): only this route takes more. A body past it gets a `413` (problem details, `title: 'Payload too large'`) while it arrives, before the whole of it is read. Leave room for the form's own bytes (field names, boundaries) above the file's size.
 - **The body is held in memory** while it's parsed: count on about three times its size. Keep `bodyLimit` to what the route needs: a few such requests at once is that many times the memory.
 
 Try it: the demo below sends a file to an endpoint like this one, which checks the type and size and answers the key it would store it under. The progress comes from the browser.

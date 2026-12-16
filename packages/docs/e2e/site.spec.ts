@@ -5071,7 +5071,7 @@ test('#1615 uploads: a file is checked by its schema, named by the server, and i
   await expect(box.getByRole('status')).toHaveText('PNG, JPEG, PDF or text files only.')
   await input.setInputFiles({ name: 'big.txt', mimeType: 'text/plain', buffer: Buffer.alloc(2_500_000, 120) })
   await box.getByRole('button', { name: 'Upload' }).click()
-  await expect(box.getByRole('status')).toHaveText('Files up to 2 MB.')
+  await expect(box.getByRole('status')).toHaveText('Payload too large')
 })
 
 test('#1616 storage: the endpoint signs, the browser PUTs straight to the (simulated) bucket, and a bad signature is refused', async ({ page }) => {

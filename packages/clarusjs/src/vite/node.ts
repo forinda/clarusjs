@@ -20,6 +20,13 @@ export const bodyTooLarge = (req: IncomingMessage, limit = bodyLimit()): boolean
 export const refused = (req: IncomingMessage, limit = bodyLimit()): number | undefined =>
   /^(?:TRACE|CONNECT|TRACK)$/i.test(req.method ?? '') ? 501 : bodyTooLarge(req, limit) ? 413 : undefined
 
+const TITLES: Record<number, string> = { 413: 'Payload too large', 501: 'Not implemented' }
+
+/** Answers a refusal from refused() with problem details (RFC 9457), as defineHandler() answers its own. */
+export function sendRefusal(res: ServerResponse, status: number): void {
+  res.writeHead(status, { 'content-type': 'application/problem+json' }).end(JSON.stringify({ type: 'about:blank', title: TITLES[status] ?? 'Refused', status }))
+}
+
 /**
  * The fetch Request for a Node request. `origin` (the site's public address) is trusted over the Host header, which
  * the client chooses: a URL built from the request (fetch(new URL(path, request.url))) then stays on the site.

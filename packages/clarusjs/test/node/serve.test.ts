@@ -507,3 +507,23 @@ describe('#1611: eventStream() through a real server', () => {
     }
   }, 120_000)
 })
+
+test('a refused request (body declared over the limit, TRACE) is answered with problem details (RFC 9457), as defineHandler()\'s are', async () => {
+  const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/api/echo.ts': 'export async function POST({ request }) { return new Response(await request.text()) }' })
+  await build(root, { api: { bodyLimit: 1000 } })
+  const check = async (origin: string) => {
+    const big = await fetch(`${origin}/api/echo`, { method: 'POST', body: 'x'.repeat(2000) })
+    expect(big.status).toBe(413)
+    expect(big.headers.get('content-type')).toBe('application/problem+json')
+    expect(await big.json()).toEqual({ type: 'about:blank', title: 'Payload too large', status: 413 })
+    const trace = await new Promise<{ status?: number; type?: string; body: string }>((done) => {
+      const r = request(`${origin}/api/echo`, { method: 'TRACE' }, (res) => { let body = ''; res.on('data', (c) => (body += c)).on('end', () => done({ status: res.statusCode, type: res.headers['content-type'], body })) })
+      r.end()
+    })
+    expect(trace).toEqual({ status: 501, type: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Not implemented', status: 501 }) })
+  }
+  const server = await serve({ root, port: 0, host: '127.0.0.1' })
+  try { await check(`http://127.0.0.1:${(server.address() as AddressInfo).port}`) } finally { await new Promise((done) => server.close(done)) }
+  const pv = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs({ api: { bodyLimit: 1000 } })] })
+  try { await check(pv.resolvedUrls!.local[0]!.replace(/\/$/, '')) } finally { await pv.close() }
+}, 120_000)

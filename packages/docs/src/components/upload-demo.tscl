@@ -21,8 +21,8 @@
     xhr.onload = () => {
       percent = -1
       const r = xhr.response
-      // 413: past the route's limit, refused before the handler (with no body when the size was declared).
-      said = xhr.status === 200 ? 'Stored as ' + r.key + ' (' + r.size + ' bytes).' : xhr.status === 413 ? 'Files up to 2 MB.' : (r?.issues?.[0]?.message ?? 'The upload failed.')
+      // A refusal is problem details (RFC 9457): a schema's issues, or a title such as 'Payload too large' (413).
+      said = xhr.status === 200 ? 'Stored as ' + r.key + ' (' + r.size + ' bytes).' : (r?.issues?.[0]?.message ?? r?.title ?? 'The upload failed.')
     }
     xhr.onerror = () => { percent = -1; said = 'The upload failed.' }
     xhr.onabort = () => { percent = -1; said = 'Cancelled.' }
