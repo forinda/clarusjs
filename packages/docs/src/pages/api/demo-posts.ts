@@ -2,7 +2,7 @@
 // GET answers { posts }. POST { text } publishes a post; POST { like: id, on } likes or unlikes one. Each answer comes
 // after a moment; with ?fail=1 it fails (503) instead, so the page can show the rollback. POST is an endpoint(): a
 // body of the wrong shape gets a 400 with problem details before the handler runs.
-import { endpoint, type RequestHandler, type StandardSchemaV1 } from 'clarusjs/server'
+import { endpoint, type StandardSchemaV1 } from 'clarusjs/server'
 
 type Post = { id: number; text: string; likes: number; liked: boolean }
 let next = 3
@@ -13,7 +13,8 @@ let posts: Post[] = [
 const headers = { 'cache-control': 'no-store' }
 const fail = (message: string) => Response.json({ error: message }, { status: 503, headers })
 
-export const GET: RequestHandler = async () => Response.json({ posts }, { headers })
+// An endpoint() returning data: api('/api/demo-posts', 'GET') is typed { posts: Post[] } from it.
+export const GET = endpoint({}, () => ({ posts }))
 
 type Body = { text?: string; like?: number; on?: boolean }
 // A Standard Schema written by hand, as the site uses no schema library: Zod, Valibot or ArkType work the same.

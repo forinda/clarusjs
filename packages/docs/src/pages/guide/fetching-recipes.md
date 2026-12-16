@@ -110,15 +110,19 @@ A new post shows at once, marked as on its way, and a like flips at once. The se
   const feed = resource(({ signal }) => api('/api/posts', 'GET', {}, { signal }))
   let temp = 0 // ids for posts on their way: unique, even for two in the same millisecond
   let liking = state([]) // posts with a like on its way
+  let posting = state([]) // posts on their way (shown as Posting…), by their temporary, negative id
   // Swap the post with this id for another, or for nothing.
-  const replace = (id, post) => feed.mutate({ posts: feed.value.posts.flatMap((p) => (p.id === id ? (post ? [post] : []) : [p])) })
+  const replace = (id, post) => feed.mutate({ posts: (feed.value?.posts ?? []).flatMap((p) => (p.id === id ? (post ? [post] : []) : [p])) })
   async function post(text) {
-    const pending = { id: 'new-' + ++temp, text, likes: 0, liked: false, pending: true }
-    feed.mutate({ posts: [pending, ...feed.value.posts] }) // shown now
+    const pending = { id: -++temp, text, likes: 0, liked: false }
+    feed.mutate({ posts: [pending, ...(feed.value?.posts ?? [])] }) // shown now
+    posting = [...posting, pending.id]
     try {
       replace(pending.id, await api('/api/posts', 'POST', { body: { text } })) // the server's copy, with its id
     } catch (e) {
       replace(pending.id, null) // taken back
+    } finally {
+      posting = posting.filter((id) => id !== pending.id)
     }
   }
   async function toggle(post) {
@@ -137,7 +141,7 @@ A new post shows at once, marked as on its way, and a like flips at once. The se
 </script>
 ```
 
-[`api()`](/reference/fetch#api) calls the endpoint by its route, under the site's base; in a `<script lang="ts">` its input and answer are typed from the endpoint. The roll back puts back the post as it was when the call started (`post`), not "one less". That holds only if nothing else changed the post meanwhile, so a post takes one like at a time (`liking`, and its button is `[disabled]` while one is on its way); different posts' likes still run at once. A failed post's text goes back into the box only if the box is still empty, so a newer draft isn't lost. Try it, then make the server fail and post or like again:
+[`api()`](/reference/fetch#api) calls the endpoint by its route, under the site's base; its input and answer are typed from the endpoint (a post on its way gets a negative id, so it fits the posts' type). The roll back puts back the post as it was when the call started (`post`), not "one less". That holds only if nothing else changed the post meanwhile, so a post takes one like at a time (`liking`, and its button is `[disabled]` while one is on its way); different posts' likes still run at once. A failed post's text goes back into the box only if the box is still empty, so a newer draft isn't lost. Try it, then make the server fail and post or like again:
 
 <recipeFeed />
 
