@@ -1306,7 +1306,11 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     if (options.dev) throw new Error(message)
     return failure(message)
   }
-  if (method === 'HEAD') return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
+  if (method === 'HEAD') {
+    // GET's body is never read: cancelled, so a stream behind it (an eventStream()'s source, its timer) stops.
+    response.body?.cancel().catch(() => {})
+    return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
+  }
   // An error from the body's source after the headers went out (#1607) can't change the answer, which ends early; it's
   // reported like any other, and logged. A client that leaves cancels the source: no error.
   if (!response.body) return response

@@ -50,6 +50,8 @@ export function eventStream(source: (stream: EventStream) => void | Promise<void
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       const write = (text: string) => { if (open && !gone.signal.aborted) controller.enqueue(encoder.encode(text)) }
+      // ponytail: send() doesn't wait for the reader; a source faster than a slow reader grows the queue. Add an
+      // awaitable send() (resolving once controller.desiredSize > 0) when a source needs backpressure.
       const send = (event: ServerEvent) => { quiet = false; write(frame(event)) }
       const end = (err?: unknown) => {
         if (!open) return

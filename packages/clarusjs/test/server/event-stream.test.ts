@@ -60,3 +60,13 @@ test('keep-alive comments while the source is quiet', async () => {
     vi.useRealTimers()
   }
 })
+
+test('HEAD runs GET\'s handler without a body: the stream it made is cancelled, so its source stops', async () => {
+  const { createHandler } = await import('../../src/server/handler.ts')
+  let signal: AbortSignal | undefined
+  const GET = () => eventStream(async (s) => { signal = s.signal; await new Promise(() => {}) })
+  const app = createHandler({}, { endpoints: { '/src/pages/api/events.ts': async () => ({ GET }) } } as never)
+  const r = await app.fetch(new Request('https://x.test/api/events', { method: 'HEAD' }))
+  expect(r.body).toBeNull()
+  await vi.waitFor(() => expect(signal?.aborted).toBe(true))
+})
