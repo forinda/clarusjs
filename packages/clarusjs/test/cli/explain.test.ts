@@ -330,6 +330,13 @@ describe('--flow', () => {
     expect(JSON.parse(result.json)).toMatchObject({ route: '/api/[...rest]', endpoint: 'src/pages/api/[...rest].ts' })
   })
 
+  // #1590 review: a data file next to an endpoint, on its route, isn't a page: the endpoint is still described.
+  test('#854: a file beside an endpoint with its route (api/[...rest].json) leaves it an endpoint', () => {
+    const result = explain({ root: site(['src/pages/api/[...rest].json']), route: '/api/x' })
+    expect(result.text).toContain('  Endpoint    src/pages/api/[...rest].ts')
+    expect(JSON.parse(result.json)).toMatchObject({ endpoint: 'src/pages/api/[...rest].ts' })
+  })
+
   test('an unknown flow is an error naming the flows', () => {
     const result = explain({ root: site(), route: '/', flow: 'nope' as never })
     expect(result.exitCode).toBe(1)

@@ -79,9 +79,11 @@ const FLOW_TITLE: Record<Flow, string> = { full: 'full load', fragment: 'fragmen
 function lookup(manifest: Manifest, path: string, project?: ProjectFiles): { key: string; file?: string; endpoint: boolean } | undefined {
   const sorted = (files: string[]) => files.map((file) => ({ file, route: routeFromFile(`/${file}`) })).sort((a, b) => routeOrder(a.route, b.route))
   const sources = (project?.pages ?? []).filter((f) => isPageFile(`/${f}`) && !/\.(load|d)\.ts$/.test(f))
-  // Endpoints are the .ts files (server-entry.ts); pages the rest (.tscl and the page sources' files).
-  const pages = sorted(sources.filter((f) => !f.endsWith('.ts')))
+  // Endpoints are the .ts files (server-entry.ts); pages the rest (.tscl and the page sources' files). A non-.tscl file
+  // on an endpoint's route (a .json beside it) is data, not a page (#1590 review): two pages can't share a route.
   const endpoints = sorted(sources.filter((f) => f.endsWith('.ts')))
+  const taken = new Set(endpoints.map((e) => e.route))
+  const pages = sorted(sources.filter((f) => !f.endsWith('.ts') && (f.endsWith('.tscl') || !taken.has(routeFromFile(`/${f}`)))))
   const hit = <T extends { route: string }>(list: T[]) => list.find((x) => routeRegex(x.route).test(path))
   const page = hit(pages)
   const endpoint = !page && hit(endpoints)
