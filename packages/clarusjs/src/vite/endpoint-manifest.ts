@@ -85,10 +85,11 @@ export function fromBuild(serverEntry: string, root: string): Describe {
 
 async function described(serverEntry: string, wanted: Record<string, string[] | null>): Promise<Record<string, Record<string, MethodInfo>>> {
   const script = `
-    import { writeSync } from 'node:fs'
+    import { readFileSync, writeSync } from 'node:fs'
     import { pathToFileURL } from 'node:url'
     const methodSchemas = ${methodSchemas.toString()}
-    const [entry, wanted] = process.argv.slice(1)
+    const entry = process.argv[1]
+    const wanted = readFileSync(0, 'utf8')
     const { __cl_endpoints } = await import(pathToFileURL(entry).href)
     const out = {}
     for (const [file, methods] of Object.entries(JSON.parse(wanted))) {
@@ -104,8 +105,11 @@ async function described(serverEntry: string, wanted: Record<string, string[] | 
     writeSync(3, JSON.stringify(out))
     process.exit(0) // a module's timer or open handle must not hold the build
   `
-  // Its result on its own pipe (fd 3): stdout and stderr are the app's, for its logs.
-  const child = spawn(process.execPath, ['--input-type=module', '-e', script, serverEntry, JSON.stringify(wanted)], { stdio: ['ignore', 'inherit', 'pipe', 'pipe'] })
+  // The endpoint list on stdin (a command line has a length limit, #1602); the result on its own pipe (fd 3): stdout and
+  // stderr are the app's, for its logs. ponytail: methodSchemas goes as its source, so this module must stay unbundled
+  // (or methodSchemas self-contained).
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, serverEntry], { stdio: ['pipe', 'inherit', 'pipe', 'pipe'] })
+  child.stdin!.on('error', () => {}).end(JSON.stringify(wanted)) // a child that died early is reported by its exit
   let stderr = ''
   let result = ''
   child.stderr!.setEncoding('utf8').on('data', (d: string) => { stderr += d })

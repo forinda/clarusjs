@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
 import { defineHandler } from '../../src/server/handler.ts'
-import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from '../../src/vite/endpoint-manifest.ts'
+import { endpointEntries, fromBuild, fromModules, toOpenApi, type EndpointEntry } from '../../src/vite/endpoint-manifest.ts'
 
 function project(files: Record<string, string>): string {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-manifest-'))
@@ -180,3 +180,14 @@ test('#1597 review: an export * endpoint is loaded for its methods; a body schem
   const required = toOpenApi([{ route: '/r', file: 'r.ts', methods: [{ method: 'POST', params: [], schemas: { body: {} } }] }], { title: 'A', version: '1' }) as any
   expect(required.paths['/r'].post.requestBody.required).toBe(true)
 })
+
+test('#1602: the build describes a long endpoint list (it goes to the schema process on stdin, not its command line)', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-1602-'))
+  mkdirSync(resolve(root, 'src/pages/api'), { recursive: true })
+  const name = (i: number) => `endpoint-with-a-long-name-so-the-list-is-big-${String(i).padStart(5, '0')}`
+  for (let i = 0; i < 2500; i++) writeFileSync(resolve(root, `src/pages/api/${name(i)}.ts`), "import { defineHandler } from 'clarusjs/server'\nexport const GET = 1\n")
+  // A stand-in for the built server: every module answers GET.
+  writeFileSync(resolve(root, 'entry.mjs'), 'export const __cl_endpoints = new Proxy({}, { get: () => async () => ({ GET() {} }) })\n')
+  const describe = fromBuild(resolve(root, 'entry.mjs'), root)
+  expect(Object.keys(await describe(`/src/pages/api/${name(2499)}.ts`, ['GET']))).toEqual(['GET'])
+}, 60_000)
