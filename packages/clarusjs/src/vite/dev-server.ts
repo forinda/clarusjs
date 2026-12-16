@@ -53,6 +53,17 @@ export function devManifest(server: ViteDevServer, folders: Folder[]): Promise<E
 }
 
 /** The plugin's configureServer. */
+/**
+ * @internal What to say about each `_` page in a pages folder (#1649): it was served before `_` files became private.
+ * ponytail: a migration hint; drop it a few minors after the change.
+ */
+export function privatePageWarnings(root: string, files: Files): string[] {
+  return files.folders.filter((f) => !f.api).flatMap((f) => files.find(resolve(root, f.dir)))
+    .map((f) => relative(root, f).split(sep).join('/'))
+    .filter((f) => /(^|\/)_[^/]*\.tscl$/.test(f))
+    .map((f) => `clarusjs: ${f} isn't a page: files starting with _ are private (#1649). Rename it to serve it.`)
+}
+
 export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean): () => void {
   const limit = bodyLimit(undefined, options.api?.bodyLimit) // #1619
   trackSoft(server)
@@ -69,6 +80,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   // dynamic ones too), public files and redirects.
   const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`, files.folders))
   checkPublicGuards(server.config.root, server.config.publicDir, files.folders)
+  for (const warning of privatePageWarnings(server.config.root, files)) server.config.logger.warn(warning)
   for (const clash of baseClashes(server.config.base, devRoutes, publicFiles(server.config.publicDir), Object.keys(options.redirects ?? {}))) {
     server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
   }

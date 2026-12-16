@@ -451,7 +451,9 @@ export function error(status: number): Response {
 
 /** @internal clarusjs's own build and server code call this; apps don't. */
 export function isPageFile(file: string): boolean {
-  return !/\/\+[^/]*$/.test(file) // +layout.tscl (#456) and other + files are never routes
+  // +layout.tscl (#456) and other + files are never routes, nor are private _ files (#1649). The file name only: a _
+  // folder above the project hides nothing.
+  return !/\/[+_][^/]*$/.test(file)
 }
 
 /** @internal clarusjs's own build and server code call this; apps don't. */

@@ -22,6 +22,8 @@ description: "File-based routes in clarusjs, dynamic routes with [param] segment
   </table>
 </div>
 
+Two kinds of file in a pages folder aren't routes. A file starting with `+` is part of its folder: `+layout.tscl`, `+guard.ts`, `+config.ts`. A file starting with `_` is private: a draft page or a helper that you keep next to the pages without serving it (since 0.31.0). To publish `_draft.tscl`, rename it.
+
 ## Dynamic routes
 
 A segment in square brackets matches any one segment of the URL. Its value reaches the page as an input with the same name, always a string.
