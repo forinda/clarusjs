@@ -5043,3 +5043,15 @@ test('#1545: a guarded client route sends signed-out visitors to sign in, and re
   await page.goto('/demos/client-members')
   await expect(page.locator('.client-members')).toContainText('Hello, Ada.')
 })
+
+test('#1200: /components lists every component page, and the Components links go to it', async ({ page }) => {
+  const section = sections.find((s) => s.href.startsWith('/components'))!
+  expect(section.href).toBe('/components')
+  const all = (items: { href?: string; items?: unknown[] }[]): string[] => items.flatMap((i) => [...(i.href ? [i.href] : []), ...all((i.items ?? []) as never)])
+  const parts = all(section.groups as never).filter((href) => href !== '/components')
+  expect(parts.length).toBeGreaterThanOrEqual(12)
+  expect((await page.goto('/components'))?.status()).toBe(200)
+  const listed = await page.locator('main a').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
+  for (const href of parts) expect(listed, href).toContain(href)
+  await expect(page.locator('main a[href="https://ui.clarusjs.com"]')).toHaveCount(1)
+})
