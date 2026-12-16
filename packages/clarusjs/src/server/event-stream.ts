@@ -46,6 +46,12 @@ function frame({ data, event, id, retry }: ServerEvent): string {
  * @see https://clarusjs.com/reference/server#eventstream
  */
 export function eventStream(source: (stream: EventStream) => void | Promise<void>, options: { keepAlive?: number; headers?: HeadersInit } = {}): Response {
+  // Built first: bad headers throw here, before a source runs or a timer starts.
+  const headers = new Headers(options.headers)
+  headers.set('content-type', 'text/event-stream; charset=utf-8')
+  // no-transform: compression (vite preview's, a CDN's) would hold events back to fill its blocks.
+  headers.set('cache-control', 'no-cache, no-transform')
+  headers.set('x-accel-buffering', 'no')
   const gone = new AbortController()
   let timer: ReturnType<typeof setInterval> | undefined
   let open = true
@@ -55,17 +61,17 @@ export function eventStream(source: (stream: EventStream) => void | Promise<void
       const write = (text: string) => { if (open && !gone.signal.aborted) controller.enqueue(encoder.encode(text)) }
       // ponytail: send() doesn't wait for the reader; a source faster than a slow reader grows the queue. Add an
       // awaitable send() (resolving once controller.desiredSize > 0) when a source needs backpressure.
-      const send = (event: ServerEvent) => { quiet = false; write(frame(event)) }
-      const end = (err?: unknown) => {
+      const send = (event: ServerEvent) => { if (!open || gone.signal.aborted) return; quiet = false; write(frame(event)) }
+      const end = (failed: boolean, err?: unknown) => {
         if (!open) return
         open = false
         clearInterval(timer)
         if (gone.signal.aborted) return
-        if (err === undefined) controller.close()
-        else controller.error(err)
+        if (failed) controller.error(err)
+        else controller.close()
       }
       timer = setInterval(() => { if (quiet) write(': ping\n\n'); quiet = true }, options.keepAlive ?? 15_000)
-      ;(async () => source({ send, signal: gone.signal }))().then(() => end(), end)
+      ;(async () => source({ send, signal: gone.signal }))().then(() => end(false), (err) => end(true, err))
     },
     cancel() {
       open = false
@@ -73,10 +79,5 @@ export function eventStream(source: (stream: EventStream) => void | Promise<void
       gone.abort()
     },
   })
-  const headers = new Headers(options.headers)
-  headers.set('content-type', 'text/event-stream; charset=utf-8')
-  // no-transform: compression (vite preview's, a CDN's) would hold events back to fill its blocks.
-  headers.set('cache-control', 'no-cache, no-transform')
-  headers.set('x-accel-buffering', 'no')
   return new Response(body, { headers })
 }

@@ -70,3 +70,21 @@ test('HEAD runs GET\'s handler without a body: the stream it made is cancelled, 
   expect(r.body).toBeNull()
   await vi.waitFor(() => expect(signal?.aborted).toBe(true))
 })
+
+test('#1605 review: send() after the stream stops does nothing, even with data JSON can\'t write', async () => {
+  let later: ((e: { data: unknown }) => void) | undefined
+  const r = eventStream(({ send }) => { later = send })
+  await text(r)
+  expect(() => later!({ data: 1n })).not.toThrow()
+})
+
+test('#1605 review: a source that throws undefined fails the stream, not ends it', async () => {
+  const r = eventStream(async () => { throw undefined })
+  await expect(r.body!.getReader().read()).rejects.toBeUndefined()
+})
+
+test('#1605 review: bad headers throw before the stream starts: the source never runs', () => {
+  let ran = false
+  expect(() => eventStream(() => { ran = true }, { headers: [['bad name', 'x']] })).toThrow()
+  expect(ran).toBe(false)
+})
