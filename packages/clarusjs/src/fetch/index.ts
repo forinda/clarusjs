@@ -704,6 +704,9 @@ type Schemas<H> = [IO<H>] extends [never] ? never : IO<H> extends { schemas: inf
 
 // The params a route's file name gives: [id] → id, [...rest] and [[...rest]] → rest.
 type ParamKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends `[...${infer N}` ? N : K extends `...${infer N}` ? N : K) | ParamKeys<Rest> : never
+// An optional catch-all ([[...rest]]) may be left out: its empty value is its folder.
+type OptionalKeys<R> = R extends `${string}[[...${infer N}]]${infer Rest}` ? N | OptionalKeys<Rest> : never
+type ParamMap<R> = { [K in Exclude<ParamKeys<R>, OptionalKeys<R>>]: string | number } & { [K in OptionalKeys<R>]?: string | number }
 type Loose<T> = unknown extends T ? string | number | boolean : T
 type Fields<T> = unknown extends T ? Record<string, string | number | boolean | (string | number | boolean)[] | undefined> : { [K in keyof T]: Loose<T[K]> }
 type Opt<K extends string, T> = {} extends T ? { [P in K]?: T } : { [P in K]: T }
@@ -720,8 +723,8 @@ type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: i
  */
 export type ApiInput<R, M> = Known extends false ? { params?: Record<string, string | number>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
   : Schemas<HandlerOf<R, M>> extends never
-    ? Opt<'params', [ParamKeys<R>] extends [never] ? {} : { [K in ParamKeys<R>]: string | number }> & { query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
-    : Opt<'params', [ParamKeys<R>] extends [never] ? {} : { [K in ParamKeys<R>]: string | number } & ([InputOf<Schemas<HandlerOf<R, M>>, 'params'>] extends [never] ? {} : Fields<InputOf<Schemas<HandlerOf<R, M>>, 'params'>>)>
+    ? Opt<'params', [ParamKeys<R>] extends [never] ? {} : ParamMap<R>> & { query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
+    : Opt<'params', [ParamKeys<R>] extends [never] ? {} : ParamMap<R> & ([InputOf<Schemas<HandlerOf<R, M>>, 'params'>] extends [never] ? {} : Fields<InputOf<Schemas<HandlerOf<R, M>>, 'params'>>)>
       & ([InputOf<Schemas<HandlerOf<R, M>>, 'query'>] extends [never] ? { query?: Record<string, QueryValue> } : Opt<'query', Fields<InputOf<Schemas<HandlerOf<R, M>>, 'query'>>>)
       & ([InputOf<Schemas<HandlerOf<R, M>>, 'body'>] extends [never] ? { body?: undefined } : Body<InputOf<Schemas<HandlerOf<R, M>>, 'body'>>)
 

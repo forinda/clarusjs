@@ -37,18 +37,14 @@ export type ApiInput<R, M> = Known extends false ? {
     ParamKeys<R>
 ] extends [
     never
-] ? {} : {
-    [K in ParamKeys<R>]: string | number;
-}> & {
+] ? {} : ParamMap<R>> & {
     query?: Record<string, QueryValue>;
     body?: RequestOptions['body'];
 } : Opt<'params', [
     ParamKeys<R>
 ] extends [
     never
-] ? {} : {
-    [K in ParamKeys<R>]: string | number;
-} & ([
+] ? {} : ParamMap<R> & ([
     InputOf<Schemas<HandlerOf<R, M>>, 'params'>
 ] extends [
     never
@@ -289,8 +285,18 @@ type Opt<K extends string, T> = {} extends T ? {
     [P in K]: T;
 };
 
+// OptionalKeys (not exported here, reached from the exports above)
+type OptionalKeys<R> = R extends `${string}[[...${infer N}]]${infer Rest}` ? N | OptionalKeys<Rest> : never;
+
 // ParamKeys (not exported here, reached from the exports above)
 type ParamKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends `[...${infer N}` ? N : K extends `...${infer N}` ? N : K) | ParamKeys<Rest> : never;
+
+// ParamMap (not exported here, reached from the exports above)
+type ParamMap<R> = {
+    [K in Exclude<ParamKeys<R>, OptionalKeys<R>>]: string | number;
+} & {
+    [K in OptionalKeys<R>]?: string | number;
+};
 
 // QueryValue (not exported here, reached from the exports above)
 type QueryValue = string | number | boolean | undefined | (string | number | boolean)[];
