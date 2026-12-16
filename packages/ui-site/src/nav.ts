@@ -10,9 +10,11 @@ export const theme: ThemeConfig = {
   siteUrl: 'https://ui.clarusjs.com',
   sections,
   // A way back to the docs on a wide screen (the drawer has menuLinks)
-  links: [{ label: 'Docs', href: 'https://clarusjs.com' }],
+  links: [{ label: 'Docs', href: 'https://clarusjs.com' }, { label: 'Inspiration', href: 'https://inspo.clarusjs.com' }],
   menuLinks: [
     { label: 'Docs', href: 'https://clarusjs.com' },
+    // More examples and variations of the same patterns (#1183)
+    { label: 'Inspiration', href: 'https://inspo.clarusjs.com' },
   ],
   social: [{ label: 'GitHub', href: 'https://github.com/forinda/clarusjs', icon: 'github' }],
   search: true,
