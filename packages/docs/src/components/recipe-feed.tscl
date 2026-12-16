@@ -2,14 +2,15 @@
      answer replaces them, and a failure takes them back with the reason. --}}
 
 <script>
-  import { json, request, resource } from 'clarusjs/fetch'
+  import { api, resource } from 'clarusjs/fetch'
   let fail = state(false)
   let draft = state('')
   let problem = state('')
   let liking = state([]) // posts with a like on its way: one at a time per post, so a rollback can't race another
   let temp = 0
-  const feed = resource(({ signal }) => json('/api/demo-posts', { signal }))
-  const url = () => '/api/demo-posts' + (fail ? '?fail=1' : '')
+  // api() calls an endpoint by its route, under the site's base, typed by .clarusjs/endpoints.d.ts in a TypeScript script.
+  const feed = resource(({ signal }) => api('/api/demo-posts', 'GET', {}, { signal }))
+  const send = (body) => api('/api/demo-posts', 'POST', { query: fail ? { fail: 1 } : {}, body })
   const why = (e) => e?.data?.error ?? 'It failed.' // the server's message, from a non-2xx answer
   // Swap the post with this id for another, or for nothing.
   const replace = (id, post) => feed.mutate({ posts: feed.value.posts.flatMap((p) => (p.id === id ? (post ? [post] : []) : [p])) })
@@ -23,7 +24,7 @@
     draft = ''
     problem = ''
     try {
-      replace(pending.id, await request(url(), { method: 'POST', body: { text } })) // the server's copy, with its id
+      replace(pending.id, await send({ text })) // the server's copy, with its id
     } catch (e) {
       replace(pending.id, null) // taken back
       if (!draft) draft = text // to try again, unless a newer draft was typed meanwhile
@@ -37,7 +38,7 @@
     liking = [...liking, post.id]
     problem = ''
     try {
-      replace(post.id, await request(url(), { method: 'POST', body: { like: post.id, on } }))
+      replace(post.id, await send({ like: post.id, on }))
     } catch (e) {
       replace(post.id, post) // back to how it was
       problem = why(e)

@@ -83,6 +83,13 @@ test('deploying under a path (#695): the recipe island fetches its data under th
   await expect(page.locator('.base-fetch li').first()).toContainText('0.18.0')
 })
 
+test('#1594: api() calls an endpoint under the base (the feed recipe)', async ({ page }) => {
+  const answer = page.waitForResponse((r) => new URL(r.url()).pathname === '/clarusjs/api/demo-posts' && r.request().method() === 'GET')
+  await page.goto(BASE + 'guide/fetching-recipes#a-feed-posts-and-likes-optimistic')
+  expect((await answer).ok()).toBe(true)
+  await expect(page.locator('cl-island[c*="recipe-feed"] li').first()).toContainText(/\S/)
+})
+
 test('#669: lesson navigation and the XP chip keep the base', async ({ page }) => {
   await page.goto(BASE + 'learn/first-page#done')
   await expect(page.locator('cl-island[c="lesson-bar"]')).toHaveAttribute('data-cl-ready', '')

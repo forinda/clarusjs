@@ -5,6 +5,7 @@
 // @see https://clarusjs.com/guide/fetching
 import { batch as group, effect, onDispose, state, untrack } from '../runtime/index.ts'
 import { browser } from '../runtime/env.ts'
+import { fillRoute, sitePrefix } from '../runtime/route-path.ts'
 
 /**
  * An island's fetched data. Its getters read signals, so a template that shows them updates on its own.
@@ -677,3 +678,77 @@ export const json = <T = any>(url: string | URL, options?: RequestOptions): Prom
  * @see https://clarusjs.com/reference/fetch#text
  */
 export const text = (url: string | URL, options?: RequestOptions): Promise<string> => request<string>(url, { ...options, as: 'text' })
+
+// ---- api(): endpoints called by their route, typed through .clarusjs/endpoints.d.ts (#1594) ----
+
+/**
+ * Every endpoint's route → its handlers, filled by the `.clarusjs/endpoints.d.ts` that `clarusjs check` and the dev
+ * server write. Empty without it: `api()` then takes any route.
+ * @see https://clarusjs.com/reference/fetch#api
+ */
+export interface Endpoints {}
+
+type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
+type Known = [keyof Endpoints] extends [never] ? false : true
+/** A route `api()` takes: one of the generated endpoints, or any string without them. */
+export type EndpointRoute = Known extends true ? keyof Endpoints & string : string
+type MethodOf<R> = R extends keyof Endpoints ? keyof Endpoints[R] & Method : Method
+type HandlerOf<R, M> = R extends keyof Endpoints ? M extends keyof Endpoints[R] ? Endpoints[R][M] : never : never
+// An endpoint() handler's schemas and answer, from its type; a plain RequestHandler has neither.
+type IO<H> = H extends { readonly ' io'?: infer T } ? NonNullable<T> : never
+type Schemas<H> = IO<H> extends { schemas: infer S } ? S : never
+
+// The params a route's file name gives: [id] → id, [...rest] and [[...rest]] → rest.
+type ParamKeys<R> = R extends `${string}[${infer K}]${infer Rest}` ? (K extends `[...${infer N}` ? N : K extends `...${infer N}` ? N : K) | ParamKeys<Rest> : never
+type Loose<T> = unknown extends T ? string | number | boolean : T
+type Fields<T> = unknown extends T ? Record<string, string | number | boolean | (string | number | boolean)[] | undefined> : { [K in keyof T]: Loose<T[K]> }
+type Opt<K extends string, T> = {} extends T ? { [P in K]?: T } : { [P in K]: T }
+type QueryValue = string | number | boolean | undefined | (string | number | boolean)[]
+type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: infer X } ? X extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly input: infer I } ? I : unknown : unknown : never
+
+/**
+ * What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's an
+ * `endpoint()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans.
+ */
+export type ApiInput<R, M> = Known extends false ? { params?: Record<string, string | number>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
+  : Schemas<HandlerOf<R, M>> extends never
+    ? Opt<'params', [ParamKeys<R>] extends [never] ? {} : { [K in ParamKeys<R>]: string }> & { query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
+    : Opt<'params', [ParamKeys<R>] extends [never] ? {} : [InputOf<Schemas<HandlerOf<R, M>>, 'params'>] extends [never] ? { [K in ParamKeys<R>]: string } : Fields<InputOf<Schemas<HandlerOf<R, M>>, 'params'>>>
+      & ([InputOf<Schemas<HandlerOf<R, M>>, 'query'>] extends [never] ? { query?: Record<string, QueryValue> } : Opt<'query', Fields<InputOf<Schemas<HandlerOf<R, M>>, 'query'>>>)
+      & ([InputOf<Schemas<HandlerOf<R, M>>, 'body'>] extends [never] ? { body?: undefined } : Opt<'body', InputOf<Schemas<HandlerOf<R, M>>, 'body'>>)
+
+/**
+ * The data a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, a `Map` or
+ * `Set` `{}`, functions, symbols and `undefined` left out of objects (`null` in arrays).
+ * @see https://clarusjs.com/reference/fetch#serialize
+ */
+export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
+  : T extends { toJSON(...args: any[]): infer J } ? Serialize<J>
+  : T extends string | number | boolean | null ? T
+  : T extends undefined | symbol | ((...args: any[]) => unknown) ? never
+  : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {}
+  : T extends readonly (infer U)[] ? (U extends undefined | symbol | ((...args: any[]) => unknown) ? null : Serialize<U>)[]
+  : T extends object ? { [K in keyof T as K extends symbol ? never : T[K] extends undefined | symbol | ((...args: any[]) => unknown) ? never : K]: Serialize<T[K]> }
+  : never
+
+/** What `api()` resolves to: an `endpoint()`'s data as JSON gives it back; `unknown` for a plain handler. */
+export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> extends { returns: infer T } ? Serialize<Exclude<Awaited<T>, Response>> : unknown
+
+/**
+ * Calls an endpoint by its route: `params` put in (encoded), `query` as the query string (an array repeats its key),
+ * `body` sent as `request()` sends it (an object as JSON), under the site's base. With the generated
+ * `.clarusjs/endpoints.d.ts`, the route, method and input are checked against the endpoint, and the answer is typed.
+ * A non-2xx answer throws like `request()`: a 400 from `endpoint()` has the problem details as `data`.
+ * @example
+ * ```ts
+ * const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body: { name: 'Ada' } })
+ * ```
+ * @see https://clarusjs.com/reference/fetch#api
+ */
+export function api<R extends EndpointRoute, M extends MethodOf<R>>(route: R, method: M, ...args: {} extends ApiInput<R, M> ? [input?: ApiInput<R, M>, options?: Omit<RequestOptions, 'body' | 'method'>] : [input: ApiInput<R, M>, options?: Omit<RequestOptions, 'body' | 'method'>]): Promise<ApiOutput<R, M>>
+export function api(route: string, method: string, input: { params?: Record<string, unknown>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] } = {}, options: RequestOptions = {}): Promise<unknown> {
+  const query = new URLSearchParams()
+  for (const [k, v] of Object.entries(input.query ?? {})) for (const x of Array.isArray(v) ? v : v === undefined ? [] : [v]) query.append(k, String(x))
+  const base = sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
+  return request(base + fillRoute(route, input.params ?? {}) + (query.size ? `?${query}` : ''), { ...options, method, body: input.body })
+}

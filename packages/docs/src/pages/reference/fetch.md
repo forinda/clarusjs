@@ -349,6 +349,37 @@ text(url, options?): Promise<string>
 
 `request()` with `as: 'text'`.
 
+## api() {since=0.29.0}
+
+```ts
+function api(route: EndpointRoute, method: Method, input?: { params?; query?; body? }, options?: Omit<RequestOptions, 'body' | 'method'>): Promise<Answer>
+```
+
+Calls one of your [endpoints](/reference/server#endpoints) by its route: `params` put in (each segment encoded, a catch-all's value segment by segment), `query` as the query string (an array repeats its key; numbers and booleans as strings; `undefined` left out), and `body` sent as [`request()`](#request) sends it (an object as JSON, `FormData` as is). The URL is under the site's base. The answer is read and errors thrown as `request()` does them.
+
+```ts
+import { api } from 'clarusjs/fetch'
+
+const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body: { name: 'Ada' } })
+```
+
+`clarusjs check` and the dev server write `.clarusjs/endpoints.d.ts`: every endpoint's route and the types of its handlers. With it, a route or method that doesn't exist is a type error, and for an [`endpoint()`](/reference/server#endpoint) so are params, query or a body its schemas don't take; the answer is typed as what its data becomes once sent as JSON ([`Serialize`](#serialize)). Add `.clarusjs/endpoints.d.ts` to your tsconfig's `include` for your editor, as for `routes.d.ts`.
+
+### Caveats
+
+- **A plain handler's answer is `unknown`:** only an `endpoint()` says what it returns. Check it, or give its type yourself.
+- **A failed check throws:** an `endpoint()` that refuses the request answers 400, so `api()` throws a `ResponseError` whose `data` is the problem details (`part`, `issues`).
+- **Values a schema coerces** (`z.coerce.number()`) take a string, number or boolean.
+- **In the browser:** the URL is relative to the site. On the server, call your code directly rather than your own endpoint.
+
+### Serialize
+
+```ts
+type Serialize<T>
+```
+
+What a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, so a string; a `Map` or `Set` `{}`; functions, symbols and `undefined` left out of objects, and `null` in arrays.
+
 ## configure()
 
 ```ts

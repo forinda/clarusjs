@@ -170,6 +170,40 @@ test('#1594: check writes .clarusjs/endpoints.d.ts: each endpoint route and its 
   expect(out).not.toMatch(/helpers|load/)
 })
 
+test('#1594: api() is typed against the endpoints through the generated endpoints.d.ts: route, method, params, query, body and answer', () => {
+  const root = project({
+    'src/pages/index.tscl': '<p>home</p>\n',
+    'src/pages/api/users/[id].ts': [
+      "import { endpoint } from 'clarusjs/server'",
+      "import { z } from 'zod'",
+      'export const PATCH = endpoint({',
+      '  params: z.object({ id: z.coerce.number() }), query: z.object({ notify: z.stringbool().optional() }), body: z.object({ name: z.string() }),',
+      '}, ({ params }) => ({ id: params.id, at: new Date() }))',
+      "export const GET = () => new Response('x')",
+      '',
+    ].join('\n'),
+    'src/pages/api/files/[...path].ts': "import { endpoint } from 'clarusjs/server'\nexport const GET = endpoint({}, ({ params }) => ({ path: params.path }))\n",
+    'src/server/calls.ts': [
+      "import { api } from 'clarusjs/fetch'",
+      "export const ok = async () => { const r = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, query: { notify: 'true' }, body: { name: 'Ada' } }); const at: string = r.at; const id: number = r.id; return [at, id] }",
+      "export const typo = () => api('/api/user/[id]', 'GET', { params: { id: '1' } })",
+      "export const method = () => api('/api/users/[id]', 'DELETE', { params: { id: '1' } })",
+      "export const missing = () => api('/api/users/[id]', 'PATCH', { params: { id: 1 } })",
+      "export const extra = () => api('/api/users/[id]', 'PATCH', { params: { id: 1 }, body: { name: 'a', age: 1 } })",
+      "export const plain = async () => { const v: number = await api('/api/users/[id]', 'GET', { params: { id: '1' } }); return v }",
+      "export const rest = async () => { const r = await api('/api/files/[...path]', 'GET', { params: { path: 'a/b' } }); const p: string = r.path; return p }",
+      "export const dated = async () => { const r = await api('/api/users/[id]', 'PATCH', { params: { id: 1 }, body: { name: 'a' } }); const d: Date = r.at; return d }",
+      "export const noParams = () => api('/api/files/[...path]', 'GET')",
+      '',
+    ].join('\n'),
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules/zod'), resolve(root, 'node_modules/zod'), 'junction')
+  const result = check({ root, typescript })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line}`)).toEqual([3, 4, 5, 6, 7, 9, 10].map((n) => `src/server/calls.ts:${n}`))
+})
+
 test('#22: render() is typed against each view\'s inputs through the generated views.d.ts', () => {
   const root = project({
     'src/components/pill.tscl': '@input text: string\n@input tone: "info" | "tip" = "info"\n<b>{{ text }}</b>\n',

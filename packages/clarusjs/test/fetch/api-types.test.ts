@@ -1,0 +1,18 @@
+// #1594, checked by `pnpm typecheck`: Serialize<T> is what a value becomes once sent as JSON and read back, the type
+// api() gives an endpoint()'s answer. Without the generated endpoints, api() takes any route and answers any.
+import { expect, expectTypeOf, test } from 'vitest'
+import type { Serialize, api } from '../../src/fetch/index.ts'
+
+test('Serialize: Dates become strings, Maps and Sets {}, functions and undefined leave objects (null in arrays)', () => {
+  type In = { at: Date; n: number; maybe?: string; gone: undefined; fn: () => void; tags: Map<string, number>; list: (string | undefined)[]; nested: { on: Date }[] }
+  expectTypeOf<Serialize<In>>().toEqualTypeOf<{ at: string; n: number; maybe?: string; tags: {}; list: (string | null)[]; nested: { on: string }[] }>()
+  expectTypeOf<Serialize<unknown>>().toEqualTypeOf<unknown>()
+  expectTypeOf<Serialize<any>>().toBeAny()
+  expect(true).toBe(true)
+})
+
+test('without .clarusjs/endpoints.d.ts, api() takes any route and answers any', () => {
+  expectTypeOf<Parameters<typeof api>[0]>().toEqualTypeOf<string>()
+  expectTypeOf<Awaited<ReturnType<typeof api<'/anything', 'GET'>>>>().toBeAny()
+  expect(true).toBe(true)
+})
