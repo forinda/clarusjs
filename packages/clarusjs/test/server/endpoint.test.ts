@@ -120,7 +120,9 @@ test('#1597 review: many repeated query keys parse in linear time', async () => 
 })
 
 test('#1597 review: a body the Node adapter stops at its own limit answers 413; another read error stays an error', async () => {
-  const req = Object.assign(Readable.from([Buffer.from('{"a":"'), Buffer.from('x'.repeat(20)), Buffer.from('"}')]), { method: 'POST', url: '/api/form', headers: { host: 'x.test', 'content-type': 'application/json', origin: 'https://x.test' } })
+  // Chunk by chunk, as a request arrives (an array all at once trips Node 22's toWeb after the stream has errored).
+  async function* chunks() { for (const c of ['{"a":"', 'x'.repeat(20), '"}']) { await new Promise((r) => setTimeout(r, 1)); yield Buffer.from(c) } }
+  const req = Object.assign(Readable.from(chunks()), { method: 'POST', url: '/api/form', headers: { host: 'x.test', 'content-type': 'application/json', origin: 'https://x.test' } })
   expect((await h.fetch(toRequest(req as never, 'https://x.test', 10))).status).toBe(413)
   const body = new ReadableStream({ pull(c) { c.error(new RangeError('something else')) } })
   const r = await call('/api/form', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body, duplex: 'half' } as RequestInit)
