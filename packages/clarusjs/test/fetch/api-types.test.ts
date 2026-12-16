@@ -32,3 +32,10 @@ test('#1605 review: Serialize keeps a tuple with extra properties a tuple (JSON 
   expectTypeOf<Serialize<[Date, ...number[]]>>().toEqualTypeOf<[string, ...number[]]>()
   expect(true).toBe(true)
 })
+
+test('#1605 review: an interface extending Array serializes to an array (its methods kept), as Date[] does', () => {
+  interface Dates extends Array<Date> {}
+  expectTypeOf<Serialize<Dates>>().toEqualTypeOf<string[]>()
+  expectTypeOf<Serialize<ReadonlyArray<Date>>>().toEqualTypeOf<string[]>()
+  expect(true).toBe(true)
+})

@@ -741,7 +741,10 @@ export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
   : T extends string | number | boolean | null ? T
   : T extends undefined | symbol | ((...args: any[]) => unknown) ? never
   : T extends ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> ? {}
-  : T extends readonly unknown[] ? [Extra<T>] extends [never] ? Mapped<T> : number extends T['length'] ? Item<T[number]>[] : Built<T>
+  // An array of any length without a first element (Date[], an interface extending Array) is an array of its items;
+  // a tuple, with or without a rest element, is mapped (#1601).
+  : T extends readonly unknown[] ? number extends T['length'] ? '0' extends keyof T ? [Extra<T>] extends [never] ? Mapped<T> : Item<T[number]>[] : Item<T[number]>[]
+    : [Extra<T>] extends [never] ? Mapped<T> : Built<T>
   : T extends object ? Flat<{ [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'kept' ? K : never]: Serialize<T[K]> }
     & { [K in keyof T as K extends symbol ? never : Left<T[K]> extends 'maybe' ? K : never]?: Serialize<Exclude<T[K], Gone>> }>
   : never
