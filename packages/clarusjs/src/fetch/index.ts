@@ -736,10 +736,10 @@ export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
   : never
 
 /**
- * What `api()` resolves to: an `endpoint()`'s data as JSON gives it back; `unknown` for a plain handler.
+ * What `api()` resolves to: an `endpoint()`'s data as JSON gives it back; `unknown` for a plain handler or one that returns only a `Response`.
  * @see https://clarusjs.com/reference/fetch#api
  */
-export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> extends { returns: infer T } ? Serialize<Exclude<Awaited<T>, Response>> : unknown
+export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> extends { returns: infer T } ? [Exclude<Awaited<T>, Response>] extends [never] ? unknown : Serialize<Exclude<Awaited<T>, Response>> : unknown
 
 /**
  * Calls an endpoint by its route: `params` put in (encoded), `query` as the query string (an array repeats its key),
@@ -757,5 +757,6 @@ export function api(route: string, method: string, input: { params?: Record<stri
   const query = new URLSearchParams()
   for (const [k, v] of Object.entries(input.query ?? {})) for (const x of Array.isArray(v) ? v : v === undefined ? [] : [v]) query.append(k, String(x))
   const base = sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
-  return request(base + fillRoute(route, input.params ?? {}) + (query.size ? `?${query}` : ''), { ...options, method, body: input.body })
+  const qs = String(query) // not query.size: older browsers lack it
+  return request(base + fillRoute(route, input.params ?? {}) + (qs ? `?${qs}` : ''), { ...options, method, body: input.body })
 }

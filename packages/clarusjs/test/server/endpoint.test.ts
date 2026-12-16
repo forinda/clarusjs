@@ -24,6 +24,7 @@ const h = createHandler(
       '/src/pages/api/raw.ts': async () => ({ POST: endpoint({}, async ({ request }) => ({ text: await request.text() })) }),
       '/src/pages/api/async.ts': async () => ({ POST: endpoint({ body: { '~standard': { version: 1, vendor: 't', validate: async (v: unknown) => ({ value: { got: v } }) } } }, ({ body }) => body) }),
       '/src/pages/api/throws.ts': async () => ({ POST: endpoint({ body: { '~standard': { version: 1, vendor: 't', validate: () => { throw new Error('schema broke') } } } }, () => ({})) }),
+      '/src/pages/api/echo.ts': async () => ({ GET: endpoint({}, ({ query }) => new Response(JSON.stringify(query))) }),
       '/src/pages/api/response.ts': async () => ({ GET: endpoint({}, () => new Response('as is', { status: 202 })) }),
     },
     site: { url: 'https://x.test' },
@@ -96,4 +97,15 @@ test('a returned Response is sent as is; the schemas are readable from the handl
   expect(await r.text()).toBe('as is')
   expect(endpointSchemas(small)).toMatchObject({ bodyLimit: 10 })
   expect(endpointSchemas(() => new Response())).toBeUndefined()
+})
+
+test('review: query keys named like Object members are plain keys, not inherited ones', async () => {
+  const r = await call('/api/echo?constructor=x&toString=y&__proto__=z')
+  expect(await r.text()).toBe('{"constructor":"x","toString":"y","__proto__":"z"}')
+})
+
+test('review: a malformed form body is a 400 for the body, not a 500', async () => {
+  const r = await call('/api/form', { method: 'POST', headers: { 'content-type': 'multipart/form-data', origin: 'https://x.test' }, body: 'garbage' })
+  expect(r.status).toBe(400)
+  expect(await r.json()).toMatchObject({ part: 'body', issues: [{ message: 'Invalid form data', path: [] }] })
 })

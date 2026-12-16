@@ -69,7 +69,11 @@ export type ApiInput<R, M> = Known extends false ? {
 // ApiOutput
 export type ApiOutput<R, M> = Known extends false ? any : IO<HandlerOf<R, M>> extends {
     returns: infer T;
-} ? Serialize<Exclude<Awaited<T>, Response>> : unknown;
+} ? [
+    Exclude<Awaited<T>, Response>
+] extends [
+    never
+] ? unknown : Serialize<Exclude<Awaited<T>, Response>> : unknown;
 
 // batch
 export declare function batch<T>(load: (keys: string[], ctx: {

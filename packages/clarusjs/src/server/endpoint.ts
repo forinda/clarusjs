@@ -89,7 +89,7 @@ async function check(schema: StandardSchemaV1, value: unknown): Promise<{ value:
 
 // A key once: its value; repeated: all of them, in order.
 function entries(pairs: Iterable<[string, FormDataEntryValue]>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
+  const out: Record<string, unknown> = Object.create(null) // ?constructor=x is a key, not Object's own member
   for (const [k, v] of pairs) { const o = out[k]; out[k] = o === undefined ? v : Array.isArray(o) ? [...o, v] : [o, v] }
   return out
 }
@@ -153,7 +153,9 @@ export function endpoint(schemas: EndpointSchemas, handler: (context: never) => 
         if (bytes === TOO_LARGE) return problem(413, 'Payload too large')
         if (json) {
           if (bytes.length) try { body = JSON.parse(new TextDecoder().decode(bytes)) } catch { return invalid('body', [{ message: 'Invalid JSON', path: [] }]) }
-        } else body = entries(await new Response(bytes, { headers: { 'content-type': type } }).formData())
+        } else {
+          try { body = entries(await new Response(bytes, { headers: { 'content-type': type } }).formData()) } catch { return invalid('body', [{ message: 'Invalid form data', path: [] }]) }
+        }
       }
       const checked = await check(schemas.body, body)
       if (checked.issues) return invalid('body', checked.issues)

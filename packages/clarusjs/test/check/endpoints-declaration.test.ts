@@ -11,6 +11,8 @@ test('exportedMethods: value exports by exported name; type-only and renamed-awa
   expect(exportedMethods('type H = 1; export { type H as GET }')).toEqual([])
   expect(exportedMethods('export type GET = string; export const helper = 1')).toEqual([])
   expect(exportedMethods('export const = ;')).toBeNull()
+  // review: export * may re-export methods, which can't be told from this file: unknown, so still an endpoint
+  expect(exportedMethods("export * from './impl.ts'")).toBeNull()
 })
 
 test('endpointsDeclaration: each endpoint route → its methods as typeof import; a module with none is left out', () => {

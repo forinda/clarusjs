@@ -45,3 +45,15 @@ test('a 400 throws a ResponseError whose data is the problem details', async () 
   stub(() => new Response(JSON.stringify({ title: 'Invalid request', status: 400, part: 'body', issues: [] }), { status: 400, headers: { 'content-type': 'application/problem+json' } }))
   await expect(api('/api/items', 'POST', { body: {} })).rejects.toMatchObject({ status: 400, data: { part: 'body' } })
 })
+
+test('review: the query string is built without URLSearchParams.size (missing in older browsers)', async () => {
+  const fn = stub()
+  const size = Object.getOwnPropertyDescriptor(URLSearchParams.prototype, 'size')!
+  Object.defineProperty(URLSearchParams.prototype, 'size', { configurable: true, get: () => undefined })
+  try {
+    await api('/api/items', 'GET', { query: { a: 1 } })
+  } finally {
+    Object.defineProperty(URLSearchParams.prototype, 'size', size)
+  }
+  expect(fn.mock.calls[0]![0]).toBe('/api/items?a=1')
+})
