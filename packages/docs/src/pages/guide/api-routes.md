@@ -32,7 +32,19 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 ## Checked and typed: defineHandler()
 
-Wrap a handler in [`defineHandler()`](/reference/server#definehandler) to have its params, query and body checked by a [Standard Schema](https://standardschema.dev) (Zod, Valibot, ArkType) before it runs. It gets them parsed and typed, and returns data, sent as JSON:
+Wrap a handler in [`defineHandler()`](/reference/server#definehandler) to have its params, query and body checked by a [Standard Schema](https://standardschema.dev) (Zod, Valibot, ArkType) before it runs. It gets them parsed and typed, and returns data, sent as JSON. The example uses Zod, which a new project doesn't have:
+
+::: code-group
+
+```sh [pnpm]
+pnpm add zod
+```
+
+```sh [npm]
+npm install zod
+```
+
+:::
 
 ```ts [src/pages/api/greet.ts]
 import { defineHandler } from 'clarusjs/server'
