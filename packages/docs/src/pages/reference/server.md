@@ -271,6 +271,41 @@ To publish it with the site, set the plugin's [`api.openapi`](/reference/vite-pl
 
 This site's [optimistic feed](/guide/fetching-recipes#a-feed-posts-and-likes-optimistic) posts to a `defineHandler()` with a hand-written schema (`src/pages/api/demo-posts.ts`): a body of the wrong shape gets the 400 above.
 
+## eventStream() {since=0.29.0}
+
+```ts
+function eventStream(source: (stream: { send(event: ServerEvent): void; signal: AbortSignal }) => void | Promise<void>, options?: { keepAlive?: number; headers?: HeadersInit }): Response
+type ServerEvent = { data: unknown; event?: string; id?: string; retry?: number }
+```
+
+A `Response` of [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events), for an endpoint to return. The browser reads it with `new EventSource(url)`.
+
+```ts
+// src/pages/api/clock.ts
+import { eventStream, type RequestHandler } from 'clarusjs/server'
+
+export const GET: RequestHandler = () =>
+  eventStream(async ({ send, signal }) => {
+    while (!signal.aborted) {
+      send({ event: 'tick', data: { now: Date.now() } })
+      await new Promise((next) => setTimeout(next, 1000))
+    }
+  })
+```
+
+### Parameters
+
+- **`source`:** sends events with `send()` until it returns (the stream ends) or throws (the stream fails, and it's reported as an endpoint's failed response is, to [`handleError()`](#handleerror)).
+- **`send(event)`:** `data` goes as is when it's a string, otherwise as JSON; each of its lines is a `data:` line. `event`, `id` and `retry` are optional; a line break in `event` or `id` is removed.
+- **`signal`:** aborts when the reader goes away (the tab closes, `EventSource.close()`). Stop there, and pass it to work you start. `send()` does nothing after it.
+- **`options.keepAlive`:** a comment line every so many milliseconds while nothing is sent, 15 s by default, so a proxy doesn't close a quiet connection.
+- **`options.headers`:** more headers for the answer.
+
+### Caveats
+
+- **Nothing holds events back:** the answer is `Cache-Control: no-cache, no-transform` (a CDN or proxy neither caches nor compresses it) and `X-Accel-Buffering: no` (nginx sends each event as it comes).
+- **Serverless hosts limit how long a function runs.** A stream that should last longer than that ends there; `EventSource` reconnects on its own, with `Last-Event-ID` set to the last `id` you sent.
+
 ## redirect()
 
 ```ts

@@ -59,6 +59,18 @@ export type EndpointSchemas = {
 // error
 export declare function error(status: number): Response;
 
+// eventStream
+export declare function eventStream(source: (stream: EventStream) => void | Promise<void>, options?: {
+    keepAlive?: number;
+    headers?: HeadersInit;
+}): Response;
+
+// EventStream
+export type EventStream = {
+    send(event: ServerEvent): void;
+    signal: AbortSignal;
+};
+
 // Guard
 export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>;
 
@@ -122,6 +134,14 @@ export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 30
 
 // RequestHandler
 export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>;
+
+// ServerEvent
+export type ServerEvent = {
+    data: unknown;
+    event?: string;
+    id?: string;
+    retry?: number;
+};
 
 // StandardSchemaV1
 export type StandardSchemaV1<I = unknown, O = I> = {

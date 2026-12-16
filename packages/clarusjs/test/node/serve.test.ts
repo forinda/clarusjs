@@ -449,3 +449,61 @@ test('#1609: a route\'s raised limit is looked up on the path fetch() routes on:
     await new Promise((done) => server.close(done))
   }
 }, 120_000)
+
+describe('#1611: eventStream() through a real server', () => {
+  const pages = {
+    'src/pages/index.tscl': '<h1>Home</h1>',
+    'src/pages/api/events.ts': [
+      "import { eventStream } from 'clarusjs/server'",
+      'const g = (globalThis.__sse ??= {})',
+      'export function GET() {',
+      '  return eventStream(async ({ send, signal }) => {',
+      '    signal.addEventListener("abort", () => { g.aborted = true })',
+      "    send({ data: 'one' })",
+      '    await new Promise((go) => { g.go = go })',
+      "    send({ event: 'tick', id: '2', data: { n: 2 } })",
+      '    await new Promise((stop) => signal.addEventListener("abort", stop))',
+      '  })',
+      '}',
+      'export function POST() { g.go?.(); return new Response("ok") }',
+    ].join('\n'),
+    'src/pages/api/sse-state.ts': 'export const GET = () => Response.json({ aborted: !!globalThis.__sse?.aborted })',
+  }
+  // Each event arrives before the source sends the next: nothing (compression, buffering) holds it back.
+  const run = async (origin: string) => {
+    ;(globalThis as { __sse?: unknown }).__sse = undefined
+    const gone = new AbortController()
+    const res = await fetch(`${origin}/api/events`, { headers: { 'accept-encoding': 'gzip, br' }, signal: gone.signal })
+    expect(res.headers.get('content-type')).toBe('text/event-stream; charset=utf-8')
+    expect(res.headers.get('content-encoding')).toBeNull()
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+    const next = () => Promise.race([reader.read().then((r) => r.value), new Promise((_, no) => setTimeout(() => no(new Error('held back')), 3000))])
+    expect(await next()).toBe('data: one\n\n')
+    await fetch(`${origin}/api/events`, { method: 'POST', headers: { origin } })
+    expect(await next()).toBe('event: tick\nid: 2\ndata: {"n":2}\n\n')
+    gone.abort()
+    await vi.waitFor(async () => expect(await (await fetch(`${origin}/api/sse-state`)).json()).toEqual({ aborted: true }), { timeout: 3000 })
+  }
+
+  test('clarusjs serve', async () => {
+    const root = site(pages)
+    await build(root, {})
+    const server = await serve({ root, port: 0, host: '127.0.0.1' })
+    try {
+      await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+    } finally {
+      await new Promise((done) => server.close(done))
+    }
+  }, 120_000)
+
+  test('vite preview', async () => {
+    const root = site(pages)
+    await build(root, {})
+    const server = await preview({ root, configFile: false, logLevel: 'silent', preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+    try {
+      await run(server.resolvedUrls!.local[0]!.replace(/\/$/, ''))
+    } finally {
+      await server.close()
+    }
+  }, 120_000)
+})

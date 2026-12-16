@@ -180,6 +180,13 @@ export type Cookies = {
 }
 
 /**
+ * What the host passes with each request (#1613): on Cloudflare, the Worker's `env` (bindings: vars, secrets, R2, KV,
+ * D1) and `ctx` (`waitUntil()`). Undefined on Node. Type it for your app by augmenting this interface:
+ * `declare module 'clarusjs/server' { interface Platform { env: Env } }`.
+ * @see https://clarusjs.com/reference/server#platform
+ */
+export interface Platform {}
+/**
  * What a page's `load()` gets: its route params, the request, its cookies, the locals `handle()` filled, and `url`,
  * the page's URL (#782): with the query, and without `/index.frag.html` or `/__data.json` when the page is asked for
  * as a fragment or as data. A route built once (not 'server') reads its path but not its query: it is built without
@@ -199,13 +206,6 @@ export type Cookies = {
  * ```
  * @see https://clarusjs.com/reference/server#loadcontext
  */
-/**
- * What the host passes with each request (#1613): on Cloudflare, the Worker's `env` (bindings: vars, secrets, R2, KV,
- * D1) and `ctx` (`waitUntil()`). Undefined on Node. Type it for your app by augmenting this interface:
- * `declare module 'clarusjs/server' { interface Platform { env: Env } }`.
- * @see https://clarusjs.com/reference/server#platform
- */
-export interface Platform {}
 export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
 
 /**
@@ -304,6 +304,7 @@ export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
 export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
 export { defineHandler, endpointSchemas } from './endpoint.ts'
+export { eventStream, type EventStream, type ServerEvent } from './event-stream.ts'
 import { endpointSchemas, problem } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
