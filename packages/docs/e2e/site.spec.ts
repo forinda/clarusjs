@@ -572,6 +572,17 @@ test('#1347: a catch-all endpoint answers at any depth below its folder, with th
   expect((await request.get('/api/demo-rest')).status()).toBe(404)
 })
 
+test('#1593: an endpoint() refuses a body its schema rejects, with problem details naming the part', async ({ request, baseURL }) => {
+  const headers = { origin: new URL(baseURL!).origin }
+  const bad = await request.post('/api/demo-posts', { headers, data: { text: 1 } })
+  expect(bad.status()).toBe(400)
+  expect(bad.headers()['content-type']).toBe('application/problem+json')
+  expect(await bad.json()).toMatchObject({ title: 'Invalid request', status: 400, part: 'body', issues: [{ path: ['text'] }] })
+  const good = await request.post('/api/demo-posts', { headers, data: { text: 'Validated by its schema.' } })
+  expect(good.ok()).toBe(true)
+  expect(await good.json()).toMatchObject({ text: 'Validated by its schema.', likes: 0 })
+})
+
 test('the generated Netlify function serves only the server routes', async () => {
   const { readFileSync } = await import('node:fs')
   const fn = readFileSync(new URL('../.netlify/v1/functions/clarusjs-server.mjs', import.meta.url), 'utf8')

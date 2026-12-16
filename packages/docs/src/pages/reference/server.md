@@ -177,6 +177,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 An island calls it with `fetch('/api/items')`, and the visitor's cookies go along, so `handle()` has resolved the session. A token for a third-party API stays in the endpoint and never reaches the browser.
 
+To have the params, query and body checked and typed by a schema first, wrap the handler in [`endpoint()`](#endpoint).
+
 ### Caveats
 
 - **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server). They are never prerendered.
@@ -185,6 +187,53 @@ An island calls it with `fetch('/api/items')`, and the visitor's cookies go alon
 - **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.
 - **A page wins a shared path,** and a `.ts` file that exports no method isn't an endpoint (it's a 404).
+
+## endpoint() {since=0.29.0}
+
+```ts
+function endpoint(schemas: EndpointSchemas, handler: (context: EndpointContext) => Data | Response | Promise<Data | Response>): RequestHandler
+type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
+```
+
+An [endpoint](#endpoints) whose params, query and body are checked and parsed by [Standard Schemas](https://standardschema.dev) (Zod, Valibot, ArkType…) before its handler runs. The handler gets them typed, with the rest of an endpoint's context (the request, `url`, cookies and locals), and returns a `Response` or data to send as JSON.
+
+```ts
+// src/pages/api/users/[id].ts
+import { endpoint } from 'clarusjs/server'
+import { z } from 'zod'
+
+export const PATCH = endpoint({
+  params: z.object({ id: z.coerce.number() }),
+  query: z.object({ notify: z.stringbool().optional() }),
+  body: z.object({ name: z.string().min(1) }),
+}, async ({ params, query, body }) => {
+  const user = await rename(params.id, body.name) // params.id: number, body.name: string
+  if (query.notify) await tell(user)
+  return { user }
+})
+```
+
+### Parameters
+
+- **`params`:** the route's params (`[id]` in the file name), as strings.
+- **`query`:** the query string's values, as strings; a key that appears more than once gives an array.
+- **`body`:** the request's body, read by its `Content-Type`: JSON (`application/json` or `…+json`), or form data (`application/x-www-form-urlencoded`, `multipart/form-data`), where a repeated key gives an array and a file a `File`. A `GET` or `HEAD` has no body: its schema sees `undefined`.
+- **`response`:** what the handler returns. Not checked when the endpoint runs: it types the handler's data, so returning something else is a type error.
+- **`bodyLimit`:** the most bytes a body may have, 1 MB (1,048,576) by default.
+
+### Returns
+
+A `RequestHandler`, so methods, `HEAD`, 405 and the cross-site check work as for any endpoint. The handler's data is sent with `Response.json()`; no data (`undefined`) answers 204.
+
+### Caveats
+
+- **A request that fails answers 400** with `application/problem+json`, naming the part that failed first (`params`, then `query`, then `body`) and its issues: `{ "type": "about:blank", "title": "Invalid request", "status": 400, "part": "body", "issues": [{ "message": "…", "path": ["name"] }] }`. A body that isn't valid JSON fails the same way, with the issue `Invalid JSON`.
+- **A body over the limit answers 413** (`Payload too large`), by its `Content-Length` or, without one, as it arrives.
+- **Query and params schemas must accept strings,** as that's what arrives: `z.coerce.number()` or `z.stringbool()`, not `z.number()`, which is a type error here.
+- **The body is read only with a `body` schema.** Without one, the handler reads `request` itself, as in any endpoint.
+- **A schema that throws** (rather than returning issues) is an error: the request answers 500, through [`handleError()`](#handleerror).
+
+This site's [optimistic feed](/guide/fetching-recipes#a-feed-posts-and-likes-optimistic) posts to an `endpoint()` with a hand-written schema (`src/pages/api/demo-posts.ts`): a body of the wrong shape gets the 400 above.
 
 ## redirect()
 

@@ -1,7 +1,8 @@
 // Fetching recipes (a feed, optimistic): posts and their likes, kept in this process's memory (a demo; the newest 20).
 // GET answers { posts }. POST { text } publishes a post; POST { like: id, on } likes or unlikes one. Each answer comes
-// after a moment; with ?fail=1 it fails (503) instead, so the page can show the rollback.
-import type { RequestHandler } from 'clarusjs/server'
+// after a moment; with ?fail=1 it fails (503) instead, so the page can show the rollback. POST is an endpoint(): a
+// body of the wrong shape gets a 400 with problem details before the handler runs.
+import { endpoint, type RequestHandler, type StandardSchemaV1 } from 'clarusjs/server'
 
 type Post = { id: number; text: string; likes: number; liked: boolean }
 let next = 3
@@ -14,10 +15,25 @@ const fail = (message: string) => Response.json({ error: message }, { status: 50
 
 export const GET: RequestHandler = async () => Response.json({ posts }, { headers })
 
-export const POST: RequestHandler = async ({ request }) => {
+type Body = { text?: string; like?: number; on?: boolean }
+// A Standard Schema written by hand, as the site uses no schema library: Zod, Valibot or ArkType work the same.
+const body: StandardSchemaV1<Body> = {
+  '~standard': {
+    version: 1,
+    vendor: 'clarusjs-docs',
+    validate(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return { issues: [{ message: 'Expected an object', path: [] }] }
+      const v = value as Record<string, unknown>
+      const want = { text: 'string', like: 'number', on: 'boolean' } as const
+      const issues = Object.entries(want).filter(([k, t]) => v[k] !== undefined && typeof v[k] !== t).map(([k, t]) => ({ message: `Expected a ${t}`, path: [k] }))
+      return issues.length ? { issues } : { value: v as Body }
+    },
+  },
+}
+
+export const POST = endpoint({ body }, async ({ body, url }) => {
   await new Promise((done) => setTimeout(done, 400))
-  const failing = new URL(request.url).searchParams.get('fail')
-  const body = (await request.json().catch(() => ({}))) as { text?: unknown; like?: unknown; on?: unknown }
+  const failing = url.searchParams.get('fail')
   if (body.like !== undefined) {
     if (failing) return fail('The like wasn’t saved.')
     const post = posts.find((p) => p.id === Number(body.like))
@@ -32,4 +48,4 @@ export const POST: RequestHandler = async ({ request }) => {
   const post = { id: next++, text, likes: 0, liked: false }
   posts = [post, ...posts].slice(0, 20)
   return Response.json(post, { headers })
-}
+})
