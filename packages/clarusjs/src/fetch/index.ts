@@ -753,7 +753,7 @@ export type ApiOutput<R, M> = Known extends false ? any : M extends 'HEAD' ? und
 type Answer<X> = [X] extends [never] ? unknown : Serialize<Exclude<X, undefined | void>> | (undefined extends X ? undefined : never)
 
 // The answer is the endpoint's data: to read it another way (as, parse), use request().
-type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'>
+type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'> & { as?: undefined; parse?: undefined }
 
 /**
  * Calls an endpoint by its route: `params` put in (encoded), `query` as the query string (an array repeats its key),
@@ -772,5 +772,5 @@ export function api(route: string, method: string, input: { params?: Record<stri
   for (const [k, v] of Object.entries(input.query ?? {})) for (const x of Array.isArray(v) ? v : v === undefined ? [] : [v]) query.append(k, String(x))
   const base = sitePrefix((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
   const qs = String(query) // not query.size: older browsers lack it
-  return request(base + fillRoute(route, input.params ?? {}) + (qs ? `?${qs}` : ''), { ...options, method, body: input.body })
+  return request(base + fillRoute(route, input.params ?? {}) + (qs ? `?${qs}` : ''), { ...options, as: undefined, parse: undefined, method, body: input.body })
 }

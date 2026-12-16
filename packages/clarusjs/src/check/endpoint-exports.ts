@@ -11,6 +11,11 @@ type Export = { type: string; exportKind?: string; declaration?: { id?: { name: 
 const bound = (p: Pattern | null | undefined): string[] => (!p ? [] : p.type === 'Identifier' ? [p.name!]
   : [...(p.properties ?? []).map((q) => q.value ?? q.argument), ...(p.elements ?? []), p.argument, p.left].flatMap(bound))
 
+/** Whether a module imports from `from` (named, default or namespace; not a comment or a string); false when it doesn't parse. */
+export function importsFrom(source: string, from: string): boolean {
+  try { return (TS.parse(source, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as { body: { type: string; source?: { value: string } }[] }).body.some((n) => n.type === 'ImportDeclaration' && n.source?.value === from) } catch { return false }
+}
+
 /** The HTTP methods a module exports a handler for, in source order; null when it doesn't parse or has export *. */
 export function exportedMethods(source: string): string[] | null {
   let body: Export[]

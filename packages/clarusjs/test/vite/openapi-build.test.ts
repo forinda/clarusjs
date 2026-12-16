@@ -11,7 +11,11 @@ import type { ClarusOptions } from '../../src/vite/options.ts'
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
 const typed = "import { endpoint } from 'clarusjs/server'\nimport { z } from 'zod'\nexport const POST = endpoint({ body: z.object({ name: z.string() }) }, () => ({ ok: true }))\n"
 
-async function build(options: ClarusOptions, extra: Record<string, string> = {}) {
+async function build(options: ClarusOptions, extra: Record<string, string> = {}, again?: string) {
+  if (again) {
+    await (await createBuilder({ root: again, configFile: false, customLogger: quiet, build: { emptyOutDir: false }, plugins: [clarusjs(options)] })).buildApp()
+    return again
+  }
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-openapi-build-'))
   const files = { 'package.json': JSON.stringify({ name: 'shop', version: '3.1.0', type: 'module' }), 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/api/items.ts': typed, 'src/pages/api/plain.ts': 'export const GET = () => new Response()\n', ...extra }
   for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
@@ -55,3 +59,9 @@ test('#1597 review: an endpoint() module that keeps a timer running at import do
 test('#1597 review: a path that would replace a built page fails the build', async () => {
   await expect(build({ openapi: { path: '/index.html' } })).rejects.toThrow(/openapi: \/index\.html would replace/)
 }, 60_000)
+
+test('#1597 review: a build that keeps its output folder refreshes its own openapi.json', async () => {
+  const root = await build({ openapi: true })
+  await build({ openapi: true }, {}, root)
+  expect(JSON.parse(readFileSync(resolve(root, 'dist/client/openapi.json'), 'utf8')).openapi).toBe('3.1.0')
+}, 90_000)

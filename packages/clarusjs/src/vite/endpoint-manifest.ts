@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
-import { exportedMethods } from '../check/endpoint-exports.ts'
+import { exportedMethods, importsFrom } from '../check/endpoint-exports.ts'
 import { isEndpointFile } from '../check/route-types.ts'
 import { routeFromFile } from '../server/handler.ts'
 import type { StandardSchemaV1 } from '../server/endpoint.ts'
@@ -47,14 +47,14 @@ export type Describe = (file: string, methods: string[]) => Promise<Record<strin
 /** Describe through modules `load` imports (the dev server's runner); one that fails is noted on each method. */
 export const fromModules = (load: (file: string) => Promise<Record<string, unknown>>): Describe => async (file, methods) => {
   let mod: Record<string, unknown>
-  try { mod = await load(file) } catch (err) { return Object.fromEntries(methods.map((m) => [m, { schemas: {}, notes: [`couldn't load the module: ${(err as Error).message}`] }])) }
+  try { mod = await load(file) } catch (err) { return Object.fromEntries(methods.map((m) => [m, { schemas: {}, notes: [`couldn't load the module: ${err instanceof Error ? err.message : String(err)}`] }])) }
   return Object.fromEntries(methods.map((m) => [m, methodSchemas(mod[m])]))
 }
 
 // ponytail: an endpoint() module is told by its import from clarusjs/server (named or namespace; a module importing
 // only other things from there is loaded for nothing); one made through your own wrapper is listed as a plain endpoint
 // (methods and params, no schemas). Describe every module to see through wrappers.
-const usesEndpoint = (source: string) => /\bfrom\s*['"]clarusjs\/server['"]/.test(source)
+const usesEndpoint = (source: string) => importsFrom(source, 'clarusjs/server')
 const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
 
 /**
@@ -135,7 +135,11 @@ function hoist(schema: JsonSchema | null | undefined, components: Record<string,
     for (let i = 2; n in components || n === 'Problem' || Object.values(names).includes(n); i++) n = `${name}${i}`
     names[name] = n
   }
-  const rebase = <T>(x: T): T => JSON.parse(JSON.stringify(x).replace(/"#\/\$defs\/([^"]+)"/g, (m, n: string) => (names[n] ? JSON.stringify(`#/components/schemas/${names[n]}`) : m)))
+  // Only $ref values: a const, enum, default or property name that reads #/$defs/… is data.
+  const rebase = <T>(x: T): T => (Array.isArray(x) ? x.map(rebase) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => {
+    const n = k === '$ref' && typeof v === 'string' && v.startsWith('#/$defs/') ? names[v.slice(8)] : undefined
+    return [k, n ? `#/components/schemas/${n}` : rebase(v)]
+  })) : x) as T
   for (const [name, def] of Object.entries($defs)) components[names[name]!] = rebase(def)
   return rebase(rest)
 }
@@ -151,13 +155,15 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
   const paths: Record<string, Record<string, unknown>> = {}
   const components: Record<string, JsonSchema> = {}
   const ids = new Set<string>()
-  for (const { route, methods } of entries) {
+  for (const { route, file, methods } of entries) {
     const segments = route.split('/').filter(Boolean)
     const tag = (segments[0] === 'api' ? segments[1] : segments[0])?.replace(/^\[+\.*|\]+$/g, '') ?? 'root'
     const path = route.replace(/\[+(?:\.\.\.)?([^\]]+)\]+/g, '{$1}')
     const id = segments.map((s) => (s.startsWith('[') ? 'By' + pascal(s.replace(/[[\].]/g, '')) : pascal(s))).join('')
     const item: Record<string, unknown> = (paths[path] ??= {}) // [id] and [...id] are both /{id}
     for (const { method, params, schemas: own, notes } of methods) {
+      const taken = item[method.toLowerCase()] as { 'x-clarusjs-note'?: string[] } | undefined
+      if (taken) { (taken['x-clarusjs-note'] ??= []).push(`${method} ${route} (${file}) maps to this path too, and is left out`); continue }
       const schemas = Object.fromEntries(Object.entries(own).map(([part, s]) => [part, hoist(s, components)])) as typeof own
       let operationId = method.toLowerCase() + id
       for (let i = 2; ids.has(operationId); i++) operationId = method.toLowerCase() + id + i // foo-bar, foo_bar

@@ -104,8 +104,8 @@ async function bytesOf(request: Request, limit: number): Promise<Uint8Array<Arra
   let total = 0
   for (;;) {
     let next: ReadableStreamReadResult<Uint8Array>
-    // The Node adapter stops a body at its own limit with a RangeError: too large too.
-    try { next = await reader.read() } catch (err) { if (err instanceof RangeError) return TOO_LARGE; throw err }
+    // The Node adapter stops a body at its own limit with an error it marks: too large too.
+    try { next = await reader.read() } catch (err) { if ((err as Record<symbol, unknown> | null)?.[Symbol.for('clarusjs.body-limit')]) return TOO_LARGE; throw err }
     const { done, value } = next
     if (done) break
     total += value.length

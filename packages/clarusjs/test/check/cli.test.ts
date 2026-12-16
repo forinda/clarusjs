@@ -1104,6 +1104,8 @@ test('#1597 review: api() types: plain bodies, optional and form bodies, filenam
       "export const asResponse = () => api('/api/posts', 'GET', {}, { as: 'response' })",
       "export const star = () => api('/api/star', 'GET')",
       "export const split = () => api('/api/split', 'GET')",
+      "const reader = { as: 'response' as const, signal: new AbortController().signal }",
+      "export const viaVariable = () => api('/api/posts', 'GET', {}, reader)",
       '',
     ].join('\n'),
   })
@@ -1111,5 +1113,5 @@ test('#1597 review: api() types: plain bodies, optional and form bodies, filenam
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
   symlinkSync(resolve(import.meta.dirname, '../../node_modules/zod'), resolve(root, 'node_modules/zod'), 'junction')
   const result = check({ root, typescript })
-  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.message.slice(0, 90)}`)).toEqual([3, 6, 8, 10, 11].map((n) => expect.stringContaining(`src/server/calls.ts:${n} `)))
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.message.slice(0, 90)}`)).toEqual([3, 6, 8, 10, 11, 15].map((n) => expect.stringContaining(`src/server/calls.ts:${n} `)))
 })

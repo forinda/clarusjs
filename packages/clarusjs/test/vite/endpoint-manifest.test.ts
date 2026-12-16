@@ -129,3 +129,31 @@ test('#1597 review: OpenAPI keeps both routes that map to one path, unique opera
   expect(doc.servers).toEqual([{ url: '/docs' }])
   expect((toOpenApi([], { title: 'A', version: '1' }) as any).servers).toBeUndefined()
 })
+
+test('#1597 review: clarusjs/server named in a comment or a string is not an import', async () => {
+  const root = project({ 'src/pages/api/x.ts': "// from 'clarusjs/server'\nexport const s = \"from 'clarusjs/server'\"\nexport const GET = () => new Response()\n" })
+  const loaded: string[] = []
+  await endpointEntries(root, fromModules(async (file) => { loaded.push(file); return {} }))
+  expect(loaded).toEqual([])
+})
+
+test('#1597 review: a module that throws a non-Error when loaded is noted, not a failed list', async () => {
+  const root = project({ 'src/pages/api/x.ts': "import { endpoint } from 'clarusjs/server'\nexport const POST = 1\n" })
+  const [entry] = await endpointEntries(root, fromModules(async () => { throw null }))
+  expect(entry!.methods[0]!.notes).toEqual(["couldn't load the module: null"])
+})
+
+test('#1597 review: OpenAPI rewrites only $ref, and two routes with the same method on one path are noted, not overwritten', () => {
+  const doc = toOpenApi([
+    { route: '/users/[...id]', file: 'c.ts', methods: [{ method: 'GET', params: ['id'], schemas: {} }] },
+    { route: '/users/[id]', file: 'd.ts', methods: [{ method: 'GET', params: ['id'], schemas: {
+      response: { $defs: { Node: { type: 'object' } }, type: 'object', properties: { '#/$defs/Node': { const: '#/$defs/Node' }, n: { $ref: '#/$defs/Node' } } },
+    } }] },
+  ], { title: 'A', version: '1' }) as any
+  const get = doc.paths['/users/{id}'].get
+  expect(get.operationId).toBe('getUsersById')
+  expect(get['x-clarusjs-note']).toEqual(['GET /users/[id] (d.ts) maps to this path too, and is left out'])
+  expect(doc.paths['/users/{id}'].get.responses['200']).toEqual({ description: 'OK' })
+  const doc2 = toOpenApi([{ route: '/x', file: 'x.ts', methods: [{ method: 'GET', params: [], schemas: { response: { $defs: { Node: { type: 'object' } }, type: 'object', properties: { '#/$defs/Node': { const: '#/$defs/Node' }, n: { $ref: '#/$defs/Node' } } } } }] }], { title: 'A', version: '1' }) as any
+  expect(doc2.paths['/x'].get.responses['200'].content['application/json'].schema.properties).toEqual({ '#/$defs/Node': { const: '#/$defs/Node' }, n: { $ref: '#/components/schemas/Node' } })
+})

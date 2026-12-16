@@ -206,7 +206,10 @@ type Answer<X> = [
 ] ? unknown : Serialize<Exclude<X, undefined | void>> | (undefined extends X ? undefined : never);
 
 // ApiOptions (not exported here, reached from the exports above)
-type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'>;
+type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'> & {
+    as?: undefined;
+    parse?: undefined;
+};
 
 // Body (not exported here, reached from the exports above)
 type Body<T> = undefined extends T ? {

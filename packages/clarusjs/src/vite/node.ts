@@ -46,7 +46,8 @@ export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLim
   let size = 0
   const body = method === 'GET' || method === 'HEAD' ? undefined : (Readable.toWeb(req) as ReadableStream<Uint8Array>).pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, out) {
-      if ((size += chunk.byteLength) > limit) out.error(new RangeError(`request body over ${limit} bytes`))
+      // Marked, so endpoint() answers it 413 (and no other read error).
+      if ((size += chunk.byteLength) > limit) out.error(Object.assign(new RangeError(`request body over ${limit} bytes`), { [Symbol.for('clarusjs.body-limit')]: true }))
       else out.enqueue(chunk)
     },
   }))

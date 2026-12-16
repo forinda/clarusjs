@@ -2,7 +2,9 @@
 // handler runs, answers 400 (or 413) as problem details, and sends returned data as JSON.
 import { expect, test, vi } from 'vitest'
 import { z } from 'zod'
+import { Readable } from 'node:stream'
 import { createHandler, endpoint, endpointSchemas } from '../../src/server/handler.ts'
+import { toRequest } from '../../src/vite/node.ts'
 
 const seen: unknown[] = []
 const user = endpoint({
@@ -117,8 +119,10 @@ test('#1597 review: many repeated query keys parse in linear time', async () => 
   expect(performance.now() - at).toBeLessThan(1000) // copying the array per key took seconds
 })
 
-test('#1597 review: a body the adapter stops at its own limit (RangeError while reading) answers 413', async () => {
-  const body = new ReadableStream({ pull(c) { c.error(new RangeError('request body over 10 bytes')) } })
+test('#1597 review: a body the Node adapter stops at its own limit answers 413; another read error stays an error', async () => {
+  const req = Object.assign(Readable.from([Buffer.from('{"a":"'), Buffer.from('x'.repeat(20)), Buffer.from('"}')]), { method: 'POST', url: '/api/form', headers: { host: 'x.test', 'content-type': 'application/json', origin: 'https://x.test' } })
+  expect((await h.fetch(toRequest(req as never, 'https://x.test', 10))).status).toBe(413)
+  const body = new ReadableStream({ pull(c) { c.error(new RangeError('something else')) } })
   const r = await call('/api/form', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body, duplex: 'half' } as RequestInit)
-  expect(r.status).toBe(413)
+  expect(r.status).toBe(500)
 })
