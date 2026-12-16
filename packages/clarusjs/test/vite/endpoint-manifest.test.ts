@@ -84,7 +84,9 @@ test('toOpenApi: paths, operation ids, tags, parameters, request body, responses
     { name: 'notify', in: 'query', required: false, schema: { type: 'boolean' } },
     { name: 'tag', in: 'query', required: true, schema: { type: 'array', items: { type: 'string' } } },
   ])
-  expect(patch.requestBody).toEqual({ required: true, content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' } } } } } })
+  // #1603: the server reads a form body as it reads JSON, so the same schema is listed for the form types too.
+  const named = { schema: { type: 'object', properties: { name: { type: 'string' } } } }
+  expect(patch.requestBody).toEqual({ required: true, content: { 'application/json': named, 'application/x-www-form-urlencoded': named, 'multipart/form-data': named } })
   expect(patch.responses['200']).toEqual({ description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'number' } } } } } })
   expect(patch.responses['400'].content['application/problem+json'].schema).toEqual({ $ref: '#/components/schemas/Problem' })
   expect(patch.responses['413']).toBeDefined()

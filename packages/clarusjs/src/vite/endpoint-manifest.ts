@@ -71,6 +71,8 @@ export const fromModules = (load: (file: string) => Promise<Record<string, unkno
 // only other things from there is loaded for nothing); one made through your own wrapper is listed as a plain endpoint
 // (methods and params, no schemas). Describe every module to see through wrappers.
 const usesEndpoint = (source: string) => importsFrom(source, 'clarusjs/server')
+// The body types defineHandler() reads (#1603): a form's fields are checked by the same schema as JSON.
+const bodyContent = (schema: JsonSchema) => Object.fromEntries(['application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'].map((type) => [type, { schema }]))
 const paramsOf = (route: string) => [...route.matchAll(/\[(?:\[?\.\.\.)?([^\]]+)\]/g)].map((m) => m[1]!)
 
 /**
@@ -199,7 +201,7 @@ export function toOpenApi(entries: EndpointEntry[], info: { title: string; versi
         operationId,
         tags: [tag],
         ...(parameters.length ? { parameters } : {}),
-        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: { 'application/json': { schema: schemas.body ?? {} } } } } : {}),
+        ...('body' in schemas ? { requestBody: { required: !bodyOptional, content: bodyContent(schemas.body ?? {}) } } : {}),
         responses: {
           '200': 'response' in schemas ? { description: 'OK', content: { 'application/json': { schema: schemas.response ?? {} } } } : { description: 'OK' },
           ...(checked ? { '400': PROBLEM } : {}),
