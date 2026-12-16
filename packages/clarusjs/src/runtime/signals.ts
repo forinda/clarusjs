@@ -172,6 +172,13 @@ const track = <T>(n: Node, fn: () => T): T => {
   }
 }
 
+/** @internal fn, to call later as if inside the effect run in progress now: effects it makes update after that
+ * effect (#1559), as a branch wired in it does (@transition's out-in wires its next branch after the leave). */
+export const later = (fn: () => void): (() => void) => {
+  const p = running
+  return () => { const o = running; running = p; try { fn() } finally { running = o } }
+}
+
 // Stop n: it leaves what it read, and nothing marks it again.
 const drop = (n: Node) => { n.f = 3; for (const x of n.d.keys()) x.s!.delete(n) }
 
