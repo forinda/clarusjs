@@ -5,8 +5,8 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
-import { exportedMethods, importsFrom } from '../check/endpoint-exports.ts'
-import { isEndpointFile } from '../check/route-types.ts'
+import { importsFrom } from '../check/endpoint-exports.ts'
+import { isEndpointFile, methodsOf } from '../check/route-types.ts'
 import { routeFromFile } from '../server/handler.ts'
 import type { StandardSchemaV1 } from '../server/endpoint.ts'
 
@@ -140,7 +140,7 @@ export async function endpointEntries(root: string, describe: Describe): Promise
 export function endpointSources(root: string): { file: string; methods: string[] | null }[] {
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   return walk(resolve(root, 'src/pages')).map((f) => relative(root, f).replace(/\\/g, '/')).filter(isEndpointFile)
-    .map((file) => ({ file, methods: exportedMethods(readFileSync(resolve(root, file), 'utf8')) })).filter((e) => e.methods?.length !== 0)
+    .map((file) => ({ file, methods: methodsOf(resolve(root, file)) })).filter((e) => e.methods?.length !== 0)
 }
 
 // A schema's $defs become components (named as they were, a clash numbered), with the #/$defs/ refs to them.

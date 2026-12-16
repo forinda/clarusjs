@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled `clarusjs check` parses an endpoint file again only once it changes, when writing `.clarusjs/endpoints.d.ts` (#1604).
 - The bundled `clarusjs check` types an optional catch-all param (`[[...path]]`) as optional in `routes.d.ts`, so `href()` may leave it out (#1599).
 - The bundled `clarusjs check` also writes `.clarusjs/endpoints.d.ts` (every endpoint's route and handlers, for `api()` from `clarusjs/fetch`, including endpoints exported by destructuring or re-exported with `export *`) next to `routes.d.ts` (#1594). Diagnostics are unchanged.
 - A `{{` not closed yet (while typing) no longer stops the template's colouring for the rest of the file (#880): a later `<script>` or `<style>` body stays code and an `@import` stays a directive, and many of them no longer slow the colouring down.

@@ -239,7 +239,8 @@ A `RequestHandler`, so methods, `HEAD`, 405 and the cross-site check work as for
 The dev server serves an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) document of your endpoints at `/__clarusjs/openapi.json`, made on each request, so an edited schema shows at once: open it in Swagger UI, or import it into an API client. Every endpoint is there with its methods and path params; a `defineHandler()`'s are described by its schemas (params and query as parameters, the body as the request body (as JSON and as form data, which it reads alike), `response` as the 200 answer, and the 400 and 413 problem details).
 
 - **Schemas become JSON Schema** through [Standard JSON Schema](https://standardschema.dev/json-schema): Zod 4 and ArkType have it built in; for Valibot, wrap a schema with `toStandardJsonSchema()` from `@valibot/to-json-schema`. A schema without it is `{}` in the document, with the reason in `x-clarusjs-note`.
-- **Plain endpoints are read, not run:** their methods come from their source. Only `defineHandler()` modules are loaded, to read their schemas.
+- **Plain endpoints are read, not run:** their methods come from their source. Only `defineHandler()` modules are loaded, to read their schemas, and modules that re-export (`export * from`), whose methods their source doesn't show.
+- **It is served where the dev server is:** with `vite --host`, anyone on your network can read it, as they can your pages.
 - **A `.ts` file under `src/pages` that exports no method** (a helper module) is no endpoint and no server route.
 
 To publish it with the site, set the plugin's [`openapi`](/reference/vite-plugin#openapi) option: the build writes it to `dist/client`.
