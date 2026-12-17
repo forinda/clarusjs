@@ -1,0 +1,96 @@
+---
+title: "Devtools"
+group: "Tooling"
+order: 6
+description: "@clarusjs/devtools in vite dev: the page's components and islands, every route, an endpoint request runner, request traces and clarusjs check."
+---
+
+# Devtools {since=0.31.0}
+
+<p class="lead">While <code>vite dev</code> runs, <code>@clarusjs/devtools</code> puts a panel beside your page. It shows which components rendered the page and which of them are islands, every route and where its parts run, and what the dev server did for each request. It also runs requests against your endpoints and shows <code>clarusjs check</code>'s findings. Nothing of it reaches a build.</p>
+
+## Set up
+
+Add the package to the project:
+
+```sh
+pnpm add -D @clarusjs/devtools
+```
+
+Add its plugin to `vite.config.ts`, after `clarusjs()`:
+
+```ts
+import { defineConfig } from 'vite'
+import clarusjs from 'clarusjs/vite'
+import { clarusjsDevtools } from '@clarusjs/devtools'
+
+export default defineConfig({ plugins: [clarusjs(), clarusjsDevtools()] })
+```
+
+It takes no options. The plugin runs only with the dev server (`apply: 'serve'`), so `vite build` and `vite preview` leave it out.
+
+## Open the panel
+
+In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel beside the page; do the same to close it. Drag the button anywhere: it stays where you left it, in every page.
+
+The panel has four tabs: **Page**, **Routes**, **Requests** and **Diagnostics**. Each has a search field that filters its list.
+
+## Page: components and islands
+
+The Page tab shows the components on the page, nested as they rendered. Islands also show how they attach (`idle`, `visible` or `interaction`) and their status: waiting, ready or error.
+
+Select a component to see:
+
+- its file, with **Open in editor**;
+- for an island, **why it is one**: the first thing in it that needs the browser (a `state()`, an event binding, a `[use]`…), with its line ([Islands](/guide/islands));
+- an island's props, the state the server sent, its live state (read-only), and its size in the last build.
+
+**Pick an element** lets you find a component on the page. Hover the page to see which component rendered the element under the pointer, click to select it in the tree, and Alt-click to open its file. Escape stops picking.
+
+The tree is read from the page's own HTML. So a component whose root element is another component's shows as one of them, and content passed to a stateless component's slot shows under that component. An island that failed to load stays "waiting": the browser's console has the error.
+
+**Open in editor** uses Vite's own: it opens the editor Vite finds, or the one set in the `LAUNCH_EDITOR` environment variable.
+
+## Routes: every page and endpoint
+
+The Routes tab lists every page and endpoint. For each, it shows the render mode ([Rendering modes](/guide/rendering-modes)), the layouts and guards that apply, the loaders, the islands it may ship, and where each part runs. The list updates when you add or remove a page.
+
+To open a route, pick a path in **Path** and press **Go**. A route with params lists the paths from its `entries()`, and you can type any other one.
+
+### Run a request
+
+Select an endpoint to send it a request from the panel. Choose the method, then fill in the params, query, headers and a JSON body. They start out filled from the endpoint's `defineHandler()` schemas ([API routes](/guide/api-routes)).
+
+The answer shows:
+
+- the status and the time it took;
+- who answered (`handle()`, a guard or the endpoint) and each step's time;
+- the response headers and body;
+- for a 400 from a schema, each issue by its path.
+
+The last request you sent is kept for each endpoint and method, so it's there when you come back. **Copy as fetch** copies it as a `fetch()` call to paste into code or the browser's console.
+
+## Requests: what the dev server did
+
+The Requests tab lists the dev server's last 200 requests, newest first. Each shows its status and who answered it: `handle()`, a guard, a `load()`, an endpoint or the page's render. Select one to see each step it went through and its time.
+
+The same comes with every response in `vite dev`, so the browser's own Network panel shows it too:
+
+- `x-clarusjs-answered-by` names who answered;
+- `Server-Timing` holds each step and its time, shown in the request's Timing tab.
+
+## Diagnostics: clarusjs check
+
+The Diagnostics tab runs [`clarusjs check`](/guide/type-checking) on the project when you press **Run check**. It lists each error and warning, and clicking one opens its file at its line. Once it has run, it runs again after each file you save; turn **Re-run on save** off to stop that.
+
+## In production
+
+Nothing. The plugin only serves the panel and its script from the dev server, at `/__clarusjs/devtools/`. A built site has no button, no panel and none of its code.
+
+The `x-clarusjs-answered-by` and `Server-Timing` headers are dev-only too.
+
+## See also
+
+- [Performance](/guide/performance): `clarusjs explain` for what a built route ships.
+- [Editor setup](/guide/editor): the same diagnostics as you type.
+- [API routes](/guide/api-routes#openapi-and-devtools): the endpoint list the Routes tab reads, as OpenAPI.
