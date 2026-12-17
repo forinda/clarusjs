@@ -1,8 +1,8 @@
 // What the dev server tells devtools (#1650): plain functions over the plugin's own data, read by @clarusjs/devtools
 // through the plugin's `api.devtools`. Dev only and read-only; every path is from the project root (docs/architecture.md,
 // Devtools).
-import { existsSync, readFileSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { exportedMethods } from '../check/endpoint-exports.ts'
 import { routeFromFile, routeOrder, routeRegex, segmentParam } from '../server/handler.ts'
 import { modeFor, type Mode, type ModeTable } from '../server/modes.ts'
@@ -44,8 +44,13 @@ export type DevtoolsApi = {
 
 const posix = (path: string) => path.split(sep).join('/')
 const loadOf = (file: string) => file.replace(/(\.[^./]+)?$/, '.load.ts')
-// Rule 2: answers name only files under the root. A component imported from outside it still works; it isn't listed.
-const inside = (rel: string) => !/^(\.\.(\/|$)|\/|[A-Za-z]:)/.test(rel)
+// Rule 2: answers name only files under the root, by their real paths (a symlink in the root may lead out of it). A
+// component imported from outside it still works; it isn't listed.
+const insideOf = (root: string) => {
+  const real = (f: string) => { try { return realpathSync(f) } catch { return '' } }
+  const top = real(root)
+  return (rel: string) => { const f = real(resolve(root, rel)); return !!f && !!top && !relative(top, f).startsWith('..') && !isAbsolute(relative(top, f)) }
+}
 // An endpoint's methods; none listed when its exports can't be read (export * from …).
 const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
 
@@ -53,6 +58,7 @@ const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
 export function devtoolsApi(root: () => string, files: Files, modes: () => ModeTable, aliases: () => Alias[]): DevtoolsApi {
   const routes = (): DevRoute[] => {
     const at = root()
+    const inside = insideOf(at)
     const pages = files.pages(at).map((f) => posix(relative(at, f)))
     // Helpers (no exported method) aren't routes; unknown exports (export *) are kept, as the server keeps them.
     const endpoints = endpointFiles(at, files.folders).filter((f) => exportedMethods(readFileSync(resolve(at, f), 'utf8'))?.length !== 0)
@@ -70,21 +76,24 @@ export function devtoolsApi(root: () => string, files: Files, modes: () => ModeT
   return {
     routes,
     // As the server answers: every page first (a catch-all page takes an endpoint's URL), then the endpoints.
-    // The server drops a trailing slash, and answers 404 to a param it can't decode.
+    // As the server: pages first, then endpoints, each the first that matches. A param that can't be decoded ends that
+    // phase (a page's falls through to the endpoints; an endpoint's is a 404), and a trailing slash is dropped.
     match(path) {
       const at = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
       const all = routes()
-      for (const r of [...all.filter((x) => x.kind === 'page'), ...all.filter((x) => x.kind === 'endpoint')]) {
-        const m = routeRegex(r.pattern).exec(at)
-        if (!m) continue
-        try {
-          return { pattern: r.pattern, kind: r.kind, params: Object.fromEntries(r.params.map((k, i) => [k, decodeURIComponent(m[i + 1] ?? '')])) }
-        } catch {
-          return null
+      for (const kind of ['page', 'endpoint'] as const) {
+        for (const r of all.filter((x) => x.kind === kind)) {
+          const m = routeRegex(r.pattern).exec(at)
+          if (!m) continue
+          try {
+            return { pattern: r.pattern, kind, params: Object.fromEntries(r.params.map((k, i) => [k, decodeURIComponent(m[i + 1] ?? '')])) }
+          } catch {
+            break
+          }
         }
       }
       return null
     },
-    components: () => Object.fromEntries(files.components(root()).map((f) => [scopeFor(root(), f), posix(relative(root(), f))] as const).filter(([, f]) => inside(f))),
+    components: () => { const at = root(), inside = insideOf(at); return Object.fromEntries(files.components(at).map((f) => [scopeFor(at, f), posix(relative(at, f))] as const).filter(([, f]) => inside(f))) },
   }
 }

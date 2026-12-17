@@ -28,6 +28,11 @@ beforeAll(async () => {
   w('src/pages/api/re.ts', "export * from './_impl.ts'\n")
   w('../outside/far.tscl', '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
   w('src/pages/far.tscl', "@import far from '../../../outside/far.tscl'\n<far />\n")
+  w('../outside2/linked.tscl', '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
+  mkdirSync(resolve(root, 'src/components'), { recursive: true })
+  symlinkSync(resolve(root, '../outside2'), resolve(root, 'src/components/linked'), 'junction') // in the root by name only
+  w('src/pages/via-link.tscl', "@import linked from '../components/linked/linked.tscl'\n<linked />\n")
+  w('src/pages/admin/100%.ts', 'export const GET = () => new Response()\n')
   w('src/pages/api/util.ts', 'export const twice = (n: number) => n * 2\n')
   mkdirSync(resolve(root, 'node_modules'), { recursive: true })
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
@@ -42,7 +47,7 @@ afterAll(async () => { await server?.close() })
 test('routes(): each page and endpoint, with where its parts are; helpers are not routes', () => {
   const routes = api.routes()
   // In the server's order: literal segments before params.
-  expect(routes.map((r) => [r.pattern, r.kind])).toEqual([['/api/re', 'endpoint'], ['/far', 'page'], ['/', 'page'], ['/api/items/[id]', 'endpoint'], ['/admin/[id]', 'page']])
+  expect(routes.map((r) => [r.pattern, r.kind])).toEqual([['/admin/100%', 'endpoint'], ['/api/re', 'endpoint'], ['/far', 'page'], ['/', 'page'], ['/via-link', 'page'], ['/api/items/[id]', 'endpoint'], ['/admin/[id]', 'page']])
   const at = (pattern: string) => routes.find((r) => r.pattern === pattern)!
   expect(at('/admin/[id]')).toEqual({
     pattern: '/admin/[id]', kind: 'page', file: 'src/pages/admin/[id].tscl', mode: 'server', params: ['id'],
@@ -105,4 +110,13 @@ test('#1657 review: a component outside the project root is left out of every an
   const far = api.routes().find((r) => r.pattern === '/far')!
   expect(far.mayShip).toEqual([])
   expect(Object.values(api.components()).some((f) => f.includes('outside'))).toBe(false)
+})
+
+test('#1657 review: a component reached through a symlink to outside the root is left out too', () => {
+  expect(api.routes().find((r) => r.pattern === '/via-link')!.mayShip).toEqual([])
+  expect(Object.values(api.components()).some((f) => f.includes('linked'))).toBe(false)
+})
+
+test('#1657 review: a page param that fails to decode falls through to the endpoints, as the server does', () => {
+  expect(api.match('/admin/100%')).toEqual({ pattern: '/admin/100%', kind: 'endpoint', params: {} })
 })
