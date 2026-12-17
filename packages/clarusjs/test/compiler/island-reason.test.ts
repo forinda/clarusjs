@@ -6,8 +6,8 @@ import { parse } from '../../src/compiler/parse.ts'
 const why = (source: string) => islandReason(parse(source, 'x.tscl'), 'x.tscl', source)
 
 test.each([
-  ['a script that runs code', '<script>\n  let n = state(0)\n</script>\n<p>{{ n }}</p>\n', { because: 'script', detail: 'its <script> runs code', at: { line: 2, col: 3 } }],
-  ['a script that defines a function', '<script>\n  const go = () => {}\n</script>\n<p>hi</p>\n', { because: 'script', detail: 'its <script> runs code', at: { line: 2, col: 3 } }],
+  ['a script that runs code', '<script>\n  let n = state(0)\n</script>\n<p>{{ n }}</p>\n', { because: 'script', detail: 'code in its <script>', at: { line: 2, col: 3 } }],
+  ['a script that defines a function', '<script>\n  const go = () => {}\n</script>\n<p>hi</p>\n', { because: 'script', detail: 'code in its <script>', at: { line: 2, col: 3 } }],
   ['an event it sends', "<script lang=\"ts\">\n  const emit = defEvents<{ pick: string }>()\n</script>\n<p>x</p>\n", { because: 'events', detail: 'defEvents (pick)', at: { line: 2, col: 28 } }],
   ['(click)', '<script lang="ts">\n  import x from "./x.ts"\n</script>\n<p>\n  <button (click)="x()">go</button>\n</p>\n', { because: 'event', detail: '(click)', at: { line: 5, col: 11 } }],
   ['[(value)]', '<script lang="ts">\n  import x from "./x.ts"\n</script>\n<input [(value)]="x.v" />\n', { because: 'bind', detail: '[(value)]', at: { line: 4, col: 8 } }],

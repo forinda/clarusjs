@@ -135,17 +135,18 @@
 </section>
 
 <style>
-  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .hint { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
-  .tree { list-style: none; margin: 0 0 12px; padding: 0; }
-  .tree li { padding-left: calc(var(--depth, 0) * 14px); }
-  .tree button { display: flex; gap: 6px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 4px; border-radius: 4px; font: inherit; color: inherit; cursor: pointer; }
-  .tree button:hover, .tree button[aria-current='true'] { background: var(--ui-accent, #e5edfd); }
-  .badge { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
-  .details h2 { font-size: 13px; margin: 0 0 4px; word-break: break-all; }
-  dl { margin: 8px 0 0; }
-  dt { font-weight: 600; margin-top: 6px; }
-  dd { margin: 0; }
-  pre { margin: 2px 0 0; white-space: pre-wrap; word-break: break-all; font: 12px ui-monospace, monospace; background: var(--ui-muted, #f2f2f7); padding: 4px 6px; border-radius: 4px; }
-  .pick[aria-pressed='true'] { background: #2f6fed; color: #fff; }
+  .page-tab .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .page-tab .hint { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
+  .page-tab .tree { list-style: none; margin: 0 0 12px; padding: 0; }
+  .page-tab .tree li { padding-left: calc(var(--depth, 0) * 14px); }
+  .page-tab .tree button { display: flex; gap: 6px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 4px; border-radius: 4px; font: inherit; color: inherit; cursor: pointer; }
+  .page-tab .tree button:hover { background: var(--ui-accent-soft, #e5edfd); }
+  .page-tab .tree button[aria-current='true'] { background: var(--ui-accent-soft, #e5edfd); color: var(--ui-accent-soft-fg, inherit); box-shadow: inset 3px 0 var(--ui-accent, #2f6fed); }
+  .page-tab .badge { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
+  .page-tab .details h2 { font-size: 13px; margin: 0 0 4px; word-break: break-all; }
+  .page-tab dl { margin: 8px 0 0; }
+  .page-tab dt { font-weight: 600; margin-top: 6px; }
+  .page-tab dd { margin: 0; }
+  .page-tab pre { margin: 2px 0 0; white-space: pre-wrap; word-break: break-all; font: 12px var(--ui-font-mono, ui-monospace, monospace); background: var(--ui-card, #f6f6f8); color: var(--ui-card-fg, inherit); border: 1px solid var(--ui-border, #d8d8dc); padding: 4px 6px; border-radius: 4px; }
+  .page-tab .pick[aria-pressed='true'] { background: var(--ui-accent, #2f6fed); color: var(--ui-accent-fg, #fff); }
 </style>

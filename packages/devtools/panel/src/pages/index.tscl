@@ -1,8 +1,11 @@
+@import '@clarusjs/ui/ui.css'
 @import uiTabs from '@clarusjs/ui-primitives/tabs.tscl'
 @import uiTabList from '@clarusjs/ui-primitives/tab-list.tscl'
 @import uiTab from '@clarusjs/ui-primitives/tab.tscl'
 @import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
 @import pageTab from '../components/page-tab.tscl'
+@import routesTab from '../components/routes-tab.tscl'
+@import diagnosticsTab from '../components/diagnostics-tab.tscl'
 <!doctype html>
 <html lang="en">
 <head>
@@ -14,8 +17,16 @@
   <ui-tabs id="devtools" label="clarusjs devtools" value="page">
     <ui-tab-list>
       <ui-tab value="page">Page</ui-tab>
+      <ui-tab value="routes">Routes</ui-tab>
+      <ui-tab value="diagnostics">Diagnostics</ui-tab>
     </ui-tab-list>
     <ui-tab-panel value="page"><page-tab /></ui-tab-panel>
+    <ui-tab-panel value="routes"><routes-tab /></ui-tab-panel>
+    <ui-tab-panel value="diagnostics"><diagnostics-tab /></ui-tab-panel>
   </ui-tabs>
 </body>
 </html>
+
+<style>
+  body { margin: 0; padding: 8px 10px; font: 13px/1.4 var(--ui-font, system-ui, sans-serif); }
+</style>

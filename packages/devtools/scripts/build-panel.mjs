@@ -6,4 +6,4 @@ const here = (path) => new URL(path, import.meta.url).pathname.replace(/^\/([A-Z
 await (await createBuilder({ root: here('../panel'), configFile: here('../panel/vite.config.ts'), logLevel: 'warn' })).buildApp()
 rmSync(here('../dist/panel'), { recursive: true, force: true })
 cpSync(here('../panel/dist/client'), here('../dist/panel'), { recursive: true })
-rmSync(here('../dist/panel/.vite'), { recursive: true, force: true })
+for (const extra of ['.vite', '_headers', '.nojekyll']) rmSync(here(`../dist/panel/${extra}`), { recursive: true, force: true }) // host files, not the panel's

@@ -117,7 +117,7 @@ export function islandReason(parsed: ParsedFile, file: string, source: string): 
     // const id = useId() only names ids (#1526): the server makes them, and a component with nothing else ships nothing.
     const body = useIds(split.imports.map((x) => x.text), split.body).reduce((b, n) => b.slice(0, n.start) + ' '.repeat(n.end - n.start) + b.slice(n.end), split.body)
     const first = hasStatements(body) ? firstStatement(body) : undefined
-    if (first !== undefined) return { because: 'script', detail: 'its <script> runs code', at: at(parsed.script.start + first) }
+    if (first !== undefined) return { because: 'script', detail: 'code in its <script>', at: at(parsed.script.start + first) }
     const ev = parsed.events[0]
     if (ev) return { because: 'events', detail: `defEvents (${parsed.events.map((e) => e.name).join(', ')})`, at: at(ev.nameStart) }
     const node = browserWork(parsed.nodes)

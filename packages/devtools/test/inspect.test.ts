@@ -1,6 +1,6 @@
 // The panel's view of the tree (#1653).
 import { expect, test } from 'vitest'
-import { badgeOf, flatten, nameOf, show } from '../src/inspect.ts'
+import { badgeOf, flatten, nameOf, routeBadge, runsOf, show, type DevRoute } from '../src/inspect.ts'
 import type { TreeNode } from '../src/tree.ts'
 
 const node = (file: string | undefined, children: TreeNode[] = [], island?: TreeNode['island']): TreeNode => ({ kind: island ? 'island' : 'component', file, elements: [], children, island })
@@ -17,4 +17,22 @@ test('names, badges and values read plainly', () => {
   expect(show({ a: new Map([['k', 1]]), b: new Set([2]), c: 3n, d: undefined })).toBe('{"a":{"k":1},"b":[2],"c":"3n","d":null}')
   expect(show(undefined)).toBe('—')
   expect(show('{raw')).toBe('{raw')
+})
+
+const route = (over: Partial<DevRoute>): DevRoute => ({ pattern: '/', kind: 'page', file: 'src/pages/index.tscl', mode: 'static', params: [], layouts: [], guards: [], loaders: { layouts: [] }, mayShip: [], ...over })
+
+test('#1653: a route\'s badge says its kind, mode, loader and methods', () => {
+  expect(routeBadge(route({}))).toBe('page · static')
+  expect(routeBadge(route({ loaders: { page: 'src/pages/x.load.ts', layouts: [] } }))).toBe('page · static · loader')
+  expect(routeBadge(route({ mode: 'server', guards: ['src/pages/+guard.ts'] }))).toBe('page · server · guarded')
+  expect(routeBadge(route({ kind: 'endpoint', methods: ['GET', 'POST'] }))).toBe('endpoint · GET, POST')
+  expect(routeBadge(route({ kind: 'endpoint' }))).toBe('endpoint · methods unknown')
+})
+
+test('#1653: where each part of a route runs, by mode', () => {
+  expect(runsOf(route({ loaders: { page: 'a.load.ts', layouts: [] } }))).toEqual(['HTML: rendered at build time', 'load() runs once, at build time, for each path'])
+  expect(runsOf(route({ mode: 'server', guards: ['g.ts'], loaders: { page: 'a.load.ts', layouts: ['l.load.ts'] } }))).toEqual(['HTML: rendered on the server, for each request', 'load() runs on the server, for each request', 'layout loaders run on the server, for each request', 'guards run on the server, for each request'])
+  expect(runsOf(route({ mode: 'client', loaders: { page: 'a.load.ts', layouts: [] } }))).toEqual(['HTML: rendered in the browser from its data', 'load() runs once, at build time, for each path'])
+  expect(runsOf(route({ mode: 'client', guards: ['g.ts'], loaders: { page: 'a.load.ts', layouts: [] } }))).toEqual(['HTML: rendered in the browser from its data', 'load() runs on the server, for each request', 'guards run on the server, for each request'])
+  expect(runsOf(route({ kind: 'endpoint' }))).toEqual(['runs on the server, for each request'])
 })

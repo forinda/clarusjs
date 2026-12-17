@@ -139,7 +139,7 @@ test('#1653: suggest() gives concrete paths: the pattern itself, or one per entr
 })
 
 test('#1654: why() says why a component is an island, at file:line:col; null for a static one', () => {
-  expect(api.why('src/components/counter.tscl')).toEqual({ because: 'script', detail: 'its <script> runs code', at: 'src/components/counter.tscl:2:3' })
+  expect(api.why('src/components/counter.tscl')).toEqual({ because: 'script', detail: 'code in its <script>', at: 'src/components/counter.tscl:2:3' })
   expect(api.why('src/pages/index.tscl')).toBeNull()
   expect(api.why('../outside/far.tscl')).toBeNull() // rule 2
 })

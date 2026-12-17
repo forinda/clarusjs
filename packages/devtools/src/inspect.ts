@@ -16,3 +16,35 @@ export function flatten(roots: TreeNode[]): { node: TreeNode; depth: number }[] 
   walk(roots, 0)
   return out
 }
+
+/** A route as the dev server's routes() gives it (clarusjs/src/vite/devtools.ts, DevRoute). */
+export type DevRoute = {
+  pattern: string
+  kind: 'page' | 'endpoint'
+  file: string
+  mode: 'static' | 'server' | 'client'
+  params: string[]
+  layouts: string[]
+  guards: string[]
+  loaders: { page?: string; layouts: string[] }
+  methods?: string[]
+  mayShip: string[]
+}
+
+export const routeBadge = (r: DevRoute): string => r.kind === 'endpoint'
+  ? `endpoint · ${r.methods?.join(', ') ?? 'methods unknown'}`
+  : ['page', r.mode, r.loaders.page && 'loader', r.guards.length && 'guarded'].filter(Boolean).join(' · ')
+
+const EACH = 'on the server, for each request'
+/** Where each part of a route runs, as lines (guide/rendering-modes, guide/auth: guards). */
+export function runsOf(r: DevRoute): string[] {
+  if (r.kind === 'endpoint') return [`runs ${EACH}`]
+  // A client route's data is written at build, unless guards cover it: then it's answered per request, after them.
+  const load = r.mode === 'server' || (r.mode === 'client' && r.guards.length) ? EACH : 'once, at build time, for each path'
+  return [
+    `HTML: ${r.mode === 'static' ? 'rendered at build time' : r.mode === 'server' ? `rendered ${EACH}` : 'rendered in the browser from its data'}`,
+    ...(r.loaders.page ? [`load() runs ${load}`] : []),
+    ...(r.loaders.layouts.length ? [`layout loaders run ${load}`] : []),
+    ...(r.guards.length ? [`guards run ${EACH}`] : []),
+  ]
+}

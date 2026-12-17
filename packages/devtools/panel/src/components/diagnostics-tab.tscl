@@ -1,0 +1,70 @@
+{{--
+  The Diagnostics tab (#1653): clarusjs check's errors and warnings for the project, run on the dev server. Runs when
+  asked, and again after each saved file while the tab has run once.
+--}}
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { bridge, EVENTS } from '#devtools/bridge.ts'
+
+  type Diagnostic = { file: string; line: number; column: number; severity: 'error' | 'warning'; code?: string; message: string }
+  type Row = { key: number; at: string; severity: string; code: string; message: string }
+
+  let rows = state<Row[]>([])
+  let status = state('Not run yet.')
+  let running = state(false)
+  const ran = { once: false }
+
+  async function run() {
+    const dt = bridge()
+    if (!dt || running) return
+    running = true
+    status = 'Checking…'
+    try {
+      const found = await dt.call<Diagnostic[]>('diagnostics')
+      rows = found.map((d, key) => ({ key, at: `${d.file}:${d.line}:${d.column}`, severity: d.severity, code: d.code ?? '', message: d.message }))
+      const errors = found.filter((d) => d.severity === 'error').length
+      status = found.length ? `${errors} error${errors === 1 ? '' : 's'}, ${found.length - errors} warning${found.length - errors === 1 ? '' : 's'}.` : 'No problems found.'
+      ran.once = true
+    } catch (err) {
+      status = `clarusjs check failed: ${(err as Error).message}`
+    } finally {
+      running = false
+    }
+  }
+
+  function open(at: string) {
+    bridge()?.openInEditor(at)
+  }
+
+  if (browser) parent.addEventListener(EVENTS.updated, () => { if (ran.once) void run() })
+</script>
+
+<section class="diagnostics-tab">
+  <div class="bar">
+    <button type="button" [disabled]="running" (click)="run()">Run check</button>
+    <span role="status">{{ status }}</span>
+  </div>
+  <ul class="list" aria-label="Diagnostics">
+    @for (row of rows; track row.key) {
+      <li [data-severity]="row.severity">
+        <button type="button" (click)="open(row.at)">
+          <span class="at">{{ row.at }}</span>
+          <span class="sev">{{ row.severity }} {{ row.code }}</span>
+          <span class="msg">{{ row.message }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+</section>
+
+<style>
+  .diagnostics-tab .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .diagnostics-tab .list { list-style: none; margin: 0; padding: 0; }
+  .diagnostics-tab .list button { display: grid; grid-template-columns: 1fr; grid-auto-flow: row; gap: 2px; height: auto; width: 100%; text-align: left; border: 0; border-left: 3px solid #c7c7cc; background: none; padding: 4px 6px; margin-bottom: 4px; font: inherit; color: inherit; cursor: pointer; }
+  .diagnostics-tab .list button:hover { background: var(--ui-accent-soft, #e5edfd); }
+  .diagnostics-tab li[data-severity='error'] button { border-left-color: var(--ui-danger, #c4314b); }
+  .diagnostics-tab li[data-severity='warning'] button { border-left-color: #b26b00; }
+  .diagnostics-tab .at { font: 12px ui-monospace, monospace; word-break: break-all; }
+  .diagnostics-tab .sev { font-weight: 600; font-size: 12px; }
+  .diagnostics-tab .msg { font-size: 12px; }
+</style>
