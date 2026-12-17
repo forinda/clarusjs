@@ -2,7 +2,7 @@
 import { modifierError, splitEvent, targetWarning } from './events.ts'
 import { extendedAttrs, propertyOf } from './element-attrs.ts'
 import { parseExpressionAt } from 'acorn'
-import { iconElement, type IconResolver } from './icon.ts'
+import { iconElement, iconMap, type IconResolver } from './icon.ts'
 import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
@@ -591,6 +591,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     }
     // <icon name="set:name" />: the icon as an <svg>, drawn now (a component imported as icon wins).
     if (node.tag === 'icon' && !components.has('icon')) {
+      // [map] (#777): the @if chain it stands for, over static icons
+      const chain = iconMap(node, parsed, file, source)
+      if (chain) return visit(chain, rawText)
       const { svg, body } = iconElement(node, file, source, options.icon)
       iconBodies.set(svg, body)
       return visit(svg, rawText)

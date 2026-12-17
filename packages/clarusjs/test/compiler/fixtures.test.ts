@@ -23,7 +23,7 @@ function iconSet(root: string): void {
   const set = resolve(root, 'node_modules/@iconify-json/test')
   mkdirSync(set, { recursive: true })
   writeFileSync(resolve(set, 'package.json'), JSON.stringify({ name: '@iconify-json/test', exports: { './icons.json': './icons.json' } }))
-  writeFileSync(resolve(set, 'icons.json'), JSON.stringify({ prefix: 'test', width: 24, height: 24, icons: { rocket: { body: '<path d="M4 20 20 4"/>' } } }))
+  writeFileSync(resolve(set, 'icons.json'), JSON.stringify({ prefix: 'test', width: 24, height: 24, icons: { rocket: { body: '<path d="M4 20 20 4"/>' }, star: { body: '<path d="M12 2 15 9"/>' } } }))
   if (!existsSync(resolve(root, 'package.json'))) writeFileSync(resolve(root, 'package.json'), '{}')
 }
 const icons = mkdtempSync(resolve(tmpdir(), 'clarusjs-fixture-icons-'))

@@ -1142,3 +1142,12 @@ test('#1599: an optional catch-all param ([[...rest]]) may be left out of api() 
   const result = check({ root, typescript })
   expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.message.slice(0, 90)}`)).toEqual([5, 7, 9].map((n) => expect.stringContaining(`src/server/calls.ts:${n} `)))
 })
+
+// #777: <icon [name] [map]>: [name] is typed against the map's keys
+test('#777: an icon [name] that is not a key of its [map] is a type error at [name]', () => {
+  const root = project({
+    'src/pages/index.tscl': `<script lang="ts">\n  const ICONS = { home: 'lucide:house', team: 'lucide:users' } as const\n  const tab = (): 'home' | 'gone' => 'home'\n  const ok = (): 'home' | 'team' => 'team'\n</script>\n<p><icon [name]="tab()" [map]="ICONS" /><icon [name]="ok()" [map]="ICONS" /><icon [name]="ok()" [map]="{ home: 'lucide:house' }" /></p>\n`,
+  })
+  const typed = check({ root, typescript }).diagnostics.filter((d) => d.code.startsWith('TS'))
+  expect(typed.map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['6:18 TS2345', '6:91 TS2345'])
+})

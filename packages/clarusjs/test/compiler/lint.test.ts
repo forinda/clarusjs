@@ -706,3 +706,7 @@ test('#874 attribute-name: another framework\'s syntax gets the clarusjs form, w
   ])
   expect(messages.every((m) => !m.fix)).toBe(true)
 })
+
+test('#777 attribute-name: <icon> takes [map]', () => {
+  expect(lint(`<p><icon [name]="k" [map]="{ a: 'x:y' }" /></p>\n`, file).filter((m) => m.rule === 'attribute-name')).toEqual([])
+})
