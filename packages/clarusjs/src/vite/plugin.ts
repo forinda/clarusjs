@@ -45,7 +45,7 @@ export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { devtoolsApi } from './devtools.ts'
-import { checkModes, checkPattern } from '../server/modes.ts'
+import { checkModes, checkPattern, modeFor } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
@@ -416,7 +416,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // #1642: an island page that renders the document (<html>) never attaches; said once per page.
       const names = files.names(root)
       for (const page of files.pages(root)) {
-        if (!page.endsWith('.tscl')) continue
+        // A client route renders whole in the browser (the router), not as an island the server wraps
+        if (!page.endsWith('.tscl') || modeFor(routeFromFile(`/${relative(root, page).split(sep).join('/')}`, files.folders), options.routes ?? {}) === 'client') continue
         const text = files.read(page, root)
         let island = false
         try { island = isIsland(parseFile(page, text, names), page, text) } catch {} // errors: on compile

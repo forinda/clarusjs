@@ -50,3 +50,17 @@ test('not reported: a stateless page in a document layout, or state in a compone
     'src/pages/index.tscl': `@import docShell from '../layouts/doc-shell.tscl'\n@import clickCounter from '../components/click-counter.tscl'\n<doc-shell><click-counter /></doc-shell>\n`,
   })).toEqual([])
 })
+
+test('not reported: a client route, which the router renders whole in the browser, not as an island', () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-doc-island-'))
+  const files = {
+    'src/layouts/doc-shell.tscl': LAYOUT,
+    'src/pages/app.tscl': `@import docShell from '../layouts/doc-shell.tscl'\n${STATE}<doc-shell><button (click)="clicks++">{{ clicks }}</button></doc-shell>\n`,
+  }
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(resolve(root, file)), { recursive: true })
+    writeFileSync(resolve(root, file), text)
+  }
+  const found = check({ root, typescript, lint: { 'multi-word-name': 'off' }, routes: { '/app': 'client' } }).diagnostics.filter((d) => /renders the document/.test(d.message))
+  expect(found).toEqual([])
+})

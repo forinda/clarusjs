@@ -203,7 +203,8 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   }
   // #1642: an island page that renders the document never attaches
   for (const page of islands) {
-    if (!inPages(page)) continue
+    // A client route renders whole in the browser (the router), not as an island the server wraps
+    if (!inPages(page) || modeFor(routeFromFile(`/${posix(relative(root, page))}`, folders), options.routes ?? {}) === 'client') continue
     const found = documentIn(root, realpathSync(page), readRaw, aliases, names)
     if (found) diagnostics.push({ file: posix(relative(root, page)), ...position(readRaw(page), found.start), severity: 'warning', code: 'clarus', message: documentIslandMessage(found.via, root) })
   }
