@@ -115,6 +115,7 @@
     }
   }
 
+  const KINDS = ['fetch', 'curl'] as const
   // The request as code, kept in step with the form: fetch() with the site path, curl with the whole URL.
   function code(kind: 'fetch' | 'curl'): string {
     const r = request()
@@ -191,7 +192,7 @@
             {{ sending ? 'Running…' : 'Run' }}
           </button>
         </div>
-        @for (kind of ['fetch', 'curl']; track kind) {
+        @for (kind of KINDS; track kind) {
           <ui-tab-panel [value]="kind">
             <div class="dt-snippet">
               <pre class="dt-code" [data-testid]="'code-' + kind">{{ code(kind) }}</pre>
