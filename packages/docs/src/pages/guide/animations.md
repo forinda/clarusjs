@@ -108,7 +108,7 @@ An enter or leave ends when the element's animations do (CSS transitions, CSS an
 
 ### Options
 
-`@transition ('fade', { … })` takes options as its second argument:
+`@transition ('fade', { … })` takes options as its second argument. Their type is `TransitionOptions` from `clarusjs/motion`, for an options object you declare in a script (`const slow: TransitionOptions = { duration: 400 }`):
 
 | Option | Does |
 |---|---|
