@@ -2,7 +2,7 @@
 // #429: action(): a one-off async call (delete, save, like) with pending, error and result; run() never rejects,
 // runAsync() does; a call with an equal input while one runs joins it (no double submit) or, with concurrency: 'latest', replaces it.
 import { afterEach, expect, test, vi } from 'vitest'
-import { action, configure, type Action } from '../../src/fetch/index.ts'
+import { action, configure, resource, type Action } from '../../src/fetch/index.ts'
 import { effect, scope } from '../../src/runtime/index.ts'
 import { deferred, flush } from './helpers.ts'
 
@@ -229,4 +229,29 @@ test('review: a call started by an abort listener during abort() runs, and owns 
     a.abort()
     expect(fn.mock.calls.map((c) => c[0]), cancel).toEqual([1, 2, 3])
   }
+})
+
+// #1105: an action names what it changes; those keys are invalidated after it succeeds, before onSuccess
+test('#1105: invalidates, a list or a function of the input, runs after success and before onSuccess; not on failure', async () => {
+  const log: string[] = []
+  const posts = vi.fn(() => { log.push('posts refetch'); return Promise.resolve(log.length) })
+  const user = vi.fn(() => Promise.resolve(1))
+  resource(posts, { key: () => ['t1105-posts'] })
+  resource(user, { key: () => ['t1105-user'] })
+  await flush()
+  log.length = 0
+  const a = action((id: number) => (id < 0 ? Promise.reject(new Error('no')) : Promise.resolve(id)), {
+    invalidates: (id) => [['t1105-posts'], ['t1105-post', id]],
+    onSuccess: () => { log.push('onSuccess') },
+  })
+  await a.runAsync(7)
+  expect(log).toEqual(['posts refetch', 'onSuccess'])
+  expect(user).toHaveBeenCalledTimes(1)
+  await action(() => Promise.resolve(1), { invalidates: [['t1105-user']] }).runAsync()
+  await flush()
+  expect(user).toHaveBeenCalledTimes(2)
+  log.length = 0
+  await a.run(-1)
+  await flush()
+  expect(log).toEqual([])
 })

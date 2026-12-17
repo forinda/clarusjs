@@ -117,3 +117,24 @@ test('a run cut short by "not ready" doesn\'t block later interval refetches', a
   await vi.advanceTimersByTimeAsync(1000) // the interval's refetch runs (the fetcher says "not ready" again)
   expect(f).toHaveBeenCalledTimes(3)
 })
+
+// #1103: which failures are retried
+const failing = (err: unknown) => vi.fn(() => Promise.reject(err))
+const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status, data: null })
+test('#1103: by default a 4xx answer (but 408 and 429) and an abort are not retried; 5xx and network errors are', async () => {
+  for (const [err, calls] of [[httpError(404), 1], [httpError(422), 1], [httpError(429), 3], [httpError(408), 3], [httpError(503), 3], [new TypeError('Failed to fetch'), 3], [new DOMException('x', 'AbortError'), 1]] as const) {
+    const f = failing(err)
+    resource(f, { retry: { count: 2, delay: () => 1 } })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(f, String(err)).toHaveBeenCalledTimes(calls)
+  }
+})
+
+test('#1103: retry.when decides, with the error and the attempt to come', async () => {
+  const f = failing(httpError(404))
+  const when = vi.fn((_err: unknown, attempt: number) => attempt < 3)
+  resource(f, { retry: { count: 5, delay: () => 1, when } })
+  await vi.advanceTimersByTimeAsync(20)
+  expect(f).toHaveBeenCalledTimes(3)
+  expect(when.mock.calls.map((c) => c[1])).toEqual([1, 2, 3])
+})

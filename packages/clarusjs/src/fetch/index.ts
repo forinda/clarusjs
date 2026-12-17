@@ -35,8 +35,11 @@ export type Resource<T> = {
 export type ResourceOptions<T> = {
   /** The starting value (from the page's load()): shown in server HTML and while the browser revalidates. */
   initial?: T
-  /** Attempts after a failed one: a count, or a count and the delay before each (default 500 ms, doubling, ≤ 8 s). */
-  retry?: number | { count: number; delay?(attempt: number): number }
+  /**
+   * Attempts after a failed one: a count, or a count with the delay before each (default 500 ms, doubling, ≤ 8 s) and
+   * `when` an error is worth another attempt (default: not a 4xx answer but 408 and 429, nor an abort).
+   */
+  retry?: number | { count: number; delay?(attempt: number): number; when?(error: unknown, attempt: number): boolean }
   /**
    * When to run again: every `interval` ms while the page is visible; on `focus` (the page shown again). `onStart`
    * (default true): run on attach. With `onStart: false` the resource doesn't follow its signals until a first run.
@@ -152,6 +155,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   let inFetcher = false // the fetcher is running: reading this resource there mustn't subscribe it to itself
   const retry = typeof options.retry === 'number' ? { count: options.retry } : options.retry ?? { count: 0 }
   const delay = retry.delay ?? ((attempt: number) => Math.min(500 * 2 ** (attempt - 1), 8000))
+  // A 4xx won't change by asking again (408 and 429 may), nor will an abort (#1103)
+  const when = retry.when ?? ((e: any) => !/^(4(?!08|29)\d\d|AbortError)$/.test(e?.status ?? e?.name))
 
   const keyed = browser && !!options.key
   let entry: Entry | undefined // the cache entry this (keyed) resource shows
@@ -244,7 +249,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   function retrying(first: unknown, again: () => unknown, signal: AbortSignal): Promise<T> {
     const attempt = async (n: number): Promise<T> => {
       try { return await (n === 0 ? first : again()) as T } catch (err) {
-        if (n >= retry.count || signal.aborted) throw err
+        if (n >= retry.count || signal.aborted || !when(err, n + 1)) throw err
         await sleep(delay(n + 1), signal)
         return attempt(n + 1)
       }
@@ -328,6 +333,9 @@ export type ActionOptions<I, R> = {
   /** A call while one runs: `'join'` (default) shares the one in flight with an equal input (no double submit), and runs
    * one with another input alongside it; `'latest'` cancels the calls in flight. */
   concurrency?: 'join' | 'latest'
+  /** The cache keys the call changes (`[['posts'], ['post', id]]`, or a function of its input): invalidated when it
+   * succeeds, before `onSuccess`, as `invalidate()` of each. */
+  invalidates?: unknown[][] | ((input: I) => unknown[][])
 } & Callbacks<R, I>
 
 /** Rejects with the signal's reason when it aborts: a call ends on cancel or timeout even if it ignores `signal`. */
@@ -375,7 +383,13 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
     // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
     const p = (rec.p = Promise.race([aborted(signal), (async () => fn(input, { signal }))()]).then(
-      (v) => { if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) } return v },
+      (v) => {
+        // What it changed is stale even if a newer call replaced this one (#1105)
+        const keys = options.invalidates
+        for (const k of (typeof keys == 'function' ? keys(input) : keys) ?? []) invalidate(k)
+        if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) }
+        return v
+      },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
         if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
