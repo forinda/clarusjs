@@ -29,9 +29,14 @@ export function rovingFocus(el: HTMLElement, options: RovingFocusOptions = {}): 
   const { items = '[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],button', orientation = 'horizontal', loop = true, onMove } = options
   const all = () => [...el.querySelectorAll(items)] as HTMLElement[]
   const enabled = () => all().filter((item) => !disabled(item))
-  const settle = (current: HTMLElement | undefined) => { for (const item of all()) item.tabIndex = item === current ? 0 : -1 }
-  const marked = all().find((item) => !disabled(item) && ['aria-selected', 'aria-checked', 'aria-pressed', 'aria-current', 'data-highlighted'].some((a) => item.hasAttribute(a) && item.getAttribute(a) !== 'false'))
-  settle(marked ?? enabled()[0])
+  let current: HTMLElement | undefined
+  const settle = (to: HTMLElement | undefined) => { current = to; for (const item of all()) item.tabIndex = item === to ? 0 : -1 }
+  const marked = () => all().find((item) => !disabled(item) && ['aria-selected', 'aria-checked', 'aria-pressed', 'aria-current', 'data-highlighted'].some((a) => item.hasAttribute(a) && item.getAttribute(a) !== 'false'))
+  // Items added or removed (a @for, #844): one tab stop again, the current item kept while it's there and enabled.
+  const again = () => settle(enabled().find((item) => item === current) ?? marked() ?? enabled()[0])
+  again()
+  const watch = new MutationObserver(again)
+  watch.observe(el, { childList: true, subtree: true })
 
   const keydown = (event: KeyboardEvent) => {
     const list = enabled()
@@ -60,5 +65,6 @@ export function rovingFocus(el: HTMLElement, options: RovingFocusOptions = {}): 
   return () => {
     el.removeEventListener('keydown', keydown)
     el.removeEventListener('focusin', focusin)
+    watch.disconnect()
   }
 }

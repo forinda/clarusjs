@@ -31,6 +31,26 @@ test('rovingFocus: one tab stop; arrows move (orientation), Home/End jump, disab
   expect(focused()).toBe('e') // disposed: no more
 })
 
+test('#844: rovingFocus settles again when a @for adds or removes items: one tab stop, the current item kept', async () => {
+  const list = html('<div role="listbox"><div role="option">a</div><div role="option" aria-selected="true">b</div><div role="option">c</div></div>')
+  const stop = rovingFocus(list, { orientation: 'vertical' })
+  const stops = () => [...list.querySelectorAll<HTMLElement>('[role="option"]')].filter((o) => o.tabIndex === 0).map((o) => o.textContent)
+  expect(stops()).toEqual(['b'])
+  // the current item removed: the first enabled one takes the tab stop, so Tab still reaches the list
+  list.children[1]!.remove()
+  await Promise.resolve()
+  expect(stops()).toEqual(['a'])
+  // items added (buttons have tabindex 0 of their own): still one tab stop, the current one
+  list.insertAdjacentHTML('beforeend', '<button role="option">d</button><button role="option">e</button>')
+  await Promise.resolve()
+  expect(stops()).toEqual(['a'])
+  // stopped: no more settling
+  stop()
+  list.insertAdjacentHTML('beforeend', '<button role="option">f</button>')
+  await Promise.resolve()
+  expect(stops()).toEqual(['a', 'f'])
+})
+
 test('rovingFocus: no loop stops at the ends; RTL flips left and right; a vertical list uses up and down', () => {
   const list = html('<div dir="rtl"><button>a</button><button>b</button></div>')
   rovingFocus(list, { loop: false })
