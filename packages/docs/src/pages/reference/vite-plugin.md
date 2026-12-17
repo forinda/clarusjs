@@ -319,5 +319,6 @@ clarusjs({ sources: [markdown()] })
 ## What it does
 
 - **vite**: renders `src/pages/**/*.tscl` on each request.
+- **vite**, other plugins: what a Vite plugin adds to pages with `transformIndexHtml` (the Vite DevTools dock, an inspector) is added to every full page in dev {since=0.33.0}. It is added, not applied to the page's own markup, and only in dev: built pages don't run that hook.
 - **vite build**: builds the client, then the server, then prerenders every static page to `dist/client`. Server routes are left to `dist/server/index.mjs`. `dist/client` holds only the site: Vite's own manifest is removed once the build has used it.
 - **vite preview**: serves the built pages at their routes, and server routes through the built handler. A malformed URL gets a 400, and no path reaches outside `dist/client`.

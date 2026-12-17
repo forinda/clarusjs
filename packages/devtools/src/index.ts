@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { LOGO_SVG } from './logo.ts'
 
 /** What it reads from the clarusjs plugin: `api.devtools` (clarusjs/src/vite/devtools.ts). */
 type Host = { client?: string } & Record<string, unknown>
@@ -13,6 +14,8 @@ type Host = { client?: string } & Record<string, unknown>
 // called, whatever the message names (rule 2).
 const METHODS = new Set(['routes', 'match', 'components', 'suggest', 'why', 'diagnostics', 'traces', 'endpoints'])
 const CLIENT = 'virtual:clarusjs-devtools'
+// The client's config: whether the Vite DevTools hub shows the panel (then the page adds no button of its own).
+const CONFIG = 'virtual:clarusjs-devtools/config'
 // The client as source while developing (exports point at src/), as built JavaScript once published.
 const clientFile = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './client.ts' : './client.js', import.meta.url))
 const clientDir = dirname(clientFile)
@@ -20,11 +23,19 @@ const clientDir = dirname(clientFile)
 const PANEL = fileURLToPath(new URL('../dist/panel/', import.meta.url))
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' }
 
-/** Devtools for a clarusjs app while `vite dev` runs; put it after `clarusjs()` in the Vite plugins. */
-export function clarusjsDevtools(options: { /** @internal tests: the built panel's folder */ panelDir?: string } = {}): Plugin {
+/** The part of the Vite DevTools hub's context (`@vitejs/devtools-kit`) this plugin uses: it registers a dock entry. */
+type HubContext = { docks: { register(entry: { id: string; title: string; icon: string; type: 'iframe'; url: string; category: string; when: string }): unknown } }
+
+/**
+ * Devtools for a clarusjs app while `vite dev` runs; put it after `clarusjs()` in the Vite plugins. With Vite DevTools
+ * (`@vitejs/devtools`) in the app, they are an entry in its dock instead of a button of their own.
+ */
+export function clarusjsDevtools(options: { /** @internal tests: the built panel's folder */ panelDir?: string } = {}): Plugin & { devtools: { setup(ctx: HubContext): void } } {
   const panel = resolve(options.panelDir ?? PANEL)
   let host: Host | undefined
   let manifest = ''
+  // Set when the Vite DevTools hub calls devtools.setup (it does so as the dev server starts, before any page).
+  let hub = false
   // Each island's gzip size on a page, from the last build's manifest (#1652); null without a build.
   const shipped = (path: unknown) => {
     if (typeof path !== 'string' || !existsSync(manifest)) return null
@@ -34,6 +45,14 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
   return {
     name: 'clarusjs-devtools',
     apply: 'serve',
+    // Read only by the Vite DevTools hub: without it, nothing calls this. The entry shows in the dock embedded in the
+    // page only: in the hub's own tab the panel would have no page to look at.
+    devtools: {
+      setup(ctx: HubContext) {
+        ctx.docks.register({ id: 'clarusjs', title: 'clarusjs', icon: `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`, type: 'iframe', url: '/__clarusjs/devtools/', category: 'framework', when: 'clientType == embedded' })
+        hub = true
+      },
+    },
     configResolved(config) {
       manifest = resolve(config.root, config.build.outDir, 'clarusjs-manifest.json')
       host = (config.plugins.find((p) => p.name === 'clarusjs')?.api as { devtools?: Host } | undefined)?.devtools
@@ -42,10 +61,12 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
     },
     resolveId(id) {
       if (id === CLIENT) return clientFile
+      if (id === CONFIG) return `\0${CONFIG}`
     },
     // Read here, not by Vite: its loader serves only files under server.fs.allow, and the package may be linked from
     // outside the app (a workspace). Only the client's own folder.
     load(id) {
+      if (id === `\0${CONFIG}`) return `export const hub = ${hub}\n`
       const file = id.split('?')[0]!
       if (file.startsWith(clientDir + sep) && existsSync(file)) return readFileSync(file, 'utf8')
     },

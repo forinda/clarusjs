@@ -138,3 +138,25 @@ test('#1656: traces and endpoints are allowed; record (the handler\'s own) is no
   expect((await call('endpoints')).result).toEqual(expect.any(Array))
   expect((await call('record', { path: '/forged' })).error).toBe('clarusjs devtools: no method record')
 }, 60_000)
+
+// With the Vite DevTools hub (@vitejs/devtools), the devtools are one entry in its dock: the hub calls each plugin's
+// devtools.setup, and the page's client learns from its config module whether that happened.
+type Hooks = { resolveId(id: string): string | undefined; load(id: string): string | undefined; devtools: { setup(ctx: unknown): void } }
+
+test('devtools.setup registers one iframe dock entry for the panel', () => {
+  const plugin = clarusjsDevtools() as unknown as Hooks
+  const entries: Record<string, unknown>[] = []
+  plugin.devtools.setup({ docks: { register: (entry: Record<string, unknown>) => void entries.push(entry) } })
+  expect(entries).toHaveLength(1)
+  expect(entries[0]).toMatchObject({ id: 'clarusjs', title: 'clarusjs', type: 'iframe', url: '/__clarusjs/devtools/', category: 'framework', when: 'clientType == embedded' })
+  expect(String(entries[0]!.icon)).toMatch(/^data:image\/svg\+xml,/)
+})
+
+test("the client's config says whether the hub registered it", () => {
+  const plugin = clarusjsDevtools() as unknown as Hooks
+  const id = plugin.resolveId('virtual:clarusjs-devtools/config')!
+  expect(id).toBe('\0virtual:clarusjs-devtools/config')
+  expect(plugin.load(id)).toContain('export const hub = false')
+  plugin.devtools.setup({ docks: { register() {} } })
+  expect(plugin.load(id)).toContain('export const hub = true')
+})
