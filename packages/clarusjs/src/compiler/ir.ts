@@ -537,7 +537,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // the row. Deprecated, not refused, as others (__cl_foo) worked: an error from the next minor. A loop that renders
       // only on the server has no such row, so its names stay free.
       if (stateful) for (const [name, start] of [[node.item.trim(), node.itemStart], ...node.aliases.map((x) => [x.name, x.start])] as [string, number][]) {
-        if (name.startsWith('__cl_')) warnings.push(new ClarusError(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it (an error from the next minor)`, file, source, start))
+        if (name.startsWith('__cl_')) warnings.push(new ClarusError(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate (an error from the next minor)`, file, source, start))
       }
       const parent = out
       const parentScope = scopeKey

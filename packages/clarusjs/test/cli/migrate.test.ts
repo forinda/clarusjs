@@ -170,3 +170,24 @@ test('#1048: TypeScript in the template (x!, as) moves with its reads, and the r
   expect(code).toContain('($event.target as HTMLElement).id')
   expect(compile(code, { file: 'user-name.tscl', target: 'client' }).code).not.toContain(' as HTMLElement')
 })
+
+test('an island @for item or alias named __cl_… is renamed (its warning becomes an error in the next minor)', () => {
+  const source = `<script>
+  let rows = state([1, 2])
+</script>
+<ul>
+  @for (__cl_row of rows; track __cl_row; let __cl_n = $index) {
+    <li (click)="rows = [...rows, __cl_row]">{{ __cl_n }}: {{ __cl_row }}</li>
+  }
+</ul>
+`
+  const { code, notes } = migrate(source, 'list.tscl')
+  expect(code).not.toContain('__cl_')
+  expect(code).toContain('@for (row of rows; track row; let n = $index)')
+  expect(code).toContain('rows = [...rows, row]')
+  expect(code).toContain('{{ n }}: {{ row }}')
+  expect(compile(code, { file: 'list.tscl', target: 'client' }).warnings).toEqual([])
+  expect(notes).toEqual(['list.tscl: renamed __cl_row → row, __cl_n → n (names starting with __cl_ are the compiler\'s)'])
+  // a name already used in the file gets a suffix instead
+  expect(migrate(source.replace('let rows', 'let row = state(0)\n  let rows'), 'list.tscl').code).toContain('@for (row_ of rows; track row_')
+})

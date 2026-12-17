@@ -72,7 +72,7 @@ test('#864 review: a __cl_ item or alias in an island\'s @for is deprecated: it 
   const src = `<script>\n  let rows = state(['a'])\n</script>\n<ul>@for (__cl_foo of rows; track $index; let __cl_n = $index) {<i (click)="rows = [...rows, 'b']">{{ __cl_n }}{{ __cl_foo }}</i>}</ul>\n`
   const warnings = compile(src, { file: 'x.tscl', target: 'client' }).warnings.map((w) => w.message)
   expect(warnings).toEqual([
-    expect.stringMatching(/x\.tscl:4:\d+ "__cl_foo": names starting with __cl_ are the compiler's in an island's @for: rename it \(an error from the next minor\)/),
+    expect.stringMatching(/x\.tscl:4:\d+ "__cl_foo": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate \(an error from the next minor\)/),
     expect.stringMatching(/x\.tscl:4:\d+ "__cl_n": names starting with __cl_ are the compiler's/),
   ])
   await mount(src, 'clfoo')
