@@ -1172,3 +1172,15 @@ test('#1669 review: with nothing left to check, the previous run\'s generated fi
   expect(readFileSync(resolve(root, '.clarusjs/routes.d.ts'), 'utf8')).not.toContain('/about')
   expect(existsSync(resolve(root, '.clarusjs/virtual'))).toBe(false)
 })
+
+// #870 item 9b: a component's own `id` input met the passed attributes' `id?: string` and became never.
+test('#870: an input named like a passed attribute (id, role, lang) takes its own type at the call site', () => {
+  const root = project({
+    'src/components/user-card.tscl': '<script lang="ts">\n  const props = defProps<{ id: number; role: \'admin\' | \'guest\' }>()\n</script>\n<p>{{ props.id }} {{ props.role }}</p>\n',
+    'src/pages/index.tscl': '@import userCard from \'../components/user-card.tscl\'\n<div><userCard [id]="42" role="admin" /></div>\n',
+    'src/pages/bad.tscl': '@import userCard from \'../components/user-card.tscl\'\n<div><userCard [id]="\'42\'" role="admin" /></div>\n',
+  })
+  const result = check({ root, typescript })
+  expect(result.text).not.toContain('index.tscl')
+  expect(result.text).toMatch(/bad\.tscl:2:\d+ error TS2322: Type 'string' is not assignable to type 'number'/)
+})
