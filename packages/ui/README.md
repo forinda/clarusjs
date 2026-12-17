@@ -1,4 +1,14 @@
-# @clarusjs/ui
+<p align="center">
+  <img src="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/logo.svg" width="96" height="96" alt="clarusjs logo">
+</p>
+
+<h1 align="center">@clarusjs/ui</h1>
+
+<p align="center"><strong>Thin, accessible styles for clarusjs parts. One stylesheet, light and dark.</strong></p>
+
+<p align="center"><a href="https://ui.clarusjs.com/components">Components</a> · <a href="https://clarusjs.com/guide/ui-primitives">Parts reference</a> · <a href="https://clarusjs.com">clarusjs</a></p>
+
+<p align="center"><a href="https://www.npmjs.com/package/@clarusjs/ui"><img src="https://img.shields.io/npm/v/%40clarusjs%2Fui" alt="@clarusjs/ui version on npm"></a> <a href="https://www.npmjs.com/package/@clarusjs/ui"><img src="https://img.shields.io/npm/dm/%40clarusjs%2Fui?label=downloads%2Fmonth" alt="@clarusjs/ui monthly downloads on npm"></a> <img src="https://img.shields.io/npm/l/%40clarusjs%2Fui" alt="License: MIT"></p>
 
 Thin, accessible styles for the parts in [@clarusjs/ui-primitives](https://clarusjs.com/guide/ui-primitives#parts).
 
@@ -6,6 +16,13 @@ It's one stylesheet. It styles each part by its `data-part` name and its state a
 
 Looking for components you copy and own (cards, tables, charts, date pickers, whole blocks), in plain CSS or Tailwind?
 They're on [ui.clarusjs.com](https://ui.clarusjs.com).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/readme/ui-components-dark.png">
+    <img src="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/readme/ui-components-light.png" width="820" alt="The component gallery on ui.clarusjs.com: toasts, a chart, an OTP input, switches, a calendar">
+  </picture>
+</p>
 
 ## Install
 

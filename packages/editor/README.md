@@ -1,9 +1,23 @@
-# @clarusjs/editor
+<p align="center">
+  <img src="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/logo.svg" width="96" height="96" alt="clarusjs logo">
+</p>
+
+<h1 align="center">@clarusjs/editor</h1>
+
+<p align="center"><strong>A rich text editor for clarusjs, in small pieces you put together.</strong></p>
+
+<p align="center"><a href="https://clarusjs.com/guide/editor-composer">Guide</a> · <a href="https://ui.clarusjs.com/blocks/chat-composer">Examples</a> · <a href="https://clarusjs.com">clarusjs</a></p>
+
+<p align="center"><a href="https://www.npmjs.com/package/@clarusjs/editor"><img src="https://img.shields.io/npm/v/%40clarusjs%2Feditor" alt="@clarusjs/editor version on npm"></a> <a href="https://www.npmjs.com/package/@clarusjs/editor"><img src="https://img.shields.io/npm/dm/%40clarusjs%2Feditor?label=downloads%2Fmonth" alt="@clarusjs/editor monthly downloads on npm"></a> <img src="https://img.shields.io/npm/l/%40clarusjs%2Feditor" alt="License: MIT"></p>
 
 A rich text editor for [clarusjs](https://clarusjs.com), built on ProseMirror, in small pieces you put together.
 
 From the server it's a plain `<textarea>`: people can type, and post a form, before any JavaScript loads. The editor
 takes over the first time someone focuses it, keeping what they typed.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/readme/editor-chat-composer.png" width="640" alt="A chat composer: a sent message with bold text, and a reply being typed with the @ mention list open">
+</p>
 
 ## Install
 

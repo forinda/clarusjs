@@ -1,6 +1,22 @@
-# @clarusjs/devtools
+<p align="center">
+  <img src="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/logo.svg" width="96" height="96" alt="clarusjs logo">
+</p>
 
-Devtools for [clarusjs](https://clarusjs.com) apps while `vite dev` runs. Nothing of it reaches a build.
+<h1 align="center">@clarusjs/devtools</h1>
+
+<p align="center"><strong>See what every part of your clarusjs page is, where it runs, and what it ships.</strong></p>
+
+<p align="center"><a href="https://clarusjs.com/guide/devtools">Guide</a> · <a href="https://clarusjs.com">clarusjs</a> · <a href="https://github.com/forinda/clarusjs/issues/1647">Roadmap</a></p>
+
+<p align="center"><a href="https://www.npmjs.com/package/@clarusjs/devtools"><img src="https://img.shields.io/npm/v/%40clarusjs%2Fdevtools" alt="@clarusjs/devtools version on npm"></a> <a href="https://www.npmjs.com/package/@clarusjs/devtools"><img src="https://img.shields.io/npm/dm/%40clarusjs%2Fdevtools?label=downloads%2Fmonth" alt="@clarusjs/devtools monthly downloads on npm"></a> <img src="https://img.shields.io/npm/l/%40clarusjs%2Fdevtools" alt="License: MIT"></p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/readme/devtools-page.png" width="820" alt="The devtools panel beside a page: the component tree with island badges, and the selected island's file, why it is an island, its props, server state and live state">
+</p>
+
+Devtools for clarusjs apps while `vite dev` runs. **Nothing of it reaches a build.**
+
+## Install
 
 ```sh
 pnpm add -D @clarusjs/devtools
@@ -15,15 +31,55 @@ import { clarusjsDevtools } from '@clarusjs/devtools'
 export default defineConfig({ plugins: [clarusjs(), clarusjsDevtools()] })
 ```
 
-In `vite dev`, each page gets a small **cl** button (drag it anywhere; it stays there). It, or **Alt+Shift+D**, opens the devtools panel beside the page, with four tabs:
+Run `vite dev`. Each page gets a small button with the clarusjs logo in its corner (drag it anywhere; it stays there).
+Click it, or press **Alt+Shift+D**, to open the panel beside the page.
 
-- **Page:** the components and islands on the page, nested as they are rendered. Islands show their attach mode and status (waiting, ready or error). Select one for its file (with **Open in editor**) and, for an island, why it is one (the first thing in it that needs the browser, with its line), its props, its server state, its live state (read-only) and its size in the last build. **Pick** lets you hover the page to see which component rendered an element, click to select it, Alt-click to open its file, Escape to stop.
-- **Routes:** every page and endpoint, its render mode, layouts, guards, loaders and the islands it may ship, and where each part runs. Pick a path (filled from the page's `entries()`, or typed) and **Go** opens it. The list updates when you add or remove a page. Select an endpoint to run a request: the method, params, query, headers and a JSON body are prefilled from its `defineHandler()` schemas. The answer shows the status, time, who answered, each step, the headers, the body, and a 400's issues by path. The last request sent is kept per endpoint, and **Copy as fetch** copies it as code.
-- **Requests:** the dev server's last 200 requests, newest first, each with its status and who answered it: `handle()`, a guard, a `load()`, an endpoint or the render. Select one for each step and its time. Every response in `vite dev` also carries `x-clarusjs-answered-by` and a `Server-Timing` header, so the browser's Network panel shows the same.
-- **Diagnostics:** `clarusjs check`'s errors and warnings for the project, each opening its file at its line. It runs again after each save once you've run it.
+## Page
 
-The tree is read from the page's own HTML. A component whose root element is another component's shows as one of them, and slot content passed to a static component shows under that component. An island that failed to load shows as waiting: the console has the error.
+The components and islands on the page, nested as they're rendered.
 
-The panel is a small clarusjs app served by the dev server at `/__clarusjs/devtools/`; nothing of it reaches your build.
+- **Badges:** static or island, and for an island its attach mode and status (waiting, ready or error).
+- **Select one** for its file, with **Open in editor**.
+- **For an island:** why it is one (the first thing in it that needs the browser, with its line), its props, its
+  server state, its live state (read-only) and its size in the last build.
+- **Pick:** hover the page to see which component rendered an element. Click to select it, Alt-click to open its
+  file, Escape to stop.
+
+## Routes
+
+<img align="right" src="https://raw.githubusercontent.com/forinda/clarusjs/main/docs/assets/readme/devtools-routes.png" width="300" alt="The Routes tab: an endpoint selected, its file, where it runs, and a request sent with its 200 answer">
+
+Every page and endpoint, with its render mode, layouts, guards, loaders, the islands it may ship, and where each part
+runs.
+
+- **Go to a page:** pick a path (filled from the page's `entries()`, or typed) and press **Go**.
+- **Run an endpoint:** the method, params, query, headers and JSON body are prefilled from its `defineHandler()`
+  schemas.
+- **Read the answer:** status, time, who answered, each step, headers and body. A 400 lists its issues by path.
+- **Copy as fetch** copies the request as code. The last one sent is kept per endpoint.
+
+The list updates when you add or remove a page.
+
+<br clear="right">
+
+## Requests
+
+The dev server's last 200 requests, newest first, each with its status and who answered it: `handle()`, a guard, a
+`load()`, an endpoint or the render. Select one for each step and its time.
+
+Every response in `vite dev` also carries `x-clarusjs-answered-by` and a `Server-Timing` header, so the browser's
+Network panel shows the same.
+
+## Diagnostics
+
+`clarusjs check`'s errors and warnings for the project, each opening its file at its line. Once you've run it, it runs
+again after each save.
+
+## Good to know
+
+- The tree is read from the page's own HTML. A component whose root element is another component's shows as one of
+  them, and slot content passed to a static component shows under that component.
+- An island that failed to load shows as waiting: the console has the error.
+- The panel is a small clarusjs app the dev server serves at `/__clarusjs/devtools/`.
 
 More is coming: see [#1647](https://github.com/forinda/clarusjs/issues/1647).
