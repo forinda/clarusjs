@@ -165,7 +165,7 @@ test('#1655: traces() keeps the last 200 requests', async () => {
   for (let i = 0; i < 205; i++) await (await fetch(`${url}/?n=${i}`)).arrayBuffer()
   const all = api.traces()
   expect(all).toHaveLength(200)
-  expect(all.at(-1)!.path).toBe('/')
+  expect(all.at(-1)!.path).toBe('/?n=204') // with its query
 })
 
 test('#1655: each trace goes to the browser as clarusjs:trace once a devtools plugin is in, not before', async () => {

@@ -11,7 +11,7 @@ type Host = { client?: string } & Record<string, unknown>
 
 // The requests it answers: read-only, each one of api.devtools's functions, and shipped (its own). Nothing else is
 // called, whatever the message names (rule 2).
-const METHODS = new Set(['routes', 'match', 'components', 'suggest', 'why', 'diagnostics'])
+const METHODS = new Set(['routes', 'match', 'components', 'suggest', 'why', 'diagnostics', 'traces', 'endpoints'])
 const CLIENT = 'virtual:clarusjs-devtools'
 // The client as source while developing (exports point at src/), as built JavaScript once published.
 const clientFile = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './client.ts' : './client.js', import.meta.url))

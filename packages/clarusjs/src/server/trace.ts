@@ -13,6 +13,7 @@ export const tracer = (send: (record: TraceRecord) => void) => (request: Request
   const out = new Response(response.body, response)
   if (steps.length) out.headers.set('server-timing', steps.map((s) => `${s.step};dur=${s.ms};desc=${JSON.stringify(s.file)}`).join(', '))
   if (by) out.headers.set('x-clarusjs-answered-by', `${by.step} ${by.file}`)
-  send({ method: request.method, path: new URL(request.url).pathname, status: response.status, ms, steps, answeredBy: by })
+  const url = new URL(request.url)
+  send({ method: request.method, path: url.pathname + url.search, status: response.status, ms, steps, answeredBy: by })
   return out
 }

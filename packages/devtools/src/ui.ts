@@ -73,11 +73,19 @@ export function mount(): void {
   // Escape leaves. Its clicks never reach the page.
   let picking = false
   let scopes: Record<string, string> | undefined
+  // Whether the picker was asked to be on: it turns on once it knows the components (to name what is hovered), unless
+  // it was turned off meanwhile.
+  let wanted = false
   const setPicking = (on: boolean) => {
-    if (on && !scopes) call<Record<string, string>>('components').then((s) => { scopes = s }, () => {})
+    wanted = on
+    if (on && !scopes) {
+      const go = (s: Record<string, string>) => { scopes ??= s; if (wanted) setPicking(true) }
+      return void call<Record<string, string>>('components').then(go, () => go({}))
+    }
     picking = on
     label.hidden = true
     if (!on) highlight(null)
+    else if (under?.isConnected) name(under)
     send(EVENTS.pick, { on })
   }
   const fileOf = (owner: Element) => {
@@ -89,11 +97,15 @@ export function mount(): void {
     const el = e.composedPath()[0]
     return el instanceof Element && el !== host && !host.contains(el) ? el : undefined
   }
-  addEventListener('pointermove', (e) => {
-    if (!picking) return
-    const el = target(e)
+  // The element under the pointer, kept while the picker is off too: turned on, it names that one at once.
+  let under: Element | undefined
+  const name = (el: Element | undefined) => {
     const owner = el && ownerOf(el)
     highlight(owner ? (owner.localName === 'cl-island' ? [owner, ...owner.children] : [owner]) : null, owner ? fileOf(owner) : undefined)
+  }
+  addEventListener('pointermove', (e) => {
+    under = target(e)
+    if (picking) name(under)
   }, true)
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup'] as const) {
     addEventListener(type, (e) => { if (picking && target(e)) e.stopPropagation(), e.preventDefault() }, true)
@@ -174,4 +186,5 @@ export function mount(): void {
   }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
   import.meta.hot?.on('clarusjs:routes', () => send(EVENTS.routes))
   import.meta.hot?.on('vite:afterUpdate', () => send(EVENTS.updated))
+  import.meta.hot?.on('clarusjs:trace', (record) => send(EVENTS.trace, record))
 }

@@ -7,6 +7,7 @@
 @import pageTab from '../components/page-tab.tscl'
 @import routesTab from '../components/routes-tab.tscl'
 @import diagnosticsTab from '../components/diagnostics-tab.tscl'
+@import requestsTab from '../components/requests-tab.tscl'
 <!doctype html>
 <html lang="en">
 <head>
@@ -20,10 +21,12 @@
     <ui-tab-list>
       <ui-tab value="page">Page</ui-tab>
       <ui-tab value="routes">Routes</ui-tab>
+      <ui-tab value="requests">Requests</ui-tab>
       <ui-tab value="diagnostics">Diagnostics</ui-tab>
     </ui-tab-list>
     <ui-tab-panel value="page"><page-tab /></ui-tab-panel>
     <ui-tab-panel value="routes"><routes-tab /></ui-tab-panel>
+    <ui-tab-panel value="requests"><requests-tab /></ui-tab-panel>
     <ui-tab-panel value="diagnostics"><diagnostics-tab /></ui-tab-panel>
   </ui-tabs>
 </body>

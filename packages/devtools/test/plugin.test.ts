@@ -132,3 +132,9 @@ test('#1653: suggest, why and diagnostics are allowed; nothing else new is', asy
   expect((await call('diagnostics')).result).toEqual(expect.any(Array))
   expect((await call('devtoolsApi')).error).toBe('clarusjs devtools: no method devtoolsApi')
 }, 60_000)
+
+test('#1656: traces and endpoints are allowed; record (the handler\'s own) is not', async () => {
+  expect((await call('traces')).result).toEqual(expect.any(Array))
+  expect((await call('endpoints')).result).toEqual(expect.any(Array))
+  expect((await call('record', { path: '/forged' })).error).toBe('clarusjs devtools: no method record')
+}, 60_000)
