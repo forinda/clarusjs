@@ -1,0 +1,2 @@
+{{-- Private (#1649): a file starting with _ is never a route. e2e/site.spec.ts checks /guide/_private answers 404. --}}
+<p>Not a page.</p>

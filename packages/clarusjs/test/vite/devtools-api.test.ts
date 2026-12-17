@@ -14,7 +14,7 @@ let url: string
 let api: DevtoolsApi
 
 beforeAll(async () => {
-  const root = mkdtempSync(resolve(tmpdir(), 'clarus-devtools-api-'))
+  const root = resolve(mkdtempSync(resolve(tmpdir(), 'clarus-devtools-api-')), 'app') // ../outside sits beside it
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   w('src/components/counter.tscl', '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
   w('src/pages/index.tscl', '<h1>Home</h1>\n')
@@ -24,8 +24,12 @@ beforeAll(async () => {
   w('src/pages/admin/[id].tscl', "@import counter from '../../components/counter.tscl'\n<counter />\n")
   w('src/pages/admin/[id].load.ts', 'export const load = () => ({})\n')
   w('src/pages/api/items/[id].ts', 'export const GET = () => new Response()\nexport const DELETE = () => new Response()\n')
+  w('src/pages/api/_impl.ts', 'export const GET = () => new Response()\n')
+  w('src/pages/api/re.ts', "export * from './_impl.ts'\n")
+  w('../outside/far.tscl', '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
+  w('src/pages/far.tscl', "@import far from '../../../outside/far.tscl'\n<far />\n")
   w('src/pages/api/util.ts', 'export const twice = (n: number) => n * 2\n')
-  mkdirSync(resolve(root, 'node_modules'))
+  mkdirSync(resolve(root, 'node_modules'), { recursive: true })
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
   server = await createServer({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/admin/*': 'server' } })], server: { port: 0 } })
   await server.listen()
@@ -38,15 +42,16 @@ afterAll(async () => { await server?.close() })
 test('routes(): each page and endpoint, with where its parts are; helpers are not routes', () => {
   const routes = api.routes()
   // In the server's order: literal segments before params.
-  expect(routes.map((r) => [r.pattern, r.kind])).toEqual([['/', 'page'], ['/api/items/[id]', 'endpoint'], ['/admin/[id]', 'page']])
-  expect(routes[2]).toEqual({
+  expect(routes.map((r) => [r.pattern, r.kind])).toEqual([['/api/re', 'endpoint'], ['/far', 'page'], ['/', 'page'], ['/api/items/[id]', 'endpoint'], ['/admin/[id]', 'page']])
+  const at = (pattern: string) => routes.find((r) => r.pattern === pattern)!
+  expect(at('/admin/[id]')).toEqual({
     pattern: '/admin/[id]', kind: 'page', file: 'src/pages/admin/[id].tscl', mode: 'server', params: ['id'],
     layouts: ['src/pages/admin/+layout.tscl'], guards: ['src/pages/admin/+guard.ts'],
     loaders: { page: 'src/pages/admin/[id].load.ts', layouts: ['src/pages/admin/+layout.load.ts'] },
     mayShip: ['src/components/counter.tscl'],
   })
-  expect(routes[1]).toMatchObject({ file: 'src/pages/api/items/[id].ts', mode: 'server', methods: ['GET', 'DELETE'], guards: [], mayShip: [] })
-  expect(routes[0]).toMatchObject({ mode: 'static', loaders: { layouts: [] }, mayShip: [] })
+  expect(at('/api/items/[id]')).toMatchObject({ file: 'src/pages/api/items/[id].ts', mode: 'server', methods: ['GET', 'DELETE'], guards: [], mayShip: [] })
+  expect(at('/')).toMatchObject({ mode: 'static', loaders: { layouts: [] }, mayShip: [] })
 })
 
 test('match(): a URL to its route and params; none for an unknown one', () => {
@@ -82,4 +87,22 @@ test('match(): pages before endpoints, as the server answers: a catch-all page t
     rmSync(resolve(at, 'src/pages/[...rest].tscl'))
     server.watcher.emit('unlink', resolve(at, 'src/pages/[...rest].tscl'))
   }
+})
+
+test('#1657 review: match() follows the server: trailing slashes dropped, malformed escapes no match', () => {
+  expect(api.match('/admin/7/')).toEqual({ pattern: '/admin/[id]', kind: 'page', params: { id: '7' } })
+  expect(api.match('/admin/%E0%A4%A')).toBeNull()
+})
+
+test('#1657 review: an endpoint whose methods come from export * is a route, its methods unknown', () => {
+  const re = api.routes().find((r) => r.pattern === '/api/re')!
+  expect(re).toMatchObject({ kind: 'endpoint', file: 'src/pages/api/re.ts' })
+  expect(re.methods).toBeUndefined()
+  expect(api.match('/api/re')).toMatchObject({ pattern: '/api/re', kind: 'endpoint' })
+})
+
+test('#1657 review: a component outside the project root is left out of every answer', () => {
+  const far = api.routes().find((r) => r.pattern === '/far')!
+  expect(far.mayShip).toEqual([])
+  expect(Object.values(api.components()).some((f) => f.includes('outside'))).toBe(false)
 })

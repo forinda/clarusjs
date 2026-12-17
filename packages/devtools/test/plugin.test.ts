@@ -53,7 +53,7 @@ test('each page loads the devtools client, and the client is served', async () =
 })
 
 test('routes, match and components answer over the HMR channel', async () => {
-  expect(await call('routes')).toMatchObject({ id: 7, result: [{ pattern: '/', kind: 'page' }, { pattern: '/about', kind: 'page' }] })
+  expect(await call('routes')).toMatchObject({ id: 7, result: [{ pattern: '/about', kind: 'page' }, { pattern: '/', kind: 'page' }] })
   expect(await call('match', '/about')).toEqual({ id: 7, result: { pattern: '/about', kind: 'page', params: {} } })
   expect((await call('components')).result).toEqual(expect.any(Object))
 })

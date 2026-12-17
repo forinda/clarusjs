@@ -61,7 +61,7 @@ export function devManifest(server: ViteDevServer, folders: Folder[]): Promise<E
 export function privatePageWarnings(root: string, files: Files): string[] {
   return files.folders.filter((f) => !f.api).flatMap((f) => files.find(resolve(root, f.dir)))
     .map((f) => relative(root, f).split(sep).join('/'))
-    .filter((f) => /(^|\/)_[^/]*\.tscl$/.test(f))
+    .filter((f) => /(^|\/)_[^/]*$/.test(f)) // find lists page sources only (.tscl and configured ones, such as .md)
     .map((f) => `clarusjs: ${f} isn't a page: files starting with _ are private (#1649). Rename it to serve it.`)
 }
 

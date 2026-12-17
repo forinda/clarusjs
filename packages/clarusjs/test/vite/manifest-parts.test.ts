@@ -55,3 +55,16 @@ test('#1649: a server route records the islands it may ship', () => {
   expect(routes['/admin/[id]']!.mayShip).toEqual(['src/components/counter.tscl'])
   expect(routes['/plain']!.mayShip).toEqual([])
 })
+
+test('#1657 review: a prerendered page keeps its own parts when an endpoint has the same path', () => {
+  const dir = dist()
+  mkdirSync(resolve(dir, 'client/users/new'), { recursive: true })
+  writeFileSync(resolve(dir, 'client/users/new/index.html'), '<!doctype html><p>new</p>')
+  const parts: RouteParts[] = [
+    { route: '/users/[id]', layouts: ['page layout'], guards: [] },
+    { route: '/users/new', layouts: [], guards: ['endpoint guard'], endpoint: true },
+  ]
+  const { routes } = writeManifest(dir, ['/users/new'], '/', [], [], parts)
+  expect(routes['/users/new']!.layouts).toEqual(['page layout'])
+  expect(routes['/users/new']!.guards).toBeUndefined()
+})

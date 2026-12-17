@@ -44,37 +44,47 @@ export type DevtoolsApi = {
 
 const posix = (path: string) => path.split(sep).join('/')
 const loadOf = (file: string) => file.replace(/(\.[^./]+)?$/, '.load.ts')
+// Rule 2: answers name only files under the root. A component imported from outside it still works; it isn't listed.
+const inside = (rel: string) => !/^(\.\.(\/|$)|\/|[A-Za-z]:)/.test(rel)
+// An endpoint's methods; none listed when its exports can't be read (export * from …).
+const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
 
 /** @internal The plugin's `api.devtools`, over its files; `root` is read when called (the root is set in the config hook). */
 export function devtoolsApi(root: () => string, files: Files, modes: () => ModeTable, aliases: () => Alias[]): DevtoolsApi {
   const routes = (): DevRoute[] => {
     const at = root()
     const pages = files.pages(at).map((f) => posix(relative(at, f)))
-    // Helpers (no exported method) aren't routes.
-    const endpoints = endpointFiles(at, files.folders).filter((f) => !!exportedMethods(readFileSync(resolve(at, f), 'utf8'))?.length)
+    // Helpers (no exported method) aren't routes; unknown exports (export *) are kept, as the server keeps them.
+    const endpoints = endpointFiles(at, files.folders).filter((f) => exportedMethods(readFileSync(resolve(at, f), 'utf8'))?.length !== 0)
     const parts = routeParts(at, files, endpoints) // pages first, then endpoints, in the same order
     const ships = mayShip(at, files, aliases())
     const exists = (f: string) => existsSync(resolve(at, f))
     return [...pages, ...endpoints].map((file, i): DevRoute => {
       const { route, layouts, guards } = parts[i]!
       const params = route.split('/').flatMap((seg) => segmentParam(seg)?.key ?? [])
-      if (i >= pages.length) return { pattern: route, kind: 'endpoint', file, mode: 'server', params, layouts, guards, loaders: { layouts: [] }, methods: exportedMethods(readFileSync(resolve(at, file), 'utf8')) ?? [], mayShip: [] }
+      if (i >= pages.length) return { pattern: route, kind: 'endpoint', file, mode: 'server', params, layouts, guards, loaders: { layouts: [] }, ...methodsOf(exportedMethods(readFileSync(resolve(at, file), 'utf8'))), mayShip: [] }
       const page = loadOf(file)
-      return { pattern: route, kind: 'page', file, mode: modeFor(route, modes()), params, layouts, guards, loaders: { ...(exists(page) ? { page } : {}), layouts: layouts.map(loadOf).filter(exists) }, mayShip: ships(route) }
-    }).sort((a, b) => routeOrder(a.pattern, b.pattern) || (a.kind === 'page' ? -1 : 1))
+      return { pattern: route, kind: 'page', file, mode: modeFor(route, modes()), params, layouts, guards, loaders: { ...(exists(page) ? { page } : {}), layouts: layouts.map(loadOf).filter(exists) }, mayShip: ships(route).filter(inside) }
+    }).sort((a, b) => routeOrder(a.pattern, b.pattern) || (a.kind === b.kind ? 0 : a.kind === 'page' ? -1 : 1))
   }
   return {
     routes,
     // As the server answers: every page first (a catch-all page takes an endpoint's URL), then the endpoints.
+    // The server drops a trailing slash, and answers 404 to a param it can't decode.
     match(path) {
-      const decode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
+      const at = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
       const all = routes()
       for (const r of [...all.filter((x) => x.kind === 'page'), ...all.filter((x) => x.kind === 'endpoint')]) {
-        const m = routeRegex(r.pattern).exec(path)
-        if (m) return { pattern: r.pattern, kind: r.kind, params: Object.fromEntries(r.params.map((k, i) => [k, decode(m[i + 1] ?? '')])) }
+        const m = routeRegex(r.pattern).exec(at)
+        if (!m) continue
+        try {
+          return { pattern: r.pattern, kind: r.kind, params: Object.fromEntries(r.params.map((k, i) => [k, decodeURIComponent(m[i + 1] ?? '')])) }
+        } catch {
+          return null
+        }
       }
       return null
     },
-    components: () => Object.fromEntries(files.components(root()).map((f) => [scopeFor(root(), f), posix(relative(root(), f))])),
+    components: () => Object.fromEntries(files.components(root()).map((f) => [scopeFor(root(), f), posix(relative(root(), f))] as const).filter(([, f]) => inside(f))),
   }
 }

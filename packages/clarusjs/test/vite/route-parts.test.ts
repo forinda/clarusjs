@@ -32,5 +32,5 @@ test('#1649: an endpoint lists the guards the handler runs for it, and no layout
   }
   const files = { pages: () => [resolve(root, 'src/pages/index.tscl')], layouts: () => [], names: () => undefined, read: (f: string) => readFileSync(f, 'utf8') } as unknown as Files
   const parts = routeParts(root, files, ['src/pages/api/items.ts'])
-  expect(parts.find((p) => p.route === '/api/items')).toEqual({ route: '/api/items', layouts: [], guards: ['src/pages/+guard.ts', 'src/pages/api/+guard.ts'] })
+  expect(parts.find((p) => p.route === '/api/items')).toEqual({ route: '/api/items', layouts: [], guards: ['src/pages/+guard.ts', 'src/pages/api/+guard.ts'], endpoint: true })
 })

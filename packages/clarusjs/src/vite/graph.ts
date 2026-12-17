@@ -143,7 +143,7 @@ export function mayShip(root: string, files: Files, aliases: Alias[] = []): (rou
     if (!page) return []
     graph ??= pageGraph(root, files, aliases)
     return [page, ...(graph.get(route)?.components ?? [])]
-      .filter((f) => f.endsWith('.tscl') && existsSync(f) && island(f))
+      .filter((f) => existsSync(f) && island(f)) // a page from a source (.md) counts too: files.read converts it
       .map((f) => relative(root, f).split(sep).join('/'))
   }
 }
@@ -167,7 +167,7 @@ export function routeParts(root: string, files: Files, endpoints: string[] = [])
   })
   // Endpoints (#1649), from the root as endpointFiles lists them: the handler runs their folders' guards too. Pages
   // come first, so a page that shares a path keeps its own parts.
-  return [...pages, ...endpoints.map((rel) => ({ route: routeFromFile(`/${rel}`, files.folders), layouts: [], guards: guardsOf(rel) }))]
+  return [...pages, ...endpoints.map((rel) => ({ route: routeFromFile(`/${rel}`, files.folders), layouts: [], guards: guardsOf(rel), endpoint: true as const }))]
 }
 
 /**

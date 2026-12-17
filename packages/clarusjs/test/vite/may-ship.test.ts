@@ -27,3 +27,16 @@ test('a page may ship the islands it and its components reach; static ones are l
   expect(ships('/plain')).toEqual([])
   expect(ships('/missing')).toEqual([])
 })
+
+test('#1657 review: a page from a configured source (not .tscl) counts when it is stateful', () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-may-ship-md-'))
+  mkdirSync(resolve(root, 'src/pages'), { recursive: true })
+  writeFileSync(resolve(root, 'src/pages/note.md'), 'stateful')
+  const files = {
+    folders: [{ dir: 'src/pages', prefix: '' }],
+    pages: () => [resolve(root, 'src/pages/note.md')],
+    layouts: () => [], names: () => undefined,
+    read: () => '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n', // as a source's toTscl gives it
+  } as unknown as Files
+  expect(mayShip(root, files)('/note')).toEqual(['src/pages/note.md'])
+})
