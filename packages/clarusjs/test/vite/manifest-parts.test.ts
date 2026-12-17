@@ -48,3 +48,23 @@ test('#1557 review: a catch-all comes after routes with more params, as in the s
   expect(routes['/docs/a/b']!.guards).toEqual(['g'])
   expect(routes['/docs/a/b/c']!.layouts).toEqual(['catch-all'])
 })
+
+test('#1649: a server route records the islands it may ship', () => {
+  const ships: Record<string, string[]> = { '/admin/[id]': ['src/components/counter.tscl'], '/plain': [] }
+  const { routes } = writeManifest(dist(), [], '/', [], server(['/admin/[id]', '/plain']), [], (route) => ships[route] ?? [])
+  expect(routes['/admin/[id]']!.mayShip).toEqual(['src/components/counter.tscl'])
+  expect(routes['/plain']!.mayShip).toEqual([])
+})
+
+test('#1657 review: a prerendered page keeps its own parts when an endpoint has the same path', () => {
+  const dir = dist()
+  mkdirSync(resolve(dir, 'client/users/new'), { recursive: true })
+  writeFileSync(resolve(dir, 'client/users/new/index.html'), '<!doctype html><p>new</p>')
+  const parts: RouteParts[] = [
+    { route: '/users/[id]', layouts: ['page layout'], guards: [] },
+    { route: '/users/new', layouts: [], guards: ['endpoint guard'], endpoint: true },
+  ]
+  const { routes } = writeManifest(dir, ['/users/new'], '/', [], [], parts)
+  expect(routes['/users/new']!.layouts).toEqual(['page layout'])
+  expect(routes['/users/new']!.guards).toBeUndefined()
+})

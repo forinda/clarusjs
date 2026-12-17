@@ -729,6 +729,22 @@ $ clarusjs explain /users/42
   total JS   1.8 KB (loader 0.4 KB + counter 0.6 KB + runtime 0.8 KB)
 ```
 
+### Devtools (#1647)
+
+`@clarusjs/devtools` shows a running app from the inside while `vite dev` runs: its routes and where each part runs, the components on the page and their islands, and (later) requests and their trace. It is a dev dependency and its own Vite plugin, `clarusjsDevtools()`, placed next to `clarusjs()`:
+
+- **Data** comes from the `clarusjs` plugin's `api` (routes, endpoints, the page graph, scope ids to files), which the devtools plugin reads. `clarusjs` gains no option and no dependency for it.
+- **Transport** is Vite's HMR channel with custom events (`clarusjs:devtools` for requests, `clarusjs:routes` when the route list changes). Nothing else listens on a port.
+- **In the page**, the dev server injects one script (where it injects `@vite/client`) when the devtools plugin is present: a toggle button and an element picker. The picker is plain DOM code in a shadow root and doesn't use the app's runtime. Everything else it needs is already in the HTML: `cl-c-<id>` classes on every component, and `<cl-island c src p s a>` with `data-cl-ready` or `data-cl-error`. The HTML contract (§5) doesn't change.
+- **The panel** is a clarusjs app, prebuilt into the package and served at `/__clarusjs/devtools/` in a same-origin iframe, so its CSS, scripts and islands stay apart from the page's loader.
+
+Rules, each a test:
+
+1. Everything is `apply: 'serve'`. The RPC, the panel and the injected script don't exist in `vite build`, `vite preview`, `clarusjs serve` or an adapter, and no devtools string is in a built asset or `dist/server` (`test/build.test.ts`).
+2. The RPC is read-only and answers only with files under the project root.
+3. Requests the panel makes to the app (the endpoint runner) are same-origin `fetch`es: it can do nothing the page itself couldn't.
+4. The runtime and site byte budgets don't change: devtools code never goes through the loader or router entries.
+
 ## 14. Package layout
 
 A pnpm workspace, versioned and published with changesets. One framework package to start, with subpath exports;

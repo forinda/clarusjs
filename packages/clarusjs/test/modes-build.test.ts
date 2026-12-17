@@ -31,7 +31,7 @@ test('the built handler renders a server route per request, with load() reading 
 test('the manifest records each route\'s mode', () => {
   const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))
   expect(manifest.routes['/'].mode).toBe('static')
-  expect(manifest.routes['/account/[id]']).toEqual({ mode: 'server', html: null, loader: 'request', cookies: true, islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] })
+  expect(manifest.routes['/account/[id]']).toEqual({ mode: 'server', html: null, loader: 'request', cookies: true, islands: [], mayShip: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] })
 })
 
 // #1545: a guarded client route's shell is a file; its data isn't, and the built handler answers it per request.

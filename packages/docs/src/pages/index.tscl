@@ -59,7 +59,7 @@
       <div><dt>runtime in the browser, gzipped</dt><dd>6.3 KB</dd></div>
       <div><dt>of JavaScript on a page without islands</dt><dd>0 KB</dd></div>
       <div><dt>rendering modes: static, server, client</dt><dd>3</dd></div>
-      <div><dt>packages on npm, from content to an editor</dt><dd>10</dd></div>
+      <div><dt>packages on npm, from content to an editor</dt><dd>11</dd></div>
     </dl>
   </section>
 
@@ -175,6 +175,7 @@ src/pages/index.tscl:3:13 error TS2339:
         <li><a href="https://www.npmjs.com/package/@clarusjs/editor"><code>@clarusjs/editor</code></a><span>a rich-text editor: a composer to drop in, or parts to build your own</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/ai"><code>@clarusjs/ai</code></a><span>an MCP server, AGENTS.md and a skill for coding agents</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/language-server"><code>@clarusjs/language-server</code></a><span>.tscl in any editor: errors, completions, hovers</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/devtools"><code>@clarusjs/devtools</code></a><span>devtools while vite dev runs: routes, components and islands</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/eslint-plugin"><code>@clarusjs/eslint-plugin</code></a><span>ESLint for .tscl: your rules in scripts, clarusjs's in templates</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/prettier-plugin"><code>@clarusjs/prettier-plugin</code></a><span>Prettier for .tscl components</span></li>
     </ul>

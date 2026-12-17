@@ -5293,3 +5293,8 @@ test('#1631 API routes: the guide\'s island calls /api/demo-greet with api(); a 
   expect(get.status()).toBe(405)
   expect(get.headers()['allow']).toContain('POST')
 })
+
+test('#1649: a file starting with _ is private: /guide/_private is 404, its public neighbour is served', async ({ page }) => {
+  expect((await page.request.get('/guide/_private')).status()).toBe(404)
+  expect((await page.request.get('/guide/routing')).status()).toBe(200)
+})

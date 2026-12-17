@@ -10,7 +10,7 @@ import type { RouteParts } from './manifest.ts'
 import { resolveAlias, type Alias } from './aliases.ts'
 import { modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
 import { guardFiles, isPageFile, routeFromFile } from '../server/handler.ts'
-import { iconsFor, real } from './shared.ts'
+import { iconsFor, real, scopeFor } from './shared.ts'
 import { folderLayouts } from './folder-layouts.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
 
@@ -126,6 +126,28 @@ export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Ma
   return pages
 }
 
+/**
+ * The components each page may ship as islands (#1649), from the root: the page, its layouts and every component they
+ * reach that is stateful. A server route's islands are picked per request; this is the most it can ship. The page graph is
+ * worked out on the first call.
+ */
+export function mayShip(root: string, files: Files, aliases: Alias[] = []): (route: string) => string[] {
+  const pages = new Map(files.pages(root).map((f) => [routeFromFile(`/${relative(root, f).split(sep).join('/')}`, files.folders), f]))
+  const names = files.names(root)
+  let graph: ReturnType<typeof pageGraph> | undefined
+  const island = (file: string) => {
+    try { return isStateful(file, files.read(file, root), files.layouts(file, root), names, scopeFor(root, file)) } catch { return false } // errors surface on compile
+  }
+  return (route) => {
+    const page = pages.get(route)
+    if (!page) return []
+    graph ??= pageGraph(root, files, aliases)
+    return [page, ...(graph.get(route)?.components ?? [])]
+      .filter((f) => existsSync(f) && island(f)) // a page from a source (.md) counts too: files.read converts it
+      .map((f) => relative(root, f).split(sep).join('/'))
+  }
+}
+
 /** A page's folder and config layouts as root paths, outermost first; none with `@layout none`. */
 export function pageLayouts(root: string, file: string, files: Files): string[] {
   const layouts = files.layouts(file, root) ?? []
@@ -137,12 +159,15 @@ export function pageLayouts(root: string, file: string, files: Files): string[] 
 }
 
 /** Each page's layouts and guards (#472), for the route manifest: what `clarusjs explain` lists. Paths from the root. */
-export function routeParts(root: string, files: Files): RouteParts[] {
-  return files.pages(root).map((file) => {
+export function routeParts(root: string, files: Files, endpoints: string[] = []): RouteParts[] {
+  const guardsOf = (rel: string) => guardFiles(rel, files.folders).flatMap((names) => names.find((name) => existsSync(resolve(root, name))) ?? [])
+  const pages = files.pages(root).map((file) => {
     const rel = relative(root, file).split(sep).join('/')
-    const guards = guardFiles(rel, files.folders).flatMap((names) => names.find((name) => existsSync(resolve(root, name))) ?? [])
-    return { route: routeFromFile(`/${rel}`, files.folders), layouts: pageLayouts(root, file, files).map((l) => l.replace(/^\//, '')), guards }
+    return { route: routeFromFile(`/${rel}`, files.folders), layouts: pageLayouts(root, file, files).map((l) => l.replace(/^\//, '')), guards: guardsOf(rel) }
   })
+  // Endpoints (#1649), from the root as endpointFiles lists them: the handler runs their folders' guards too. Pages
+  // come first, so a page that shares a path keeps its own parts.
+  return [...pages, ...endpoints.map((rel) => ({ route: routeFromFile(`/${rel}`, files.folders), layouts: [], guards: guardsOf(rel), endpoint: true as const }))]
 }
 
 /**

@@ -23,6 +23,7 @@ export type RouteInfo = {
     loader: 'build' | 'request' | null;
     cookies?: boolean;
     islands: IslandInfo[];
+    mayShip?: string[];
     js: {
         files: string[];
         gzip: number;

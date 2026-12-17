@@ -10,6 +10,7 @@ import { routeFromFile } from '../server/handler.ts'
 import type { Folder } from '../server/folders.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
+import type { DevtoolsApi } from './devtools.ts'
 import { reloadPages, trackSoft } from './hmr.ts'
 import { bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
@@ -53,7 +54,18 @@ export function devManifest(server: ViteDevServer, folders: Folder[]): Promise<E
 }
 
 /** The plugin's configureServer. */
-export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean): () => void {
+/**
+ * @internal What to say about each `_` page in a pages folder (#1649): it was served before `_` files became private.
+ * ponytail: a migration hint; drop it a few minors after the change.
+ */
+export function privatePageWarnings(root: string, files: Files): string[] {
+  return files.folders.filter((f) => !f.api).flatMap((f) => files.find(resolve(root, f.dir)))
+    .map((f) => relative(root, f).split(sep).join('/'))
+    .filter((f) => /(^|\/)_[^/]*$/.test(f)) // find lists page sources only (.tscl and configured ones, such as .md)
+    .map((f) => `clarusjs: ${f} isn't a page: files starting with _ are private (#1649). Rename it to serve it.`)
+}
+
+export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client'>): () => void {
   const limit = bodyLimit(undefined, options.api?.bodyLimit) // #1619
   trackSoft(server)
   // The OpenAPI document of the app's endpoints (#1595), made on each request, so an edited schema shows at once.
@@ -69,6 +81,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   // dynamic ones too), public files and redirects.
   const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`, files.folders))
   checkPublicGuards(server.config.root, server.config.publicDir, files.folders)
+  for (const warning of privatePageWarnings(server.config.root, files)) server.config.logger.warn(warning)
   for (const clash of baseClashes(server.config.base, devRoutes, publicFiles(server.config.publicDir), Object.keys(options.redirects ?? {}))) {
     server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
   }
@@ -160,6 +173,8 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           if (/<\/head>/i.test(text)) {
             let page = text
             if (!has('@vite/client')) page = page.replace(/<\/head>/i, `<script type="module" src="${server.config.base}@vite/client"></script></head>`)
+            // A devtools plugin's client (#1650), when one is installed.
+            if (devtools?.client && !page.includes(`src="${server.config.base}${devtools.client}"`)) page = page.replace(/<\/head>/i, `<script type="module" src="${server.config.base}${devtools.client}"></script></head>`)
             if (!has('cl-dev\\.js')) page = page.replace(/<head\b[^>]*>(\s*<meta charset[^>]*>)?/i, `$&<script type="module" src="${server.config.base}cl-dev.js"></script>`)
             const headers = new Headers(response.headers)
             headers.delete('content-length')

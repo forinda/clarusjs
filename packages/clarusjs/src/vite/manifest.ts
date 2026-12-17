@@ -30,6 +30,8 @@ export type RouteInfo = {
   /** A server route whose load() reads cookies (from its source). */
   cookies?: boolean
   islands: IslandInfo[]
+  /** A server route's islands are picked per request: the components it may ship (#1649), from the root. */
+  mayShip?: string[]
   /** Files relative to dist/client; gzip sizes in bytes. initialGzip is what loads with the page (attach="load"). */
   js: { files: string[]; gzip: number; initialGzip: number }
   css: string[]
@@ -39,7 +41,7 @@ export type RouteInfo = {
   guards?: string[]
 }
 /** A page's layouts and guards, by its route as its file names it (`/blog/[slug]`). */
-export type RouteParts = { route: string; layouts: string[]; guards: string[] }
+export type RouteParts = { route: string; layouts: string[]; guards: string[]; endpoint?: true }
 /**
  * The built site's route manifest (`dist/clarusjs-manifest.json`).
  * @see https://clarusjs.com/reference/server#readmanifest
@@ -103,7 +105,7 @@ export function describeRoute(route: string, html: string, opts: { base: string;
 /** @internal A client route's shell: the page has its route table, the router's <script id="cl-routes">. */
 export const isClientShell = (html: string) => /<script\b[^>]*\sid="cl-routes"/.test(html)
 
-export function writeManifest(distDir: string, routes: string[], base: string, loaded: string[] = [], server: { route: string; loader: boolean; cookies?: boolean }[] = [], parts: RouteParts[] = []): Manifest {
+export function writeManifest(distDir: string, routes: string[], base: string, loaded: string[] = [], server: { route: string; loader: boolean; cookies?: boolean }[] = [], parts: RouteParts[] = [], mayShip?: (route: string) => string[]): Manifest {
   const client = resolve(distDir, 'client')
   const chunks = JSON.parse(readFileSync(resolve(client, '.vite/manifest.json'), 'utf8')) as ChunkGraph
   const sizes = new Map<string, number>()
@@ -124,14 +126,20 @@ export function writeManifest(distDir: string, routes: string[], base: string, l
   }
   // Server routes have no HTML at build time: what they ship is decided per request.
   for (const { route, loader, cookies } of server) {
-    manifest.routes[route] = { mode: 'server', html: null, loader: loader ? 'request' : null, ...(cookies ? { cookies: true } : {}), islands: [], js: { files: [], gzip: 0, initialGzip: 0 }, css: [] }
+    manifest.routes[route] = { mode: 'server', html: null, loader: loader ? 'request' : null, ...(cookies ? { cookies: true } : {}), islands: [], ...(mayShip ? { mayShip: mayShip(route) } : {}), js: { files: [], gzip: 0, initialGzip: 0 }, css: [] }
   }
   // Each route's layouts and guards (#472): its own page's, else by pattern in the server's order.
-  const table = [...parts].sort((a, b) => routeOrder(a.route, b.route)).map((p) => ({ p: p.route, r: p.route }))
-  const byRoute = new Map<string, RouteParts>()
-  for (const p of parts) if (!byRoute.has(p.route)) byRoute.set(p.route, p) // the first, as a find would
+  // A built HTML file is a page's: an endpoint at the same path (#1657 review) doesn't lend it its parts.
+  const lookup = (list: RouteParts[]) => {
+    const table = [...list].sort((a, b) => routeOrder(a.route, b.route)).map((p) => ({ p: p.route, r: p.route }))
+    const byRoute = new Map<string, RouteParts>()
+    for (const p of list) if (!byRoute.has(p.route)) byRoute.set(p.route, p) // the first, as a find would
+    return (route: string) => byRoute.get(route) ?? byRoute.get(matchRoute(table, route)?.r ?? '')
+  }
+  const any = lookup(parts)
+  const page = lookup(parts.filter((p) => !p.endpoint))
   for (const [route, info] of Object.entries(manifest.routes)) {
-    const found = byRoute.get(route) ?? byRoute.get(matchRoute(table, route)?.r ?? '')
+    const found = (info.html ? page : any)(route)
     if (found?.layouts.length) info.layouts = found.layouts
     if (found?.guards.length) info.guards = found.guards
   }

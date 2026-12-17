@@ -44,6 +44,7 @@ export { packageOf } from './build.ts'
 export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
+import { devtoolsApi } from './devtools.ts'
 import { checkModes, checkPattern } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
@@ -232,12 +233,14 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     return built
   }
   let devServer: ViteDevServer | undefined
+  // For devtools (#1650): routes, matching and component files while the dev server runs.
+  const devtools = devtoolsApi(() => devServer?.config.root ?? root, files, () => options.routes ?? {}, () => aliases)
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
     // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
     api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts, folders,
-      endpoints: () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server'))) },
+      endpoints: () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server'))), devtools },
     config(userConfig, env) {
       building = env.command === 'build' && !env.isPreview
       preview = !!env.isPreview
@@ -410,7 +413,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
       try {
-        await buildApp(builder, options, files, readMs)
+        await buildApp(builder, options, files, readMs, aliases)
       } finally {
         buildConversions = buildInputs = undefined
         // A builder can run buildApp() again: the next build lists folders, names and real paths afresh (a component
@@ -571,7 +574,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // A component added or removed can change the automatic names.
       server.watcher.on('add', files.forget!)
       server.watcher.on('unlink', files.forget!)
-      return configureDev(server, files, options, (file) => fileRe.test(file))
+      return configureDev(server, files, options, (file) => fileRe.test(file), devtools)
     } },
   }
 }
