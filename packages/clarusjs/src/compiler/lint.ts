@@ -81,9 +81,19 @@ export type LintRuleDef = { name: string; check(context: LintContext): void }
 const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata)$/
 const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress'])
 /** Vue, Angular and Svelte attribute syntax (#874): the clarusjs form, or undefined. */
-function foreignSyntax(name: string): string | undefined {
+function foreignSyntax(a: Attr, el: LintElement, component: boolean): string | undefined {
+  // Only plain attributes can be another framework's syntax, and Angular's [(ngModel)] (parsed as a model): (bind:x)
+  // is an event and [v-model] a prop, both valid here (#1669 review).
+  if (a.kind !== 'static' && !(a.kind === 'model' && a.name === 'ngModel')) return undefined
+  const name = a.kind === 'model' ? '[(ngModel)]' : a.name
   const say = (from: string, to: string) => `"${name}" is ${from} syntax: ${to}`
-  const model = 'write [(value)]="…" ([(checked)] for a checkbox)'
+  // Two-way binding as the compiler takes it: [(value)] on input/select/textarea, [(checked)] on a checkbox input,
+  // any model on a component.
+  const type = el.attrs.find((x) => x.kind === 'static' && x.name === 'type')
+  const checkbox = el.tag === 'input' && type?.kind === 'static' && type.value === 'checkbox'
+  const control = ['input', 'select', 'textarea'].includes(el.tag)
+  const none = `two-way binding is for input, select, textarea and components: on <${el.tag}>, handle an event such as (input)="…"`
+  const model = component ? 'write [(name)]="…" with the name of the component\'s model' : control ? `write [(${checkbox ? 'checked' : 'value'})]="…"` : none
   const wrapIf = 'wrap the element in @if (…) { … }'
   const wrapFor = 'wrap the element in @for (x of xs; track x.id) { … }'
   let m: RegExpExecArray | null
@@ -96,7 +106,14 @@ function foreignSyntax(name: string): string | undefined {
   if (name === '*ngIf') return say('Angular', wrapIf)
   if (name === '*ngFor') return say('Angular', wrapFor)
   if (name === '[(ngModel)]') return say('Angular', model)
-  if ((m = /^bind:([\w-]+)$/.exec(name))) return say('Svelte', `write [(${m[1]})]="…"`)
+  if ((m = /^bind:([\w-]+)$/.exec(name))) {
+    const prop = m[1]!
+    if (prop === 'this') return say('Svelte', 'to work with the element itself, give it a [use] behaviour')
+    if (component) return say('Svelte', `write [(${prop})]="…" (if ${prop} is the component's model)`)
+    if (!control) return say('Svelte', none)
+    if ((prop === 'value' && !checkbox) || (prop === 'checked' && el.tag === 'input')) return say('Svelte', `write [(${prop})]="…"`)
+    return say('Svelte', `an element binds two ways only with [(value)] or [(checked)]: handle (change)="…" and read $event.target.${prop}`)
+  }
 }
 const IGNORE_RE = /\{\{--\s*clarusjs-ignore\b([\w\s,-]*?)\s*--\}\}/g
 
@@ -463,7 +480,7 @@ export const lintRules: LintRuleDef[] = [
       for (const el of all) for (const a of el.attrs) {
         // #874: another framework's syntax, said in ours; on any element. No fix: the value's meaning differs
         // (Vue's @click="go" is a reference, (click) wants a call)
-        const other = foreignSyntax(a.kind === 'model' ? `[(${a.name})]` : a.name)
+        const other = foreignSyntax(a, el, components.has(el.tag))
         if (other) { report(a.start, other); continue }
         if (a.kind === 'event' || a.kind === 'model') continue
         const at = a.start + (a.kind === 'prop' ? 1 : 0)
