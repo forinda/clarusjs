@@ -13,7 +13,7 @@ import { STYLE_HEAD, styleAttrs, styleCss } from './style-check.ts'
 export type Attr =
   | { kind: 'static'; name: string; value: string | true; start: number }
   | { kind: 'event'; name: string; expr: string; start: number; /** The handler as written, when it has TypeScript in it: `expr` is it as JavaScript (#776). */ ts?: string } // (click)="..."
-  | { kind: 'prop'; name: string; expr: string; start: number; own?: [string, string][] } // [start]="..."
+  | { kind: 'prop'; name: string; expr: string; start: number; own?: [string, string][]; /** @internal The compiler's: a preload's relative href, imported (#1023) */ asset?: true } // [start]="..."
   | { kind: 'model'; name: string; expr: string; start: number } // [(value)]="form.name": two-way binding
   | { kind: 'interp'; name: string; parts: (string | { expr: string; start: number })[]; start: number } // a="x {{ y }}"
 /** An @await's lists of children: pending, then @then's and @catch's (those it has). */

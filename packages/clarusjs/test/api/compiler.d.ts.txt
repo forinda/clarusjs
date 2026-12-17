@@ -22,6 +22,7 @@ export type Attr = {
         string,
         string
     ][];
+    asset?: true;
 } | {
     kind: 'model';
     name: string;
