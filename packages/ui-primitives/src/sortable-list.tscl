@@ -54,5 +54,5 @@
       <li data-part="sortable-item" [data-drag]="v" [tabindex]="$first ? 0 : -1" aria-roledescription="sortable item" [aria-describedby]="help">{{ labels[v] ?? v }}</li>
     }
   </ul>
-  <p [id]="help" data-part="sortable-help" hidden>Space picks an item up, the arrow keys move it, Space drops it, Escape puts it back.</p>
+  <p [id]="help" hidden>Space picks an item up, the arrow keys move it, Space drops it, Escape puts it back.</p>
 </div>
