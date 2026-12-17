@@ -39,6 +39,7 @@ export type ClarusOptions = {
         outside?: LinkLevel;
         strict?: boolean;
         ignore?: string[];
+        clientHash?: string[];
     };
     lint?: LintConfig;
     lintRules?: LintRuleDef[];

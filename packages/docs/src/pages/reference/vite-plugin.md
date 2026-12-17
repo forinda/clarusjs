@@ -82,11 +82,13 @@ Fragment navigation. Every static and server page also answers at `<path>/index.
 
 ## links
 
-**Type:** `{ pages?: 'error' | 'warn' | 'off'; anchors?: 'error' | 'warn' | 'off'; outside?: 'error' | 'warn' | 'off'; strict?: boolean; ignore?: string[] }` · **Default:** `{ pages: 'error', anchors: 'warn', outside: 'warn' }`
+**Type:** `{ pages?: 'error' | 'warn' | 'off'; anchors?: 'error' | 'warn' | 'off'; outside?: 'error' | 'warn' | 'off'; strict?: boolean; ignore?: string[]; clientHash?: string[] }` · **Default:** `{ pages: 'error', anchors: 'warn', outside: 'warn' }`
 
 Link checking after `vite build` has written every page. `pages`: links to a page or file that doesn't exist. `anchors`: links to a `#id` the target page doesn't have (pages rendered in the browser are skipped). `outside`: same-site links outside the base. Each problem names the source file and line, with the closest match suggested. `strict: true` makes warnings fail the build too.
 
 `ignore` {since=0.21.0} lists path prefixes that another build serves on the same site, left unchecked: archived docs versions added after this build (`ignore: ['/v1/']`), written without the base. This site uses it for its own archived versions.
+
+`clientHash` {since=0.32.0} lists pages whose `#hash` is their own, not an anchor: a share link that carries the page's state (`/composer#eyJ0…`), or a hash the page reads to pick a tab. Links to these pages are still checked, but their hashes aren't. It takes route patterns, as in [`routes`](#routes): `clientHash: ['/composer', '/gallery/*']`. Unlike `ignore`, `/composer` doesn't also match `/composer-old`.
 
 ## lint
 

@@ -16,7 +16,7 @@ import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
 import { componentNames } from './libraries.ts'
 import type { ComponentNames } from '../compiler/components.ts'
-import { findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
 /**
  * Bare imports of packages' components, to pre-bundle (#1166); other packages' as `pkg > dep`. ponytail: a pattern,
  * not the parser.
@@ -45,12 +45,13 @@ export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { devtoolsApi } from './devtools.ts'
-import { checkModes, checkPattern } from '../server/modes.ts'
+import { checkModes, checkPattern, modeFor } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
-import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
+import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { serverEntry } from './server-entry.ts'
@@ -408,6 +409,22 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       files.names(root)
       // What's likely wrong with the layouts option (#847), each said once.
       if (options.layouts?.length) for (const w of layoutWarnings(root, files, options.layouts)) {
+        if (said.has(w)) continue
+        said.add(w)
+        config.logger.warn(w)
+      }
+      // #1642: an island page that renders the document (<html>) never attaches; said once per page.
+      const names = files.names(root)
+      for (const page of files.pages(root)) {
+        // A client route renders whole in the browser (the router), not as an island the server wraps
+        if (!page.endsWith('.tscl') || !isPageFile(page.split(sep).join('/')) || modeFor(routeFromFile(`/${relative(root, page).split(sep).join('/')}`, files.folders), options.routes ?? {}) === 'client') continue
+        const text = files.read(page, root)
+        let island = false
+        try { island = isIsland(parseFile(page, text, names), page, text) } catch {} // errors: on compile
+        const found = island ? documentIn(root, page, (f) => files.read(f, root), aliases, names) : undefined
+        if (!found) continue
+        const lines = text.slice(0, found.start).split('\n')
+        const w = `clarusjs: ${relative(root, page).split(sep).join('/')}:${lines.length}:${lines.at(-1)!.length + 1} ${documentIslandMessage(found.via, root)}`
         if (said.has(w)) continue
         said.add(w)
         config.logger.warn(w)

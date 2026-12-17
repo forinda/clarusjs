@@ -38,8 +38,8 @@ export default defineConfig({
       // Pages from a second folder, and a folder of endpoints only (see Other page folders in the Routing guide).
       pages: [{ dir: 'src/pages' }, { dir: 'src/more-pages', prefix: '/demos/folder' }],
       api: { dirs: [{ dir: 'src/endpoints', prefix: '/api' }] },
-      // The playground's # holds code (share links, Open in playground), not an id: not checked as an anchor.
-      links: { ignore: ['/repl'] },
+      // The playground's # holds code (share links, Open in playground), not an id: the page is checked, the # isn't.
+      links: { clientHash: ['/repl'] },
       // Moving between pages swaps the page instead of reloading it (see the Fragment navigation guide).
       fragments: true,
       // A Content-Security-Policy, reported but not enforced (see the Deploy guide): the browser tests check that no

@@ -3,8 +3,9 @@ import { resolveAlias, type Alias } from './aliases.ts'
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import type { ComponentNames } from '../compiler/components.ts'
+import { kebabOf } from '../compiler/parse.ts'
 import { parseFile } from './graph.ts'
 import { routeRegex } from '../server/handler.ts'
 
@@ -179,6 +180,64 @@ export function reachableComponents(root: string, start: string[], read: (file: 
   return [...seen]
 }
 
+// An import's file: relative, root-relative, a path alias or a package.
+function importFile(root: string, file: string, from: string, aliases: Alias[]): string | undefined {
+  const spec = from.replace(/\?.*$/, '')
+  try {
+    const found = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases) ?? resolvePackage(root, file, spec)
+    return found ? realpathSync(found) : undefined
+  } catch { return undefined } // an unresolvable import is reported when the component compiles
+}
+
+/**
+ * #1642: where a page renders the document (`<html>`): its own `<html>`, or a component that renders one (through the
+ * components it uses too). An island page there can't work: its `<cl-island>` would wrap
+ * `<html>`, which the HTML parser drops.
+ */
+export function documentIn(root: string, file: string, read: (file: string) => string, aliases: Alias[] = [], names?: ComponentNames): { start: number; via?: { tag: string; file: string } } | undefined {
+  const parsedOf = (f: string) => { try { return parseFile(f, read(f), names) } catch { return undefined } } // errors: on compile
+  const ownHtml = (nodes: unknown): { start: number } | undefined => {
+    if (Array.isArray(nodes)) { for (const n of nodes) { const found = ownHtml(n); if (found) return found } return undefined }
+    if (!nodes || typeof nodes !== 'object') return undefined
+    const n = nodes as { type?: string; tag?: string; start?: number }
+    if (n.type === 'element' && n.tag === 'template') return undefined // inert content (#1664 review)
+    if (n.type === 'element' && n.tag === 'html') return { start: n.start ?? 0 }
+    for (const v of Object.values(nodes)) if (v && typeof v === 'object') { const found = ownHtml(v); if (found) return found }
+    return undefined
+  }
+  // The components a file uses (under @if and @for too, #1664 review), each with the file it imports
+  const top = (f: string) => {
+    const parsed = parsedOf(f)
+    const out: { start: number; tag: string; file: string }[] = []
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(walk)
+      if (!v || typeof v !== 'object') return
+      const n = v as { type?: string; tag?: string; start?: number }
+      if (n.type === 'element' && n.tag === 'template') return // inert content, as in ownHtml
+      const imp = n.type === 'element' ? parsed!.imports.find((i) => i.name === n.tag) : undefined
+      const target = imp && importFile(root, f, imp.from, aliases)
+      if (target) out.push({ start: n.start ?? 0, tag: kebabOf(imp.name), file: target })
+      for (const x of Object.values(v)) if (x && typeof x === 'object') walk(x)
+    }
+    if (parsed) walk(parsed.nodes)
+    return out
+  }
+  const seen = new Set<string>()
+  const renders = (f: string): boolean => {
+    if (seen.has(f)) return false
+    seen.add(f)
+    return !!ownHtml(parsedOf(f)?.nodes) || top(f).some((c) => renders(c.file))
+  }
+  const own = ownHtml(parsedOf(file)?.nodes)
+  if (own) return own
+  const via = top(file).find((c) => renders(c.file))
+  return via && { start: via.start, via: { tag: via.tag, file: via.file } }
+}
+
+/** The message for documentIn's finding, at the page. */
+export const documentIslandMessage = (via: { tag: string; file: string } | undefined, root: string): string =>
+  `this page is an island but renders the document (<html>)${via ? `, through <${via.tag}> (${relative(root, via.file).split(sep).join('/')})` : ''}: its <cl-island> can't wrap <html>, so it never attaches. Move its state into a component inside <body> (https://clarusjs.com/guide/layouts#state-in-a-page-that-renders-the-document)`
+
 /** The component files `file` imports (one step of reachableComponents), as real paths. */
 export function importedComponents(root: string, file: string, read: (file: string) => string, extensions: string[], aliases: Alias[] = [], names?: ComponentNames): string[] {
   let imports: { from: string }[]
@@ -188,12 +247,9 @@ export function importedComponents(root: string, file: string, read: (file: stri
   } catch { return [] } // compile errors are reported elsewhere
   const out: string[] = []
   for (const { from } of imports) {
-    const spec = from.replace(/\?.*$/, '')
-    if (!extensions.some((e) => spec.endsWith(e))) continue
-    try {
-      const found = spec.startsWith('.') ? resolve(dirname(file), spec) : spec.startsWith('/') ? resolve(root, spec.slice(1)) : resolveAlias(spec, aliases) ?? resolvePackage(root, file, spec)
-      if (found) out.push(realpathSync(found)) // an unresolvable import is reported when the component compiles
-    } catch {} // an unresolvable import is reported when the component compiles
+    if (!extensions.some((e) => from.replace(/\?.*$/, '').endsWith(e))) continue
+    const found = importFile(root, file, from, aliases)
+    if (found) out.push(found)
   }
   return out
 }
