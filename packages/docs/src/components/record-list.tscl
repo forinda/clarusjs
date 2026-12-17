@@ -3,7 +3,7 @@
 
 <script>
   import { effect } from 'clarusjs/runtime'
-  import { action, invalidate, json, prefetch, request, resource } from 'clarusjs/fetch'
+  import { action, json, prefetch, request, resource } from 'clarusjs/fetch'
   let page = state(1)
   let q = state('')
   const url = (p, query) => `/api/demo-records?page=${p}&size=10&q=${encodeURIComponent(query)}`
@@ -18,11 +18,11 @@
     if (shown && p < shown.pages)
       prefetch(['records', { page: p + 1, q: query }], ({ signal }) => json(url(p + 1, query), { signal }))
   })
-  // An action (#429): pending while it runs (a second click joins it), its error for the template, then invalidate.
+  // An action (#429): pending while it runs (a second click joins it), its error for the template; it invalidates the records (#1105).
   const rename = action(
     (id, { signal }) => request('/api/demo-records', { method: 'POST', body: { rename: id }, signal }),
     {
-      onSuccess: () => invalidate(['records']), // every cached page: the one on screen fetches again now, the others when opened
+      invalidates: [['records']], // every cached page: the one on screen fetches again now, the others when opened
     },
   )
 </script>

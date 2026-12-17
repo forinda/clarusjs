@@ -26,7 +26,7 @@ Runs `fetcher` and gives its answer as `value`, `loading` and `error`. It runs a
 - **`fetcher({ signal })`**: returns the value, or a promise of it; it can be `async`. Any client works (`request()`, `fetch`, axios, ky: see [With axios, ky or your own client](/guide/fetching#with-axios-ky-or-your-own-client)). Return `undefined`, `null` or `false` for "not ready": no request is sent. An async fetcher resolving to `undefined` is "not ready" too, and the last value is kept. Pass `signal` on to `fetch`, so a superseded or abandoned request is cancelled. The fetcher runs in an effect, so it re-runs when a signal it reads changes.
 - **`options`** (optional):
   - **`initial`**: the starting value, such as data from the page's `load()`. It's shown in the server HTML, and `loading` is false while the browser fetches again.
-  - **`retry`**: how many more attempts after a failure (default `0`), or `{ count, delay(attempt) }`. The default delay is 500 ms, doubling, at most 8 s.
+  - **`retry`**: how many more attempts after a failure (default `0`), or `{ count, delay(attempt), when(error, attempt) }`. The default delay is 500 ms, doubling, at most 8 s. `when` {since=0.32.0} says whether a failure is worth another attempt; by default a 4xx answer (except 408 Request Timeout and 429 Too Many Requests) and an abort aren't retried, since asking again won't change them, and network errors, 5xx answers and timeouts are. `when: () => true` retries every failure.
   - **`refetch`**:
     - **`interval`** (ms): run again on this interval while the page is visible;
     - **`focus`**: run again when the page is shown again;
@@ -264,6 +264,7 @@ A one-off async call from the browser (save, delete, like), with its state for t
 - **`fn(input, { signal })`**: runs the call; returns the answer or a promise of it, from any client (`request()`, axios, ky…). Pass `signal` on to it. The call ends when `signal` aborts (a cancel or a timeout) even if `fn` doesn't use it.
 - **`options`** (optional):
   - **`timeout`** (ms): fail a call that takes longer, with a `TimeoutError` (an error).
+  - **`invalidates`** {since=0.32.0}: the cache keys a call changes, `[['posts'], ['post', id]]`, or a function of its input, `(id) => [['posts'], ['post', id]]`. When the call succeeds they're [invalidated](#invalidate) (by prefix, as `invalidate()`), before `onSuccess`; a failed call invalidates nothing.
   - **`concurrency`**: what a call while one runs does. `'join'` (default): a call with an equal input (compared as JSON, like keys) shares the one in flight (no double submit); a call with another input runs alongside it. `'latest'`: it cancels the calls in flight and runs.
   - **`onSuccess(result, input)`**, **`onError(error, input)`**, **`onSettled(result, error, input)`**, **`meta`**: as for [`resource()`](#resource), once per call. A cancelled call calls none.
 
