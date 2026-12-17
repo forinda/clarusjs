@@ -9,6 +9,8 @@ import { modeFor, type Mode, type ModeTable } from '../server/modes.ts'
 import type { Alias } from './aliases.ts'
 import { islandWhy, mayShip, routeParts, type Files } from './graph.ts'
 import type { IslandWhy } from './manifest.ts'
+import type { EndpointEntry } from './endpoint-manifest.ts'
+import type { TraceRecord } from '../server/trace.ts'
 import type { ViteDevServer } from 'vite'
 import type { check, Diagnostic } from '../cli/check.ts'
 import { endpointFiles } from './server-entry.ts'
@@ -49,6 +51,12 @@ export type DevtoolsApi = {
   why(file: string): IslandWhy | null
   /** `clarusjs check`'s diagnostics for the project, with root paths. */
   diagnostics(): Promise<Diagnostic[]>
+  /** The last 200 requests' traces (#1655), oldest first: each step, its time, and who answered. */
+  traces(): TraceRecord[]
+  /** Each endpoint's methods, params and schemas (#1656), as `api.endpoints()` gives them. */
+  endpoints(): Promise<EndpointEntry[]>
+  /** @internal The dev server's handler hands each request's trace here (#1655). */
+  record(trace: TraceRecord): void
 }
 
 const posix = (path: string) => path.split(sep).join('/')
@@ -68,7 +76,7 @@ const insideOf = (root: string) => {
 const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
 
 /** @internal The plugin's `api.devtools`, over its files; `root` is read when called (the root is set in the config hook). */
-export function devtoolsApi({ root, files, modes, aliases, server, checkOptions }: {
+export function devtoolsApi({ root, files, modes, aliases, server, checkOptions, endpoints: manifest }: {
   root: () => string
   files: Files
   modes: () => ModeTable
@@ -76,7 +84,11 @@ export function devtoolsApi({ root, files, modes, aliases, server, checkOptions 
   server: () => ViteDevServer | undefined
   /** clarusjs check's options from the plugin's own (src/cli/project.ts reads the same from a Vite config). */
   checkOptions: () => Omit<Parameters<typeof check>[0], 'root'>
+  /** The plugin's api.endpoints(). */
+  endpoints: () => Promise<EndpointEntry[]>
 }): DevtoolsApi {
+  // The last requests' traces (#1655), oldest first.
+  const traces: TraceRecord[] = []
   const routes = (): DevRoute[] => {
     const at = root()
     const inside = insideOf(at)
@@ -95,6 +107,12 @@ export function devtoolsApi({ root, files, modes, aliases, server, checkOptions 
     }).sort((a, b) => routeOrder(a.pattern, b.pattern) || (a.kind === b.kind ? 0 : a.kind === 'page' ? -1 : 1))
   }
   return {
+    traces: () => [...traces],
+    endpoints: manifest,
+    record(trace) {
+      traces.push(trace)
+      if (traces.length > 200) traces.shift()
+    },
     routes,
     // As the server answers: every page first (a catch-all page takes an endpoint's URL), then the endpoints.
     // As the server: pages first, then endpoints, each the first that matches. A param that can't be decoded ends that

@@ -331,7 +331,7 @@ test('#1648: no devtools code ships, in the browser or the server build', () => 
   expect(browser.length && server.length).toBeGreaterThan(0) // both builds read
   const files = [...browser, ...server]
   for (const f of files) {
-    expect(readFileSync(f, 'utf8'), f).not.toMatch(/__clarusjs\/devtools|clarusjs:devtools|clarusjs:routes|clarusjsDevtools/)
+    expect(readFileSync(f, 'utf8'), f).not.toMatch(/__clarusjs\/devtools|clarusjs:devtools|clarusjs:routes|clarusjs:trace|clarusjsDevtools|x-clarusjs-answered-by|__clTraces|server-timing/i)
   }
 })
 

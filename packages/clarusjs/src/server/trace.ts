@@ -1,0 +1,18 @@
+// The dev request trace (#1655): what the dev server's handler does with each request's steps (createHandler's
+// `trace`). Only the dev server entry imports it (vite/server-entry.ts), so no build carries it.
+import type { TraceStep } from './handler.ts'
+
+/** A request's dev trace: its steps in the order they finished, and the one that answered. @internal */
+export type TraceRecord = { method: string; path: string; status: number; ms: number; steps: TraceStep[]; answeredBy?: TraceStep }
+
+/** createHandler's `trace`: names who answered and each step's time on the response, and hands the record on. @internal */
+export const tracer = (send: (record: TraceRecord) => void) => (request: Request, response: Response, steps: TraceStep[], ms: number): Response => {
+  // Nothing answered with a Response: the (last) render's page did
+  const by = steps.findLast((s) => s.answered) ?? steps.findLast((s) => s.step === 'render')
+  if (by) by.answered = true
+  const out = new Response(response.body, response)
+  if (steps.length) out.headers.set('server-timing', steps.map((s) => `${s.step};dur=${s.ms};desc=${JSON.stringify(s.file)}`).join(', '))
+  if (by) out.headers.set('x-clarusjs-answered-by', `${by.step} ${by.file}`)
+  send({ method: request.method, path: new URL(request.url).pathname, status: response.status, ms, steps, answeredBy: by })
+  return out
+}
