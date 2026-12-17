@@ -1089,8 +1089,8 @@ export function createHandler(
       // client routes swap the whole body (the router), so a region doesn't matter there
       checkPage(found.route.path, html, { fragments: options.fragments && mode !== 'client' })
       // A page that isn't a whole document is put in a minimal one, so every page's head is completed the same way.
-      // ponytail: lang is always "en"; a page in another language writes its own <html lang> (or a layout does).
-      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="en"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
+      // site.lang (#1070), else en; a page in another language writes its own <html lang> (or a layout does).
+      if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
         html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
       } catch (err) {

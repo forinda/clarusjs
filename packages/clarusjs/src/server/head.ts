@@ -35,6 +35,11 @@ export type SiteOptions = {
   name?: string
   /** The social card image of a page that sets no `og:image`: a full URL, or a path from the site's root. */
   image?: string
+  /**
+   * The language of a page that has no `<html>` of its own (no document layout), as its `<html lang>`: `'en'` if unset.
+   * A page or layout that writes `<html lang>` keeps its own.
+   */
+  lang?: string
 }
 
 const VOID = new Set(['meta', 'link', 'base'])

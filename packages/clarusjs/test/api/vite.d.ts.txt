@@ -354,6 +354,7 @@ export type SiteOptions = {
     url: string;
     name?: string;
     image?: string;
+    lang?: string;
 };
 
 // TemplateNode (not exported here, reached from the exports above)

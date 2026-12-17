@@ -149,9 +149,11 @@ Head scripts run once per full page load: with fragment navigation or client rou
 
 ## site
 
-**Type:** `{ url: string; name?: string; image?: string }`
+**Type:** `{ url: string; name?: string; image?: string; lang?: string }`
 
 The site's public address (an absolute `http(s)` URL, or the config is rejected). Every page gets a canonical link and social cards: Open Graph `og:title` (the page title, without the template), `og:description` (its description meta), `og:url`, `og:type`, `og:site_name` (`name`), `og:image` and a Twitter card (`summary_large_image` with an image). They fill in like site tags: a page's own tags win, so an article can set `og:type` or its own `og:image` in `<cl-head>` (in Markdown, frontmatter `image`). The 404 and 500 pages get no canonical link or `og:url`, and with or without `site` they get `<meta name="robots" content="noindex">` (unless they set their own `robots` tag), so they stay out of search results and the sitemap.
+
+`lang` {since=0.32.0} is the language of a page that has no `<html>` of its own (no document layout), as its `<html lang>`, and of a client route's shell; `'en'` if unset. A page or layout that writes `<html lang>` keeps its own.
 
 Images are made absolute: `/og.png` is a public file under the base, `img/a.png` is relative to the page. Without `site`, a page with a relative `og:image` or `og:url` fails the build instead of shipping a card that silently breaks. Link checking also checks absolute links to the site itself.
 

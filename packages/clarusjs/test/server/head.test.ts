@@ -153,3 +153,13 @@ test('#1188: a page tag replaces the one with the same name and media; one witho
   const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => page }) }, { head: { tags: site } })
   expect(headOf(await get(h))).toBe('<meta charset="utf-8"><meta name="theme-color" content="red"><meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="green" media="print">')
 })
+
+// #1070: site.lang is the default document's language (and so the client-route shell's, which copies its <html>)
+test('#1070: a page without its own document gets site.lang, else en; a page\'s own <html lang> wins', async () => {
+  const page = (html: string) => ({ '/src/pages/index.tscl': async () => ({ render: () => html }) })
+  const get = async (h: ReturnType<typeof createHandler>) => (await h.fetch(new Request('http://x.test/'))).text()
+  expect(await get(createHandler(page('<h1>x</h1>'), { site: { url: 'https://x.test', lang: 'sw' } }))).toMatch(/^<!doctype html><html lang="sw"><head>/)
+  expect(await get(createHandler(page('<h1>x</h1>'), {}))).toMatch(/^<!doctype html><html lang="en"><head>/)
+  expect(await get(createHandler(page('<h1>x</h1>'), { site: { url: 'https://x.test', lang: '"><script>' } }))).toMatch(/^<!doctype html><html lang="&quot;&gt;&lt;script&gt;"><head>/)
+  expect(await get(createHandler(page('<html lang="fr"><head><title>t</title></head><body>x</body></html>'), { site: { url: 'https://x.test', lang: 'sw' } }))).toContain('<html lang="fr">')
+})
