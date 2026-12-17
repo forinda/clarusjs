@@ -105,7 +105,7 @@ export function setSearch(changes: Record<string, string | number | null | reado
  * true }` goes to the element with that id). The path and query stay; `currentUrl` follows.
  * @example
  * ```ts
- * setHash(tab.id) // /components#slider, no scroll, no new Back step
+ * setHash('slider') // /components#slider: no scroll, no new Back step
  * ```
  * @stability experimental
  * @see https://clarusjs.com/guide/navigation#the-hash
