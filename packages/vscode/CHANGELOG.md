@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled compiler reports `<slot [name]="…">` at the attribute: a slot's name is fixed (#862).
 - Folding for `@if`, `@else`, `@for`, `@empty`, `@await`, `@then`, `@catch` and `@slot` blocks and `{{-- --}}` comments (#879), next to the tags' own.
 - The bundled `clarusjs check` exits with 1 when its folder has nothing to check (#873). Nothing changes in the editor.
 - The bundled compiler and `clarusjs check` support `<icon [name] [map]>` (#777): the editor types `[name]` against the map's keys and reports a map it can't read at the tag.
