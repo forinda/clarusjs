@@ -193,4 +193,4 @@ export async function load({ request }) {
 
 In development a failing page shows the error itself instead, with its stack and source location, from the dev server.
 
-Without `src/pages/404.tscl`, the build writes no `404.html`, and an unknown address gets the host's own page: Netlify's "Page not found", GitHub Pages' or a bare `404` from nginx. Add one even to a fully static site. [Unknown addresses on a host](/guide/deploy#unknown-addresses) covers the rest.
+Without `src/pages/404.tscl`, the build writes no `404.html`, and an unknown address gets the host's own page: Netlify's "Page not found", GitHub Pages' or a bare `404` from nginx. Add one even to a fully static site; since 0.31.0 the build warns when there is none. [Unknown addresses on a host](/guide/deploy#unknown-addresses) covers the rest.
