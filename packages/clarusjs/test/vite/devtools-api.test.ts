@@ -1,0 +1,85 @@
+// #1650: what the dev server tells devtools, through the clarusjs plugin's api.devtools. Dev only, read-only, and every
+// path it answers with is from the project root (docs/architecture.md, Devtools, rule 2).
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { createServer, type ViteDevServer } from 'vite'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import clarusjs from '../../src/vite/plugin.ts'
+import type { DevtoolsApi } from '../../src/vite/devtools.ts'
+
+const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+let server: ViteDevServer
+let url: string
+let api: DevtoolsApi
+
+beforeAll(async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-devtools-api-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/components/counter.tscl', '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
+  w('src/pages/index.tscl', '<h1>Home</h1>\n')
+  w('src/pages/admin/+layout.tscl', '<main><slot /></main>\n')
+  w('src/pages/admin/+layout.load.ts', 'export const load = () => ({})\n')
+  w('src/pages/admin/+guard.ts', 'export function guard() {}\n')
+  w('src/pages/admin/[id].tscl', "@import counter from '../../components/counter.tscl'\n<counter />\n")
+  w('src/pages/admin/[id].load.ts', 'export const load = () => ({})\n')
+  w('src/pages/api/items/[id].ts', 'export const GET = () => new Response()\nexport const DELETE = () => new Response()\n')
+  w('src/pages/api/util.ts', 'export const twice = (n: number) => n * 2\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  server = await createServer({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/admin/*': 'server' } })], server: { port: 0 } })
+  await server.listen()
+  const address = server.httpServer!.address()
+  url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+  api = (server.config.plugins.find((p) => p.name === 'clarusjs')!.api as { devtools: DevtoolsApi }).devtools
+})
+afterAll(async () => { await server?.close() })
+
+test('routes(): each page and endpoint, with where its parts are; helpers are not routes', () => {
+  const routes = api.routes()
+  // In the server's order: literal segments before params.
+  expect(routes.map((r) => [r.pattern, r.kind])).toEqual([['/', 'page'], ['/api/items/[id]', 'endpoint'], ['/admin/[id]', 'page']])
+  expect(routes[2]).toEqual({
+    pattern: '/admin/[id]', kind: 'page', file: 'src/pages/admin/[id].tscl', mode: 'server', params: ['id'],
+    layouts: ['src/pages/admin/+layout.tscl'], guards: ['src/pages/admin/+guard.ts'],
+    loaders: { page: 'src/pages/admin/[id].load.ts', layouts: ['src/pages/admin/+layout.load.ts'] },
+    mayShip: ['src/components/counter.tscl'],
+  })
+  expect(routes[1]).toMatchObject({ file: 'src/pages/api/items/[id].ts', mode: 'server', methods: ['GET', 'DELETE'], guards: [], mayShip: [] })
+  expect(routes[0]).toMatchObject({ mode: 'static', loaders: { layouts: [] }, mayShip: [] })
+})
+
+test('match(): a URL to its route and params; none for an unknown one', () => {
+  expect(api.match('/admin/7')).toEqual({ pattern: '/admin/[id]', kind: 'page', params: { id: '7' } })
+  expect(api.match('/api/items/a%20b')).toEqual({ pattern: '/api/items/[id]', kind: 'endpoint', params: { id: 'a b' } })
+  expect(api.match('/nope/at/all')).toBeNull()
+})
+
+test('components(): each component scope id to its file', () => {
+  const map = api.components()
+  expect(Object.entries(map).find(([, file]) => file === 'src/components/counter.tscl')?.[0]).toMatch(/^counter-/)
+})
+
+test('rule 2: every path in the answers is from the project root, never outside it', () => {
+  const paths = [...api.routes().flatMap((r) => [r.file, ...r.layouts, ...r.guards, ...(r.loaders.page ? [r.loaders.page] : []), ...r.loaders.layouts, ...r.mayShip]), ...Object.values(api.components())]
+  for (const p of paths) expect(p, p).toMatch(/^(?!\/|[A-Za-z]:|\.\.)/)
+})
+
+test('the dev server injects the devtools client only once a devtools plugin has set one', async () => {
+  expect(await (await fetch(`${url}/`)).text()).not.toContain('devtools-client')
+  api.client = '@id/devtools-client'
+  expect(await (await fetch(`${url}/`)).text()).toContain('<script type="module" src="/@id/devtools-client"></script>')
+  api.client = undefined
+})
+
+test('match(): pages before endpoints, as the server answers: a catch-all page takes an endpoint\'s URL', async () => {
+  const at = server.config.root
+  writeFileSync(resolve(at, 'src/pages/[...rest].tscl'), '<p>any</p>\n')
+  try {
+    server.watcher.emit('add', resolve(at, 'src/pages/[...rest].tscl'))
+    expect(api.match('/api/items/1')).toEqual({ pattern: '/[...rest]', kind: 'page', params: { rest: 'api/items/1' } })
+  } finally {
+    rmSync(resolve(at, 'src/pages/[...rest].tscl'))
+    server.watcher.emit('unlink', resolve(at, 'src/pages/[...rest].tscl'))
+  }
+})

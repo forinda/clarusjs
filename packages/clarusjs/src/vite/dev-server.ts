@@ -10,6 +10,7 @@ import { routeFromFile } from '../server/handler.ts'
 import type { Folder } from '../server/folders.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
+import type { DevtoolsApi } from './devtools.ts'
 import { reloadPages, trackSoft } from './hmr.ts'
 import { bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
@@ -64,7 +65,7 @@ export function privatePageWarnings(root: string, files: Files): string[] {
     .map((f) => `clarusjs: ${f} isn't a page: files starting with _ are private (#1649). Rename it to serve it.`)
 }
 
-export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean): () => void {
+export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client'>): () => void {
   const limit = bodyLimit(undefined, options.api?.bodyLimit) // #1619
   trackSoft(server)
   // The OpenAPI document of the app's endpoints (#1595), made on each request, so an edited schema shows at once.
@@ -172,6 +173,8 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           if (/<\/head>/i.test(text)) {
             let page = text
             if (!has('@vite/client')) page = page.replace(/<\/head>/i, `<script type="module" src="${server.config.base}@vite/client"></script></head>`)
+            // A devtools plugin's client (#1650), when one is installed.
+            if (devtools?.client && !page.includes(`src="${server.config.base}${devtools.client}"`)) page = page.replace(/<\/head>/i, `<script type="module" src="${server.config.base}${devtools.client}"></script></head>`)
             if (!has('cl-dev\\.js')) page = page.replace(/<head\b[^>]*>(\s*<meta charset[^>]*>)?/i, `$&<script type="module" src="${server.config.base}cl-dev.js"></script>`)
             const headers = new Headers(response.headers)
             headers.delete('content-length')
