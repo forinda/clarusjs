@@ -490,7 +490,13 @@ export interface Keys {}
 // The keys a map declares: `[name, ...arguments]`, for each name.
 /** @internal */
 export type CacheKeyFrom<M> = { [K in keyof M & string]: M[K] extends unknown[] ? [K, ...M[K]] : never }[keyof M & string]
-type Starts<T extends unknown[]> = T extends [...infer H, unknown] ? T | Starts<H> : T
+// Every start of a tuple, [] included, element by element, so optional and rest elements keep their shorter prefixes
+// (#1669 review): [a: string, ...b: string[]] gives [] | [string] | [string, ...string[]].
+type Starts<T extends unknown[]> = T extends [] ? []
+  : T extends [infer H, ...infer R] ? [] | [H, ...Starts<R>]
+  : number extends T['length'] ? T // a rest tail (and optionals before it) already takes any length
+  : T extends [(infer H)?, ...infer R] ? [] | [H, ...Starts<R>]
+  : T
 // Any start of one of those keys, `[]` included, as invalidate() takes.
 /** @internal */
 export type KeyPrefixFrom<M> = Starts<CacheKeyFrom<M>>

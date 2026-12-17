@@ -21,3 +21,19 @@ test('with Keys empty (nothing declared), keys stay unknown[]', () => {
   expectTypeOf<KeyPrefix>().toEqualTypeOf<unknown[]>()
   expect(true).toBe(true)
 })
+
+test('#1669 review: optional and rest arguments keep their shorter prefixes', () => {
+  type Opt = { path: [root: string, ...parts: string[]]; posts: [page?: number] }
+  expectTypeOf<['path']>().toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  expectTypeOf<['path', 'r']>().toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  expectTypeOf<['path', 'r', 'a', 'b']>().toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  expectTypeOf<['posts']>().toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  expectTypeOf<['posts', 2]>().toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  expectTypeOf<[]>().toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  expectTypeOf<['path', 1]>().not.toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  expectTypeOf<['post']>().not.toMatchTypeOf<KeyPrefixFrom<Opt>>()
+  // a key itself: complete, so ['path'] alone (no root) is not one
+  expectTypeOf<['path']>().not.toMatchTypeOf<CacheKeyFrom<Opt>>()
+  expectTypeOf<['posts']>().toMatchTypeOf<CacheKeyFrom<Opt>>()
+  expect(true).toBe(true)
+})
