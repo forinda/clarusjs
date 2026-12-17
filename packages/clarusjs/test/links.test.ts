@@ -117,3 +117,17 @@ test('review (#653): a full-URL (CDN) base serves assets only: pages stay at the
   const issues = checkLinks({ outDir: out, routes: ['/', '/about'], serverRoutes: [], clientRoutes: [], base: 'https://cdn.example.com/docs/' })
   expect(issues.map((i) => [i.kind, i.message])).toEqual([['pages', 'no page at /nope']])
 })
+
+test('#1558: links.clientHash pages keep their #hash to themselves: the page is checked, the anchor isn\'t', () => {
+  const out = site({
+    '/': '<a href="/composer#eyJ0Ijp7fQ">share</a><a href="/gallery/cards#pricing">tab</a><a href="/composer-old#x">old</a><a href="/composr#x">typo</a>',
+    '/composer': '<p>composer</p>',
+    '/gallery/cards': '<p>cards</p>',
+    '/composer-old': '<p>old</p>',
+  })
+  expect(checkLinks({ outDir: out, routes: ['/', '/composer', '/gallery/cards', '/composer-old'], serverRoutes: [], clientRoutes: [], base: '/', clientHash: ['/composer', '/gallery/*'] })).toEqual([
+    // a pattern, not a prefix: /composer-old's anchors are still checked
+    { kind: 'anchors', page: '/', href: '/composer-old#x', message: 'no #x on /composer-old' },
+    { kind: 'pages', page: '/', href: '/composr#x', message: 'no page at /composr (did you mean /composer?)' },
+  ])
+})

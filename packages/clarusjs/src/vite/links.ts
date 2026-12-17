@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { routeToFile } from './build.ts'
 import { routeRegex } from '../server/handler.ts'
+import { routeMatches } from '../server/modes.ts'
 
 export type LinkIssue = { kind: 'pages' | 'anchors' | 'outside'; page: string; href: string; message: string }
 
@@ -20,6 +21,8 @@ type Options = {
   site?: string
   /** Path prefixes another build serves ('/v1/'), without the base: links into them, as resolved, go unchecked. */
   ignore?: string[]
+  /** Route patterns ('/composer', '/gallery/*') whose #hash is the page's own (state, a tab), not an anchor (#1558). */
+  clientHash?: string[]
 }
 
 // A stray % is kept as written, as routeToFile does, instead of failing the build with a URIError.
@@ -106,7 +109,7 @@ export function checkLinks(options: Options): LinkIssue[] {
         issues.push({ kind: 'pages', page, href, message: `no page at ${path}${guess ? ` (did you mean ${guess}?)` : ''}` })
         continue
       }
-      if (!anchor || !isPage || client.has(path)) continue
+      if (!anchor || !isPage || client.has(path) || options.clientHash?.some((p) => routeMatches(path, p))) continue
       const targets = targetsOf(path)
       if (targets.has(anchor)) continue
       const guess = closest(anchor, targets)

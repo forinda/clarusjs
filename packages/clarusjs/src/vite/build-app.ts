@@ -192,6 +192,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       site: options.site?.url,
       // Paths another build serves: the option's, and other plugins' (api.clarusLinksIgnore(): a docs theme's versions)
       ignore: [...(options.links?.ignore ?? []), ...builder.config.plugins.flatMap((p) => (p.api as { clarusLinksIgnore?: () => string[] } | undefined)?.clarusLinksIgnore?.() ?? [])],
+      ...(options.links?.clientHash ? { clientHash: options.links.clientHash } : {}),
     })
     // a same-origin link outside the base: a warning (GitHub Pages' sibling sites share the origin)
     const levels = { pages: options.links?.pages ?? 'error', anchors: options.links?.anchors ?? 'warn', outside: options.links?.outside ?? 'warn' }

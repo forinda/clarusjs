@@ -78,6 +78,12 @@ export type ClarusOptions = {
     strict?: boolean
     /** Path prefixes another build serves, left unchecked, written without the base: `['/v1/']`. */
     ignore?: string[]
+    /**
+     * Pages whose `#hash` is their own (a share link's state, the tab it opens), not an anchor: links to them are checked,
+     * their hashes aren't. Route patterns, as in `routes`: `['/composer', '/gallery/*']`.
+     * @see https://clarusjs.com/reference/vite-plugin#links
+     */
+    clientHash?: string[]
   }
   /**
    * Template lint levels for `clarusjs check`: `{ 'img-alt': 'off', 'accessible-name': 'error' }`. Rules warn by default.
