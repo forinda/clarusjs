@@ -9,11 +9,14 @@ import { routeOrder } from '../server/handler.ts'
 
 export type Attach = 'load' | 'idle' | 'visible' | 'interaction'
 /**
+ * Why a component is an island (#1654): the first reason the compiler found, as written, and where (file:line:col).
+ * @see https://clarusjs.com/reference/cli#clarusjs-explain
+ */
+export type IslandWhy = { because: 'script' | 'events' | 'event' | 'bind' | 'use' | 'engine' | 'transition' | 'model'; detail: string; at: string }
+/**
  * An island on a page, in the manifest: its component, chunk, attach mode, how many, and its gzip size.
  * @see https://clarusjs.com/reference/server#readmanifest
  */
-/** Why a component is an island (#1654): the first reason the compiler found, as written, and where (file:line:col). */
-export type IslandWhy = { because: 'script' | 'events' | 'event' | 'bind' | 'use' | 'engine' | 'transition' | 'model'; detail: string; at: string }
 export type IslandInfo = { component: string; src: string; attach: Attach; count: number; gzip: number; why?: IslandWhy }
 /**
  * A route in the manifest: its mode, islands, JavaScript and CSS.
