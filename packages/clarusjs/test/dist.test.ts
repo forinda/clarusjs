@@ -258,9 +258,11 @@ test('the clarusjs command is built, with a shebang', () => {
 // with their docs, take it to 295,508 / 1,081,614 B, 596 B and 270 B past. In the browser only in islands importing them.
 // 292 KB tarball, 1,072 KB unpacked (devtools phase 3, pre-approved): islandReason() in the compiler, islands[].why in
 // the manifest and explain (#1654), and api.devtools' suggest(), why() and diagnostics() (#1653): 1,093,014 B unpacked.
-test('size budget: the published package stays small (tarball 292 KB, unpacked 1,072 KB)', () => {
+// 296 KB tarball, 1,072 KB unpacked (devtools phase 4, pre-approved): the dev request trace (#1655), server/trace.ts
+// and api.devtools' traces() and endpoints(): 299,433 B tarball.
+test('size budget: the published package stays small (tarball 296 KB, unpacked 1,072 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(292 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(296 * 1024)
   expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1072 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
