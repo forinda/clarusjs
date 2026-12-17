@@ -7,7 +7,10 @@ import { exportedMethods } from '../check/endpoint-exports.ts'
 import { routeFromFile, routeOrder, routeRegex, segmentParam } from '../server/handler.ts'
 import { modeFor, type Mode, type ModeTable } from '../server/modes.ts'
 import type { Alias } from './aliases.ts'
-import { mayShip, routeParts, type Files } from './graph.ts'
+import { islandWhy, mayShip, routeParts, type Files } from './graph.ts'
+import type { IslandWhy } from './manifest.ts'
+import type { ViteDevServer } from 'vite'
+import type { check, Diagnostic } from '../cli/check.ts'
 import { endpointFiles } from './server-entry.ts'
 import { scopeFor } from './shared.ts'
 
@@ -40,6 +43,12 @@ export type DevtoolsApi = {
   match(path: string): { pattern: string; kind: DevRoute['kind']; params: Record<string, string> } | null
   /** Each component's scope id (its `cl-c-<id>` class) to its file. */
   components(): Record<string, string>
+  /** Concrete paths for a page's pattern (#1653): the pattern when it has no params, else one per `entries()` row. */
+  suggest(pattern: string): Promise<string[]>
+  /** Why a component is an island (#1654), at file:line:col; null for a static one. */
+  why(file: string): IslandWhy | null
+  /** `clarusjs check`'s diagnostics for the project, with root paths. */
+  diagnostics(): Promise<Diagnostic[]>
 }
 
 const posix = (path: string) => path.split(sep).join('/')
@@ -59,7 +68,15 @@ const insideOf = (root: string) => {
 const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
 
 /** @internal The plugin's `api.devtools`, over its files; `root` is read when called (the root is set in the config hook). */
-export function devtoolsApi(root: () => string, files: Files, modes: () => ModeTable, aliases: () => Alias[]): DevtoolsApi {
+export function devtoolsApi({ root, files, modes, aliases, server, checkOptions }: {
+  root: () => string
+  files: Files
+  modes: () => ModeTable
+  aliases: () => Alias[]
+  server: () => ViteDevServer | undefined
+  /** clarusjs check's options from the plugin's own (src/cli/project.ts reads the same from a Vite config). */
+  checkOptions: () => Omit<Parameters<typeof check>[0], 'root'>
+}): DevtoolsApi {
   const routes = (): DevRoute[] => {
     const at = root()
     const inside = insideOf(at)
@@ -97,6 +114,32 @@ export function devtoolsApi(root: () => string, files: Files, modes: () => ModeT
         }
       }
       return null
+    },
+    async suggest(pattern) {
+      const route = routes().find((r) => r.pattern === pattern && r.kind === 'page')
+      if (!route) return []
+      if (!route.params.length) return [pattern]
+      const dev = server()
+      if (!route.loaders.page || !dev) return []
+      const mod = (await dev.ssrLoadModule(resolve(root(), route.loaders.page))) as { entries?: () => Record<string, string>[] | Promise<Record<string, string>[]> }
+      const fill = (params: Record<string, string>) => pattern.split('/').map((seg) => {
+        const p = segmentParam(seg)
+        // A rest param's value is several segments: each is encoded, the slashes kept.
+        return p ? String(params[p.key] ?? '').split('/').map(encodeURIComponent).join('/') : seg
+      }).join('/')
+      return ((await mod.entries?.()) ?? []).map(fill)
+    },
+    why(file) {
+      return (insideOf(root())(file) && islandWhy(root(), files)(file)) || null
+    },
+    // ponytail: check runs in the dev server's process and blocks it while it runs (a second or two on a mid-size app);
+    // a worker if that hurts.
+    async diagnostics() {
+      const { check } = await import('../cli/check.ts')
+      const at = root(), inside = insideOf(at)
+      return check({ root: at, ...checkOptions() }).diagnostics
+        .map((d) => ({ ...d, file: posix(isAbsolute(d.file) ? relative(at, d.file) : d.file) }))
+        .filter((d) => inside(d.file))
     },
     components: () => { const at = root(), inside = insideOf(at); return Object.fromEntries(files.components(at).map((f) => [scopeFor(at, f), posix(relative(at, f))] as const).filter(([, f]) => inside(f))) },
   }

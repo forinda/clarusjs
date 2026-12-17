@@ -234,7 +234,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   }
   let devServer: ViteDevServer | undefined
   // For devtools (#1650): routes, matching and component files while the dev server runs.
-  const devtools = devtoolsApi(() => devServer?.config.root ?? root, files, () => options.routes ?? {}, () => aliases)
+  const devtools = devtoolsApi({
+    root: () => devServer?.config.root ?? root, files, modes: () => options.routes ?? {}, aliases: () => aliases, server: () => devServer,
+    checkOptions: () => ({ sources, viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
+  })
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
