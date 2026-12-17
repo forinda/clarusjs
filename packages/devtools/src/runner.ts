@@ -1,28 +1,34 @@
 // The endpoint runner's pieces (#1656): a request prefilled from an endpoint's JSON Schemas (api.endpoints()), and its
 // answer read back. Plain functions; the panel's Routes tab uses them.
 
-type Schema = { type?: string | string[]; properties?: Record<string, Schema>; items?: Schema; enum?: unknown[]; const?: unknown; default?: unknown; examples?: unknown[]; minimum?: number; anyOf?: Schema[]; oneOf?: Schema[] } | null | undefined
+type Schema = { type?: string | string[]; format?: string; pattern?: string; properties?: Record<string, Schema>; items?: Schema; enum?: unknown[]; const?: unknown; default?: unknown; examples?: unknown[]; minimum?: number; anyOf?: Schema[]; oneOf?: Schema[] } | null | undefined
 
 /** An endpoint as api.endpoints() gives it (clarusjs/src/vite/endpoint-manifest.ts, EndpointEntry). */
 export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Schema>>; bodyOptional?: true; notes?: string[] }[] }
 
-/** A value of the schema's shape: its default, an example, its const or first choice, else an empty one of its type. */
-export function sampleOf(schema: Schema): unknown {
+// A string of a format: one that passes it (a date and a bigint come as these strings: the manifest maps them).
+const FORMATS: Record<string, (now: Date) => string> = {
+  'date-time': (now) => now.toISOString(), date: (now) => now.toISOString().slice(0, 10), time: (now) => now.toISOString().slice(11, 19),
+  email: () => 'user@example.com', uri: () => 'https://example.com', url: () => 'https://example.com', uuid: () => crypto.randomUUID(),
+}
+
+/** A value of the schema's shape: its default, an example, its const or first choice, else one of its type (a string by its format). */
+export function sampleOf(schema: Schema, now = new Date()): unknown {
   if (!schema || typeof schema !== 'object') return {}
   if ('default' in schema) return schema.default
   if (schema.examples?.length) return schema.examples[0]
   if ('const' in schema) return schema.const
   if (schema.enum?.length) return schema.enum[0]
   const choices = schema.anyOf ?? schema.oneOf
-  if (choices) return sampleOf(choices.find((c) => c?.type !== 'null') ?? choices[0])
+  if (choices) return sampleOf(choices.find((c) => c?.type !== 'null') ?? choices[0], now)
   const type = Array.isArray(schema.type) ? schema.type.find((t) => t !== 'null') : schema.type
   switch (type) {
-    case 'string': return ''
+    case 'string': return FORMATS[schema.format ?? '']?.(now) ?? (schema.pattern === '^-?\\d+$' ? '0' : '')
     case 'number': case 'integer': return schema.minimum ?? 0
     case 'boolean': return false
     case 'array': return []
     case 'null': return null
-    default: return Object.fromEntries(Object.entries(schema.properties ?? {}).map(([k, s]) => [k, sampleOf(s)]))
+    default: return Object.fromEntries(Object.entries(schema.properties ?? {}).map(([k, s]) => [k, sampleOf(s, now)]))
   }
 }
 
@@ -58,6 +64,18 @@ export function asFetch({ method, url, headers, body }: { method: string; url: s
     lines.push(`  body: ${json === undefined ? JSON.stringify(body) : `JSON.stringify(${json})`},`)
   }
   return lines.length ? `await fetch(${JSON.stringify(url)}, {\n${lines.join('\n')}\n})` : `await fetch(${JSON.stringify(url)})`
+}
+
+/** The request as a curl command (the URL absolute), each part single-quoted for a POSIX shell. A JSON body is compacted. */
+export function asCurl({ method, url, headers, body }: { method: string; url: string; headers: Record<string, string>; body?: string }): string {
+  const q = (s: string) => `'${s.replace(/'/g, "'\\''")}'`
+  const parts = [`curl ${method === 'GET' ? '' : `-X ${method} `}${q(url)}`, ...Object.entries(headers).map(([k, v]) => `-H ${q(`${k}: ${v}`)}`)]
+  if (body !== undefined) {
+    let json: string | undefined
+    try { json = JSON.stringify(JSON.parse(body)) } catch {}
+    parts.push(`--data ${q(json ?? body)}`)
+  }
+  return parts.join(' \\\n  ')
 }
 
 /** A problem+json answer's issues (defineHandler()'s 400), each by its path in the part: body.items[0].qty. */

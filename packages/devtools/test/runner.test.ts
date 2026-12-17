@@ -1,6 +1,6 @@
 // #1656: the endpoint runner's pieces: a request prefilled from an endpoint's JSON Schemas, sent, and its answer read.
 import { expect, test } from 'vitest'
-import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase } from '../src/runner.ts'
+import { asCurl, asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase } from '../src/runner.ts'
 
 test('sampleOf: a value of the schema\'s shape, taking its default, example, const or first choice', () => {
   expect(sampleOf({ type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer', minimum: 18 }, admin: { type: 'boolean' }, tags: { type: 'array', items: { type: 'string' } }, kind: { enum: ['a', 'b'] }, size: { type: 'number', default: 3 }, mail: { type: 'string', examples: ['a@b.c'] }, v: { const: 2 } } }))
@@ -56,4 +56,19 @@ test('withBase: the app base before a site path (#1659 review)', () => {
   expect(withBase('/docs/', '/api/ping?x=1')).toBe('/docs/api/ping?x=1')
   expect(withBase('/docs/', '/')).toBe('/docs/')
   expect(withBase(undefined, '/items/1')).toBe('/items/1')
+})
+
+test('asCurl: the request as a curl command, each part quoted for the shell', () => {
+  expect(asCurl({ method: 'GET', url: 'http://localhost:5173/api/ping', headers: {} })).toBe("curl 'http://localhost:5173/api/ping'")
+  expect(asCurl({ method: 'POST', url: 'http://localhost:5173/api/items', headers: { 'content-type': 'application/json' }, body: '{ "name": "it\'s" }' }))
+    .toBe("curl -X POST 'http://localhost:5173/api/items' \\\n  -H 'content-type: application/json' \\\n  --data '{\"name\":\"it'\\''s\"}'")
+})
+
+test('sampleOf: a string by its format (a date-time now, a date today) or a digits pattern, so the prefilled request passes', () => {
+  const now = new Date('2026-12-18T10:30:00.000Z')
+  expect(sampleOf({ type: 'object', properties: {
+    at: { type: 'string', format: 'date-time' }, day: { type: 'string', format: 'date' }, id: { type: 'string', pattern: '^-?\\d+$' },
+    mail: { type: 'string', format: 'email' }, link: { type: 'string', format: 'uri' }, plain: { type: 'string' },
+  } }, now)).toEqual({ at: '2026-12-18T10:30:00.000Z', day: '2026-12-18', id: '0', mail: 'user@example.com', link: 'https://example.com', plain: '' })
+  expect(sampleOf({ type: 'string', format: 'uuid' })).toMatch(/^[0-9a-f-]{36}$/)
 })

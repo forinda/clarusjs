@@ -29,6 +29,24 @@ export function methodSchemas(handler: unknown): MethodInfo {
   const schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Record<string, unknown> | null>> = {}
   const notes: string[] = []
   let bodyOptional: true | undefined
+  // Zod (libraryOptions): a Date or bigint as the string JSON carries it; z.date()/z.bigint() noted. Kept inside: the
+  // build inlines this function. ponytail: zod only; map another library's options here if one needs it.
+  const zodOptions = (part: string, notes: string[]) => ({
+    unrepresentable: 'any',
+    override: ({ zodSchema, jsonSchema, path }: { zodSchema: { _zod: { def: { type: string; coerce?: boolean; defaultValue?: unknown } } }; jsonSchema: Record<string, unknown>; path: (string | number)[] }) => {
+      const { type, coerce } = zodSchema._zod.def
+      if (type === 'date') Object.assign(jsonSchema, { type: 'string', format: 'date-time' })
+      if (type === 'bigint') Object.assign(jsonSchema, { type: 'string', pattern: '^-?\\d+$' })
+      if ((type === 'date' || type === 'bigint') && !coerce && part !== 'response') {
+        const at = [part, ...path.filter((k) => k !== 'properties' && k !== 'items')].join('.')
+        notes.push(`${at}: a ${type === 'date' ? 'Date' : 'bigint'} can't arrive as JSON or in a query; ${type === 'date' ? 'z.coerce.date() or z.iso.datetime()' : 'z.coerce.bigint()'} can`)
+      }
+      // zod drops a bigint default: read it from the definition
+      const d = type === 'default' ? zodSchema._zod.def.defaultValue : jsonSchema.default
+      if (typeof d === 'bigint') jsonSchema.default = String(d)
+      else if (d instanceof Date) jsonSchema.default = d.toISOString()
+    },
+  })
   for (const part of ['params', 'query', 'body', 'response'] as const) {
     const schema = own?.[part]
     if (!schema) continue
@@ -44,7 +62,8 @@ export function methodSchemas(handler: unknown): MethodInfo {
     schemas[part] = null
     if (!convert) { notes.push(`${part}: the schema (${schema['~standard'].vendor}) has no JSON Schema converter`); continue }
     try {
-      schemas[part] = (part === 'response' ? convert.output : convert.input)({ target: 'draft-2020-12' })
+      const lib = schema['~standard'].vendor === 'zod' ? { libraryOptions: zodOptions(part, notes) } : {}
+      schemas[part] = (part === 'response' ? convert.output : convert.input)({ target: 'draft-2020-12', ...lib })
     } catch (err) {
       let why = '(a value that is not an Error)' // String() throws for some (Object.create(null))
       try { why = err instanceof Error ? err.message : String(err) } catch {}

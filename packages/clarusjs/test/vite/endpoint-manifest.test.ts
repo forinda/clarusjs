@@ -202,3 +202,19 @@ test('#1605 review: form types are listed only for a flat object of scalar field
   expect(Object.keys(doc({ type: 'array' }))).toEqual(['application/json'])
   expect(Object.keys(doc({}))).toEqual(['application/json'])
 })
+
+test('methodSchemas: dates and bigints (zod) are described as the strings JSON and a query carry them as; a plain z.date() is noted', async () => {
+  const { methodSchemas } = await import('../../src/vite/endpoint-manifest.ts')
+  const info = methodSchemas(defineHandler({
+    query: z.object({ since: z.coerce.date() }),
+    body: z.object({ when: z.coerce.date().default(() => new Date(0)), id: z.coerce.bigint().default(5n), at: z.date(), day: z.iso.date() }),
+  }, () => new Response()))
+  expect((info.schemas.query as any).properties.since).toMatchObject({ type: 'string', format: 'date-time' })
+  const body = (info.schemas.body as any).properties
+  expect(body.when).toMatchObject({ type: 'string', format: 'date-time', default: '1970-01-01T00:00:00.000Z' })
+  expect(body.id).toMatchObject({ type: 'string', pattern: '^-?\\d+$', default: '5' })
+  expect(body.at).toMatchObject({ type: 'string', format: 'date-time' })
+  expect(body.day).toMatchObject({ type: 'string', format: 'date' })
+  expect(info.notes).toEqual(['body.at: a Date can\'t arrive as JSON or in a query; z.coerce.date() or z.iso.datetime() can'])
+  expect(() => JSON.stringify(info)).not.toThrow()
+})
