@@ -11,8 +11,8 @@ body { margin: 0; font: var(--ui-font-size)/1.45 var(--ui-font); -webkit-font-sm
   font: var(--ui-weight-semibold) 0.8125rem var(--ui-font);
 }
 .dt-logo {
-  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--ui-radius-sm);
-  background: var(--ui-accent); color: var(--ui-accent-fg); font: var(--ui-weight-bold) 11px var(--ui-font);
+  flex: none; --logo-deep: var(--ui-accent); --logo-knock: var(--ui-bg);
+  --logo-glass: color-mix(in oklab, var(--ui-accent) 14%, transparent);
 }
 .dt-header small { color: var(--ui-muted); font-weight: var(--ui-weight-regular); }
 

@@ -10,7 +10,7 @@ const CSS = `
 * { box-sizing: border-box; }
 :focus-visible { outline: 2px solid #2f6fed; outline-offset: 2px; }
 .toggle { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 40px; height: 40px; border-radius: 50%;
-  border: 1px solid #c7c7cc; background: #fff; color: inherit; font: 700 13px system-ui, sans-serif; cursor: pointer;
+  border: 1px solid #c7c7cc; background: #fff; color: inherit; display: grid; place-items: center; padding: 0; cursor: pointer; --logo-knock: #fff;
   touch-action: none; box-shadow: 0 2px 8px #0003; }
 /* While the panel is open, the button sits beside it, not over it (a dragged button stays where it was put). */
 .toggle.beside { right: min(calc(min(440px, 100vw) + 16px), calc(100vw - 56px)); }
@@ -44,7 +44,7 @@ export function mount(): void {
   const host = document.createElement('clarusjs-devtools')
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${CSS}</style>
-<button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)">cl</button>
+<button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)"><svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg></button>
 <aside aria-label="clarusjs devtools" hidden></aside>
 <div class="outline" hidden></div><div class="label" hidden></div>`
   document.body.append(host)
