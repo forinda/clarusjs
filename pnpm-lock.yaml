@@ -314,6 +314,12 @@ importers:
 
   packages/devtools:
     devDependencies:
+      '@clarusjs/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@clarusjs/ui-primitives':
+        specifier: workspace:*
+        version: link:../ui-primitives
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0

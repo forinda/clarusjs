@@ -1,17 +1,22 @@
-// #1651, #1652: the toggle, the picker and the tree, in a real page under vite dev.
+// #1651–#1654: the toggle, the picker and the panel's tabs, in a real page under vite dev. The panel is a same-origin
+// iframe (built into dist/panel before the server starts: playwright.config.ts).
 import { expect, test, type Page } from '@playwright/test'
 
-const open = async (page: Page) => {
-  await page.goto('/')
-  await expect(page.locator('cl-island[c="list"][data-cl-ready]')).toBeAttached() // islands attached: live state is there
+const panelOf = (page: Page) => page.frameLocator('iframe[title="clarusjs devtools panel"]')
+const open = async (page: Page, path = '/') => {
+  await page.goto(path)
+  if (path === '/') await expect(page.locator('cl-island[c="list"][data-cl-ready]')).toBeAttached() // islands attached: live state is there
   await page.getByRole('button', { name: 'clarusjs devtools' }).click()
-  return page.getByRole('complementary', { name: 'clarusjs devtools' })
+  const panel = panelOf(page)
+  await expect(panel.getByRole('tab', { name: 'Page' })).toBeVisible()
+  return panel
 }
-const tree = (page: Page) => page.getByRole('list', { name: 'Components' })
-const details = (page: Page) => page.getByRole('region', { name: 'Selected component' })
+const tree = (page: Page) => panelOf(page).getByRole('list', { name: 'Components' })
+const details = (page: Page) => panelOf(page).getByRole('region', { name: 'Selected component' })
 
-test('#1651: the toggle button opens the drawer, and the shortcut toggles it', async ({ page }) => {
-  const drawer = await open(page)
+test('#1651: the toggle button opens the panel, and the shortcut toggles it', async ({ page }) => {
+  await open(page)
+  const drawer = page.getByRole('complementary', { name: 'clarusjs devtools' })
   await expect(drawer).toBeVisible()
   await page.keyboard.press('Alt+Shift+D')
   await expect(drawer).toBeHidden()
@@ -19,33 +24,33 @@ test('#1651: the toggle button opens the drawer, and the shortcut toggles it', a
   await expect(drawer).toBeVisible()
 })
 
-test('#1652: the tree shows components and islands as nested in the page, with their badges', async ({ page }) => {
+test('#1652: the Page tab shows components and islands as nested in the page, with their badges', async ({ page }) => {
   await open(page)
   await expect(tree(page).getByRole('button', { name: /card\.tscl/ })).toContainText('static')
   await expect(tree(page).getByRole('button', { name: /list\.tscl/ })).toContainText('island · load · ready')
-  // The list's counter is nested under it: the list's own <li> holds a list with one counter
-  const list = tree(page).locator('li').filter({ has: page.getByRole('button', { name: /list\.tscl/ }) })
-  await expect(list.getByRole('button', { name: /counter\.tscl/ })).toHaveCount(1)
+  // page order and depth: card, its counter, list, its counter
+  await expect(tree(page).locator('li')).toHaveCount(4)
+  expect(await tree(page).locator('li').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-depth')} ${e.textContent!.trim().split(' ')[0]}`))).toEqual(['0 card.tscl', '1 counter.tscl', '0 list.tscl', '1 counter.tscl'])
 })
 
-test('#1652: selecting an island shows its file, props, server state and live state; the page highlights it', async ({ page }) => {
+test('#1652, #1654: selecting an island shows why it is one, its props, server and live state; the page highlights it', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'count 2' }).click() // n: 2 → 3
   await tree(page).getByRole('button', { name: /counter\.tscl/ }).first().click()
   await expect(details(page)).toContainText('src/components/counter.tscl')
+  await expect(details(page).getByTestId('why')).toHaveText(/^because of .+ at src\/components\/counter\.tscl:\d+:\d+$/)
   await expect(details(page).getByTestId('props')).toHaveText('{"start":2}')
   await expect(details(page).getByTestId('state')).toHaveText('{"n":2}')
   await expect(details(page).getByTestId('live')).toHaveText('{"n":3}')
   const box = (await page.getByRole('button', { name: 'count 3' }).boundingBox())!
   const outline = await page.locator('clarusjs-devtools').evaluate((host) => host.shadowRoot!.querySelector<HTMLElement>('.outline')!.getBoundingClientRect().toJSON() as DOMRect)
-  // The island's box: <cl-island> and its root button
   expect(outline.width).toBeGreaterThanOrEqual(box.width - 1)
   expect(outline.x).toBeLessThanOrEqual(box.x + 1)
 })
 
-test('#1651: the picker names the hovered component, a click selects it, Escape leaves', async ({ page }) => {
-  const drawer = await open(page)
-  const pick = drawer.getByRole('button', { name: 'Pick' })
+test('#1651: the picker names the hovered component, a click selects it in the panel, Escape leaves', async ({ page }) => {
+  const panel = await open(page)
+  const pick = panel.getByRole('button', { name: 'Pick' })
   const label = page.locator('clarusjs-devtools .label')
   await pick.click()
   await expect(pick).toHaveAttribute('aria-pressed', 'true')
@@ -66,8 +71,8 @@ test('#1651: the picker names the hovered component, a click selects it, Escape 
 test('#1651: Alt-click opens the file in the editor through Vite', async ({ page }) => {
   const asked: string[] = []
   await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
-  const drawer = await open(page)
-  await drawer.getByRole('button', { name: 'Pick' }).click()
+  const panel = await open(page)
+  await panel.getByRole('button', { name: 'Pick' }).click()
   await page.locator('h2').click({ modifiers: ['Alt'] })
   await expect.poll(() => asked).toEqual(['src/components/card.tscl'])
 })
@@ -86,6 +91,37 @@ test('#1651: the button can be dragged, and keeps its place after a reload', asy
   await page.reload()
   const after = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
   expect([Math.round(after.x), Math.round(after.y)]).toEqual([Math.round(moved.x), Math.round(moved.y)])
+})
+
+test('#1653: the Routes tab lists routes, shows where each part runs, and navigates with suggested params', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const list = panel.getByRole('list', { name: 'Routes' })
+  await expect(list.getByRole('button', { name: /^\/items\/\[id\]/ })).toContainText('page · static · loader')
+  await expect(list.getByRole('button', { name: /^\/api\/ping/ })).toContainText('endpoint · GET')
+  await list.getByRole('button', { name: /^\/items\/\[id\]/ }).click()
+  const route = panel.getByRole('region', { name: 'Selected route' })
+  await expect(route).toContainText('src/pages/items/[id].tscl')
+  await expect(route.getByTestId('runs')).toContainText('load() runs once, at build time')
+  await expect(route.getByRole('combobox', { name: 'Path' })).toHaveValue('/items/1')
+  await route.getByRole('combobox', { name: 'Path' }).selectOption('/items/2')
+  await route.getByRole('button', { name: 'Go' }).click()
+  await expect(page).toHaveURL(/\/items\/2$/)
+  await expect(page.getByRole('heading', { name: 'Item 2' })).toBeVisible()
+})
+
+test('#1653: the Diagnostics tab runs clarusjs check, and a finding opens its file at its line', async ({ page }) => {
+  const asked: string[] = []
+  await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Diagnostics' }).click()
+  await panel.getByRole('button', { name: 'Run check' }).click()
+  const findings = panel.getByRole('list', { name: 'Diagnostics' })
+  // The fixture names components with one word: check's multi-word-name warning
+  const first = findings.getByRole('button', { name: /src\/pages\/index\.tscl:1:1/ }).first()
+  await expect(first).toContainText('multi-word-name', { timeout: 30_000 })
+  await first.click()
+  await expect.poll(() => asked).toEqual(['src/pages/index.tscl:1:1'])
 })
 
 test('#1651: devtools stay out of the tree, and the app still works', async ({ page }) => {

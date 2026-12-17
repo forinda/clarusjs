@@ -1,0 +1,151 @@
+{{--
+  The Page tab (#1652, #1653): the components and islands on the page the panel sits in, as a tree, and the selected
+  one's details. Read from the page's HTML (src/tree.ts); live state is read-only.
+--}}
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { buildTree, type TreeNode } from '#devtools/tree.ts'
+  import { bridge, EVENTS } from '#devtools/bridge.ts'
+  import { badgeOf, flatten, nameOf, show, UNKNOWN } from '#devtools/inspect.ts'
+
+  type Row = { key: number; depth: number; name: string; badge: string; title: string }
+  type Detail = { shown: boolean; file: string; badge: string; island: boolean; why: string; props: string; state: string; live: string; ships: string }
+  const NONE: Detail = { shown: false, file: '', badge: '', island: false, why: '', props: '', state: '', live: '', ships: '' }
+
+  let rows = state<Row[]>([])
+  let selected = state(-1)
+  let picking = state(false)
+  let detail = state<Detail>(NONE)
+  let alone = state(false)
+  // Not signals: the page's nodes (elements), the scope map, sizes from the last build, and the selected element.
+  const page = { nodes: [] as TreeNode[], nearest: (_: Element): TreeNode | undefined => undefined, scopes: {} as Record<string, string>, shipped: null as Record<string, number> | null, chosen: undefined as Element | undefined, why: new Map<string, string>() }
+
+  function rebuild() {
+    const dt = bridge()
+    if (!dt) return void (alone = true)
+    const tree = buildTree(parent.document.body, page.scopes, (el) => el === dt.host)
+    const flat = flatten(tree.roots)
+    page.nodes = flat.map((r) => r.node)
+    page.nearest = tree.nearest
+    rows = flat.map((r, key) => ({ key, depth: r.depth, name: nameOf(r.node), badge: badgeOf(r.node), title: r.node.file ?? UNKNOWN }))
+    const now = page.chosen ? tree.nearest(page.chosen) : undefined
+    selected = now ? page.nodes.indexOf(now) : -1
+    describe(now)
+  }
+
+  function describe(n: TreeNode | undefined) {
+    if (!n) return void (detail = NONE)
+    const size = n.name !== undefined ? page.shipped?.[n.name] : undefined
+    const why = n.file ? page.why.get(n.file) : undefined
+    detail = {
+      shown: true, file: n.file ?? UNKNOWN, badge: badgeOf(n), island: !!n.island,
+      why: why ?? (n.island ? '…' : ''),
+      props: show(n.island?.props), state: show(n.island?.state), live: show(n.island?.live),
+      ships: typeof size === 'number' ? `${size} B gzip, in the last build` : 'yes: it is an island (build to see its size)',
+    }
+    // Why it's an island (#1654), from the dev compile: asked once per file.
+    if (n.island && n.file && !page.why.has(n.file)) {
+      const file = n.file
+      bridge()?.call<{ detail: string; at: string } | null>('why', file).then((w) => {
+        page.why.set(file, w ? `because of ${w.detail} at ${w.at}` : 'no reason found (a library component?)')
+        if (detail.file === file) detail = { ...detail, why: page.why.get(file)! }
+      }, () => {})
+    }
+  }
+
+  function select(key: number) {
+    const n = page.nodes[key]
+    page.chosen = n?.elements[0]
+    selected = key
+    describe(n)
+    bridge()?.highlight(n ? n.elements : null)
+  }
+
+  function hover(key: number) {
+    if (picking) return
+    const n = key < 0 ? page.nodes[selected] : page.nodes[key]
+    bridge()?.highlight(n ? n.elements : null)
+  }
+
+  function togglePick() {
+    bridge()?.pick(!picking)
+  }
+
+  function openFile() {
+    if (detail.shown && detail.file !== UNKNOWN) bridge()?.openInEditor(detail.file)
+  }
+
+  if (browser) {
+    const dt = bridge()
+    if (!dt) alone = true
+    else {
+      let queued = false
+      const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; rebuild() }) } }
+      parent.addEventListener(EVENTS.changed, later)
+      // Escape stops the picker wherever the focus is: the page (ui.ts) or here, after pressing Pick
+      addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking) dt.pick(false) })
+      parent.addEventListener(EVENTS.pick, (e) => { picking = (e as CustomEvent<{ on: boolean }>).detail.on })
+      parent.addEventListener(EVENTS.picked, (e) => {
+        const n = page.nearest((e as CustomEvent<{ element: Element }>).detail.element)
+        if (n) select(page.nodes.indexOf(n))
+      })
+      dt.call<Record<string, string>>('components').then((s) => { page.scopes = s; rebuild() }, () => {})
+      dt.call<Record<string, number> | null>('shipped', parent.location.pathname).then((s) => { page.shipped = s; rebuild() }, () => {})
+      rebuild()
+    }
+  }
+</script>
+
+<section class="page-tab">
+  <div class="bar">
+    <button type="button" class="pick" [aria-pressed]="picking ? 'true' : 'false'" (click)="togglePick()">Pick</button>
+    <span class="hint">Hover the page, click to select, Alt-click to open the file, Escape to stop.</span>
+  </div>
+  @if (alone) {
+    <p>Open this panel from the devtools button on a page of your app.</p>
+  }
+  <ul class="tree" aria-label="Components">
+    @for (row of rows; track row.key) {
+      <li [style]="'--depth: ' + row.depth" [data-depth]="row.depth">
+        <button type="button" [title]="row.title" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)">{{ row.name }} <span class="badge">{{ row.badge }}</span></button>
+      </li>
+    }
+  </ul>
+  @if (detail.shown) {
+    <section class="details" aria-label="Selected component">
+      <h2>{{ detail.file }}</h2>
+      <p class="badge">{{ detail.badge }}</p>
+      <button type="button" (click)="openFile()">Open in editor</button>
+      @if (detail.island) {
+        <dl>
+          <dt>Why it is an island</dt>
+          <dd data-testid="why">{{ detail.why }}</dd>
+          <dt>Props</dt>
+          <dd><pre data-testid="props">{{ detail.props }}</pre></dd>
+          <dt>Server state</dt>
+          <dd><pre data-testid="state">{{ detail.state }}</pre></dd>
+          <dt>Live state (read-only)</dt>
+          <dd><pre data-testid="live">{{ detail.live }}</pre></dd>
+          <dt>Ships JS</dt>
+          <dd>{{ detail.ships }}</dd>
+        </dl>
+      }
+    </section>
+  }
+</section>
+
+<style>
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .hint { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
+  .tree { list-style: none; margin: 0 0 12px; padding: 0; }
+  .tree li { padding-left: calc(var(--depth, 0) * 14px); }
+  .tree button { display: flex; gap: 6px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 4px; border-radius: 4px; font: inherit; color: inherit; cursor: pointer; }
+  .tree button:hover, .tree button[aria-current='true'] { background: var(--ui-accent, #e5edfd); }
+  .badge { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
+  .details h2 { font-size: 13px; margin: 0 0 4px; word-break: break-all; }
+  dl { margin: 8px 0 0; }
+  dt { font-weight: 600; margin-top: 6px; }
+  dd { margin: 0; }
+  pre { margin: 2px 0 0; white-space: pre-wrap; word-break: break-all; font: 12px ui-monospace, monospace; background: var(--ui-muted, #f2f2f7); padding: 4px 6px; border-radius: 4px; }
+  .pick[aria-pressed='true'] { background: #2f6fed; color: #fff; }
+</style>
