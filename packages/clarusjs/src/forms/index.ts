@@ -326,7 +326,9 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
       try { form.requestSubmit(by?.isConnected ? by : null) } finally { native = false }
     }))
   }
-  const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit]] as const
+  // A native reset button (#857): the browser would reset the fields only, so the state does it, as reset() does.
+  const onReset = (e: Event) => { e.preventDefault(); engine.reset() }
+  const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit], ['reset', onReset]] as const
   /**
    * Run the step checks of these steps (options.steps) on the values as they are, all at once: their errors by path,
    * null when one failed (thrown, rejected: a network error), undefined when a newer move or check superseded them.

@@ -382,3 +382,14 @@ test('#860: fields named like Object.prototype members (constructor, valueOf, to
   f.setErrors({})
   expect(f.valid).toBe(true)
 })
+
+test('#857: a native reset button resets the form\'s state (as reset() does), not only the fields the browser knows', () => {
+  const { f, v, el } = mount(`<form data-cl-form="0"><input data-cl-path="name"><button type="reset">Reset</button></form>`, { name: 'start' })
+  f.setErrors({ name: 'Taken' })
+  v.set({ name: 'typed' })
+  const event = new Event('reset', { bubbles: true, cancelable: true })
+  el('form').dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true) // the fields follow the state, not the HTML's defaults
+  expect(v.get()).toEqual({ name: 'start' })
+  expect(f.error('name')).toBe('')
+})
