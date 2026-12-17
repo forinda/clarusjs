@@ -124,3 +124,10 @@ body { margin: 0; font: var(--ui-font-size)/1.45 var(--ui-font); -webkit-font-sm
 .dt-finding .dt-msg { font-size: 0.8125rem; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Search over a list */
+.dt-search {
+  margin-bottom: var(--ui-space-2); padding-left: 30px; font-family: var(--ui-font);
+  background: var(--ui-bg) no-repeat 9px 50% / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23869595' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+}
+.dt-search + .dt-empty { margin-bottom: var(--ui-space-3); }

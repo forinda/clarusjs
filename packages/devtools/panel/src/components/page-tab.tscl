@@ -7,7 +7,7 @@
   import { browser, effect } from 'clarusjs/runtime'
   import { buildTree, type TreeNode } from '#devtools/tree.ts'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
-  import { badgeOf, flatten, nameOf, show, toneOf, UNKNOWN, type Tone } from '#devtools/inspect.ts'
+  import { badgeOf, flatten, nameOf, show, toneOf, UNKNOWN, visible, type Tone } from '#devtools/inspect.ts'
 
   type Row = { key: number; depth: number; name: string; badge: string; tone: Tone; title: string }
   type Detail = { shown: boolean; file: string; badge: string; tone: Tone; island: boolean; why: string; props: string; state: string; live: string; ships: string }
@@ -18,6 +18,12 @@
   let picking = state(false)
   let detail = state<Detail>(NONE)
   let alone = state(false)
+  let query = state('')
+  // The rows the search shows, each with the components it sits in
+  const shownRows = derived(() => {
+    const keep = visible(rows.map((r) => ({ text: `${r.name} ${r.title} ${r.badge}`, depth: r.depth })), query)
+    return rows.filter((_, i) => keep[i])
+  })
   // Not signals: the page's nodes (elements), the scope map, sizes from the last build, the selected element, and
   // whether the page's picker is on (the switch follows it, and turns it on or off).
   const page = { nodes: [] as TreeNode[], nearest: (_: Element): TreeNode | undefined => undefined, scopes: {} as Record<string, string>, shipped: null as Record<string, number> | null, chosen: undefined as Element | undefined, why: new Map<string, string>(), on: false }
@@ -106,9 +112,14 @@
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   } @else if (!rows.length) {
     <p class="dt-empty">No components on this page.</p>
+  } @else {
+    <input type="search" class="dt-input dt-search" aria-label="Search components" placeholder="Search components…" [value]="query" (input)="query = $event.target.value" />
+    @if (!shownRows.length) {
+      <p class="dt-empty">No component matches "{{ query }}"</p>
+    }
   }
-  <ul class="dt-rows" data-tree aria-label="Components" [hidden]="!rows.length">
-    @for (row of rows; track row.key) {
+  <ul class="dt-rows" data-tree aria-label="Components" [hidden]="!shownRows.length">
+    @for (row of shownRows; track row.key) {
       <li [data-depth]="row.depth">
         <button type="button" class="dt-row" [style]="'--depth: ' + row.depth" [data-depth]="row.depth" [title]="row.title" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)"><span class="dt-name dt-grow">{{ row.name }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
       </li>

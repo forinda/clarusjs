@@ -1,6 +1,6 @@
 // The panel's view of the tree (#1653).
 import { expect, test } from 'vitest'
-import { badgeOf, flatten, nameOf, routeBadge, routeTone, runsOf, show, toneOf, type DevRoute } from '../src/inspect.ts'
+import { badgeOf, flatten, nameOf, routeBadge, routeTone, runsOf, show, toneOf, visible, type DevRoute } from '../src/inspect.ts'
 import type { TreeNode } from '../src/tree.ts'
 
 const node = (file: string | undefined, children: TreeNode[] = [], island?: TreeNode['island']): TreeNode => ({ kind: island ? 'island' : 'component', file, elements: [], children, island })
@@ -41,4 +41,23 @@ test('badge tones: a static component is neutral, an island by its status, a rou
   const island = (status: 'waiting' | 'ready' | 'error') => node('x', [], { attach: 'idle', status, props: {}, state: undefined, live: undefined })
   expect([toneOf(node('x')), toneOf(island('ready')), toneOf(island('waiting')), toneOf(island('error'))]).toEqual(['neutral', 'accent', 'warning', 'danger'])
   expect([routeTone(route({})), routeTone(route({ mode: 'server' })), routeTone(route({ mode: 'client' })), routeTone(route({ kind: 'endpoint' }))]).toEqual(['neutral', 'accent', 'info', 'success'])
+})
+
+test('filter: every word matches, case aside; a match keeps the rows above it in the tree', () => {
+  const rows = [
+    { text: 'card.tscl static', depth: 0 },
+    { text: 'counter.tscl island', depth: 1 },
+    { text: 'list.tscl island', depth: 0 },
+    { text: 'counter.tscl island', depth: 1 },
+    { text: 'deep.tscl static', depth: 2 },
+  ]
+  expect(visible(rows, '')).toEqual([true, true, true, true, true])
+  expect(visible(rows, '  ')).toEqual([true, true, true, true, true])
+  expect(visible(rows, 'LIST')).toEqual([false, false, true, false, false])
+  expect(visible(rows, 'counter')).toEqual([true, true, true, true, false])
+  expect(visible(rows, 'deep')).toEqual([false, false, true, true, true])
+  expect(visible(rows, 'island counter')).toEqual([true, true, true, true, false])
+  expect(visible(rows, 'island static')).toEqual([false, false, false, false, false])
+  // flat lists (routes): depth 0 everywhere
+  expect(visible([{ text: '/items/[id] page', depth: 0 }, { text: '/api/ping endpoint GET', depth: 0 }], 'get')).toEqual([false, true])
 })

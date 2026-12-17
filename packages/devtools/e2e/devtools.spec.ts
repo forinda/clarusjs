@@ -144,3 +144,22 @@ test('#1653: while the panel is open, the button sits beside it, not over it', a
   const panel = (await page.getByRole('complementary', { name: 'clarusjs devtools' }).boundingBox())!
   expect(button.x + button.width).toBeLessThanOrEqual(panel.x)
 })
+
+test('#1653: the Components and Routes lists can be searched', async ({ page }) => {
+  const panel = await open(page)
+  const search = panel.getByRole('searchbox', { name: 'Search components' })
+  await search.fill('list')
+  await expect(tree(page).getByRole('button')).toHaveText([/^list\.tscl/])
+  await search.fill('counter')
+  await expect(tree(page).getByRole('button')).toHaveCount(4) // each counter with the component it sits in
+  await search.fill('nothing like this')
+  await expect(panel.getByText('No component matches "nothing like this"')).toBeVisible()
+  await search.fill('')
+  await expect(tree(page).getByRole('button')).toHaveCount(4)
+
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const routes = panel.getByRole('list', { name: 'Routes' })
+  await expect(routes.getByRole('button')).toHaveCount(3)
+  await panel.getByRole('searchbox', { name: 'Search routes' }).fill('get')
+  await expect(routes.getByRole('button')).toHaveText([/^\/api\/ping/])
+})

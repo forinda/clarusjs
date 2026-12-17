@@ -53,3 +53,20 @@ export function runsOf(r: DevRoute): string[] {
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
 export const toneOf = (n: TreeNode): Tone => !n.island ? 'neutral' : n.island.status === 'error' ? 'danger' : n.island.status === 'waiting' ? 'warning' : 'accent'
 export const routeTone = (r: DevRoute): Tone => r.kind === 'endpoint' ? 'success' : r.mode === 'server' ? 'accent' : r.mode === 'client' ? 'info' : 'neutral'
+
+/**
+ * Which rows a search shows: those whose text has every word of it (case aside), and the rows above a match in the
+ * tree (by depth), so a match is seen where it is. An empty search shows all.
+ */
+export function visible(rows: { text: string; depth: number }[], query: string): boolean[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return rows.map(() => true)
+  const shown = rows.map((r) => words.every((w) => r.text.toLowerCase().includes(w)))
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (!shown[i]) continue
+    // Each nearer row with a smaller depth is an ancestor
+    let depth = rows[i]!.depth
+    for (let j = i - 1; j >= 0 && depth > 0; j--) if (rows[j]!.depth < depth) { shown[j] = true; depth = rows[j]!.depth }
+  }
+  return shown
+}
