@@ -120,6 +120,14 @@ In a monorepo, set the site's package directory, in Netlify's settings, to the f
   publish = "packages/docs/dist/client"
 ```
 
+### Unknown addresses
+
+Netlify sends `/404.html`, with status 404, for any address with no file and no function route. No `_redirects` rule is needed. If you see Netlify's own "Page not found" page, the site has no `src/pages/404.tscl` (see [Error pages](/guide/routing#error-pages)).
+
+- **A server route or endpoint** that answers 404 (an unknown `[id]`, a catch-all with `status(404)`) renders `404.tscl` from the function itself, in the visitor's request.
+- **A section's own not-found page** (`src/pages/dashboard/[...rest].tscl`) must be a server route: a static site can only send the one `404.html`. See [A section's own not-found page](/guide/routing#a-sections-own-not-found-page).
+- **Don't add `/* /index.html 200`**, the single-page-app fallback. It answers every unknown address with the home page and status 200, which search engines index as a duplicate of it (a soft 404).
+
 ## Vercel {since=0.17.0}
 
 Set `adapter: 'vercel'`. The build writes Vercel's Build Output API to `.vercel/output`: static files, one function for server routes, and routes for your headers, redirects and 404 page.
