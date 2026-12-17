@@ -44,11 +44,13 @@ $ clarusjs explain /guide/state
 /guide/state
   Rendered    at build time, to dist/client/guide/state/index.html
   Data        no loader
-  Islands     theme-toggle (0.4 KB, on page load)
-              copy (0.3 KB, on first interaction)
+  Islands     theme-toggle (0.8 KB, on page load): island because of code in its <script> at ../theme-docs/src/theme-toggle.tscl:6:3
+              copy ×4 (0.5 KB, on first interaction): island because of code in its <script> at ../theme-docs/src/copy.tscl:6:3
   JavaScript  4.3 KB on page load, 4.6 KB in all (gzip, 4 files)
   CSS         /assets/src/styles/docs-C2a9Lf0q.css, /assets/cl-styles-D3qK0wPz.css
 ```
+
+Each island says why it is one (since 0.31.0): the first thing in it that needs the browser, and where. A `<script>` that runs code, an event it sends, an event or two-way binding, `[use]`, `[engine]`, `@transition` or a model. Paths are from the project folder, so a component from a linked package starts with `../`.
 
 A route with [folder or config layouts](/guide/layouts#folder-layouts) or [guards](/guide/auth#guarding-a-folder) gets two more rows (since 0.17.0): its layouts, outermost first, and its folders' `+guard.ts`, outer first.
 
