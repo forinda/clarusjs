@@ -6,7 +6,8 @@ import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { compile } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolvePackage } from './build.ts'
-import type { RouteParts } from './manifest.ts'
+import type { IslandWhy, RouteParts } from './manifest.ts'
+import { islandReason } from '../compiler/ir.ts'
 import { resolveAlias, type Alias } from './aliases.ts'
 import { modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
 import { guardFiles, isPageFile, routeFromFile } from '../server/handler.ts'
@@ -145,6 +146,24 @@ export function mayShip(root: string, files: Files, aliases: Alias[] = []): (rou
     return [page, ...(graph.get(route)?.components ?? [])]
       .filter((f) => existsSync(f) && island(f)) // a page from a source (.md) counts too: files.read converts it
       .map((f) => relative(root, f).split(sep).join('/'))
+  }
+}
+
+/**
+ * Why each component is an island (#1654), by its file from the root: the compiler's first reason, at file:line:col.
+ * None for a static component, or one that doesn't compile (compile reports that). A page from a source (.md) is read
+ * as the source gives it, so its line and column are in that output.
+ */
+export function islandWhy(root: string, files: Files): (source: string) => IslandWhy | undefined {
+  return (source) => {
+    const file = resolve(root, source)
+    try {
+      const code = files.read(file, root)
+      const r = islandReason(parse(code, file), file, code)
+      return r && { because: r.because, detail: r.detail, at: `${source}:${r.at.line}:${r.at.col}` }
+    } catch {
+      return undefined
+    }
   }
 }
 

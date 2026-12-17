@@ -343,6 +343,8 @@ test('#25: writes dist/clarusjs-manifest.json describing every route', () => {
   const home = manifest.routes['/']
   expect(home.islands.map((i: { component: string; attach: string; count: number }) => [i.component, i.attach, i.count])).toEqual([['counter', 'load', 1], ['panel', 'load', 1]])
   expect(home.islands.every((i: { gzip: number; src: string }) => i.gzip > 0 && existsSync(resolve(client, i.src)))).toBe(true)
+  // #1654: each says why it is one, at its place in its source
+  expect(home.islands.every((i: { why?: { at: string } }) => /^src\/components\/[\w-]+\.tscl:\d+:\d+$/.test(i.why?.at ?? ''))).toBe(true)
   expect(home.js).toEqual({ files: expect.any(Array), gzip: gz, initialGzip: gz })
   expect(home.js.gzip).toBeGreaterThan(home.islands[0].gzip)
   for (const f of home.js.files) expect(existsSync(resolve(client, f)), f).toBe(true)

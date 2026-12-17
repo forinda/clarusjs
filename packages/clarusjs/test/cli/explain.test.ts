@@ -415,3 +415,9 @@ test('#1649: a server route lists the islands it may ship; none when it has none
   expect(explain({ root, route: '/a' }).text).toContain(['  Islands     may ship src/components/counter.tscl', '              may ship src/components/todo.tscl'].join('\n'))
   expect(explain({ root, route: '/b' }).text).toContain('  Islands     none')
 })
+
+test('#1654: an island says why it is one, where the manifest knows', () => {
+  const m = structuredClone(manifest)
+  m.routes['/']!.islands[0]!.why = { because: 'event', detail: '(click)', at: 'src/components/counter.tscl:13:9' }
+  expect(explain({ root: project(m), route: '/' }).text).toContain('  Islands     counter (0.3 KB, on page load): island because of (click) at src/components/counter.tscl:13:9\n              copy ×3 (0.4 KB, on first interaction)\n')
+})

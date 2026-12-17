@@ -19,7 +19,7 @@ import { checkHeaders, headerConflicts, headersFor, readHeaders, writeHeaders } 
 import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
-import { mayShip, routeParts, type Files } from './graph.ts'
+import { islandWhy, mayShip, routeParts, type Files } from './graph.ts'
 import type { Alias } from './aliases.ts'
 import { checkRouteClash, endpointFiles } from './server-entry.ts'
 import type { ClarusOptions } from './options.ts'
@@ -66,11 +66,12 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     rendering?.done()
     const parts = routeParts(builder.config.root, files, endpointFiles(builder.config.root, files.folders))
     const ships = mayShip(builder.config.root, files, aliases)
-    writeManifest(dist, routes, builder.config.base, loaded, server, parts, ships)
+    const why = islandWhy(builder.config.root, files)
+    writeManifest(dist, routes, builder.config.base, loaded, server, parts, ships, why)
     // Pages that read the manifest saw none on the first pass: render them again now that it exists.
     if (readers.length) {
       await prerender(entry, out, manifestFile, readers)
-      writeManifest(dist, routes, builder.config.base, loaded, server, parts, ships)
+      writeManifest(dist, routes, builder.config.base, loaded, server, parts, ships, why)
     }
     const prerenderMs = lap()
     // The OpenAPI document (#1596), from the built server's defineHandler() modules: made now (a module that fails stops the
