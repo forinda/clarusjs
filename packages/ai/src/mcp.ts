@@ -12,6 +12,9 @@ const icons = await import('clarusjs/icons').catch(() => undefined)
 import { runClarus } from './clarus.ts'
 import { loadDocs, search } from './docs.ts'
 
+// This package's version (#873): src/ and dist/ both sit one folder below package.json
+const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] // newest first
 // The navigations `clarusjs explain --flow` traces (#1546).
 const FLOWS = ['full', 'fragment', 'back', 'client', 'endpoint']
@@ -190,7 +193,7 @@ export function createMcp(options: McpOptions): { handle(message: unknown): Prom
       return ok({
         protocolVersion: asked && VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'clarusjs', version: '0.1.0' },
+        serverInfo: { name: 'clarusjs', version: VERSION },
         instructions: INSTRUCTIONS,
       })
     }
