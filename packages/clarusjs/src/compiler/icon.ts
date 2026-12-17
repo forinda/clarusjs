@@ -71,6 +71,10 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
   if (!map) return null
   if (map.kind !== 'prop' || name?.kind !== 'prop') return fail(`[map] needs a bound [name], the key it picks: <icon [name]="tab" [map]="{ home: 'lucide:house' }" />`)
   const unread = `[map] is an object literal or a const in this component's <script> (an imported map can't be read at build time)`
+  // ponytail: any binding of the name anywhere in the template, not only around this tag (iconMap has no scope);
+  // stricter than needed, and renaming fixes it. Scope-aware lookup if that ever bites.
+  const bare = /^\s*([A-Za-z_$][\w$]*)\s*$/.exec(map.expr)?.[1]
+  if (bare && templateNames(parsed.nodes).has(bare)) return fail(`[map] "${bare}" is also a name in this template (a @for, @await or slot binding), so it isn't the script's const: rename one of them`)
   let obj: Node | undefined
   try {
     const expr = parseExpressionAt(map.expr, 0, { ecmaVersion: 'latest' }) as unknown as Node
@@ -90,6 +94,7 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
     if (typeof key !== 'string' || p.value.type !== 'Literal' || typeof p.value.value !== 'string') return fail(`[map] values are 'set:name' strings, keyed by name: { home: 'lucide:house' }`)
     icons.set(p.value.value, [...(icons.get(p.value.value) ?? []), key])
   }
+  if (!icons.size) return fail(`[map] is empty: give it at least one key, { home: 'lucide:house' }`)
   const rest = node.attrs.filter((a) => a !== map && a !== name)
   const pick = `(${name.expr})`
   return {
@@ -101,6 +106,19 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
       children: [{ ...node, attrs: [{ kind: 'static', name: 'name', value: id, start: name.start }, ...rest] }],
     })),
   }
+}
+
+// The names the template binds: @for items and aliases, @await's @then/@catch names, slot parameters.
+function templateNames(nodes: TemplateNode[], out = new Set<string>()): Set<string> {
+  const ids = (text: string | undefined) => { for (const m of text?.match(/[A-Za-z_$][\w$]*/g) ?? []) out.add(m) }
+  for (const n of nodes) {
+    if (n.type === 'element') templateNames(n.children, out)
+    else if (n.type === 'if') for (const b of n.branches) templateNames(b.children, out)
+    else if (n.type === 'for') { ids(n.item); for (const a of n.aliases) out.add(a.name); templateNames(n.children, out); templateNames(n.empty ?? [], out) }
+    else if (n.type === 'await') { ids(n.then?.name); ids(n.catch?.name); for (const l of awaitLists(n)) templateNames(l, out) }
+    else if (n.type === 'fill') { ids(n.params); templateNames(n.children, out) }
+  }
+  return out
 }
 
 /**

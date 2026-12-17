@@ -167,3 +167,16 @@ test('#777: checkIcons reports a mapped icon that does not exist', () => {
   const src = `<p><icon [name]="k" [map]="{ a: 'test:rocket', b: 'nope:x' }" /></p>`
   expect(checkIcons(parse(src, 'c.tscl'), 'c.tscl', src, icon).map((e) => e.message)).toEqual([expect.stringContaining("no icon set 'nope'")])
 })
+
+test('#1669 review: an empty [map] and a [map] name hidden by a template binding are errors at the tag', () => {
+  const at = (src: string) => {
+    const e = error(src)
+    return `${e.line}:${e.column} ${e.message.replace(/^\S+ /, '')}`
+  }
+  expect(at(`<p><icon [name]="'home'" [map]="{}" /></p>`)).toMatch(/^1:4 \[map\] is empty/)
+  const script = `<script>\n  const ICONS = { home: 'test:rocket' }\n</script>\n`
+  expect(at(`${script}@for (ICONS of [{ team: 'test:users' }]; track ICONS.team) {<p><icon [name]="'team'" [map]="ICONS" /></p>}`)).toMatch(/^4:\d+ \[map\] "ICONS" is also a name in this template/)
+  expect(at(`${script}@await (p) {} @then (ICONS) {<p><icon [name]="'home'" [map]="ICONS" /></p>}`)).toMatch(/\[map\] "ICONS" is also a name in this template/)
+  // a different loop name leaves the script const usable
+  expect(() => compile(`${script}@for (k of ['home']; track k) {<p><icon [name]="k" [map]="ICONS" /></p>}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })).not.toThrow()
+})
