@@ -93,7 +93,7 @@ function foreignSyntax(a: Attr, el: LintElement, component: boolean): string | u
   const checkbox = el.tag === 'input' && type?.kind === 'static' && type.value === 'checkbox'
   const control = ['input', 'select', 'textarea'].includes(el.tag)
   const none = `two-way binding is for input, select, textarea and components: on <${el.tag}>, handle an event such as (input)="…"`
-  const model = component ? 'write [(name)]="…" with the name of the component\'s model' : control ? `write [(${checkbox ? 'checked' : 'value'})]="…"` : none
+  const model = component ? 'write [(name)]="…" with the name of the component\'s model' : checkbox ? 'write [(checked)]="…" for a boolean, or [(value)]="…" with a value attribute for a list' : control ? 'write [(value)]="…"' : none
   const wrapIf = 'wrap the element in @if (…) { … }'
   const wrapFor = 'wrap the element in @for (x of xs; track x.id) { … }'
   let m: RegExpExecArray | null

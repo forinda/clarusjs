@@ -180,3 +180,10 @@ test('#1669 review: an empty [map] and a [map] name hidden by a template binding
   // a different loop name leaves the script const usable
   expect(() => compile(`${script}@for (k of ['home']; track k) {<p><icon [name]="k" [map]="ICONS" /></p>}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })).not.toThrow()
 })
+
+test('#1669 review: only the names a pattern binds hide a [map] name, not its property keys', () => {
+  const script = `@import list from './list.tscl'\n<script>\n  const ICONS = { home: 'test:rocket' }\n</script>\n`
+  const run = (body: string) => () => compile(`${script}${body}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })
+  expect(run(`<list>@slot('row', { ICONS: row }) {<p><icon [name]="row" [map]="ICONS" /></p>}</list>`)).not.toThrow()
+  expect(run(`<list>@slot('row', { ICONS }) {<p><icon [name]="'home'" [map]="ICONS" /></p>}</list>`)).toThrow(/\[map\] "ICONS" is also a name/)
+})

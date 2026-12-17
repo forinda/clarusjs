@@ -722,7 +722,7 @@ test('#1669 review attribute-name: model hints follow the element; clarusjs bind
   const messages = lint(source, file).filter((m) => m.rule === 'attribute-name')
   expect(messages.map((m) => m.message)).toEqual([
     '"v-model" is Vue syntax: write [(value)]="…"',
-    '"v-model" is Vue syntax: write [(checked)]="…"',
+    '"v-model" is Vue syntax: write [(checked)]="…" for a boolean, or [(value)]="…" with a value attribute for a list',
     '"bind:value" is Svelte syntax: write [(value)]="…"',
     '"bind:checked" is Svelte syntax: write [(checked)]="…"',
     '"bind:files" is Svelte syntax: an element binds two ways only with [(value)] or [(checked)]: handle (change)="…" and read $event.target.files',

@@ -4,6 +4,7 @@ import { parse as acornParse, parseExpressionAt } from 'acorn'
 import type { IconLookup } from '../icons.ts'
 import { ClarusError } from './errors.ts'
 import { awaitLists, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
+import { boundNames } from './script.ts'
 
 /**
  * Finds an icon by `set:name` for `<icon>`: `resolveIcon` from clarusjs/icons, bound to the file being compiled.
@@ -110,7 +111,11 @@ export function iconMap(node: Element, parsed: ParsedFile, file: string, source:
 
 // The names the template binds: @for items and aliases, @await's @then/@catch names, slot parameters.
 function templateNames(nodes: TemplateNode[], out = new Set<string>()): Set<string> {
-  const ids = (text: string | undefined) => { for (const m of text?.match(/[A-Za-z_$][\w$]*/g) ?? []) out.add(m) }
+  // The names a pattern binds, not its property keys (#1669 review): { ICONS: row } binds only row.
+  const ids = (text: string | undefined) => {
+    if (!text) return
+    try { for (const name of boundNames(text)) out.add(name) } catch { for (const m of text.match(/[A-Za-z_$][\w$]*/g) ?? []) out.add(m) } // unparsable: the compiler reports it
+  }
   for (const n of nodes) {
     if (n.type === 'element') templateNames(n.children, out)
     else if (n.type === 'if') for (const b of n.branches) templateNames(b.children, out)
