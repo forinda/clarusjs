@@ -1,27 +1,37 @@
 // @clarusjs/devtools (#1647): a Vite plugin for `vite dev` only. It reads the clarusjs plugin's `api.devtools`, answers
 // the panel's requests over Vite's HMR channel, and has the dev server add its client to each page. Nothing of it
 // reaches a build (docs/architecture.md, Devtools).
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 
 /** What it reads from the clarusjs plugin: `api.devtools` (clarusjs/src/vite/devtools.ts). */
 type Host = { client?: string } & Record<string, unknown>
 
-// The requests it answers: read-only, each one of api.devtools's functions. Nothing else is called, whatever the
+// The requests it answers: read-only, each one of api.devtools's functions, and shipped (its own). Nothing else is called, whatever the
 // message names (rule 2).
 const METHODS = new Set(['routes', 'match', 'components'])
 const CLIENT = 'virtual:clarusjs-devtools'
 // The client as source while developing (exports point at src/), as built JavaScript once published.
 const clientFile = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './client.ts' : './client.js', import.meta.url))
+const clientDir = dirname(clientFile)
 
 /** Devtools for a clarusjs app while `vite dev` runs; put it after `clarusjs()` in the Vite plugins. */
 export function clarusjsDevtools(): Plugin {
   let host: Host | undefined
+  let manifest = ''
+  // Each island's gzip size on a page, from the last build's manifest (#1652); null without a build.
+  const shipped = (path: unknown) => {
+    if (typeof path !== 'string' || !existsSync(manifest)) return null
+    const route = (JSON.parse(readFileSync(manifest, 'utf8')) as { routes?: Record<string, { islands?: { component: string; gzip: number }[] }> }).routes?.[path.length > 1 ? path.replace(/\/+$/, '') : path]
+    return route ? Object.fromEntries((route.islands ?? []).map((i) => [i.component, i.gzip])) : null
+  }
   return {
     name: 'clarusjs-devtools',
     apply: 'serve',
     configResolved(config) {
+      manifest = resolve(config.root, config.build.outDir, 'clarusjs-manifest.json')
       host = (config.plugins.find((p) => p.name === 'clarusjs')?.api as { devtools?: Host } | undefined)?.devtools
       if (!host) throw new Error('clarusjsDevtools() needs clarusjs() in the Vite plugins')
       host.client = `@id/${CLIENT}`
@@ -30,14 +40,15 @@ export function clarusjsDevtools(): Plugin {
       if (id === CLIENT) return clientFile
     },
     // Read here, not by Vite: its loader serves only files under server.fs.allow, and the package may be linked from
-    // outside the app (a workspace). Only this one file.
+    // outside the app (a workspace). Only the client's own folder.
     load(id) {
-      if (id === clientFile) return readFileSync(clientFile, 'utf8')
+      const file = id.split('?')[0]!
+      if (file.startsWith(clientDir + sep) && existsSync(file)) return readFileSync(file, 'utf8')
     },
     configureServer(server) {
       server.environments.client.hot.on('clarusjs:devtools', async (data: { id: number; method: string; args?: unknown[] }, client) => {
         const { id, method, args = [] } = data ?? {}
-        const fn = METHODS.has(method) ? host?.[method] : undefined
+        const fn = method === 'shipped' ? shipped : METHODS.has(method) ? host?.[method] : undefined
         if (typeof fn !== 'function') return client.send('clarusjs:devtools:reply', { id, error: `clarusjs devtools: no method ${method}` })
         try {
           client.send('clarusjs:devtools:reply', { id, result: await fn(...args) })

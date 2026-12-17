@@ -49,7 +49,14 @@ test('each page loads the devtools client, and the client is served', async () =
   expect(src).toBeTruthy()
   const res = await fetch(`${url}${src}`)
   expect(res.status).toBe(200)
-  expect(await res.text()).toContain('clarusjs:devtools')
+  const code = await res.text()
+  expect(code).toContain('__clarusjsDevtools')
+  // Its own modules are served too, though the package sits outside the app (as a linked workspace package does)
+  const rpc = /from "([^"]*rpc\.ts[^"]*)"/.exec(code)?.[1]
+  expect(rpc).toBeTruthy()
+  const mod = await fetch(`${url}${rpc}`)
+  expect(mod.status).toBe(200)
+  expect(await mod.text()).toContain('clarusjs:devtools')
 })
 
 test('routes, match and components answer over the HMR channel', async () => {
@@ -77,3 +84,12 @@ test('rule 1: in a build it does nothing: no client, no devtools string in any o
   expect(out.length).toBeGreaterThan(0)
   for (const f of out) expect(readFileSync(resolve(dist, f), 'utf8'), f).not.toMatch(/clarusjs-devtools|clarusjs:devtools|__clarusjsDevtools/)
 }, 120_000)
+
+test('#1652: shipped answers each island\'s size on a page from the last build\'s manifest, null without one', async () => {
+  expect(await call('shipped', '/')).toEqual({ id: 7, result: null })
+  const dist = resolve(server.config.root, 'dist')
+  mkdirSync(dist, { recursive: true })
+  writeFileSync(resolve(dist, 'clarusjs-manifest.json'), JSON.stringify({ routes: { '/about': { islands: [{ component: 'counter', gzip: 412 }] } } }))
+  expect(await call('shipped', '/about/')).toEqual({ id: 7, result: { counter: 412 } })
+  expect(await call('shipped', '/nope')).toEqual({ id: 7, result: null })
+})

@@ -1,0 +1,9 @@
+@import card from '../components/card.tscl'
+@import counter from '../components/counter.tscl'
+@import list from '../components/list.tscl'
+<!doctype html>
+<html lang="en"><head><title>devtools fixture</title></head>
+<body>
+  <card title="Static card"><p class="slotted">slot content</p><counter [start]="2" /></card>
+  <list />
+</body></html>

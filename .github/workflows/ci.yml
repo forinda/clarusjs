@@ -110,6 +110,26 @@ jobs:
           name: playwright-report
           path: packages/docs/test-results
 
+  devtools:
+    name: Devtools (browser tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @clarusjs/devtools exec playwright install --with-deps chromium
+      # the toggle, picker and tree in a fixture app under vite dev (devtools exist only there)
+      - run: pnpm --filter @clarusjs/devtools test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: devtools-playwright-report
+          path: packages/devtools/test-results
+
   ui-site:
     name: UI site (build + browser tests)
     runs-on: ubuntu-latest
