@@ -256,10 +256,12 @@ test('the clarusjs command is built, with a shebang', () => {
 // and 9,896 B past. Server and build code only: no browser asset grows.
 // 292 KB tarball, 1,064 KB unpacked (batch 31, pre-approved): events(), ndjson() and upload() in clarusjs/fetch (#1612),
 // with their docs, take it to 295,508 / 1,081,614 B, 596 B and 270 B past. In the browser only in islands importing them.
-test('size budget: the published package stays small (tarball 292 KB, unpacked 1,064 KB)', () => {
+// 292 KB tarball, 1,072 KB unpacked (devtools phase 3, pre-approved): islandReason() in the compiler, islands[].why in
+// the manifest and explain (#1654), and api.devtools' suggest(), why() and diagnostics() (#1653): 1,093,014 B unpacked.
+test('size budget: the published package stays small (tarball 292 KB, unpacked 1,072 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
   expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(292 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1064 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(1072 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
