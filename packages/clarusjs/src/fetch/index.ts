@@ -393,9 +393,9 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
     const p = (rec.p = Promise.race([aborted(signal), (async () => fn(input, { signal }))()]).then(
       (v) => {
-        // What it changed is stale even if a newer call replaced this one (#1105)
+        // What it changed is stale even if a newer call replaced this one (#1105); a throw is reported, as a callback's
         const keys = options.invalidates
-        for (const k of (typeof keys == 'function' ? keys(input) : keys) ?? []) invalidate(k)
+        call(() => { for (const k of (typeof keys == 'function' ? keys(input) : keys) ?? []) invalidate(k) })
         if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) }
         return v
       },

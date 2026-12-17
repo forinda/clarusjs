@@ -114,7 +114,10 @@ export function setHash(value: string, options: { replace?: boolean; scroll?: bo
   if (!browser) return Promise.resolve()
   const url = new URL(location.href)
   url.hash = value
-  return navigate(url, { replace: options.replace ?? true, scroll: options.scroll ?? false })
+  const replace = options.replace ?? true
+  // No hash: not a fragment navigation, so a navigate() would load or swap the page. The entry is changed in place.
+  if (!url.hash) return Promise.resolve(replace ? history.replaceState(history.state, '', url) : history.pushState(null, '', url))
+  return navigate(url, { replace, scroll: options.scroll ?? false })
 }
 
 /**

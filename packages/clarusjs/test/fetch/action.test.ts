@@ -255,3 +255,16 @@ test('#1105: invalidates, a list or a function of the input, runs after success 
   await flush()
   expect(log).toEqual([])
 })
+
+test('#1105 review: an invalidates that throws is reported; the call still succeeds and ends', async () => {
+  const boom = new Error('bad keys')
+  const reportError = vi.fn()
+  vi.stubGlobal('reportError', reportError)
+  const onSuccess = vi.fn()
+  const a = action((n: number) => Promise.resolve(n), { invalidates: () => { throw boom }, onSuccess })
+  await expect(a.runAsync(1)).resolves.toBe(1)
+  expect(reportError).toHaveBeenCalledWith(boom)
+  expect(a).toMatchObject({ pending: false, result: 1, error: undefined })
+  expect(onSuccess).toHaveBeenCalledTimes(1)
+  vi.unstubAllGlobals()
+})
