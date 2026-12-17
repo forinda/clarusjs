@@ -26,7 +26,7 @@
   let headers = state('{}')
   // Headers sent with every endpoint's request (a token, say), under each request's own; kept in localStorage.
   const SHARED = 'clarusjs-devtools:headers'
-  let shared = state(browser ? localStorage.getItem(SHARED) ?? '{}' : '{}')
+  let shared = state('{}') // read in load(): an island starts from the server's state
   let body = state('')
   let hasBody = state(false)
   let notes = state<string[]>([])
@@ -41,6 +41,7 @@
   async function load(pattern: string) {
     answer = null
     problem = ''
+    shared = localStorage.getItem(SHARED) ?? '{}'
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern) return
     all.entry = entries.find((e) => e.route === pattern)

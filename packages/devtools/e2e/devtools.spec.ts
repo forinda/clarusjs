@@ -111,6 +111,7 @@ test('#1653: the Routes tab lists routes, shows where each part runs, and naviga
   const path = route.getByRole('combobox', { name: 'Path' })
   await expect(path).toHaveValue('/items/1')
   await path.click()
+  await expect(route.getByRole('option')).not.toHaveCount(0) // entries() loaded before filtering
   await path.fill('2')
   await expect(route.getByRole('option')).toHaveCount(1)
   await route.getByRole('option', { name: '/items/2' }).click()
@@ -241,7 +242,7 @@ test('#1659 review: the bridge carries the app base, so the panel can put it bef
 
 test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), and are kept', async ({ page }) => {
   let run = await runner(page, /^\/api\/items/)
-  await run.getByText('Shared headers', { exact: true }).click()
+  await run.locator('summary', { hasText: 'Shared headers' }).click()
   await run.getByRole('textbox', { name: 'Shared headers (JSON)' }).fill('{ "authorization": "Bearer dev", "x-team": "core" }')
   await run.getByRole('textbox', { name: 'Headers (JSON)', exact: true }).fill('{ "x-team": "mine" }')
   await expect(run.getByTestId('code-fetch')).toContainText('"authorization":"Bearer dev","x-team":"mine"')
