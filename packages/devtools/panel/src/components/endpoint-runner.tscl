@@ -1,0 +1,203 @@
+{{--
+  The endpoint runner (#1656): a request to an endpoint, prefilled from its defineHandler() schemas, sent from the panel
+  (same origin), and its answer: status, time, who answered and each step (the dev trace, #1655), headers, body and a
+  400's issues. The last request sent is kept per endpoint and method, in localStorage.
+--}}
+@import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
+<script lang="ts">
+  import { browser, effect } from 'clarusjs/runtime'
+  import { bridge } from '#devtools/bridge.ts'
+  import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, type EndpointEntry } from '#devtools/runner.ts'
+
+  const props = defProps<{ /** The endpoint's route pattern. */ pattern: string }>()
+
+  type Method = EndpointEntry['methods'][number]
+  type Saved = { params: Record<string, string>; query: string; headers: string; body: string }
+  type Answer = { status: number; tone: string; ms: string; by: string; steps: { step: string; ms: number; file: string }[]; headers: { name: string; value: string }[]; body: string; issues: { path: string; message: string }[] }
+
+  let methods = state<{ value: string; label: string }[]>([])
+  let method = state('')
+  let params = state<{ name: string; value: string }[]>([])
+  let query = state('{}')
+  let headers = state('{}')
+  let body = state('')
+  let hasBody = state(false)
+  let notes = state<string[]>([])
+  let sending = state(false)
+  let problem = state('')
+  let copied = state(false)
+  let answer = state<Answer | null>(null)
+  const all = { entry: undefined as EndpointEntry | undefined }
+  const KEY = (m: string) => `clarusjs-devtools:run:${props.pattern}:${m}`
+  const json = (value: unknown) => JSON.stringify(value, null, 2)
+
+  async function load(pattern: string) {
+    answer = null
+    problem = ''
+    const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
+    if (pattern !== props.pattern) return
+    all.entry = entries.find((e) => e.route === pattern)
+    methods = (all.entry?.methods ?? []).map((m) => ({ value: m.method, label: m.method }))
+    prepare(methods.find((m) => m.value !== 'GET')?.value ?? methods[0]?.value ?? 'GET')
+  }
+
+  // The form for a method: the last request sent with it, else its schemas' shape.
+  function prepare(m: string) {
+    method = m
+    const info: Method | undefined = all.entry?.methods.find((x) => x.method === m)
+    let saved: Saved | undefined
+    try { saved = JSON.parse(localStorage.getItem(KEY(m)) ?? 'null') ?? undefined } catch {}
+    params = (info?.params ?? []).map((name) => ({ name, value: saved?.params[name] ?? '' }))
+    query = saved?.query ?? (info?.schemas.query ? json(sampleOf(info.schemas.query)) : '{}')
+    headers = saved?.headers ?? '{}'
+    hasBody = m !== 'GET' && m !== 'HEAD'
+    body = saved?.body ?? (hasBody ? json(sampleOf(info?.schemas.body)) : '')
+    notes = info?.notes ?? []
+    answer = null
+  }
+
+  function setParam(name: string, e: Event) {
+    params = params.map((p) => (p.name === name ? { name, value: (e.target as HTMLInputElement).value } : p))
+  }
+
+  // The request the form describes, or why it can't be sent.
+  function request(): { url: string; init: { method: string; headers: Record<string, string>; body?: string } } | string {
+    let q: unknown, h: Record<string, string>
+    try { q = JSON.parse(query || '{}') } catch { return 'Query is not JSON.' }
+    try { h = JSON.parse(headers || '{}') } catch { return 'Headers are not JSON.' }
+    const url = fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q)
+    if (!hasBody) return { url, init: { method, headers: h } }
+    if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
+    return { url, init: { method, headers: h, body } }
+  }
+
+  async function send(e: Event) {
+    e.preventDefault()
+    const r = request()
+    if (typeof r === 'string') return void (problem = r)
+    problem = ''
+    sending = true
+    try {
+      const t = performance.now()
+      const res = await fetch(r.url, r.init)
+      const text = await res.text()
+      const ms = Math.round(performance.now() - t)
+      let shown = text, parsed: unknown
+      if (/json/.test(res.headers.get('content-type') ?? '')) {
+        try { parsed = JSON.parse(text); shown = json(parsed) } catch {}
+      }
+      answer = {
+        status: res.status, tone: statusTone(res.status), ms: `${ms} ms`,
+        by: res.headers.get('x-clarusjs-answered-by') ?? '',
+        steps: timingsOf(res.headers.get('server-timing')),
+        headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
+        body: shown, issues: issuesOf(parsed),
+      }
+      localStorage.setItem(KEY(method), JSON.stringify({ params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body } satisfies Saved))
+    } catch (err) {
+      problem = `The request failed: ${(err as Error).message}`
+    } finally {
+      sending = false
+    }
+  }
+
+  async function copy() {
+    const r = request()
+    if (typeof r === 'string') return void (problem = r)
+    await navigator.clipboard.writeText(asFetch({ method: r.init.method, url: r.url, headers: r.init.headers, body: r.init.body }))
+    copied = true
+    setTimeout(() => { copied = false }, 1500)
+  }
+
+  function reset() {
+    localStorage.removeItem(KEY(method))
+    prepare(method)
+  }
+
+  function open(file: string) {
+    bridge()?.openInEditor(file)
+  }
+
+  // Another endpoint selected: its methods and form (read outside the effect, so only the pattern is tracked)
+  if (browser) effect(() => { const p = props.pattern; queueMicrotask(() => void load(p)) })
+</script>
+
+<section class="dt-run" aria-label="Run a request">
+  <form class="dt-card-body dt-run-form" (submit)="send($event)">
+    <div class="dt-run-row">
+      @if (methods.length) {
+        <ui-combobox id="run-method" label="Method" placeholder="Method" [options]="methods" [(value)]="method" (change)="prepare($event.value)" />
+      }
+      @for (p of params; track p.name) {
+        <label class="dt-field">
+          <span class="dt-label">{{ p.name }}</span>
+          <input class="dt-input" [value]="p.value" (input)="setParam(p.name, $event)" spellcheck="false" autocomplete="off" />
+        </label>
+      }
+    </div>
+    <label class="dt-field">
+      <span class="dt-label">Query (JSON)</span>
+      <textarea class="dt-input dt-json" rows="2" spellcheck="false" [value]="query" (input)="query = $event.target.value"></textarea>
+    </label>
+    <label class="dt-field">
+      <span class="dt-label">Headers (JSON)</span>
+      <textarea class="dt-input dt-json" rows="2" spellcheck="false" [value]="headers" (input)="headers = $event.target.value"></textarea>
+    </label>
+    @if (hasBody) {
+      <label class="dt-field">
+        <span class="dt-label">Body (JSON)</span>
+        <textarea class="dt-input dt-json" rows="5" spellcheck="false" [value]="body" (input)="body = $event.target.value"></textarea>
+      </label>
+    }
+    @for (note of notes; track note) {
+      <p class="dt-hint">{{ note }}</p>
+    }
+    <div class="dt-bar">
+      <button type="submit" class="dt-btn" data-variant="primary" [disabled]="sending">{{ sending ? 'Sending…' : 'Send' }}</button>
+      <button type="button" class="dt-btn" (click)="copy()">{{ copied ? 'Copied' : 'Copy as fetch' }}</button>
+      <button type="button" class="dt-btn" (click)="reset()">Reset</button>
+      @if (problem) {
+        <span class="dt-hint dt-problem" role="alert">{{ problem }}</span>
+      }
+    </div>
+  </form>
+  @if (answer) {
+    <section class="dt-answer" aria-label="Response">
+      <div class="dt-answer-head">
+        <span class="dt-badge" [data-tone]="answer.tone" data-testid="status">{{ answer.status }}</span>
+        <span class="dt-hint">{{ answer.ms }}</span>
+        @if (answer.by) {
+          <span class="dt-mono dt-grow" data-testid="answered-by">{{ answer.by }}</span>
+        }
+      </div>
+      @if (answer.issues.length) {
+        <ul class="dt-issues" aria-label="Issues">
+          @for (issue of answer.issues; track issue.path + issue.message) {
+            <li><span class="dt-mono">{{ issue.path }}</span> {{ issue.message }}</li>
+          }
+        </ul>
+      }
+      @if (answer.steps.length) {
+        <ul class="dt-steps-timed" aria-label="Steps">
+          @for (s of answer.steps; track s.step + s.file) {
+            <li><span class="dt-badge">{{ s.step }}</span> <button type="button" class="dt-file dt-grow" (click)="open(s.file)">{{ s.file }}</button> <span class="dt-hint">{{ s.ms }} ms</span></li>
+          }
+        </ul>
+      }
+      <div class="dt-field">
+        <span class="dt-label">Body</span>
+        <pre class="dt-code" data-testid="body">{{ answer.body }}</pre>
+      </div>
+      <details class="dt-headers">
+        <summary class="dt-label">Headers ({{ answer.headers.length }})</summary>
+        <dl>
+          @for (h of answer.headers; track h.name + h.value) {
+            <dt class="dt-mono">{{ h.name }}</dt>
+            <dd class="dt-mono">{{ h.value }}</dd>
+          }
+        </dl>
+        <p class="dt-hint">The browser hides Set-Cookie from fetch(): see the Network panel for cookies.</p>
+      </details>
+    </section>
+  }
+</section>

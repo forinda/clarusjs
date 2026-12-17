@@ -150,7 +150,10 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     if (!url) throw new Error(`clarusjs: no client chunk for ${key}`)
     client[route] = url
   }
+  // vite dev (#1655): each request's trace, to the plugin for devtools (dev-server.ts sets the hook, per root).
+  const trace = command === 'serve' ? `  trace: __cl_tracer((r) => globalThis.__clTraces?.get(${JSON.stringify(root)})?.(r)),\n` : ''
   return `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
+    (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
     `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
     // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
     `registerViews(import.meta.glob(${glob(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}))\n` +
@@ -182,6 +185,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  fragments: ${options.fragments === true},\n` +
     // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
     `  dev: ${command === 'serve'},\n` +
+    trace +
     `  navUrl: ${JSON.stringify(navUrl)},\n` +
     // The build's id (#923): the client entries' URLs carry content hashes that include their imports', so any change
     // in the browser's code changes it.

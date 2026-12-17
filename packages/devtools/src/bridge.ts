@@ -27,6 +27,8 @@ export const EVENTS = {
   routes: 'clarusjs-devtools:routes',
   /** Vite applied an update (a file was saved). */
   updated: 'clarusjs-devtools:updated',
+  /** A request's dev trace (#1655; detail: the TraceRecord). */
+  trace: 'clarusjs-devtools:trace',
 } as const
 
 /** The page's bridge, from inside the panel; none when the panel is opened on its own. */

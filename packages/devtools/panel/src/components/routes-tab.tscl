@@ -3,6 +3,7 @@
   filled from its entries(). Updates when a page or endpoint is added or removed.
 --}}
 @import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
+@import endpointRunner from './endpoint-runner.tscl'
 <script lang="ts">
   import { browser } from 'clarusjs/runtime'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
@@ -123,6 +124,9 @@
               <span><button type="button" class="dt-file" (click)="open(file)">{{ file }}</button></span>
             }
           </div>
+        }
+        @if (!detail.page) {
+          <endpoint-runner [pattern]="detail.pattern" />
         }
         @if (detail.page) {
           <form class="dt-go" (submit)="go($event)">

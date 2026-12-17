@@ -74,6 +74,9 @@ test('#1651: Alt-click opens the file in the editor through Vite', async ({ page
   await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
   const panel = await open(page)
   await panel.getByRole('switch', { name: 'Pick an element' }).click()
+  // the picker is on once it names what is hovered
+  await page.locator('h2').hover()
+  await expect(page.locator('clarusjs-devtools .label')).toHaveText('src/components/card.tscl')
   await page.locator('h2').click({ modifiers: ['Alt'] })
   await expect.poll(() => asked).toEqual(['src/components/card.tscl'])
 })
@@ -159,7 +162,64 @@ test('#1653: the Components and Routes lists can be searched', async ({ page }) 
 
   await panel.getByRole('tab', { name: 'Routes' }).click()
   const routes = panel.getByRole('list', { name: 'Routes' })
-  await expect(routes.getByRole('button')).toHaveCount(3)
+  await expect(routes.getByRole('button')).toHaveCount(5) // /, /admin, /items/[id], /api/items, /api/ping
   await panel.getByRole('searchbox', { name: 'Search routes' }).fill('get')
   await expect(routes.getByRole('button')).toHaveText([/^\/api\/ping/])
+})
+
+const runner = async (page: Page, pattern: RegExp) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: pattern }).click()
+  return panel.getByRole('region', { name: 'Run a request' })
+}
+
+test('#1656: the endpoint runner sends a typed request: a bad body shows the 400\'s issues, a good one the answer', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items/)
+  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveValue('POST')
+  // prefilled from the body schema: qty's minimum is 1
+  const body = run.getByRole('textbox', { name: 'Body (JSON)' })
+  await expect(body).toHaveValue('{\n  "name": "",\n  "qty": 1\n}')
+  await run.getByRole('button', { name: 'Send' }).click()
+  const answer = run.getByRole('region', { name: 'Response' })
+  await expect(answer.getByTestId('status')).toHaveText('400')
+  await expect(answer.getByRole('list', { name: 'Issues' })).toContainText('body.name')
+  await body.fill('{ "name": "pen", "qty": 2 }')
+  await run.getByRole('button', { name: 'Send' }).click()
+  await expect(answer.getByTestId('status')).toHaveText('201')
+  await expect(answer.getByTestId('body')).toHaveText('{\n  "created": "pen",\n  "qty": 2\n}')
+  await expect(answer.getByTestId('answered-by')).toHaveText('endpoint src/pages/api/items.ts')
+})
+
+test('#1656: a sent request is kept per endpoint, and can be copied as fetch()', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  let run = await runner(page, /^\/api\/items/)
+  await run.getByRole('textbox', { name: 'Body (JSON)' }).fill('{ "name": "kept", "qty": 5 }')
+  await run.getByRole('button', { name: 'Send' }).click()
+  await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('201')
+  await run.getByRole('button', { name: 'Copy as fetch' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({"name":"kept","qty":5}),\n})')
+  await page.reload()
+  run = await runner(page, /^\/api\/items/)
+  await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveValue('{ "name": "kept", "qty": 5 }')
+})
+
+test('#1656: the Requests tab lists the last requests and who answered each: a guard\'s redirect names the guard', async ({ page }) => {
+  await page.goto('/admin') // signed out: the guard redirects to /
+  await expect(page).toHaveURL(/\/$/)
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  const list = panel.getByRole('list', { name: 'Requests' })
+  const admin = list.getByRole('button', { name: /GET \/admin/ }).first()
+  await expect(admin).toContainText('303')
+  await expect(admin).toContainText('guard src/pages/admin/+guard.ts')
+  // live: a request made now shows up (tagged: other tests' requests reach the same dev server)
+  const tag = `probe=${Math.random().toString(36).slice(2)}`
+  await page.evaluate((q) => fetch(`/api/ping?${q}`), tag)
+  const ping = list.getByRole('button', { name: `GET /api/ping?${tag}` })
+  await expect(ping).toContainText('endpoint src/pages/api/ping.ts')
+  await admin.click()
+  const steps = panel.getByRole('region', { name: 'Selected request' }).getByRole('list', { name: 'Steps' })
+  await expect(steps).toContainText('guard')
+  await expect(steps).toContainText('src/pages/admin/+guard.ts')
 })

@@ -1,0 +1,52 @@
+// #1656: the endpoint runner's pieces: a request prefilled from an endpoint's JSON Schemas, sent, and its answer read.
+import { expect, test } from 'vitest'
+import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery } from '../src/runner.ts'
+
+test('sampleOf: a value of the schema\'s shape, taking its default, example, const or first choice', () => {
+  expect(sampleOf({ type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer', minimum: 18 }, admin: { type: 'boolean' }, tags: { type: 'array', items: { type: 'string' } }, kind: { enum: ['a', 'b'] }, size: { type: 'number', default: 3 }, mail: { type: 'string', examples: ['a@b.c'] }, v: { const: 2 } } }))
+    .toEqual({ name: '', age: 18, admin: false, tags: [], kind: 'a', size: 3, mail: 'a@b.c', v: 2 })
+  expect(sampleOf({ type: ['string', 'null'] })).toBe('')
+  expect(sampleOf({ anyOf: [{ type: 'null' }, { type: 'number' }] })).toBe(0)
+  expect(sampleOf({ type: 'object', properties: { inner: { type: 'object', properties: { x: { type: 'number' } } } } })).toEqual({ inner: { x: 0 } })
+  expect(sampleOf(undefined)).toEqual({})
+  expect(sampleOf(null)).toEqual({})
+  expect(sampleOf({})).toEqual({})
+})
+
+test('fillPath: params into the pattern, each segment encoded; an empty optional catch-all drops out', () => {
+  expect(fillPath('/api/items/[id]', { id: 'a b/c' })).toBe('/api/items/a%20b%2Fc')
+  expect(fillPath('/files/[...path]', { path: 'a b/c' })).toBe('/files/a%20b/c')
+  expect(fillPath('/docs/[[...rest]]', { rest: '' })).toBe('/docs')
+  expect(fillPath('/docs/[[...rest]]', {})).toBe('/docs')
+  expect(fillPath('/api/ping', {})).toBe('/api/ping')
+})
+
+test('toQuery: an object as a query string; arrays repeat, objects as JSON, nothing for none', () => {
+  expect(toQuery({ q: 'a b', page: 2, tags: ['x', 'y'], f: { a: 1 }, skip: undefined })).toBe('?q=a+b&page=2&tags=x&tags=y&f=%7B%22a%22%3A1%7D')
+  expect(toQuery({})).toBe('')
+  expect(toQuery(null)).toBe('')
+})
+
+test('asFetch: the request as a fetch() call to paste', () => {
+  expect(asFetch({ method: 'POST', url: '/api/items?x=1', headers: { 'content-type': 'application/json' }, body: '{"name":"a"}' }))
+    .toBe('await fetch("/api/items?x=1", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({"name":"a"}),\n})')
+  expect(asFetch({ method: 'GET', url: '/api/ping', headers: {} })).toBe('await fetch("/api/ping")')
+  expect(asFetch({ method: 'POST', url: '/x', headers: {}, body: 'not json' })).toBe('await fetch("/x", {\n  method: "POST",\n  body: "not json",\n})')
+})
+
+test('issuesOf: a problem+json answer\'s issues by path; none for another body', () => {
+  expect(issuesOf({ type: 'about:blank', title: 'Invalid request', status: 400, part: 'body', issues: [{ message: 'Expected string', path: ['name'] }, { message: 'Too small', path: ['items', 0, 'qty'] }, { message: 'Required', path: [] }] }))
+    .toEqual([{ path: 'body.name', message: 'Expected string' }, { path: 'body.items[0].qty', message: 'Too small' }, { path: 'body', message: 'Required' }])
+  expect(issuesOf({ ok: true })).toEqual([])
+  expect(issuesOf('text')).toEqual([])
+})
+
+test('timingsOf: Server-Timing as steps', () => {
+  expect(timingsOf('guard;dur=1.25;desc="src/pages/+guard.ts", render;dur=3;desc="src/pages/a, b.tscl"'))
+    .toEqual([{ step: 'guard', ms: 1.25, file: 'src/pages/+guard.ts' }, { step: 'render', ms: 3, file: 'src/pages/a, b.tscl' }])
+  expect(timingsOf(null)).toEqual([])
+})
+
+test('statusTone: success, redirect, client error, server error', () => {
+  expect([200, 201, 304, 303, 400, 404, 500, 0].map(statusTone)).toEqual(['success', 'success', 'info', 'info', 'warning', 'warning', 'danger', 'neutral'])
+})
