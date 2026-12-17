@@ -27,3 +27,23 @@ test('each block folds from its opening line to the line before its brace; a com
     { startLine: 4, endLine: 9 },
   ])
 })
+
+test('#1669 review: @else with its if on the next line is one branch (the compiler allows the whitespace)', () => {
+  const text = [
+    '@for (x of xs; track x) {', // 0
+    '  @if (a) {', //               1
+    '    <p>a</p>', //              2
+    '  }', //                       3
+    '  @else', //                   4
+    '    if (b) {', //              5
+    '      <p>b</p>', //            6
+    '    }', //                     7
+    '}', //                         8
+    '',
+  ].join('\n')
+  expect(foldingRanges(text)).toEqual([
+    { startLine: 1, endLine: 2 },
+    { startLine: 4, endLine: 6 },
+    { startLine: 0, endLine: 7 },
+  ])
+})

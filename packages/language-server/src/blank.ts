@@ -13,6 +13,8 @@ export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|ex
 // @empty only follow a block's closing brace.
 export const OPENER = /^@(?:(if|for|slot|await)(?=[\s(])|(transition)(?=[\s({]))/ // @transition { … }: no arguments
 export const FOLLOWER = /^@(else\s+if(?=[\s(])|else(?=[\s{])|empty(?=[\s{])|then(?=[\s(])|catch(?=[\s(]))/ // @then / @catch: #430
+// FOLLOWER at a position of the whole text: `@else` and its `if` may be lines apart (#1669 review).
+const FOLLOWER_AT = new RegExp(FOLLOWER.source.slice(1), 'y')
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** Index after the quote that closes the string starting at `i` (s[i] is the quote), or the end. */
@@ -197,7 +199,8 @@ export function scan(s: string): Scan {
       i++
       // @else / @else if / @empty follow a block's brace.
       const k = skipSpace(s, i)
-      const f = FOLLOWER.exec(s.slice(k, k + 12))
+      FOLLOWER_AT.lastIndex = k
+      const f = FOLLOWER_AT.exec(s)
       if (f) {
         const head = blockHead(s, k, k + f[0].length, f[1]!.startsWith('else ') || /^(else\s+if|then|catch)/.test(f[1]!))
         if (head.opened) blocks.push(depth), opens.push(k)
