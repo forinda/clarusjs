@@ -241,7 +241,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const [file, query] = key.split('?')
       built.set(real(resolve(root, file!)) + (query ? `?${query}` : ''), base + chunk.file)
       const sheets = query === 'render' ? [...new Set(cssOf(key))] : []
-      if (sheets.length) built.set(`${key}#css`, sheets.map((f) => base + f).join('\n'))
+      // its CSS by both keys too, as server-entry.ts looks the chunk up
+      if (sheets.length) for (const k of [key, real(resolve(root, file!)) + `?${query}`]) built.set(`${k}#css`, sheets.map((f) => base + f).join('\n'))
     }
     return built
   }

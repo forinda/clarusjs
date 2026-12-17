@@ -150,7 +150,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     if (!url) throw new Error(`clarusjs: no client chunk for ${key}`)
     client[route] = url
     // The CSS its render module imports (#905): the shell links it with the page's other sheets.
-    const sheets = urls?.get(`${key}#css`)?.split('\n') ?? []
+    const sheets = (urls?.get(`${key}#css`) ?? urls?.get(`${real(file)}?render#css`))?.split('\n') ?? []
     if (sheets.length) css[route] = [...new Set([...(css[route] ?? []), ...sheets])]
   }
   // vite dev (#1655): each request's trace, to the plugin for devtools (dev-server.ts sets the hook, per root).

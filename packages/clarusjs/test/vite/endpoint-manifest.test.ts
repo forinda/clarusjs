@@ -218,3 +218,14 @@ test('methodSchemas: dates and bigints (zod) are described as the strings JSON a
   expect(info.notes).toEqual(['body.at: a Date can\'t arrive as JSON or in a query; z.coerce.date() or z.iso.datetime() can'])
   expect(() => JSON.stringify(info)).not.toThrow()
 })
+
+test('review: a bigint or Date default inside an object or array default is kept, as JSON carries it', async () => {
+  const { methodSchemas } = await import('../../src/vite/endpoint-manifest.ts')
+  const info = methodSchemas(defineHandler({
+    body: z.object({ ids: z.array(z.coerce.bigint()).default([1n, 2n]), range: z.object({ from: z.coerce.date(), max: z.coerce.bigint() }).default({ from: new Date(0), max: 9n }) }),
+  }, () => new Response()))
+  const body = (info.schemas.body as any).properties
+  expect(body.ids.default).toEqual(['1', '2'])
+  expect(body.range.default).toEqual({ from: '1970-01-01T00:00:00.000Z', max: '9' })
+  expect(() => JSON.stringify(info)).not.toThrow()
+})

@@ -41,10 +41,11 @@ export function methodSchemas(handler: unknown): MethodInfo {
         const at = [part, ...path.filter((k) => k !== 'properties' && k !== 'items')].join('.')
         notes.push(`${at}: a ${type === 'date' ? 'Date' : 'bigint'} can't arrive as JSON or in a query; ${type === 'date' ? 'z.coerce.date() or z.iso.datetime()' : 'z.coerce.bigint()'} can`)
       }
-      // zod drops a bigint default: read it from the definition
+      // zod drops a default holding a bigint (at any depth): read it from the definition, as JSON carries it
+      const json = (v: unknown): unknown => typeof v === 'bigint' ? String(v) : v instanceof Date ? v.toISOString() : Array.isArray(v) ? v.map(json)
+        : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, json(x)])) : v
       const d = type === 'default' ? zodSchema._zod.def.defaultValue : jsonSchema.default
-      if (typeof d === 'bigint') jsonSchema.default = String(d)
-      else if (d instanceof Date) jsonSchema.default = d.toISOString()
+      if (d !== undefined) jsonSchema.default = json(d)
     },
   })
   for (const part of ['params', 'query', 'body', 'response'] as const) {
