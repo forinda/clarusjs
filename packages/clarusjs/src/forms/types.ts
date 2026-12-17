@@ -2,6 +2,7 @@
 
 /**
  * A Standard Schema (https://standardschema.dev): Zod, Valibot, ArkType… Declared here, so there's no dependency.
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#standardschema
  */
 export type StandardSchema<T = unknown> = {
@@ -16,6 +17,7 @@ export type StandardResult<T> = { readonly value: T; readonly issues?: undefined
 
 /**
  * The dotted paths of a form's values: `customer.email`, `lines.0.item` (any string for values typed `any`).
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#path
  */
 export type Path<T> = 0 extends 1 & T ? string : PathOf<T, 6>
@@ -27,6 +29,7 @@ type PathOf<T, D extends number> = [D] extends [never] ? never
 
 /**
  * `form()`'s options: a schema, when errors show, messages, and the submit callback.
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
 export type FormOptions<T> = {
@@ -52,17 +55,21 @@ export type StepErrors = Record<string, string> | void | undefined
 
 /**
  * An error being shown, for a summary: its path, message, its message element's id, and its step.
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#formerror
  */
 export type FormError<T = any> = { path: Path<T>; message: string; id: string; step: string | null }
 
 /**
  * A form's engine, as `form()` returns it: errors, touched and changed fields, steps, and submit.
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
 export type Form<T> = {
   /** The message shown for a field now: '' when there is none, or it isn't shown yet. */
   error(path: Path<T>): string
+  /** Every message shown for a field now: the schema's issues for it, else its one error; [] when none is shown. */
+  issues(path: Path<T>): string[]
   /** Every error being shown, in document order. */
   readonly errors: FormError<T>[]
   /** Left at least once. */

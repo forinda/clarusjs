@@ -82,6 +82,8 @@ type Converted = { code: string; route: string; out: string; deps: Map<string, n
 // The runtime as a ?render module sees it in the browser (#833): the real one, with `browser` false and effect() and
 // onDispose() doing nothing (#1484).
 const RENDER_RUNTIME = '\0cl-render-runtime:'
+// A <link rel="preload">'s relative href, imported by the compiler (#1023)
+const PRELOAD = '?cl-preload'
 let buildConversions: Map<string, Converted> | undefined
 // One vite build's component list and client entries, from the config hook's first run, for the runs Vite makes per
 // environment (#887: each spent 1–2 s on the docs reading, styling and checking every component again). Used only while
@@ -101,6 +103,7 @@ let buildInputs: { key: string; src: string; read: Map<string, number>; listed: 
  *   plugins: [clarusjs({ routes: { '/account/*': 'server' }, fragments: true })],
  * })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#clarusjs
  */
 export default function clarusjs(options: ClarusOptions = {}): Plugin {
@@ -458,6 +461,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id === 'clarusjs/runtime' && importer && /[?&]render\b/.test(importer) && this.environment?.config.consumer === 'client') {
         return this.resolve(id, importer, { skipSelf: true }).then((real) => real && RENDER_RUNTIME + real.id) // async only here
       }
+      // A <link rel="preload">'s relative href (#1023, see preloadAssets in compiler/ir.ts): the file beside the
+      // component, as its built URL; with none, the href as written (relative to the page, as before).
+      if (id.endsWith(PRELOAD) && importer) {
+        const href = id.slice(0, -PRELOAD.length)
+        const file = resolve(dirname(importer.replace(/\?.*$/, '')), href)
+        return existsSync(file) ? `${file}?url` : `\0${PRELOAD}${href}`
+      }
       if (id === '/cl-loader.js') return here('../runtime/loader')
       if (id === '/cl-router.js') return '\0cl-router'
       if (id === '/cl-nav.js') return here('../runtime/fragments')
@@ -494,6 +504,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // The script of a child a parent renders in the browser runs there on each render (#1484): its effects and
       // cleanups are the child island's, run by its attach, so here effect() runs nothing and onDispose() keeps nothing.
       if (id.startsWith(RENDER_RUNTIME)) return `export * from ${JSON.stringify(id.slice(RENDER_RUNTIME.length))}\nexport const browser = false\nexport const effect = () => () => {}\nexport const onDispose = () => {}\n`
+      if (id.startsWith(`\0${PRELOAD}`)) return `export default ${JSON.stringify(id.slice(PRELOAD.length + 1))}\n`
       // The router's entry: router.ts, whose exports (for tests) the built chunk then leaves out.
       if (id === '\0cl-router') return `import ${JSON.stringify(here('../runtime/router'))}`
       if (id !== '\0' + ENTRY) {

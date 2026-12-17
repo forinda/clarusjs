@@ -17,6 +17,7 @@ export type { Manifest, RouteInfo, IslandInfo } from '../vite/manifest.ts'
  *   return { js: home?.js.gzip ?? 0 }
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#readmanifest
  */
 export function readManifest(): Manifest | null {

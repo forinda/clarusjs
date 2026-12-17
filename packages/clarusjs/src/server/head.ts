@@ -5,6 +5,7 @@ import { escape, json } from '../runtime/html.ts'
 
 /**
  * A head tag as data: ['meta', { name: 'theme-color', content: '#fff' }], ['script', { src }, ''].
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#head
  */
 export type HeadTag = [tag: string, attrs: Record<string, string | true>, content?: string]
@@ -26,6 +27,7 @@ export type HeadOptions = {
 
 /**
  * The site's public address and card defaults.
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#site
  */
 export type SiteOptions = {
@@ -35,6 +37,11 @@ export type SiteOptions = {
   name?: string
   /** The social card image of a page that sets no `og:image`: a full URL, or a path from the site's root. */
   image?: string
+  /**
+   * The language of a page that has no `<html>` of its own (no document layout), as its `<html lang>`: `'en'` if unset.
+   * A page or layout that writes `<html lang>` keeps its own.
+   */
+  lang?: string
 }
 
 const VOID = new Set(['meta', 'link', 'base'])

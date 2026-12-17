@@ -51,6 +51,16 @@ const count: number = '3' // [!code error]
 const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0) / items.length // NaN for an empty list [!code warning]
 ```
 
+Give a block a class with `{.name}` after the language {since=0.14.0}, in braces of its own (next to `{1,3}`, not inside them): ` ```text {.error} ` renders `<div class="code-block language-text error">`, so a site can style a compiler's error output apart from a program's, with CSS only. Several work: `{.error .wide}`. A name is letters, digits, `_` and `-`.
+
+```text {.error}
+src/pages/index.tscl:3:9 clicks is not defined
+```
+
+```css
+.code-block.error { border-inline-start: 3px solid var(--danger, #d1242f); }
+```
+
 Group blocks as tabs with `::: code-group`; the tabs work without JavaScript:
 
 ::: code-group

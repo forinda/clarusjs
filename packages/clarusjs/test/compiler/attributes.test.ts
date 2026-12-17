@@ -240,3 +240,11 @@ test('#800 review: a reactive spread leaves unchanged attributes alone too; a fo
   }
   expect(sets.filter((n) => n !== 'class')).toEqual([]) // class: merged with the scope class, elsewhere
 })
+
+test('#1023: a preload\'s relative href is imported with ?url; one from data is still refused', () => {
+  const server = compile('<link rel="preload" as="font" href="./a.woff2"><link rel="preload" as="font" href="/b.woff2">', { file: 'x.tscl', target: 'server' }).code
+  expect(server).toMatch(/import __cl_asset0 from '\.\/a\.woff2\?cl-preload'/)
+  expect(server).toContain('href=\\"/b.woff2\\"') // as written: an absolute href is a public/ file
+  expect(() => compile('<script lang="ts">\n  const { font } = defProps<{ font: string }>()\n</script>\n<link rel="preload" as="font" [href]="font">', { file: 'x.tscl', target: 'server' })).toThrow(/href on <link> can load a stylesheet, icon or script/)
+  expect(() => compile('<link rel="preload" as="font" [href]="__cl_asset0">', { file: 'x.tscl', target: 'server' })).toThrow(/href on <link>/)
+})

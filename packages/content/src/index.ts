@@ -358,7 +358,7 @@ function renderer(options: MarkdownOptions): Md {
   md.renderer.rules.table_open = (tokens, i, options, _env, self) => '<div class="table-wrap" tabindex="0">\n' + self.renderToken(tokens, i, options)
   md.renderer.rules.table_close = (tokens, i, options, _env, self) => self.renderToken(tokens, i, options) + '</div>\n'
 
-  // ```lang {1,3} [title] :line-numbers (or :no-line-numbers, with lineNumbers on)
+  // ```lang {1,3} {.class} [title] :line-numbers (or :no-line-numbers, with lineNumbers on)
   md.renderer.rules.fence = (tokens, i, _o, env) => {
     const e = env as { tags: string[]; group?: { id: number; n: number } }
     const info = tokens[i]!.info.trim()
@@ -387,7 +387,9 @@ function renderer(options: MarkdownOptions): Md {
       out += `<input type="radio" name="cl-group-${e.group.id}" id="${id}"${e.group.n === 0 ? ' checked' : ''}><label for="${id}">${escapeHtml(title ?? lang)}</label>`
       e.group.n++
     }
-    out += `<div class="code-block language-${escapeHtml(lang)}${lineNumbers ? ' line-numbers' : ''}">`
+    // {.error .wide}: classes on the block (#1191), so a site styles kinds of output apart; in braces of their own
+    const classes = /\{(\s*\.[\w-]+(?:\s+\.[\w-]+)*\s*)\}/.exec(info)?.[1]!.trim().split(/\s+/).map((c) => ` ${c.slice(1)}`).join('') ?? ''
+    out += `<div class="code-block language-${escapeHtml(lang)}${lineNumbers ? ' line-numbers' : ''}${classes}">`
     if (title && !e.group) out += `<p class="code-title">${escapeHtml(title)}</p>`
     out += `<span class="lang">${escapeHtml(lang)}</span>${highlight(code.replace(/\n$/, ''), lang, info.slice(lang.length))}`
     if (lineNumbers) {

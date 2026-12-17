@@ -265,6 +265,22 @@ export function lessonOf(config: ThemeConfig, path: string): { leave: string; pr
   }
 }
 
+/**
+ * The top-level sidebar group holding `path` (#1192), for "Part 2, Basics, page 3 of 6" wayfinding: its number in its
+ * section and its title, and the page's number among the group's pages (nested groups' too) and their count, all from
+ * 1. Undefined for a page in no group.
+ * @see https://clarusjs.com/docs-sites/writing-a-theme
+ */
+export function groupOf(config: ThemeConfig, path: string): { group: number; title: string; page: number; pages: number } | undefined {
+  for (const section of config.sections) {
+    const i = section.groups.findIndex((g) => holds(g, path))
+    if (i < 0) continue
+    const pages = pagesIn(section.groups[i]!.items)
+    return { group: i + 1, title: section.groups[i]!.title, page: pages.findIndex((p) => p.href === path) + 1, pages: pages.length }
+  }
+  return undefined
+}
+
 /** How a lesson places each step's code: beside the text (split) or in line with it (stacked), either way round. */
 export type LessonLayout = 'split' | 'split-reverse' | 'stacked' | 'stacked-reverse'
 const LESSON_LAYOUTS: readonly string[] = ['split', 'split-reverse', 'stacked', 'stacked-reverse']

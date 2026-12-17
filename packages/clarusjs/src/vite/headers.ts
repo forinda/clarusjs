@@ -6,6 +6,7 @@ import { posix, resolve } from 'node:path'
 
 /**
  * Response headers by path pattern (`*` anything, `:name` one segment): `{ '/*': { 'X-Frame-Options': 'DENY' } }`.
+ * @stability stable
  * @see https://clarusjs.com/guide/deploy#headers
  */
 export type HeaderRules = Record<string, Record<string, string>>

@@ -6,6 +6,7 @@ import { awaitLists, type ParsedFile, type TemplateNode } from './parse.ts'
 
 /**
  * Tag name → the component's root path ('/src/components/forms/text-field.tscl'), or every candidate when ambiguous.
+ * @stability stable
  * @see https://clarusjs.com/guide/components#automatic-imports
  */
 export type ComponentNames = Record<string, string | string[]>
@@ -14,6 +15,7 @@ export type ComponentNames = Record<string, string | string[]>
  * Where automatic components live, by default (root-relative).
  * @example
  * componentIndex(files, COMPONENT_DIRS)
+ * @stability stable
  * @see https://clarusjs.com/guide/components#automatic-imports
  */
 export const COMPONENT_DIRS = ['src/components', 'src/layouts']
@@ -28,6 +30,7 @@ const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
  * @example
  * componentIndex(['src/components/forms/text-field.tscl'], ['src/components']).names
  * // { 'forms-text-field': '/src/components/forms/text-field.tscl', 'text-field': '/src/components/forms/text-field.tscl' }
+ * @stability stable
  * @see https://clarusjs.com/guide/components#automatic-imports
  */
 export function componentIndex(files: string[], dirs: string[]): { names: ComponentNames; skipped: string[] } {
@@ -56,6 +59,7 @@ export function componentIndex(files: string[], dirs: string[]): { names: Compon
  * A component library an app uses, resolved: its package `name`, the `prefix` of its tags, and its `.tscl` files
  * (posix, relative to the folder its package.json's `clarusjs.components` names).
  * @since 0.16.0
+ * @stability stable
  * @see https://clarusjs.com/guide/components#components-from-libraries
  */
 export type Library = { name: string; prefix: string; files: string[] }
@@ -67,6 +71,7 @@ export type Library = { name: string; prefix: string; files: string[] }
  * libraryNames([{ name: '@clarusjs/ui-primitives', prefix: 'ui', files: ['dialog.tscl'] }])
  * // { 'ui-dialog': '@clarusjs/ui-primitives/dialog.tscl' }
  * @since 0.16.0
+ * @stability stable
  * @see https://clarusjs.com/guide/components#components-from-libraries
  */
 export function libraryNames(libraries: Library[]): ComponentNames {
@@ -88,6 +93,7 @@ export function libraryNames(libraries: Library[]): ComponentNames {
  * @example
  * withLibraries(componentIndex(files, COMPONENT_DIRS).names, libraryNames(libraries))
  * @since 0.16.0
+ * @stability stable
  * @see https://clarusjs.com/guide/components#components-from-libraries
  */
 export function withLibraries(own: ComponentNames, libraries: ComponentNames): ComponentNames {

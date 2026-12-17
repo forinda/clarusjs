@@ -5,11 +5,13 @@
 /**
  * A value that can change, and the code that reads it runs again: `get()`, `set(value)`, and the value it started with.
  * In an island's script you read and write a `state()` as a plain variable; in a `.ts` module, through these.
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#state
  */
 export interface Signal<T> { get(): T; set(v: T): void; readonly initial: T }
 /**
  * A value to read, not write: what `derived()` gives.
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#derived
  */
 export interface ReadSignal<T> { get(): T }
@@ -37,6 +39,7 @@ let currentScope: (() => void)[] | null = null
  * })
  * stop() // the effect stops
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#scope
  */
 export function scope(fn: () => void): () => void {
@@ -103,6 +106,7 @@ export function afterWiring(fn: () => void): void {
  *   onDispose(() => removeEventListener('resize', onResize))
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#ondispose
  */
 export function onDispose(fn: () => void): void {
@@ -118,6 +122,7 @@ export function onDispose(fn: () => void): void {
  *   log(query.get(), untrack(() => page.get())) // runs again when query changes, not page
  * })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#untrack
  */
 export function untrack<T>(fn: () => T): T {
@@ -209,6 +214,7 @@ const g = globalThis as { __clScope?: { get(s: object, shared: unknown): unknown
  * await tick()
  * trigger.focus()
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#tick
  */
 export const tick = (): Promise<void> => Promise.resolve()
@@ -223,6 +229,7 @@ export const tick = (): Promise<void> => Promise.resolve()
  *   last.set('Lovelace')
  * }) // an effect reading both runs once, with both names
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#batch
  */
 export function batch<T>(fn: () => T): T {
@@ -273,6 +280,7 @@ const freeze = <T>(v: T, seen = new Set<object>()): T => {
  * export const items = state<string[]>([])
  * export const add = (item: string) => items.set([...items.get(), item])
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#state
  */
 export function state<T>(initial: T): Signal<T> {
@@ -314,6 +322,7 @@ export function state<T>(initial: T): Signal<T> {
  *   return () => clearInterval(timer)
  * })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#effect
  */
 export function effect(fn: () => void | (() => void)): () => void {
@@ -359,6 +368,7 @@ export function effect(fn: () => void | (() => void)): () => void {
  *   const total = derived(() => price * quantity) // 60, then follows both
  * </script>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#derived
  */
 export function derived<T>(fn: () => T): ReadSignal<T> {
@@ -392,6 +402,7 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
  *   function add(text: string) { items = [...items, text] } // every island showing todos updates
  * </script>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#shared
  */
 export function shared<T>(store: Signal<T>): Signal<T> {
@@ -413,6 +424,7 @@ let browserIds = 0
  * const id = useId()
  * // <label [for]="id">Name</label> <input [id]="id" />
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#useid
  */
 export function useId(): string {

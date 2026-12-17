@@ -245,3 +245,12 @@ test(':embed puts the playground in the page with the sample, in place of the bl
   expect(md('```tscl :embed [Notes]\n' + code + '```\n', { playground: { href: '/repl' } })).toContain('title="Playground: Notes"')
   expect(md('```tscl :embed\n' + code + '```\n')).toContain('code-block')
 })
+
+test('#1191: {.name} in a fence\'s info adds classes to its block, beside {1,3} highlights; others are not classes', () => {
+  const error = md('```text {.error}\nerror: oops\n```\n')
+  expect(error).toContain('<div class="code-block language-text error">')
+  const both = md('```ts {2} {.diff .wide}\na()\nb()\n```\n')
+  expect(both).toContain('<div class="code-block language-ts diff wide">')
+  expect(both).toMatch(/class="line highlighted[^"]*"><span[^>]*>b/)
+  expect(md('```ts {.a"onload=x}\na()\n```\n')).toContain('<div class="code-block language-ts">')
+})

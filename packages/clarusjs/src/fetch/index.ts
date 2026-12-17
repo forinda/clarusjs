@@ -9,6 +9,7 @@ import { fillRoute, sitePrefix } from '../runtime/route-path.ts'
 
 /**
  * An island's fetched data. Its getters read signals, so a template that shows them updates on its own.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#resource
  */
 export type Resource<T> = {
@@ -30,13 +31,17 @@ export type Resource<T> = {
 
 /**
  * `resource()`'s options: a starting value, retry, refetch, and (with `key`) caching.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#resource
  */
 export type ResourceOptions<T> = {
   /** The starting value (from the page's load()): shown in server HTML and while the browser revalidates. */
   initial?: T
-  /** Attempts after a failed one: a count, or a count and the delay before each (default 500 ms, doubling, ≤ 8 s). */
-  retry?: number | { count: number; delay?(attempt: number): number }
+  /**
+   * Attempts after a failed one: a count, or a count with the delay before each (default 500 ms, doubling, ≤ 8 s) and
+   * `when` an error is worth another attempt (default: not a 4xx answer but 408 and 429, nor an abort).
+   */
+  retry?: number | { count: number; delay?(attempt: number): number; when?(error: unknown, attempt: number): boolean }
   /**
    * When to run again: every `interval` ms while the page is visible; on `focus` (the page shown again). `onStart`
    * (default true): run on attach. With `onStart: false` the resource doesn't follow its signals until a first run.
@@ -55,6 +60,7 @@ export type ResourceOptions<T> = {
 /**
  * What happens after a request settles, once per request (an event, so the same error twice is two calls; an effect
  * on `error` is for state). A cancel calls none of them; with `retry`, after the last attempt. Browser only.
+ * @stability stable
  * @see https://clarusjs.com/guide/fetching#errors
  */
 export type Callbacks<T, I = void> = {
@@ -70,6 +76,7 @@ export type Callbacks<T, I = void> = {
 
 /**
  * Handlers for every resource and action on the page, after their own callbacks: toasts in one place.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#configure
  */
 export type Handlers = {
@@ -88,6 +95,7 @@ let handlers: Handlers = {}
  *   onSuccess: (_, { meta }) => { if (meta?.success) toast(String(meta.success)) },
  * })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#configure
  */
 export function configure(next: Handlers): void {
@@ -135,6 +143,7 @@ type Fetcher<T> = (ctx: { signal: AbortSignal }) => T | Promise<T> | undefined |
  *   refetch: { interval: 30_000 },
  * })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#resource
  */
 export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {}): Resource<T> {
@@ -152,6 +161,8 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   let inFetcher = false // the fetcher is running: reading this resource there mustn't subscribe it to itself
   const retry = typeof options.retry === 'number' ? { count: options.retry } : options.retry ?? { count: 0 }
   const delay = retry.delay ?? ((attempt: number) => Math.min(500 * 2 ** (attempt - 1), 8000))
+  // A 4xx won't change by asking again (408 and 429 may), nor will an abort (#1103)
+  const when = retry.when ?? ((e: any) => !/^(4(?!08|29)\d\d|AbortError)$/.test(e?.status ?? e?.name))
 
   const keyed = browser && !!options.key
   let entry: Entry | undefined // the cache entry this (keyed) resource shows
@@ -244,7 +255,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
   function retrying(first: unknown, again: () => unknown, signal: AbortSignal): Promise<T> {
     const attempt = async (n: number): Promise<T> => {
       try { return await (n === 0 ? first : again()) as T } catch (err) {
-        if (n >= retry.count || signal.aborted) throw err
+        if (n >= retry.count || signal.aborted || !when(err, n + 1)) throw err
         await sleep(delay(n + 1), signal)
         return attempt(n + 1)
       }
@@ -301,6 +312,7 @@ export function resource<T>(fetcher: Fetcher<T>, options: ResourceOptions<T> = {
 
 /**
  * A one-off async call (delete, save, like): what `action()` gives. Its getters read signals.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#action
  */
 export type Action<I, R> = {
@@ -320,6 +332,7 @@ export type Action<I, R> = {
 
 /**
  * `action()`'s options: `timeout`, `concurrency`, and the callbacks and `meta` a resource takes.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#action
  */
 export type ActionOptions<I, R> = {
@@ -328,6 +341,9 @@ export type ActionOptions<I, R> = {
   /** A call while one runs: `'join'` (default) shares the one in flight with an equal input (no double submit), and runs
    * one with another input alongside it; `'latest'` cancels the calls in flight. */
   concurrency?: 'join' | 'latest'
+  /** The cache keys the call changes (`[['posts'], ['post', id]]`, or a function of its input): invalidated when it
+   * succeeds, before `onSuccess`, as `invalidate()` of each. */
+  invalidates?: unknown[][] | ((input: I) => unknown[][])
 } & Callbacks<R, I>
 
 /** Rejects with the signal's reason when it aborts: a call ends on cancel or timeout even if it ignores `signal`. */
@@ -349,6 +365,7 @@ const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => signa
  * })
  * // <button (click)="remove.run(post.id)" [disabled]="remove.pending">Delete</button>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#action
  */
 export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: AbortSignal }) => R | Promise<R>, options: ActionOptions<I, R> = {}): Action<I, R> {
@@ -375,7 +392,13 @@ export function action<I = void, R = unknown>(fn: (input: I, ctx: { signal: Abor
     const end = (set: () => void) => { calls.delete(h); group(() => { set(); pending.set(calls.size > 0) }) }
     // The abort listener first: a function that cancels its own call (disposing its island) loses to the cancel.
     const p = (rec.p = Promise.race([aborted(signal), (async () => fn(input, { signal }))()]).then(
-      (v) => { if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) } return v },
+      (v) => {
+        // What it changed is stale even if a newer call replaced this one (#1105); a throw is reported, as a callback's
+        const keys = options.invalidates
+        call(() => { for (const k of (typeof keys == 'function' ? keys(input) : keys) ?? []) invalidate(k) })
+        if (mine()) { end(() => result.set(v)); settled(options, true, v, undefined, input) }
+        return v
+      },
       (e) => {
         const err = signal.aborted ? signal.reason : e // a timeout or cancel, whatever the client threw (axios: CanceledError)
         if (mine()) { end(() => error.set(err)); settled(options, false, undefined, err, input) }
@@ -460,6 +483,7 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
  * await fetch(`/api/items/${id}`, { method: 'PATCH', body })
  * invalidate(['items']) // every cached page of items
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#invalidate
  */
 export function invalidate(prefix: unknown[] = []): void {
@@ -482,6 +506,7 @@ export function invalidate(prefix: unknown[] = []): void {
  * ```ts
  * setData<Item[]>(['items', { page }], (rows = []) => rows.map((r) => (r.id === id ? { ...r, name } : r)))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#setdata
  */
 export function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => T)): void {
@@ -497,6 +522,7 @@ export function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => 
  * ```ts
  * prefetch(['items', { page: page + 1 }], ({ signal }) => json(`/api/items?page=${page + 1}`, { signal }))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#prefetch
  */
 export function prefetch<T>(key: unknown[], fetcher: (ctx: { signal: AbortSignal }) => T | Promise<T>): Promise<void> {
@@ -517,6 +543,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
 
 /**
  * Keys asked of one endpoint at the same moment, answered by one request: what `batch()` gives.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#batch
  */
 export type Batch<T> = { get(key: string): Promise<T> }
@@ -537,6 +564,7 @@ export type Batch<T> = { get(key: string): Promise<T> }
  * // in a card's script
  * const visits = resource(() => stats.get('visits'))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#batch
  */
 export function batch<T>(
@@ -585,12 +613,14 @@ export function batch<T>(
 /**
  * What `request()` reads from a response: by default from its `Content-Type` (JSON for `application/json` and
  * `+json` types, text for `text/*` and XML, else a Blob; nothing for a 204), or as `as` says.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#request
  */
 export type ReadAs = 'json' | 'text' | 'blob' | 'arrayBuffer' | 'formData' | 'response' | 'stream'
 
 /**
  * `request()`'s options: `fetch`'s, plus `body` (a plain object or array is sent as JSON), `as`, `parse` and `timeout`.
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#request
  */
 export type RequestOptions = Omit<RequestInit, 'body'> & {
@@ -606,6 +636,7 @@ export type RequestOptions = Omit<RequestInit, 'body'> & {
 
 /**
  * The error a non-2xx response throws: its `status`, and its body read like a success's (`data`).
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#request
  */
 export type ResponseError = Error & { status: number; data: unknown }
@@ -635,6 +666,7 @@ type ReadResult = { text: string; blob: Blob; arrayBuffer: ArrayBuffer; formData
  * const csv = await request<string>('/api/export', { as: 'text', timeout: 10_000 })
  * await request(`/api/posts/${id}`, { method: 'PATCH', body: { title } })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#request
  */
 export function request<A extends keyof ReadResult>(url: string | URL, options: RequestOptions & { as: A; parse?: undefined }): Promise<ReadResult[A]>
@@ -666,6 +698,7 @@ export async function request(url: string | URL, options: RequestOptions = {}, s
  * ```ts
  * const me = resource(({ signal }) => json<User>('/api/me', { signal }))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#json
  */
 export const json = <T = any>(url: string | URL, options?: RequestOptions): Promise<T> => request<T>(url, { ...options, as: 'json' })
@@ -676,6 +709,7 @@ export const json = <T = any>(url: string | URL, options?: RequestOptions): Prom
  * ```ts
  * const readme = resource(({ signal }) => text('/README.md', { signal }))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/fetch#text
  */
 export const text = (url: string | URL, options?: RequestOptions): Promise<string> => request<string>(url, { ...options, as: 'text' })
@@ -684,6 +718,7 @@ export const text = (url: string | URL, options?: RequestOptions): Promise<strin
 
 /**
  * What events() and ndjson() read: a URL (requested with request()), or a body already fetched.
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#events
  */
 export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> | null
@@ -691,6 +726,7 @@ export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> 
 /**
  * One server-sent event: its `event` ('message' when the frame names none), `data` (its data lines joined with
  * newlines: JSON.parse it for an object) and `id` (the last id the stream sent).
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#events
  */
 export type ServerSentEvent = { event: string; data: string; id: string }
@@ -735,6 +771,7 @@ async function* lines(source: StreamSource, options?: RequestOptions): AsyncGene
  *   percent.set(JSON.parse(data).percent)
  * }
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#events
  */
 export function events(source: StreamSource, options?: RequestOptions): AsyncIterable<ServerSentEvent> {
@@ -767,6 +804,7 @@ export function events(source: StreamSource, options?: RequestOptions): AsyncIte
  * ```ts
  * for await (const row of ndjson<Row>('/api/export')) rows.set([...rows(), row])
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#ndjson
  */
 export function ndjson<T = any>(source: StreamSource, options?: RequestOptions): AsyncIterable<T> {
@@ -787,6 +825,7 @@ export function ndjson<T = any>(source: StreamSource, options?: RequestOptions):
 /**
  * `upload()`'s options: request()'s, plus `onProgress`, told how much of the body has been sent (`total` is 0 when
  * the browser can't tell).
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#upload
  */
 export type UploadOptions = RequestOptions & { onProgress?: (progress: { loaded: number; total: number }) => void }
@@ -799,6 +838,7 @@ export type UploadOptions = RequestOptions & { onProgress?: (progress: { loaded:
  * ```ts
  * await upload(signedUrl, { method: 'PUT', body: file, headers: { 'content-type': file.type }, onProgress: ({ loaded, total }) => total && sent.set(loaded / total) })
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#upload
  */
 export function upload<T = any>(url: string | URL, options: UploadOptions = {}): Promise<T> {
@@ -841,6 +881,7 @@ export function upload<T = any>(url: string | URL, options: UploadOptions = {}):
 /**
  * Every endpoint's route → its handlers, filled by the `.clarusjs/endpoints.d.ts` that `clarusjs check` and the dev
  * server write. Empty without it: `api()` then takes any route.
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#api
  */
 export interface Endpoints {}
@@ -849,6 +890,7 @@ type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
 type Known = [keyof Endpoints] extends [never] ? false : true
 /**
  * A route `api()` takes: one of the generated endpoints, or any string without them.
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type EndpointRoute = Known extends true ? keyof Endpoints & string : string
@@ -879,6 +921,7 @@ type InputOf<S, K extends 'params' | 'query' | 'body'> = S extends { [P in K]: i
 /**
  * What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's an
  * `defineHandler()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans.
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type ApiInput<R, M> = Known extends false ? { params?: Record<string, string | number>; query?: Record<string, QueryValue>; body?: RequestOptions['body'] }
@@ -891,6 +934,7 @@ export type ApiInput<R, M> = Known extends false ? { params?: Record<string, str
 /**
  * The data a value becomes once sent as JSON and read back: a `Date` (or anything with `toJSON()`) its JSON, a `Map` or
  * `Set` `{}`, functions, symbols and `undefined` left out of objects (`null` in arrays).
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#serialize
  */
 export type Serialize<T> = 0 extends 1 & T ? any : unknown extends T ? unknown
@@ -919,6 +963,7 @@ type Flat<T> = { [K in keyof T]: T[K] }
 
 /**
  * What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`.
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#api
  */
 export type ApiOutput<R, M> = Known extends false ? any : M extends 'HEAD' ? undefined : [IO<HandlerOf<R, M>>] extends [never] ? unknown : IO<HandlerOf<R, M>> extends { returns: infer T } ? Answer<Exclude<Awaited<T>, Response>> : unknown
@@ -937,6 +982,7 @@ type ApiOptions = Omit<RequestOptions, 'body' | 'method' | 'as' | 'parse'> & { a
  * ```ts
  * const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: 7 }, body: { name: 'Ada' } })
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/reference/fetch#api
  */
 export function api<R extends EndpointRoute, M extends MethodOf<R>>(route: R, method: M, ...args: {} extends ApiInput<R, M> ? [input?: ApiInput<R, M>, options?: ApiOptions] : [input: ApiInput<R, M>, options?: ApiOptions]): Promise<ApiOutput<R, M>>

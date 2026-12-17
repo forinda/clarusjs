@@ -1,0 +1,8 @@
+{{-- #1023: a preload's relative href is the built file (imported with ?url); an absolute one stays as written --}}
+<cl-head>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./fonts/brand.woff2">
+  <link rel="preload" as="image" href="../hero.avif">
+  <link rel="preload" as="font" href="/fonts/public.woff2">
+  <link rel="stylesheet" href="./not-a-preload.css">
+</cl-head>
+<p>x</p>

@@ -32,6 +32,7 @@ export { BOOLEAN_ATTRS, ENUMERATED } from '../runtime/attrs.ts'
  * `compile()`'s options: the file (for errors and the style scope), the target (`'server'` renders HTML, `'client'`
  * attaches an island), and for the server target the island's client URL.
  * `scope`: the id that scopes this component's styles (default: from the file name).
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#compile
  */
 export type CompileOptions = {
@@ -69,6 +70,7 @@ export type CompileOptions = {
 /**
  * `css`: the component's stylesheet (`<style scoped>` blocks wrapped in @scope, the others as written); '' without
  * <style>. `warnings`: things that compile but likely aren't meant (each a located ClarusError, not thrown).
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#compile
  */
 export type CompileResult = { code: string; stateful: boolean; css: string; warnings: ClarusError[] }
@@ -82,6 +84,7 @@ export type CompileResult = { code: string; stateful: boolean; css: string; warn
  * import { compile } from 'clarusjs/compiler'
  * const { code, css, stateful, warnings } = compile(source, { file: 'src/components/card.tscl', target: 'server', clientUrl: '/card.js' })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#compile
  */
 export function compile(source: string, options: CompileOptions): CompileResult {

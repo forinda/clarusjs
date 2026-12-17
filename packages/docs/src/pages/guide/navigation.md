@@ -77,6 +77,19 @@ Try it: search, filter, then reload or copy the address.
 
 <queryDemo />
 
+## The hash {since=0.32.0}
+
+A picker that keeps its selection in the URL (`/components#slider`) writes the `#hash` with `setHash()`: it replaces the history entry and keeps the scroll, so a click neither adds a Back step nor jumps to the element with that id. Read it back from `currentUrl`.
+
+```ts
+import { currentUrl, setHash } from 'clarusjs/navigation'
+
+setHash('slider')                                // /components#slider, where the visitor is
+setHash('')                                      // no hash
+setHash('table', { replace: false, scroll: true }) // a Back step, and to #table
+const picked = currentUrl.get()?.hash.slice(1)   // 'slider'
+```
+
 ## Scroll {since=0.17.0}
 
 The browser handles scrolling for every page change, as it does for full page loads:

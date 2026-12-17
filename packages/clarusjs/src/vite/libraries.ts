@@ -10,6 +10,7 @@ import { findClarusFiles } from './build.ts'
 /**
  * A library the app uses: its package name, or the name with the tag prefix the app wants instead of the library's.
  * @since 0.16.0
+ * @stability stable
  * @see https://clarusjs.com/guide/components#components-from-libraries
  */
 export type LibraryOption = string | {

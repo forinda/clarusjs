@@ -4,6 +4,7 @@ export declare function form<T extends object>(values: Signal<T> | T, options?: 
 // Form
 export type Form<T> = {
     error(path: Path<T>): string;
+    issues(path: Path<T>): string[];
     readonly errors: FormError<T>[];
     touched(path: Path<T>): boolean;
     changed(path: Path<T>): boolean;

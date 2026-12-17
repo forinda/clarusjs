@@ -350,7 +350,15 @@ Every pattern that matches a path applies, and a header that several of them set
 
 Only Vite's hashed assets (`/assets/*`) are cached for a year. Files in `public/` keep their names, so they get the host's default, which on Netlify is to revalidate on every load. For fonts this shows: with `font-display: swap`, a page draws in fallback fonts until every font's revalidation comes back.
 
-Load a font from CSS under `src/` with a relative `url()` and Vite hashes it into `/assets/`. A font that stays in `public/` can be cached with a `headers` rule:
+Load a font from CSS under `src/` with a relative `url()` and Vite hashes it into `/assets/`. To preload it, give `<link rel="preload">` its path relative to the component {since=0.32.0}: the build writes the hashed URL there, the same file the CSS loads.
+
+```html
+<cl-head>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/brand.woff2">
+</cl-head>
+```
+
+A preload's `href` that starts with `./` or `../` is resolved this way when the file is there, relative to the component. Otherwise it stays as written, a URL relative to the page, and one that starts with `/` is a file in `public/`. A font that stays in `public/` can be cached with a `headers` rule:
 
 ```ts
 clarusjs({

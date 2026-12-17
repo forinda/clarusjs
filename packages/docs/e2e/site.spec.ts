@@ -5298,3 +5298,10 @@ test('#1649: a file starting with _ is private: /guide/_private is 404, its publ
   expect((await page.request.get('/guide/_private')).status()).toBe(404)
   expect((await page.request.get('/guide/routing')).status()).toBe(200)
 })
+
+test('#1191: a fence\'s {.error} is a class on its block, for CSS to style', async ({ page }) => {
+  await page.goto('/docs-sites/code-blocks')
+  const block = page.locator('.code-block.language-text.error')
+  await expect(block).toHaveCount(1)
+  await expect(block).toContainText('clicks is not defined')
+})

@@ -3,6 +3,7 @@
 /**
  * A context's name, with its value's type (type checking only). Provide with it, `provide(tabs, { value })`, and read
  * with it, `const tabs = defContext(tabsKey)`; a value of another shape is a type error on either side.
+ * @stability stable
  * @see https://clarusjs.com/guide/context
  */
 export interface ContextKey<T> {
@@ -16,6 +17,7 @@ export interface ContextKey<T> {
 /**
  * A context key islands may read, from `contextKey(name, { public: true })`: its value is written into the page.
  * Interfaces, not type aliases or intersections, so editors show both keys by name.
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#contextkey
  */
 export interface PublicContextKey<T> extends ContextKey<T> {
@@ -33,6 +35,7 @@ export interface PublicContextKey<T> extends ContextKey<T> {
  * export const tabsKey = contextKey<{ value: string }>('tabs')
  * export const themeKey = contextKey<'light' | 'dark'>('theme', { public: true }) // islands may read it
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#contextkey
  */
 export function contextKey<T>(name: string, options: { public: true }): PublicContextKey<T>

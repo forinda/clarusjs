@@ -12,6 +12,7 @@ type StandardResult<T> = { readonly value: T; readonly issues?: undefined } | { 
 /**
  * A Standard Schema (https://standardschema.dev): Zod, Valibot, ArkType… with its input and output types, and, where
  * the library has it, Standard JSON Schema's converters (for OpenAPI). Declared here, so there's no dependency.
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
 export type StandardSchemaV1<I = unknown, O = I> = {
@@ -25,11 +26,13 @@ export type StandardSchemaV1<I = unknown, O = I> = {
 }
 /**
  * What a schema accepts.
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
 export type InferInput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly input: infer I } ? I : unknown : unknown
 /**
  * What a schema gives back once valid.
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
 export type InferOutput<S> = S extends { readonly '~standard': { readonly types?: infer T } } ? NonNullable<T> extends { readonly output: infer O } ? O : unknown : unknown
@@ -37,6 +40,7 @@ export type InferOutput<S> = S extends { readonly '~standard': { readonly types?
 /**
  * `defineHandler()`'s schemas, each optional: `params` (the route's), `query`, `body` (JSON or form data, by Content-Type),
  * `response` (documents what the handler returns, not checked at runtime), and `bodyLimit` in bytes (1 MB).
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
 export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchemaV1; body?: StandardSchemaV1; response?: StandardSchemaV1; bodyLimit?: number }
@@ -44,6 +48,7 @@ export type EndpointSchemas = { params?: StandardSchemaV1; query?: StandardSchem
 /**
  * What a `defineHandler()` handler gets: the request's context with `params`, `query` and `body` parsed by their schemas
  * (without one: the route's params as strings, the query's values as strings or arrays of them, no body).
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
 export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'params'> & {
@@ -55,6 +60,7 @@ export type EndpointContext<S extends EndpointSchemas> = Omit<GuardContext, 'par
 /**
  * A handler made by `defineHandler()`: a `RequestHandler` whose type also carries its schemas and what it returns, for the
  * client's typed `api()`.
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
 export type Endpoint<S extends EndpointSchemas, R> = RequestHandler & { readonly ' io'?: { readonly schemas: S; readonly returns: R } }
@@ -133,6 +139,7 @@ function counted(request: Request, limit: number): { read: Response; over(): boo
  *   body: z.object({ name: z.string() }),
  * }, async ({ params, body }) => ({ user: await rename(params.id, body.name) }))
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#definehandler
  */
 export function defineHandler<const S extends EndpointSchemas & { response: StandardSchemaV1 }>(schemas: S & StringInputs<S>, handler: (context: EndpointContext<S>) => Returns<InferOutput<S['response']> | Response>): Endpoint<S, InferOutput<S['response']>>

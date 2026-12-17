@@ -80,6 +80,7 @@ function pathOf(field: Element, root: Element): string {
  *   <button [disabled]="f.submitting">Sign up</button>
  * </form>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
 export function form<T extends object>(values: Signal<T> | T, options: FormOptions<T> = {}): Form<T> {
@@ -98,7 +99,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   const shownAll = { on: false } // after a submit
   const forced = new Set<string>() // paths of server errors, shown at once
   let server: Record<string, string> = {}
-  let schemaIssues: Record<string, string> = {}
+  let schemaIssues: Record<string, string[]> = {} // every schema message by path: the first is the error; issues() lists them (#1014)
   let errorsNow: Record<string, string> = {} // path → message, every source, shown or not
   // As of the last refresh (which follows every change of touched, dirty or checked): paths shown, paths left.
   let shownPaths = new Set<string>()
@@ -155,13 +156,13 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
         const flag = FLAGS.find((f) => el.validity[f])
         native = options.messages?.[path] ?? (flag && options.messages?.[flag]) ?? el.validationMessage
       }
-      const message = server[path] || schemaIssues[path] || native || next[path] || ''
+      const message = server[path] || schemaIssues[path]?.[0] || native || next[path] || ''
       if (message) next[path] = message
       // The browser agrees (and :invalid matches) when the message isn't its own.
       if (server[path] || schemaIssues[path]) el.setCustomValidity(message)
     }
     // Errors on paths no field shows (a whole-object rule, a server error by another name) still count, and list.
-    for (const path of new Set([...Object.keys(schemaIssues), ...Object.keys(server)])) next[path] ??= server[path] || schemaIssues[path]!
+    for (const path of new Set([...Object.keys(schemaIssues), ...Object.keys(server)])) next[path] ??= server[path] || schemaIssues[path]![0]!
     if (failed) next[''] ??= options.messages?.schema ?? "The form couldn't be checked. Try again."
     errorsNow = next
     shownPaths = new Set(list.filter((f) => shownField(f.el, f.path)).map((f) => f.path))
@@ -208,7 +209,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
       failed = false
       for (const issue of result.issues ?? []) {
         const path = dotted(issue.path)
-        schemaIssues[path] ??= issue.message
+        ;(schemaIssues[path] ??= []).push(issue.message)
       }
       pending.set(false)
       refresh()
@@ -387,6 +388,8 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
 
   const engine: Engine<T> = {
     error(path) { version.get(); return shown(path) ? errorsNow[path] ?? '' : '' },
+    // A server error replaces the schema's list; a native message is one
+    issues(path) { const e = engine.error(path); return !e ? [] : server[path] ? [e] : schemaIssues[path] ?? [e] },
     get errors(): FormError<T>[] {
       version.get()
       const out: FormError[] = []
@@ -521,7 +524,7 @@ export function connect(ctx: Ctx, index: number, get: () => Form<any>): void {
 /** A form while rendering on the server: nothing to show yet. */
 function inert<T>(): Form<T> {
   return {
-    error: () => '', errors: [], touched: () => false, changed: () => false, dirty: false, shown: () => false, valid: true, pending: false,
+    error: () => '', issues: () => [], errors: [], touched: () => false, changed: () => false, dirty: false, shown: () => false, valid: true, pending: false,
     setErrors() {}, focus() {}, reset() {}, step: '', steps: [], next: async () => false, back() {}, go() {},
     submitting: false, submit: async () => false,
   }

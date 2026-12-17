@@ -37,6 +37,7 @@ A `Form<T>`:
 
 - **Errors:**
   - **`error(path)`**: the message shown for a field now, or `''`.
+  - **`issues(path)`** {since=0.32.0}: every message shown for a field now: all the schema's issues for it (`['At least 8 characters.', 'A digit.']`), a server error alone (it replaces them), or its native message; `[]` when none is shown. `error(path)` is the first.
   - **`errors`**: every error being shown, in document order (see [FormError](#formerror)), for a summary.
   - **`valid`**: no errors at all, shown or not.
   - **`pending`**: an async schema check or a [step check](#form) is running.

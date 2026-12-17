@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { crumb, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig } from '../src/nav.ts'
+import { crumb, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -84,4 +84,14 @@ test('#1498: holds() finds a page at any depth: the current page\'s group chain'
 test('#1498: lessons in nested groups count, and their course is the top-level group', () => {
   const config: ThemeConfig = { brand: { text: 'x' }, sections: nested }
   expect(lessonOf(config, '/guide/db/up')).toMatchObject({ prev: '/guide/db', next: '/guide/db/down', total: 5, course: 'Database' })
+})
+
+test('#1192: groupOf gives the page\'s group (numbered from 1), its title, and the page\'s place in it', () => {
+  const config: ThemeConfig = { brand: { text: 'x' }, sections: [{ key: 'book', title: 'Book', href: '/book', groups: [
+    { title: 'Start', items: [{ title: 'A', href: '/a' }] },
+    { title: 'Basics', items: [{ title: 'B', href: '/b' }, { title: 'More', items: [{ title: 'C', href: '/c' }, { title: 'D', href: '/d' }] }] },
+  ] }] satisfies Section[] }
+  expect(groupOf(config, '/c')).toEqual({ group: 2, title: 'Basics', page: 2, pages: 3 })
+  expect(groupOf(config, '/a')).toEqual({ group: 1, title: 'Start', page: 1, pages: 1 })
+  expect(groupOf(config, '/nowhere')).toBeUndefined()
 })

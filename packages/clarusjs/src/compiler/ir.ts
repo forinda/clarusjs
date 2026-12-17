@@ -152,6 +152,35 @@ function browserWork(nodes: TemplateNode[]): { because: IslandReason['because'];
 }
 
 /**
+ * #1023: a `<link rel="preload">` whose href is relative (`./x`, `../x`) preloads the built file: the href becomes an
+ * import of it (`?cl-preload`), which the Vite plugin resolves to the file's built URL (hashed into assets/, as a
+ * stylesheet's url() of it is), or, with no such file beside the component, to the href as written (a URL relative to
+ * the page, as before). Only the compiler sets `asset`, so a bound href from data is still refused.
+ */
+function preloadAssets(parsed: ParsedFile): void {
+  let n = 0
+  const visit = (nodes: TemplateNode[]): void => {
+    for (const node of nodes) {
+      if (node.type === 'element') {
+        const rel = node.attrs.filter((a) => a.name.toLowerCase() === 'rel')
+        const preload = node.tag.toLowerCase() === 'link' && rel.length === 1 && rel[0]!.kind === 'static' && typeof rel[0]!.value === 'string' && rel[0]!.value.toLowerCase().split(/\s+/).includes('preload')
+        if (preload) node.attrs = node.attrs.map((a) => {
+          if (a.kind !== 'static' || a.name.toLowerCase() !== 'href' || typeof a.value !== 'string' || !/^\.\.?\//.test(a.value)) return a
+          const name = `__cl_asset${n++}`
+          parsed.dataImports.push({ clause: name, from: `${a.value}?cl-preload`, start: a.start, clauseStart: a.start })
+          return { kind: 'prop', name: a.name, expr: name, start: a.start, asset: true }
+        })
+        visit(node.children)
+      } else if (node.type === 'if') node.branches.forEach((b) => visit(b.children))
+      else if (node.type === 'for') { visit(node.children); if (node.empty) visit(node.empty) }
+      else if (node.type === 'await') awaitLists(node).forEach(visit)
+      else if (node.type === 'fill') visit(node.children)
+    }
+  }
+  visit(parsed.nodes)
+}
+
+/**
  * The body of each <svg> an <icon> became, emitted right after its open tag. Keyed by the element object itself, so
  * visit() must emit the open tag of the node it was given: a pass that copies the element first ({ ...node, attrs })
  * would lose the body (the icon tests catch that: the svg would come out empty).
@@ -162,6 +191,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // Vite's base for root-relative URL attributes; none at '/' (the output is then exactly as without one).
   const base = options.base && options.base !== '/' ? options.base : undefined
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
+  preloadAssets(parsed)
   // An inner @for's $index on an outer loop's list (#585): the wrong row, silently.
   const outer = outerIndexIn(parsed.nodes)
   if (outer) fail(outer.message, outer.start)
@@ -895,7 +925,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         // path character after its /: a value there, if empty, could leave //host with what follows, and so could a tab or
         // line break (the browser strips them) or an entity (&#47;, decoded), so only plain URL path characters count.
         const framed = !!loads && /^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' && a.kind === 'interp' && typeof a.parts[0] === 'string' && /^\/[\w.~%!$'()*+,;=:@-]/.test(a.parts[0])
-        if (loads && !framed) fail(`${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
+        if (loads && !framed && !(a.kind === 'prop' && a.asset)) fail(`${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
         const exprs = a.kind === 'prop' ? [{ expr: a.expr, start: a.start }] : a.parts.filter((p) => typeof p !== 'string')
         for (const e of exprs) readExpr(e.expr, e.start)
         const prop = a.kind === 'prop' && !attributeOnly.has(a) ? propertyOf(node.tag, a.name) : undefined

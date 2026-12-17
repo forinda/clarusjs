@@ -161,7 +161,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // #1023. ponytail: same-origin, unencoded paths
     for (const path of fonts) {
       if (!publicFiles(builder.config.publicDir).includes(path.slice(mount.length - 1)) || headersFor(readHeaders(out), path).has('cache-control')) continue
-      builder.config.logger.warn(`clarusjs: preloaded font ${path} from public/ revalidates on every load: use url() in CSS under src/, or a headers rule (immutable, rename on change)`)
+      builder.config.logger.warn(`clarusjs: preloaded font ${path} from public/ revalidates on every load: move it under src/, load it with url() in CSS and preload it by its relative path (href="../fonts/x.woff2"), or add a headers rule (immutable, rename on change)`)
     }
     // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
     // route): their links look like the base's own. Before the redirects' old paths join the routes below.

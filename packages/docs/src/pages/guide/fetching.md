@@ -132,11 +132,11 @@ api.interceptors.request.use((config) => ({ ...config, headers: { ...config.head
 
 ```tscl
 <script>
-  import { action, invalidate, resource } from 'clarusjs/fetch'
+  import { action, resource } from 'clarusjs/fetch'
   import { api } from '~/api.ts'
   const posts = resource(({ signal }) => api.get('/posts', { signal }).then((res) => res.data), { key: () => ['posts'] })
   const remove = action((id, { signal }) => api.delete(`/posts/${id}`, { signal }), {
-    onSuccess: () => invalidate(['posts']),
+    invalidates: [['posts']],
     onError: (e) => { if (e.response?.status === 404) return false }, // gone already: no toast
   })
 </script>
@@ -175,10 +175,10 @@ A non-2xx answer still throws with `status` and `data` (the server's error body)
 
 ```tscl
 <script>
-  import { action, invalidate, request } from 'clarusjs/fetch'
+  import { action, request } from 'clarusjs/fetch'
   const remove = action((id, { signal }) => request(`/api/posts/${id}`, { method: 'DELETE', signal }), {
-    meta: { success: 'Deleted' },          // for configure()'s toast
-    onSuccess: () => invalidate(['posts']), // the lists showing posts fetch again
+    meta: { success: 'Deleted' }, // for configure()'s toast
+    invalidates: [['posts']],     // the lists showing posts fetch again
   })
 </script>
 

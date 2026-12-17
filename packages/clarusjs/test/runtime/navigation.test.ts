@@ -475,3 +475,44 @@ test('navigate(…, { scroll: false }) puts the position back as soon as the URL
     vi.unstubAllGlobals()
   }
 })
+
+// #1228: setHash() writes the #hash in place: the entry replaced, the scroll kept
+test('setHash(value) replaces the entry with #value and keeps the scroll; options say otherwise', async () => {
+  vi.resetModules()
+  const calls: { url: string; history: string | undefined }[] = []
+  const navigation = new FakeNavigation()
+  navigation.navigate = (url: string, o: { history?: string }) => (calls.push({ url: String(url), history: o?.history }), { finished: Promise.resolve() })
+  vi.stubGlobal('navigation', navigation)
+  vi.stubGlobal('scrollY', 80)
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
+  const { setHash } = await import('../../src/runtime/navigation.ts')
+  await setHash('slider')
+  expect(calls[0]).toMatchObject({ history: 'replace' })
+  expect(calls[0]!.url).toMatch(/#slider$/)
+  expect(scrollTo).toHaveBeenCalledWith(0, 80)
+  scrollTo.mockClear()
+  await setHash('#table', { replace: false, scroll: true })
+  expect(calls[1]!.url).toMatch(/#table$/)
+  expect(calls[1]!.history).not.toBe('replace')
+  expect(scrollTo).not.toHaveBeenCalled()
+  vi.unstubAllGlobals()
+})
+
+test('#1228 review: setHash(\'\') removes the hash in the history entry, with no navigation', async () => {
+  vi.resetModules()
+  const navigation = new FakeNavigation()
+  const navigate = vi.fn(() => ({ finished: Promise.resolve() }))
+  navigation.navigate = navigate
+  vi.stubGlobal('navigation', navigation)
+  history.replaceState(null, '', '/components#slider')
+  const { setHash } = await import('../../src/runtime/navigation.ts')
+  const length = history.length
+  await setHash('')
+  expect(navigate).not.toHaveBeenCalled()
+  expect(location.href).toMatch(/\/components$/)
+  expect(history.length).toBe(length)
+  await setHash('', { replace: false })
+  expect(history.length).toBe(length + 1)
+  vi.unstubAllGlobals()
+})

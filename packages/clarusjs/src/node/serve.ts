@@ -23,7 +23,7 @@ const HIDDEN = new Set(['_headers', '_redirects', '_routes.json', '.assetsignore
 
 type App = { fetch(request: Request): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
 
-/** @see https://clarusjs.com/guide/deploy#node */
+/** @stability stable @see https://clarusjs.com/guide/deploy#node */
 export type ServeOptions = {
   /** The project folder (the one with dist/). Default: the current folder. */
   root?: string
@@ -58,6 +58,7 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
  * @example
  * const site = await createListener('.')
  * createServer((req, res) => (req.url === '/healthz' ? res.end('ok') : site(req, res))).listen(3000)
+ * @stability stable
  * @see https://clarusjs.com/guide/deploy#node
  */
 export async function createListener(root = '.', options: Pick<ServeOptions, 'origin' | 'allowedHosts'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
@@ -195,6 +196,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
  * Serves a built site. Resolves once it listens.
  * @example
  * const server = await serve({ root: '.', port: 8080 })
+ * @stability stable
  * @see https://clarusjs.com/guide/deploy#node
  */
 export async function serve(options: ServeOptions = {}): Promise<Server> {

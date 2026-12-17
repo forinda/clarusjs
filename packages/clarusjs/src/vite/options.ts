@@ -10,6 +10,7 @@ import type { CspOption } from './csp.ts'
 /**
  * The Vite plugin's options: when routes render, the deploy adapter, fragment navigation, link checks, head tags, the
  * site's address, sitemap and robots, redirects, and page sources.
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#clarusjs
  */
 export type ClarusOptions = {
@@ -166,6 +167,7 @@ export type ClarusOptions = {
 }
 /**
  * Options for the app's endpoints, under `api` in the plugin's options.
+ * @stability experimental
  * @see https://clarusjs.com/reference/vite-plugin#api
  */
 export type ApiOptions = {
@@ -194,6 +196,7 @@ export type ApiOptions = {
 }
 /**
  * A folder of pages, under `pages` in the plugin's options.
+ * @stability experimental
  * @see https://clarusjs.com/reference/vite-plugin#pages
  */
 export type PagesFolder = {
@@ -204,6 +207,7 @@ export type PagesFolder = {
 }
 /**
  * A folder of endpoints, under `api.dirs` in the plugin's options.
+ * @stability experimental
  * @see https://clarusjs.com/reference/vite-plugin#apidirs
  */
 export type ApiFolder = PagesFolder & {
@@ -212,6 +216,7 @@ export type ApiFolder = PagesFolder & {
 }
 /**
  * How a build reports a broken link: fail (`'error'`), print a warning, or skip the check.
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#links
  */
 export type LinkLevel = 'error' | 'warn' | 'off'
@@ -219,9 +224,10 @@ export type LinkLevel = 'error' | 'warn' | 'off'
 /**
  * A page source: files with another extension (such as Markdown) turned into .tscl text, then compiled like any
  * page. `route` is the page's route when the file is under src/pages.
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#page-sources
  */
 export type Source = { extension: string; toTscl(code: string, file: string, context: SourceContext): string }
-/** @see https://clarusjs.com/reference/vite-plugin#page-sources
+/** @stability stable @see https://clarusjs.com/reference/vite-plugin#page-sources
  * `root`: the app root. `addDependency(file)`: another file the output depends on (rebuilt when it changes in dev). */
 export type SourceContext = { route: string; root: string; addDependency(file: string): void }

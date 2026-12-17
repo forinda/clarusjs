@@ -23,7 +23,12 @@ The inputs are `LayoutInputs`, exported from `@clarusjs/theme-docs/nav.ts`:
 
 And the slots: the default one (the page), `header-end`, `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer`. A theme has them all, even empty: a site that fills one would otherwise fail to render.
 
-`nav.ts` has what a theme needs to read `config`: `sectionKey()` (the current section), `groupsOf()` (its sidebar groups; a group's items can be groups, and `pagesIn()` lists a group's pages at every depth), `crumb()`, `pager()`, `editHref()`, `updatedOf()`. A theme imports them from the docs theme rather than copying them.
+`nav.ts` has what a theme needs to read `config`: `sectionKey()` (the current section), `groupsOf()` (its sidebar groups; a group's items can be groups, and `pagesIn()` lists a group's pages at every depth), `crumb()`, `pager()`, `editHref()`, `updatedOf()`, and `groupOf()` {since=0.13.0}, the page's top-level group for wayfinding ("Part 2, Basics, page 3 of 6"): `{ group, title, page, pages }`, numbered from 1, or `undefined` for a page in no group. A theme imports them from the docs theme rather than copying them.
+
+```ts
+const at = groupOf(config, path)
+const where = at && `Part ${at.group}, ${at.title}, page ${at.page} of ${at.pages}`
+```
 
 ## What's public
 
