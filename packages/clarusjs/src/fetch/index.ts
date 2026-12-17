@@ -476,9 +476,7 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
 }
 
 /**
- * Your app's cache keys, by name, with the arguments that follow it: declare them by merging, and `key`,
- * `invalidate()`, `setData()`, `prefetch()` and `invalidates` are checked against them. Empty (the default), every
- * key is `unknown[]`.
+ * Your app's cache keys, by name, with the arguments after it, declared by merging. Empty, keys are `unknown[]`.
  * @example
  * ```ts
  * declare module 'clarusjs/fetch' {
@@ -489,19 +487,21 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
  * @see https://clarusjs.com/guide/fetching#typed-keys
  */
 export interface Keys {}
-/** @internal The keys a map declares: `[name, ...arguments]`, for each name. */
+/** @internal */
+// The keys a map declares: `[name, ...arguments]`, for each name.
 export type CacheKeyFrom<M> = { [K in keyof M & string]: M[K] extends unknown[] ? [K, ...M[K]] : never }[keyof M & string]
 type Starts<T extends unknown[]> = T extends [...infer H, unknown] ? T | Starts<H> : T
-/** @internal Any start of one of those keys, `[]` included, as invalidate() takes. */
+/** @internal */
+// Any start of one of those keys, `[]` included, as invalidate() takes.
 export type KeyPrefixFrom<M> = Starts<CacheKeyFrom<M>>
 /**
- * A cache key: one of `Keys`' when the app declared them, else any array.
+ * A cache key: one of `Keys`', else any array.
  * @stability experimental
  * @see https://clarusjs.com/guide/fetching#typed-keys
  */
 export type CacheKey = keyof Keys extends never ? unknown[] : CacheKeyFrom<Keys>
 /**
- * What `invalidate()` takes: the start of a cache key (`['posts']` for every page of posts).
+ * The start of a cache key, as `invalidate()` takes.
  * @stability experimental
  * @see https://clarusjs.com/guide/fetching#typed-keys
  */

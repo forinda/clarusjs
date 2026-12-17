@@ -61,11 +61,9 @@ export function iconElement(node: Element, file: string, source: string, icon: I
 type If = Extract<TemplateNode, { type: 'if' }>
 type Node = { type: string; [k: string]: any } // ESTree, as acorn gives it
 
-/**
- * `<icon [name]="x" [map]="{ key: 'set:name' }" />` (#777) as the @if chain over static icons that it means: one
- * branch per distinct icon, each a static <icon> with the tag's other attributes. null for an <icon> without [map].
- * The map is an object literal on the tag or a top-level const of the component's script: read here, at build time.
- */
+// `<icon [name]="x" [map]="{ key: 'set:name' }" />` (#777) as the @if chain over static icons that it means: one
+// branch per distinct icon, each a static <icon> with the tag's other attributes. null for an <icon> without [map].
+// The map is an object literal on the tag or a top-level const of the component's script: read here, at build time.
 export function iconMap(node: Element, parsed: ParsedFile, file: string, source: string): If | null {
   const fail = (text: string): never => { throw new ClarusError(text, file, source, node.start) }
   const map = node.attrs.find((a) => a.name === 'map')
