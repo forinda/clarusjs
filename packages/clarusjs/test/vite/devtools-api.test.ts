@@ -33,6 +33,8 @@ beforeAll(async () => {
   symlinkSync(resolve(root, '../outside2'), resolve(root, 'src/components/linked'), 'junction') // in the root by name only
   w('src/pages/via-link.tscl', "@import linked from '../components/linked/linked.tscl'\n<linked />\n")
   w('src/pages/admin/100%.ts', 'export const GET = () => new Response()\n')
+  w('..cache/widget.tscl', '<script>\n  let n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
+  w('src/pages/dots.tscl', "@import widget from '../../..cache/widget.tscl'\n<widget />\n")
   w('src/pages/api/util.ts', 'export const twice = (n: number) => n * 2\n')
   mkdirSync(resolve(root, 'node_modules'), { recursive: true })
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
@@ -47,7 +49,7 @@ afterAll(async () => { await server?.close() })
 test('routes(): each page and endpoint, with where its parts are; helpers are not routes', () => {
   const routes = api.routes()
   // In the server's order: literal segments before params.
-  expect(routes.map((r) => [r.pattern, r.kind])).toEqual([['/admin/100%', 'endpoint'], ['/api/re', 'endpoint'], ['/far', 'page'], ['/', 'page'], ['/via-link', 'page'], ['/api/items/[id]', 'endpoint'], ['/admin/[id]', 'page']])
+  expect(routes.map((r) => [r.pattern, r.kind])).toEqual([['/admin/100%', 'endpoint'], ['/api/re', 'endpoint'], ['/dots', 'page'], ['/far', 'page'], ['/', 'page'], ['/via-link', 'page'], ['/api/items/[id]', 'endpoint'], ['/admin/[id]', 'page']])
   const at = (pattern: string) => routes.find((r) => r.pattern === pattern)!
   expect(at('/admin/[id]')).toEqual({
     pattern: '/admin/[id]', kind: 'page', file: 'src/pages/admin/[id].tscl', mode: 'server', params: ['id'],
@@ -72,7 +74,7 @@ test('components(): each component scope id to its file', () => {
 
 test('rule 2: every path in the answers is from the project root, never outside it', () => {
   const paths = [...api.routes().flatMap((r) => [r.file, ...r.layouts, ...r.guards, ...(r.loaders.page ? [r.loaders.page] : []), ...r.loaders.layouts, ...r.mayShip]), ...Object.values(api.components())]
-  for (const p of paths) expect(p, p).toMatch(/^(?!\/|[A-Za-z]:|\.\.)/)
+  for (const p of paths) expect(p, p).toMatch(/^(?!\/|[A-Za-z]:|\.\.(\/|$))/) // ..cache/ is a folder name, not a step up
 })
 
 test('the dev server injects the devtools client only once a devtools plugin has set one', async () => {
@@ -119,4 +121,12 @@ test('#1657 review: a component reached through a symlink to outside the root is
 
 test('#1657 review: a page param that fails to decode falls through to the endpoints, as the server does', () => {
   expect(api.match('/admin/100%')).toEqual({ pattern: '/admin/100%', kind: 'endpoint', params: {} })
+})
+
+test('#1657 review: a folder whose name starts with .. is still inside the root', () => {
+  expect(api.routes().find((r) => r.pattern === '/dots')!.mayShip).toEqual(['..cache/widget.tscl'])
+})
+
+test('#1657 review: an all-slash path is no route, as the server has it', () => {
+  expect(api.match('//')).toBeNull()
 })

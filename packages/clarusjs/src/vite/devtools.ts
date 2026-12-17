@@ -49,7 +49,11 @@ const loadOf = (file: string) => file.replace(/(\.[^./]+)?$/, '.load.ts')
 const insideOf = (root: string) => {
   const real = (f: string) => { try { return realpathSync(f) } catch { return '' } }
   const top = real(root)
-  return (rel: string) => { const f = real(resolve(root, rel)); return !!f && !!top && !relative(top, f).startsWith('..') && !isAbsolute(relative(top, f)) }
+  return (rel: string) => {
+    const f = real(resolve(root, rel))
+    const up = relative(top, f)
+    return !!f && !!top && up !== '..' && !up.startsWith(`..${sep}`) && !isAbsolute(up) // a folder named ..cache is inside
+  }
 }
 // An endpoint's methods; none listed when its exports can't be read (export * from …).
 const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
@@ -79,7 +83,7 @@ export function devtoolsApi(root: () => string, files: Files, modes: () => ModeT
     // As the server: pages first, then endpoints, each the first that matches. A param that can't be decoded ends that
     // phase (a page's falls through to the endpoints; an endpoint's is a 404), and a trailing slash is dropped.
     match(path) {
-      const at = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
+      const at = path.length > 1 ? path.replace(/\/+$/, '') : path // '//' trims to '', no route
       const all = routes()
       for (const kind of ['page', 'endpoint'] as const) {
         for (const r of all.filter((x) => x.kind === kind)) {
