@@ -1,5 +1,16 @@
 # @clarusjs/content
 
+## 0.14.0
+
+### Minor Changes
+
+- [#1668](https://github.com/forinda/clarusjs/pull/1668) [`3566b57`](https://github.com/forinda/clarusjs/commit/3566b5724a280ff8bc1fd8b329b7082a7202c938) Thanks [@forinda](https://github.com/forinda)! - A fenced code block takes classes in its info string ([#1191](https://github.com/forinda/clarusjs/issues/1191)): ` ```text {.error} ` renders `<div class="code-block language-text error">`, so a site can style kinds of output apart with CSS only. Several work (`{.error .wide}`), in braces of their own next to `{1,3}` line highlights.
+
+### Patch Changes
+
+- Updated dependencies [[`756d9ae`](https://github.com/forinda/clarusjs/commit/756d9aed84d1c2aaebd936f0db78ff5817b1967a), [`48ca3b1`](https://github.com/forinda/clarusjs/commit/48ca3b190ac08e249b57726ff779e7830d2d05f1), [`34a8f16`](https://github.com/forinda/clarusjs/commit/34a8f162a3937fc8e2611f8792101755492fa4e7), [`31c53fe`](https://github.com/forinda/clarusjs/commit/31c53fe6b88684bb5f0d723d26115bd63a1b8526), [`8eb8a76`](https://github.com/forinda/clarusjs/commit/8eb8a76c9827024976d54f690e4bd4b5d81a6720), [`fc94fbd`](https://github.com/forinda/clarusjs/commit/fc94fbd778d9de467e173ff10f416028b74e1f40), [`756d9ae`](https://github.com/forinda/clarusjs/commit/756d9aed84d1c2aaebd936f0db78ff5817b1967a), [`dd89a85`](https://github.com/forinda/clarusjs/commit/dd89a85402fd1b5986db2ddcc645ae31465d4d85), [`a620ab6`](https://github.com/forinda/clarusjs/commit/a620ab6140450eb1a88401632e3095aee30f78ab), [`03d5ca6`](https://github.com/forinda/clarusjs/commit/03d5ca6539c6e4906b5d36625eee7fab145a6831), [`7a11f68`](https://github.com/forinda/clarusjs/commit/7a11f6819368dd6ed8ecaab1c315226d5a7822e4), [`da7e19a`](https://github.com/forinda/clarusjs/commit/da7e19a5970580f784bed77581fd90430f12bd9e), [`1ded070`](https://github.com/forinda/clarusjs/commit/1ded070f3930282f1b52d05ecbf5f06252c4e7df), [`82bb561`](https://github.com/forinda/clarusjs/commit/82bb5618bd3d6399ff33b6a6a330403219000e15), [`8379871`](https://github.com/forinda/clarusjs/commit/83798718c0d6070194e2221204fb79a1b295b187), [`5879fc7`](https://github.com/forinda/clarusjs/commit/5879fc7ca546c7b13ff3e04362b3d663302ca0e5)]:
+  - clarusjs@0.32.0
+
 ## 0.13.3
 
 ### Patch Changes

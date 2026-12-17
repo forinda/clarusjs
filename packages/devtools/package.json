@@ -1,6 +1,6 @@
 {
   "name": "@clarusjs/devtools",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Devtools for clarusjs while vite dev runs: routes and where each part runs, components and islands on the page.",
   "type": "module",
   "license": "MIT",
