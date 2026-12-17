@@ -136,6 +136,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const html = rootLinks(readFileSync(resolve(out, routeToFile('/404')), 'utf8'), basePath(builder.config.base))
       writeFileSync(resolve(out, routeToFile('/404')), html)
       writeFileSync(resolve(out, '404.html'), html)
+    } else {
+      builder.config.logger.warn("clarusjs: no 404 page: unknown addresses get the host's own page (Netlify's \"Page not found\"). Add 404.tscl to the pages folder (a page built ahead, not a client route): https://clarusjs.com/guide/routing#error-pages")
     }
     // 500.html, for hosts that serve it when something fails: the 500 page, with links from the site root.
     if (pageRoutes.includes('/500') && !clientRoutes.includes('/500')) {
