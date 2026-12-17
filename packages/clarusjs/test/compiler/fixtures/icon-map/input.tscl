@@ -1,0 +1,9 @@
+{{-- <icon [name] [map]> (#777): the @if chain over static icons it stands for; in an island the listed icons ride in its code. --}}
+<script lang="ts">
+  let tab = state<'launch' | 'go' | 'fav'>('launch')
+</script>
+
+<nav>
+  <icon [name]="tab" [map]="{ launch: 'test:rocket', go: 'test:rocket', fav: 'test:star' }" class="tab-icon" />
+  <button type="button" (click)="tab = 'fav'">Favourites</button>
+</nav>

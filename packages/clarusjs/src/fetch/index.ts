@@ -48,7 +48,7 @@ export type ResourceOptions<T> = {
    */
   refetch?: { interval?: number; focus?: boolean; onStart?: boolean }
   /** Cache answers by this key (`['items', { page }]`), page-wide: seen keys need no request until invalidated. */
-  key?: () => unknown[] | undefined | null | false
+  key?: () => CacheKey | undefined | null | false
   /** With `key`: refetch cached answers older than this (ms). Unset: fresh until invalidated. */
   stale?: number
   /** With `key`: keep an unshown answer this long (ms, default 5 min). */
@@ -343,7 +343,7 @@ export type ActionOptions<I, R> = {
   concurrency?: 'join' | 'latest'
   /** The cache keys the call changes (`[['posts'], ['post', id]]`, or a function of its input): invalidated when it
    * succeeds, before `onSuccess`, as `invalidate()` of each. */
-  invalidates?: unknown[][] | ((input: I) => unknown[][])
+  invalidates?: KeyPrefix[] | ((input: I) => KeyPrefix[])
 } & Callbacks<R, I>
 
 /** Rejects with the signal's reason when it aborts: a call ends on cancel or timeout even if it ignores `signal`. */
@@ -476,6 +476,44 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
 }
 
 /**
+ * Your app's cache keys, by name, with the arguments after it, declared by merging. Empty, keys are `unknown[]`.
+ * @example
+ * ```ts
+ * declare module 'clarusjs/fetch' {
+ *   interface Keys { items: [query: { page: number }]; posts: []; user: [id: string] }
+ * }
+ * ```
+ * @stability experimental
+ * @see https://clarusjs.com/guide/fetching#typed-keys
+ */
+export interface Keys {}
+// The keys a map declares: `[name, ...arguments]`, for each name.
+/** @internal */
+export type CacheKeyFrom<M> = { [K in keyof M & string]: M[K] extends unknown[] ? [K, ...M[K]] : never }[keyof M & string]
+// Every start of a tuple, [] included, element by element, so optional and rest elements keep their shorter prefixes
+// (#1669 review): [a: string, ...b: string[]] gives [] | [string] | [string, ...string[]].
+type Starts<T extends unknown[]> = T extends [] ? []
+  : T extends [infer H, ...infer R] ? [] | [H, ...Starts<R>]
+  : number extends T['length'] ? T // a rest tail (and optionals before it) already takes any length
+  : T extends [(infer H)?, ...infer R] ? [] | [H, ...Starts<R>]
+  : T
+// Any start of one of those keys, `[]` included, as invalidate() takes.
+/** @internal */
+export type KeyPrefixFrom<M> = Starts<CacheKeyFrom<M>>
+/**
+ * A cache key: one of `Keys`', else any array.
+ * @stability experimental
+ * @see https://clarusjs.com/guide/fetching#typed-keys
+ */
+export type CacheKey = keyof Keys extends never ? unknown[] : CacheKeyFrom<Keys>
+/**
+ * The start of a cache key, as `invalidate()` takes.
+ * @stability experimental
+ * @see https://clarusjs.com/guide/fetching#typed-keys
+ */
+export type KeyPrefix = keyof Keys extends never ? unknown[] : KeyPrefixFrom<Keys>
+
+/**
  * Mark every cached answer whose key starts with `prefix` (element by element) as stale: the resources showing one
  * fetch it again now, the others when next used. With no prefix: everything.
  * @example
@@ -486,9 +524,9 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
  * @stability stable
  * @see https://clarusjs.com/reference/fetch#invalidate
  */
-export function invalidate(prefix: unknown[] = []): void {
+export function invalidate(prefix: KeyPrefix = [] as KeyPrefix): void {
   if (!browser) return
-  const parts = prefix.map((p) => hash(p))
+  const parts = (prefix as unknown[]).map((p) => hash(p))
   group(() => {
     for (const e of cache.values()) {
       if (!parts.every((p, i) => i < e.key.length && hash(e.key[i]) === p)) continue
@@ -509,7 +547,7 @@ export function invalidate(prefix: unknown[] = []): void {
  * @stability stable
  * @see https://clarusjs.com/reference/fetch#setdata
  */
-export function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => T)): void {
+export function setData<T>(key: CacheKey, value: T | ((prev: T | undefined) => T)): void {
   if (!browser) return
   const e = entryOf(key)
   store(e, typeof value === 'function' ? (value as (prev: T | undefined) => T)(e.value as T | undefined) : value, ++e.seq)
@@ -525,7 +563,7 @@ export function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => 
  * @stability stable
  * @see https://clarusjs.com/reference/fetch#prefetch
  */
-export function prefetch<T>(key: unknown[], fetcher: (ctx: { signal: AbortSignal }) => T | Promise<T>): Promise<void> {
+export function prefetch<T>(key: CacheKey, fetcher: (ctx: { signal: AbortSignal }) => T | Promise<T>): Promise<void> {
   if (!browser) return Promise.resolve()
   const e = entryOf(key)
   const p = e.has && !e.invalid ? Promise.resolve() : e.pending ?? track(e, (async () => fetcher({ signal: new AbortController().signal }))())

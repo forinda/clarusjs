@@ -22,7 +22,7 @@ clarusjs check [dir] [--json] [--strict] [--fix]
 | `--strict` | fail on [lint](/guide/lint) warnings too |
 | `--fix` | apply lint [fixes](/guide/lint#fixes) to the `.tscl` files, then check |
 
-Exits with 1 when there are errors, or with `--strict`, any warning. See [Type checking](/guide/type-checking) for what it checks and how to run it in CI.
+Exits with 1 when there are errors, or with `--strict`, any warning, and when the folder has no `.tscl` files or pages to check {since=0.32.0}, so a wrong path in CI fails (the message goes to stderr; with `--json`, stdout is `[]`). See [Type checking](/guide/type-checking) for what it checks and how to run it in CI.
 
 ## clarusjs explain
 

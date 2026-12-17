@@ -1,0 +1,44 @@
+{{-- The Icons guide's live example: <icon [map]> draws the icon for the picked key. --}}
+
+<script lang="ts">
+  const ICONS = { overview: 'lucide:layout-dashboard', vendors: 'lucide:users', settings: 'lucide:settings' } as const
+  let pick = state<keyof typeof ICONS>('overview')
+</script>
+
+<div class="icon-map-demo">
+  <p class="icon-map-demo-shown" aria-live="polite"><icon [name]="pick" [map]="ICONS" /> {{ pick }}</p>
+  <div role="group" aria-label="Pick an icon">
+    <button type="button" [aria-pressed]="pick === 'overview' ? 'true' : 'false'" (click)="pick = 'overview'">overview</button>
+    <button type="button" [aria-pressed]="pick === 'vendors' ? 'true' : 'false'" (click)="pick = 'vendors'">vendors</button>
+    <button type="button" [aria-pressed]="pick === 'settings' ? 'true' : 'false'" (click)="pick = 'settings'">settings</button>
+  </div>
+</div>
+<style scoped>
+  .icon-map-demo {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 8px 0 20px;
+  }
+  .icon-map-demo-shown {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 9em;
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .icon-map-demo button {
+    padding: 6px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .icon-map-demo button[aria-pressed='true'] {
+    border-color: var(--accent);
+  }
+</style>

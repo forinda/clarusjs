@@ -8,8 +8,16 @@ const DAY = 24 * 60 * 60 * 1000
 
 type Section = { url: string; heading: string; text: string }
 
-/** A heading's anchor, as the docs site makes it (@clarusjs/content's slugify). */
-const slugify = (text: string) => text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-') || 'section'
+/**
+ * A heading's anchor, as the docs site makes it: a copy of @clarusjs/content's slugify (packages/content/src/index.ts),
+ * which this package can't depend on. Keep the two the same.
+ */
+const slugify = (text: string): string => text.toLowerCase().replace(/((?:[^\p{scx=Latin}\p{scx=Zyyy}\p{scx=Zinh}\p{M}]\p{M}*)+)|[^]/gu, (s, other?: string) => (other
+  ? s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')
+  : s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, ''))).trim().replace(/[\s_-]+/g, '-') || 'section'
+// {since=0.16.0} badges and a trailing {#id} aren't part of a heading's text (@clarusjs/content's rules)
+const VERSION = /\s*\{(?:since|deprecated|removed)=\d+\.\d+\.\d+(?:\s+(?:since|deprecated|removed)=\d+\.\d+\.\d+)*\}/g
+const OWN_ID = /\s*\{#([\p{L}\p{N}_.:-]+)\}$/u
 
 /** Each page's sections: its top (before the first ##) and each ## or ### heading, with its URL and #anchor. */
 export function sections(full: string): Section[] {
@@ -21,12 +29,20 @@ export function sections(full: string): Section[] {
     let fence = false
     // The page's top section is headed by its title (the # line).
     let current: Section = { url, heading: /^# (.+)/m.exec(body)?.[1] ?? '', text: '' }
+    const used = new Set<string>() // ids are unique within the page: a repeat gets -1, -2
     for (const line of body.split('\n')) {
       if (/^\s*```/.test(line)) fence = !fence
       const h = !fence && /^#{2,3} (.+)/.exec(line)
       if (h) {
         if (current.text.trim()) out.push(current)
-        current = { url: `${url}#${slugify(h[1]!)}`, heading: h[1]!, text: '' }
+        const own = OWN_ID.exec(h[1]!)
+        // Badges only outside inline code, as the site's renderer reads them (#1669 review): `{since=1.0.0}` is code; an escaped \` isn't a delimiter.
+        const heading = h[1]!.slice(0, own?.index).split(/((?<!\\)`[^`]*`)/).map((part, i) => (i % 2 ? part : part.replace(VERSION, ''))).join('').trim()
+        const base = own?.[1] ?? slugify(heading)
+        let id = base
+        for (let n = 1; used.has(id); n++) id = `${base}-${n}`
+        used.add(id)
+        current = { url: `${url}#${id}`, heading, text: '' }
       }
       current.text += line + '\n'
     }

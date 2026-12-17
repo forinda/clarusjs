@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Folding for `@if`, `@else`, `@for`, `@empty`, `@await`, `@then`, `@catch` and `@slot` blocks and `{{-- --}}` comments (#879), next to the tags' own.
+- The bundled `clarusjs check` exits with 1 when its folder has nothing to check (#873). Nothing changes in the editor.
+- The bundled compiler and `clarusjs check` support `<icon [name] [map]>` (#777): the editor types `[name]` against the map's keys and reports a map it can't read at the tag.
+- The `attribute-name` lint rule says what to write instead of Vue, Angular or Svelte syntax (`@click` → `(click)`, `:title` → `[title]`, `v-if` → `@if`, `v-model` → `[(value)]`) (#874).
 - The bundled compiler turns a `<link rel="preload">`'s relative `href` (`./x`, `../x`) into an import of the file (#1023), as the build does. Nothing changes in the editor.
 - The bundled `clarusjs check` warns about a page with state that renders the document (`<html>`), itself or through a layout component: it never attaches (#1642).
 - The bundled compiler records why each component is an island (#1654), for `clarusjs explain` and devtools. Nothing changes in the editor yet.

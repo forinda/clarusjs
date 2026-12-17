@@ -80,6 +80,41 @@ export type LintRuleDef = { name: string; check(context: LintContext): void }
 // SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
 const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata)$/
 const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress'])
+/** Vue, Angular and Svelte attribute syntax (#874): the clarusjs form, or undefined. */
+function foreignSyntax(a: Attr, el: LintElement, component: boolean): string | undefined {
+  // Only plain attributes can be another framework's syntax, and Angular's [(ngModel)] (parsed as a model): (bind:x)
+  // is an event and [v-model] a prop, both valid here (#1669 review).
+  if (a.kind !== 'static' && !(a.kind === 'model' && a.name === 'ngModel')) return undefined
+  const name = a.kind === 'model' ? '[(ngModel)]' : a.name
+  const say = (from: string, to: string) => `"${name}" is ${from} syntax: ${to}`
+  // Two-way binding as the compiler takes it: [(value)] on input/select/textarea, [(checked)] on a checkbox input,
+  // any model on a component.
+  const type = el.attrs.find((x) => x.kind === 'static' && x.name === 'type')
+  const checkbox = el.tag === 'input' && type?.kind === 'static' && type.value === 'checkbox'
+  const control = ['input', 'select', 'textarea'].includes(el.tag)
+  const none = `two-way binding is for input, select, textarea and components: on <${el.tag}>, handle an event such as (input)="…"`
+  const model = component ? 'write [(name)]="…" with the name of the component\'s model' : checkbox ? 'write [(checked)]="…" for a boolean, or [(value)]="…" with a value attribute for a list' : control ? 'write [(value)]="…"' : none
+  const wrapIf = 'wrap the element in @if (…) { … }'
+  const wrapFor = 'wrap the element in @for (x of xs; track x.id) { … }'
+  let m: RegExpExecArray | null
+  if ((m = /^(?:@|v-on:)([\w.-]+)$/.exec(name))) return say('Vue', `write (${m[1]})="…"`)
+  if ((m = /^(?::|v-bind:)([\w.-]+)$/.exec(name))) return say('Vue', `write [${m[1]}]="…"`)
+  if (name === 'v-if') return say('Vue', wrapIf)
+  if (name === 'v-for') return say('Vue', wrapFor)
+  if (name === 'v-show') return say('Vue', 'write [hidden]="!(…)"')
+  if (name === 'v-model') return say('Vue', model)
+  if (name === '*ngIf') return say('Angular', wrapIf)
+  if (name === '*ngFor') return say('Angular', wrapFor)
+  if (name === '[(ngModel)]') return say('Angular', model)
+  if ((m = /^bind:([\w-]+)$/.exec(name))) {
+    const prop = m[1]!
+    if (prop === 'this') return say('Svelte', 'to work with the element itself, give it a [use] behaviour')
+    if (component) return say('Svelte', `write [(${prop})]="…" (if ${prop} is the component's model)`)
+    if (!control) return say('Svelte', none)
+    if ((prop === 'value' && !checkbox) || (prop === 'checked' && el.tag === 'input')) return say('Svelte', `write [(${prop})]="…"`)
+    return say('Svelte', `an element binds two ways only with [(value)] or [(checked)]: handle (change)="…" and read $event.target.${prop}`)
+  }
+}
 const IGNORE_RE = /\{\{--\s*clarusjs-ignore\b([\w\s,-]*?)\s*--\}\}/g
 
 function* elements(nodes: TemplateNode[]): Generator<LintElement> {
@@ -443,6 +478,10 @@ export const lintRules: LintRuleDef[] = [
     check({ elements: all, components, report }) {
       const foreign = new Set(all.filter((e) => e.tag === 'svg' || e.tag === 'math').flatMap((e) => [...elements(e.children)]))
       for (const el of all) for (const a of el.attrs) {
+        // #874: another framework's syntax, said in ours; on any element. No fix: the value's meaning differs
+        // (Vue's @click="go" is a reference, (click) wants a call)
+        const other = foreignSyntax(a, el, components.has(el.tag))
+        if (other) { report(a.start, other); continue }
         if (a.kind === 'event' || a.kind === 'model') continue
         const at = a.start + (a.kind === 'prop' ? 1 : 0)
         const fix = (text: string) => ({ start: at, end: at + a.name.length, text })
@@ -457,6 +496,7 @@ export const lintRules: LintRuleDef[] = [
         if (HTML_ATTRS.has(name) || /^(data-|aria-|on|\.\.\.$|(use|engine|verbatim)$|(class|style)\.)/.test(name) || name.includes(':')) continue
         // A DOM property with no attribute, bound ([indeterminate], [srcObject]): the browser sets it (#1247).
         if (a.kind === 'prop' && propertyOf(el.tag, a.name)) continue
+        if (el.tag === 'icon' && name === 'map') continue // <icon [map]> (#777)
         const html = a.name === 'className' ? 'class' : a.name === 'htmlFor' ? 'for' : a.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
         if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, `<${el.tag}> has no attribute "${a.name}": write ${html}`, fix(html))
         else {

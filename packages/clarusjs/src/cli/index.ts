@@ -27,6 +27,9 @@ program
     // With --json, stdout is the diagnostics only: the files it rewrote go to stderr.
     for (const file of result.fixed ?? []) (options.json ? console.error : console.log)(`fixed ${file}`)
     if (options.json) console.log(result.json)
+    // Nothing checked (#873): said on stderr, so --json's stdout stays the diagnostics
+    if (!result.diagnostics.length && result.exitCode) console.error(result.text)
+    else if (options.json) return void (process.exitCode = result.exitCode)
     else if (result.diagnostics.length) {
       const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
       const errors = result.diagnostics.filter((d) => d.severity === 'error').length

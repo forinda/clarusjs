@@ -83,6 +83,8 @@ export type ThemeConfig = {
   brand: { text: string; accent?: string; logo?: string }
   /** The site's public address, for structured data (no trailing slash). */
   siteUrl?: string
+  /** The pages' language, as `<html lang>` (default 'en'). */
+  lang?: string
   sections: readonly Section[]
   /** Icon links at the right of the header (GitHub, npm…). */
   social?: readonly Social[]

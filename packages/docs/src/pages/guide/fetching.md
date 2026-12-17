@@ -260,6 +260,24 @@ Give a resource a `key`, and its answers are cached by it: a key seen before com
 - **`setData(key, fn)`** changes a cached answer right away (an optimistic edit); **`prefetch(key, fetcher)`** fetches one ahead.
 - **Memory.** An answer nothing shows is dropped after 5 minutes (`keep`). The cache lives in the page: it survives [fragment navigation](./fragment-navigation.md), not a full reload. Without the [client router](/guide/client-routes) or `fragments: true`, a link to another page, `navigate()` and [`setSearch()`](/guide/navigation#query-strings) all load a new document (a link to a `#section` of the same page doesn't), so a filter or page number kept in the query starts the cache empty each time.
 
+### Typed keys {since=0.32.0}
+
+A key is any array, so a typo like `invalidate(['post'])` for `['posts', …]` compiles and matches nothing. Declare your keys once, by name with the arguments that follow it, and every `key`, `invalidate()`, `setData()`, `prefetch()` and action `invalidates` is checked against them:
+
+```ts
+// src/keys.d.ts
+import 'clarusjs/fetch'
+
+declare module 'clarusjs/fetch' {
+  interface Keys {
+    posts: [page: number]
+    user: [id: string]
+  }
+}
+```
+
+Then `key: () => ['posts', page]` and `invalidate(['posts'])` type-check, and `invalidate(['post'])` or `['posts', 'two']` are errors. `invalidate()` takes any start of a key: `[]`, `['posts']` or `['posts', 2]`. Without the declaration, keys stay any array. Types only: nothing changes in the browser.
+
 ## On the server
 
 `clarusjs/fetch` is for the browser: nothing is fetched while the server renders the page. To fetch on the server, so the data is in the HTML and no JavaScript ships, `await` in a `<script server>`. It runs while the page renders (at build for a static route, per request for a server one), its imports stay on the server (`node:` modules too), and its names are there for the template.

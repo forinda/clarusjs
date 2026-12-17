@@ -17,7 +17,7 @@ export type Action<I, R> = {
 export type ActionOptions<I, R> = {
     timeout?: number;
     concurrency?: 'join' | 'latest';
-    invalidates?: unknown[][] | ((input: I) => unknown[][]);
+    invalidates?: KeyPrefix[] | ((input: I) => KeyPrefix[]);
 } & Callbacks<R, I>;
 
 // api
@@ -85,6 +85,9 @@ export type Batch<T> = {
     get(key: string): Promise<T>;
 };
 
+// CacheKey
+export type CacheKey = keyof Keys extends never ? unknown[] : CacheKeyFrom<Keys>;
+
 // Callbacks
 export type Callbacks<T, I = void> = {
     onSuccess?(value: T, input: I): unknown;
@@ -117,16 +120,23 @@ export type Handlers = {
 };
 
 // invalidate
-export declare function invalidate(prefix?: unknown[]): void;
+export declare function invalidate(prefix?: KeyPrefix): void;
 
 // json
 export declare const json: <T = any>(url: string | URL, options?: RequestOptions) => Promise<T>;
+
+// KeyPrefix
+export type KeyPrefix = keyof Keys extends never ? unknown[] : KeyPrefixFrom<Keys>;
+
+// Keys
+export interface Keys {
+}
 
 // ndjson
 export declare function ndjson<T = any>(source: StreamSource, options?: RequestOptions): AsyncIterable<T>;
 
 // prefetch
-export declare function prefetch<T>(key: unknown[], fetcher: (ctx: {
+export declare function prefetch<T>(key: CacheKey, fetcher: (ctx: {
     signal: AbortSignal;
 }) => T | Promise<T>): Promise<void>;
 
@@ -175,7 +185,7 @@ export type ResourceOptions<T> = {
         focus?: boolean;
         onStart?: boolean;
     };
-    key?: () => unknown[] | undefined | null | false;
+    key?: () => CacheKey | undefined | null | false;
     stale?: number;
     keep?: number;
     timeout?: number;
@@ -212,7 +222,7 @@ export type ServerSentEvent = {
 };
 
 // setData
-export declare function setData<T>(key: unknown[], value: T | ((prev: T | undefined) => T)): void;
+export declare function setData<T>(key: CacheKey, value: T | ((prev: T | undefined) => T)): void;
 
 // StreamSource
 export type StreamSource = string | URL | Response | ReadableStream<Uint8Array> | null;

@@ -63,6 +63,9 @@ test('vite preview serves server routes through the built handler', async () => 
     expect(unscoped(await (await fetch(`http://localhost:${port}/blog/hello`)).text())).toContain('<h1>Post hello</h1>')
     expect((await fetch(`http://localhost:${port}/blog/other`)).status).toBe(404)
     expect((await fetch(`http://localhost:${port}/account/%E0%A4%A`)).status).toBe(400) // malformed escape: a 400, not a crash (#55)
+    const missing = await fetch(`http://localhost:${port}/api/hello?missing`) // an endpoint's own 404 (#872)
+    expect(missing.status).toBe(404)
+    expect(await missing.json()).toEqual({ error: 'no such greeting' })
   } finally {
     await server.close()
   }

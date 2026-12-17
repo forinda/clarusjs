@@ -159,7 +159,9 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `registerViews(import.meta.glob(${glob(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}))\n` +
     `export { render }\n` +
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
-    `export const __cl_endpoints = import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))})\n` +
+    // Vite's glob skips dot folders: .well-known's endpoints (#872) get one of their own, exhaustive only there
+    // (exhaustive also searches node_modules).
+    `export const __cl_endpoints = { ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}), ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/.well-known/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}, { exhaustive: true }) }\n` +
     `export default createHandler(import.meta.glob(${glob(pageDirs.flatMap((d) => extensions.map((e) => `${d}/**/*${e}`)))}), {\n` +
     `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
     `  data: import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/*.load.ts`))}),\n` +
@@ -170,9 +172,10 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // A folder layout's +layout.load.ts too (#472): a glob of its own, since the ! above would drop it.
     `  componentData: { ...import.meta.glob(${glob(['/src/**/*.load.ts', ...pageDirs.map((d) => `!${d}/**`)])}), ...import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/+layout.load.ts`))}) },\n` +
     // Endpoints: the other .ts files in the route folders, exporting GET, POST, … (see the server reference).
-    `  guards: import.meta.glob(${glob(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}),\n` +
+    // .well-known's guards and configs too (#1669 review): its endpoints are found, so its +guard.ts must run.
+    `  guards: { ...import.meta.glob(${glob(dirs.map((d) => `${d}/**/+guard.{ts,js,mts,mjs}`))}), ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+guard.{ts,js,mts,mjs}`))}, { exhaustive: true }) },\n` +
     // Folder options for endpoints (#1621), loaded with the server: a route's body limit is known before its body is read.
-    `  configs: import.meta.glob(${glob(dirs.map((d) => `${d}/**/+config.{ts,js,mts,mjs}`))}, { eager: true }),\n` +
+    `  configs: { ...import.meta.glob(${glob(dirs.map((d) => `${d}/**/+config.{ts,js,mts,mjs}`))}, { eager: true }), ...import.meta.glob(${glob(dirs.map((d) => `${d}/.well-known/**/+config.{ts,js,mts,mjs}`))}, { eager: true, exhaustive: true }) },\n` +
     `  endpoints: __cl_endpoints,\n` +
     // Helper modules (#1595): .ts files there that export no method, read from their source; not server routes.
     `  helpers: ${JSON.stringify(helperModules(root, folders))},\n` +

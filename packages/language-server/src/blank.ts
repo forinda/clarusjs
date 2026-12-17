@@ -4,7 +4,8 @@
 // parses, and this must answer anyway.
 
 export type Range = [number, number]
-export type Scan = { blank: Range[]; styles: Range[]; scripts: Range[] }
+/** folds (#879): each template block, its opener to its closing brace, and each {{-- --}} comment. */
+export type Scan = { blank: Range[]; styles: Range[]; scripts: Range[]; folds: { range: Range; comment?: true }[] }
 
 /** A line-start directive; group 1 is its keyword, `@` included (semantic tokens colour it). */
 export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|extends|type|interface))(?![\w$-])/
@@ -12,6 +13,8 @@ export const DIRECTIVE = /^[ \t]*(@(?:import|input|model|event|context|layout|ex
 // @empty only follow a block's closing brace.
 export const OPENER = /^@(?:(if|for|slot|await)(?=[\s(])|(transition)(?=[\s({]))/ // @transition { … }: no arguments
 export const FOLLOWER = /^@(else\s+if(?=[\s(])|else(?=[\s{])|empty(?=[\s{])|then(?=[\s(])|catch(?=[\s(]))/ // @then / @catch: #430
+// FOLLOWER at a position of the whole text: `@else` and its `if` may be lines apart (#1669 review).
+const FOLLOWER_AT = new RegExp(FOLLOWER.source.slice(1), 'y')
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** Index after the quote that closes the string starting at `i` (s[i] is the quote), or the end. */
@@ -135,8 +138,9 @@ function blockHead(s: string, i: number, j: number, condition: boolean): { end: 
 
 /** The ranges to blank, and the `<style>` bodies (for their CSS views). */
 export function scan(s: string): Scan {
-  const out: Scan = { blank: [], styles: [], scripts: [] }
+  const out: Scan = { blank: [], styles: [], scripts: [], folds: [] }
   const blocks: number[] = [] // open template blocks, each with the element depth it opened at
+  const opens: number[] = [] // where each open block starts, for folding
   let depth = 0 // open elements
   let atLineStart = true
   let lost = false // a {{ was found with no }} after it
@@ -173,6 +177,7 @@ export function scan(s: string): Scan {
       const e = s.indexOf('--}}', i + 4)
       const end = e === -1 ? s.length : e + 4
       out.blank.push([i, end])
+      out.folds.push({ range: [i, end], comment: true })
       i = end
       continue
     }
@@ -180,7 +185,7 @@ export function scan(s: string): Scan {
       const b = OPENER.exec(s.slice(i, i + 12))
       if (b) {
         const head = blockHead(s, i, i + b[0].length, !b[2] || s[skipSpace(s, i + b[0].length)] === '(') // @transition's ( … ) is optional
-        if (head.opened) blocks.push(depth)
+        if (head.opened) blocks.push(depth), opens.push(i)
         out.blank.push([i, head.end])
         i = head.end
         continue
@@ -189,14 +194,16 @@ export function scan(s: string): Scan {
     // A block's own closing brace: at the element depth it opened at (a `}` inside an element is text).
     if (c === '}' && blocks.length && blocks.at(-1) === depth) {
       blocks.pop()
+      out.folds.push({ range: [opens.pop()!, i] })
       out.blank.push([i, i + 1])
       i++
       // @else / @else if / @empty follow a block's brace.
       const k = skipSpace(s, i)
-      const f = FOLLOWER.exec(s.slice(k, k + 12))
+      FOLLOWER_AT.lastIndex = k
+      const f = FOLLOWER_AT.exec(s)
       if (f) {
         const head = blockHead(s, k, k + f[0].length, f[1]!.startsWith('else ') || /^(else\s+if|then|catch)/.test(f[1]!))
-        if (head.opened) blocks.push(depth)
+        if (head.opened) blocks.push(depth), opens.push(k)
         out.blank.push([k, head.end])
         i = head.end
       }
@@ -257,6 +264,23 @@ export function tagsIn(text: string, markdown = false): Tag[] {
     const start = i + m[0].length - m[1]!.length
     out.push({ name: m[1]!, start, end: start + m[1]!.length })
     i = tagEnd(view, start + m[1]!.length)
+  }
+  return out
+}
+
+/**
+ * Folding for the template's own syntax (#879): a block from its opening line to the line before its closing brace (so
+ * the brace, and an @else after it, stay in sight), a {{-- --}} comment whole. Tags fold by the HTML service.
+ */
+export function foldingRanges(text: string): { startLine: number; endLine: number; kind?: 'comment' }[] {
+  const starts = [0]
+  for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) starts.push(i + 1)
+  const line = (at: number) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid]! <= at) lo = mid; else hi = mid - 1 } return lo }
+  const out: { startLine: number; endLine: number; kind?: 'comment' }[] = []
+  for (const { range: [from, to], comment } of scan(text).folds) {
+    const startLine = line(from)
+    const endLine = comment ? line(Math.max(from, to - 1)) : line(to) - 1
+    if (endLine > startLine) out.push(comment ? { startLine, endLine, kind: 'comment' } : { startLine, endLine })
   }
   return out
 }

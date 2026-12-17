@@ -28,6 +28,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 - **Methods:** `HEAD` runs `GET` without the body. A method the file doesn't export gets a 405, with an `Allow` header listing those it does.
 - **The context** is a `load()`'s: `request`, `url`, `params`, [`cookies`](/reference/server#cookies), the [`locals`](/reference/server#locals) your `handle()` filled (the signed-in user, say) and [`platform`](/reference/server#platform) (the host's bindings, on Cloudflare). There is no `status()`: the status goes on the `Response`.
 - **A page wins a shared path,** and a `.ts` file that exports no method is a helper module, not a route.
+- **`.well-known`** {since=0.32.0}: `src/pages/.well-known/security.txt.ts` answers `/.well-known/security.txt`, as any folder does.
+- **A 404 of your own is kept:** `Response.json({ error: 'not found' }, { status: 404 })` reaches the client as you wrote it, in `vite dev` and `vite preview` too {since=0.32.0}.
 - **Endpoints in a folder of their own:** list it in [`api.dirs`](/reference/vite-plugin#apidirs) with a prefix (`{ dir: 'src/api', prefix: '/api' }`). It holds endpoints only.
 
 ## Checked and typed: defineHandler()

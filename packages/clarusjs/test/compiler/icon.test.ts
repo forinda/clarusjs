@@ -7,6 +7,7 @@ const ICONS: Record<string, { body: string; width: number; height: number; left:
   'test:rocket': { body: '<path d="M1 1"/>', width: 24, height: 24, left: 0, top: 0 },
   'test:wide': { body: '<path/>', width: 48, height: 24, left: 0, top: 0 },
   'test:offset': { body: '<path/>', width: 24, height: 24, left: 2, top: 3 },
+  'test:users': { body: '<circle r="1"/>', width: 24, height: 24, left: 0, top: 0 },
 }
 const icon: CompileOptions['icon'] = (name) => {
   if (ICONS[name]) return { data: ICONS[name]! }
@@ -75,7 +76,7 @@ test('errors, each at the <icon>: no name, a bound name, content, a missing set 
     return `${e.line}:${e.column} ${e.message.replace(/^\S+ /, '')}`
   }
   expect(at('<p>\n  <icon /></p>')).toBe('2:3 <icon> needs a name: <icon name="lucide:rocket" />')
-  expect(at('<p><icon [name]="x" /></p>')).toMatch(/^1:4 a bound name: icons are chosen at build time; use @if between static icons/)
+  expect(at('<p><icon [name]="x" /></p>')).toMatch(/^1:4 a bound name needs \[map\]/)
   expect(at('<p><icon name="test:rocket">x</icon></p>')).toBe('1:4 <icon> takes no content')
   expect(at('<p><icon name="lucide:rocket" /></p>')).toBe("1:4 no icon set 'lucide': install it with pnpm add -D @iconify-json/lucide")
   expect(at('<p><icon name="test:rockt" /></p>')).toBe("1:4 no icon 'rockt' in test (did you mean 'rocket'?)")
@@ -119,4 +120,70 @@ test('title is not a label: an svg is named by aria-label or aria-labelledby, so
   const out = await html('<p><icon name="test:rocket" title="Launch" /></p>')
   expect(out).toContain('aria-hidden="true"')
   expect(out).not.toContain('role="img"')
+})
+
+// #777: a bound name picks from [map], an object literal or a const of the component's own script; it compiles to the
+// @if chain over static icons, one branch per distinct icon.
+test('#777: <icon [name] [map]> draws the mapped icon; a key not in the map draws nothing', async () => {
+  const src = `@for (k of ['home', 'team', 'people', 'nope']; track k) {<i><icon [name]="k" [map]="{ home: 'test:rocket', team: 'test:users', 'people': 'test:users' }" class="nav" /></i>}`
+  const out = await html(src)
+  const items = out.match(/<i[^>]*>.*?<\/i>/g)!
+  expect(items).toHaveLength(4)
+  expect(items[0]).toContain('<path d="M1 1"/>')
+  expect(items[1]).toContain('<circle r="1"/>')
+  expect(items[2]).toContain('<circle r="1"/>')
+  expect(items[3]).not.toContain('<svg')
+  expect(items[0]).toMatch(/<svg [^>]*class="nav"/)
+  expect(out).not.toContain('map=')
+})
+
+test("#777: [map] names a top-level const of the component's script, as const allowed", async () => {
+  const src = `<script lang="ts">\n  const ICONS = { home: 'test:rocket', team: 'test:users' } as const\n</script>\n@for (k of ['team']; track k) {<i><icon [name]="k" [map]="ICONS" /></i>}`
+  // A script statement makes an island (an inline map keeps a component without state shipping nothing)
+  const { code } = compile(src, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })
+  const out = ((await importCode(code, 'icon-const', {}, true)) as { render: (p?: object) => string }).render({})
+  expect(out).toContain('<circle r="1"/>')
+  expect(out).not.toContain('M1 1')
+})
+
+test('#777: in an island the listed icons ride in its code, and the name is reactive', () => {
+  const { code } = compile(`<script>let tab = state('home')</script>\n<div><icon [name]="tab" [map]="{ home: 'test:rocket', team: 'test:users' }" /><button (click)="tab = 'team'">x</button></div>`, { file: 'c.tscl', target: 'client', icon })
+  expect(code).toContain('M1 1')
+  expect(code).toContain('circle r=')
+})
+
+test('#777: errors at the tag: [map] without [name], a value not a literal set:name, a map not readable, a bad icon', () => {
+  const at = (src: string) => {
+    const e = error(src)
+    return `${e.line}:${e.column} ${e.message.replace(/^\S+ /, '')}`
+  }
+  expect(at(`<p><icon name="test:rocket" [map]="{ a: 'test:rocket' }" /></p>`)).toMatch(/^1:4 \[map\] needs a bound \[name\]/)
+  expect(at(`<p><icon [name]="k" [map]="{ a: other }" /></p>`)).toMatch(/^1:4 \[map\] values are 'set:name' strings/)
+  expect(at(`@import { ICONS } from './icons.ts'\n<p><icon [name]="k" [map]="ICONS" /></p>`)).toMatch(/^2:4 \[map\] is an object literal or a const in this component's <script>/)
+  expect(at(`<p><icon [name]="k" [map]="{ a: 'test:rockt' }" /></p>`)).toBe("1:4 no icon 'rockt' in test (did you mean 'rocket'?)")
+})
+
+test('#777: checkIcons reports a mapped icon that does not exist', () => {
+  const src = `<p><icon [name]="k" [map]="{ a: 'test:rocket', b: 'nope:x' }" /></p>`
+  expect(checkIcons(parse(src, 'c.tscl'), 'c.tscl', src, icon).map((e) => e.message)).toEqual([expect.stringContaining("no icon set 'nope'")])
+})
+
+test('#1669 review: an empty [map] and a [map] name hidden by a template binding are errors at the tag', () => {
+  const at = (src: string) => {
+    const e = error(src)
+    return `${e.line}:${e.column} ${e.message.replace(/^\S+ /, '')}`
+  }
+  expect(at(`<p><icon [name]="'home'" [map]="{}" /></p>`)).toMatch(/^1:4 \[map\] is empty/)
+  const script = `<script>\n  const ICONS = { home: 'test:rocket' }\n</script>\n`
+  expect(at(`${script}@for (ICONS of [{ team: 'test:users' }]; track ICONS.team) {<p><icon [name]="'team'" [map]="ICONS" /></p>}`)).toMatch(/^4:\d+ \[map\] "ICONS" is also a name in this template/)
+  expect(at(`${script}@await (p) {} @then (ICONS) {<p><icon [name]="'home'" [map]="ICONS" /></p>}`)).toMatch(/\[map\] "ICONS" is also a name in this template/)
+  // a different loop name leaves the script const usable
+  expect(() => compile(`${script}@for (k of ['home']; track k) {<p><icon [name]="k" [map]="ICONS" /></p>}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })).not.toThrow()
+})
+
+test('#1669 review: only the names a pattern binds hide a [map] name, not its property keys', () => {
+  const script = `@import list from './list.tscl'\n<script>\n  const ICONS = { home: 'test:rocket' }\n</script>\n`
+  const run = (body: string) => () => compile(`${script}${body}`, { file: 'c.tscl', target: 'server', icon, scope: 'x', clientUrl: '/c.js' })
+  expect(run(`<list>@slot('row', { ICONS: row }) {<p><icon [name]="row" [map]="ICONS" /></p>}</list>`)).not.toThrow()
+  expect(run(`<list>@slot('row', { ICONS }) {<p><icon [name]="'home'" [map]="ICONS" /></p>}</list>`)).toThrow(/\[map\] "ICONS" is also a name/)
 })

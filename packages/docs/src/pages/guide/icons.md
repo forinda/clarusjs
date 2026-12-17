@@ -50,7 +50,7 @@ An icon next to text is decoration: it gets `aria-hidden="true"`. An icon on its
 
 ## Names are chosen at build time
 
-The icon is drawn when the site builds, so its name is written as is: `[name]="x"` is an error. To switch between icons, use `@if`:
+The icon is drawn when the site builds, so its name is written as is, or [picked from a map](#picking-from-a-map). To switch between two icons, use `@if`:
 
 ```tscl
 @if (open) {
@@ -61,6 +61,28 @@ The icon is drawn when the site builds, so its name is written as is: `[name]="x
 ```
 
 Inside an island's `@if` or `@for`, the icon's markup is part of the island's JavaScript, like any other markup there.
+
+### Picking from a map {since=0.32.0}
+
+When the data names the icon (a nav item's `icon: 'overview'`), give `<icon>` a `[map]` from your values to icons and bind `[name]` to one of its keys:
+
+<iconMapDemo />
+
+The demo's map is a `const` in its `<script>`; in a list, the item names the key:
+
+```tscl
+@for (item of nav; track item.href) {
+  <a [href]="item.href">
+    <icon [name]="item.icon" [map]="{ overview: 'lucide:layout-dashboard', vendors: 'lucide:users' }" />
+    {{ item.label }}
+  </a>
+}
+```
+
+- **It's the `@if` you'd write:** one branch per icon in the map, each drawn at build time, so a typo in the map is a build error. A key that isn't in the map draws nothing.
+- **The map** is an object literal on the tag, or a top-level `const` of the component's own `<script>` (`as const` is fine). Its values are `'set:name'` strings. An imported map can't be read at build time. A script statement makes a component an island, so in a component without state, write the map on the tag.
+- **`clarusjs check` types `[name]`** against the map's keys: a value that may not be one is an error at `[name]`. Give a state its keys' type, `state<'overview' | 'vendors'>('overview')`.
+- **In an island,** only the map's icons ride in its JavaScript.
 
 ## In your editor
 

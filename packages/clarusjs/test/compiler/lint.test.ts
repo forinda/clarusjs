@@ -679,3 +679,55 @@ test('state-snapshot review 3: an assertion over several lines stays whole; only
   expect(applyFixes(ml, snapshot(ml))).toContain('const box = derived(() => n as {\n    value: number\n  })\n  const other = 1')
   expect(said("<script>import { form } from 'clarusjs/forms'\nlet values = state({ a: '' }); let opts = state({}); const holder = { form: form(values, opts) }</script><p>{{ holder.form }}</p>")).toHaveLength(1)
 })
+
+test('#874 attribute-name: another framework\'s syntax gets the clarusjs form, with no autofix', () => {
+  const source = `<div>
+  <button @click="go()" v-on:keydown="k()" :title="t" v-bind:id="i" v-show="ok" v-model="v" bind:value="v" [(ngModel)]="v">x</button>
+  <p v-if="ok" *ngIf="ok">y</p>
+  <li v-for="x in xs" *ngFor="let x of xs">z</li>
+  <my-el :value="1"></my-el>
+</div>
+`
+  const messages = lint(source, file).filter((m) => m.rule === 'attribute-name')
+  expect(messages.map((m) => `${m.line}:${m.column} ${m.message}`)).toEqual([
+    '2:11 "@click" is Vue syntax: write (click)="…"',
+    '2:25 "v-on:keydown" is Vue syntax: write (keydown)="…"',
+    '2:44 ":title" is Vue syntax: write [title]="…"',
+    '2:55 "v-bind:id" is Vue syntax: write [id]="…"',
+    '2:69 "v-show" is Vue syntax: write [hidden]="!(…)"',
+    '2:81 "v-model" is Vue syntax: two-way binding is for input, select, textarea and components: on <button>, handle an event such as (input)="…"',
+    '2:93 "bind:value" is Svelte syntax: two-way binding is for input, select, textarea and components: on <button>, handle an event such as (input)="…"',
+    '2:108 "[(ngModel)]" is Angular syntax: two-way binding is for input, select, textarea and components: on <button>, handle an event such as (input)="…"',
+    '3:6 "v-if" is Vue syntax: wrap the element in @if (…) { … }',
+    '3:16 "*ngIf" is Angular syntax: wrap the element in @if (…) { … }',
+    '4:7 "v-for" is Vue syntax: wrap the element in @for (x of xs; track x.id) { … }',
+    '4:23 "*ngFor" is Angular syntax: wrap the element in @for (x of xs; track x.id) { … }',
+    '5:10 ":value" is Vue syntax: write [value]="…"',
+  ])
+  expect(messages.every((m) => !m.fix)).toBe(true)
+})
+
+test('#777 attribute-name: <icon> takes [map]', () => {
+  expect(lint(`<p><icon [name]="k" [map]="{ a: 'x:y' }" /></p>\n`, file).filter((m) => m.rule === 'attribute-name')).toEqual([])
+})
+
+test('#1669 review attribute-name: model hints follow the element; clarusjs bindings that look foreign are left alone', () => {
+  const source = `@import field from './field.tscl'
+<div>
+  <input v-model="a"><input type="checkbox" v-model="b"><select bind:value="c"></select><input type="checkbox" bind:checked="d">
+  <input type="file" bind:files="f"><div bind:this="el"></div><field v-model="g" bind:label="h" />
+  <my-el (bind:value)="on($event)" [v-model]="x" [(value)]="y"></my-el>
+</div>
+`
+  const messages = lint(source, file).filter((m) => m.rule === 'attribute-name')
+  expect(messages.map((m) => m.message)).toEqual([
+    '"v-model" is Vue syntax: write [(value)]="…"',
+    '"v-model" is Vue syntax: write [(checked)]="…" for a boolean, or [(value)]="…" with a value attribute for a list',
+    '"bind:value" is Svelte syntax: write [(value)]="…"',
+    '"bind:checked" is Svelte syntax: write [(checked)]="…"',
+    '"bind:files" is Svelte syntax: an element binds two ways only with [(value)] or [(checked)]: handle (change)="…" and read $event.target.files',
+    '"bind:this" is Svelte syntax: to work with the element itself, give it a [use] behaviour',
+    '"v-model" is Vue syntax: write [(name)]="…" with the name of the component\'s model',
+    '"bind:label" is Svelte syntax: write [(label)]="…" (if label is the component\'s model)',
+  ])
+})

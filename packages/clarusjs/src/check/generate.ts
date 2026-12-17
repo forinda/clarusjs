@@ -765,6 +765,15 @@ export function generateTs(source: string, file: string, options: { loader?: str
           }
           else if (a.kind === 'prop' && node.tag === 'slot') {
             continue // data the slot passes to its fill (#455): checked above, any value, whatever its name
+          } else if (a.kind === 'prop' && node.tag === 'icon' && (a.name === 'name' || a.name === 'map') && node.attrs.some((x) => x.kind === 'prop' && x.name === 'map')) {
+            // <icon [name] [map]> (#777): [name] is one of the map's keys
+            const map = node.attrs.find((x) => x.kind === 'prop' && x.name === 'map') as Extract<Attr, { kind: 'prop' }>
+            if (a.name === 'map') continue
+            emit('  ;(<__cl_M,>(__cl_m: __cl_M, __cl_k: keyof __cl_M) => __cl_use(__cl_k))((')
+            copyExpr(map.expr, at(map.expr, attrValueStart(map)))
+            emit('), (')
+            copyExpr(a.expr, at(a.expr, attrValueStart(a)))
+            emit('));\n')
           } else if (a.kind === 'prop' && a.name === 'use') {
             // [use]="behaviour" (#464): a function of this element (or a list of them), run in the browser.
             emit(`  ;((__cl_u: __cl_Use<__cl_El<${JSON.stringify(node.tag.toLowerCase())}>>) => __cl_use(__cl_u))((`)
