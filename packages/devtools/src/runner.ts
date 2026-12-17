@@ -58,24 +58,35 @@ export function asFetch({ method, url, headers, body }: { method: string; url: s
   const lines: string[] = []
   if (method !== 'GET') lines.push(`  method: ${JSON.stringify(method)},`)
   if (Object.keys(headers).length) lines.push(`  headers: ${JSON.stringify(headers)},`)
-  if (body !== undefined) {
-    let json: string | undefined
-    try { json = JSON.stringify(JSON.parse(body)) } catch {}
-    lines.push(`  body: ${json === undefined ? JSON.stringify(body) : `JSON.stringify(${json})`},`)
-  }
+  // The body as typed, as Run sends it: parsing and re-printing would round big numbers
+  if (body !== undefined) lines.push(`  body: ${JSON.stringify(body)},`)
   return lines.length ? `await fetch(${JSON.stringify(url)}, {\n${lines.join('\n')}\n})` : `await fetch(${JSON.stringify(url)})`
 }
 
-/** The request as a curl command (the URL absolute), each part single-quoted for a POSIX shell. A JSON body is compacted. */
+/** The request as a curl command (the URL absolute), each part single-quoted for a POSIX shell. The body goes as typed,
+ *  with --data-raw (--data would read a body starting with @ from a file); HEAD is --head, which doesn't wait for a body. */
 export function asCurl({ method, url, headers, body }: { method: string; url: string; headers: Record<string, string>; body?: string }): string {
   const q = (s: string) => `'${s.replace(/'/g, "'\\''")}'`
-  const parts = [`curl ${method === 'GET' ? '' : `-X ${method} `}${q(url)}`, ...Object.entries(headers).map(([k, v]) => `-H ${q(`${k}: ${v}`)}`)]
-  if (body !== undefined) {
-    let json: string | undefined
-    try { json = JSON.stringify(JSON.parse(body)) } catch {}
-    parts.push(`--data ${q(json ?? body)}`)
-  }
+  const verb = method === 'GET' ? '' : method === 'HEAD' ? '--head ' : `-X ${method} `
+  const parts = [`curl ${verb}${q(url)}`, ...Object.entries(headers).map(([k, v]) => `-H ${q(`${k}: ${v}`)}`)]
+  if (body !== undefined) parts.push(`--data-raw ${q(body)}`)
   return parts.join(' \\\n  ')
+}
+
+/** Shared headers under an endpoint's own: an own header replaces a shared one whatever the case of its name. */
+export function mergeHeaders(shared: Record<string, string>, own: Record<string, string>): Record<string, string> {
+  const names = new Set(Object.keys(own).map((k) => k.toLowerCase()))
+  return { ...Object.fromEntries(Object.entries(shared).filter(([k]) => !names.has(k.toLowerCase()))), ...own }
+}
+
+type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void }
+
+/** localStorage can throw (storage blocked, quota): a read falls back, a write is skipped, the panel keeps working. */
+export function readStore(store: Store, key: string, fallback: string): string {
+  try { return store.getItem(key) ?? fallback } catch { return fallback }
+}
+export function writeStore(store: Store, key: string, value: string): void {
+  try { store.setItem(key, value) } catch {}
 }
 
 /** A problem+json answer's issues (defineHandler()'s 400), each by its path in the part: body.items[0].qty. */

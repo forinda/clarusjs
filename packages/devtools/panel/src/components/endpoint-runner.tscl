@@ -11,7 +11,7 @@
 <script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asCurl, asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
+  import { asCurl, asFetch, fillPath, issuesOf, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string }>()
 
@@ -41,7 +41,7 @@
   async function load(pattern: string) {
     answer = null
     problem = ''
-    shared = localStorage.getItem(SHARED) ?? '{}'
+    shared = readStore(localStorage, SHARED, '{}')
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern) return
     all.entry = entries.find((e) => e.route === pattern)
@@ -66,7 +66,7 @@
 
   function setShared(value: string) {
     shared = value
-    localStorage.setItem(SHARED, value)
+    writeStore(localStorage, SHARED, value)
   }
 
   function setParam(name: string, e: Event) {
@@ -78,7 +78,7 @@
     let q: unknown, h: Record<string, string>
     try { q = JSON.parse(query || '{}') } catch { return 'Query is not JSON.' }
     try { h = JSON.parse(headers || '{}') } catch { return 'Headers are not JSON.' }
-    try { h = { ...JSON.parse(shared || '{}'), ...h } } catch { return 'Shared headers are not JSON.' }
+    try { h = mergeHeaders(JSON.parse(shared || '{}'), h) } catch { return 'Shared headers are not JSON.' }
     const url = withBase(bridge()?.base, fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q))
     if (!hasBody) return { url, init: { method, headers: h } }
     if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
@@ -107,7 +107,7 @@
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),
       }
-      localStorage.setItem(KEY(method), JSON.stringify({ params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body } satisfies Saved))
+      writeStore(localStorage, KEY(method), JSON.stringify({ params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body } satisfies Saved))
     } catch (err) {
       problem = `The request failed: ${(err as Error).message}`
     } finally {
@@ -124,6 +124,13 @@
     return kind === 'fetch' ? asFetch(parts) : asCurl({ ...parts, url: browser ? new URL(r.url, location.origin).href : r.url })
   }
 
+  // A copy is pasted into tickets and chats: say which shared headers (a token, say) it carries.
+  function sharedInCopy(): string {
+    let names: string[] = []
+    try { const own = Object.keys(JSON.parse(headers || '{}')).map((k) => k.toLowerCase()); names = Object.keys(JSON.parse(shared || '{}')).filter((k) => !own.includes(k.toLowerCase())) } catch {}
+    return names.length ? `Includes the shared header${names.length > 1 ? 's' : ''} ${names.join(', ')}.` : ''
+  }
+
   async function copy(kind: 'fetch' | 'curl') {
     await navigator.clipboard.writeText(code(kind))
     copied = kind
@@ -131,7 +138,7 @@
   }
 
   function reset() {
-    localStorage.removeItem(KEY(method))
+    try { localStorage.removeItem(KEY(method)) } catch {}
     prepare(method)
   }
 
@@ -198,6 +205,9 @@
               <pre class="dt-code" [data-testid]="'code-' + kind">{{ code(kind) }}</pre>
               <button type="button" class="dt-btn dt-copy" [aria-label]="'Copy ' + kind" (click)="copy(kind)">{{ copied === kind ? 'Copied' : 'Copy' }}</button>
             </div>
+            @if (sharedInCopy()) {
+              <p class="dt-hint" data-testid="shared-in-copy">{{ sharedInCopy() }}</p>
+            }
           </ui-tab-panel>
         }
       </ui-tabs>

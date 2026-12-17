@@ -200,13 +200,13 @@ test('#1656: a sent request is kept per endpoint; it shows as fetch() and curl, 
   await run.getByRole('textbox', { name: 'Body (JSON)' }).fill('{ "name": "kept", "qty": 5 }')
   await run.getByRole('button', { name: 'Run' }).click()
   await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('201')
-  const fetchCode = 'await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({"name":"kept","qty":5}),\n})'
+  const fetchCode = 'await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: "{ \\"name\\": \\"kept\\", \\"qty\\": 5 }",\n})'
   await expect(run.getByTestId('code-fetch')).toHaveText(fetchCode)
   await run.getByRole('button', { name: 'Copy fetch' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(fetchCode)
   await run.getByRole('tab', { name: 'curl' }).click()
   const origin = new URL(page.url()).origin
-  const curl = `curl -X POST '${origin}/api/items' \\\n  -H 'content-type: application/json' \\\n  --data '{"name":"kept","qty":5}'`
+  const curl = `curl -X POST '${origin}/api/items' \\\n  -H 'content-type: application/json' \\\n  --data-raw '{ "name": "kept", "qty": 5 }'`
   await expect(run.getByTestId('code-curl')).toHaveText(curl)
   await run.getByRole('button', { name: 'Copy curl' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(curl)
@@ -240,12 +240,14 @@ test('#1659 review: the bridge carries the app base, so the panel can put it bef
   await expect.poll(() => page.evaluate(() => (window as unknown as { __clarusjsDevtools?: { base: string } }).__clarusjsDevtools?.base)).toBe('/')
 })
 
-test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), and are kept', async ({ page }) => {
+test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), are named under the copy, and are kept', async ({ page }) => {
   let run = await runner(page, /^\/api\/items/)
   await run.locator('summary', { hasText: 'Shared headers' }).click()
   await run.getByRole('textbox', { name: 'Shared headers (JSON)' }).fill('{ "authorization": "Bearer dev", "x-team": "core" }')
   await run.getByRole('textbox', { name: 'Headers (JSON)', exact: true }).fill('{ "x-team": "mine" }')
   await expect(run.getByTestId('code-fetch')).toContainText('"authorization":"Bearer dev","x-team":"mine"')
+  // A copy carries the shared headers too (a token, say): the snippet says so before it's pasted anywhere (review)
+  await expect(run.getByTestId('shared-in-copy').first()).toHaveText('Includes the shared header authorization.')
   await page.reload()
   run = await runner(page, /^\/api\/ping/)
   await expect(run.getByTestId('code-fetch')).toContainText('"authorization":"Bearer dev","x-team":"core"')
