@@ -1,5 +1,30 @@
 # clarusjs
 
+## 0.31.0
+
+### Minor Changes
+
+- [#1661](https://github.com/forinda/clarusjs/pull/1661) [`9176fa8`](https://github.com/forinda/clarusjs/commit/9176fa8215472bd18122e55b1f2f68db134e467f) Thanks [@forinda](https://github.com/forinda)! - The dev request trace ([#1655](https://github.com/forinda/clarusjs/issues/1655)). Under `vite dev`, every response says who answered it and how long each step took: `x-clarusjs-answered-by: guard src/pages/admin/+guard.ts` and a `Server-Timing` header with `handle()`, each guard, `load()`, the endpoint and the render. A 302 from a guard is no longer indistinguishable from one sent by a `load()` or `handle()`. `api.devtools` keeps the last 200 traces (`traces()`), sends each one to a devtools plugin as `clarusjs:trace`, and gains `endpoints()`. Builds carry none of it.
+
+- [#1657](https://github.com/forinda/clarusjs/pull/1657) [`92e2ba7`](https://github.com/forinda/clarusjs/commit/92e2ba743d04811bc3e68b34a9b07acc400b7006) Thanks [@forinda](https://github.com/forinda)! - New package `@clarusjs/devtools` ([#1650](https://github.com/forinda/clarusjs/issues/1650)): a Vite plugin, `clarusjsDevtools()`, placed after `clarusjs()`, for `vite dev` only. This first version lays the foundation the inspector and panel build on ([#1647](https://github.com/forinda/clarusjs/issues/1647)):
+
+  - `clarusjs`'s plugin exposes `api.devtools`, which lists each page and endpoint with its mode, params, layouts, guards, loaders, methods and the islands it may ship. It also matches a URL to its route, as the server does (pages first), and maps each component's scope id to its file.
+  - The devtools plugin answers those requests over Vite's HMR channel. It refuses anything else, and every path it returns is from the project root.
+  - The dev server adds the devtools client to each page only when the plugin is present. Nothing of it reaches a build.
+
+- [#1660](https://github.com/forinda/clarusjs/pull/1660) [`49371f9`](https://github.com/forinda/clarusjs/commit/49371f980fba1ba4f2e6cbe3bbabb57fc7901509) Thanks [@forinda](https://github.com/forinda)! - The devtools panel ([#1653](https://github.com/forinda/clarusjs/issues/1653)): the drawer becomes a panel beside the page, with Page, Routes and Diagnostics tabs. Page is the component tree and details, now with why each island is one ([#1654](https://github.com/forinda/clarusjs/issues/1654)). Routes lists every page and endpoint with where each part runs, and opens a route with its params filled from `entries()`. Diagnostics runs `clarusjs check` on the dev server, and again after each save unless switched off. The panel follows the OS light or dark theme, with switches for toggles, a searchable combobox for paths, and search over the component and route lists. The panel is a clarusjs app built into the package and served at `/__clarusjs/devtools/`; `api.devtools` gains `suggest()`, `why()` and `diagnostics()` for it. Dev only: nothing reaches a build.
+
+- [#1660](https://github.com/forinda/clarusjs/pull/1660) [`20a6b69`](https://github.com/forinda/clarusjs/commit/20a6b692c898fd2333c8cf4c88cc4f6a6590d85c) Thanks [@forinda](https://github.com/forinda)! - Why a component is an island ([#1654](https://github.com/forinda/clarusjs/issues/1654)). The compiler's new `islandReason()` returns the first reason it found and where it is: a `<script>` that runs code, an event the component sends, `(click)`, `[(x)]`, `[use]`, `[engine]`, `@transition` or a model. The build manifest records it as `islands[].why`, `{ because, detail, at: 'file:line:col' }`. `clarusjs explain` prints it, for example "counter (0.3 KB, on page load): island because of (click) at src/components/counter.tscl:13:9", and so does the MCP `explain` tool. No runtime bytes.
+
+- [#1662](https://github.com/forinda/clarusjs/pull/1662) [`cec25f7`](https://github.com/forinda/clarusjs/commit/cec25f7e9db4050f9ebdde3df71a5e9c9ce3dd6b) Thanks [@forinda](https://github.com/forinda)! - `vite build` warns when the site has no 404 page. Without `404.tscl` the build writes no `404.html`, so hosts answer unknown addresses with their own page, such as Netlify's "Page not found".
+
+- [#1657](https://github.com/forinda/clarusjs/pull/1657) [`bda0e42`](https://github.com/forinda/clarusjs/commit/bda0e4285c7ce522d3bc16ed831759a7558067a3) Thanks [@forinda](https://github.com/forinda)! - **Breaking:** a file in a pages folder whose name starts with `_` is private: it is no longer a page or an endpoint ([#1649](https://github.com/forinda/clarusjs/issues/1649)). The generated route types already left these files out, so `href('/_draft')` was a type error while the server still served the page. A `_` folder above the project doesn't count; only the file name does. To keep serving `_draft.tscl`, rename it. In dev, `vite dev` warns once for each `_` page, naming the file.
+
+- [#1657](https://github.com/forinda/clarusjs/pull/1657) [`03b5a64`](https://github.com/forinda/clarusjs/commit/03b5a64825be1313da0d062417f2d5e53a87e87a) Thanks [@forinda](https://github.com/forinda)! - The build manifest and `clarusjs explain` say more about routes ([#1649](https://github.com/forinda/clarusjs/issues/1649)):
+
+  - An endpoint lists the `+guard.ts` files that run for it, as a page does.
+  - A server route records the components it may ship as islands, in the new `RouteInfo.mayShip`. `explain` lists them ("may ship src/components/counter.tscl") in place of "decided per request". A server route's islands are still picked per request; this is the most it can ship.
+
 ## 0.30.0
 
 ### Minor Changes

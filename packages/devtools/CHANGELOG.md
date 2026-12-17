@@ -1,0 +1,22 @@
+# @clarusjs/devtools
+
+## 0.1.0
+
+### Minor Changes
+
+- [#1657](https://github.com/forinda/clarusjs/pull/1657) [`92e2ba7`](https://github.com/forinda/clarusjs/commit/92e2ba743d04811bc3e68b34a9b07acc400b7006) Thanks [@forinda](https://github.com/forinda)! - New package `@clarusjs/devtools` ([#1650](https://github.com/forinda/clarusjs/issues/1650)): a Vite plugin, `clarusjsDevtools()`, placed after `clarusjs()`, for `vite dev` only. This first version lays the foundation the inspector and panel build on ([#1647](https://github.com/forinda/clarusjs/issues/1647)):
+
+  - `clarusjs`'s plugin exposes `api.devtools`, which lists each page and endpoint with its mode, params, layouts, guards, loaders, methods and the islands it may ship. It also matches a URL to its route, as the server does (pages first), and maps each component's scope id to its file.
+  - The devtools plugin answers those requests over Vite's HMR channel. It refuses anything else, and every path it returns is from the project root.
+  - The dev server adds the devtools client to each page only when the plugin is present. Nothing of it reaches a build.
+
+- [#1660](https://github.com/forinda/clarusjs/pull/1660) [`49371f9`](https://github.com/forinda/clarusjs/commit/49371f980fba1ba4f2e6cbe3bbabb57fc7901509) Thanks [@forinda](https://github.com/forinda)! - The devtools panel ([#1653](https://github.com/forinda/clarusjs/issues/1653)): the drawer becomes a panel beside the page, with Page, Routes and Diagnostics tabs. Page is the component tree and details, now with why each island is one ([#1654](https://github.com/forinda/clarusjs/issues/1654)). Routes lists every page and endpoint with where each part runs, and opens a route with its params filled from `entries()`. Diagnostics runs `clarusjs check` on the dev server, and again after each save unless switched off. The panel follows the OS light or dark theme, with switches for toggles, a searchable combobox for paths, and search over the component and route lists. The panel is a clarusjs app built into the package and served at `/__clarusjs/devtools/`; `api.devtools` gains `suggest()`, `why()` and `diagnostics()` for it. Dev only: nothing reaches a build.
+
+- [#1659](https://github.com/forinda/clarusjs/pull/1659) [`cf91f4a`](https://github.com/forinda/clarusjs/commit/cf91f4addaadbce68a5c3e91dbadfe52f9027022) Thanks [@forinda](https://github.com/forinda)! - Devtools in the page ([#1651](https://github.com/forinda/clarusjs/issues/1651), [#1652](https://github.com/forinda/clarusjs/issues/1652)): a draggable button (or Alt+Shift+D) opens a drawer with the components and islands on the page as a tree. Islands show their attach mode, status, props, server state, live state and their size in the last build. **Pick** names the component under the pointer, selects it on click, and opens its file in the editor on Alt-click. It is read from the page's HTML alone, in a shadow root, with no change to the runtime.
+
+- [#1661](https://github.com/forinda/clarusjs/pull/1661) [`1cec4dc`](https://github.com/forinda/clarusjs/commit/1cec4dc5bba1c3f961b36c369ed0bc6374a8104e) Thanks [@forinda](https://github.com/forinda)! - The endpoint runner and the request tracer ([#1656](https://github.com/forinda/clarusjs/issues/1656)). In the Routes tab, an endpoint gets a request form prefilled from its `defineHandler()` schemas. Send it to see the status, time, who answered, each step, the headers, the body, and a 400's issues listed by path. The last request is kept per endpoint, and **Copy as fetch** copies it as code. A new Requests tab lists the dev server's last requests, live, with who answered each one (`handle()`, a guard, a `load()`, an endpoint or the render) and each step's time. The element picker now names what is under the pointer as soon as it turns on.
+
+### Patch Changes
+
+- Updated dependencies [[`9176fa8`](https://github.com/forinda/clarusjs/commit/9176fa8215472bd18122e55b1f2f68db134e467f), [`92e2ba7`](https://github.com/forinda/clarusjs/commit/92e2ba743d04811bc3e68b34a9b07acc400b7006), [`49371f9`](https://github.com/forinda/clarusjs/commit/49371f980fba1ba4f2e6cbe3bbabb57fc7901509), [`20a6b69`](https://github.com/forinda/clarusjs/commit/20a6b692c898fd2333c8cf4c88cc4f6a6590d85c), [`cec25f7`](https://github.com/forinda/clarusjs/commit/cec25f7e9db4050f9ebdde3df71a5e9c9ce3dd6b), [`bda0e42`](https://github.com/forinda/clarusjs/commit/bda0e4285c7ce522d3bc16ed831759a7558067a3), [`03b5a64`](https://github.com/forinda/clarusjs/commit/03b5a64825be1313da0d062417f2d5e53a87e87a)]:
+  - clarusjs@0.31.0
