@@ -218,8 +218,8 @@ const runtimeFiles = () => (readdirSync(resolve(client, 'assets'), { recursive: 
 // never runs with state its condition excludes), raises pre-approved by the maintainer, 2026-12-16: 6,460 B.
 // 5 KB + 1360 B (was + 1344): #1590 review, a parent that throws while pulled leaves its child markable: 6,472 B.
 // 5 KB + 1368 B (was + 1360): #1590 second review, the child still takes its own update then (pre-approved): 6,484 B.
-// 5 KB + 1376 B (was + 1368): batch 33, #1455 (at attach, a nested island of another component is replaced), pre-approved: 6,494 B.
-// 5 KB + 1392 B (was + 1376): #1664 review, a nested island is the same component by its source too, pre-approved: 6,509 B.
+// 5 KB + 1376 B (was + 1368): batch 33, #1455 (at attach, a nested island of another component is replaced), approved by the maintainer, 2026-12-17: 6,494 B.
+// 5 KB + 1392 B (was + 1376): #1664 review, a nested island is the same component by its source too, approved by the maintainer, 2026-12-17: 6,509 B.
 const RUNTIME_BUDGET = 5 * KB + 1392
 const runtimeSize = () => runtimeFiles().reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
 test('size budget: the browser runtime every island shares stays within 5 KB + 1392 B gzip', () => {
@@ -267,7 +267,7 @@ test('#885: the browser runtime reports an effect error after the first through 
 test('size budget: all the JavaScript the fixture site ships stays within 9,360 B gzip', () => {
   const files = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
-  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 1168) // #1664 review (pre-approved): 9,351 B (was + 1152). batch 33, #1455 (pre-approved): 9,336 B (was + 1136). #1590 second review, an inner effect's own update when its parent throws: 9,322 B (was + 1128). batch 27, #1559 and its #1590 review fix (pre-approved 2026-12-16): 9,313 B (9,306 before the fix); was + 1096, before that + 952: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,235 B); + 48 more for the #1512 review fixes (9,282 B)
+  expect(total, `${total} B gzip`).toBeLessThanOrEqual(8 * KB + 1168) // #1664 review (approved by the maintainer, 2026-12-17): 9,351 B (was + 1152). batch 33, #1455 (approved by the maintainer, 2026-12-17): 9,336 B (was + 1136). #1590 second review, an inner effect's own update when its parent throws: 9,322 B (was + 1128). batch 27, #1559 and its #1590 review fix (approved by the maintainer, 2026-12-17 2026-12-16): 9,313 B (9,306 before the fix); was + 1096, before that + 952: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,235 B); + 48 more for the #1512 review fixes (9,282 B)
 })
 
 // 7,792 B (7.5 KB + 112, was + 48): #864, as at '/' above (contextAt() for rows and branches that render
@@ -315,7 +315,7 @@ test('size budget: the fixture site under a base (/docs/) stays within 9,672 B g
   const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
   expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
-  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 968) // #1664 review (pre-approved): 9,665 B (was + 952). batch 33, #1455 (pre-approved): 9,649 B (was + 936). #1590 second review, an inner effect's own update when its parent throws: 9,636 B (was + 928). batch 27, #1559 and its #1590 review fix (pre-approved 2026-12-16): 9,629 B (9,618 before the fix); was + 896, before that + 752: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,548 B); + 48 more for the #1512 review fixes (9,597 B)
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(8.5 * KB + 968) // #1664 review (approved by the maintainer, 2026-12-17): 9,665 B (was + 952). batch 33, #1455 (approved by the maintainer, 2026-12-17): 9,649 B (was + 936). #1590 second review, an inner effect's own update when its parent throws: 9,636 B (was + 928). batch 27, #1559 and its #1590 review fix (approved by the maintainer, 2026-12-17 2026-12-16): 9,629 B (9,618 before the fix); was + 896, before that + 752: batch 22 (stability), approved by the maintainer, 2026-12-15 (9,548 B); + 48 more for the #1512 review fixes (9,597 B)
 }, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {
