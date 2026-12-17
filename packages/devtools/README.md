@@ -75,6 +75,20 @@ Network panel shows the same.
 `clarusjs check`'s errors and warnings for the project, each opening its file at its line. Once you've run it, it runs
 again after each save.
 
+## With Vite DevTools
+
+If your app also runs [Vite DevTools](https://github.com/vitejs/devtools) (the dock other tools such as Vue DevTools register into), clarusjs shows up as an entry in that dock instead of a button of its own:
+
+```ts
+// vite.config.ts
+export default defineConfig({
+  devtools: { enabled: true },
+  plugins: [clarusjs(), clarusjsDevtools()],
+})
+```
+
+Nothing else to set up. The entry opens the same panel, the picker still works on the page, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock. Without Vite DevTools, you get the button and drawer as before.
+
 ## Good to know
 
 - The tree is read from the page's own HTML. A component whose root element is another component's shows as one of
