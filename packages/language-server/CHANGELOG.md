@@ -1,5 +1,11 @@
 # @clarusjs/language-server
 
+## 0.9.0
+
+### Minor Changes
+
+- [#1669](https://github.com/forinda/clarusjs/pull/1669) [`016f957`](https://github.com/forinda/clarusjs/commit/016f9575226907f9a656083de8ae6aa6c6ffe822) Thanks [@forinda](https://github.com/forinda)! - Folding ranges for the template's blocks (`@if`, `@else`, `@for`, `@empty`, `@await`, `@then`, `@catch`, `@slot`, `@transition`) and `{{-- --}}` comments ([#879](https://github.com/forinda/clarusjs/issues/879)), alongside the HTML service's folding of tags.
+
 ## 0.8.4
 
 ### Patch Changes
