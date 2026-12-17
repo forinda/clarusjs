@@ -483,7 +483,8 @@ describe('#1611: eventStream() through a real server', () => {
       const stop = Date.now() + 3000
       while (!got.includes(text)) {
         const r = await Promise.race([reader.read(), new Promise<never>((_, no) => setTimeout(() => no(new Error('held back')), stop - Date.now()))])
-        got += r.value ?? ''
+        if (r.done) throw new Error(`stream ended before ${JSON.stringify(text)}; got ${JSON.stringify(got)}`)
+        got += r.value
       }
     }
     await until('data: one\n\n')
