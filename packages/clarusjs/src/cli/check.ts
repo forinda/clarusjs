@@ -185,7 +185,16 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   const pageFiles = [...new Set([resolve(root, 'src'), ...pageFolders.map((f) => resolve(root, f.dir))].flatMap((dir) => findClarusFiles(dir, exts)))]
     .filter((f) => f.endsWith('.tscl') || inPages(f))
   // Nothing to check (#873): a wrong folder fails, rather than passing as "No errors."
-  if (!pageFiles.length) return { diagnostics: [], exitCode: 1, text: `no .tscl files or pages under ${root}`, json: '[]' }
+  if (!pageFiles.length) {
+    // The last page went (#1669 review): the previous run's declarations and generated files go too, or an editor
+    // keeps checking against them.
+    if (existsSync(resolve(root, '.clarusjs'))) {
+      writeFileSync(resolve(root, '.clarusjs/views.d.ts'), viewsDeclaration([]))
+      writeRouteTypes(root, folders)
+      rmSync(virtualRoot, { recursive: true, force: true })
+    }
+    return { diagnostics: [], exitCode: 1, text: `no .tscl files or pages under ${root}`, json: '[]' }
+  }
   const views: { file: string; source: string }[] = []
   const fixed: string[] = []
   // Children of islands render in the browser too: the build compiles them as render modules (?render), which can't

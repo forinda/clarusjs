@@ -1161,3 +1161,14 @@ test('#873: no .tscl files or pages under the root is exit code 1, with a messag
   expect(result.text).toBe(`no .tscl files or pages under ${root}`)
   expect(result.json).toBe('[]')
 })
+
+test('#1669 review: with nothing left to check, the previous run\'s generated files and declarations go too', () => {
+  const root = project({ 'src/pages/about.tscl': '<h1>About</h1>\n' })
+  expect(check({ root, typescript }).exitCode).toBe(0)
+  expect(readFileSync(resolve(root, '.clarusjs/routes.d.ts'), 'utf8')).toContain('/about')
+  expect(existsSync(resolve(root, '.clarusjs/virtual'))).toBe(true)
+  rmSync(resolve(root, 'src/pages/about.tscl'))
+  expect(check({ root, typescript }).exitCode).toBe(1)
+  expect(readFileSync(resolve(root, '.clarusjs/routes.d.ts'), 'utf8')).not.toContain('/about')
+  expect(existsSync(resolve(root, '.clarusjs/virtual'))).toBe(false)
+})
