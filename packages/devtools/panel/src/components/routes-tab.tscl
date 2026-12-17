@@ -8,6 +8,7 @@
   import { browser } from 'clarusjs/runtime'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
   import { routeBadge, routeTone, runsOf, visible, type DevRoute, type Tone } from '#devtools/inspect.ts'
+  import { withBase } from '#devtools/runner.ts'
 
   type Row = { key: number; pattern: string; badge: string; tone: Tone; file: string }
   type Detail = { shown: boolean; pattern: string; file: string; badge: string; tone: Tone; runs: string[]; parts: { label: string; files: string[] }[]; page: boolean }
@@ -65,7 +66,7 @@
   function go(e: Event) {
     e.preventDefault()
     // Only a path on this site
-    if (path.startsWith('/') && !path.startsWith('//')) parent.location.assign(path)
+    if (path.startsWith('/') && !path.startsWith('//')) parent.location.assign(withBase(bridge()?.base, path))
   }
 
   function open(file: string) {

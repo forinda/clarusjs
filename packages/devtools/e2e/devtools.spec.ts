@@ -223,3 +223,8 @@ test('#1656: the Requests tab lists the last requests and who answered each: a g
   await expect(steps).toContainText('guard')
   await expect(steps).toContainText('src/pages/admin/+guard.ts')
 })
+
+test('#1659 review: the bridge carries the app base, so the panel can put it before its base-free paths', async ({ page }) => {
+  await page.goto('/')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __clarusjsDevtools?: { base: string } }).__clarusjsDevtools?.base)).toBe('/')
+})

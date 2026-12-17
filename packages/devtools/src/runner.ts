@@ -85,3 +85,6 @@ export function timingsOf(header: string | null): { step: string; ms: number; fi
 /** A status's badge tone (panel.css data-tone): 2xx success, 3xx info, 4xx warning, 5xx danger. */
 export const statusTone = (status: number): 'success' | 'info' | 'warning' | 'danger' | 'neutral' =>
   status >= 500 ? 'danger' : status >= 400 ? 'warning' : status >= 300 ? 'info' : status >= 200 ? 'success' : 'neutral'
+
+/** A site path under the app's base (Vite's `base`, from the bridge): `/api/ping` is `/docs/api/ping` under `/docs/`. */
+export const withBase = (base: string | undefined, path: string): string => (base ?? '/').replace(/\/$/, '') + path

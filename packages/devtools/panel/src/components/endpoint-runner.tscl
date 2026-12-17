@@ -7,7 +7,7 @@
 <script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, type EndpointEntry } from '#devtools/runner.ts'
+  import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string }>()
 
@@ -65,7 +65,7 @@
     let q: unknown, h: Record<string, string>
     try { q = JSON.parse(query || '{}') } catch { return 'Query is not JSON.' }
     try { h = JSON.parse(headers || '{}') } catch { return 'Headers are not JSON.' }
-    const url = fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q)
+    const url = withBase(bridge()?.base, fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q))
     if (!hasBody) return { url, init: { method, headers: h } }
     if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
     return { url, init: { method, headers: h, body } }

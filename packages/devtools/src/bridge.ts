@@ -13,6 +13,8 @@ export type Bridge = {
   openInEditor(file: string): void
   /** The devtools' own element in the page, left out of the tree. */
   host: Element
+  /** The app's base (Vite's `base`, ending in /): the panel's paths are base-free. */
+  base: string
 }
 
 /** Events the page sends on its window. */

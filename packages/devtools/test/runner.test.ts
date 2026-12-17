@@ -1,6 +1,6 @@
 // #1656: the endpoint runner's pieces: a request prefilled from an endpoint's JSON Schemas, sent, and its answer read.
 import { expect, test } from 'vitest'
-import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery } from '../src/runner.ts'
+import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase } from '../src/runner.ts'
 
 test('sampleOf: a value of the schema\'s shape, taking its default, example, const or first choice', () => {
   expect(sampleOf({ type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer', minimum: 18 }, admin: { type: 'boolean' }, tags: { type: 'array', items: { type: 'string' } }, kind: { enum: ['a', 'b'] }, size: { type: 'number', default: 3 }, mail: { type: 'string', examples: ['a@b.c'] }, v: { const: 2 } } }))
@@ -49,4 +49,11 @@ test('timingsOf: Server-Timing as steps', () => {
 
 test('statusTone: success, redirect, client error, server error', () => {
   expect([200, 201, 304, 303, 400, 404, 500, 0].map(statusTone)).toEqual(['success', 'success', 'info', 'info', 'warning', 'warning', 'danger', 'neutral'])
+})
+
+test('withBase: the app base before a site path (#1659 review)', () => {
+  expect(withBase('/', '/api/ping')).toBe('/api/ping')
+  expect(withBase('/docs/', '/api/ping?x=1')).toBe('/docs/api/ping?x=1')
+  expect(withBase('/docs/', '/')).toBe('/docs/')
+  expect(withBase(undefined, '/items/1')).toBe('/items/1')
 })
