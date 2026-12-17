@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { Miniflare } from 'miniflare'
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, test } from 'vitest'
 import { writeCloudflareWorker } from '../src/vite/cloudflare.ts'
 
@@ -19,7 +19,8 @@ function site(redirects?: string): string {
   return client
 }
 async function get(client: string, path: string, mode: 'auto-trailing-slash' | 'none' = 'auto-trailing-slash'): Promise<[number, string]> {
-  const mf = new Miniflare({ modules: true, script: 'export default { fetch: () => new Response("worker") }', compatibilityDate: '2025-09-01', assets: { directory: client, binding: 'ASSETS', assetConfig: { html_handling: mode } } })
+  // Miniflare 5 declares a worker's assets in its own config; its converter takes these options as Miniflare 4 did.
+  const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default { fetch: () => new Response("worker") }', compatibilityDate: '2025-09-01', assets: { directory: client, binding: 'ASSETS', assetConfig: { html_handling: mode } } }))
   try {
     const r = await mf.dispatchFetch(`https://site.example${path}`, { redirect: 'manual' })
     return [r.status, r.status === 200 ? await r.text() : r.headers.get('location') ?? '']
