@@ -1,5 +1,12 @@
 # @clarusjs/theme-docs
 
+## 0.12.3
+
+### Patch Changes
+
+- Updated dependencies [[`9176fa8`](https://github.com/forinda/clarusjs/commit/9176fa8215472bd18122e55b1f2f68db134e467f), [`92e2ba7`](https://github.com/forinda/clarusjs/commit/92e2ba743d04811bc3e68b34a9b07acc400b7006), [`49371f9`](https://github.com/forinda/clarusjs/commit/49371f980fba1ba4f2e6cbe3bbabb57fc7901509), [`20a6b69`](https://github.com/forinda/clarusjs/commit/20a6b692c898fd2333c8cf4c88cc4f6a6590d85c), [`cec25f7`](https://github.com/forinda/clarusjs/commit/cec25f7e9db4050f9ebdde3df71a5e9c9ce3dd6b), [`bda0e42`](https://github.com/forinda/clarusjs/commit/bda0e4285c7ce522d3bc16ed831759a7558067a3), [`03b5a64`](https://github.com/forinda/clarusjs/commit/03b5a64825be1313da0d062417f2d5e53a87e87a)]:
+  - clarusjs@0.31.0
+
 ## 0.12.2
 
 ### Patch Changes
