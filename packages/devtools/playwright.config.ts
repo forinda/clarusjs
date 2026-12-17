@@ -11,7 +11,8 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `pnpm exec vite e2e/app --config e2e/app/vite.config.ts --port ${port} --strictPort`,
+    // The panel is built into dist/panel first: the plugin serves it from there.
+    command: `pnpm build:panel && pnpm exec vite e2e/app --config e2e/app/vite.config.ts --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     reuseExistingServer: false,
     timeout: 120_000,

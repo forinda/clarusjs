@@ -1,0 +1,87 @@
+// The endpoint runner's pieces (#1656): a request prefilled from an endpoint's JSON Schemas (api.endpoints()), and its
+// answer read back. Plain functions; the panel's Routes tab uses them.
+
+type Schema = { type?: string | string[]; properties?: Record<string, Schema>; items?: Schema; enum?: unknown[]; const?: unknown; default?: unknown; examples?: unknown[]; minimum?: number; anyOf?: Schema[]; oneOf?: Schema[] } | null | undefined
+
+/** An endpoint as api.endpoints() gives it (clarusjs/src/vite/endpoint-manifest.ts, EndpointEntry). */
+export type EndpointEntry = { route: string; file: string; methods: { method: string; params: string[]; schemas: Partial<Record<'params' | 'query' | 'body' | 'response', Schema>>; bodyOptional?: true; notes?: string[] }[] }
+
+/** A value of the schema's shape: its default, an example, its const or first choice, else an empty one of its type. */
+export function sampleOf(schema: Schema): unknown {
+  if (!schema || typeof schema !== 'object') return {}
+  if ('default' in schema) return schema.default
+  if (schema.examples?.length) return schema.examples[0]
+  if ('const' in schema) return schema.const
+  if (schema.enum?.length) return schema.enum[0]
+  const choices = schema.anyOf ?? schema.oneOf
+  if (choices) return sampleOf(choices.find((c) => c?.type !== 'null') ?? choices[0])
+  const type = Array.isArray(schema.type) ? schema.type.find((t) => t !== 'null') : schema.type
+  switch (type) {
+    case 'string': return ''
+    case 'number': case 'integer': return schema.minimum ?? 0
+    case 'boolean': return false
+    case 'array': return []
+    case 'null': return null
+    default: return Object.fromEntries(Object.entries(schema.properties ?? {}).map(([k, s]) => [k, sampleOf(s)]))
+  }
+}
+
+/** The route's pattern with its params, each segment encoded; an empty optional catch-all drops out. */
+export const fillPath = (pattern: string, params: Record<string, string>): string =>
+  pattern.split('/').flatMap((seg) => {
+    const m = /^\[(\[)?(\.\.\.)?([^\]]+)\]?\]$/.exec(seg)
+    if (!m) return [seg]
+    const value = params[m[3]!] ?? ''
+    if (m[1] && !value) return []
+    return [m[2] ? value.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(value)]
+  }).join('/') || '/'
+
+/** An object as a query string (with its ?): arrays repeat, objects go as JSON; '' for none. */
+export function toQuery(query: unknown): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(query && typeof query === 'object' ? query : {})) {
+    if (v === undefined) continue
+    for (const one of Array.isArray(v) ? v : [v]) q.append(k, one !== null && typeof one === 'object' ? JSON.stringify(one) : String(one))
+  }
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+/** The request as a fetch() call to paste. */
+export function asFetch({ method, url, headers, body }: { method: string; url: string; headers: Record<string, string>; body?: string }): string {
+  const lines: string[] = []
+  if (method !== 'GET') lines.push(`  method: ${JSON.stringify(method)},`)
+  if (Object.keys(headers).length) lines.push(`  headers: ${JSON.stringify(headers)},`)
+  if (body !== undefined) {
+    let json: string | undefined
+    try { json = JSON.stringify(JSON.parse(body)) } catch {}
+    lines.push(`  body: ${json === undefined ? JSON.stringify(body) : `JSON.stringify(${json})`},`)
+  }
+  return lines.length ? `await fetch(${JSON.stringify(url)}, {\n${lines.join('\n')}\n})` : `await fetch(${JSON.stringify(url)})`
+}
+
+/** A problem+json answer's issues (defineHandler()'s 400), each by its path in the part: body.items[0].qty. */
+export function issuesOf(body: unknown): { path: string; message: string }[] {
+  const b = body as { part?: string; issues?: { message: string; path?: (string | number)[] }[] } | null
+  if (!b || typeof b !== 'object' || !Array.isArray(b.issues)) return []
+  return b.issues.map((i) => ({
+    path: (i.path ?? []).reduce<string>((at, key) => (typeof key === 'number' ? `${at}[${key}]` : at ? `${at}.${key}` : String(key)), b.part ?? ''),
+    message: i.message,
+  }))
+}
+
+/** Server-Timing (the dev trace, #1655) as steps: name, time and the file in its desc. */
+export function timingsOf(header: string | null): { step: string; ms: number; file: string }[] {
+  if (!header) return []
+  // Entries split on commas outside quotes: a file name may have one
+  return (header.match(/(?:[^,"]|"(?:[^"\\]|\\.)*")+/g) ?? []).map((entry) => {
+    const [name, ...params] = entry.trim().split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+    const get = (key: string) => params.find((p) => p.trim().startsWith(`${key}=`))?.trim().slice(key.length + 1)
+    const desc = get('desc')
+    return { step: name!.trim(), ms: Number(get('dur') ?? 0), file: desc?.startsWith('"') ? JSON.parse(desc) : desc ?? '' }
+  })
+}
+
+/** A status's badge tone (panel.css data-tone): 2xx success, 3xx info, 4xx warning, 5xx danger. */
+export const statusTone = (status: number): 'success' | 'info' | 'warning' | 'danger' | 'neutral' =>
+  status >= 500 ? 'danger' : status >= 400 ? 'warning' : status >= 300 ? 'info' : status >= 200 ? 'success' : 'neutral'

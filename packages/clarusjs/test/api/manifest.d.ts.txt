@@ -5,6 +5,7 @@ export type IslandInfo = {
     attach: Attach;
     count: number;
     gzip: number;
+    why?: IslandWhy;
 };
 
 // Manifest
@@ -36,3 +37,10 @@ export type RouteInfo = {
 
 // Attach (not exported here, reached from the exports above)
 export type Attach = 'load' | 'idle' | 'visible' | 'interaction';
+
+// IslandWhy (not exported here, reached from the exports above)
+export type IslandWhy = {
+    because: 'script' | 'events' | 'event' | 'bind' | 'use' | 'engine' | 'transition' | 'model';
+    detail: string;
+    at: string;
+};

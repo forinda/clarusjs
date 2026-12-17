@@ -1018,6 +1018,8 @@ function provideCall(node: N, rec: (n: N) => string): string | undefined {
 
 /** Whether `code` has any statement (comments and blank space don't count). */
 export const hasStatements = (code: string): boolean => (parseScript(code).body as N[]).length > 0
+/** Where the first statement starts in `code`, if it has one (#1654). */
+export const firstStatement = (code: string): number | undefined => (parseScript(code).body as N[])[0]?.start
 
 /** A <script server>'s provide(key, value) calls as provide(key, () => (value)), as the script's are (read when a child renders). */
 export function provideGetters(code: string): string {

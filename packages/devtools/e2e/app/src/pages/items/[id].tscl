@@ -1,0 +1,6 @@
+<script lang="ts">
+  const { id } = defProps<{ id: string }>()
+</script>
+<!doctype html>
+<html lang="en"><head><title>item {{ id }}</title></head>
+<body><h1>Item {{ id }}</h1></body></html>

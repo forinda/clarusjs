@@ -50,13 +50,13 @@ test('each page loads the devtools client, and the client is served', async () =
   const res = await fetch(`${url}${src}`)
   expect(res.status).toBe(200)
   const code = await res.text()
-  expect(code).toContain('__clarusjsDevtools')
+  expect(code).toContain('ui.ts')
   // Its own modules are served too, though the package sits outside the app (as a linked workspace package does)
-  const rpc = /from "([^"]*rpc\.ts[^"]*)"/.exec(code)?.[1]
+  const rpc = /from "([^"]*ui\.ts[^"]*)"/.exec(code)?.[1]
   expect(rpc).toBeTruthy()
   const mod = await fetch(`${url}${rpc}`)
   expect(mod.status).toBe(200)
-  expect(await mod.text()).toContain('clarusjs:devtools')
+  expect(await mod.text()).toContain('__clarusjsDevtools')
 })
 
 test('routes, match and components answer over the HMR channel', async () => {
@@ -93,3 +93,48 @@ test('#1652: shipped answers each island\'s size on a page from the last build\'
   expect(await call('shipped', '/about/')).toEqual({ id: 7, result: { counter: 412 } })
   expect(await call('shipped', '/nope')).toEqual({ id: 7, result: null })
 })
+
+test('#1653: the panel is served from its built folder at /__clarusjs/devtools/, nothing outside it', async () => {
+  const panel = mkdtempSync(resolve(tmpdir(), 'clarus-panel-'))
+  mkdirSync(resolve(panel, 'assets'))
+  writeFileSync(resolve(panel, 'index.html'), '<!doctype html><title>panel</title>')
+  writeFileSync(resolve(panel, 'assets/app.js'), 'export {}')
+  writeFileSync(resolve(panel, '../secret.txt'), 'no')
+  const s = await createServer({ root: app(), configFile: false, customLogger: quiet, plugins: [clarusjs(), clarusjsDevtools({ panelDir: panel })], server: { port: 0 } })
+  await s.listen()
+  const at = `http://localhost:${(s.httpServer!.address() as { port: number }).port}`
+  try {
+    const page = await fetch(`${at}/__clarusjs/devtools/`)
+    expect([page.status, page.headers.get('content-type'), await page.text()]).toEqual([200, 'text/html; charset=utf-8', '<!doctype html><title>panel</title>'])
+    expect((await fetch(`${at}/__clarusjs/devtools/assets/app.js`)).headers.get('content-type')).toBe('text/javascript; charset=utf-8')
+    expect((await fetch(`${at}/__clarusjs/devtools/%2e%2e/secret.txt`)).status).toBe(404)
+    expect((await fetch(`${at}/__clarusjs/devtools/nope.js`)).status).toBe(404)
+  } finally {
+    await s.close()
+  }
+})
+
+test('#1653: without a built panel, the panel URL says how to build it', async () => {
+  const s = await createServer({ root: app(), configFile: false, customLogger: quiet, plugins: [clarusjs(), clarusjsDevtools({ panelDir: resolve(tmpdir(), 'clarus-no-panel-here') })], server: { port: 0 } })
+  await s.listen()
+  try {
+    const res = await fetch(`http://localhost:${(s.httpServer!.address() as { port: number }).port}/__clarusjs/devtools/`)
+    expect(res.status).toBe(503)
+    expect(await res.text()).toContain('build:panel')
+  } finally {
+    await s.close()
+  }
+})
+
+test('#1653: suggest, why and diagnostics are allowed; nothing else new is', async () => {
+  expect(await call('suggest', '/about')).toEqual({ id: 7, result: ['/about'] })
+  expect(await call('why', 'src/pages/about.tscl')).toEqual({ id: 7, result: null })
+  expect((await call('diagnostics')).result).toEqual(expect.any(Array))
+  expect((await call('devtoolsApi')).error).toBe('clarusjs devtools: no method devtoolsApi')
+}, 60_000)
+
+test('#1656: traces and endpoints are allowed; record (the handler\'s own) is not', async () => {
+  expect((await call('traces')).result).toEqual(expect.any(Array))
+  expect((await call('endpoints')).result).toEqual(expect.any(Array))
+  expect((await call('record', { path: '/forged' })).error).toBe('clarusjs devtools: no method record')
+}, 60_000)

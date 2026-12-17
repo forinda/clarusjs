@@ -331,7 +331,7 @@ test('#1648: no devtools code ships, in the browser or the server build', () => 
   expect(browser.length && server.length).toBeGreaterThan(0) // both builds read
   const files = [...browser, ...server]
   for (const f of files) {
-    expect(readFileSync(f, 'utf8'), f).not.toMatch(/__clarusjs\/devtools|clarusjs:devtools|clarusjs:routes|clarusjsDevtools/)
+    expect(readFileSync(f, 'utf8'), f).not.toMatch(/__clarusjs\/devtools|clarusjs:devtools|clarusjs:routes|clarusjs:trace|clarusjsDevtools|x-clarusjs-answered-by|__clTraces|server-timing/i)
   }
 })
 
@@ -343,6 +343,8 @@ test('#25: writes dist/clarusjs-manifest.json describing every route', () => {
   const home = manifest.routes['/']
   expect(home.islands.map((i: { component: string; attach: string; count: number }) => [i.component, i.attach, i.count])).toEqual([['counter', 'load', 1], ['panel', 'load', 1]])
   expect(home.islands.every((i: { gzip: number; src: string }) => i.gzip > 0 && existsSync(resolve(client, i.src)))).toBe(true)
+  // #1654: each says why it is one, at its place in its source
+  expect(home.islands.every((i: { why?: { at: string } }) => /^src\/components\/[\w-]+\.tscl:\d+:\d+$/.test(i.why?.at ?? ''))).toBe(true)
   expect(home.js).toEqual({ files: expect.any(Array), gzip: gz, initialGzip: gz })
   expect(home.js.gzip).toBeGreaterThan(home.islands[0].gzip)
   for (const f of home.js.files) expect(existsSync(resolve(client, f)), f).toBe(true)

@@ -27,6 +27,23 @@ const viewBase = ((globalThis as { __clViewBase?: AsyncLocalStorage<string> })._
  * runtime/signals.ts reads this through `__clScope`, so the browser runtime carries no Node API.
  */
 const stores = ((globalThis as { __clStores?: AsyncLocalStorage<Map<object, unknown>> }).__clStores ??= new AsyncLocalStorage())
+/** A step of a request in the dev trace (#1655): what ran, its file, how long it took, and whether it answered. @internal */
+export type TraceStep = { step: 'handle' | 'guard' | 'load' | 'endpoint' | 'render'; file: string; ms: number; answered: boolean }
+// The store key of a request's trace steps: there only when the handler traces (vite dev; server/trace.ts).
+const TRACE = {}
+const since = (t: number) => Math.round((performance.now() - t) * 100) / 100
+/**
+ * Runs one step of a request; when it is traced, notes how long it took and whether it answered: it returned a
+ * Response (but `passed`'s, handle() handing on resolve()'s). A render answers when nothing else did (server/trace.ts).
+ */
+async function timed<T>(step: TraceStep['step'], file: string, run: () => T | Promise<T>, passed?: () => unknown): Promise<T> {
+  const steps = stores.getStore()?.get(TRACE) as TraceStep[] | undefined
+  if (!steps) return run()
+  const t = performance.now()
+  const value = await run()
+  steps.push({ step, file, ms: since(t), answered: value instanceof Response && value !== passed?.() })
+  return value
+}
 // A request's own copy of a store's value: plain objects, arrays, Map, Set and Date copied all the way down. A class
 // instance or function can't be copied faithfully: it stays shared, frozen.
 // ponytail: freezing can't stop a class's own Map or private fields changing; keep stores to plain data.
@@ -509,6 +526,8 @@ export function createHandler(
     folders?: Folder[]
     /** Each folder's +config.ts module (#1621), loaded: options for the endpoints below it. */
     configs?: Record<string, { config?: unknown }>
+    /** Development (#1655): given each request's steps and time, returns its response (server/trace.ts). @internal */
+    trace?: (request: Request, response: Response, steps: TraceStep[], ms: number) => Response
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
@@ -584,7 +603,7 @@ export function createHandler(
         const mod = await guards[key]!()
         if (context.request.signal.aborted) return gone()
         if (typeof mod.guard !== 'function') throw new Error('it exports no function named guard')
-        const answer: unknown = await mod.guard({ ...context, url: context.url })
+        const answer: unknown = await timed('guard', key.slice(1), () => mod.guard!({ ...context, url: context.url }))
         if (answer instanceof Response) return answer
         if (answer !== undefined) throw new Error(`it returned ${JSON.stringify(answer) ?? typeof answer}: return a Response to answer, or nothing to go on`)
       } catch (err) {
@@ -757,7 +776,7 @@ export function createHandler(
       if (options.hooks?.handle) {
         let early: void | Response
         try {
-          early = await options.hooks.handle({ request, cookies: jar.cookies, locals, resolve })
+          early = await timed('handle', 'src/server.ts', () => options.hooks!.handle!({ request, cookies: jar.cookies, locals, resolve }), () => answered)
         } catch (err) {
           await report(err, request, locals)
           if (options.dev) throw err
@@ -872,7 +891,7 @@ export function createHandler(
         // For a defineHandler() without its own bodyLimit (#1619): its file's config.bodyLimit (#1609), its folders'
         // (+config.ts, #1621; api.dirs, #1620), else the site's; not enumerable, so not in what a handler spreads.
         Object.defineProperty(context, SITE_LIMIT, { value: fileLimit(mod) ?? folderLimit(found.route.file) ?? siteLimit })
-        const response = await callEndpoint(found.route.file, mod, context, { ...options, report })
+        const response = await timed('endpoint', found.route.file, () => callEndpoint(found.route.file, mod, context, { ...options, report }))
         if (response) return response
       }
     }
@@ -1001,7 +1020,7 @@ export function createHandler(
           const key = mode === 'client' && g.__clPrerender ? `${found.route.path}\0${JSON.stringify(found.params)}` : undefined
           const shell = key === undefined ? undefined : wantsData ? shellLoads.get(key) : shellLoads.set(key, { p: (async () => run())() }).get(key)
           if (key !== undefined && wantsData) shellLoads.delete(key)
-          loaded = await (shell?.p ?? run())
+          loaded = await timed('load', dataFile, () => shell?.p ?? run())
           // The shell notes whether its load() read the manifest (readManifest()); the data request that takes it
           // says so again, as prerender resets that per route: the second pass then writes both again.
           if (shell) shell.read = g.__clManifestRead ||= shell.read
@@ -1063,7 +1082,7 @@ export function createHandler(
         // Awaited: a page or a component in it may await in its <script server> (#430). Component loaders' data is
         // this render's, even while it waits (see loaded() in runtime/server.ts).
         // The route goes to the page's folder and config layouts (#456): their path and params.
-        html = await loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params } }))
+        html = await timed('render', found.route.file, () => loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params } })))
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
@@ -1127,7 +1146,15 @@ export function createHandler(
   // h() writes URLs with this handler's base (a CDN base: page links stay on the site)
   const respond = handler.fetch
   const base = /^https?:\/\//.test(options.base ?? '/') ? '/' : (options.base ?? '/')
-  handler.fetch = (request, platform) => viewBase.run(base, () => stores.run(new Map<object, unknown>([[PREFIX, idPrefix(request.url)]]), () => spaces.run(undefined, () => respond(request, platform))))
+  const trace = options.trace
+  handler.fetch = async (request, platform) => {
+    const store = new Map<object, unknown>([[PREFIX, idPrefix(request.url)]])
+    const steps: TraceStep[] = []
+    if (trace) store.set(TRACE, steps)
+    const t = performance.now()
+    const response = await viewBase.run(base, () => stores.run(store, () => spaces.run(undefined, () => respond(request, platform))))
+    return trace ? trace(request, response, steps, since(t)) : response
+  }
   return handler
 }
 

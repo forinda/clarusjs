@@ -1,0 +1,70 @@
+{{--
+  The Diagnostics tab (#1653): clarusjs check's errors and warnings for the project, run on the dev server. Runs when
+  asked, and again after each saved file once it has run (a switch turns that off).
+--}}
+@import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { bridge, EVENTS } from '#devtools/bridge.ts'
+
+  type Diagnostic = { file: string; line: number; column: number; severity: 'error' | 'warning'; code?: string; message: string }
+  type Row = { key: number; at: string; severity: string; tone: string; code: string; message: string }
+
+  let rows = state<Row[]>([])
+  let status = state('Not run yet.')
+  let running = state(false)
+  let ran = state(false)
+  let onSave = state(true)
+
+  async function run() {
+    const dt = bridge()
+    if (!dt || running) return
+    running = true
+    status = 'Checking…'
+    try {
+      const found = await dt.call<Diagnostic[]>('diagnostics')
+      rows = found.map((d, key) => ({ key, at: `${d.file}:${d.line}:${d.column}`, severity: d.severity, tone: d.severity === 'error' ? 'danger' : 'warning', code: d.code ?? '', message: d.message }))
+      const errors = found.filter((d) => d.severity === 'error').length
+      const warnings = found.length - errors
+      status = found.length ? `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}` : 'No problems found.'
+      ran = true
+    } catch (err) {
+      status = `clarusjs check failed: ${(err as Error).message}`
+    } finally {
+      running = false
+    }
+  }
+
+  function open(at: string) {
+    bridge()?.openInEditor(at)
+  }
+
+  if (browser) parent.addEventListener(EVENTS.updated, () => { if (ran && onSave) void run() })
+</script>
+
+<section class="diagnostics-tab">
+  <div class="dt-bar">
+    <button type="button" class="dt-btn" data-variant="primary" [disabled]="running" (click)="run()">{{ ran ? 'Run again' : 'Run check' }}</button>
+    <ui-switch label="Re-run on save" [(checked)]="onSave" />
+    <span class="dt-hint" role="status">{{ status }}</span>
+  </div>
+  @if (ran && !rows.length) {
+    <p class="dt-empty">No problems found.</p>
+  }
+  <ul class="dt-findings" aria-label="Diagnostics" [hidden]="!rows.length">
+    @for (row of rows; track row.key) {
+      <li>
+        <button type="button" class="dt-finding" [data-severity]="row.severity" (click)="open(row.at)">
+          <span class="dt-finding-head">
+            <span class="dt-badge" [data-tone]="row.tone">{{ row.severity }}</span>
+            @if (row.code) {
+              <span class="dt-mono">{{ row.code }}</span>
+            }
+          </span>
+          <span class="dt-msg">{{ row.message }}</span>
+          <span class="dt-file">{{ row.at }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+</section>

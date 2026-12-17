@@ -233,14 +233,17 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     return built
   }
   let devServer: ViteDevServer | undefined
+  // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
+  const endpoints = () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server')))
   // For devtools (#1650): routes, matching and component files while the dev server runs.
-  const devtools = devtoolsApi(() => devServer?.config.root ?? root, files, () => options.routes ?? {}, () => aliases)
+  const devtools = devtoolsApi({ endpoints,
+    root: () => devServer?.config.root ?? root, files, modes: () => options.routes ?? {}, aliases: () => aliases, server: () => devServer,
+    checkOptions: () => ({ sources, viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
+  })
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
-    // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
-    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts, folders,
-      endpoints: () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server'))), devtools },
+    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts, folders, endpoints, devtools },
     config(userConfig, env) {
       building = env.command === 'build' && !env.isPreview
       preview = !!env.isPreview

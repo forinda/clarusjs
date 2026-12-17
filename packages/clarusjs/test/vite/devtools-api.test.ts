@@ -22,7 +22,7 @@ beforeAll(async () => {
   w('src/pages/admin/+layout.load.ts', 'export const load = () => ({})\n')
   w('src/pages/admin/+guard.ts', 'export function guard() {}\n')
   w('src/pages/admin/[id].tscl', "@import counter from '../../components/counter.tscl'\n<counter />\n")
-  w('src/pages/admin/[id].load.ts', 'export const load = () => ({})\n')
+  w('src/pages/admin/[id].load.ts', "export const load = () => ({})\nexport const entries = () => [{ id: '1' }, { id: 'a b' }]\n")
   w('src/pages/api/items/[id].ts', 'export const GET = () => new Response()\nexport const DELETE = () => new Response()\n')
   w('src/pages/api/_impl.ts', 'export const GET = () => new Response()\n')
   w('src/pages/api/re.ts', "export * from './_impl.ts'\n")
@@ -129,4 +129,62 @@ test('#1657 review: a folder whose name starts with .. is still inside the root'
 
 test('#1657 review: an all-slash path is no route, as the server has it', () => {
   expect(api.match('//')).toBeNull()
+})
+
+test('#1653: suggest() gives concrete paths: the pattern itself, or one per entries()', async () => {
+  expect(await api.suggest('/')).toEqual(['/'])
+  expect(await api.suggest('/admin/[id]')).toEqual(['/admin/1', '/admin/a%20b'])
+  expect(await api.suggest('/api/items/[id]')).toEqual([])
+  expect(await api.suggest('/not-a-route')).toEqual([])
+})
+
+test('#1654: why() says why a component is an island, at file:line:col; null for a static one', () => {
+  expect(api.why('src/components/counter.tscl')).toEqual({ because: 'script', detail: 'code in its <script>', at: 'src/components/counter.tscl:2:3' })
+  expect(api.why('src/pages/index.tscl')).toBeNull()
+  expect(api.why('../outside/far.tscl')).toBeNull() // rule 2
+})
+
+test('#1653: diagnostics() are clarusjs check\'s, with root paths', async () => {
+  const found = await api.diagnostics()
+  // The lint rules run without TypeScript (this app has none installed, so no type pass, as for the CLI)
+  expect(found).toContainEqual(expect.objectContaining({ file: 'src/pages/far.tscl', line: 1, column: 1, severity: 'warning', code: 'multi-word-name' }))
+  for (const d of found) expect(d.file, d.file).toMatch(/^(?!\/|[A-Za-z]:|\.\.(\/|$))/)
+}, 120_000)
+
+test('#1655: under vite dev, a response names who answered and each step\'s time; traces() has it', async () => {
+  const r = await fetch(`${url}/admin/1`)
+  expect(r.status).toBe(200)
+  expect(r.headers.get('x-clarusjs-answered-by')).toBe('render src/pages/admin/[id].tscl')
+  expect(r.headers.get('server-timing')!.split(', ').map((t) => t.split(';')[0])).toEqual(['guard', 'load', 'render'])
+  const last = api.traces().at(-1)!
+  expect(last).toMatchObject({ method: 'GET', path: '/admin/1', status: 200, answeredBy: { step: 'render', file: 'src/pages/admin/[id].tscl' } })
+  expect(last.steps.map((s) => s.file)).toEqual(['src/pages/admin/+guard.ts', 'src/pages/admin/[id].load.ts', 'src/pages/admin/[id].tscl'])
+})
+
+test('#1655: traces() keeps the last 200 requests', async () => {
+  for (let i = 0; i < 205; i++) await (await fetch(`${url}/?n=${i}`)).arrayBuffer()
+  const all = api.traces()
+  expect(all).toHaveLength(200)
+  expect(all.at(-1)!.path).toBe('/?n=204') // with its query
+})
+
+test('#1655: each trace goes to the browser as clarusjs:trace once a devtools plugin is in, not before', async () => {
+  const hot = server.environments.client.hot
+  const sent: unknown[] = []
+  const send = hot.send
+  hot.send = ((payload: unknown) => { sent.push(payload) }) as typeof hot.send
+  try {
+    await (await fetch(`${url}/`)).arrayBuffer()
+    expect(sent.filter((p) => (p as { event?: string }).event === 'clarusjs:trace')).toHaveLength(0)
+    api.client = '@id/devtools-client'
+    await (await fetch(`${url}/admin/1`)).arrayBuffer()
+    expect(sent).toContainEqual({ type: 'custom', event: 'clarusjs:trace', data: expect.objectContaining({ path: '/admin/1', status: 200 }) })
+  } finally {
+    hot.send = send
+    api.client = undefined
+  }
+})
+
+test('#1656: endpoints() gives each endpoint\'s methods, params and schemas, for the runner', async () => {
+  expect(await api.endpoints()).toContainEqual(expect.objectContaining({ route: '/api/items/[id]', file: 'src/pages/api/items/[id].ts', methods: [expect.objectContaining({ method: 'GET', params: ['id'] }), expect.objectContaining({ method: 'DELETE' })] }))
 })

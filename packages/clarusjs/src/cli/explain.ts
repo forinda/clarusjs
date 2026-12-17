@@ -34,7 +34,7 @@ function describe(path: string, r: RouteInfo, endpoint?: string): string {
       ...parts,
     ].join('\n')
   }
-  const islands = r.islands.map((i) => `${i.component}${i.count > 1 ? ` ×${i.count}` : ''} (${kb(i.gzip)}, ${WHEN[i.attach]})`)
+  const islands = r.islands.map((i) => `${i.component}${i.count > 1 ? ` ×${i.count}` : ''} (${kb(i.gzip)}, ${WHEN[i.attach]})${i.why ? `: island because of ${i.why.detail} at ${i.why.at}` : ''}`)
   return [
     path,
     ...row('Rendered', [r.mode === 'client' ? `in the browser, by the router (shell: dist/client/${r.html})` : `at build time, to dist/client/${r.html}`]),

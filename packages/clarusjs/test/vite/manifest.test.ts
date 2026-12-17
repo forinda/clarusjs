@@ -48,3 +48,11 @@ test('a base path is stripped from URLs', () => {
   expect(route.islands[0]!.src).toBe('assets/counter-c.js')
   expect(route.js.files).toEqual(['assets/cl-loader-a.js', 'assets/counter-c.js', 'assets/dom-b.js'])
 })
+
+test('#1654: each island says why it is one, from its source, when the build knows', () => {
+  const html = '<cl-island c="counter" src="/assets/counter-c.js"></cl-island><cl-island c="copy" src="/assets/copy-d.js" a="interaction"></cl-island>'
+  const why = (file: string) => (file === 'src/components/counter.tscl' ? { because: 'event' as const, detail: '(click)', at: 'src/components/counter.tscl:4:9' } : undefined)
+  const route = describeRoute('/', html, { ...opts, why })
+  expect(route.islands.map((i) => i.why)).toEqual([{ because: 'event', detail: '(click)', at: 'src/components/counter.tscl:4:9' }, undefined])
+  expect('why' in route.islands[1]!).toBe(false) // absent, not undefined, in the JSON
+})

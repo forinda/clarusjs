@@ -9,10 +9,15 @@ import { routeOrder } from '../server/handler.ts'
 
 export type Attach = 'load' | 'idle' | 'visible' | 'interaction'
 /**
+ * Why a component is an island (#1654): the first reason the compiler found, as written, and where (file:line:col).
+ * @see https://clarusjs.com/reference/cli#clarusjs-explain
+ */
+export type IslandWhy = { because: 'script' | 'events' | 'event' | 'bind' | 'use' | 'engine' | 'transition' | 'model'; detail: string; at: string }
+/**
  * An island on a page, in the manifest: its component, chunk, attach mode, how many, and its gzip size.
  * @see https://clarusjs.com/reference/server#readmanifest
  */
-export type IslandInfo = { component: string; src: string; attach: Attach; count: number; gzip: number }
+export type IslandInfo = { component: string; src: string; attach: Attach; count: number; gzip: number; why?: IslandWhy }
 /**
  * A route in the manifest: its mode, islands, JavaScript and CSS.
  * @see https://clarusjs.com/reference/server#readmanifest
@@ -57,10 +62,11 @@ const attrsOf = (tag: string) => {
 }
 
 /** What one prerendered page ships. `size` returns a built file's gzip size. */
-export function describeRoute(route: string, html: string, opts: { base: string; chunks: ChunkGraph; size(file: string): number; loaded?: boolean; client?: boolean }): RouteInfo {
+export function describeRoute(route: string, html: string, opts: { base: string; chunks: ChunkGraph; size(file: string): number; loaded?: boolean; client?: boolean; why?: (source: string) => IslandWhy | undefined }): RouteInfo {
   const local = (url: string) => (url.startsWith(opts.base) ? url.slice(opts.base.length) : url.replace(/^\//, ''))
   const byFile = new Map(Object.values(opts.chunks).map((c) => [c.file, c]))
   const keyFile = new Map(Object.entries(opts.chunks).map(([k, c]) => [k, c.file]))
+  const sourceOf = new Map(Object.entries(opts.chunks).map(([k, c]) => [c.file, k])) // an island's chunk → its .tscl
   // A chunk and everything it imports, in load order.
   const closure = (file: string, into: string[]) => {
     if (into.includes(file)) return
@@ -75,7 +81,11 @@ export function describeRoute(route: string, html: string, opts: { base: string;
     const src = local(a.src ?? '')
     const same = islands.find((i) => i.component === a.c && i.attach === attach)
     if (same) same.count++
-    else islands.push({ component: a.c ?? '', src, attach, count: 1, gzip: opts.size(src) })
+    else {
+      const source = sourceOf.get(src)
+      const why = source ? opts.why?.(source) : undefined
+      islands.push({ component: a.c ?? '', src, attach, count: 1, gzip: opts.size(src), ...(why ? { why } : {}) })
+    }
   }
 
   const all: string[] = []
@@ -105,7 +115,7 @@ export function describeRoute(route: string, html: string, opts: { base: string;
 /** @internal A client route's shell: the page has its route table, the router's <script id="cl-routes">. */
 export const isClientShell = (html: string) => /<script\b[^>]*\sid="cl-routes"/.test(html)
 
-export function writeManifest(distDir: string, routes: string[], base: string, loaded: string[] = [], server: { route: string; loader: boolean; cookies?: boolean }[] = [], parts: RouteParts[] = [], mayShip?: (route: string) => string[]): Manifest {
+export function writeManifest(distDir: string, routes: string[], base: string, loaded: string[] = [], server: { route: string; loader: boolean; cookies?: boolean }[] = [], parts: RouteParts[] = [], mayShip?: (route: string) => string[], why?: (source: string) => IslandWhy | undefined): Manifest {
   const client = resolve(distDir, 'client')
   const chunks = JSON.parse(readFileSync(resolve(client, '.vite/manifest.json'), 'utf8')) as ChunkGraph
   const sizes = new Map<string, number>()
@@ -122,7 +132,7 @@ export function writeManifest(distDir: string, routes: string[], base: string, l
     const isClient = routes.includes(dataFile(route)) || isClientShell(html)
     // A client route's loader runs when its data file is written.
     const ran = loaded.includes(route) || (isClient && loaded.includes(dataFile(route)))
-    manifest.routes[route] = describeRoute(route, html, { base, chunks, size, loaded: ran, client: isClient })
+    manifest.routes[route] = describeRoute(route, html, { base, chunks, size, loaded: ran, client: isClient, why })
   }
   // Server routes have no HTML at build time: what they ship is decided per request.
   for (const { route, loader, cookies } of server) {
