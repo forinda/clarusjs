@@ -4,7 +4,7 @@
 // that form with the factories' old names (props(), model(), events(), context(); #944) gets the new ones: only the
 // factory calls change. Strings in, strings out.
 import { parse as acornParse, parseExpressionAt } from 'acorn'
-import { awaitLists, parse, type TemplateNode } from '../compiler/parse.ts'
+import { awaitLists, FOR_IMPLICIT, parse, type TemplateNode } from '../compiler/parse.ts'
 import { applyFixes, compile, lint, lintRules } from '../compiler/index.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
@@ -153,7 +153,9 @@ export function migrate(source: string, file: string): { code: string; notes: st
 /**
  * `@for` items and aliases named `__cl_…` (the compiler's prefix; deprecated in an island's @for), renamed without it.
  * ponytail: a whole-word rename across the file, not by scope: the prefix is reserved, so a `__cl_x` anywhere in a
- * component is the author's same name. A name already in the file gets `_` until it's free.
+ * component is the author's same name. A name already in the file gets `_` until it's free. Data keeps its names: a
+ * property read after a dot, a quoted key and an object key written `__cl_x:` aren't renamed; an object shorthand
+ * (`{ __cl_x }`) still is (a scope-aware rename over the parsed expressions would fix that).
  */
 function reservedLoopNames(out: { code: string; notes: string[] }, file: string): { code: string; notes: string[] } {
   const found = new Set<string>()
@@ -170,9 +172,13 @@ function reservedLoopNames(out: { code: string; notes: string[] }, file: string)
   let code = out.code
   const renamed: string[] = []
   for (const name of found) {
-    let next = name.slice('__cl_'.length) || 'item'
+    let next = name.slice('__cl_'.length)
+    // the new name must be a loop binding: an identifier, and not one of a row's implicit $ names
+    if (!/^[A-Za-z_$][\w$]*$/.test(next) || FOR_IMPLICIT.includes(next)) next = 'item'
     while (new RegExp(`(?<![\\w$])${next.replace(/\$/g, '\\$')}(?![\\w$])`).test(code)) next += '_'
-    code = code.replace(new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`, 'g'), next)
+    // not after a quote or a dot (a spread's ... is fine), nor before a quote or a colon right after the name: a
+    // property, a string key or an object key is the data's name, not the binding's
+    code = code.replace(new RegExp(`(?<![\\w$'"\`])(?<!(?<!\\.\\.)\\.)${name.replace(/\$/g, '\\$')}(?![\\w$'"\`:])`, 'g'), () => next)
     renamed.push(`${name} → ${next}`)
   }
   return { code, notes: [...out.notes, `${file}: renamed ${renamed.join(', ')} (names starting with __cl_ are the compiler's)`] }
