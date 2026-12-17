@@ -22,10 +22,13 @@
     }
   },
   "scripts": {
-    "build": "node ../../scripts/build-package.mjs",
+    "build": "node ../../scripts/build-package.mjs && pnpm build:panel",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "pnpm build",
+    "test:e2e": "playwright test",
+    "build:panel": "node scripts/build-panel.mjs",
+    "check:panel": "cd panel && node --experimental-strip-types ../../clarusjs/src/cli/index.ts check --strict"
   },
   "peerDependencies": {
     "clarusjs": "workspace:^",
@@ -49,10 +52,15 @@
     "url": "https://github.com/forinda/clarusjs/issues"
   },
   "devDependencies": {
+    "@clarusjs/ui": "workspace:*",
+    "@clarusjs/ui-primitives": "workspace:*",
+    "@playwright/test": "1.66.0",
     "@types/node": "^26.6.12",
     "clarusjs": "workspace:^",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

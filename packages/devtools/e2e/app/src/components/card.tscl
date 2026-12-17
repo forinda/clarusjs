@@ -1,0 +1,4 @@
+<script lang="ts">
+  const { title } = defProps<{ title: string }>()
+</script>
+<article><h2>{{ title }}</h2><slot /></article>

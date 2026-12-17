@@ -1,0 +1,5 @@
+@import counter from './counter.tscl'
+<script lang="ts">
+  let open = state(true)
+</script>
+<ul (click)="open = open"><li><counter [start]="10" /></li></ul>

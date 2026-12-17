@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
+import { analyzeScript, importedAs, lensesOfState, sharedStore, exprKind, firstStatement, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, handlerStatements, referencesNames, rowReads, rowTargets, type RowList, runtimeShadow, scriptNames, serverScriptParts, splitImports, usesRuntime, useIds, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -91,31 +91,64 @@ const attrKey = (a: Attr): string | undefined =>
     : a.kind === 'interp' ? `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')` : undefined
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
-/** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
+/** Why a component is an island (#1654): the first reason found, what it is as written, and where. */
+export type IslandReason = {
+  because: 'script' | 'events' | 'event' | 'bind' | 'use' | 'engine' | 'transition' | 'model'
+  detail: string
+  at: { line: number; col: number }
+}
+
 /**
  * An island: a script with code (more than imports, and the types and defProps()/defContext() declarations that are spaces
  * by now), events it sends, browser work in its template, or a @model input (which it writes, even from a handler alone).
  */
 export function isIsland(parsed: ParsedFile, file: string, source: string): boolean {
-  const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
-  // const id = useId() only names ids (#1526): the server makes them, and a component with nothing else ships nothing.
-  const body = useIds(split.imports.map((x) => x.text), split.body).reduce((b, n) => b.slice(0, n.start) + ' '.repeat(n.end - n.start) + b.slice(n.end), split.body)
-  return (!!parsed.script && (hasStatements(body) || parsed.events.length > 0 || needsBrowser(parsed.nodes))) || parsed.inputs.some((i) => i.model)
+  return !!islandReason(parsed, file, source)
 }
 
-function needsBrowser(nodes: TemplateNode[]): boolean {
-  return nodes.some((n) => {
+/** The first reason `parsed` is an island, in isIsland()'s order, at its place in `source`; none for a static component. */
+export function islandReason(parsed: ParsedFile, file: string, source: string): IslandReason | undefined {
+  const at = (offset: number) => {
+    const before = source.slice(0, offset)
+    return { line: before.split('\n').length, col: offset - (before.lastIndexOf('\n') + 1) + 1 }
+  }
+  if (parsed.script) {
+    const split = splitImports(parsed.script.code, file, source, parsed.script.start)
+    // const id = useId() only names ids (#1526): the server makes them, and a component with nothing else ships nothing.
+    const body = useIds(split.imports.map((x) => x.text), split.body).reduce((b, n) => b.slice(0, n.start) + ' '.repeat(n.end - n.start) + b.slice(n.end), split.body)
+    const first = hasStatements(body) ? firstStatement(body) : undefined
+    if (first !== undefined) return { because: 'script', detail: 'code in its <script>', at: at(parsed.script.start + first) }
+    const ev = parsed.events[0]
+    if (ev) return { because: 'events', detail: `defEvents (${parsed.events.map((e) => e.name).join(', ')})`, at: at(ev.nameStart) }
+    const node = browserWork(parsed.nodes)
+    if (node) return { because: node.because, detail: node.detail, at: at(node.start) }
+  }
+  const model = parsed.inputs.find((i) => i.model)
+  return model ? { because: 'model', detail: `model ${model.name}`, at: at(model.start) } : undefined
+}
+
+/** The first thing in a template that needs the browser: an event or two-way binding, [use], [engine], or a transition. */
+function browserWork(nodes: TemplateNode[]): { because: IslandReason['because']; detail: string; start: number } | undefined {
+  for (const n of nodes) {
     const kids: TemplateNode[][] = []
-    if ('transition' in n && n.transition) return true
+    if ('transition' in n && n.transition) return { because: 'transition', detail: '@transition', start: n.transition.start }
     if (n.type === 'element') {
-      if (n.attrs.some((a) => a.kind === 'event' || a.kind === 'model' || (a.kind === 'prop' && (a.name === 'use' || a.name === 'engine')))) return true
+      for (const a of n.attrs) {
+        if (a.kind === 'event') return { because: 'event', detail: `(${a.name})`, start: a.start }
+        if (a.kind === 'model') return { because: 'bind', detail: `[(${a.name})]`, start: a.start }
+        if (a.kind === 'prop' && (a.name === 'use' || a.name === 'engine')) return { because: a.name, detail: `[${a.name}]`, start: a.start }
+      }
       kids.push(n.children)
     } else if (n.type === 'if') kids.push(...n.branches.map((b) => b.children))
     else if (n.type === 'for') kids.push(n.children, ...(n.empty ? [n.empty] : []))
     else if (n.type === 'await') kids.push(...awaitLists(n))
     else if (n.type === 'fill') kids.push(n.children)
-    return kids.some(needsBrowser)
-  })
+    for (const list of kids) {
+      const found = browserWork(list)
+      if (found) return found
+    }
+  }
+  return undefined
 }
 
 /**

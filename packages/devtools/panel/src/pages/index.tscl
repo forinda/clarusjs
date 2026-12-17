@@ -1,0 +1,34 @@
+@import '@clarusjs/ui/ui.css'
+@import '../styles/panel.css'
+@import uiTabs from '@clarusjs/ui-primitives/tabs.tscl'
+@import uiTabList from '@clarusjs/ui-primitives/tab-list.tscl'
+@import uiTab from '@clarusjs/ui-primitives/tab.tscl'
+@import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
+@import pageTab from '../components/page-tab.tscl'
+@import routesTab from '../components/routes-tab.tscl'
+@import diagnosticsTab from '../components/diagnostics-tab.tscl'
+@import requestsTab from '../components/requests-tab.tscl'
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>clarusjs devtools</title>
+</head>
+<body>
+  <header class="dt-header"><span class="dt-logo" aria-hidden="true">cl</span> clarusjs <small>devtools</small></header>
+  <ui-tabs id="devtools" label="clarusjs devtools" value="page">
+    <ui-tab-list>
+      <ui-tab value="page">Page</ui-tab>
+      <ui-tab value="routes">Routes</ui-tab>
+      <ui-tab value="requests">Requests</ui-tab>
+      <ui-tab value="diagnostics">Diagnostics</ui-tab>
+    </ui-tab-list>
+    <ui-tab-panel value="page"><page-tab /></ui-tab-panel>
+    <ui-tab-panel value="routes"><routes-tab /></ui-tab-panel>
+    <ui-tab-panel value="requests"><requests-tab /></ui-tab-panel>
+    <ui-tab-panel value="diagnostics"><diagnostics-tab /></ui-tab-panel>
+  </ui-tabs>
+</body>
+</html>
+

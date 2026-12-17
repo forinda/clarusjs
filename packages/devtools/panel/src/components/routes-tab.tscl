@@ -1,0 +1,148 @@
+{{--
+  The Routes tab (#1653): every page and endpoint, where each part runs, and a way to open a route with its params
+  filled from its entries(). Updates when a page or endpoint is added or removed.
+--}}
+@import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
+@import endpointRunner from './endpoint-runner.tscl'
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { bridge, EVENTS } from '#devtools/bridge.ts'
+  import { routeBadge, routeTone, runsOf, visible, type DevRoute, type Tone } from '#devtools/inspect.ts'
+  import { withBase } from '#devtools/runner.ts'
+
+  type Row = { key: number; pattern: string; badge: string; tone: Tone; file: string }
+  type Detail = { shown: boolean; pattern: string; file: string; badge: string; tone: Tone; runs: string[]; parts: { label: string; files: string[] }[]; page: boolean }
+  const NONE: Detail = { shown: false, pattern: '', file: '', badge: '', tone: 'neutral', runs: [], parts: [], page: false }
+
+  let rows = state<Row[]>([])
+  let selected = state(-1)
+  let detail = state<Detail>(NONE)
+  let alone = state(false)
+  let query = state('')
+  const shownRows = derived(() => {
+    const keep = visible(rows.map((r) => ({ text: `${r.pattern} ${r.badge} ${r.file}`, depth: 0 })), query)
+    return rows.filter((_, i) => keep[i])
+  })
+  // Where Go goes: picked from the paths entries() gives (a searchable combobox), or typed when it gives none
+  let paths = state<{ value: string; label: string }[]>([])
+  let path = state('')
+  const all = { routes: [] as DevRoute[] }
+
+  async function load() {
+    const dt = bridge()
+    if (!dt) return void (alone = true)
+    all.routes = await dt.call<DevRoute[]>('routes')
+    rows = all.routes.map((r, key) => ({ key, pattern: r.pattern, badge: routeBadge(r), tone: routeTone(r), file: r.file }))
+    const was = detail.shown ? all.routes.findIndex((r) => r.pattern === detail.pattern) : -1
+    if (was >= 0) void select(was)
+    else { selected = -1; detail = NONE }
+  }
+
+  async function select(key: number) {
+    const r = all.routes[key]
+    if (!r) return
+    selected = key
+    const parts = [
+      { label: 'Layouts', files: r.layouts },
+      { label: 'Guards', files: r.guards },
+      { label: 'Loaders', files: [...r.loaders.layouts, ...(r.loaders.page ? [r.loaders.page] : [])] },
+      { label: 'May ship', files: r.mayShip },
+    ].filter((p) => p.files.length)
+    detail = { shown: true, pattern: r.pattern, file: r.file, badge: routeBadge(r), tone: routeTone(r), runs: runsOf(r), parts, page: r.kind === 'page' }
+    paths = []
+    path = r.params.length ? '' : r.pattern
+    if (r.kind !== 'page' || !r.params.length) return
+    // Paths from its entries(): none (no entries, or it failed) leaves a field to type one in
+    const found = await bridge()!.call<string[]>('suggest', r.pattern).catch(() => [] as string[])
+    if (detail.pattern !== r.pattern) return
+    paths = found.map((p) => ({ value: p, label: p }))
+    path = found[0] ?? r.pattern
+  }
+
+  function typed(e: Event) {
+    path = (e.target as HTMLInputElement).value
+  }
+
+  function go(e: Event) {
+    e.preventDefault()
+    // Only a path on this site
+    if (path.startsWith('/') && !path.startsWith('//')) parent.location.assign(withBase(bridge()?.base, path))
+  }
+
+  function open(file: string) {
+    bridge()?.openInEditor(file)
+  }
+
+  if (browser) {
+    if (!bridge()) alone = true
+    else {
+      parent.addEventListener(EVENTS.routes, () => void load())
+      void load()
+    }
+  }
+</script>
+
+<section class="routes-tab">
+  @if (alone) {
+    <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
+  }
+  @if (rows.length) {
+    <input type="search" class="dt-input dt-search" aria-label="Search routes" placeholder="Search routes, modes, methods or files…" [value]="query" (input)="query = $event.target.value" />
+    @if (!shownRows.length) {
+      <p class="dt-empty">No route matches "{{ query }}"</p>
+    }
+  }
+  <ul class="dt-rows" aria-label="Routes" [hidden]="!shownRows.length">
+    @for (row of shownRows; track row.key) {
+      <li>
+        <button type="button" class="dt-row" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)"><span class="dt-mono dt-grow">{{ row.pattern }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
+      </li>
+    }
+  </ul>
+  @if (detail.shown) {
+    <section class="dt-card" aria-label="Selected route">
+      <div class="dt-card-head">
+        <h2>{{ detail.pattern }}</h2>
+        <span class="dt-badge" [data-tone]="detail.tone">{{ detail.badge }}</span>
+      </div>
+      <div class="dt-card-body">
+        <div class="dt-field">
+          <span class="dt-label">File</span>
+          <span><button type="button" class="dt-file" (click)="open(detail.file)">{{ detail.file }}</button></span>
+        </div>
+        <div class="dt-field">
+          <span class="dt-label">Where it runs</span>
+          <ul class="dt-steps" data-testid="runs">
+            @for (line of detail.runs; track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </div>
+        @for (part of detail.parts; track part.label) {
+          <div class="dt-field">
+            <span class="dt-label">{{ part.label }}</span>
+            @for (file of part.files; track file) {
+              <span><button type="button" class="dt-file" (click)="open(file)">{{ file }}</button></span>
+            }
+          </div>
+        }
+        @if (!detail.page) {
+          <endpoint-runner [pattern]="detail.pattern" />
+        }
+        @if (detail.page) {
+          <form class="dt-go" (submit)="go($event)">
+            @if (paths.length) {
+              <ui-combobox id="route-path" label="Path" placeholder="Search paths…" [options]="paths" [(value)]="path" />
+            } @else {
+              <label class="dt-field">
+                <span class="dt-label">Path</span>
+                <input class="dt-input" [value]="path" (input)="typed($event)" spellcheck="false" autocomplete="off">
+              </label>
+            }
+            <button type="submit" class="dt-btn" data-variant="primary">Go</button>
+          </form>
+        }
+      </div>
+    </section>
+  }
+</section>

@@ -1,0 +1,230 @@
+// #1651–#1654: the toggle, the picker and the panel's tabs, in a real page under vite dev. The panel is a same-origin
+// iframe (built into dist/panel before the server starts: playwright.config.ts).
+import { expect, test, type Page } from '@playwright/test'
+
+const panelOf = (page: Page) => page.frameLocator('iframe[title="clarusjs devtools panel"]')
+const open = async (page: Page, path = '/') => {
+  await page.goto(path)
+  if (path === '/') await expect(page.locator('cl-island[c="list"][data-cl-ready]')).toBeAttached() // islands attached: live state is there
+  await page.getByRole('button', { name: 'clarusjs devtools' }).click()
+  const panel = panelOf(page)
+  await expect(panel.getByRole('tab', { name: 'Page' })).toBeVisible()
+  return panel
+}
+const tree = (page: Page) => panelOf(page).getByRole('list', { name: 'Components' })
+const details = (page: Page) => panelOf(page).getByRole('region', { name: 'Selected component' })
+
+test('#1651: the toggle button opens the panel, and the shortcut toggles it', async ({ page }) => {
+  await open(page)
+  const drawer = page.getByRole('complementary', { name: 'clarusjs devtools' })
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Alt+Shift+D')
+  await expect(drawer).toBeHidden()
+  await page.keyboard.press('Alt+Shift+D')
+  await expect(drawer).toBeVisible()
+})
+
+test('#1652: the Page tab shows components and islands as nested in the page, with their badges', async ({ page }) => {
+  await open(page)
+  await expect(tree(page).getByRole('button', { name: /card\.tscl/ })).toContainText('static')
+  await expect(tree(page).getByRole('button', { name: /list\.tscl/ })).toContainText('island · load · ready')
+  // page order and depth: card, its counter, list, its counter
+  await expect(tree(page).locator('li')).toHaveCount(4)
+  expect(await tree(page).locator('li').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-depth')} ${e.textContent!.trim().split(' ')[0]}`))).toEqual(['0 card.tscl', '1 counter.tscl', '0 list.tscl', '1 counter.tscl'])
+})
+
+test('#1652, #1654: selecting an island shows why it is one, its props, server and live state; the page highlights it', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'count 2' }).click() // n: 2 → 3
+  await tree(page).getByRole('button', { name: /counter\.tscl/ }).first().click()
+  await expect(details(page)).toContainText('src/components/counter.tscl')
+  await expect(details(page).getByTestId('why')).toHaveText(/^because of .+ at src\/components\/counter\.tscl:\d+:\d+$/)
+  await expect(details(page).getByTestId('props')).toHaveText('{"start":2}')
+  await expect(details(page).getByTestId('state')).toHaveText('{"n":2}')
+  await expect(details(page).getByTestId('live')).toHaveText('{"n":3}')
+  const box = (await page.getByRole('button', { name: 'count 3' }).boundingBox())!
+  const outline = await page.locator('clarusjs-devtools').evaluate((host) => host.shadowRoot!.querySelector<HTMLElement>('.outline')!.getBoundingClientRect().toJSON() as DOMRect)
+  expect(outline.width).toBeGreaterThanOrEqual(box.width - 1)
+  expect(outline.x).toBeLessThanOrEqual(box.x + 1)
+})
+
+test('#1651: the picker names the hovered component, a click selects it in the panel, Escape leaves', async ({ page }) => {
+  const panel = await open(page)
+  const pick = panel.getByRole('switch', { name: 'Pick an element' })
+  const label = page.locator('clarusjs-devtools .label')
+  await pick.click()
+  await expect(pick).toBeChecked()
+  await page.locator('p.slotted').hover() // slot content in a static component: its nearest component
+  await expect(label).toHaveText('src/components/card.tscl')
+  await page.getByRole('button', { name: 'count 10' }).hover()
+  await expect(label).toHaveText('src/components/counter.tscl')
+  await page.getByRole('button', { name: 'count 10' }).click()
+  await expect(page.getByRole('button', { name: 'count 10' })).toBeVisible() // the click picked, it didn't count
+  await expect(details(page).getByTestId('props')).toHaveText('{"start":10}')
+  await expect(pick).not.toBeChecked()
+  await pick.click()
+  await expect(pick).toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(pick).not.toBeChecked()
+  await expect(label).toBeHidden()
+})
+
+test('#1651: Alt-click opens the file in the editor through Vite', async ({ page }) => {
+  const asked: string[] = []
+  await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
+  const panel = await open(page)
+  await panel.getByRole('switch', { name: 'Pick an element' }).click()
+  // the picker is on once it names what is hovered
+  await page.locator('h2').hover()
+  await expect(page.locator('clarusjs-devtools .label')).toHaveText('src/components/card.tscl')
+  await page.locator('h2').click({ modifiers: ['Alt'] })
+  await expect.poll(() => asked).toEqual(['src/components/card.tscl'])
+})
+
+test('#1651: the button can be dragged, and keeps its place after a reload', async ({ page }) => {
+  await page.goto('/')
+  const button = page.getByRole('button', { name: 'clarusjs devtools' })
+  const before = (await button.boundingBox())!
+  await page.mouse.move(before.x + 5, before.y + 5)
+  await page.mouse.down()
+  await page.mouse.move(205, 155, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.getByRole('complementary', { name: 'clarusjs devtools' })).toBeHidden() // a drag isn't a click
+  const moved = (await button.boundingBox())!
+  expect(Math.abs(moved.x - 200)).toBeLessThan(3)
+  await page.reload()
+  const after = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
+  expect([Math.round(after.x), Math.round(after.y)]).toEqual([Math.round(moved.x), Math.round(moved.y)])
+})
+
+test('#1653: the Routes tab lists routes, shows where each part runs, and navigates with suggested params', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const list = panel.getByRole('list', { name: 'Routes' })
+  await expect(list.getByRole('button', { name: /^\/items\/\[id\]/ })).toContainText('page · static · loader')
+  await expect(list.getByRole('button', { name: /^\/api\/ping/ })).toContainText('endpoint · GET')
+  await list.getByRole('button', { name: /^\/items\/\[id\]/ }).click()
+  const route = panel.getByRole('region', { name: 'Selected route' })
+  await expect(route).toContainText('src/pages/items/[id].tscl')
+  await expect(route.getByTestId('runs')).toContainText('load() runs once, at build time')
+  // A searchable combobox of the paths entries() gives: type to filter, pick one
+  const path = route.getByRole('combobox', { name: 'Path' })
+  await expect(path).toHaveValue('/items/1')
+  await path.click()
+  await path.fill('2')
+  await expect(route.getByRole('option')).toHaveCount(1)
+  await route.getByRole('option', { name: '/items/2' }).click()
+  await expect(path).toHaveValue('/items/2')
+  await route.getByRole('button', { name: 'Go' }).click()
+  await expect(page).toHaveURL(/\/items\/2$/)
+  await expect(page.getByRole('heading', { name: 'Item 2' })).toBeVisible()
+})
+
+test('#1653: the Diagnostics tab runs clarusjs check, and a finding opens its file at its line', async ({ page }) => {
+  const asked: string[] = []
+  await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Diagnostics' }).click()
+  await panel.getByRole('button', { name: 'Run check' }).click()
+  const findings = panel.getByRole('list', { name: 'Diagnostics' })
+  // The fixture names components with one word: check's multi-word-name warning
+  const first = findings.getByRole('button', { name: /src\/pages\/index\.tscl:1:1/ }).first()
+  await expect(first).toContainText('multi-word-name', { timeout: 30_000 })
+  await first.click()
+  await expect.poll(() => asked).toEqual(['src/pages/index.tscl:1:1'])
+})
+
+test('#1651: devtools stay out of the tree, and the app still works', async ({ page }) => {
+  await open(page)
+  await expect(tree(page).getByRole('button')).toHaveCount(4) // card, counter, list, counter
+  await page.getByRole('button', { name: 'count 10' }).click()
+  await expect(page.getByRole('button', { name: 'count 11' })).toBeVisible()
+})
+
+test('#1653: while the panel is open, the button sits beside it, not over it', async ({ page }) => {
+  await open(page)
+  const button = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
+  const panel = (await page.getByRole('complementary', { name: 'clarusjs devtools' }).boundingBox())!
+  expect(button.x + button.width).toBeLessThanOrEqual(panel.x)
+})
+
+test('#1653: the Components and Routes lists can be searched', async ({ page }) => {
+  const panel = await open(page)
+  const search = panel.getByRole('searchbox', { name: 'Search components' })
+  await search.fill('list')
+  await expect(tree(page).getByRole('button')).toHaveText([/^list\.tscl/])
+  await search.fill('counter')
+  await expect(tree(page).getByRole('button')).toHaveCount(4) // each counter with the component it sits in
+  await search.fill('nothing like this')
+  await expect(panel.getByText('No component matches "nothing like this"')).toBeVisible()
+  await search.fill('')
+  await expect(tree(page).getByRole('button')).toHaveCount(4)
+
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const routes = panel.getByRole('list', { name: 'Routes' })
+  await expect(routes.getByRole('button')).toHaveCount(5) // /, /admin, /items/[id], /api/items, /api/ping
+  await panel.getByRole('searchbox', { name: 'Search routes' }).fill('get')
+  await expect(routes.getByRole('button')).toHaveText([/^\/api\/ping/])
+})
+
+const runner = async (page: Page, pattern: RegExp) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await panel.getByRole('list', { name: 'Routes' }).getByRole('button', { name: pattern }).click()
+  return panel.getByRole('region', { name: 'Run a request' })
+}
+
+test('#1656: the endpoint runner sends a typed request: a bad body shows the 400\'s issues, a good one the answer', async ({ page }) => {
+  const run = await runner(page, /^\/api\/items/)
+  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveValue('POST')
+  // prefilled from the body schema: qty's minimum is 1
+  const body = run.getByRole('textbox', { name: 'Body (JSON)' })
+  await expect(body).toHaveValue('{\n  "name": "",\n  "qty": 1\n}')
+  await run.getByRole('button', { name: 'Send' }).click()
+  const answer = run.getByRole('region', { name: 'Response' })
+  await expect(answer.getByTestId('status')).toHaveText('400')
+  await expect(answer.getByRole('list', { name: 'Issues' })).toContainText('body.name')
+  await body.fill('{ "name": "pen", "qty": 2 }')
+  await run.getByRole('button', { name: 'Send' }).click()
+  await expect(answer.getByTestId('status')).toHaveText('201')
+  await expect(answer.getByTestId('body')).toHaveText('{\n  "created": "pen",\n  "qty": 2\n}')
+  await expect(answer.getByTestId('answered-by')).toHaveText('endpoint src/pages/api/items.ts')
+})
+
+test('#1656: a sent request is kept per endpoint, and can be copied as fetch()', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  let run = await runner(page, /^\/api\/items/)
+  await run.getByRole('textbox', { name: 'Body (JSON)' }).fill('{ "name": "kept", "qty": 5 }')
+  await run.getByRole('button', { name: 'Send' }).click()
+  await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('201')
+  await run.getByRole('button', { name: 'Copy as fetch' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({"name":"kept","qty":5}),\n})')
+  await page.reload()
+  run = await runner(page, /^\/api\/items/)
+  await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveValue('{ "name": "kept", "qty": 5 }')
+})
+
+test('#1656: the Requests tab lists the last requests and who answered each: a guard\'s redirect names the guard', async ({ page }) => {
+  await page.goto('/admin') // signed out: the guard redirects to /
+  await expect(page).toHaveURL(/\/$/)
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Requests' }).click()
+  const list = panel.getByRole('list', { name: 'Requests' })
+  const admin = list.getByRole('button', { name: /GET \/admin/ }).first()
+  await expect(admin).toContainText('303')
+  await expect(admin).toContainText('guard src/pages/admin/+guard.ts')
+  // live: a request made now shows up (tagged: other tests' requests reach the same dev server)
+  const tag = `probe=${Math.random().toString(36).slice(2)}`
+  await page.evaluate((q) => fetch(`/api/ping?${q}`), tag)
+  const ping = list.getByRole('button', { name: `GET /api/ping?${tag}` })
+  await expect(ping).toContainText('endpoint src/pages/api/ping.ts')
+  await admin.click()
+  const steps = panel.getByRole('region', { name: 'Selected request' }).getByRole('list', { name: 'Steps' })
+  await expect(steps).toContainText('guard')
+  await expect(steps).toContainText('src/pages/admin/+guard.ts')
+})
+
+test('#1659 review: the bridge carries the app base, so the panel can put it before its base-free paths', async ({ page }) => {
+  await page.goto('/')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __clarusjsDevtools?: { base: string } }).__clarusjsDevtools?.base)).toBe('/')
+})

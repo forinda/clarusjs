@@ -11,6 +11,7 @@ import type { Folder } from '../server/folders.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
 import type { DevtoolsApi } from './devtools.ts'
+import type { TraceRecord } from '../server/trace.ts'
 import { reloadPages, trackSoft } from './hmr.ts'
 import { bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
@@ -65,7 +66,15 @@ export function privatePageWarnings(root: string, files: Files): string[] {
     .map((f) => `clarusjs: ${f} isn't a page: files starting with _ are private (#1649). Rename it to serve it.`)
 }
 
-export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client'>): () => void {
+export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client' | 'record'>): () => void {
+  // Each request's trace (#1655), from the dev server entry's handler: kept for devtools, and sent to the browser once a
+  // devtools plugin is in. Keyed by root: several dev servers can share a process.
+  const hooks = ((globalThis as { __clTraces?: Map<string, (record: TraceRecord) => void> }).__clTraces ??= new Map())
+  hooks.set(server.config.root, (record: TraceRecord) => {
+    devtools?.record(record)
+    if (devtools?.client) server.environments.client.hot.send({ type: 'custom', event: 'clarusjs:trace', data: record })
+  })
+  server.httpServer?.once('close', () => hooks.delete(server.config.root))
   const limit = bodyLimit(undefined, options.api?.bodyLimit) // #1619
   trackSoft(server)
   // The OpenAPI document of the app's endpoints (#1595), made on each request, so an edited schema shows at once.

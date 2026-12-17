@@ -1,0 +1,110 @@
+{{--
+  The Requests tab (#1656, the guard tracer): the dev server's last requests (the dev trace, #1655), newest first, each
+  with who answered it: handle(), a guard, a load(), an endpoint or the render. Select one for its steps and their times.
+--}}
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { bridge, EVENTS } from '#devtools/bridge.ts'
+  import { visible } from '#devtools/inspect.ts'
+  import { statusTone } from '#devtools/runner.ts'
+
+  type Step = { step: string; file: string; ms: number; answered: boolean }
+  type Trace = { method: string; path: string; status: number; ms: number; steps: Step[]; answeredBy?: Step }
+  type Row = { key: number; label: string; status: number; tone: string; by: string; ms: string; trace: Trace }
+
+  let rows = state<Row[]>([])
+  let selected = state(-1)
+  let query = state('')
+  let alone = state(false)
+  let next = 0
+  const shownRows = derived(() => {
+    const keep = visible(rows.map((r) => ({ text: `${r.label} ${r.status} ${r.by}`, depth: 0 })), query)
+    return rows.filter((_, i) => keep[i])
+  })
+  const chosen = derived(() => rows.find((r) => r.key === selected))
+  // Each step's share of the request's time, for its bar
+  const steps = derived(() => {
+    const t = chosen?.trace
+    if (!t) return []
+    return t.steps.map((s, i) => ({ key: i, ...s, width: `${Math.max(2, Math.round((s.ms / (t.ms || 1)) * 100))}%` }))
+  })
+
+  const rowOf = (trace: Trace): Row => ({
+    key: next++, label: `${trace.method} ${trace.path}`, status: trace.status, tone: statusTone(trace.status),
+    by: trace.answeredBy ? `${trace.answeredBy.step} ${trace.answeredBy.file}` : 'no step answered', ms: `${trace.ms} ms`, trace,
+  })
+
+  function add(traces: Trace[]) {
+    rows = [...traces.map(rowOf).reverse(), ...rows].slice(0, 200)
+  }
+
+  function clear() {
+    rows = []
+    selected = -1
+  }
+
+  function open(file: string) {
+    bridge()?.openInEditor(file)
+  }
+
+  if (browser) {
+    const dt = bridge()
+    if (!dt) alone = true
+    else {
+      parent.addEventListener(EVENTS.trace, (e) => add([(e as CustomEvent<Trace>).detail]))
+      dt.call<Trace[]>('traces').then((all) => add(all), () => {})
+    }
+  }
+</script>
+
+<section class="requests-tab">
+  @if (alone) {
+    <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
+  }
+  <div class="dt-bar">
+    <input type="search" class="dt-input dt-search dt-grow" aria-label="Search requests" placeholder="Search paths, statuses or files…" [value]="query" (input)="query = $event.target.value" />
+    <button type="button" class="dt-btn" (click)="clear()">Clear</button>
+  </div>
+  @if (!rows.length && !alone) {
+    <p class="dt-empty">No requests yet: load a page or call an endpoint.</p>
+  } @else if (!shownRows.length && !alone) {
+    <p class="dt-empty">No request matches "{{ query }}"</p>
+  }
+  <ul class="dt-rows" aria-label="Requests" [hidden]="!shownRows.length">
+    @for (row of shownRows; track row.key) {
+      <li>
+        <button type="button" class="dt-row dt-request" [aria-current]="row.key === selected ? 'true' : null" (click)="selected = row.key">
+          <span class="dt-request-line"><span class="dt-badge" [data-tone]="row.tone">{{ row.status }}</span> <span class="dt-mono dt-grow">{{ row.label }}</span> <span class="dt-hint">{{ row.ms }}</span></span>
+          <span class="dt-hint dt-mono">{{ row.by }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+  @if (chosen) {
+    <section class="dt-card" aria-label="Selected request">
+      <div class="dt-card-head">
+        <h2>{{ chosen.label }}</h2>
+        <span class="dt-badge" [data-tone]="chosen.tone">{{ chosen.status }}</span>
+      </div>
+      <div class="dt-card-body">
+        <div class="dt-field">
+          <span class="dt-label">Answered by</span>
+          <span class="dt-mono">{{ chosen.by }}</span>
+        </div>
+        <div class="dt-field">
+          <span class="dt-label">Steps ({{ chosen.ms }} in all)</span>
+          <ul class="dt-steps-timed" aria-label="Steps">
+            @for (s of steps; track s.key) {
+              <li [data-answered]="s.answered ? '' : false">
+                <span class="dt-badge" [data-tone]="s.answered ? 'accent' : 'neutral'">{{ s.step }}</span>
+                <button type="button" class="dt-file dt-grow" (click)="open(s.file)">{{ s.file }}</button>
+                <span class="dt-hint">{{ s.ms }} ms</span>
+                <span class="dt-bar-fill" [style]="'width: ' + s.width"></span>
+              </li>
+            }
+          </ul>
+        </div>
+      </div>
+    </section>
+  }
+</section>
