@@ -116,6 +116,19 @@ const endpoints = await clarus.api.endpoints() // [{ route, file, methods: [{ me
 
 Each method's `schemas` are its `defineHandler()` schemas as JSON Schema (`null` for one without a converter). It rejects outside the dev server.
 
+[`@clarusjs/devtools`](https://www.npmjs.com/package/@clarusjs/devtools) uses it to run requests from its panel: pick an endpoint in the Routes tab, and its form is prefilled from these schemas (since 0.31.0).
+
+### Who answered a request
+
+In development, every response says which step answered it, and how long each step took (since 0.31.0):
+
+```http
+x-clarusjs-answered-by: guard src/pages/admin/+guard.ts
+server-timing: handle;dur=0.4;desc="src/server.ts", guard;dur=1.2;desc="src/pages/admin/+guard.ts"
+```
+
+The steps are `handle()`, each folder's guard, the page's `load()`, the endpoint and the render. A step that returns a `Response` answered; otherwise the render did. A redirect from a guard no longer looks like one from a `load()`. The browser's Network panel shows `Server-Timing` under Timing, and devtools' Requests tab lists the last 200 requests. A build sends neither header.
+
 ## Deploying
 
 Endpoints are server routes: they need a host that runs code, through an [adapter](/guide/deploy) (Netlify, Vercel, Cloudflare) or [`clarusjs serve`](/guide/deploy#node) on Node. A static host (GitHub Pages, a bucket) serves the pages but not the endpoints.
