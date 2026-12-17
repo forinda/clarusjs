@@ -124,10 +124,10 @@ In development, every response says which step answered it, and how long each st
 
 ```http
 x-clarusjs-answered-by: guard src/pages/admin/+guard.ts
-server-timing: handle;dur=0.4;desc="src/server.ts", guard;dur=1.2;desc="src/pages/admin/+guard.ts"
+server-timing: guard;dur=1.2;desc="src/pages/admin/+guard.ts", handle;dur=1.6;desc="src/server.ts"
 ```
 
-The steps are `handle()`, each folder's guard, the page's `load()`, the endpoint and the render. A step that returns a `Response` answered; otherwise the render did. A redirect from a guard no longer looks like one from a `load()`. The browser's Network panel shows `Server-Timing` under Timing, and devtools' Requests tab lists the last 200 requests. A build sends neither header.
+The steps are `handle()`, each folder's guard, the page's `load()`, the endpoint and the render, in the order they finish (so `handle()`, which waits for the rest, comes last). A step that returns a `Response` answered; otherwise the render did. A redirect from a guard no longer looks like one from a `load()`. The browser's Network panel shows `Server-Timing` under Timing, and devtools' Requests tab lists the last 200 requests. A build sends neither header.
 
 ## Deploying
 
