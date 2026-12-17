@@ -21,6 +21,7 @@ beforeAll(async () => {
   symlinkSync(resolve(import.meta.dirname, '../node_modules/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction')
   w('src/config.ts', `export const config = {
   brand: { text: 'acme', accent: '.dev' },
+  lang: 'en-GB',
   learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' },
   codeGroups: 'scroll',
   sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
@@ -250,4 +251,8 @@ test('learn.layout: \'stacked\' reaches the lesson bar, which then leaves each s
 test('codeGroups: \'scroll\' marks the body of pages and lessons, for the one-row code tabs', () => {
   expect(html).toMatch(/<body[^>]* data-code-groups="scroll"/)
   expect(unscoped(readFileSync(resolve(root, 'dist/client/learn/one/index.html'), 'utf8'))).toMatch(/<body[^>]* data-code-groups="scroll"/)
+})
+
+test('#915: config.lang is the page\'s <html lang> (default en)', () => {
+  expect(html).toMatch(/<html lang="en-GB"/)
 })

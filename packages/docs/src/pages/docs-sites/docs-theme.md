@@ -77,6 +77,7 @@ What the layout's `config` input takes (`import type { ThemeConfig } from '@clar
 | `brand` | `{ text, accent?, logo? }` | | The name in the header; `accent` is shown in the brand colour, `logo` before it |
 | `sections` | `Section[]` | | The header's sections, each with its sidebar `groups`; `menu` groups sections under one header button, `switch: false` leaves one out of the drawer's switch ([Sidebar](/docs-sites/sidebar)) |
 | `siteUrl` | `string` | | The public address, for each page's structured data (no trailing slash) |
+| `lang` {since=0.14.0} | `string` | `'en'` | The pages' language, as `<html lang>` (`'en-GB'`, `'fr'`) |
 | `social` | `{ label, href, icon }[]` | `[]` | Icon links at the right of the header and the bottom of the drawer; `icon` is `'github'`, `'npm'` or `'link'` |
 | `links` | `{ label, href }[]` | `[]` | Links to your other sites in the header, with ↗, from 700px wide ([Sidebar](/docs-sites/sidebar)) |
 | `menuLinks` | `{ label, href }[]` | `[]` | Links at the bottom of the phone drawer, before `social` |

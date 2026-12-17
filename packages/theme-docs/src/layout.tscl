@@ -31,7 +31,7 @@
 
 @import './theme.css'
 
-<html lang="en">
+<html [lang]="props.config.lang ?? 'en'">
   <head>
     <pageHead [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.url || props.path" />
   </head>
