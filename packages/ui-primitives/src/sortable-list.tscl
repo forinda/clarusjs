@@ -1,13 +1,16 @@
 {{--
   Sortable list (#685): reorder a list by dragging (pointer or touch) or with the keyboard: Space picks an item up, ↑ ↓
-  move it, Space drops it, Escape puts it back, each step announced (drag-drop.js). Bind the order with [(value)], a
+  move it, Space drops it, Escape puts it back, each step announced (drag-drop.js). The list is one Tab stop: ↑ ↓
+  move between items until one is picked up (#844). Bind the order with [(value)], a
   list of values; [labels] gives each one its text (the value itself otherwise). Items slide to their new places (FLIP),
   except for visitors who ask for less motion.
 
   <sortable-list label="Priorities" [labels]="names" [(value)]="order" />
 --}}
 <script lang="ts">
+  import { useId } from 'clarusjs/runtime'
   import { dragDrop } from './drag-drop.ts'
+  import { rovingFocus } from './roving-focus.ts'
   const { label, labels = {} } = defProps<{
     /** What the list is, as its accessible name (and the zone's name in announcements). */
     label: string
@@ -17,9 +20,12 @@
   /** The values, in their order. */
   let value = defModel<string[]>(() => [])
 
+  const help = useId()
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   function wire(el: HTMLElement): () => void {
-    return dragDrop(el, {
+    // One Tab stop; arrows move focus between items, except a picked-up one's (drag-drop moves it then).
+    const roving = rovingFocus(el.querySelector('ul')!, { items: '[data-drag]:not([data-grabbed])', orientation: 'vertical' })
+    const drag = dragDrop(el, {
       onDrop: ({ item, index }) => {
         const moved = item.dataset.drag!
         const rows = () => [...el.querySelectorAll<HTMLElement>('[data-drag]')]
@@ -38,13 +44,15 @@
         })
       },
     })
+    return () => (roving(), drag())
   }
 </script>
 
 <div data-part="sortable-list" [use]="wire">
   <ul data-drop="list" [aria-label]="label" data-part="sortable-items">
     @for (v of value; track v) {
-      <li data-part="sortable-item" [data-drag]="v" tabindex="0">{{ labels[v] ?? v }}</li>
+      <li data-part="sortable-item" [data-drag]="v" [tabindex]="$first ? 0 : -1" aria-roledescription="sortable item" [aria-describedby]="help">{{ labels[v] ?? v }}</li>
     }
   </ul>
+  <p [id]="help" data-part="sortable-help" hidden>Space picks an item up, the arrow keys move it, Space drops it, Escape puts it back.</p>
 </div>
