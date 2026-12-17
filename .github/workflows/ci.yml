@@ -122,7 +122,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @clarusjs/devtools exec playwright install --with-deps chromium
-      # the toggle, picker and tree in a fixture app under vite dev (devtools exist only there)
+      # the panel's .tscl: type errors and lint (tsc --noEmit doesn't read them)
+      - run: pnpm --filter @clarusjs/devtools check:panel
+      # the toggle, picker and the panel's tabs in a fixture app under vite dev (devtools exist only there)
       - run: pnpm --filter @clarusjs/devtools test:e2e
       - if: failure()
         uses: actions/upload-artifact@v7

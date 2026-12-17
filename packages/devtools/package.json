@@ -27,7 +27,8 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "pnpm build",
     "test:e2e": "playwright test",
-    "build:panel": "node scripts/build-panel.mjs"
+    "build:panel": "node scripts/build-panel.mjs",
+    "check:panel": "cd panel && node --experimental-strip-types ../../clarusjs/src/cli/index.ts check --strict"
   },
   "peerDependencies": {
     "clarusjs": "workspace:^",
