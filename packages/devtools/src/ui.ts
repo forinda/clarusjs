@@ -38,8 +38,8 @@ const ownerOf = (el: Element): Element | null => {
   return owner && owner.localName !== 'cl-island' && owner.parentElement?.localName === 'cl-island' ? owner.parentElement : owner
 }
 
-/** Adds the devtools to the page, once. */
-export function mount(): void {
+/** Adds the devtools to the page, once. With `hub` (the Vite DevTools dock shows the panel), no button or drawer. */
+export function mount({ hub = false }: { hub?: boolean } = {}): void {
   if (document.querySelector('clarusjs-devtools')) return
   const host = document.createElement('clarusjs-devtools')
   const root = host.attachShadow({ mode: 'open' })
@@ -50,6 +50,8 @@ export function mount(): void {
   document.body.append(host)
   const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!
   const toggle = $<HTMLButtonElement>('.toggle'), drawer = $<HTMLElement>('aside'), outline = $<HTMLElement>('.outline'), label = $<HTMLElement>('.label')
+  // The hub's dock opens the panel and owns Shift+Alt+D: the picker, its outline and the bridge stay.
+  if (hub) toggle.remove(), drawer.remove()
 
   // What's outlined now, kept in place while the page scrolls.
   let lit: { els: Element[]; text?: string } | null = null
@@ -172,7 +174,7 @@ export function mount(): void {
     if (!open) setPicking(false)
   }
   addEventListener('keydown', (e) => {
-    if (e.altKey && e.shiftKey && e.code === 'KeyD') return e.preventDefault(), setOpen(drawer.hidden !== false)
+    if (!hub && e.altKey && e.shiftKey && e.code === 'KeyD') return e.preventDefault(), setOpen(drawer.hidden !== false)
     if (e.key === 'Escape' && picking) setPicking(false)
   })
 
@@ -180,7 +182,8 @@ export function mount(): void {
   // the routes change, and when a saved file was applied.
   let queued = false
   new MutationObserver(() => {
-    if (queued || drawer.hidden) return
+    // With the hub, the page can't see whether the dock's panel is open: always tell it.
+    if (queued || (!hub && drawer.hidden)) return
     queued = true
     requestAnimationFrame(() => { queued = false; send(EVENTS.changed) })
   }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
