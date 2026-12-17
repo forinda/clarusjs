@@ -98,9 +98,11 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   let checked = new WeakSet<Element>() // fields a step check showed
   const shownAll = { on: false } // after a submit
   const forced = new Set<string>() // paths of server errors, shown at once
-  let server: Record<string, string> = {}
-  let schemaIssues: Record<string, string[]> = {} // every schema message by path: the first is the error; issues() lists them (#1014)
-  let errorsNow: Record<string, string> = {} // path → message, every source, shown or not
+  // Maps by path have no prototype (#860): a field named constructor or valueOf reads its own entry, not Object's.
+  const none = (): any => Object.create(null)
+  let server: Record<string, string> = none()
+  let schemaIssues: Record<string, string[]> = none() // every schema message by path: the first is the error; issues() lists them (#1014)
+  let errorsNow: Record<string, string> = none() // path → message, every source, shown or not
   // As of the last refresh (which follows every change of touched, dirty or checked): paths shown, paths left.
   let shownPaths = new Set<string>()
   let touchedPaths = new Set<string>()
@@ -147,7 +149,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
 
   /** Recompute every field's error (sources in order of precedence) and put each on its element. */
   function refresh(): void {
-    const next: Record<string, string> = {}
+    const next: Record<string, string> = none()
     const list = keepSlots(fields) // every field's path: slot counts kept across them (a long list costs one pass)
     for (const { el, path } of list) {
       el.setCustomValidity('')
@@ -205,7 +207,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
       if (seq !== checkSeq) return // a newer check started
-      schemaIssues = {}
+      schemaIssues = none()
       failed = false
       for (const issue of result.issues ?? []) {
         const path = dotted(issue.path)
@@ -357,7 +359,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     stepFailed = errors === null
     const found = errors ?? { '': options.messages?.step ?? "This step couldn't be checked. Try again." }
     if (!Object.keys(found).length) return true
-    server = { ...server, ...found }
+    server = Object.assign(none(), server, found)
     for (const path of Object.keys(found)) forced.add(path)
     refresh()
     // To the first field it names (its step opens): not to another step's empty field, not shown yet.
@@ -412,7 +414,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     get valid() { version.get(); return !Object.keys(errorsNow).length },
     get pending() { return pending.get() || checking.get() },
     // New errors replace a step check's failure too: a later retry() must not delete what they say at ''.
-    setErrors(errors) { server = { ...errors }; stepFailed = false; for (const path of Object.keys(errors)) forced.add(path); refresh() },
+    setErrors(errors) { server = Object.assign(none(), errors); stepFailed = false; for (const path of Object.keys(errors)) forced.add(path); refresh() },
     focus(path) {
       const group = fields().filter((f) => f.path === path).map((f) => f.el)
       const el = group.find((x) => x.checked) ?? group[0]
@@ -478,7 +480,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     },
     reset(next) {
       if (next !== undefined) initial = next // new values become the starting point
-      touched = new WeakSet(); dirty = new WeakSet(); checked = new WeakSet(); forced.clear(); server = {}; shownAll.on = false
+      touched = new WeakSet(); dirty = new WeakSet(); checked = new WeakSet(); forced.clear(); server = none(); shownAll.on = false
       signal.set(initial)
       refresh()
     },

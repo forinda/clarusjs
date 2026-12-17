@@ -368,3 +368,17 @@ test('#1014: a native constraint is one message in issues()', async () => {
   expect(f.issues('customer.email')).toEqual([f.error('customer.email')])
   expect(f.issues('customer.email')).toHaveLength(1)
 })
+
+test('#860: fields named like Object.prototype members (constructor, valueOf, toString) validate like any other', async () => {
+  const html = `<form data-cl-form="0"><input data-cl-path="constructor"><input data-cl-path="valueOf"><input data-cl-path="toString"></form>`
+  const { f, el } = mount(html, { constructor: 'a', valueOf: 'b', toString: 'c' } as Record<string, string>)
+  for (const path of ['constructor', 'valueOf', 'toString']) expect(f.error(path)).toBe('')
+  expect(f.valid).toBe(true)
+  expect(el('[data-cl-path="constructor"]').validationMessage).toBe('')
+  // a real error on one is shown, and clears
+  f.setErrors({ constructor: 'Taken' })
+  expect(f.error('constructor')).toBe('Taken')
+  expect(f.valid).toBe(false)
+  f.setErrors({})
+  expect(f.valid).toBe(true)
+})
