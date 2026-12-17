@@ -174,3 +174,5 @@ body { margin: 0; font: var(--ui-font-size)/1.45 var(--ui-font); -webkit-font-sm
 .dt-copy { position: absolute; top: var(--ui-space-2); right: var(--ui-space-2); padding: 2px var(--ui-space-2); font-size: 0.75rem; }
 .dt-link { border: 0; background: none; padding: 0; color: var(--ui-muted); font: inherit; font-size: 0.75rem; text-decoration: underline; cursor: pointer; }
 .dt-link:hover { color: var(--ui-fg); }
+.dt-shared > summary { cursor: pointer; margin-bottom: var(--ui-space-2); }
+.dt-shared > summary .dt-hint { text-transform: none; letter-spacing: 0; font-weight: normal; }

@@ -238,3 +238,14 @@ test('#1659 review: the bridge carries the app base, so the panel can put it bef
   await page.goto('/')
   await expect.poll(() => page.evaluate(() => (window as unknown as { __clarusjsDevtools?: { base: string } }).__clarusjsDevtools?.base)).toBe('/')
 })
+
+test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), and are kept', async ({ page }) => {
+  let run = await runner(page, /^\/api\/items/)
+  await run.getByText('Shared headers', { exact: true }).click()
+  await run.getByRole('textbox', { name: 'Shared headers (JSON)' }).fill('{ "authorization": "Bearer dev", "x-team": "core" }')
+  await run.getByRole('textbox', { name: 'Headers (JSON)', exact: true }).fill('{ "x-team": "mine" }')
+  await expect(run.getByTestId('code-fetch')).toContainText('"authorization":"Bearer dev","x-team":"mine"')
+  await page.reload()
+  run = await runner(page, /^\/api\/ping/)
+  await expect(run.getByTestId('code-fetch')).toContainText('"authorization":"Bearer dev","x-team":"core"')
+})

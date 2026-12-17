@@ -24,6 +24,9 @@
   let params = state<{ name: string; value: string }[]>([])
   let query = state('{}')
   let headers = state('{}')
+  // Headers sent with every endpoint's request (a token, say), under each request's own; kept in localStorage.
+  const SHARED = 'clarusjs-devtools:headers'
+  let shared = state(browser ? localStorage.getItem(SHARED) ?? '{}' : '{}')
   let body = state('')
   let hasBody = state(false)
   let notes = state<string[]>([])
@@ -60,6 +63,11 @@
     answer = null
   }
 
+  function setShared(value: string) {
+    shared = value
+    localStorage.setItem(SHARED, value)
+  }
+
   function setParam(name: string, e: Event) {
     params = params.map((p) => (p.name === name ? { name, value: (e.target as HTMLInputElement).value } : p))
   }
@@ -69,6 +77,7 @@
     let q: unknown, h: Record<string, string>
     try { q = JSON.parse(query || '{}') } catch { return 'Query is not JSON.' }
     try { h = JSON.parse(headers || '{}') } catch { return 'Headers are not JSON.' }
+    try { h = { ...JSON.parse(shared || '{}'), ...h } } catch { return 'Shared headers are not JSON.' }
     const url = withBase(bridge()?.base, fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q))
     if (!hasBody) return { url, init: { method, headers: h } }
     if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
@@ -153,6 +162,13 @@
       <span class="dt-label">Headers (JSON)</span>
       <textarea class="dt-input dt-json" rows="2" spellcheck="false" [value]="headers" (input)="headers = $event.target.value"></textarea>
     </label>
+    <details class="dt-shared">
+      <summary class="dt-label">Shared headers <span class="dt-hint">sent with every endpoint</span></summary>
+      <label class="dt-field">
+        <span class="dt-label">Shared headers (JSON)</span>
+        <textarea class="dt-input dt-json" rows="2" spellcheck="false" [value]="shared" (input)="setShared($event.target.value)"></textarea>
+      </label>
+    </details>
     @if (hasBody) {
       <label class="dt-field">
         <span class="dt-label">Body (JSON)</span>
