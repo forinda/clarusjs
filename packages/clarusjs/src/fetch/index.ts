@@ -487,12 +487,12 @@ const track = <T>(e: Entry, answer: Promise<T>): Promise<T> => {
  * @see https://clarusjs.com/guide/fetching#typed-keys
  */
 export interface Keys {}
-/** @internal */
 // The keys a map declares: `[name, ...arguments]`, for each name.
+/** @internal */
 export type CacheKeyFrom<M> = { [K in keyof M & string]: M[K] extends unknown[] ? [K, ...M[K]] : never }[keyof M & string]
 type Starts<T extends unknown[]> = T extends [...infer H, unknown] ? T | Starts<H> : T
-/** @internal */
 // Any start of one of those keys, `[]` included, as invalidate() takes.
+/** @internal */
 export type KeyPrefixFrom<M> = Starts<CacheKeyFrom<M>>
 /**
  * A cache key: one of `Keys`', else any array.
