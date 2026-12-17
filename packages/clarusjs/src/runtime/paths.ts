@@ -51,6 +51,7 @@ export function write(s: Signal<any>, keys: unknown[], f: (o: any) => unknown): 
  * export const firstQty = lens(cart, 'items', 0, 'qty')
  * firstQty.set(2) // cart is now { items: [{ name: 'Tea', qty: 2 }] }, a new object along that path
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#lens
  */
 export function lens<T, A extends keyof T>(s: Signal<T>, a: A): Signal<T[A]>

@@ -5,6 +5,7 @@
 type Thing<T extends string> = { '@context': 'https://schema.org'; '@type': T }
 /**
  * A person, by name or with a link.
+ * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data
  */
 export type PersonInput = string | { name: string; url?: string }
@@ -28,6 +29,7 @@ const defined = <T extends object>(o: T): T => Object.fromEntries(Object.entries
  * An article or blog post. People may be names; dates may be Date objects (written as ISO strings).
  * @example
  * <script type="application/ld+json">{{ article({ headline: title, datePublished: date, author: 'Ada' }) }}</script>
+ * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data
  */
 export function article(a: { headline: string; datePublished: string | Date; dateModified?: string | Date; author?: PersonInput | PersonInput[]; image?: string | string[]; description?: string; url?: string }) {
@@ -47,6 +49,7 @@ export function article(a: { headline: string; datePublished: string | Date; dat
  * The trail to a page, outermost first: each step's name and absolute URL.
  * @example
  * <script type="application/ld+json">{{ breadcrumbs([{ name: 'Docs', url: 'https://example.com/docs' }]) }}</script>
+ * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data
  */
 export function breadcrumbs(steps: { name: string; url: string }[]) {
@@ -60,6 +63,7 @@ export function breadcrumbs(steps: { name: string; url: string }[]) {
  * A product, with an offer (price, currency, availability) and a rating.
  * @example
  * <script type="application/ld+json">{{ product({ name, offers: { price: 49.5, currency: 'EUR', availability: 'InStock' } }) }}</script>
+ * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data
  */
 export function product(p: {
@@ -93,6 +97,7 @@ export function product(p: {
  * The organization behind a site: its name, address, logo and profiles elsewhere (`sameAs`).
  * @example
  * clarusjs({ head: { jsonLd: organization({ name: 'Acme', url: 'https://acme.example' }) } })
+ * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data
  */
 export function organization(o: { name: string; url: string; logo?: string; sameAs?: string[] }) {
@@ -109,6 +114,7 @@ export function organization(o: { name: string; url: string; logo?: string; same
  * The site itself: its name and address (search engines show the name).
  * @example
  * clarusjs({ head: { jsonLd: website({ name: 'Acme docs', url: 'https://acme.example/docs/' }) } })
+ * @stability stable
  * @see https://clarusjs.com/guide/seo#structured-data
  */
 export function website(w: { name: string; url: string }) {

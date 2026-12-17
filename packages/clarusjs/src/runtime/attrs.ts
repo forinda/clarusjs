@@ -18,6 +18,7 @@ const RASTER_DATA = /^data:image\/(png|gif|jpe?g|webp|avif|bmp);/i
  * What `attrValue()` puts in place of a URL it refuses (a `javascript:` link, say): an address that goes nowhere.
  * @example
  * attrValue('href', 'javascript:alert(1)') === UNSAFE_URL // true
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#attrvalue
  */
 export const UNSAFE_URL = 'about:invalid#unsafe'
@@ -45,6 +46,7 @@ export const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck',
  * clsx. Templates use it for `[class]` values and `[class.name]` toggles.
  * @example
  * classValue(['a', on && 'b', { c: true, d: false }]) // 'a b c' when on
+ * @stability stable
  * @see https://clarusjs.com/guide/attributes
  */
 export function classValue(value: unknown): string {
@@ -76,6 +78,7 @@ function cssOk(s: string, one?: boolean): boolean {
  * `[style.prop]` bindings.
  * @example
  * styleValue({ fontSize: '2em', '--accent': c, color: null }) // 'font-size: 2em; --accent: …;'
+ * @stability stable
  * @see https://clarusjs.com/guide/attributes
  */
 export function styleValue(value: unknown): string {
@@ -127,6 +130,7 @@ export const BOOLEAN_ATTRS = new Set('allowfullscreen async autofocus autoplay c
  * attrValue('href', 'javascript:alert(1)') // UNSAFE_URL
  * attrValue('disabled', true) // true
  * attrValue('disabled', 0) // null: a falsy value turns a boolean attribute off
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#attrvalue
  */
 export function attrValue(name: string, value: unknown, tag?: string): string | true | null {

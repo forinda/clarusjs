@@ -123,3 +123,22 @@ test('the snapshot includes the unexported types an export reaches, once each, a
   expect(a).not.toMatch(/Unused/)
   expect(a.match(/type Leaf/g)).toHaveLength(1) // exported: printed once, as an export
 })
+
+// #1111: ahead of 1.0, each documented export (one whose JSDoc links the docs) says whether it's frozen: `@stability
+// stable`, or `@stability experimental` (it may still change; the reference says so).
+test('every documented export has a @stability tag: stable or experimental', () => {
+  const { program, entries } = declarations()
+  const checker = program.getTypeChecker()
+  const missing: string[] = []
+  for (const { entry, sf } of entries) {
+    for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!)) {
+      const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym
+      const decls = target.declarations ?? []
+      if (decls.some(internal)) continue
+      const docs = decls.flatMap((d) => ts.getJSDocCommentsAndTags(ts.isVariableDeclaration(d) ? d.parent.parent : d).map((j) => j.getText()))
+      if (!docs.some((t) => /@see https:\/\/clarusjs\.com/.test(t))) continue
+      if (!docs.some((t) => /@stability (stable|experimental)\b/.test(t))) missing.push(`clarusjs${entry.slice(1)}: ${sym.name}`)
+    }
+  }
+  expect([...new Set(missing)].sort()).toEqual([])
+}, 60_000)

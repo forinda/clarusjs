@@ -13,21 +13,25 @@ import { ARIA, HTML_ATTRS, propertyOf } from './element-attrs.ts'
 
 /**
  * The built-in rules' names.
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#rules
  */
 export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'multi-word-name' | 'for-shadow' | 'for-outer-row' | 'factory-shadow' | 'deprecated-factory' | 'server-env-in-browser' | 'event-name' | 'attribute-name' | 'non-reactive-update' | 'html-nesting' | 'script-css-import' | 'state-snapshot'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
  */
 export type LintConfig = Partial<Record<LintRule, LintLevel>> & Record<string, LintLevel>
 /**
  * A rule's level: 'warn' (the default), 'error', or 'off'.
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
  */
 export type LintLevel = 'off' | 'warn' | 'error'
 /**
  * A finding, at its 1-based line and column (`start`: its offset in the source).
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#lint
  */
 export type LintMessage = { rule: string; severity: 'warning' | 'error'; message: string; file: string; line: number; column: number; start: number; fix?: LintFix }
@@ -35,17 +39,20 @@ export type LintMessage = { rule: string; severity: 'warning' | 'error'; message
  * An edit that fixes a finding: the source from `start` to `end` (offsets) becomes `text`. `clarusjs check --fix` and
  * the ESLint plugin apply them.
  * @since 0.16.0
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#fixes
  */
 export type LintFix = { start: number; end: number; text: string }
 /**
  * A template element, as `parse` returns it.
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#writing-a-rule
  */
 export type LintElement = Extract<TemplateNode, { type: 'element' }>
 
 /**
  * What a rule's check() gets: the file, its syntax tree, every element in it, and report().
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#writing-a-rule
  */
 export type LintContext = {
@@ -65,6 +72,7 @@ export type LintContext = {
 }
 /**
  * A lint rule: a name (used in levels and ignore comments) and a check over one file.
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#writing-a-rule
  */
 export type LintRuleDef = { name: string; check(context: LintContext): void }
@@ -303,6 +311,7 @@ function htmlNesting({ source, parsed, components, report }: LintContext): void 
  * import { lintRules } from 'clarusjs/compiler'
  * console.log(lintRules.map((r) => r.name)) // ['unused-input', 'unused-import', …]
  * ```
+ * @stability stable
  * @see https://clarusjs.com/guide/lint#rules
  */
 export const lintRules: LintRuleDef[] = [
@@ -670,6 +679,7 @@ export const lintRules: LintRuleDef[] = [
  * import { lint } from 'clarusjs/compiler'
  * for (const m of lint(source, 'src/components/card.tscl')) console.log(`${m.line}:${m.column} ${m.rule}: ${m.message}`)
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#lint
  */
 export function lint(source: string, file: string, config: LintConfig = {}, extra: LintRuleDef[] = [], options: { envPrefix?: string | string[] } = {}): LintMessage[] {
@@ -731,6 +741,7 @@ export function lint(source: string, file: string, config: LintConfig = {}, extr
  * const fixed = applyFixes(source, lint(source, 'src/components/card.tscl'))
  * ```
  * @since 0.16.0
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#applyfixes
  */
 export function applyFixes(source: string, messages: readonly LintMessage[]): string {

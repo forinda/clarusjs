@@ -9,6 +9,7 @@
  *   onDispose(() => clearInterval(timer))
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#browser
  */
 export const browser: boolean = typeof window !== 'undefined' && typeof document !== 'undefined'

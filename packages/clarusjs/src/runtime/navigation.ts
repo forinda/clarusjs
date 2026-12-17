@@ -28,6 +28,7 @@ const browser = typeof document !== 'undefined'
  * </script>
  * <a href="/guide" [class]="here?.pathname === '/guide' ? 'active' : ''">Guide</a>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#currenturl
  * @see https://clarusjs.com/guide/fragment-navigation
  */
@@ -61,6 +62,7 @@ if (browser) {
  * </script>
  * <p>Results for {{ query?.get('q') ?? 'everything' }}</p>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/guide/navigation#query-strings
  */
 export const searchParams: Signal<URLSearchParams | null> = state(currentUrl.get() ? new URLSearchParams(currentUrl.get()!.search) : null)
@@ -80,6 +82,7 @@ effect(() => {
  * setSearch({ q: input.value, page: null }) // a new search starts at page 1
  * setSearch({ page: 3 }, { replace: false }) // pages are worth a Back step
  * ```
+ * @stability stable
  * @see https://clarusjs.com/guide/navigation#query-strings
  */
 export function setSearch(changes: Record<string, string | number | null | readonly (string | number)[]>, options: { replace?: boolean; state?: unknown; scroll?: boolean; focus?: boolean } = {}): Promise<void> {
@@ -104,6 +107,7 @@ export function setSearch(changes: Record<string, string | number | null | reado
  * ```ts
  * setHash(tab.id) // /components#slider, no scroll, no new Back step
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/guide/navigation#the-hash
  */
 export function setHash(value: string, options: { replace?: boolean; scroll?: boolean } = {}): Promise<void> {
@@ -122,6 +126,7 @@ export function setHash(value: string, options: { replace?: boolean; scroll?: bo
  * // later, on /results:
  * const from = (navigationState() as { from?: string } | undefined)?.from
  * ```
+ * @stability stable
  * @see https://clarusjs.com/guide/navigation#history-state
  */
 export function navigationState<T = unknown>(): T | undefined {
@@ -172,6 +177,7 @@ function refocus(): (() => void) | null {
  *   await navigate('/account', { replace: true })
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#navigate
  * @see https://clarusjs.com/guide/fragment-navigation
  */
@@ -217,6 +223,7 @@ export async function navigate(to: string | URL, options: { replace?: boolean; s
  * ```tscl
  * <button (click)="abort()">Stop loading</button>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#abort
  */
 export function abort(): void {
@@ -229,6 +236,7 @@ export function abort(): void {
  * ```tscl
  * <button (click)="back()">Back</button>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#back
  */
 export function back(): void {
@@ -256,6 +264,7 @@ function hook(type: string, listener: (e: Event & { navigationType?: string; des
  *   if (dirty() && !(await confirmLeave())) return false
  * })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#beforenavigate
  */
 export function beforeNavigate(fn: (to: URL, nav: { type: string; cancel(): void }) => boolean | string | URL | void | Promise<boolean | string | URL | void>): void {
@@ -281,6 +290,7 @@ function answer(r: unknown, cancel: () => void, replace: boolean): void {
  * ```ts
  * afterNavigate((to) => analytics.page(to.pathname))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#afternavigate
  */
 export function afterNavigate(fn: (to: URL) => void): void {
@@ -293,6 +303,7 @@ export function afterNavigate(fn: (to: URL) => void): void {
  * ```ts
  * onNavigateError((to, error) => report(error, { url: to.href }))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#onnavigateerror
  */
 export function onNavigateError(fn: (to: URL, error: unknown) => void): void {
@@ -315,6 +326,7 @@ export function onNavigateError(fn: (to: URL, error: unknown) => void): void {
  * </script>
  * @if (nav) { <div class="progress" role="status">Loading {{ nav.to.pathname }}…</div> }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#navigating
  */
 export const navigating: Signal<Transition | null> = state(null)
@@ -366,6 +378,7 @@ let done: (() => void) | undefined
  * // in the layout's island script
  * viewTransitions()
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#viewtransitions
  */
 export function viewTransitions(): void {
@@ -386,6 +399,7 @@ function inBetween(hooks: ((t: Transition) => unknown)[], fn: (t: Transition) =>
  * ```ts
  * beforeSwap(() => document.querySelector('main')?.animate({ opacity: [1, 0] }, 150).finished)
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#beforeswap
  */
 export function beforeSwap(fn: (t: Transition) => unknown): void {
@@ -399,6 +413,7 @@ export function beforeSwap(fn: (t: Transition) => unknown): void {
  * ```ts
  * afterSwap(() => document.querySelector('h1')?.focus())
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#afterswap
  */
 export function afterSwap(fn: (t: Transition) => unknown): void {
@@ -407,11 +422,13 @@ export function afterSwap(fn: (t: Transition) => unknown): void {
 
 /**
  * Route → params. Filled in by the generated .clarusjs/routes.d.ts (declaration merging; see `clarusjs check`).
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#href
  */
 export interface Routes {}
 /**
  * Without the generated routes any path is accepted; with them, only real routes.
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#href
  */
 export type RouteName = [keyof Routes] extends [never] ? string : Extract<keyof Routes, string>
@@ -425,6 +442,7 @@ type ParamsOf<R> = R extends keyof Routes ? Routes[R] : Record<string, string>
  * ```tscl
  * <a [href]="href('/releases/[version]', { version: '0.8.0' })">0.8.0</a>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#href
  */
 export function href<R extends RouteName>(
@@ -460,6 +478,7 @@ export function removeBase(base: string, url: string): string {
  * Full URLs, `//host`, `#…`, `?…` and relative paths are returned as they are.
  * @example
  * fetch(withBase('/api/items'))
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#withbase
  */
 export function withBase(path: string): string {
@@ -471,6 +490,7 @@ export function withBase(path: string): string {
  * `/docs/`, to compare a link (which has the base) with a route (which doesn't). Others are returned as they are.
  * @example
  * withoutBase(link.getAttribute('href')) === '/guide'
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#withoutbase
  */
 export function withoutBase(url: string): string {

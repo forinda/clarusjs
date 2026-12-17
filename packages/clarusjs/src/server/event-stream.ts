@@ -4,12 +4,14 @@
 
 /**
  * One server-sent event. `data` is sent as is when it's a string, otherwise as JSON.
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#eventstream
  */
 export type ServerEvent = { data: unknown; event?: string; id?: string; retry?: number }
 
 /**
  * What an event stream's source gets: `send()` writes one event; `signal` aborts when the reader goes away.
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#eventstream
  */
 export type EventStream = { send(event: ServerEvent): void; signal: AbortSignal }
@@ -43,6 +45,7 @@ function frame({ data, event, id, retry }: ServerEvent): string {
  *   }
  * })
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#eventstream
  */
 export function eventStream(source: (stream: EventStream) => void | Promise<void>, options: { keepAlive?: number; headers?: HeadersInit } = {}): Response {

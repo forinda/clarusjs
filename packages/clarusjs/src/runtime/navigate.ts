@@ -9,6 +9,7 @@ export type Render = (url: URL, gate: () => Promise<boolean> | boolean, signal?:
 /**
  * A navigation in progress, as the `navigating` store and the swap hooks see it: where it comes from and goes, its
  * type (push, replace, reload, traverse), its phase, and a signal that aborts when a newer navigation takes over.
+ * @stability stable
  * @see https://clarusjs.com/reference/navigation#navigating
  */
 export type Transition = { from: URL; to: URL; type: string; phase: 'guarding' | 'loading' | 'swapping'; signal: AbortSignal }
@@ -77,6 +78,7 @@ export function newRoot({ style }: HTMLElement): void {
 
 /**
  * Take over the navigations `pick` wants. A page loads one navigator (the router or fragments), so one picker.
+ * @stability stable
  * @see https://clarusjs.com/guide/client-routes
  * @see https://clarusjs.com/guide/fragment-navigation
  */

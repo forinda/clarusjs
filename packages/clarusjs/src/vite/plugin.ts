@@ -103,6 +103,7 @@ let buildInputs: { key: string; src: string; read: Map<string, number>; listed: 
  *   plugins: [clarusjs({ routes: { '/account/*': 'server' }, fragments: true })],
  * })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/vite-plugin#clarusjs
  */
 export default function clarusjs(options: ClarusOptions = {}): Plugin {

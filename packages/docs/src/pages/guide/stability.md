@@ -26,6 +26,15 @@ These change only by adding, or through a deprecation (below).
 
 A change to one of these comes with a changeset that says so, in the [release notes](/releases) for that version.
 
+### Stable and experimental exports {since=0.32.0}
+
+Each documented export carries a `@stability` tag in its JSDoc, which your editor shows on hover: `stable` for one expected to reach 1.0 as it is, `experimental` for one still being shaped by its first users. These are experimental now:
+
+- **Typed endpoints**: `defineHandler()`, `eventStream()` and their types in `clarusjs/server`; `api()`, `upload()`, `events()` and `ndjson()` in `clarusjs/fetch`; the plugin's `api` option. See [API routes](/guide/api-routes).
+- **`setHash()`** in `clarusjs/navigation`.
+
+1.0 freezes every export that is `stable` then; one still `experimental` stays marked so on its reference page.
+
 ## Deprecations
 
 A stable part is renamed or removed in steps:

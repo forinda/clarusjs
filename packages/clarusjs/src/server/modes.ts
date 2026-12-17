@@ -11,12 +11,14 @@ type Known = keyof Routes & string
  * A route pattern: `'/about'` is that route, `'/docs/*'` is /docs and every route under it, `'/*'` every route; `*`
  * only as the last segment. Editors offer the project's routes and their folders once `clarusjs check` has written
  * .clarusjs/routes.d.ts; any pattern starting with `/` is accepted (a route added since is checked at build).
+ * @stability stable
  * @see https://clarusjs.com/guide/rendering-modes
  */
 export type RoutePattern = '/*' | Known | `${Parents<Known> | Exclude<Known, '/'>}/*` | (`/${string}` & {})
 /**
  * When each route renders, by route pattern: `{ '/account/*': 'server', '/app/*': 'client' }`. `'static'`: prerendered
  * at build (the default). `'server'`: rendered for each request. `'client'`: rendered in the browser from its data.
+ * @stability stable
  * @see https://clarusjs.com/guide/rendering-modes
  */
 export type ModeTable = { [pattern in RoutePattern]?: Mode }

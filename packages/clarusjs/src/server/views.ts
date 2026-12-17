@@ -15,17 +15,20 @@ type Registry = Record<string, () => Promise<View>>
 
 /**
  * View name → inputs. Filled in by the generated .clarusjs/views.d.ts (declaration merging).
+ * @stability stable
  * @see https://clarusjs.com/reference/server#render
  */
 export interface Views {}
 
 /**
  * Without the generated registry any name is accepted; with it, only real views.
+ * @stability stable
  * @see https://clarusjs.com/reference/server#render
  */
 export type ViewName = [keyof Views] extends [never] ? string : Extract<keyof Views, string>
 /**
  * A view's props: its inputs, from the generated registry.
+ * @stability stable
  * @see https://clarusjs.com/reference/server#render
  */
 export type ViewProps<N> = N extends keyof Views ? Views[N] : Record<string, unknown>
@@ -52,6 +55,7 @@ export function registerViews(files: Registry): void {
  * import { render } from 'clarusjs/views'
  * const html = await render('components/pill', { text: 'new' })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#render
  */
 export async function render<N extends ViewName>(name: N, props: ViewProps<N>): Promise<string> {
@@ -66,11 +70,13 @@ export async function render<N extends ViewName>(name: N, props: ViewProps<N>): 
  * HTML that `h()` built: a template's `{{ }}` inserts it as it is (any other value is escaped). Only `h()` makes one,
  * from escaped parts; data (JSON) can't. It's for server-rendered pages and components: it can't be sent to the
  * browser (an island's props, a client route's data).
+ * @stability stable
  * @see https://clarusjs.com/reference/server#h
  */
 export type Html = { readonly [HTML]: true; readonly html: string; toString(): string }
 /**
  * What `h()` takes as children: text (escaped), `h()` results, numbers, nothing (null, false), and lists of these.
+ * @stability stable
  * @see https://clarusjs.com/reference/server#h
  */
 export type Children = Html | string | number | boolean | null | undefined | Promise<Html> | Children[]
@@ -105,6 +111,7 @@ async function childrenHtml(children: Children): Promise<string> {
  * }
  * // src/pages/index.tscl: const { widgets } = defProps<{ widgets: any }>() … <main>{{ widgets }}</main>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#h
  */
 export async function h<N extends ViewName>(name: N | (string & {}), props: (N extends ViewName ? ViewProps<N> : never) | Record<string, unknown> = {}, children: Children | Record<string, Children> = []): Promise<Html> {

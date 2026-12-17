@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 
 /**
  * The environment variables the site needs, by where they are read.
+ * @stability stable
  * @see https://clarusjs.com/guide/environment-variables
  */
 export type EnvOption = {

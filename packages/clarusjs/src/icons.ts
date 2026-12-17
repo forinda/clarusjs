@@ -7,12 +7,14 @@ import { dirname, join } from 'node:path'
 
 /**
  * An icon as the compiler draws it: its SVG body and its box (`viewBox="left top width height"`).
+ * @stability stable
  * @see https://clarusjs.com/guide/icons
  */
 export type IconData = { body: string; width: number; height: number; left: number; top: number }
 
 /**
  * What a lookup found: the icon, or what's missing (the set, or the icon in it, with the closest names).
+ * @stability stable
  * @see https://clarusjs.com/guide/icons
  */
 export type IconLookup = { data: IconData } | { missing: 'set'; set: string } | { missing: 'icon'; set: string; suggestions: string[] }
@@ -64,6 +66,7 @@ function distance(a: string, b: string): number {
  * that flips or rotates its icon (not supported yet).
  * @example
  * resolveIcon('lucide:rocket', '/app/src/pages/index.tscl') // { data: { body: '<path …/>', width: 24, … } }
+ * @stability stable
  * @see https://clarusjs.com/guide/icons
  */
 export function resolveIcon(name: string, fromFile: string): IconLookup {
@@ -114,6 +117,7 @@ export function resolveIcon(name: string, fromFile: string): IconLookup {
  * node_modules), for the editor's completion.
  * @example
  * iconSets('/app/src/pages/index.tscl') // [{ prefix: 'lucide', name: 'Lucide', total: 1600 }]
+ * @stability stable
  * @see https://clarusjs.com/guide/icons
  */
 export function iconSets(fromFile: string): { prefix: string; name: string; total: number }[] {
@@ -138,6 +142,7 @@ export function iconSets(fromFile: string): { prefix: string; name: string; tota
  * The names in an installed set (icons and aliases, sorted); none when it isn't installed.
  * @example
  * iconNames('lucide', '/app/src/pages/index.tscl') // ['a-arrow-down', …, 'rocket', …]
+ * @stability stable
  * @see https://clarusjs.com/guide/icons
  */
 export function iconNames(set: string, fromFile: string): string[] {
@@ -149,6 +154,7 @@ export function iconNames(set: string, fromFile: string): string[] {
  * A standalone `<svg>` for an icon, with extra attributes (`'width="48"'`); the editor's hover preview uses it.
  * @example
  * iconSvg(data, 'width="48" height="48"') // '<svg xmlns="…" viewBox="0 0 24 24" width="48" height="48">…</svg>'
+ * @stability stable
  * @see https://clarusjs.com/guide/icons
  */
 export function iconSvg(data: IconData, attrs = ''): string {

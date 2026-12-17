@@ -8,12 +8,14 @@ type Unsubscribe = (() => unknown) | { unsubscribe(): unknown } | void
 /**
  * A store `from()` follows: an object with `subscribe(fn)` (Svelte's store contract, nanostores, RxJS, XState, Preact
  * signals, Zustand, Redux), or a producer `(set) => stop`.
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#from
  */
 export type Source<S> = { subscribe(fn: (value: S) => void): Unsubscribe } | ((set: (value: S) => void) => Unsubscribe)
 
 /**
  * Options for `from()`: `get` reads the store, `set` writes it, `initial` is the value before it first calls back.
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#from
  */
 export interface FromOptions<T> {
@@ -34,6 +36,7 @@ export interface FromOptions<T> {
  * import { counter } from '../stores/counter.ts' // a Zustand store
  * let n = shared(from(counter, { get: () => counter.getState().n, set: (n) => counter.setState({ n }) }))
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/runtime#from
  */
 export function from<T>(source: Source<T>, options?: FromOptions<T>): Signal<T>

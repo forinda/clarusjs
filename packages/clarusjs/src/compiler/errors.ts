@@ -10,6 +10,7 @@
  *   else throw err
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/compiler#claruserror
  */
 export class ClarusError extends Error {

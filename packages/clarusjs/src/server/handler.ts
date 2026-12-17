@@ -167,6 +167,7 @@ type DataModule = {
  *   interface Locals { user?: { id: string; name: string } }
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#locals
  */
 export interface Locals {}
@@ -174,6 +175,7 @@ export interface Locals {}
 /**
  * Options for `cookies.set()`. Defaults: `path: '/'`, `httpOnly: true`, `sameSite: 'lax'`, and `secure: true` except
  * in the Vite dev server (so development over plain http works everywhere).
+ * @stability stable
  * @see https://clarusjs.com/reference/server#cookies
  */
 export type CookieOptions = { path?: string; domain?: string; maxAge?: number; expires?: Date; httpOnly?: boolean; secure?: boolean; sameSite?: 'lax' | 'strict' | 'none' }
@@ -187,6 +189,7 @@ export type CookieOptions = { path?: string; domain?: string; maxAge?: number; e
  *   return { theme: cookies.get('theme') ?? 'light' }
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#cookies
  */
 export type Cookies = {
@@ -200,6 +203,7 @@ export type Cookies = {
  * What the host passes with each request (#1613): on Cloudflare, the Worker's `env` (bindings: vars, secrets, R2, KV,
  * D1) and `ctx` (`waitUntil()`). Undefined on Node. Type it for your app by augmenting this interface:
  * `declare module 'clarusjs/server' { interface Platform { env: Env } }`.
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#platform
  */
 export interface Platform {}
@@ -221,6 +225,7 @@ export interface Platform {}
  *   return { user }
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#loadcontext
  */
 export type LoadContext = { params: Params; request: Request; cookies: Cookies; locals: Locals; url: URL; status(code: number): void; platform?: Platform }
@@ -235,6 +240,7 @@ export type LoadContext = { params: Params; request: Request; cookies: Cookies; 
  *   if (!locals.user) return redirect('/sign-in?next=' + encodeURIComponent(url.pathname))
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/guide/auth
  */
 export type GuardContext = Omit<LoadContext, 'status'>
@@ -251,6 +257,7 @@ export type GuardContext = Omit<LoadContext, 'status'>
  *   if (!isAdmin(locals.user)) return error(403)
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/guide/auth#guarding-a-folder
  */
 export type Guard = (context: GuardContext) => Response | void | Promise<Response | void>
@@ -287,6 +294,7 @@ export function guardFiles(file: string, folders: Folder[] = PAGES): string[][] 
  * import type { EndpointConfig } from 'clarusjs/server'
  * export const config: EndpointConfig = { bodyLimit: 50_000_000 }
  * ```
+ * @stability experimental
  * @see https://clarusjs.com/reference/server#folder-config
  */
 export type EndpointConfig = {
@@ -312,6 +320,7 @@ export type EndpointConfig = {
  *   return response
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#handle
  */
 export type Handle = (context: { request: Request; cookies: Cookies; locals: Locals; resolve(): Promise<Response> }) => void | Response | Promise<void | Response>
@@ -329,6 +338,7 @@ export type Handle = (context: { request: Request; cookies: Cookies; locals: Loc
  *   Sentry.captureException(error, { extra: { url: request.url, user: locals.user?.id } })
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#handleerror
  */
 export type HandleError = (context: { error: unknown; request: Request; locals: Locals }) => void | Promise<void>
@@ -343,6 +353,7 @@ export type HandleError = (context: { error: unknown; request: Request; locals: 
  * export const GET: RequestHandler = ({ locals }) => Response.json(listItemsFor(locals.user))
  * export const POST: RequestHandler = async ({ request }) => Response.json(await save(await request.json()), { status: 201 })
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#endpoints
  */
 export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>
@@ -432,6 +443,7 @@ export const routeOrder = (a: string, b: string): number => byOrder({ path: a, .
  *   return { user }
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#redirect
  */
 export function redirect(to: string, status: 301 | 302 | 303 | 307 | 308 = 302): Response {
@@ -458,6 +470,7 @@ const errorStatus = (r: Response): number | undefined => (r as { [ERROR]?: numbe
  *   if (!isAdmin(locals.user)) return error(403)
  * }
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/server#error
  */
 export function error(status: number): Response {

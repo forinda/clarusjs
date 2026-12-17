@@ -80,6 +80,7 @@ function pathOf(field: Element, root: Element): string {
  *   <button [disabled]="f.submitting">Sign up</button>
  * </form>
  * ```
+ * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
 export function form<T extends object>(values: Signal<T> | T, options: FormOptions<T> = {}): Form<T> {

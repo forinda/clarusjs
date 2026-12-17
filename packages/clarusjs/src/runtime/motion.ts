@@ -13,6 +13,7 @@ import { effect, later, onDispose, untrack } from './signals.ts'
  *   const slide = { mode: 'out-in', duration: { enter: 200, leave: 150 } }
  * </script>
  * @transition ('slide', slide) { @if (step === 1) { <p>One</p> } @else { <p>Two</p> } }
+ * @stability stable
  * @see https://clarusjs.com/guide/animations#transition
  */
 export type TransitionOptions = {
