@@ -711,6 +711,24 @@ test('#685 sortable list: the keyboard moves an item; [value] follows the new or
   expect([...document.querySelectorAll('[data-drag]')].map((e) => e.getAttribute('data-drag'))).toEqual(['two', 'three', 'one'])
 })
 
+test('review: sortable list: an item added during a keyboard pick-up leaves one Tab stop, the picked-up item, after Escape', async () => {
+  await mounted('sortable-list', { label: 'Steps', value: ['one', 'two', 'three'] })
+  const item = (v: string) => document.querySelector<HTMLElement>(`[data-drag="${v}"]`)!
+  const press = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  const wait = () => new Promise((r) => setTimeout(r))
+  item('two').focus()
+  press(item('two'), ' ')
+  // the bound list grows meanwhile (a @for adds a row): roving focus settles again without the picked-up item
+  const added = document.createElement('li')
+  added.dataset.drag = 'four'
+  item('three').after(added)
+  await wait()
+  press(item('two'), 'Escape')
+  await wait()
+  const stops = [...document.querySelectorAll<HTMLElement>('[data-drag]')].filter((e) => e.tabIndex === 0).map((e) => e.dataset.drag)
+  expect(stops).toEqual(['two'])
+})
+
 test('#686 toast: swiped sideways, it is dismissed', async () => {
   const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()

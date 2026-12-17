@@ -44,7 +44,13 @@
         })
       },
     })
-    return () => (roving(), drag())
+    // Put back or dropped, the focused item is an item again: roving focus makes it the one Tab stop (rows added
+    // during the pick-up settled without it)
+    const back = new MutationObserver((records) => {
+      for (const { target } of records) if (target === document.activeElement && !(target as HTMLElement).hasAttribute('data-grabbed')) target.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    })
+    back.observe(el, { attributeFilter: ['data-grabbed'], subtree: true })
+    return () => (roving(), drag(), back.disconnect())
   }
 </script>
 
