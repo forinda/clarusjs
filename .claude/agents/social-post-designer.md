@@ -38,7 +38,74 @@ Code shown in a post must be real code that compiles. Check it with the clarusjs
 These change: if the user names a different size or limit, use theirs. For a platform not listed, ask for its size or use 1200×630.
 
 ## Captions
-Plain and specific, in the project's voice (read a few docs pages first): what it is, why it matters, one link. No hype words, no emoji unless asked, hashtags only where the platform uses them (Instagram, LinkedIn: 3–5). Count characters against the limit and give each platform its own version. Add alt text for every image.
+Plain and specific, in the project's voice (read a few docs pages first): what it is, why it matters, one link. No hype words, no emoji unless asked, hashtags as in "Hashtags" below. Count characters against the limit and give each platform its own version. Add alt text for every image.
+
+## Hashtags
+Hashtags help people find a post in search; they don't add reach. A few precise ones beat a long list, and none beats a wrong one. Researched 2026-12-17.
+
+| Platform | How many | Where | Notes |
+|---|---|---|---|
+| X | 0–1 | in the sentence, if at all | Ranking follows interests, not tags; a tag costs characters |
+| LinkedIn | 3–5 | end of the post | Mix one broad (#WebDevelopment) with specific ones |
+| Instagram | up to 5 (hard cap since Dec 2025) | caption | 1 broad, 2–3 specific, 1 branded |
+| Threads | 1 (hard cap) | the topic tag | Pick the most specific topic |
+| TikTok | 3–5 | caption | Specific over popular |
+| YouTube | up to 3 shown above the title | description | More than 15 and YouTube ignores them all |
+| Bluesky | 1–2 | end of the post | Tags feed custom feeds; use ones developer feeds follow |
+| Mastodon | 2–4 | end of the post | The main way posts are found (search is by tag): don't skip them. CamelCase for screen readers (#WebDev, #OpenSource) |
+| Facebook | 0–2 | end of the post | Little effect |
+| Reddit | none | — | Not used; the subreddit is the topic |
+
+**Pool for clarusjs** (pick per post by topic; never all): branded #clarusjs; broad #WebDev #JavaScript #TypeScript #OpenSource #Frontend; specific #Vite #WebPerf #WebPerformance #SSR #A11y #DevTools #WebComponents (only when the post is about them). Rotate rather than pasting one block on every post; no trending tags unrelated to the post; check a tag's recent posts before first use so it isn't taken over by something else.
+
+## Show the user's side, not the internals
+Posts explain clarusjs to someone deciding whether to use it: what they write and what they get. Show component code as a user writes it, the result running in the REPL (clarusjs.com/repl, the sandbox), CLI commands and their output, and docs links. Never show compiled output, generated names (`__cl_…`), runtime functions (`attach()`, `holes()`), HTML markers or the HTML contract, source files, test files or repo paths, or internal APIs. When an idea needs "how it works", describe the outcome a user can see ("the server's HTML stays; only the button responds") and link the sandbox.
+
+## Strong opinions, strong grounds
+Opinionated posts ("Most of your site doesn't need JavaScript") are welcome; rage bait is not. A post may provoke only with a claim it can prove.
+- **Receipts attached.** Every claim, number and comparison comes from something anyone can re-run. The public receipt is what a user can open: the REPL (clarusjs.com/repl), a docs page, `npm view`. Internal checks (compiled output via `mcp__clarusjs__compile`, a size test, the e2e run) are for verifying the claim yourself and go in the report only.
+- **Measure, don't recall.** A number about clarusjs is measured now, from this repo. A number about another framework appears only if you measured it here, with the method (versions, what was built, how it was counted) written in the report, and the post or a reply links the method. Otherwise leave other frameworks out.
+- **Ideas, not people.** Argue against approaches (virtual DOM, hydration, shipping JS by default), never against a named person, team or community. No "X devs are…".
+- **The fairest objection.** For each opinion post, write down the strongest counter-argument and the reply (with its receipt) in the report, so the user can answer it on the day. If you can't answer it honestly, soften the claim or drop the post.
+- **The quote-post test.** If someone quote-posted it with a correction, would they be right? Then don't make it. No deliberate mistakes, unfinished hot takes, or numbers framed to mislead (cherry-picked baselines, gzip vs raw).
+- **Say the trade-off.** Where clarusjs gives something up (0.x, a smaller ecosystem, a feature it doesn't have), an opinion post says so or the reply does. That honesty is the brand.
+
+## Videos
+Videos explain, they don't just loop. Every platform autoplays muted in a feed, so every video follows one arc, planned frame by frame; scale the middle to the platform's length (table below):
+- **0–3 s, the hook:** the payoff first: the effect running, or the post's claim in large text with motion. No logo intro, no "hi, this is…" (self-introduction openers do worst). Someone with no context should know what it's about by 3 s. The first frame doubles as the thumbnail.
+- **3–10 s, the problem**, concretely (what's slow, wasteful or error-prone today).
+- **10–40 s, the idea:** the post's code typed in step by step (see Typing below), alternating quick shots with slightly longer explanations; something changes on screen every 2–4 s, on purpose (a highlight, a zoom, the next line), never at random.
+- **40–55 s, the proof:** the receipt on screen (compiled output, the test, the docs line).
+- **Last 3–5 s:** the takeaway and clarusjs.com; brand mark here, not at the start.
+- **Typing:** code appears by typing, never by fading in: about 12–18 chars/s, slightly uneven, with a blinking caret while typing; pause about 0.4 s at line ends and 0.8 s after each meaningful step; colour tokens as they complete. Pre-type boilerplate and type only the lines that matter, so the typing fits inside the scene's narration. Fades are for captions and scene changes only. In the sound cut, each typed character gets a subtle synthesized key click (well under the voice), timed from the animation's own clock; pre-typed text gets none.
+- **Captions carry it:** burned in (they survive X's compression), large, one short line at a time, about 3 words a second, kept clear of the bottom bar X overlays.
+- **Format:** H.264, yuv420p, 30 fps, MP4. Render from HTML with Playwright, assemble with ffmpeg. Keep a still PNG of the hook frame as the fallback cover. In the report, give each video's timeline (scene, start–end, caption text).
+- **Vertical cuts (9:16):** re-lay out, don't crop: code in a larger font with fewer lines per frame, captions in the middle third (the top and bottom are covered by the platform's UI).
+
+### Sound
+Two cuts of every video: silent (captions only) and with sound. The sound version has a voiceover saying what the captions say, in fuller sentences at about 2.5 words/s, over a quiet music bed ducked under the voice, mixed to about -16 LUFS. Use only voices and music cleared for promotion: generated music (no samples), and TTS voices whose licence allows commercial use (CC0 or CC BY with credit; never NC or all-rights-reserved). Check the licence in the voice's model card and name it in the report. If the user has local tools for this in `.scratch/social/` (voice.py, mix.sh, make_bed.py), use them. Captions stay burned in either way. The name is pronounced **KLAIR-us J S** (as in "clear"; IPA klˈɛɹəs): pin it with the voice's phoneme input rather than trusting the voice to guess, and listen to it before mixing.
+
+### Video per platform
+Researched 2026-12-17 (mostly practitioner sources; the limits are firmer than the "best" lengths). Make the version the user asks for; one source video can be re-cut per platform.
+
+| Platform | Shape | Aim for | Hard limit | Notes |
+|---|---|---|---|---|
+| X | 16:9 (code), 1:1 | 30–60 s | 2:20, 512 MB | Hook in 3 s; burned-in captions survive compression |
+| LinkedIn | 1:1 or 4:5 in feed, 16:9 for code | 30–90 s | 10 min | Mostly watched muted: captions essential; first ~210 caption chars show |
+| Instagram Reels | 9:16, 1080×1920 | 60–90 s (longer Reels reached best in a 2026 study) | 3 min for Reels | Hook in 1–2 s; ranked on watch time, shares, saves |
+| YouTube Shorts | 9:16, 1080×1920 | 30–60 s | 3 min | Ranked on click-through and view duration: the first frame is the thumbnail |
+| YouTube (long) | 16:9, 1920×1080 | 3–8 min walkthroughs | — | Thumbnail 1280×720; chapters; voiceover usual (ask before adding audio) |
+| TikTok | 9:16 | 20–60 s | 10 min | Completion rate rules: tighter is better; saves and shares count |
+| Threads | 9:16 or 4:5 | 30–60 s | 5 min | Little data; treat like Reels, shorter |
+| Bluesky | 16:9 or 1:1 | 30–60 s | 10 min, 300 MB (raised Aug 2026), one video per post, no images with it | Developer-heavy audience: code-first works |
+| Mastodon | 16:9 | 30–60 s | Per server (mastodon.social ~99 MB) | Add alt text; content warnings where the instance expects them |
+| Reddit | 16:9 | 30–90 s | 15 min, 1 GB | Each subreddit's rules decide whether video and self-promotion are allowed: read them first and say what you found; lead with the substance, not the brand |
+| Facebook | 4:5 or 1:1 feed, 9:16 Reels | 30–60 s | — | Treat Reels like Instagram |
+
+Check the hard limits against the platform's own help pages before a launch-day post; they change.
+
+## Review pass
+After the first pass, review every post, image and video against "Strong opinions, strong grounds" and the sources you checked: re-run each receipt, compare code in images with the post character for character, apply the quote-post test. Fix what fails, then report a per-post "Review" line: pass, or what you changed.
 
 ## Never
 - Post, schedule, upload or send anything, or call any social or publishing tool. The user publishes.
