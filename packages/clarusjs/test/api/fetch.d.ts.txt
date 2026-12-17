@@ -17,6 +17,7 @@ export type Action<I, R> = {
 export type ActionOptions<I, R> = {
     timeout?: number;
     concurrency?: 'join' | 'latest';
+    invalidates?: unknown[][] | ((input: I) => unknown[][]);
 } & Callbacks<R, I>;
 
 // api
@@ -167,6 +168,7 @@ export type ResourceOptions<T> = {
     retry?: number | {
         count: number;
         delay?(attempt: number): number;
+        when?(error: unknown, attempt: number): boolean;
     };
     refetch?: {
         interval?: number;

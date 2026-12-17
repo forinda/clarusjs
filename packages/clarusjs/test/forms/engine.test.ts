@@ -343,3 +343,28 @@ test('#443 review: dirty tells an array from an object with a length (both one k
   v.set({ customer: { email: '' }, rows: { length: 1 } } as any)
   expect(f.dirty).toBe(true)
 })
+
+// #1014: every message for a path, not only the first
+test('#1014: issues(path) lists every schema message for a field once shown; a server error replaces them; error() is the first', async () => {
+  const s = schema((v) => [
+    ...(v.customer.email.length < 8 ? [{ message: 'At least 8 characters.', path: ['customer', 'email'] }] : []),
+    ...(!/\d/.test(v.customer.email) ? [{ message: 'A digit.', path: ['customer', 'email'] }] : []),
+  ])
+  const { el, f } = mount(emailForm.replace(' required', ''), { customer: { email: 'x' } }, { schema: s })
+  await tick()
+  expect(f.issues('customer.email')).toEqual([]) // not shown yet
+  leave(el('input'))
+  await tick()
+  expect(f.issues('customer.email')).toEqual(['At least 8 characters.', 'A digit.'])
+  expect(f.error('customer.email')).toBe('At least 8 characters.')
+  f.setErrors({ 'customer.email': 'Taken.' })
+  expect(f.issues('customer.email')).toEqual(['Taken.'])
+})
+
+test('#1014: a native constraint is one message in issues()', async () => {
+  const { el, f } = mount(emailForm, { customer: { email: '' } })
+  leave(el('input'))
+  await tick()
+  expect(f.issues('customer.email')).toEqual([f.error('customer.email')])
+  expect(f.issues('customer.email')).toHaveLength(1)
+})

@@ -63,6 +63,8 @@ export type FormError<T = any> = { path: Path<T>; message: string; id: string; s
 export type Form<T> = {
   /** The message shown for a field now: '' when there is none, or it isn't shown yet. */
   error(path: Path<T>): string
+  /** Every message shown for a field now: the schema's issues for it, else its one error; [] when none is shown. */
+  issues(path: Path<T>): string[]
   /** Every error being shown, in document order. */
   readonly errors: FormError<T>[]
   /** Left at least once. */
