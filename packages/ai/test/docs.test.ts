@@ -24,3 +24,11 @@ test('#873 P18: the MCP server reports its package version', async () => {
   const res = await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } } as never)
   expect((res as { result: { serverInfo: { version: string } } }).result.serverInfo.version).toBe(version)
 })
+
+test('#1669 review: badge-like text inside inline code stays part of the heading and its anchor', () => {
+  const full = '# Docs\n\n---\n\nSource: https://x.test/guide/a\n\n# A\n\n## `{since=1.0.0}`\n\nx\n\n## Use `x` {since=0.32.0}\n\ny\n'
+  expect(sections(full).slice(1).map((s) => `${s.url} | ${s.heading}`)).toEqual([
+    'https://x.test/guide/a#since100 | `{since=1.0.0}`',
+    'https://x.test/guide/a#use-x | Use `x`',
+  ])
+})
