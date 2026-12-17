@@ -67,6 +67,12 @@ export interface Routes {
 // searchParams
 export declare const searchParams: Signal<URLSearchParams | null>;
 
+// setHash
+export declare function setHash(value: string, options?: {
+    replace?: boolean;
+    scroll?: boolean;
+}): Promise<void>;
+
 // setSearch
 export declare function setSearch(changes: Record<string, string | number | null | readonly (string | number)[]>, options?: {
     replace?: boolean;

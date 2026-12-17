@@ -111,6 +111,24 @@ Changes the current URL's query and goes there, as `navigate()` does. The path, 
 
 The same promise as `navigate()`. On the server it resolves at once and does nothing.
 
+## setHash() {since=0.32.0}
+
+```ts
+setHash(value: string, options?: { replace?: boolean; scroll?: boolean }): Promise<void>
+```
+
+Sets the current URL's `#hash` and goes there, as `navigate()` does; the path and query stay, and `currentUrl` follows.
+
+### Parameters
+
+- **`value`**: the hash, with or without its `#`; `''` removes it.
+- **`options.replace`**: `true` by default, so a picker doesn't fill Back with every click; `false` adds an entry.
+- **`options.scroll`**: `false` by default (the visitor stays where they are); `true` scrolls to the element with that id, as a link does.
+
+### Returns
+
+The same promise as `navigate()`. On the server it resolves at once and does nothing.
+
 ### Usage
 
 ```ts

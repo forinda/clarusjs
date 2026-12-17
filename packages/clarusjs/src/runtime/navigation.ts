@@ -97,6 +97,23 @@ export function setSearch(changes: Record<string, string | number | null | reado
 }
 
 /**
+ * Set the current URL's #hash (`'slider'` or `'#slider'`; `''` removes it), as a picker that keeps its selection in the
+ * URL does: the history entry replaced and the scroll kept by default (`{ replace: false }` adds an entry, `{ scroll:
+ * true }` goes to the element with that id). The path and query stay; `currentUrl` follows.
+ * @example
+ * ```ts
+ * setHash(tab.id) // /components#slider, no scroll, no new Back step
+ * ```
+ * @see https://clarusjs.com/guide/navigation#the-hash
+ */
+export function setHash(value: string, options: { replace?: boolean; scroll?: boolean } = {}): Promise<void> {
+  if (!browser) return Promise.resolve()
+  const url = new URL(location.href)
+  url.hash = value
+  return navigate(url, { replace: options.replace ?? true, scroll: options.scroll ?? false })
+}
+
+/**
  * What `navigate(url, { state })` stored with the current history entry (`undefined` if nothing, or on the server).
  * Kept by the browser for Back and Forward, not in the URL: for things like where the visitor came from.
  * @example
