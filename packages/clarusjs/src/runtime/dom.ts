@@ -283,8 +283,8 @@ export function block(ctx: Ctx, index: number, which: () => number, branches: { 
  */
 /**
  * At attach (#1079): the nodes from `o` to `end` in `p` made to match the browser's render `fresh`, in place, by position.
- * Text and markers are set; an element of the same tag is kept and matched inside (a nested island is kept whole: its
- * DOM is its own); a text node or marker the render doesn't have is removed, one it has is inserted, and an element of
+ * Text and markers are set; an element of the same tag is kept and matched inside (a nested island of the same
+ * component is kept whole: its DOM is its own; another component's replaces it, #1455); a text node or marker the render doesn't have is removed, one it has is inserted, and an element of
  * another tag is replaced. So a field typed into before attach, the element the loader replays a click on, and nested
  * islands stay. True if it put an element in (its islands need attaching) or took an island out (it needs releasing).
  * An attribute the render sets differently is set (#1229: a tab selected from location.hash); none is removed, and
@@ -301,7 +301,8 @@ const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: fal
     const e = o as Element
     const g = f as Element
     const island = e?.localName == 'cl-island'
-    if (o != end && o!.nodeName == f.nodeName && !(island && u && !u(e, g))) {
+    // A nested island is kept only as the same component (#1455: a row's @if picked another one)
+    if (o != end && o!.nodeName == f.nodeName && !(island && (u ? !u(e, g) : e.getAttribute('c') != g.getAttribute('c')))) {
       if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
       else if (!island) {
         // Through Element.prototype: a form's control named getAttribute (or the rest) shadows the method (#1512 review)
