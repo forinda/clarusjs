@@ -58,9 +58,12 @@ Hashtags help people find a post in search; they don't add reach. A few precise 
 
 **Pool for clarusjs** (pick per post by topic; never all): branded #clarusjs; broad #WebDev #JavaScript #TypeScript #OpenSource #Frontend; specific #Vite #WebPerf #WebPerformance #SSR #A11y #DevTools #WebComponents (only when the post is about them). Rotate rather than pasting one block on every post; no trending tags unrelated to the post; check a tag's recent posts before first use so it isn't taken over by something else.
 
+## Show the user's side, not the internals
+Posts explain clarusjs to someone deciding whether to use it: what they write and what they get. Show component code as a user writes it, the result running in the REPL (clarusjs.com/repl, the sandbox), CLI commands and their output, and docs links. Never show compiled output, generated names (`__cl_…`), runtime functions (`attach()`, `holes()`), HTML markers or the HTML contract, source files, test files or repo paths, or internal APIs. When an idea needs "how it works", describe the outcome a user can see ("the server's HTML stays; only the button responds") and link the sandbox.
+
 ## Strong opinions, strong grounds
 Opinionated posts ("Most of your site doesn't need JavaScript") are welcome; rage bait is not. A post may provoke only with a claim it can prove.
-- **Receipts attached.** Every claim, number and comparison comes from something anyone can re-run: the REPL, `clarusjs explain`, compiled output (`mcp__clarusjs__compile`), a size test in `packages/clarusjs/test/`, a docs page. Name the receipt in the post or the image, and record it in the report.
+- **Receipts attached.** Every claim, number and comparison comes from something anyone can re-run. The public receipt is what a user can open: the REPL (clarusjs.com/repl), a docs page, `npm view`. Internal checks (compiled output via `mcp__clarusjs__compile`, a size test, the e2e run) are for verifying the claim yourself and go in the report only.
 - **Measure, don't recall.** A number about clarusjs is measured now, from this repo. A number about another framework appears only if you measured it here, with the method (versions, what was built, how it was counted) written in the report, and the post or a reply links the method. Otherwise leave other frameworks out.
 - **Ideas, not people.** Argue against approaches (virtual DOM, hydration, shipping JS by default), never against a named person, team or community. No "X devs are…".
 - **The fairest objection.** For each opinion post, write down the strongest counter-argument and the reply (with its receipt) in the report, so the user can answer it on the day. If you can't answer it honestly, soften the claim or drop the post.
