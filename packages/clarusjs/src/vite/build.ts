@@ -200,6 +200,7 @@ export function documentIn(root: string, file: string, read: (file: string) => s
     if (Array.isArray(nodes)) { for (const n of nodes) { const found = ownHtml(n); if (found) return found } return undefined }
     if (!nodes || typeof nodes !== 'object') return undefined
     const n = nodes as { type?: string; tag?: string; start?: number }
+    if (n.type === 'element' && n.tag === 'template') return undefined // inert content (#1664 review)
     if (n.type === 'element' && n.tag === 'html') return { start: n.start ?? 0 }
     for (const v of Object.values(nodes)) if (v && typeof v === 'object') { const found = ownHtml(v); if (found) return found }
     return undefined
@@ -212,6 +213,7 @@ export function documentIn(root: string, file: string, read: (file: string) => s
       if (Array.isArray(v)) return v.forEach(walk)
       if (!v || typeof v !== 'object') return
       const n = v as { type?: string; tag?: string; start?: number }
+      if (n.type === 'element' && n.tag === 'template') return // inert content, as in ownHtml
       const imp = n.type === 'element' ? parsed!.imports.find((i) => i.name === n.tag) : undefined
       const target = imp && importFile(root, f, imp.from, aliases)
       if (target) out.push({ start: n.start ?? 0, tag: kebabOf(imp.name), file: target })

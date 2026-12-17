@@ -89,3 +89,12 @@ test('#1664 review: not reported: a private file in the pages folder, which is n
   })
   expect(found).toEqual([])
 })
+
+test('#1664 review: not reported: <html> or a document component inside a <template>, whose content is inert', () => {
+  const found = run({
+    'src/layouts/doc-shell.tscl': LAYOUT,
+    'src/pages/index.tscl': `@import docShell from '../layouts/doc-shell.tscl'\n${STATE}<main><button (click)="clicks++">{{ clicks }}</button><template><doc-shell><p>x</p></doc-shell></template></main>\n`,
+    'src/pages/raw.tscl': `${STATE}<main><button (click)="clicks++">{{ clicks }}</button><template><html><body></body></html></template></main>\n`,
+  })
+  expect(found).toEqual([])
+})
