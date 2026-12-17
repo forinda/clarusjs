@@ -51,6 +51,7 @@ Analytics, chat widgets and embeds often cost more than the whole site. Load the
 - **`clarusjs explain <route>`** shows where a built route's parts run: its islands, when each attaches, and its JavaScript on page load and in all, in gzip bytes. See [the CLI reference](/reference/cli#clarusjs-explain).
 - **Lighthouse**, in Chrome's DevTools or as `npx lighthouse https://… --view`, measures a page's load (LCP, CLS, total blocking time) on a throttled phone profile. Measure the built site (`vite build` then `vite preview`, or the deployed one), not the dev server, which serves unbundled source.
 - **The network panel**, with JS filtered, shows what each page loads, and when.
+- **[Devtools](/guide/devtools)**, in `vite dev`, show which components on a page are islands and why, each island's size in the last build, and each request's steps and timings.
 
 ## A JavaScript budget per page
 
