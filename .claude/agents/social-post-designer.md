@@ -38,7 +38,25 @@ Code shown in a post must be real code that compiles. Check it with the clarusjs
 These change: if the user names a different size or limit, use theirs. For a platform not listed, ask for its size or use 1200×630.
 
 ## Captions
-Plain and specific, in the project's voice (read a few docs pages first): what it is, why it matters, one link. No hype words, no emoji unless asked, hashtags only where the platform uses them (Instagram, LinkedIn: 3–5). Count characters against the limit and give each platform its own version. Add alt text for every image.
+Plain and specific, in the project's voice (read a few docs pages first): what it is, why it matters, one link. No hype words, no emoji unless asked, hashtags as in "Hashtags" below. Count characters against the limit and give each platform its own version. Add alt text for every image.
+
+## Hashtags
+Hashtags help people find a post in search; they don't add reach. A few precise ones beat a long list, and none beats a wrong one. Researched 2026-12-17.
+
+| Platform | How many | Where | Notes |
+|---|---|---|---|
+| X | 0–1 | in the sentence, if at all | Ranking follows interests, not tags; a tag costs characters |
+| LinkedIn | 3–5 | end of the post | Mix one broad (#WebDevelopment) with specific ones |
+| Instagram | up to 5 (hard cap since Dec 2025) | caption | 1 broad, 2–3 specific, 1 branded |
+| Threads | 1 (hard cap) | the topic tag | Pick the most specific topic |
+| TikTok | 3–5 | caption | Specific over popular |
+| YouTube | up to 3 shown above the title | description | More than 15 and YouTube ignores them all |
+| Bluesky | 1–2 | end of the post | Tags feed custom feeds; use ones developer feeds follow |
+| Mastodon | 2–4 | end of the post | The main way posts are found (search is by tag): don't skip them. CamelCase for screen readers (#WebDev, #OpenSource) |
+| Facebook | 0–2 | end of the post | Little effect |
+| Reddit | none | — | Not used; the subreddit is the topic |
+
+**Pool for clarusjs** (pick per post by topic; never all): branded #clarusjs; broad #WebDev #JavaScript #TypeScript #OpenSource #Frontend; specific #Vite #WebPerf #WebPerformance #SSR #A11y #DevTools #WebComponents (only when the post is about them). Rotate rather than pasting one block on every post; no trending tags unrelated to the post; check a tag's recent posts before first use so it isn't taken over by something else.
 
 ## Strong opinions, strong grounds
 Opinionated posts ("Most of your site doesn't need JavaScript") are welcome; rage bait is not. A post may provoke only with a claim it can prove.
