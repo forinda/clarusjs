@@ -1151,3 +1151,13 @@ test('#777: an icon [name] that is not a key of its [map] is a type error at [na
   const typed = check({ root, typescript }).diagnostics.filter((d) => d.code.startsWith('TS'))
   expect(typed.map((d) => `${d.line}:${d.column} ${d.code}`)).toEqual(['6:18 TS2345', '6:91 TS2345'])
 })
+
+// #873 P8: a folder with nothing to check (a wrong path in CI) fails, saying so, instead of "No errors."
+test('#873: no .tscl files or pages under the root is exit code 1, with a message', () => {
+  const root = project({ 'README.md': '# not an app\n' })
+  const result = check({ root, typescript })
+  expect(result.exitCode).toBe(1)
+  expect(result.diagnostics).toEqual([])
+  expect(result.text).toBe(`no .tscl files or pages under ${root}`)
+  expect(result.json).toBe('[]')
+})

@@ -184,6 +184,8 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   const exts = ['.tscl', ...sources.map((x) => x.extension)]
   const pageFiles = [...new Set([resolve(root, 'src'), ...pageFolders.map((f) => resolve(root, f.dir))].flatMap((dir) => findClarusFiles(dir, exts)))]
     .filter((f) => f.endsWith('.tscl') || inPages(f))
+  // Nothing to check (#873): a wrong folder fails, rather than passing as "No errors."
+  if (!pageFiles.length) return { diagnostics: [], exitCode: 1, text: `no .tscl files or pages under ${root}`, json: '[]' }
   const views: { file: string; source: string }[] = []
   const fixed: string[] = []
   // Children of islands render in the browser too: the build compiles them as render modules (?render), which can't
