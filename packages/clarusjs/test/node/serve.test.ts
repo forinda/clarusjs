@@ -477,10 +477,20 @@ describe('#1611: eventStream() through a real server', () => {
     expect(res.headers.get('content-type')).toBe('text/event-stream; charset=utf-8')
     expect(res.headers.get('content-encoding')).toBeNull()
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
-    const next = () => Promise.race([reader.read().then((r) => r.value), new Promise((_, no) => setTimeout(() => no(new Error('held back')), 3000))])
-    expect(await next()).toBe('data: one\n\n')
+    // Reads until `text` has arrived (chunks may join or split): the stream opens with a comment line (#872).
+    let got = ''
+    const until = async (text: string) => {
+      const stop = Date.now() + 3000
+      while (!got.includes(text)) {
+        const r = await Promise.race([reader.read(), new Promise<never>((_, no) => setTimeout(() => no(new Error('held back')), stop - Date.now()))])
+        got += r.value ?? ''
+      }
+    }
+    await until('data: one\n\n')
+    expect(got).toBe(':\n\ndata: one\n\n')
     await fetch(`${origin}/api/events`, { method: 'POST', headers: { origin } })
-    expect(await next()).toBe('event: tick\nid: 2\ndata: {"n":2}\n\n')
+    await until('data: {"n":2}\n\n')
+    expect(got).toBe(':\n\ndata: one\n\nevent: tick\nid: 2\ndata: {"n":2}\n\n')
     gone.abort()
     await vi.waitFor(async () => expect(await (await fetch(`${origin}/api/sse-state`)).json()).toEqual({ aborted: true }), { timeout: 3000 })
   }
