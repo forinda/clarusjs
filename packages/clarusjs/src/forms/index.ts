@@ -282,13 +282,18 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   effect(() => {
     const value = signal.get()
     untrack(() => {
-      // An error on a row follows the row (#860): each index is where that row is now, found by identity; one whose
-      // row went, or whose value changed, goes.
+      // An error on a row follows the row (#860): a row still at its index stays; one that moved is found by identity.
+      // A row not found keeps its index only if the length didn't change (an edit copies the row, a removal shortens
+      // the list). Either way the error goes if its own value changed.
       const moved = none(), shown: string[] = []
       for (const path of Object.keys(server)) {
         let from: any = last, to: any = value
-        const at = path.split('.').map((k) => {
-          const i = Array.isArray(from) && Array.isArray(to) && from !== to ? to.indexOf(from[k as any]) : k
+        const at = path.split('.').map((k: any) => {
+          let i = k
+          if (Array.isArray(from) && Array.isArray(to) && to[k] !== from[k]) {
+            i = to.indexOf(from[k])
+            if (i < 0 && to.length == from.length) i = k
+          }
           from = from?.[k]; to = to?.[i]
           return i
         })

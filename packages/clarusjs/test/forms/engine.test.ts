@@ -421,3 +421,20 @@ test('#860: errors on two rows that swap places both follow their rows', async (
   await tick()
   expect([f.error('rows.0.name' as never), f.error('rows.1.name' as never)]).toEqual(['Second', 'First'])
 })
+
+test('review: editing a sibling field copies the row; the untouched field keeps its server error', async () => {
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: [{ name: 'Ann', age: 3 }] })
+  f.setErrors({ 'rows.0.name': 'Taken' })
+  const row = v.get().rows[0]
+  v.set({ rows: [{ ...row, age: 4 }] }) // what [(value)] on rows.0.age does: copies the row and the array
+  await tick()
+  expect(f.error('rows.0.name' as never)).toBe('Taken')
+})
+
+test('review: equal plain values keep their own errors when the array is copied', async () => {
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: ['x', 'x'] })
+  f.setErrors({ 'rows.0': 'First', 'rows.1': 'Second' })
+  v.set({ rows: [...v.get().rows] })
+  await tick()
+  expect([f.error('rows.0' as never), f.error('rows.1' as never)]).toEqual(['First', 'Second'])
+})
