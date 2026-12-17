@@ -80,6 +80,24 @@ export type LintRuleDef = { name: string; check(context: LintContext): void }
 // SVG elements a component may hold without an <svg> around them (camelCase ones are skipped by their case).
 const SVG = /^(svg|math|path|g|circle|rect|line|polyline|polygon|ellipse|text|tspan|use|defs|symbol|mask|stop|pattern|marker|image|filter|animate\w*|set|desc|metadata)$/
 const FIELDS = new Set(['input', 'select', 'textarea', 'meter', 'output', 'progress'])
+/** Vue, Angular and Svelte attribute syntax (#874): the clarusjs form, or undefined. */
+function foreignSyntax(name: string): string | undefined {
+  const say = (from: string, to: string) => `"${name}" is ${from} syntax: ${to}`
+  const model = 'write [(value)]="…" ([(checked)] for a checkbox)'
+  const wrapIf = 'wrap the element in @if (…) { … }'
+  const wrapFor = 'wrap the element in @for (x of xs; track x.id) { … }'
+  let m: RegExpExecArray | null
+  if ((m = /^(?:@|v-on:)([\w.-]+)$/.exec(name))) return say('Vue', `write (${m[1]})="…"`)
+  if ((m = /^(?::|v-bind:)([\w.-]+)$/.exec(name))) return say('Vue', `write [${m[1]}]="…"`)
+  if (name === 'v-if') return say('Vue', wrapIf)
+  if (name === 'v-for') return say('Vue', wrapFor)
+  if (name === 'v-show') return say('Vue', 'write [hidden]="!(…)"')
+  if (name === 'v-model') return say('Vue', model)
+  if (name === '*ngIf') return say('Angular', wrapIf)
+  if (name === '*ngFor') return say('Angular', wrapFor)
+  if (name === '[(ngModel)]') return say('Angular', model)
+  if ((m = /^bind:([\w-]+)$/.exec(name))) return say('Svelte', `write [(${m[1]})]="…"`)
+}
 const IGNORE_RE = /\{\{--\s*clarusjs-ignore\b([\w\s,-]*?)\s*--\}\}/g
 
 function* elements(nodes: TemplateNode[]): Generator<LintElement> {
@@ -443,6 +461,10 @@ export const lintRules: LintRuleDef[] = [
     check({ elements: all, components, report }) {
       const foreign = new Set(all.filter((e) => e.tag === 'svg' || e.tag === 'math').flatMap((e) => [...elements(e.children)]))
       for (const el of all) for (const a of el.attrs) {
+        // #874: another framework's syntax, said in ours; on any element. No fix: the value's meaning differs
+        // (Vue's @click="go" is a reference, (click) wants a call)
+        const other = foreignSyntax(a.kind === 'model' ? `[(${a.name})]` : a.name)
+        if (other) { report(a.start, other); continue }
         if (a.kind === 'event' || a.kind === 'model') continue
         const at = a.start + (a.kind === 'prop' ? 1 : 0)
         const fix = (text: string) => ({ start: at, end: at + a.name.length, text })
