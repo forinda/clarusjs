@@ -326,8 +326,10 @@ test('no compiler or command-line code reaches the browser', () => {
 // #1648: devtools run only under `vite dev`. Nothing of them reaches a build: not the browser's assets, not the server's.
 test('#1648: no devtools code ships, in the browser or the server build', () => {
   const built = (dir: string) => (readdirSync(dir, { recursive: true }) as string[]).filter((x) => /\.m?js$/.test(x)).map((x) => resolve(dir, x))
-  const files = [...built(resolve(client, 'assets')), ...built(resolve(root, 'dist/server'))]
-  expect(files.some((f) => f.includes('/dist/server/')) && files.some((f) => f.includes('/assets/'))).toBe(true) // both builds read
+  const browser = built(resolve(client, 'assets'))
+  const server = built(resolve(root, 'dist/server'))
+  expect(browser.length && server.length).toBeGreaterThan(0) // both builds read
+  const files = [...browser, ...server]
   for (const f of files) {
     expect(readFileSync(f, 'utf8'), f).not.toMatch(/__clarusjs\/devtools|clarusjs:devtools|clarusjs:routes|clarusjsDevtools/)
   }

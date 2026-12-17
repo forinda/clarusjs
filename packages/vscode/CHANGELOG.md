@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled `clarusjs check` leaves files starting with `_` out of `routes.d.ts` and `endpoints.d.ts`: they are private, not routes (#1649).
 - The bundled `clarusjs check` reads the plugin's `pages` and `api.dirs` folders (#1620): pages and endpoints outside `src/pages` are checked, and listed in `routes.d.ts` and `endpoints.d.ts` at their prefix.
 - The bundled `clarusjs check` parses an endpoint file again only once it changes, when writing `.clarusjs/endpoints.d.ts` (#1604).
 - The bundled `clarusjs check` types an optional catch-all param (`[[...path]]`) as optional in `routes.d.ts`, so `href()` may leave it out (#1599).
