@@ -400,7 +400,8 @@ of the contract like the markers above.
 
 From 1.0, this section changes only additively within a major: a marker or attribute is added, never renamed or given a
 new meaning. HTML and the runtime that reads it ship from the same build, and `<meta name="cl-build">` already stops a
-page of one deploy from swapping in a fragment of another, so there is no per-island version marker.
+page from swapping in a fragment with a different build ID (the ID follows the client build, so a deploy that changes
+only server-rendered text keeps it, and its fragments still fit), so there is no per-island version marker.
 
 ## 6. The runtime
 

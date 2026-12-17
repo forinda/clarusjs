@@ -234,12 +234,12 @@ In a test, the same: write state, `await tick()`, then check the page.
 
 ### Caveats
 
-- **Only an event handler needs it.** A write anywhere else (a timer, a fetch's callback, code after an `await` in a handler) is on the page when `set()` returns. Several such writes update one by one; [batch()](#batch) makes them one update.
+- **Only an event handler and [batch()](#batch) need it.** A write anywhere else (a timer, a fetch's callback, code after an `await` in a handler) is on the page when `set()` returns. Inside `batch(() => …)` it isn't: the page updates once, when `batch()` returns, so do DOM work after it (or `await tick()`).
 - **It waits for this update, not for data.** Content a request will bring isn't on the page after `tick()`; wait for the request, then `tick()` if a handler wrote it.
 
 ### Use something else when
 
-- **The code isn't in a handler:** an [effect()](#effect) runs after the writes it reads, wherever they come from.
+- **The code should rerun when state changes:** an [effect()](#effect) does, wherever the write comes from. It can run before the page's own bindings for that write, so for DOM work in it, `await tick()` first.
 - **The work belongs to an element whenever it appears** (focus it, measure it, start a widget on it): a [`[use]`](/guide/events#on-an-element-use) function runs each time its element goes on the page, from any write, and its cleanup when it goes.
 
 ## untrack()

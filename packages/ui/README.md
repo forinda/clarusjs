@@ -49,6 +49,11 @@ restyle just the parts inside it.
   --ui-radius: 12px;
   --ui-font: 'Inter', system-ui, sans-serif;
 }
+/* Dark mode sets its own accent (and background): set yours for it too, with the same selectors */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --ui-accent: #f06292; }
+}
+:root[data-theme='dark'] { --ui-accent: #f06292; }
 ```
 
 ### Colours
@@ -70,12 +75,12 @@ restyle just the parts inside it.
 
 ### Colours worked out for you
 
-Set the accent and the background; these follow from them. Set any of them yourself to override it.
+Set the accent and the background; the tokens below follow from them, except the two fixed ones. Set any of them yourself to override it.
 
 | Token | What it is | Worked out from |
 |---|---|---|
-| `--ui-raised` | cards and sidebars | the background (one step lighter in dark) |
-| `--ui-overlay` | popovers, menus, dialogs | the background (two steps lighter in dark) |
+| `--ui-raised` | cards and sidebars | not worked out: a fixed colour per theme (white in light, one step lighter than the background in dark); set it with the background |
+| `--ui-overlay` | popovers, menus, dialogs | not worked out: a fixed colour per theme (white in light, two steps lighter than the background in dark); set it with the background |
 | `--ui-subtle` | secondary fills and hovers | 6% of the text mixed into `--ui-raised` |
 | `--ui-ring` | the focus ring | `--ui-accent` |
 | `--ui-accent-hover` | the accent on hover | the accent, a little darker (lighter in dark) |
@@ -110,7 +115,7 @@ Every padding, margin and gap is a step of one base unit.
 | Token | Default |
 |---|---|
 | `--ui-space` | `4px` |
-| `--ui-space-1` … `--ui-space-12` | 1× to 12× `--ui-space` |
+| `--ui-space-1` … `--ui-space-6`, `--ui-space-8`, `--ui-space-10`, `--ui-space-12` | that many times `--ui-space` (there's no 7, 9 or 11) |
 
 For a compact look use `--ui-space: 3px`, for a roomy one `5px`.
 

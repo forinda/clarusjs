@@ -76,13 +76,26 @@ pieces.
 ### On the server
 
 `@clarusjs/editor/server` has no DOM and no view code. Check what the browser sends with the same extensions it ran,
-then render stored messages as safe HTML:
+then render stored messages as safe HTML.
+
+The composer above sends with JavaScript, through `(send)`. To post a form instead (it works before any script), give
+the field a `[name]`: it posts the value under that name and its format under `<name>-format` (`text` with no
+JavaScript). Leave out `(send)` there, so a message isn't sent twice.
+
+```tscl
+<form method="post" action="/messages">
+  <editorField [id]="'msg'" [label]="'Reply'" [name]="'message'" [maxLength]="2000" />
+  <button>Send</button>
+</form>
+```
 
 ```ts
-import { composerExtensions } from '@clarusjs/editor'
+import { composerExtensions, type Format } from '@clarusjs/editor'
 import { renderHTML, validate } from '@clarusjs/editor/server'
 
-const result = validate(form.get('message'), composerExtensions(), { format: form.get('message-format'), maxLength: 2000 })
+const message = form.get('message'), format = form.get('message-format')
+if (typeof message !== 'string' || !['text', 'json', 'html'].includes(format as string)) return new Response('Bad request', { status: 400 })
+const result = validate(message, composerExtensions(), { format: format as Format, maxLength: 2000 })
 if (!result.ok) return new Response(result.error, { status: 422 })
 await db.messages.insert({ body: result.doc })
 
