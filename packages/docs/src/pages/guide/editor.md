@@ -37,6 +37,7 @@ Install [**clarusjs** from the Visual Studio Marketplace](https://marketplace.vi
 - **Icons:** `<icon name="…">` completes set and icon names from the sets the project installed, with a preview, and hovering the name shows the icon. An unknown name or a missing set is an error at its place.
 - **References and renames:** Find All References on a component; rename a component in a file; renaming or moving a `.tscl` file updates every `@import` that points to it, Markdown pages included.
 - **Semantic colouring** of the template syntax, for editors without the TextMate grammar.
+- **Folding** {since=0.32.0} of `@if`, `@for`, `@await` and `@slot` blocks (their `@else`, `@empty`, `@then` and `@catch` too) and `{{-- --}}` comments, next to the tags'.
 
 Install it globally to get the `clarusjs-ls` command on your `PATH`, where editors look for it:
 

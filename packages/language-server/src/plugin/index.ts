@@ -4,6 +4,7 @@ import type { LanguageServiceContext, LanguageServicePlugin } from '@volar/langu
 import { URI } from 'vscode-uri'
 import type { Project } from '../project.ts'
 import { completions, definition, hover } from '../components.ts'
+import { foldingRanges } from '../blank.ts'
 import { offsetAt } from '../positions.ts'
 import { references, renameEdits, renameRange } from '../references.ts'
 import { TOKEN_TYPES, tokensOf } from '../tokens.ts'
@@ -28,6 +29,7 @@ export function createTsclServicePlugin(projectFor: (path: string) => Project): 
       renameProvider: { prepareProvider: true },
       documentFormattingProvider: true,
       codeActionProvider: { codeActionKinds: ['quickfix'] },
+      foldingRangeProvider: true,
     },
     create(context) {
       /** The .tscl document's path, project and text (the project synced to the buffer), or nothing for others. */
@@ -52,6 +54,10 @@ export function createTsclServicePlugin(projectFor: (path: string) => Project): 
         provideCodeActions(document, range) {
           const doc = open(document)
           return doc && quickFixes(doc.project, doc.path, doc.text, range)
+        },
+        // @if, @for, @await, @slot blocks and {{-- --}} comments (#879); the HTML service folds the tags
+        provideFoldingRanges(document) {
+          return document.languageId === 'tscl' ? foldingRanges(document.getText()) : undefined
         },
         provideDiagnostics(document) {
           const doc = open(document)

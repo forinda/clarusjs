@@ -50,3 +50,12 @@ test('semantic tokens over LSP: the template syntax is coloured', async () => {
   const tokens = await server.sendSemanticTokensRequest(doc.uri)
   expect(tokens?.data.length).toBeGreaterThanOrEqual(3 * 5) // @if, {{, }}: five numbers each
 }, 60_000)
+
+test('#879: folding over LSP: template blocks and comments, and the HTML service\'s tags', async () => {
+  const doc = await server.openUntitledDocument('tscl', '{{-- one\n  two --}}\n@if (ok) {\n  <ul>\n    <li>a</li>\n  </ul>\n}\n')
+  const ranges = (await server.sendFoldingRangesRequest(doc.uri)) ?? []
+  const has = (startLine: number, endLine: number) => ranges.some((r) => r.startLine === startLine && r.endLine === endLine)
+  expect(has(0, 1)).toBe(true) // the comment
+  expect(has(2, 5)).toBe(true) // @if, to the line before its brace
+  expect(ranges.some((r) => r.startLine === 3)).toBe(true) // <ul>, from the HTML service
+}, 60_000)
