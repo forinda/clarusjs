@@ -1,4 +1,5 @@
 @import '@clarusjs/ui/ui.css'
+@import '../styles/panel.css'
 @import uiTabs from '@clarusjs/ui-primitives/tabs.tscl'
 @import uiTabList from '@clarusjs/ui-primitives/tab-list.tscl'
 @import uiTab from '@clarusjs/ui-primitives/tab.tscl'
@@ -14,6 +15,7 @@
   <title>clarusjs devtools</title>
 </head>
 <body>
+  <header class="dt-header"><span class="dt-logo" aria-hidden="true">cl</span> clarusjs <small>devtools</small></header>
   <ui-tabs id="devtools" label="clarusjs devtools" value="page">
     <ui-tab-list>
       <ui-tab value="page">Page</ui-tab>
@@ -27,6 +29,3 @@
 </body>
 </html>
 
-<style>
-  body { margin: 0; padding: 8px 10px; font: 13px/1.4 var(--ui-font, system-ui, sans-serif); }
-</style>

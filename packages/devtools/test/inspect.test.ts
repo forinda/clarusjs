@@ -1,6 +1,6 @@
 // The panel's view of the tree (#1653).
 import { expect, test } from 'vitest'
-import { badgeOf, flatten, nameOf, routeBadge, runsOf, show, type DevRoute } from '../src/inspect.ts'
+import { badgeOf, flatten, nameOf, routeBadge, routeTone, runsOf, show, toneOf, type DevRoute } from '../src/inspect.ts'
 import type { TreeNode } from '../src/tree.ts'
 
 const node = (file: string | undefined, children: TreeNode[] = [], island?: TreeNode['island']): TreeNode => ({ kind: island ? 'island' : 'component', file, elements: [], children, island })
@@ -35,4 +35,10 @@ test('#1653: where each part of a route runs, by mode', () => {
   expect(runsOf(route({ mode: 'client', loaders: { page: 'a.load.ts', layouts: [] } }))).toEqual(['HTML: rendered in the browser from its data', 'load() runs once, at build time, for each path'])
   expect(runsOf(route({ mode: 'client', guards: ['g.ts'], loaders: { page: 'a.load.ts', layouts: [] } }))).toEqual(['HTML: rendered in the browser from its data', 'load() runs on the server, for each request', 'guards run on the server, for each request'])
   expect(runsOf(route({ kind: 'endpoint' }))).toEqual(['runs on the server, for each request'])
+})
+
+test('badge tones: a static component is neutral, an island by its status, a route by its kind', () => {
+  const island = (status: 'waiting' | 'ready' | 'error') => node('x', [], { attach: 'idle', status, props: {}, state: undefined, live: undefined })
+  expect([toneOf(node('x')), toneOf(island('ready')), toneOf(island('waiting')), toneOf(island('error'))]).toEqual(['neutral', 'accent', 'warning', 'danger'])
+  expect([routeTone(route({})), routeTone(route({ mode: 'server' })), routeTone(route({ mode: 'client' })), routeTone(route({ kind: 'endpoint' }))]).toEqual(['neutral', 'accent', 'info', 'success'])
 })

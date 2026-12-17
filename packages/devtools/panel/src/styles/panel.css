@@ -1,0 +1,126 @@
+/* The devtools panel's look, on @clarusjs/ui's tokens: light and dark follow the OS (ui.css). ui.css styles the
+   primitives (tabs, switch, combobox) by data-part; this adds the panel's own parts. */
+
+html { background: var(--ui-bg); color: var(--ui-fg); }
+body { margin: 0; font: var(--ui-font-size)/1.45 var(--ui-font); -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+
+.dt-header {
+  display: flex; align-items: center; gap: var(--ui-space-2);
+  padding: var(--ui-space-3) var(--ui-space-4) 0;
+  font: var(--ui-weight-semibold) 0.8125rem var(--ui-font);
+}
+.dt-logo {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--ui-radius-sm);
+  background: var(--ui-accent); color: var(--ui-accent-fg); font: var(--ui-weight-bold) 11px var(--ui-font);
+}
+.dt-header small { color: var(--ui-muted); font-weight: var(--ui-weight-regular); }
+
+/* Tabs stay in view while a tab scrolls. */
+[data-part='tabs'] > [data-part='list'] {
+  position: sticky; top: 0; z-index: 1; background: var(--ui-bg); padding: 0 var(--ui-space-2);
+}
+[data-part='tabs'] > [data-part='panel'] { padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-6); }
+
+/* Toolbar over a tab: controls left, a hint or status after them. */
+.dt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-3); margin-bottom: var(--ui-space-3); }
+.dt-hint { color: var(--ui-muted); font-size: 0.75rem; }
+
+/* Buttons */
+.dt-btn {
+  display: inline-flex; align-items: center; gap: var(--ui-space-1);
+  padding: var(--ui-space-1) var(--ui-space-3); min-height: 28px;
+  border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm);
+  background: var(--ui-raised); color: var(--ui-fg);
+  font: var(--ui-weight-medium) 0.8125rem var(--ui-font); cursor: pointer;
+  transition: border-color var(--ui-duration-fast) var(--ui-ease-standard), background var(--ui-duration-fast) var(--ui-ease-standard);
+}
+.dt-btn:hover { border-color: var(--ui-accent); }
+.dt-btn:disabled { opacity: 0.55; cursor: progress; }
+.dt-btn[data-variant='primary'] { background: var(--ui-accent); border-color: var(--ui-accent); color: var(--ui-accent-fg); }
+.dt-btn[data-variant='primary']:hover { background: var(--ui-accent-hover, var(--ui-accent)); }
+.dt-btn:focus-visible { outline: var(--ui-focus-width, 2px) solid var(--ui-ring, var(--ui-accent)); outline-offset: 2px; }
+
+/* Badges: a tone each, readable on both themes. */
+.dt-badge {
+  display: inline-flex; align-items: center; padding: 0 var(--ui-space-2); height: 18px; border-radius: 999px;
+  font: var(--ui-weight-medium) 0.6875rem var(--ui-font); white-space: nowrap;
+  --tone: var(--ui-muted);
+  color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, var(--ui-bg));
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--ui-bg));
+}
+.dt-badge[data-tone='accent'] { --tone: var(--ui-accent); }
+.dt-badge[data-tone='success'] { --tone: var(--ui-success); }
+.dt-badge[data-tone='warning'] { --tone: var(--ui-warning); }
+.dt-badge[data-tone='danger'] { --tone: var(--ui-danger); }
+.dt-badge[data-tone='info'] { --tone: var(--ui-info); }
+
+/* Lists of rows (components, routes): one button per row, the selected one marked by a bar, not colour alone. */
+.dt-rows { list-style: none; margin: 0 0 var(--ui-space-4); padding: 0; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); overflow: hidden; }
+.dt-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--ui-border) 55%, transparent); }
+.dt-row {
+  display: flex; align-items: center; gap: var(--ui-space-2); width: 100%;
+  padding: 6px var(--ui-space-3) 6px calc(var(--ui-space-3) + var(--depth, 0) * 16px);
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.dt-row:hover { background: color-mix(in srgb, var(--ui-accent) 7%, var(--ui-bg)); }
+.dt-row[aria-current='true'] { background: color-mix(in srgb, var(--ui-accent) 13%, var(--ui-bg)); box-shadow: inset 3px 0 var(--ui-accent); }
+.dt-row:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.dt-row .dt-name { font-weight: var(--ui-weight-medium); }
+.dt-row .dt-grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-rows[data-tree] .dt-row[data-depth]:not([data-depth='0'])::before { content: '└'; color: var(--ui-border); margin-right: -2px; }
+
+.dt-mono { font-family: var(--ui-font-mono); font-size: 0.75rem; }
+
+/* The selected item: a card */
+.dt-card { border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-raised); }
+.dt-card-head {
+  display: flex; align-items: center; gap: var(--ui-space-2); padding: var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-fg) 3%, var(--ui-raised));
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+}
+.dt-card-head h2 { flex: 1; min-width: 0; margin: 0; font: var(--ui-weight-semibold) 0.8125rem var(--ui-font-mono); word-break: break-all; }
+.dt-card-body { display: grid; gap: var(--ui-space-3); padding: var(--ui-space-3); }
+.dt-field { display: grid; gap: var(--ui-space-1); }
+.dt-label, .dt-go [data-part='combobox'] > [data-part='label'] { font: var(--ui-weight-semibold) 0.6875rem var(--ui-font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ui-muted); }
+.dt-code {
+  margin: 0; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-sm);
+  background: color-mix(in srgb, var(--ui-fg) 5%, var(--ui-bg)); border: 1px solid color-mix(in srgb, var(--ui-border) 70%, transparent);
+  font: 0.75rem/1.5 var(--ui-font-mono); white-space: pre-wrap; word-break: break-all;
+}
+.dt-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ui-space-1); }
+.dt-steps li { display: flex; gap: var(--ui-space-2); align-items: baseline; }
+.dt-steps li::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ui-accent); transform: translateY(-1px); }
+
+/* A file path that opens in the editor */
+.dt-file {
+  padding: 0; border: 0; background: none; color: var(--ui-accent); cursor: pointer; text-align: left;
+  font: 0.75rem var(--ui-font-mono); word-break: break-all; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px;
+}
+.dt-file:hover { text-decoration-color: currentColor; }
+
+.dt-go { display: flex; align-items: end; gap: var(--ui-space-2); }
+.dt-go > :first-child { flex: 1; min-width: 0; }
+.dt-go [data-part='combobox'], .dt-go [data-part='field'] { width: 100%; }
+.dt-input {
+  width: 100%; min-height: 32px; padding: var(--ui-space-1) var(--ui-space-2); border: 1px solid var(--ui-input); border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg); color: var(--ui-fg); font: 0.75rem var(--ui-font-mono);
+}
+.dt-input:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+
+.dt-empty { padding: var(--ui-space-6) var(--ui-space-3); text-align: center; color: var(--ui-muted); border: 1px dashed var(--ui-border); border-radius: var(--ui-radius); }
+
+/* Diagnostics */
+.dt-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-space-2); }
+.dt-finding {
+  display: grid; gap: var(--ui-space-1); width: 100%; padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-border); border-left: 3px solid var(--tone, var(--ui-border)); border-radius: var(--ui-radius-sm);
+  background: var(--ui-raised); color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.dt-finding:hover { border-color: var(--ui-accent); border-left-color: var(--tone); }
+.dt-finding[data-severity='error'] { --tone: var(--ui-danger); }
+.dt-finding[data-severity='warning'] { --tone: var(--ui-warning); }
+.dt-finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); }
+.dt-finding .dt-msg { font-size: 0.8125rem; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

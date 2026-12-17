@@ -50,10 +50,10 @@ test('#1652, #1654: selecting an island shows why it is one, its props, server a
 
 test('#1651: the picker names the hovered component, a click selects it in the panel, Escape leaves', async ({ page }) => {
   const panel = await open(page)
-  const pick = panel.getByRole('button', { name: 'Pick' })
+  const pick = panel.getByRole('switch', { name: 'Pick an element' })
   const label = page.locator('clarusjs-devtools .label')
   await pick.click()
-  await expect(pick).toHaveAttribute('aria-pressed', 'true')
+  await expect(pick).toBeChecked()
   await page.locator('p.slotted').hover() // slot content in a static component: its nearest component
   await expect(label).toHaveText('src/components/card.tscl')
   await page.getByRole('button', { name: 'count 10' }).hover()
@@ -61,10 +61,11 @@ test('#1651: the picker names the hovered component, a click selects it in the p
   await page.getByRole('button', { name: 'count 10' }).click()
   await expect(page.getByRole('button', { name: 'count 10' })).toBeVisible() // the click picked, it didn't count
   await expect(details(page).getByTestId('props')).toHaveText('{"start":10}')
-  await expect(pick).toHaveAttribute('aria-pressed', 'false')
+  await expect(pick).not.toBeChecked()
   await pick.click()
+  await expect(pick).toBeChecked()
   await page.keyboard.press('Escape')
-  await expect(pick).toHaveAttribute('aria-pressed', 'false')
+  await expect(pick).not.toBeChecked()
   await expect(label).toBeHidden()
 })
 
@@ -72,7 +73,7 @@ test('#1651: Alt-click opens the file in the editor through Vite', async ({ page
   const asked: string[] = []
   await page.route('**/__open-in-editor?**', (route) => { asked.push(new URL(route.request().url()).searchParams.get('file')!); return route.fulfill({ status: 200 }) })
   const panel = await open(page)
-  await panel.getByRole('button', { name: 'Pick' }).click()
+  await panel.getByRole('switch', { name: 'Pick an element' }).click()
   await page.locator('h2').click({ modifiers: ['Alt'] })
   await expect.poll(() => asked).toEqual(['src/components/card.tscl'])
 })
@@ -103,8 +104,14 @@ test('#1653: the Routes tab lists routes, shows where each part runs, and naviga
   const route = panel.getByRole('region', { name: 'Selected route' })
   await expect(route).toContainText('src/pages/items/[id].tscl')
   await expect(route.getByTestId('runs')).toContainText('load() runs once, at build time')
-  await expect(route.getByRole('combobox', { name: 'Path' })).toHaveValue('/items/1')
-  await route.getByRole('combobox', { name: 'Path' }).selectOption('/items/2')
+  // A searchable combobox of the paths entries() gives: type to filter, pick one
+  const path = route.getByRole('combobox', { name: 'Path' })
+  await expect(path).toHaveValue('/items/1')
+  await path.click()
+  await path.fill('2')
+  await expect(route.getByRole('option')).toHaveCount(1)
+  await route.getByRole('option', { name: '/items/2' }).click()
+  await expect(path).toHaveValue('/items/2')
   await route.getByRole('button', { name: 'Go' }).click()
   await expect(page).toHaveURL(/\/items\/2$/)
   await expect(page.getByRole('heading', { name: 'Item 2' })).toBeVisible()
@@ -129,4 +136,11 @@ test('#1651: devtools stay out of the tree, and the app still works', async ({ p
   await expect(tree(page).getByRole('button')).toHaveCount(4) // card, counter, list, counter
   await page.getByRole('button', { name: 'count 10' }).click()
   await expect(page.getByRole('button', { name: 'count 11' })).toBeVisible()
+})
+
+test('#1653: while the panel is open, the button sits beside it, not over it', async ({ page }) => {
+  await open(page)
+  const button = (await page.getByRole('button', { name: 'clarusjs devtools' }).boundingBox())!
+  const panel = (await page.getByRole('complementary', { name: 'clarusjs devtools' }).boundingBox())!
+  expect(button.x + button.width).toBeLessThanOrEqual(panel.x)
 })

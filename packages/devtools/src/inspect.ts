@@ -48,3 +48,8 @@ export function runsOf(r: DevRoute): string[] {
     ...(r.guards.length ? [`guards run ${EACH}`] : []),
   ]
 }
+
+/** A badge's colour (panel.css data-tone). */
+export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
+export const toneOf = (n: TreeNode): Tone => !n.island ? 'neutral' : n.island.status === 'error' ? 'danger' : n.island.status === 'waiting' ? 'warning' : 'accent'
+export const routeTone = (r: DevRoute): Tone => r.kind === 'endpoint' ? 'success' : r.mode === 'server' ? 'accent' : r.mode === 'client' ? 'info' : 'neutral'

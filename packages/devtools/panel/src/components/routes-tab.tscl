@@ -2,26 +2,30 @@
   The Routes tab (#1653): every page and endpoint, where each part runs, and a way to open a route with its params
   filled from its entries(). Updates when a page or endpoint is added or removed.
 --}}
+@import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
 <script lang="ts">
   import { browser } from 'clarusjs/runtime'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
-  import { routeBadge, runsOf, type DevRoute } from '#devtools/inspect.ts'
+  import { routeBadge, routeTone, runsOf, type DevRoute, type Tone } from '#devtools/inspect.ts'
 
-  type Row = { key: number; pattern: string; badge: string }
-  type Detail = { shown: boolean; pattern: string; file: string; runs: string[]; parts: { label: string; files: string[] }[]; page: boolean; paths: string[]; path: string }
-  const NONE: Detail = { shown: false, pattern: '', file: '', runs: [], parts: [], page: false, paths: [], path: '' }
+  type Row = { key: number; pattern: string; badge: string; tone: Tone }
+  type Detail = { shown: boolean; pattern: string; file: string; badge: string; tone: Tone; runs: string[]; parts: { label: string; files: string[] }[]; page: boolean }
+  const NONE: Detail = { shown: false, pattern: '', file: '', badge: '', tone: 'neutral', runs: [], parts: [], page: false }
 
   let rows = state<Row[]>([])
   let selected = state(-1)
   let detail = state<Detail>(NONE)
   let alone = state(false)
+  // Where Go goes: picked from the paths entries() gives (a searchable combobox), or typed when it gives none
+  let paths = state<{ value: string; label: string }[]>([])
+  let path = state('')
   const all = { routes: [] as DevRoute[] }
 
   async function load() {
     const dt = bridge()
     if (!dt) return void (alone = true)
     all.routes = await dt.call<DevRoute[]>('routes')
-    rows = all.routes.map((r, key) => ({ key, pattern: r.pattern, badge: routeBadge(r) }))
+    rows = all.routes.map((r, key) => ({ key, pattern: r.pattern, badge: routeBadge(r), tone: routeTone(r) }))
     const was = detail.shown ? all.routes.findIndex((r) => r.pattern === detail.pattern) : -1
     if (was >= 0) void select(was)
     else { selected = -1; detail = NONE }
@@ -37,21 +41,25 @@
       { label: 'Loaders', files: [...r.loaders.layouts, ...(r.loaders.page ? [r.loaders.page] : [])] },
       { label: 'May ship', files: r.mayShip },
     ].filter((p) => p.files.length)
-    detail = { shown: true, pattern: r.pattern, file: r.file, runs: runsOf(r), parts, page: r.kind === 'page', paths: [], path: r.params.length ? '' : r.pattern }
+    detail = { shown: true, pattern: r.pattern, file: r.file, badge: routeBadge(r), tone: routeTone(r), runs: runsOf(r), parts, page: r.kind === 'page' }
+    paths = []
+    path = r.params.length ? '' : r.pattern
     if (r.kind !== 'page' || !r.params.length) return
     // Paths from its entries(): none (no entries, or it failed) leaves a field to type one in
-    const paths = await bridge()!.call<string[]>('suggest', r.pattern).catch(() => [] as string[])
-    if (detail.pattern === r.pattern) detail = { ...detail, paths, path: paths[0] ?? r.pattern }
+    const found = await bridge()!.call<string[]>('suggest', r.pattern).catch(() => [] as string[])
+    if (detail.pattern !== r.pattern) return
+    paths = found.map((p) => ({ value: p, label: p }))
+    path = found[0] ?? r.pattern
   }
 
-  function setPath(e: Event) {
-    detail = { ...detail, path: (e.target as HTMLInputElement | HTMLSelectElement).value }
+  function typed(e: Event) {
+    path = (e.target as HTMLInputElement).value
   }
 
   function go(e: Event) {
     e.preventDefault()
     // Only a path on this site
-    if (detail.path.startsWith('/') && !detail.path.startsWith('//')) parent.location.assign(detail.path)
+    if (path.startsWith('/') && !path.startsWith('//')) parent.location.assign(path)
   }
 
   function open(file: string) {
@@ -69,65 +77,56 @@
 
 <section class="routes-tab">
   @if (alone) {
-    <p>Open this panel from the devtools button on a page of your app.</p>
+    <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   }
-  <ul class="list" aria-label="Routes">
+  <ul class="dt-rows" aria-label="Routes" [hidden]="!rows.length">
     @for (row of rows; track row.key) {
       <li>
-        <button type="button" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)">{{ row.pattern }} <span class="badge">{{ row.badge }}</span></button>
+        <button type="button" class="dt-row" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)"><span class="dt-mono dt-grow">{{ row.pattern }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
       </li>
     }
   </ul>
   @if (detail.shown) {
-    <section class="details" aria-label="Selected route">
-      <h2>{{ detail.pattern }}</h2>
-      <button type="button" class="file" (click)="open(detail.file)">{{ detail.file }}</button>
-      <ul data-testid="runs">
-        @for (line of detail.runs; track line) {
-          <li>{{ line }}</li>
-        }
-      </ul>
-      <dl>
-        @for (part of detail.parts; track part.label) {
-          <dt>{{ part.label }}</dt>
-          @for (file of part.files; track file) {
-            <dd><button type="button" class="file" (click)="open(file)">{{ file }}</button></dd>
-          }
-        }
-      </dl>
-      @if (detail.page) {
-        <form class="go" (submit)="go($event)">
-          <label>
-            Path
-            @if (detail.paths.length) {
-              <select [value]="detail.path" (change)="setPath($event)">
-                @for (p of detail.paths; track p) {
-                  <option [value]="p" [selected]="p === detail.path">{{ p }}</option>
-                }
-              </select>
-            } @else {
-              <input [value]="detail.path" (input)="setPath($event)" spellcheck="false">
+    <section class="dt-card" aria-label="Selected route">
+      <div class="dt-card-head">
+        <h2>{{ detail.pattern }}</h2>
+        <span class="dt-badge" [data-tone]="detail.tone">{{ detail.badge }}</span>
+      </div>
+      <div class="dt-card-body">
+        <div class="dt-field">
+          <span class="dt-label">File</span>
+          <span><button type="button" class="dt-file" (click)="open(detail.file)">{{ detail.file }}</button></span>
+        </div>
+        <div class="dt-field">
+          <span class="dt-label">Where it runs</span>
+          <ul class="dt-steps" data-testid="runs">
+            @for (line of detail.runs; track line) {
+              <li>{{ line }}</li>
             }
-          </label>
-          <button type="submit">Go</button>
-        </form>
-      }
+          </ul>
+        </div>
+        @for (part of detail.parts; track part.label) {
+          <div class="dt-field">
+            <span class="dt-label">{{ part.label }}</span>
+            @for (file of part.files; track file) {
+              <span><button type="button" class="dt-file" (click)="open(file)">{{ file }}</button></span>
+            }
+          </div>
+        }
+        @if (detail.page) {
+          <form class="dt-go" (submit)="go($event)">
+            @if (paths.length) {
+              <ui-combobox id="route-path" label="Path" placeholder="Search paths…" [options]="paths" [(value)]="path" />
+            } @else {
+              <label class="dt-field">
+                <span class="dt-label">Path</span>
+                <input class="dt-input" [value]="path" (input)="typed($event)" spellcheck="false" autocomplete="off">
+              </label>
+            }
+            <button type="submit" class="dt-btn" data-variant="primary">Go</button>
+          </form>
+        }
+      </div>
     </section>
   }
 </section>
-
-<style>
-  .routes-tab .list { list-style: none; margin: 0 0 12px; padding: 0; }
-  .routes-tab .list button { display: flex; gap: 6px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 4px; border-radius: 4px; font: 12px ui-monospace, monospace; color: inherit; cursor: pointer; }
-  .routes-tab .list button:hover { background: var(--ui-accent-soft, #e5edfd); }
-  .routes-tab .list button[aria-current='true'] { background: var(--ui-accent-soft, #e5edfd); color: var(--ui-accent-soft-fg, inherit); box-shadow: inset 3px 0 var(--ui-accent, #2f6fed); }
-  .routes-tab .badge { color: var(--ui-muted-fg, #5c5c63); font: 12px system-ui, sans-serif; }
-  .routes-tab h2 { font: 600 13px ui-monospace, monospace; margin: 0 0 4px; word-break: break-all; }
-  .routes-tab .file { border: 0; background: none; padding: 0; font: 12px ui-monospace, monospace; color: var(--ui-accent, #2f6fed); cursor: pointer; text-align: left; word-break: break-all; }
-  .routes-tab ul[data-testid='runs'] { margin: 8px 0; padding-left: 18px; }
-  .routes-tab dt { font-weight: 600; margin-top: 6px; }
-  .routes-tab dd { margin: 0; }
-  .routes-tab .go { display: flex; gap: 6px; align-items: end; margin-top: 10px; }
-  .routes-tab .go label { display: grid; gap: 2px; flex: 1; font-weight: 600; }
-  .routes-tab .go input, .routes-tab .go select { font: 12px ui-monospace, monospace; padding: 3px 4px; }
-</style>

@@ -2,23 +2,25 @@
   The Page tab (#1652, #1653): the components and islands on the page the panel sits in, as a tree, and the selected
   one's details. Read from the page's HTML (src/tree.ts); live state is read-only.
 --}}
+@import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
 <script lang="ts">
-  import { browser } from 'clarusjs/runtime'
+  import { browser, effect } from 'clarusjs/runtime'
   import { buildTree, type TreeNode } from '#devtools/tree.ts'
   import { bridge, EVENTS } from '#devtools/bridge.ts'
-  import { badgeOf, flatten, nameOf, show, UNKNOWN } from '#devtools/inspect.ts'
+  import { badgeOf, flatten, nameOf, show, toneOf, UNKNOWN, type Tone } from '#devtools/inspect.ts'
 
-  type Row = { key: number; depth: number; name: string; badge: string; title: string }
-  type Detail = { shown: boolean; file: string; badge: string; island: boolean; why: string; props: string; state: string; live: string; ships: string }
-  const NONE: Detail = { shown: false, file: '', badge: '', island: false, why: '', props: '', state: '', live: '', ships: '' }
+  type Row = { key: number; depth: number; name: string; badge: string; tone: Tone; title: string }
+  type Detail = { shown: boolean; file: string; badge: string; tone: Tone; island: boolean; why: string; props: string; state: string; live: string; ships: string }
+  const NONE: Detail = { shown: false, file: '', badge: '', tone: 'neutral', island: false, why: '', props: '', state: '', live: '', ships: '' }
 
   let rows = state<Row[]>([])
   let selected = state(-1)
   let picking = state(false)
   let detail = state<Detail>(NONE)
   let alone = state(false)
-  // Not signals: the page's nodes (elements), the scope map, sizes from the last build, and the selected element.
-  const page = { nodes: [] as TreeNode[], nearest: (_: Element): TreeNode | undefined => undefined, scopes: {} as Record<string, string>, shipped: null as Record<string, number> | null, chosen: undefined as Element | undefined, why: new Map<string, string>() }
+  // Not signals: the page's nodes (elements), the scope map, sizes from the last build, the selected element, and
+  // whether the page's picker is on (the switch follows it, and turns it on or off).
+  const page = { nodes: [] as TreeNode[], nearest: (_: Element): TreeNode | undefined => undefined, scopes: {} as Record<string, string>, shipped: null as Record<string, number> | null, chosen: undefined as Element | undefined, why: new Map<string, string>(), on: false }
 
   function rebuild() {
     const dt = bridge()
@@ -27,7 +29,7 @@
     const flat = flatten(tree.roots)
     page.nodes = flat.map((r) => r.node)
     page.nearest = tree.nearest
-    rows = flat.map((r, key) => ({ key, depth: r.depth, name: nameOf(r.node), badge: badgeOf(r.node), title: r.node.file ?? UNKNOWN }))
+    rows = flat.map((r, key) => ({ key, depth: r.depth, name: nameOf(r.node), badge: badgeOf(r.node), tone: toneOf(r.node), title: r.node.file ?? UNKNOWN }))
     const now = page.chosen ? tree.nearest(page.chosen) : undefined
     selected = now ? page.nodes.indexOf(now) : -1
     describe(now)
@@ -38,10 +40,10 @@
     const size = n.name !== undefined ? page.shipped?.[n.name] : undefined
     const why = n.file ? page.why.get(n.file) : undefined
     detail = {
-      shown: true, file: n.file ?? UNKNOWN, badge: badgeOf(n), island: !!n.island,
+      shown: true, file: n.file ?? UNKNOWN, badge: badgeOf(n), tone: toneOf(n), island: !!n.island,
       why: why ?? (n.island ? '…' : ''),
       props: show(n.island?.props), state: show(n.island?.state), live: show(n.island?.live),
-      ships: typeof size === 'number' ? `${size} B gzip, in the last build` : 'yes: it is an island (build to see its size)',
+      ships: typeof size === 'number' ? `${size} B gzip, in the last build` : 'Yes, it is an island (build to see its size)',
     }
     // Why it's an island (#1654), from the dev compile: asked once per file.
     if (n.island && n.file && !page.why.has(n.file)) {
@@ -67,10 +69,6 @@
     bridge()?.highlight(n ? n.elements : null)
   }
 
-  function togglePick() {
-    bridge()?.pick(!picking)
-  }
-
   function openFile() {
     if (detail.shown && detail.file !== UNKNOWN) bridge()?.openInEditor(detail.file)
   }
@@ -82,9 +80,12 @@
       let queued = false
       const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; rebuild() }) } }
       parent.addEventListener(EVENTS.changed, later)
-      // Escape stops the picker wherever the focus is: the page (ui.ts) or here, after pressing Pick
+      // The page's picker turned on or off (here, by Escape or a pick there): the switch follows
+      parent.addEventListener(EVENTS.pick, (e) => { page.on = (e as CustomEvent<{ on: boolean }>).detail.on; picking = page.on })
+      // The switch turned: the page's picker follows
+      effect(() => { if (picking !== page.on) { page.on = picking; dt.pick(picking) } })
+      // Escape stops the picker wherever the focus is: the page (ui.ts) or here, after turning the switch on
       addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking) dt.pick(false) })
-      parent.addEventListener(EVENTS.pick, (e) => { picking = (e as CustomEvent<{ on: boolean }>).detail.on })
       parent.addEventListener(EVENTS.picked, (e) => {
         const n = page.nearest((e as CustomEvent<{ element: Element }>).detail.element)
         if (n) select(page.nodes.indexOf(n))
@@ -97,56 +98,53 @@
 </script>
 
 <section class="page-tab">
-  <div class="bar">
-    <button type="button" class="pick" [aria-pressed]="picking ? 'true' : 'false'" (click)="togglePick()">Pick</button>
-    <span class="hint">Hover the page, click to select, Alt-click to open the file, Escape to stop.</span>
+  <div class="dt-bar">
+    <ui-switch label="Pick an element" [(checked)]="picking" />
+    <span class="dt-hint">Hover the page, click to select, Alt-click to open its file, Escape to stop.</span>
   </div>
   @if (alone) {
-    <p>Open this panel from the devtools button on a page of your app.</p>
+    <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
+  } @else if (!rows.length) {
+    <p class="dt-empty">No components on this page.</p>
   }
-  <ul class="tree" aria-label="Components">
+  <ul class="dt-rows" data-tree aria-label="Components" [hidden]="!rows.length">
     @for (row of rows; track row.key) {
-      <li [style]="'--depth: ' + row.depth" [data-depth]="row.depth">
-        <button type="button" [title]="row.title" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)">{{ row.name }} <span class="badge">{{ row.badge }}</span></button>
+      <li [data-depth]="row.depth">
+        <button type="button" class="dt-row" [style]="'--depth: ' + row.depth" [data-depth]="row.depth" [title]="row.title" [aria-current]="row.key === selected ? 'true' : null" (click)="select(row.key)" (mouseenter)="hover(row.key)" (mouseleave)="hover(-1)"><span class="dt-name dt-grow">{{ row.name }}</span> <span class="dt-badge" [data-tone]="row.tone">{{ row.badge }}</span></button>
       </li>
     }
   </ul>
   @if (detail.shown) {
-    <section class="details" aria-label="Selected component">
-      <h2>{{ detail.file }}</h2>
-      <p class="badge">{{ detail.badge }}</p>
-      <button type="button" (click)="openFile()">Open in editor</button>
-      @if (detail.island) {
-        <dl>
-          <dt>Why it is an island</dt>
-          <dd data-testid="why">{{ detail.why }}</dd>
-          <dt>Props</dt>
-          <dd><pre data-testid="props">{{ detail.props }}</pre></dd>
-          <dt>Server state</dt>
-          <dd><pre data-testid="state">{{ detail.state }}</pre></dd>
-          <dt>Live state (read-only)</dt>
-          <dd><pre data-testid="live">{{ detail.live }}</pre></dd>
-          <dt>Ships JS</dt>
-          <dd>{{ detail.ships }}</dd>
-        </dl>
-      }
+    <section class="dt-card" aria-label="Selected component">
+      <div class="dt-card-head">
+        <h2>{{ detail.file }}</h2>
+        <button type="button" class="dt-btn" (click)="openFile()">Open in editor</button>
+      </div>
+      <div class="dt-card-body">
+        <div><span class="dt-badge" [data-tone]="detail.tone">{{ detail.badge }}</span></div>
+        @if (detail.island) {
+          <div class="dt-field">
+            <span class="dt-label">Why it is an island</span>
+            <span data-testid="why">{{ detail.why }}</span>
+          </div>
+          <div class="dt-field">
+            <span class="dt-label">Props</span>
+            <pre class="dt-code" data-testid="props">{{ detail.props }}</pre>
+          </div>
+          <div class="dt-field">
+            <span class="dt-label">Server state</span>
+            <pre class="dt-code" data-testid="state">{{ detail.state }}</pre>
+          </div>
+          <div class="dt-field">
+            <span class="dt-label">Live state (read-only)</span>
+            <pre class="dt-code" data-testid="live">{{ detail.live }}</pre>
+          </div>
+          <div class="dt-field">
+            <span class="dt-label">Ships JavaScript</span>
+            <span>{{ detail.ships }}</span>
+          </div>
+        }
+      </div>
     </section>
   }
 </section>
-
-<style>
-  .page-tab .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .page-tab .hint { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
-  .page-tab .tree { list-style: none; margin: 0 0 12px; padding: 0; }
-  .page-tab .tree li { padding-left: calc(var(--depth, 0) * 14px); }
-  .page-tab .tree button { display: flex; gap: 6px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 4px; border-radius: 4px; font: inherit; color: inherit; cursor: pointer; }
-  .page-tab .tree button:hover { background: var(--ui-accent-soft, #e5edfd); }
-  .page-tab .tree button[aria-current='true'] { background: var(--ui-accent-soft, #e5edfd); color: var(--ui-accent-soft-fg, inherit); box-shadow: inset 3px 0 var(--ui-accent, #2f6fed); }
-  .page-tab .badge { color: var(--ui-muted-fg, #5c5c63); font-size: 12px; }
-  .page-tab .details h2 { font-size: 13px; margin: 0 0 4px; word-break: break-all; }
-  .page-tab dl { margin: 8px 0 0; }
-  .page-tab dt { font-weight: 600; margin-top: 6px; }
-  .page-tab dd { margin: 0; }
-  .page-tab pre { margin: 2px 0 0; white-space: pre-wrap; word-break: break-all; font: 12px var(--ui-font-mono, ui-monospace, monospace); background: var(--ui-card, #f6f6f8); color: var(--ui-card-fg, inherit); border: 1px solid var(--ui-border, #d8d8dc); padding: 4px 6px; border-radius: 4px; }
-  .page-tab .pick[aria-pressed='true'] { background: var(--ui-accent, #2f6fed); color: var(--ui-accent-fg, #fff); }
-</style>

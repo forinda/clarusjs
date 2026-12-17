@@ -12,8 +12,10 @@ const CSS = `
 .toggle { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 40px; height: 40px; border-radius: 50%;
   border: 1px solid #c7c7cc; background: #fff; color: inherit; font: 700 13px system-ui, sans-serif; cursor: pointer;
   touch-action: none; box-shadow: 0 2px 8px #0003; }
-aside { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483646; width: min(420px, 100vw); background: #fff;
-  border-left: 1px solid #c7c7cc; box-shadow: -4px 0 16px #0002; }
+/* While the panel is open, the button sits beside it, not over it (a dragged button stays where it was put). */
+.toggle.beside { right: min(calc(min(440px, 100vw) + 16px), calc(100vw - 56px)); }
+aside { position: fixed; top: 0; right: 0; bottom: 0; z-index: 2147483646; width: min(440px, 100vw); background: Canvas;
+  color-scheme: light dark; border-left: 1px solid #8884; box-shadow: -8px 0 24px #0003; }
 aside[hidden], [hidden] { display: none; }
 iframe { border: 0; width: 100%; height: 100%; display: block; }
 .outline { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px solid #2f6fed; background: #2f6fed1a; border-radius: 2px; }
@@ -154,6 +156,7 @@ export function mount(): void {
     if (open && !drawer.firstChild) drawer.append(Object.assign(document.createElement('iframe'), { src: '/__clarusjs/devtools/', title: 'clarusjs devtools panel' }))
     drawer.hidden = !open
     toggle.setAttribute('aria-expanded', String(open))
+    toggle.classList.toggle('beside', open)
     if (!open) setPicking(false)
   }
   addEventListener('keydown', (e) => {
