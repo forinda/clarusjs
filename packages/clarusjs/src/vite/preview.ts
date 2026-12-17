@@ -48,8 +48,8 @@ export function configurePreview(server: PreviewServer): () => void {
         const most = (await app.default.routeBodyLimit?.(requestUrl(req), req.method ?? 'GET')) ?? bodyLimit(undefined, app.default.bodyLimit)
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
+        // A server route's 404 is its answer (an endpoint's JSON, #872), as in production
         const response = await app.default.fetch(toRequest(req, undefined, most, res))
-        if (response.status === 404) return next()
         await sendResponse(res, response)
       } catch (err) {
         next(err)

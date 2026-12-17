@@ -159,7 +159,9 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `registerViews(import.meta.glob(${glob(['/src/**/*.tscl', ...pageDirs.filter((d) => !d.startsWith('/src/')).map((d) => `${d}/**/*.tscl`), ...extensions.slice(1).flatMap((e) => pageDirs.map((d) => `${d}/**/*${e}`))])}))\n` +
     `export { render }\n` +
     // The endpoint modules, also for the build's api.openapi option (#1596), which loads defineHandler() modules for their schemas.
-    `export const __cl_endpoints = import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))})\n` +
+    // Vite's glob skips dot folders: .well-known's endpoints (#872) get one of their own, exhaustive only there
+    // (exhaustive also searches node_modules).
+    `export const __cl_endpoints = { ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}), ...import.meta.glob(${glob(dirs.flatMap((d) => [`${d}/.well-known/**/*.ts`, `!${d}/**/*.load.ts`, `!${d}/**/*.d.ts`, `!${d}/**/+*`]))}, { exhaustive: true }) }\n` +
     `export default createHandler(import.meta.glob(${glob(pageDirs.flatMap((d) => extensions.map((e) => `${d}/**/*${e}`)))}), {\n` +
     `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
     `  data: import.meta.glob(${glob(pageDirs.map((d) => `${d}/**/*.load.ts`))}),\n` +
