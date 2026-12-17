@@ -26,9 +26,10 @@ test('#873 P18: the MCP server reports its package version', async () => {
 })
 
 test('#1669 review: badge-like text inside inline code stays part of the heading and its anchor', () => {
-  const full = '# Docs\n\n---\n\nSource: https://x.test/guide/a\n\n# A\n\n## `{since=1.0.0}`\n\nx\n\n## Use `x` {since=0.32.0}\n\ny\n'
+  const full = '# Docs\n\n---\n\nSource: https://x.test/guide/a\n\n# A\n\n## `{since=1.0.0}`\n\nx\n\n## Use `x` {since=0.32.0}\n\ny\n\n## Use \\`x {since=1.0.0} \\`\n\nz\n'
   expect(sections(full).slice(1).map((s) => `${s.url} | ${s.heading}`)).toEqual([
     'https://x.test/guide/a#since100 | `{since=1.0.0}`',
     'https://x.test/guide/a#use-x | Use `x`',
+    'https://x.test/guide/a#use-x-1 | Use \\`x \\`',
   ])
 })

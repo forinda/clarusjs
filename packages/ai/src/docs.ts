@@ -36,8 +36,8 @@ export function sections(full: string): Section[] {
       if (h) {
         if (current.text.trim()) out.push(current)
         const own = OWN_ID.exec(h[1]!)
-        // Badges only outside inline code, as the site's renderer reads them (#1669 review): `{since=1.0.0}` is code.
-        const heading = h[1]!.slice(0, own?.index).split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : part.replace(VERSION, ''))).join('').trim()
+        // Badges only outside inline code, as the site's renderer reads them (#1669 review): `{since=1.0.0}` is code; an escaped \` isn't a delimiter.
+        const heading = h[1]!.slice(0, own?.index).split(/((?<!\\)`[^`]*`)/).map((part, i) => (i % 2 ? part : part.replace(VERSION, ''))).join('').trim()
         const base = own?.[1] ?? slugify(heading)
         let id = base
         for (let n = 1; used.has(id); n++) id = `${base}-${n}`
