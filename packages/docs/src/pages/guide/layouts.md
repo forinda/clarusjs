@@ -297,6 +297,32 @@ The same holds for a page that imports a document layout (`<site>` [above](#a-la
 
 A layout can contain islands: a theme toggle, a search box, a menu button. They ship on every page that uses the layout, so keep them small and give them an [attach mode](/guide/lazy-attach) (`attach="idle"`, `"visible"` or `"interaction"`) when they aren't needed right away. A layout itself has no `<script>` of its own in the usual case: a `<script>` would make the whole layout one island, with everything inside it.
 
+### State in a page that renders the document {since=0.32.0}
+
+A page with state is an island, and its island wraps everything the page renders. When the page renders the document, by wrapping its content in a layout component that renders `<html>` or by writing `<html>` itself, the island would wrap `<html>`. Browsers don't allow an element outside `<html>`, so the island loses its content and its events never fire. The build and `clarusjs check` warn about it at the page.
+
+Move the state into a component inside `<body>`:
+
+```tscl
+{{-- src/components/click-counter.tscl --}}
+<script lang="ts">
+  let clicks = state(0)
+</script>
+<button (click)="clicks++">Clicked {{ clicks }} times</button>
+```
+
+```tscl
+{{-- src/pages/demo.tscl: no state of its own, so not an island --}}
+@import site from '~/layouts/site.tscl'
+@import clickCounter from '~/components/click-counter.tscl'
+
+<site [title]="'Demo'">
+  <click-counter />
+</site>
+```
+
+A [folder layout](#folder-layouts) works too: it wraps the page from outside, so the page's island sits inside `<body>`.
+
 ## Markdown pages
 
 With `@clarusjs/content`, Markdown pages are rendered inside a layout you name once in the config; frontmatter can pick another per page, or none.

@@ -15,7 +15,7 @@ import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
-import { findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
+import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
@@ -200,6 +200,12 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   for (const island of islands) {
     touch()
     browser.push(...importedComponents(root, realpathSync(island), readRaw, ['.tscl'], aliases, names))
+  }
+  // #1642: an island page that renders the document never attaches
+  for (const page of islands) {
+    if (!inPages(page)) continue
+    const found = documentIn(root, realpathSync(page), readRaw, aliases, names)
+    if (found) diagnostics.push({ file: posix(relative(root, page)), ...position(readRaw(page), found.start), severity: 'warning', code: 'clarus', message: documentIslandMessage(found.via, root) })
   }
   for (const page of pageFiles) {
     if (page.endsWith('.tscl') && inPages(page) && modeFor(routeFromFile(`/${posix(relative(root, page))}`, folders), options.routes ?? {}) === 'client') browser.push(page)
