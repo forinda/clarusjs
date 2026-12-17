@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { ComponentNames } from '../compiler/components.ts'
+import { kebabOf } from '../compiler/parse.ts'
 import { parseFile } from './graph.ts'
 import { routeRegex } from '../server/handler.ts'
 
@@ -189,8 +190,8 @@ function importFile(root: string, file: string, from: string, aliases: Alias[]):
 }
 
 /**
- * #1642: where a page renders the document (`<html>`): its own `<html>`, or the top-level component that renders one
- * (through the components at its own top level too). An island page there can't work: its `<cl-island>` would wrap
+ * #1642: where a page renders the document (`<html>`): its own `<html>`, or a component that renders one (through the
+ * components it uses too). An island page there can't work: its `<cl-island>` would wrap
  * `<html>`, which the HTML parser drops.
  */
 export function documentIn(root: string, file: string, read: (file: string) => string, aliases: Alias[] = [], names?: ComponentNames): { start: number; via?: { tag: string; file: string } } | undefined {
@@ -203,15 +204,21 @@ export function documentIn(root: string, file: string, read: (file: string) => s
     for (const v of Object.values(nodes)) if (v && typeof v === 'object') { const found = ownHtml(v); if (found) return found }
     return undefined
   }
-  // The top-level components of a file, each with the file it imports
+  // The components a file uses (under @if and @for too, #1664 review), each with the file it imports
   const top = (f: string) => {
     const parsed = parsedOf(f)
-    if (!parsed) return []
-    return parsed.nodes.flatMap((n) => {
-      const imp = n.type === 'element' ? parsed.imports.find((i) => i.name === n.tag) : undefined
+    const out: { start: number; tag: string; file: string }[] = []
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(walk)
+      if (!v || typeof v !== 'object') return
+      const n = v as { type?: string; tag?: string; start?: number }
+      const imp = n.type === 'element' ? parsed!.imports.find((i) => i.name === n.tag) : undefined
       const target = imp && importFile(root, f, imp.from, aliases)
-      return target ? [{ start: n.start, tag: imp.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), file: target }] : []
-    })
+      if (target) out.push({ start: n.start ?? 0, tag: kebabOf(imp.name), file: target })
+      for (const x of Object.values(v)) if (x && typeof x === 'object') walk(x)
+    }
+    if (parsed) walk(parsed.nodes)
+    return out
   }
   const seen = new Set<string>()
   const renders = (f: string): boolean => {

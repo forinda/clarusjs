@@ -301,8 +301,8 @@ const morph = (p: Node, o: Node | null, end: Node | null, fresh: Node[], u?: fal
     const e = o as Element
     const g = f as Element
     const island = e?.localName == 'cl-island'
-    // A nested island is kept only as the same component (#1455: a row's @if picked another one)
-    if (o != end && o!.nodeName == f.nodeName && !(island && (u ? !u(e, g) : e.getAttribute('c') != g.getAttribute('c')))) {
+    // A nested island is kept only as the same component, by name and source (#1455: a row's @if picked another one)
+    if (o != end && o!.nodeName == f.nodeName && !(island && (u ? !u(e, g) : ['c', 'src'].some((a) => e.getAttribute(a) != g.getAttribute(a))))) {
       if (o!.nodeType != 1) o!.nodeValue != f.nodeValue && (o!.nodeValue = f.nodeValue)
       else if (!island) {
         // Through Element.prototype: a form's control named getAttribute (or the rest) shadows the method (#1512 review)

@@ -387,3 +387,43 @@ test('#1455: the same, with the rows\' components islands of their own', async (
   c.attach(island, {}, island.hasAttribute('s') ? parse(island.getAttribute('s')!) : undefined)
   expect([...document.querySelectorAll('section, .plain')].map((e) => e.textContent)).toEqual(['pricing cfalse', 'nav dfalse'])
 })
+
+test('#1664 review: two components of one name (a/panel.tscl, b/panel.tscl): the other one replaces the server\'s', async () => {
+  const card = (name: string) => `<script lang="ts">\n  const { v } = defProps<{ v: string }>()\n  let open = state(false)\n</script>\n<section class="${name}">${name} {{ v }}<button type="button" (click)="open = !open">{{ open }}</button></section>`
+  const preview = `<script lang="ts">
+  const { sections } = defProps<{ sections: { id: number; kind: string; v: string }[] }>()
+</script>
+<main>
+  @for (s of sections; track s.id) {
+    @if (s.kind === 'nav') { <nav-x [v]="s.v" /> }
+    @else if (s.kind === 'pricing') { <pricing-x [v]="s.v" /> }
+    @else { <p class="plain">plain {{ s.v }}</p> }
+  }
+</main>`
+  const list = `<script lang="ts">
+  import { sections as store } from './sections.js'
+  let sections = shared(store)
+</script>
+<div>
+  <preview-x [sections]="sections" />
+  <button type="button" (click)="sections = []">clear</button>
+</div>`
+  const components = { 'nav-x': './a/panel.tscl', 'pricing-x': './b/panel.tscl', 'preview-x': './preview.tscl' }
+  const server = (src: string, file: string) => compile(src, { file, target: 'server', components, clientUrl: `/${file}` }).code
+  const deps = {
+    './sections.js': "import { state } from 'clarusjs/runtime'\nexport const sections = (globalThis.__cl_test_sections4 ??= state([{ id: 1, kind: 'nav', v: 'a' }, { id: 2, kind: 'hero', v: 'b' }]))\n",
+    './a/panel.tscl': server(card('nav'), 'a/panel.tscl'), './a/panel.tscl?render': server(card('nav'), 'a/panel.tscl'),
+    './b/panel.tscl': server(card('pricing'), 'b/panel.tscl'), './b/panel.tscl?render': server(card('pricing'), 'b/panel.tscl'),
+    './preview.tscl': server(preview, 'preview.tscl'), './preview.tscl?render': server(preview, 'preview.tscl'),
+  }
+  const s = await importCode(compile(list, { file: 'list.tscl', target: 'server', clientUrl: '/l', components }).code, 'branch4-s', deps)
+  document.body.innerHTML = s.render({})
+  expect(document.querySelector('.nav')!.textContent).toBe('nav afalse')
+  expect(document.querySelector('cl-island cl-island')!.getAttribute('c')).toBe('panel') // b/panel.tscl's name too
+  const c = await importCode(compile(list, { file: 'list.tscl', target: 'client', components }).code, 'branch4-c', deps)
+  ;(globalThis as any).__cl_test_sections4.set([{ id: 1, kind: 'pricing', v: 'c' }, { id: 2, kind: 'nav', v: 'd' }])
+  const island = document.querySelector('cl-island')!
+  const { parse } = await import('../../src/runtime/serialize.ts')
+  c.attach(island, {}, island.hasAttribute('s') ? parse(island.getAttribute('s')!) : undefined)
+  expect([...document.querySelectorAll('section, .plain')].map((e) => e.textContent)).toEqual(['pricing cfalse', 'nav dfalse'])
+})

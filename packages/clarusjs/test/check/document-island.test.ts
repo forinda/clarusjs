@@ -64,3 +64,28 @@ test('not reported: a client route, which the router renders whole in the browse
   const found = check({ root, typescript, lint: { 'multi-word-name': 'off' }, routes: { '/app': 'client' } }).diagnostics.filter((d) => /renders the document/.test(d.message))
   expect(found).toEqual([])
 })
+
+test('#1664 review: a document component under @if is found too', () => {
+  const found = run({
+    'src/layouts/doc-shell.tscl': LAYOUT,
+    'src/pages/index.tscl': `@import docShell from '../layouts/doc-shell.tscl'\n${STATE}@if (clicks >= 0) {\n  <doc-shell><button (click)="clicks++">{{ clicks }}</button></doc-shell>\n}\n`,
+  })
+  expect(found).toEqual([expect.objectContaining({ file: 'src/pages/index.tscl', line: 6, column: 3 })])
+})
+
+test('#1664 review: a PascalCase import is named by its tag', () => {
+  const found = run({
+    'src/layouts/doc-shell.tscl': LAYOUT,
+    'src/pages/index.tscl': `@import DocShell from '../layouts/doc-shell.tscl'\n${STATE}<doc-shell><button (click)="clicks++">{{ clicks }}</button></doc-shell>\n`,
+  })
+  expect(found).toHaveLength(1)
+  expect(found[0]!.message).toContain('through <doc-shell> (')
+})
+
+test('#1664 review: not reported: a private file in the pages folder, which is no page', () => {
+  const found = run({
+    'src/layouts/doc-shell.tscl': LAYOUT,
+    'src/pages/_draft.tscl': `@import docShell from '../layouts/doc-shell.tscl'\n${STATE}<doc-shell><button (click)="clicks++">{{ clicks }}</button></doc-shell>\n`,
+  })
+  expect(found).toEqual([])
+})

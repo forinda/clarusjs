@@ -417,7 +417,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const names = files.names(root)
       for (const page of files.pages(root)) {
         // A client route renders whole in the browser (the router), not as an island the server wraps
-        if (!page.endsWith('.tscl') || modeFor(routeFromFile(`/${relative(root, page).split(sep).join('/')}`, files.folders), options.routes ?? {}) === 'client') continue
+        if (!page.endsWith('.tscl') || !isPageFile(page.split(sep).join('/')) || modeFor(routeFromFile(`/${relative(root, page).split(sep).join('/')}`, files.folders), options.routes ?? {}) === 'client') continue
         const text = files.read(page, root)
         let island = false
         try { island = isIsland(parseFile(page, text, names), page, text) } catch {} // errors: on compile
