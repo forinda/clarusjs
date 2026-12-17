@@ -73,6 +73,9 @@ export function eventStream(source: (stream: EventStream) => void | Promise<void
         if (failed) controller.error(err)
         else controller.close()
       }
+      // A comment first (#872): servers hold the headers until the body's first bytes, so a quiet source would leave
+      // the client waiting for the response itself.
+      write(':\n\n')
       timer = setInterval(() => { if (quiet) write(': ping\n\n'); quiet = true }, options.keepAlive ?? 15_000)
       ;(async () => source({ send, signal: gone.signal }))().then(() => end(false), (err) => end(true, err))
     },

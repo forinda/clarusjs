@@ -327,7 +327,7 @@ export const GET: RequestHandler = () =>
 - **`source`:** sends events with `send()` until it returns (the stream ends) or throws (the stream fails, and it's reported as an endpoint's failed response is, to [`handleError()`](#handleerror)).
 - **`send(event)`:** `data` goes as is when it's a string, otherwise as JSON; each of its lines is a `data:` line. `event`, `id` and `retry` are optional; a line break in `event` or `id` is removed.
 - **`signal`:** aborts when the reader goes away (the tab closes, `EventSource.close()`). Stop there, and pass it to work you start. `send()` does nothing after it.
-- **`options.keepAlive`:** a comment line every so many milliseconds while nothing is sent, 15 s by default, so a proxy doesn't close a quiet connection.
+- **`options.keepAlive`:** a comment line every so many milliseconds while nothing is sent, 15 s by default, so a proxy doesn't close a quiet connection. The stream also opens with one {since=0.32.0}, so the response's headers reach the client at once, before the first event.
 - **`options.headers`:** more headers for the answer.
 
 ### Caveats

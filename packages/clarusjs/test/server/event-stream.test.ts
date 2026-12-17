@@ -3,7 +3,8 @@
 import { expect, test, vi } from 'vitest'
 import { eventStream } from '../../src/server/handler.ts'
 
-const text = (r: Response) => r.text()
+// Every stream opens with a comment (#872); the tests read what follows it.
+const text = (r: Response) => r.text().then((t) => (expect(t.startsWith(':\n\n')).toBe(true), t.slice(3)))
 
 test('the headers: an event stream nobody caches, compresses or buffers', () => {
   const r = eventStream(() => {})
@@ -53,6 +54,7 @@ test('keep-alive comments while the source is quiet', async () => {
     let done!: () => void
     const r = eventStream(() => new Promise<void>((resolve) => { done = resolve }), { keepAlive: 1000 })
     const reader = r.body!.getReader()
+    await reader.read() // the opening comment (#872)
     await vi.advanceTimersByTimeAsync(1000)
     expect(new TextDecoder().decode((await reader.read()).value)).toBe(': ping\n\n')
     done()
@@ -80,11 +82,24 @@ test('#1605 review: send() after the stream stops does nothing, even with data J
 
 test('#1605 review: a source that throws undefined fails the stream, not ends it', async () => {
   const r = eventStream(async () => { throw undefined })
-  await expect(r.body!.getReader().read()).rejects.toBeUndefined()
+  const reader = r.body!.getReader()
+  // The opening comment (#872) may be read before the failure lands; the failure follows either way
+  await expect(reader.read().then(() => reader.read())).rejects.toBeUndefined()
 })
 
 test('#1605 review: bad headers throw before the stream starts: the source never runs', () => {
   let ran = false
   expect(() => eventStream(() => { ran = true }, { headers: [['bad name', 'x']] })).toThrow()
   expect(ran).toBe(false)
+})
+
+// #872 (1): a server holds the headers until the body's first bytes, so a source that sends nothing for a while left
+// the client waiting for the response itself. A comment line goes first, at once.
+test('#872: the first bytes are a comment, sent before the source sends anything', async () => {
+  const res = eventStream(() => new Promise(() => {}))
+  const reader = res.body!.getReader()
+  const first = await Promise.race([reader.read(), new Promise((r) => setTimeout(() => r('timeout'), 100))])
+  expect(first).not.toBe('timeout')
+  expect(new TextDecoder().decode((first as ReadableStreamReadResult<Uint8Array>).value)).toBe(':\n\n')
+  await reader.cancel()
 })
