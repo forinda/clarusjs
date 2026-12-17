@@ -390,7 +390,7 @@ of the contract like the markers above.
 |---|---|
 | `data-cl-ready` / `data-cl-error` on `<cl-island>` | set by the loader once the island attached, or when its attach failed |
 | `data-cl-navigating` on `<html>` | while a fragment or client-route navigation runs |
-| `<div id="cl-live">` | the loader's polite live region, made on first use: navigations and form errors are announced through it |
+| `<p id="cl-live">` | the loader's polite live region, made on the first navigation: it announces the new page's title |
 | `<title data-cl-template>` | a page's own title that still takes the title template (a Markdown page without a layout) |
 | `cl-b0`, `cl-b1`… | ids `useId()` makes in the browser (a branch or row it renders); server ids never take this prefix |
 | `data-cl-field`, `data-cl-message`, `data-cl-message="form"` | forms: a field's wrapper, where its message is shown, the form-level message box (written by authors) |
