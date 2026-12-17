@@ -282,7 +282,25 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   effect(() => {
     const value = signal.get()
     untrack(() => {
-      for (const path of Object.keys(server)) if (read(value, path) !== read(last, path)) delete server[path]
+      // An error on a row follows the row (#860): each index is where that row is now, found by identity; one whose
+      // row went, or whose value changed, goes.
+      const moved = none(), shown: string[] = []
+      for (const path of Object.keys(server)) {
+        let from: any = last, to: any = value
+        const at = path.split('.').map((k) => {
+          const i = Array.isArray(from) && Array.isArray(to) && from !== to ? to.indexOf(from[k as any]) : k
+          from = from?.[k]; to = to?.[i]
+          return i
+        })
+        const now = at.join('.')
+        if (!at.includes(-1) && read(value, now) === read(last, path)) {
+          moved[now] = server[path]
+          if (forced.has(path)) shown.push(now)
+        }
+        forced.delete(path)
+      }
+      server = moved
+      for (const path of shown) forced.add(path)
       last = value
       revision++
       // After the DOM follows the values (rows, sections added or removed), once for writes in a row.

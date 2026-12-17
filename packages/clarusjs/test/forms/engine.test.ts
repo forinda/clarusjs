@@ -393,3 +393,31 @@ test('#857: a native reset button resets the form\'s state (as reset() does), no
   expect(v.get()).toEqual({ name: 'start' })
   expect(f.error('name')).toBe('')
 })
+
+test('#860: a server error on a row follows the row when rows above it are removed or the rows reorder', async () => {
+  const a = { name: 'Ann' }, b = { name: 'Bob' }, c = { name: 'Cy' }
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: [a, b, c] })
+  f.setErrors({ 'rows.2.name': 'Taken' })
+  expect(f.error('rows.2.name' as never)).toBe('Taken')
+  v.set({ rows: [b, c] }) // Ann removed: Cy is row 1 now
+  await tick()
+  expect(f.error('rows.1.name' as never)).toBe('Taken')
+  expect(f.error('rows.0.name' as never)).toBe('')
+  v.set({ rows: [c, b] }) // reordered
+  await tick()
+  expect(f.error('rows.0.name' as never)).toBe('Taken')
+  expect(f.error('rows.1.name' as never)).toBe('')
+  v.set({ rows: [b] }) // Cy removed: the error goes with it
+  await tick()
+  expect(f.error('rows.0.name' as never)).toBe('')
+  expect(f.valid).toBe(true)
+})
+
+test('#860: errors on two rows that swap places both follow their rows', async () => {
+  const a = { name: 'Ann' }, b = { name: 'Bob' }
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: [a, b] })
+  f.setErrors({ 'rows.0.name': 'First', 'rows.1.name': 'Second' })
+  v.set({ rows: [b, a] })
+  await tick()
+  expect([f.error('rows.0.name' as never), f.error('rows.1.name' as never)]).toEqual(['Second', 'First'])
+})
