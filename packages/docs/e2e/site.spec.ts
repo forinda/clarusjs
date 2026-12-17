@@ -3103,7 +3103,8 @@ test('icons: <icon> is inline SVG, 1em high, hidden from screen readers, with no
   expect(Math.abs(svg - text)).toBeLessThan(1) // 1em: the size of the text around it
   // The guide's example is what the page shows.
   await expect(page.locator('pre').filter({ hasText: '<icon name="lucide:rocket" />' }).first()).toBeVisible()
-  expect(scripts.filter((u) => /icon/i.test(u))).toEqual([])
+  // No script for the icons themselves (the [map] demo below is an island of its own, with state).
+  expect(scripts.filter((u) => /icon/i.test(u) && !/icon-map-demo/.test(u))).toEqual([])
   // The home's cards carry icons too.
   await page.goto('/')
   await expect(page.locator('.bento-kicker svg').first()).toHaveAttribute('aria-hidden', 'true')
@@ -5304,4 +5305,21 @@ test('#1191: a fence\'s {.error} is a class on its block, for CSS to style', asy
   const block = page.locator('.code-block.language-text.error')
   await expect(block).toHaveCount(1)
   await expect(block).toContainText('clicks is not defined')
+})
+
+test('icons: <icon [map]> draws the icon for the picked key (#1669 review)', async ({ page }) => {
+  await page.goto('/guide/icons')
+  await expect(page.locator('cl-island[c="icon-map-demo"]')).toHaveAttribute('data-cl-ready', '')
+  const shown = page.locator('.icon-map-demo-shown')
+  const drawn = () => shown.locator('svg').evaluate((el) => el.innerHTML)
+  await expect(shown).toContainText('overview')
+  const overview = await drawn()
+  await page.getByRole('button', { name: 'vendors' }).click()
+  await expect(shown).toContainText('vendors')
+  await expect(shown.locator('svg')).toHaveCount(1)
+  await expect(shown.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+  const vendors = await drawn()
+  expect(vendors).not.toBe(overview)
+  await page.getByRole('button', { name: 'overview' }).click()
+  await expect.poll(drawn).toBe(overview)
 })

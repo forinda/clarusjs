@@ -66,6 +66,10 @@ Inside an island's `@if` or `@for`, the icon's markup is part of the island's Ja
 
 When the data names the icon (a nav item's `icon: 'overview'`), give `<icon>` a `[map]` from your values to icons and bind `[name]` to one of its keys:
 
+<iconMapDemo />
+
+The demo's map is a `const` in its `<script>`; in a list, the item names the key:
+
 ```tscl
 @for (item of nav; track item.href) {
   <a [href]="item.href">
