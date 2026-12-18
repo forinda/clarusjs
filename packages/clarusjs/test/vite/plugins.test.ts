@@ -1,6 +1,6 @@
 // Plugins (experimental): an ordinary Vite plugin with a `clarusjs` key; its setup runs in vite.config order and can
 // register a deployment adapter, which the build calls in two phases.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, type Plugin } from 'vite'
@@ -51,9 +51,11 @@ test('a plugin registers an adapter: pages() runs before precompression, write()
   expect(seen.map((s) => s.phase)).toEqual(['pages', 'write'])
   const [{ build, ctx }] = seen
   expect(ctx).toMatchObject({ root, command: 'build', mode: 'production' })
-  expect(build).toMatchObject({ root, client: resolve(root, 'dist/client'), base: '/docs-site/', fragments: true })
-  expect(build.server.entry).toBe(resolve(root, 'dist/server/index.mjs'))
-  expect(build.server.dir).toBe(resolve(root, 'dist/server'))
+  // Native paths, from Vite's root: the real path (a Windows runner's temp dir is a short name, RUNNER~1, before that).
+  const real = realpathSync.native(root)
+  expect(build).toMatchObject({ root: real, client: resolve(real, 'dist/client'), base: '/docs-site/', fragments: true })
+  expect(build.server.entry).toBe(resolve(real, 'dist/server/index.mjs'))
+  expect(build.server.dir).toBe(resolve(real, 'dist/server'))
   expect(build.serverRoutes).toEqual([parseRoute('/docs/[...slug]')])
   expect(build.headersCode()).toContain('function withHeaders(response, path)')
   // The build's own rules (long caching for hashed assets…), as the host reads _headers

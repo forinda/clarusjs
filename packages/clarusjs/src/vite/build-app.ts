@@ -279,7 +279,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // A plugin's adapter: pages() before the secret scan and precompressing, write() last (see AdapterBuild).
     const adapter = plugins.adapter
     const adapterBuild: AdapterBuild | undefined = adapter && {
-      root: builder.config.root, client: out, server: { dir: dirname(entry), entry }, serverRoutes: server.map((s) => parseRoute(s.route)),
+      root: resolve(builder.config.root), client: out, server: { dir: dirname(entry), entry }, serverRoutes: server.map((s) => parseRoute(s.route)),
       base: basePath(builder.config.base), fragments: options.fragments === true,
       writeFile(path, text) { const file = resolve(out, path); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text) },
       writeFlatPages: () => writeFlatPages(out, routes, server.map((s) => s.route)),
