@@ -29,6 +29,19 @@ export default defineConfig({ plugins: [clarusjs(), clarusjsDevtools()] })
 
 It takes no options. The plugin runs only with the dev server (`apply: 'serve'`), so `vite build` and `vite preview` leave it out.
 
+### With Vite DevTools
+
+If your app also runs [Vite DevTools](https://github.com/vitejs/devtools) (the dock other tools such as Vue DevTools register into), clarusjs shows up as an entry in that dock instead of a button of its own. Turn the dock on in `vite.config.ts`:
+
+```ts
+export default defineConfig({
+  devtools: { enabled: true },
+  plugins: [clarusjs(), clarusjsDevtools()],
+})
+```
+
+The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock.
+
 ## Open the panel
 
 In `vite dev`, each page gets a small **cl** button in a corner. Click it, or press **Alt+Shift+D**, to open the panel beside the page; do the same to close it. Drag the button anywhere: it stays where you left it, in every page.
@@ -81,7 +94,7 @@ The same comes with every response in `vite dev`, so the browser's own Network p
 
 ## Diagnostics: clarusjs check
 
-The Diagnostics tab runs [`clarusjs check`](/guide/type-checking) on the project when you press **Run check**. It lists each error and warning, and clicking one opens its file at its line. Once it has run, it runs again after each file you save; turn **Re-run on save** off to stop that.
+The Diagnostics tab runs [`clarusjs check`](/guide/type-checking) on the project when you press **Run check**. It lists each error and warning, and clicking one opens its file at its line. Once it has run, it runs again after each file you save; turn **Re-run on save** off to stop that. It checks your templates and scripts; clashes between plugins (a key two of them provide) are not on this tab: run `clarusjs check` in a terminal, or see the error the dev server (or, for a browser key, the page) throws.
 
 ## Plugins: what each one registered {since=0.34.0}
 

@@ -193,7 +193,10 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       writeRouteTypes(root, folders)
       rmSync(virtualRoot, { recursive: true, force: true })
     }
-    return { diagnostics: [], exitCode: 1, text: `no .tscl files or pages under ${root}`, json: '[]' }
+    // Plugin problems found on the config still count (and --json lists them).
+    const plugin: Diagnostic[] = (options.problems ?? []).map((p) => ({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message }))
+    const empty = `no .tscl files or pages under ${root}`
+    return { diagnostics: plugin, exitCode: 1, text: [empty, ...plugin.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`)].join('\n'), json: JSON.stringify(plugin, null, 2) }
   }
   const views: { file: string; source: string }[] = []
   const fixed: string[] = []

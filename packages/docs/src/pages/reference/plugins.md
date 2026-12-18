@@ -211,7 +211,7 @@ export default () => definePlugin({
 - **`icon`** (optional): an Iconify name (`ph:database`) or an image URL, for the Vite DevTools dock. Default: a puzzle piece.
 - **`url`:** a path on the dev server, starting with `/`. Another origin, a scheme such as `javascript:`, or a tab or line break in it is an error.
 
-With [Vite DevTools](/guide/devtools#set-up), each panel is a dock entry of its own, in the hub's `app` category. Without it, the plugin's card on the devtools' **Plugins** tab has a button that opens the panel in a frame. Panels show only while `vite dev` runs. They're checked wherever setup runs, so a bad panel also fails `vite build` and is reported by `clarusjs check`.
+With [Vite DevTools](/guide/devtools#with-vite-devtools), each panel is a dock entry of its own, in the hub's `app` category. Without it, the plugin's card on the devtools' **Plugins** tab has a button that opens the panel in a frame. Panels show only while `vite dev` runs. They're checked wherever setup runs, so a bad panel also fails `vite build` and is reported by `clarusjs check`.
 
 ## The build pipeline
 

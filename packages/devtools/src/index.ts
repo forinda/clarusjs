@@ -101,7 +101,8 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
         if (own) {
           const found = ((host?.panels as (() => PanelEntry[]) | undefined)?.() ?? []).find((p) => p.id === own[1])
           res.statusCode = found ? 302 : 404
-          if (found) res.setHeader('location', found.url)
+          // Serialized by URL: a non-ASCII path percent-encoded (a raw one is an invalid header), existing escapes kept.
+          if (found) { const to = new URL(found.url, 'http://x'); res.setHeader('location', to.pathname + to.search + to.hash) }
           return res.end()
         }
         if (!existsSync(panel)) {

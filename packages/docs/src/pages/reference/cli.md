@@ -26,9 +26,9 @@ It also runs your [plugins'](/reference/plugins) setup and reports, as errors on
 
 - a key two plugins provide (for `app`, `useLocals()` or the browser `app`);
 - an env variable declared with different validators by two plugins, or by a plugin and your own [contract](/reference/env);
-- two plugins adding the same page source, route or other [option](/reference/plugins#options).
+- two plugins setting one page source, route or other [option](/reference/plugins#options) to different values, where your own config doesn't set it.
 
-To find the keys, it imports each provided module. Makers are lazy, so no value is made, but the module's top-level code runs, as it does when the server starts. A module that can't load in Node (browser code) is skipped; the build still checks it.
+To find the keys, it imports each provided module. Makers are lazy, so no value is made, but the module's top-level code runs, as it does when the server starts. A module that can't load in Node (browser code that uses `window` at its top level) is skipped: a key it shares with another plugin is then found only when the app starts in the browser, which throws naming both plugins.
 
 Exits with 1 when there are errors, or with `--strict`, any warning, and when the folder has no `.tscl` files or pages to check {since=0.32.0}, so a wrong path in CI fails (the message goes to stderr; with `--json`, stdout is `[]`). See [Type checking](/guide/type-checking) for what it checks and how to run it in CI.
 

@@ -202,7 +202,7 @@ test("each plugin's devtools panel is an iframe dock entry of its own (category 
 })
 
 test("/__clarusjs/devtools/panel/<id> sends the frame to the page that plugin registered; any other id is a 404", async () => {
-  const db = { name: 'clarusjs-db', clarusjs: { setup(ctx: { devtools: { panel(p: object): void } }) { ctx.devtools.panel({ id: 'db', title: 'Database', url: '/__db/' }) } } }
+  const db = { name: 'clarusjs-db', clarusjs: { setup(ctx: { devtools: { panel(p: object): void } }) { ctx.devtools.panel({ id: 'db', title: 'Database', url: '/__db/' }); ctx.devtools.panel({ id: 'u', title: 'U', url: '/数据库/?q=a%20b#x' }) } } }
   const panel = mkdtempSync(resolve(tmpdir(), 'clarus-panel-'))
   writeFileSync(resolve(panel, 'index.html'), '<!doctype html><title>panel</title>')
   const s = await createServer({ root: app(), configFile: false, customLogger: quiet, plugins: [clarusjs(), clarusjsDevtools({ panelDir: panel }), db], server: { port: 0 } })
@@ -211,6 +211,9 @@ test("/__clarusjs/devtools/panel/<id> sends the frame to the page that plugin re
   try {
     const found = await fetch(`${at}/__clarusjs/devtools/panel/db`, { redirect: 'manual' })
     expect([found.status, found.headers.get('location')]).toEqual([302, '/__db/'])
+    // A non-ASCII path is sent percent-encoded (a raw one is an invalid header); escapes, query and hash kept.
+    const unicode = await fetch(`${at}/__clarusjs/devtools/panel/u`, { redirect: 'manual' })
+    expect([unicode.status, unicode.headers.get('location')]).toEqual([302, '/%E6%95%B0%E6%8D%AE%E5%BA%93/?q=a%20b#x'])
     for (const id of ['nope', 'db/x', '..%2Fdb']) expect((await fetch(`${at}/__clarusjs/devtools/panel/${id}`, { redirect: 'manual' })).status).toBe(404)
   } finally {
     await s.close()

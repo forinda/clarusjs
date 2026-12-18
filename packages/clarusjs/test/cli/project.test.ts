@@ -193,3 +193,34 @@ test('clarusjs check exits even when a provided module leaves a timer running (a
   })
   expect(code).not.toBe(-1) // -1: still running after 40 s, killed
 }, 60_000)
+
+test("the app's own redirects and headers win over plugins' as in the build: no clash then; a plugin's bad devtools panel is an error", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const plugin = (name, to) => ({ name, clarusjs: { setup(ctx) { ctx.extend({ redirects: { '/old': to }, headers: { '/*': { 'x-a': to } } }) } } })",
+    "const bad = { name: 'clarusjs-bad', clarusjs: { setup(ctx) { ctx.devtools.panel({ id: 'p', title: 'P', url: '//evil.example/' }) } } }",
+    "export default { plugins: [clarusjs({ redirects: { '/old': '/new' }, headers: { '/*': { 'x-a': 'app' } } }), plugin('clarusjs-a', '/a'), plugin('clarusjs-b', '/b'), bad] }",
+    '',
+  ].join('\n'))
+  const { problems, setupError } = await loadProject(root, { clashes: true })
+  expect(problems?.map((p) => p.message)).toEqual(["clarusjs: clarusjs-bad: devtools.panel() url '//evil.example/' must be a path on the dev server, starting with /"])
+  expect(setupError).toBeUndefined()
+}, 60_000)
+
+test('clarusjs check --json: stdout is the diagnostics only, whatever a provided module logs', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.provide.server(new URL('./x/server.js', import.meta.url)) } } }",
+    'export default { plugins: [clarusjs(), x] }',
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'x'))
+  writeFileSync(resolve(root, 'x/server.js'), "console.log('connected')\nexport default { db: () => 1 }\n")
+  mkdirSync(resolve(root, 'src/pages'), { recursive: true })
+  writeFileSync(resolve(root, 'src/pages/index.tscl'), '<h1>Hi</h1>\n')
+  const { spawnSync } = await import('node:child_process')
+  const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', resolve(import.meta.dirname, '../../src/cli/index.ts'), 'check', root, '--json'], { encoding: 'utf8' })
+  expect(run.stdout.startsWith('['), run.stdout).toBe(true)
+  expect(Array.isArray(JSON.parse(run.stdout))).toBe(true)
+  expect(run.stderr).toContain('connected')
+}, 60_000)

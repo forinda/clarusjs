@@ -14,7 +14,7 @@ import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { CheckSource } from './check.ts'
 import type { LintConfig, LintRuleDef } from '../compiler/lint.ts'
 
-type Plugin = { name?: string; api?: { sources?: CheckSource[]; lint?: LintConfig; lintRules?: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; envModule?: string } }
+type Plugin = { name?: string; api?: { sources?: CheckSource[]; lint?: LintConfig; lintRules?: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; envModule?: string; app?: ClarusOptions } }
 
 /** Vite's plugins option: plugins, falsy entries, nested arrays and promises of any of these. */
 async function flatten(plugins: unknown): Promise<Plugin[]> {
@@ -68,16 +68,24 @@ export async function loadProject(root: string, { clashes: find = false } = {}):
   // (it needs a secret, say) is reported and the rest still checks.
   const state: PluginState = {}
   let setupError: string | undefined
+  let refused: string | undefined
   if (plugin) {
     try {
       await setupPlugins(loaded.config.plugins, { root: resolve(root, loaded.config.root ?? '.'), command: 'build', mode: 'production' }, state, loaded.config, { command: 'build', mode: 'production', isSsrBuild: false, isPreview: false })
-    } catch (e) { setupError = e instanceof Error ? e.message : String(e) }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e)
+      // clarusjs' own refusals (a bad panel, two adapters) fail the build: errors on the config. A plugin's own throw
+      // (it needs a secret, say) stays a note, and the rest still checks.
+      if (message.startsWith('clarusjs: ')) refused = message
+      else setupError = message
+    }
   }
   const api = plugin?.api
   // What plugins add with ctx.extend(), under the app's options, as the build merges them.
-  let own = { sources: api?.sources, lintRules: api?.lintRules, components: api?.components, env: api?.env, routes: api?.routes, layouts: api?.layouts } as ClarusOptions
+  // The app's whole options (redirects and headers too), so its values win as in the build.
+  let own = { ...api?.app, sources: api?.sources, lintRules: api?.lintRules, components: api?.components, env: api?.env, routes: api?.routes, layouts: api?.layouts } as ClarusOptions
   // A clash between plugins' options fails the build: an error on the config, like the clashes below.
-  const found: string[] = []
+  const found: string[] = refused ? [refused] : []
   if (state.extensions?.length) {
     try { own = mergeOptions(own, state.extensions) } catch (e) { found.push((e as Error).message) }
   }

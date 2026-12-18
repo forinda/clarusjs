@@ -21,7 +21,11 @@ program
   .action(async (dir: string, options: { json?: boolean; strict?: boolean; fix?: boolean }) => {
     try {
       // The page sources (Markdown, …), Vite aliases and lint settings from the app's Vite config, as the build sees them.
-      const project = await loadProject(dir, { clashes: true })
+      // With --json, stdout is the diagnostics only: what an imported plugin module logs goes to stderr.
+      // ponytail: console only; a module writing to process.stdout directly still reaches it.
+      const log = console.log
+      if (options.json) console.log = console.error
+      const project = await loadProject(dir, { clashes: true }).finally(() => { console.log = log })
       // The env option's types too (.clarusjs/env.d.ts), as dev and build write them: a fresh clone checks the same.
       if (project.env) writeEnvTypes(dir, project.env)
       // What plugins provide (.clarusjs/plugins.d.ts), typed for the app as the build writes it.
@@ -42,9 +46,10 @@ program
       } else console.log('No errors.')
       process.exitCode = result.exitCode
     } finally {
-      // A plugin module check imports may leave a timer or socket open (a pool): exit once the output is written.
-      // Unref'd, so it fires only when something else is keeping the process alive.
-      setTimeout(() => process.exit(), 1000).unref()
+      // A plugin module check imports may leave a timer or socket open (a pool): exit once the output is flushed (a slow
+      // pipe keeps writes pending after console.log returns). Unref'd, so it fires only when something else is keeping
+      // the process alive.
+      process.stdout.write('', () => process.stderr.write('', () => setTimeout(() => process.exit(), 1000).unref()))
     }
   })
 

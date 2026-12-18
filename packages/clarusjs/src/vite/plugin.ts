@@ -280,7 +280,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
-    api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, envModule, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
+    api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, envModule, app, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
     async config(userConfig, env) {
       // Plugins first (a `clarusjs` key on any Vite plugin): what they register shapes the rest. Once per instance:
       // Vite resolves the config again for each environment.
