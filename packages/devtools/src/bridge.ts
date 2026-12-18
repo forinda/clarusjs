@@ -9,6 +9,8 @@ export type Bridge = {
   highlight(elements: Element[] | null, label?: string): void
   /** Turns the element picker on or off. */
   pick(on: boolean): void
+  /** The element picked last, if any: a pick from the hub's dock can come before the panel has loaded. */
+  picked: Element | null
   /** Opens a file (path[:line:col], from the root) in the editor, through Vite. */
   openInEditor(file: string): void
   /** The devtools' own element in the page, left out of the tree. */

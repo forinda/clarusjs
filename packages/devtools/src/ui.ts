@@ -124,10 +124,11 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
       return void (file && file !== UNKNOWN && openInEditor(file))
     }
     setPicking(false)
+    bridge.picked = el
     send(EVENTS.picked, { element: el })
   }, true)
 
-  const bridge: Bridge = { call, highlight, pick: setPicking, openInEditor, host, base: import.meta.env.BASE_URL }
+  const bridge: Bridge = { call, highlight, pick: setPicking, picked: null, openInEditor, host, base: import.meta.env.BASE_URL }
   ;(globalThis as { __clarusjsDevtools?: Bridge }).__clarusjsDevtools = bridge
 
   // The button: where it was left, draggable; a click opens the panel.

@@ -143,11 +143,15 @@ test('#1656: traces and endpoints are allowed; record (the handler\'s own) is no
 // devtools.setup, and the page's client learns from its config module whether that happened.
 type Hooks = { resolveId(id: string): string | undefined; load(id: string): string | undefined; devtools: { setup(ctx: unknown): void } }
 
-test('devtools.setup registers one iframe dock entry for the panel', () => {
+test('devtools.setup registers the panel as an iframe dock entry, and Pick as a toggle action', () => {
   const plugin = clarusjsDevtools() as unknown as Hooks
   const entries: Record<string, unknown>[] = []
   plugin.devtools.setup({ docks: { register: (entry: Record<string, unknown>) => void entries.push(entry) } })
-  expect(entries).toHaveLength(1)
+  expect(entries).toHaveLength(2)
+  expect(entries[1]).toMatchObject({ id: 'clarusjs:pick', title: 'Pick a component', type: 'action', toggle: true, category: 'framework', when: 'clientType == embedded', action: { importFrom: '/@id/virtual:clarusjs-devtools/pick' } })
+  expect(String(entries[1]!.icon)).toMatch(/^data:image\/svg\+xml,/)
+  // The action's module is the plugin's own
+  expect(plugin.resolveId('virtual:clarusjs-devtools/pick')).toMatch(/pick\.(ts|js)$/)
   expect(entries[0]).toMatchObject({ id: 'clarusjs', title: 'clarusjs', type: 'iframe', url: '/__clarusjs/devtools/', category: 'framework', when: 'clientType == embedded' })
   expect(String(entries[0]!.icon)).toMatch(/^data:image\/svg\+xml,/)
 })
@@ -159,4 +163,20 @@ test("the client's config says whether the hub registered it", () => {
   expect(plugin.load(id)).toContain('export const hub = false')
   plugin.devtools.setup({ docks: { register() {} } })
   expect(plugin.load(id)).toContain('export const hub = true')
+})
+
+test('the dock entry shows the error count from the last diagnostics, in red; none when there are no errors', async () => {
+  const plugin = clarusjsDevtools() as unknown as Hooks & { configResolved(c: unknown): void; configureServer(s: unknown): void }
+  const updates: Record<string, unknown>[] = []
+  plugin.devtools.setup({ docks: { register: (entry: { id: string }) => ({ update: (patch: Record<string, unknown>) => { if (entry.id === 'clarusjs') updates.push(patch) } }) } })
+  let found = [{ severity: 'error' }, { severity: 'warning' }, { severity: 'error' }]
+  plugin.configResolved({ root: '/app', build: { outDir: 'dist' }, plugins: [{ name: 'clarusjs', api: { devtools: { diagnostics: async () => found } } }] })
+  let handler: (data: unknown, client: { send(e: string, d: unknown): void }) => Promise<void> = async () => {}
+  plugin.configureServer({ middlewares: { use() {} }, environments: { client: { hot: { on: (_: string, h: typeof handler) => { handler = h } } } } })
+  const client = { send() {} }
+  await handler({ id: 1, method: 'diagnostics' }, client)
+  expect(updates.at(-1)).toEqual({ badge: '2', badgeVariant: 'danger' })
+  found = [{ severity: 'warning' }]
+  await handler({ id: 2, method: 'diagnostics' }, client)
+  expect(updates.at(-1)).toEqual({ badge: undefined, badgeVariant: 'danger' })
 })

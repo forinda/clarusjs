@@ -87,7 +87,12 @@ export default defineConfig({
 })
 ```
 
-Nothing else to set up. The entry opens the same panel, the picker still works on the page, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock. Without Vite DevTools, you get the button and drawer as before.
+Nothing else to set up. The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock. Without Vite DevTools, you get the button and drawer as before.
+
+The dock gets two entries:
+
+- **clarusjs** opens the panel. After the Diagnostics tab runs, its icon shows the number of errors found, in red.
+- **Pick a component** turns on the picker: hover the page to see which component each element belongs to, and click one to open the panel on it. Escape, or the button again, turns the picker off.
 
 ## Good to know
 
