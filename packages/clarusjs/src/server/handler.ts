@@ -365,6 +365,10 @@ export { eventStream, type EventStream, type ServerEvent } from './event-stream.
 import { endpointSchemas, problem } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 import { folderOf, PAGES, type Folder } from './folders.ts'
+import { contractOf, envTable, parseEnv } from '../env.ts'
+import { app, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
+
+export { app, useLocals, type App, type RequestMakers, type ServerMakers }
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
 
 type Route = { path: string; file: string; keys: string[]; regex: RegExp; rest: number; load: () => Promise<PageModule> }
@@ -541,10 +545,22 @@ export function createHandler(
     configs?: Record<string, { config?: unknown }>
     /** Development (#1655): given each request's steps and time, returns its response (server/trace.ts). @internal */
     trace?: (request: Request, response: Response, steps: TraceStep[], ms: number) => Response
+    /** Values plugins provide (ctx.provide), each plugin's makers in setup order. @internal */
+    providers?: Providers
+    /** Env contract modules (owner, module, its exports): checked now, the parsed values to the makers. @internal */
+    env?: [owner: string, module: string, exports: { default?: unknown; env?: unknown }][]
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   const folders = options.folders ?? PAGES
+  // The env contracts, checked as the server starts (hosts set secrets at run time): wrong, it doesn't start. In dev the
+  // plugin has warned already; the makers get what parses.
+  let parsed: Record<string, unknown> = {}
+  if (options.env?.length) {
+    const table = envTable(options.env.map(([owner, module, exports]) => [owner, contractOf(owner, module, exports)]))
+    try { parsed = parseEnv(table.server, table.owners, globalThis.process?.env ?? {}) } catch (e) { if (!options.dev) throw e; parsed = (e as { values?: Record<string, unknown> }).values ?? {} }
+  }
+  const provide = providers(options.providers, options.dev ? 'development' : 'production', parsed)
   // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.
   const folderLimits = new Map<string, number>()
   for (const [path, mod] of Object.entries(options.configs ?? {})) {
@@ -771,11 +787,19 @@ export function createHandler(
       }
       return out.sort()
     },
-    async fetch(request, platform) {
-      if (platform) platforms.set(request, platform)
-      // The request's cookies (Set-Cookie on whatever answers it) and locals, filled by handle() before pages load.
+    fetch(request, platform) {
+      // The request's cookies (Set-Cookie on whatever answers it) and locals, filled by handle() before pages load,
+      // with the values plugins provide; useLocals() reads them anywhere while the request runs.
       const jar = cookieJar(request, options.dev === true)
       const locals = {} as Locals
+      provide(locals, { request, cookies: jar.cookies, ...(platform && { platform }) })
+      return withLocals(locals, () => answerRequest(request, platform, jar, locals))
+    },
+  }
+
+  async function answerRequest(request: Request, platform: Platform | undefined, jar: ReturnType<typeof cookieJar>, locals: Locals): Promise<Response> {
+    {
+      if (platform) platforms.set(request, platform)
       // Whether the answer depends on the visitor: then it is private, no-store unless it sets its own Cache-Control.
       const visitor = { only: false }
       // resolve(): this request's answer, made once however often handle() asks (and used when it returns nothing).
@@ -809,7 +833,7 @@ export function createHandler(
       }
       const response = jar.apply(await resolve())
       return privately(response, visitor.only || response.headers.has('set-cookie'))
-    },
+    }
   }
 
   /**

@@ -76,6 +76,8 @@ export default function myHost() {
 | `hook(step, fn)` | Run `fn(build)` in a step of the [build pipeline](#the-build-pipeline): `'pages'` or `'package'`. |
 | `hook('config', fn)` | Run `fn(options)` once every plugin has set up, in dev and build: the [merged options](#options), frozen, for reading. |
 | `extend(options)` | Add to clarusjs's [options](#options): lists and maps, merged under the app's. |
+| `provide.server(module)`, `provide.request(module)`, `provide.browser(module)` | Give the app values it reads anywhere on the server ([`app`](#provide), [`useLocals()`](#provide)) or in the browser (`app` from `clarusjs/runtime`). |
+| `env(module)` | Register an [env contract](/reference/env) module: checked at build, in dev and when the server starts; makers get its parsed values. |
 
 ## Options
 
@@ -120,6 +122,61 @@ definePlugin({
   clarusjs: { setup(ctx) { /* … */ } },
 })
 ```
+
+## Provide
+
+A plugin gives the app values it reads anywhere on the server (a loader, an endpoint, `handle()`, a helper module, a component's script while it renders) with a **maker module**: its default export maps each key to a function that makes the value.
+
+```ts
+// clarusjs-db/server.ts: the server app, made once for the process
+import { Pool } from 'pg'
+import type { ServerMakers } from 'clarusjs/server'
+export default { db: ({ env }) => new Pool({ connectionString: env.DATABASE_URL }) } satisfies ServerMakers
+```
+
+```ts
+// clarusjs-db/request.ts: this request's values
+import type { RequestMakers } from 'clarusjs/server'
+export default { session: ({ cookies, app }) => app.db.session(cookies.get('sid')) } satisfies RequestMakers
+```
+
+```ts
+// clarusjs-db/index.ts
+import { definePlugin } from 'clarusjs/plugin'
+export default () => definePlugin({ name: 'clarusjs-db', clarusjs: { setup(ctx) {
+  ctx.provide.server('clarusjs-db/server')
+  ctx.provide.request('clarusjs-db/request')
+} } })
+
+declare module 'clarusjs/server' {
+  interface App { db: import('pg').Pool }
+  interface Locals { session: Promise<Session | undefined> }
+}
+```
+
+The app reads them through `clarusjs/server`:
+
+```ts
+import { app, useLocals } from 'clarusjs/server'
+const { rows } = await app.db.query('select * from posts')
+const session = await useLocals().session
+```
+
+| Point | Made | Read with | Maker gets |
+|---|---|---|---|
+| `provide.server` | once for the process, on first read | `app.<key>` | `{ env, mode }` |
+| `provide.request` | once per request, on first read | `useLocals().<key>`, or `locals` in `load()`, guards and `handle()` | `{ request, cookies, app, platform, env }` |
+| `provide.browser` | once per page, in the browser, on first read | `app.<key>` from `clarusjs/runtime` | `{ env }`: the `VITE_` variables |
+
+- **Made on first read, then kept.** A value nothing reads is never made: a static page that doesn't read `app.db` builds without a database. A maker may return a promise; the reader awaits it. A maker that throws, or whose promise rejects, is made again on the next read.
+- **Request values on a route built once** (`'static'`, and a `'client'` route's page) are the build's: its prerender request has no visitor. Read visitor values (a session) on `'server'` routes.
+- **`handle()` can set a key** a plugin provides; its value then wins for that request.
+- **One plugin per key.** Two plugins providing the same key stop the server, naming both. A maker that throws names its plugin and key (`clarusjs-db: app.db: …`).
+- **Browser values** are typed on `clarusjs/runtime`'s `App` (`declare module 'clarusjs/runtime' { interface App { analytics: Analytics } }`) and read where browser code runs: an event handler, an effect. The server render reading one is an error saying so. Browser makers are synchronous; for async set-up, provide a promise. Two plugins providing one browser key are found in the browser, where the error stops the islands that import `app`. A site without a browser provider ships no code for them.
+- **Server values stay on the server.** Server and request maker modules are imported by the server entry alone, and `clarusjs/server` in browser code is a build error. `useLocals()` outside a request (module set-up, a timer) throws `clarusjs: useLocals() was called outside a request`.
+- **A dev reload** makes the server values again on first read; the old ones aren't closed.
+- **A streamed body** an endpoint returns is read after the endpoint finishes: read what it needs from `useLocals()` before returning.
+- `module` is a package path, an absolute file, or a file `URL` (`new URL('./server.ts', import.meta.url)`). `env` is `process.env`.
 
 ## The build pipeline
 

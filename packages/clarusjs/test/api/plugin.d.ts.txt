@@ -41,6 +41,12 @@ export interface PluginContext {
     hook(step: BuildStep, hook: BuildHook): void;
     hook(step: 'config', hook: (options: Readonly<ClarusOptions>) => void | Promise<void>): void;
     extend(options: PluginOptions): void;
+    provide: {
+        server(module: string | URL): void;
+        request(module: string | URL): void;
+        browser(module: string | URL): void;
+    };
+    env(module: string | URL): void;
 }
 
 // PluginOptions
@@ -60,7 +66,7 @@ export type PluginOptions = {
     head?: {
         tags?: NonNullable<ClarusOptions['head']>['tags'];
     };
-    env?: ClarusOptions['env'];
+    env?: EnvOption;
     routes?: ClarusOptions['routes'];
 };
 
@@ -182,7 +188,7 @@ export type ClarusOptions = {
     redirects?: Record<string, string>;
     headers?: HeaderRules | false;
     csp?: CspOption;
-    env?: EnvOption;
+    env?: EnvOption | string;
     head?: Pick<HeadOptions, 'titleTemplate' | 'tags' | 'jsonLd'>;
     site?: SiteOptions;
     sitemap?: boolean | {

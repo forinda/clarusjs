@@ -314,3 +314,13 @@ test('the Head tab follows head-only changes, and loads an og:image from another
   await load.click()
   await expect.poll(() => requested).toBe(1)
 })
+
+test('the Plugins tab lists each plugin: the keys it provides and its env variables set or missing, never a value', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Plugins' }).click()
+  const card = panel.getByRole('article', { name: 'clarusjs-fixture' })
+  await expect(card.getByRole('row', { name: /app \(server\)\s+greeting/ })).toBeVisible()
+  await expect(card.getByRole('row', { name: /FIXTURE_URL\s+server\s+set/ })).toBeVisible()
+  await expect(card.getByRole('row', { name: /FIXTURE_TOKEN\s+server\s+missing/ })).toBeVisible()
+  await expect(panel.locator('body')).not.toContainText(/FIXTURE-VALUE|fixture\.test/)
+})
