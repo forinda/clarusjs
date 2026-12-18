@@ -4,6 +4,7 @@
 // browsers without it simply load pages normally.
 import { parse } from './serialize.ts'
 import { latest, newRoot, preload, swapped, takeOver } from './navigate.ts'
+import { runScripts } from './scripts.ts'
 
 export type Entry = { p: string; r: string }
 type Page = { render(props: object, slots?: undefined, opts?: { route: { path: string; params: Record<string, string> } }): string | Promise<string> }
@@ -92,30 +93,27 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   // Its layouts' head stylesheets too (#1678): one already in the head (the shell's, the last page's) stays as it is, so
   // nothing flashes unstyled; the last page's others leave once the new ones are in.
   const next: Element[] = []
+  const loading: Promise<unknown>[] = []
   // one at a time, so a <cl-head> tag (after the page head's) replaces the one put in just before it with the same key
+  // ponytail: a new sheet goes at the head's end, after any kept one; the cascade follows the page's order only when
+  // its kept sheets come first (fragments.ts inserts in order; the router's budget has no room for it).
   for (const t of [...doc.querySelectorAll('head>:is(meta,style,link[rel=stylesheet]),cl-head:not([data-cl-page])>:not(title)'), ...doc.querySelectorAll(own + ':not(title)')]) {
     let same: Element | undefined
     for (const e of document.head.querySelectorAll('*')) e.isEqualNode(t) ? (same = e) : e != site && key(t) && key(t) == key(e) && e.remove()
-    next.push(same ?? (document.head.append(t), t))
+    if (!same && t.matches('link[rel=stylesheet]')) loading.push(new Promise((done) => ((t as HTMLLinkElement).onload = (t as HTMLLinkElement).onerror = done)))
+    // the site's viewport is never the page's to take out
+    same !== site && next.push(same ?? (document.head.append(t), t))
   }
+  // The new sheets loaded before the old ones leave and the body changes: no moment unstyled
+  await Promise.all(loading)
   for (const e of added) next.includes(e) || e.remove()
   added = next
   for (const e of doc.querySelectorAll('cl-head')) e.remove()
   document.body.replaceWith(doc.body)
-  // Its body's scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each
-  // is parsed again here; not one in a <noscript>, nor, on a page with a nonce, one without it (as fragments.ts).
-  for (const o of document.body.querySelectorAll<HTMLScriptElement>('script:not(noscript *)'))
-    if (o.nonce == nonce) o.replaceWith(document.createRange().createContextualFragment(o.outerHTML))
+  // Its scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each
+  // is made again (scripts.ts): the head's inline ones first, then the body's, as a load runs them; not waited for.
   swapped()
-  for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
-    // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
-    if (!/^(module|(text|application)\/javascript)?$/i.test(old.type)) continue
-    const script = document.createElement('script')
-    script.type = old.type
-    script.textContent = old.textContent
-    document.head.append(script)
-    script.remove()
-  }
+  void runScripts([...doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])'), ...document.body.querySelectorAll('script')])
   // The first render (no navigation taken over yet) is the page's load, not a navigation (#905): the loader doesn't
   // move focus or announce the title, and the #hash, missing when the browser looked for it, is gone to now (a
   // same-document navigation: scroll and :target as the browser does them).
@@ -125,8 +123,6 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   await (globalThis as { __clAttach?: (root: ParentNode, navigated: number) => Promise<void> }).__clAttach?.(document.body, latest && 1) // 1: navigated (bytes)
 }
 
-// The page's script nonce, if its policy uses one (browsers hide the attribute's value, not the property)
-const nonce = globalThis.document?.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
 const routes = globalThis.document?.getElementById('cl-routes')
 if (routes) {
   const table = JSON.parse(routes.textContent!) as Entry[]

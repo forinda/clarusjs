@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
+// @vitest-environment-options {"settings":{"disableCSSFileLoading":true,"handleDisabledFileLoadingAsSuccess":true}}
+// (a <link> fires load there, as in a browser: the router waits for new sheets, #1678 review)
 // #33: the client router renders client routes in the browser.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+// happy-dom has no HTMLElement#nonce, which every browser has (the router reads it, scripts.ts)
+if (!('nonce' in HTMLElement.prototype)) Object.defineProperty(HTMLElement.prototype, 'nonce', { get() { return (this as Element).getAttribute('nonce') ?? '' }, set(v: string) { (this as Element).setAttribute('nonce', v) } })
 import { matchRoute, show, swapIn } from '../../src/runtime/router.ts'
 import { stringify } from '../../src/runtime/serialize.ts'
 import { onNavigate } from '../../src/runtime/navigate.ts'
@@ -361,8 +365,9 @@ test('review (#186): show() resolves once the new page\'s islands that attach ri
   expect(attached).toBe(true)
 })
 
-test('swapIn runs a page\'s inline scripts, never its data (JSON-LD, JSON): those aren\'t JavaScript', async () => {
-  // happy-dom doesn't run scripts: what the router appends to run them is checked (Playwright checks they run)
+test('swapIn runs a page\'s inline head scripts in order; data ones (JSON-LD, JSON) are made again as data, as a load leaves them', async () => {
+  // happy-dom doesn't run scripts: what the router appends to run them is checked (Playwright checks they run, and that
+  // a data script never does: its type isn't JavaScript)
   const appended: [string, string][] = []
   const append = vi.spyOn(document.head, 'append').mockImplementation((...nodes) => {
     for (const n of nodes) if (n instanceof HTMLScriptElement) appended.push([n.type, n.textContent ?? ''])
@@ -373,8 +378,9 @@ test('swapIn runs a page\'s inline scripts, never its data (JSON-LD, JSON): thos
     + '<script type="application/ld+json">{"@context":"https://schema.org","name":"x"}</script>'
     + '<script type="application/json" id="data">{"a":1}</script>'
     + '</head><body><p>x</p></body></html>'))
+  await new Promise((done) => setTimeout(done)) // run one at a time, not waited for by swapIn()
   append.mockRestore()
-  expect(appended).toEqual([['', 'run("plain")'], ['module', 'run("module")']])
+  expect(appended).toEqual([['', 'run("plain")'], ['module', 'run("module")'], ['application/ld+json', '{"@context":"https://schema.org","name":"x"}'], ['application/json', '{"a":1}']])
 })
 
 test('a client route scrolls into place as it is swapped in, before its islands load', async () => {

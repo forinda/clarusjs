@@ -20,3 +20,21 @@ test('#904·8: a client navigation runs the new body\'s inline scripts once each
   expect(await page.evaluate(() => JSON.parse(document.getElementById('data-x')!.textContent!))).toEqual({ a: 1 })
   expect(await page.evaluate(() => (window as { __noscript?: number }).__noscript)).toBeUndefined() // a load wouldn't run it
 })
+
+test('#904·8 review: under a nonce policy a nonced body script runs; head scripts run before body ones, nonce checked', async ({ page }) => {
+  await page.route('**/tour/1', async (route) => {
+    const response = await route.fetch()
+    const html = (await response.text()).replace('<head>', '<head><script nonce="n0nce">window.__shell = 1</script>')
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "script-src 'self' 'nonce-n0nce'" }, body: html })
+  })
+  await page.addInitScript(() => {
+    const parse = DOMParser.prototype.parseFromString
+    DOMParser.prototype.parseFromString = function (html: string, type: DOMParserSupportedType) {
+      if (html.includes('eyebrow-step')) html = html.replace('</head>', '<script nonce="n0nce">window.__head = 1</script><script>window.__bareHead = 1</script></head>').replace('</body>', '<script nonce="n0nce">window.__body = window.__head</script><script>window.__bare = 1</script></body>')
+      return parse.call(this, html, type)
+    }
+  })
+  await page.goto('/tour/1')
+  await expect.poll(() => page.evaluate(() => (window as any).__body)).toBe(1) // the head's ran first
+  expect(await page.evaluate(() => [(window as any).__bare, (window as any).__bareHead])).toEqual([undefined, undefined])
+})

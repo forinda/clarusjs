@@ -22,7 +22,9 @@ test('#904·8: a swap skips a script inside <noscript>, and on a page with a non
   // The first page's policy uses a nonce (its own inline script carries it)
   await page.route('**/guide/holes', async (route) => {
     const html = await (await route.fetch()).text()
-    await route.fulfill({ contentType: 'text/html', body: html.replace('</head>', '<script nonce="n0nce">window.__first = 1</script></head>') })
+    // a real policy (review): the browser hides a nonce attribute once its script is in the page
+    const response = await route.fetch()
+    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "script-src 'self' 'nonce-n0nce'" }, body: html.replace('</head>', '<script nonce="n0nce">window.__first = 1</script></head>') })
   })
   const scripts = '<noscript><script>window.__noscript = 1</script></noscript>'
     + '<script nonce="n0nce">window.__nonced = 1</script><script>window.__bare = 1</script><script nonce="other">window.__other = 1</script>'
@@ -36,4 +38,17 @@ test('#904·8: a swap skips a script inside <noscript>, and on a page with a non
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect.poll(() => page.evaluate(() => (window as any).__nonced)).toBe(1)
   expect(await page.evaluate(() => [(window as any).__first, (window as any).__noscript, (window as any).__bare, (window as any).__other])).toEqual([1, null, null, null].map((v) => v ?? undefined))
+})
+
+test('#904·8 review: an external script then an inline one that uses it run in order, once the old region is gone', async ({ page }) => {
+  await page.route('**/__lib.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.__lib = 1' }))
+  await page.route('**/guide/lists/index.frag.html', async (route) => {
+    const html = await (await route.fetch()).text()
+    await route.fulfill({ contentType: 'text/html', body: html.replace('</body>', '<script src="/__lib.js"></script><script>window.__order = window.__lib; window.__h1s = document.querySelectorAll("h1").length</script></body>') })
+  })
+  await page.goto('/guide/holes')
+  await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => (document.querySelector('a[href="/guide/lists"]') as HTMLAnchorElement).click())
+  await expect.poll(() => page.evaluate(() => (window as any).__h1s)).toBe(1) // the outgoing page's h1 is gone
+  expect(await page.evaluate(() => (window as any).__order)).toBe(1) // the library had loaded
 })
