@@ -498,8 +498,14 @@ export function form<T extends object, Out = T>(values: Signal<T> | T, options: 
         if (!toFirstError()) return false
         // Every step's remote check, once: a value may have changed since its step was left.
         if (!land(await stepChecks(steps().map((s) => s.id)))) return false
+        // With remote step checks, a value may have changed while they ran: the schema checks the values again (settle()
+        // waits until they stop changing), so parsed is its output for what is sent
+        if (options.steps) {
+          await settle()
+          if (!toFirstError()) return false
+        }
         const sent = untrack(() => signal.get())
-        const answer = await options.submit?.(sent, (parsed?.[0] === sent ? parsed[1] : sent) as never)
+        const answer = await options.submit?.(sent, (parsed ? parsed[1] : sent) as never)
         // Errors for values changed while the server answered are about values no longer there: dropped.
         const now = untrack(() => signal.get())
         const errors = Object.entries(answer?.errors ?? {}).filter(([path]) => !path || read(now, path) === read(sent, path))
