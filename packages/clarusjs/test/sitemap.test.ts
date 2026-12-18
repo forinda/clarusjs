@@ -40,7 +40,7 @@ test('gitDates: one git log gives each file its newest commit; unknown files hav
   expect(dates.get(resolve(root, 'src/pages/b.md'))).toBe(Date.parse('2024-01-01T00:00:00Z') / 1000)
   expect(dates.has(resolve(root, 'src/pages/new.tscl'))).toBe(false)
   expect(gitDates(mkdtempSync(resolve(tmpdir(), 'clarus-nogit-')), 'src/pages').size).toBe(0) // not a repository
-})
+}, 30_000) // a git process per call: 10 s on a loaded Windows runner
 
 test('vite build: sitemap of static pages with git dates; noindex, client and server routes left out; SOURCE_DATE_EPOCH for new files', async () => {
   const { root, w } = repo()
