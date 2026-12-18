@@ -1,8 +1,13 @@
 // #1347: each adapter sends a catch-all route's paths, at any depth, to the server function.
 import { expect, test } from 'vitest'
-import { cloudflareRoutes } from '../../src/vite/cloudflare.ts'
-import { netlifyPaths } from '../../src/vite/netlify.ts'
-import { vercelSource } from '../../src/vite/vercel.ts'
+import { parseRoute } from 'clarusjs/plugin'
+import { cloudflareRoutes as cf } from '../src/cloudflare.ts'
+import { netlifyPaths as np } from '../src/netlify.ts'
+import { vercelSource as vs } from '../src/vercel.ts'
+
+const netlifyPaths = (route: string, fragments?: boolean) => np(parseRoute(route), fragments)
+const vercelSource = (route: string, prefix: string, fragments?: boolean) => vs(parseRoute(route), prefix, fragments)
+const cloudflareRoutes = (route: string, prefix: string, fragments?: boolean) => cf(parseRoute(route), prefix, fragments)
 
 const URLPattern = (globalThis as { URLPattern?: new (init: { pathname: string }) => { test(input: { pathname: string }): boolean } }).URLPattern
 const netlifyHits = (route: string, path: string) => netlifyPaths(route, true).some((p) => new URLPattern!({ pathname: p }).test({ pathname: path }))

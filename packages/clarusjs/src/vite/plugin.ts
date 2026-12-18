@@ -42,14 +42,19 @@ export function packageImports(parts: readonly (readonly [pkg: string, file: str
 export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
 export { gitDates } from './sitemap.ts'
-import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
+import { loadServerEnv, releaseServerEnv, writeEnvTypes, type EnvOption } from './env.ts'
+import { checkContracts, loadContracts } from './env-contracts.ts'
+import { pluginReport } from './plugin-report.ts'
+import type { EnvContract } from '../env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { devtoolsApi } from './devtools.ts'
-import { checkModes, checkPattern, modeFor } from '../server/modes.ts'
+import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
+// The browser app's module, as Vite names it (forward slashes on every platform).
+const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
@@ -57,6 +62,8 @@ import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
+import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
+import { frozenCopy, mergeOptions } from './merge-options.ts'
 import { configurePreview } from './preview.ts'
 import { configureDev, devManifest } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
@@ -107,23 +114,33 @@ let buildInputs: { key: string; src: string; read: Map<string, number>; listed: 
  * @see https://clarusjs.com/reference/vite-plugin#clarusjs
  */
 export default function clarusjs(options: ClarusOptions = {}): Plugin {
-  const modes = options.routes ?? {}
-  checkModes(modes)
-  const sources = options.sources ?? []
-  if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
-  options.layouts?.forEach(({ layout, include, exclude }, i) => {
-    if (!/^\.?\//.test(layout)) throw new Error(`clarusjs: layouts[${i}].layout "${layout}" must be a path from the app root, such as '/src/layouts/site.tscl'`)
-    // As routes' (#847): a config written in JavaScript isn't type-checked.
-    for (const [key, list] of [['include', include], ['exclude', exclude]] as const) {
-      if (list === undefined) continue
-      if (!Array.isArray(list)) throw new Error(`clarusjs: layouts[${i}].${key} must be a list of route patterns, such as ['/docs/*']`)
-      for (const pattern of list) checkPattern(pattern, `layouts[${i}].${key} pattern`)
+  // The app's options, and a copy plugins' options are merged into after their setup (ctx.extend): the argument stays
+  // as written. modes, sources and extensions are updated in place then.
+  // The app's env contract module (env: './src/env.ts'), apart from the env lists everything else reads.
+  const envModule = typeof options.env === 'string' ? options.env : undefined
+  const app = envModule ? { ...options, env: undefined } : options
+  options = { ...app }
+  const modes: ModeTable = { ...options.routes }
+  const sources = [...(options.sources ?? [])]
+  // The checks run on the app's options now (errors at once) and again on the merged ones.
+  const checkOptions = () => {
+    checkModes(modes)
+    options.layouts?.forEach(({ layout, include, exclude }, i) => {
+      if (!/^\.?\//.test(layout)) throw new Error(`clarusjs: layouts[${i}].layout "${layout}" must be a path from the app root, such as '/src/layouts/site.tscl'`)
+      // As routes' (#847): a config written in JavaScript isn't type-checked.
+      for (const [key, list] of [['include', include], ['exclude', exclude]] as const) {
+        if (list === undefined) continue
+        if (!Array.isArray(list)) throw new Error(`clarusjs: layouts[${i}].${key} must be a list of route patterns, such as ['/docs/*']`)
+        for (const pattern of list) checkPattern(pattern, `layouts[${i}].${key} pattern`)
+      }
+    })
+    for (const src of sources) {
+      if (!/^\.[\w-]+$/.test(src.extension)) throw new Error(`clarusjs: a source extension must look like ".md", got "${src.extension}"`)
+      if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')
     }
-  })
-  for (const src of sources) {
-    if (!/^\.[\w-]+$/.test(src.extension)) throw new Error(`clarusjs: a source extension must look like ".md", got "${src.extension}"`)
-    if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')
   }
+  checkOptions()
+  if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
   const extensions = ['.tscl', ...sources.map((src) => src.extension)]
   // The route folders (#1620): page folders first, then the API folders. `inPages`: a path from the root is in a page folder.
   const folders = resolveFolders(options)
@@ -199,18 +216,22 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return convert(src, code, file, { route: inPages(rel) ? routeFromFile(`/${rel}`, folders) : '', root: appRoot, addDependency: (dep) => onDependency?.(dep) })
     },
   }
-  const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
+  let fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
   // A component's stylesheet in dev (#728): note.tscl.css
-  const styleRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})\\.css(\\?|$)`)
+  let styleRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})\\.css(\\?|$)`)
   // Each component's source when it was last compiled, to tell an edit that only changed its styles (#728)
   const edits = styleEdits()
   if (options.adapter !== undefined && !['netlify', 'vercel', 'cloudflare'].includes(options.adapter)) {
     throw new Error(`clarusjs: adapter "${options.adapter}" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
   }
+  // What the plugins' setup registered (an adapter), filled in the config hook.
+  const pluginState: PluginState = {}
+  let plugins: Promise<void> | undefined
   let root = process.cwd()
   let command: 'build' | 'serve' = 'serve'
   let base = '/'
   let envWarning: string | undefined
+  let contracts: Promise<[string, EnvContract<any, any>][]> | undefined
   // `vite build` only: client entry name (see entryName) → public URL of its hashed chunk.
   // Read from the client manifest on disk, because Vite resolves config (and so creates a new plugin instance) per
   // environment: the server build cannot see state set during the client build.
@@ -250,15 +271,41 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
   const endpoints = () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server')))
   // For devtools (#1650): routes, matching and component files while the dev server runs.
-  const devtools = devtoolsApi({ endpoints,
+  // The plugins as devtools shows them: keys and env states, never values.
+  const pluginsReport = async () => devServer ? pluginReport(pluginState, devServer, await (contracts ?? Promise.resolve([])).catch(() => [])) : Promise.reject(new Error('clarusjs: plugins() needs the dev server'))
+  const devtools = devtoolsApi({ endpoints, plugins: pluginsReport,
     root: () => devServer?.config.root ?? root, files, modes: () => options.routes ?? {}, aliases: () => aliases, server: () => devServer,
     checkOptions: () => ({ sources, viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
   })
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
-    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts, folders, endpoints, devtools },
-    config(userConfig, env) {
+    api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
+    async config(userConfig, env) {
+      // Plugins first (a `clarusjs` key on any Vite plugin): what they register shapes the rest. Once per instance:
+      // Vite resolves the config again for each environment.
+      plugins ??= (async () => {
+        const ctx = { root: resolve(userConfig.root ?? process.cwd()), command: env.command, mode: env.mode }
+        await setupPlugins(userConfig.plugins, ctx, pluginState, userConfig, env)
+        if (options.adapter) {
+          const logger = createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false })
+          await legacyAdapter(options.adapter, ctx, pluginState, (m) => logger.warn(m))
+        }
+        // Plugins' options under the app's (ctx.extend), checked as the app's are; then the config hooks read them.
+        if (pluginState.extensions?.length) {
+          Object.assign(options, mergeOptions(app, pluginState.extensions))
+          Object.assign(modes, options.routes)
+          sources.splice(0, sources.length, ...(options.sources ?? []))
+          extensions.splice(1, extensions.length, ...sources.map((src) => src.extension))
+          const kinds = extensions.map((e) => e.slice(1)).join('|')
+          fileRe = new RegExp(`\\.(${kinds})(\\?|$)`)
+          styleRe = new RegExp(`\\.(${kinds})\\.css(\\?|$)`)
+          checkOptions()
+        }
+        const frozen = frozenCopy(options)
+        for (const hook of pluginState.config ?? []) await hook.run(frozen)
+      })()
+      await plugins
       building = env.command === 'build' && !env.isPreview
       preview = !!env.isPreview
       extra = (appRoot) => pluginsOf(userConfig.plugins).flatMap((p) => (p.api as { clarusComponents?: (root: string) => string[] } | undefined)?.clarusComponents?.(appRoot) ?? [])
@@ -277,6 +324,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
             { find: 'clarusjs/runtime/server', replacement: here('../runtime/server') },
             { find: 'clarusjs/runtime', replacement: here('../runtime/index') },
             { find: 'clarusjs/motion', replacement: here('../runtime/motion') },
+            // One copy, served by Vite (never pre-bundled): its browser values read import.meta.env.
+            { find: /^clarusjs\/env$/, replacement: here('../env') },
             ...own,
           ],
         },
@@ -288,10 +337,20 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const envFiles = userConfig.envDir === false ? {} : loadEnv(env.mode, resolve(projectRoot, userConfig.envDir ?? '.'), '')
       const prefixes = [userConfig.envPrefix ?? 'VITE_'].flat()
       // Browser variables come from the environment too (Vite reads VITE_ ones there), not only the files.
-      const missing = loadServerEnv({ ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }, prefixes, options.env)
+      const browserVars = { ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }
+      // The env contracts (the app's, then each plugin's), loaded once, checked against this environment.
+      // A module that fails to load (a syntax error) is reported as a problem (dev warns) and loaded again next time.
+      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: real(resolve(projectRoot, envModule)) }] : []), ...(pluginState.envs ?? [])], projectRoot)
+        .catch((e) => { contracts = undefined; throw e })
+      // The .env files' server variables reach process.env first, so the contracts see them; the browser side sees
+      // only what Vite sends the browser (its prefixes).
+      const required = loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined)
+      const sent = Object.fromEntries(Object.entries(browserVars).filter(([k]) => prefixes.some((p) => k.startsWith(p))))
+      const contractProblem = await contracts.then((c) => checkContracts(c, process.env, sent), (e: Error) => `clarusjs: env: ${e.message}`)
+      const missing = [required, contractProblem].filter(Boolean).join('\n') || undefined
       if (missing && env.command === 'build' && !env.isPreview) throw new Error(missing)
       envWarning = missing && !env.isPreview ? missing : undefined
-      if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env)
+      if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption)
       // Packages that ship components are bundled for server rendering: Node can't load a .tscl file itself.
       const shipping = new Set<string>()
       // What a long first read is doing (a large Markdown site: minutes, before Vite prints anything). The config is
@@ -322,7 +381,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           if (include.length) config.optimizeDeps = { include }
         }
         // Vercel and Cloudflare run the server with nothing installed: every dependency goes in the bundle.
-        if (options.adapter === 'vercel' || options.adapter === 'cloudflare') config.ssr = { noExternal: true }
+        if (pluginState.adapter?.ssrNoExternal) config.ssr = { noExternal: true }
       }
       if (env.command !== 'build') return config
       if (userConfig.base !== undefined && !userConfig.base.startsWith('/') && !/^https?:\/\//.test(userConfig.base)) {
@@ -446,7 +505,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
       try {
-        await buildApp(builder, options, files, readMs, aliases)
+        await buildApp(builder, options, files, readMs, aliases, pluginState)
       } finally {
         buildConversions = buildInputs = undefined
         // A builder can run buildApp() again: the next build lists folders, names and real paths afresh (a component
@@ -503,6 +562,18 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const importer = this.getModuleInfo?.(id)?.importers?.[0]
         this.error(serverOnlyMessage(server, importer && relative(root, importer)))
       }
+      // The browser app (runtime/app.ts): in the browser, filled with the plugins' browser makers (none: as it is, 0 B);
+      // on the server, a read is an error naming it a browser value.
+      if (id.replace(/\?.*$/, '').replace(/\\/g, '/') === APP) {
+        const code = readFileSync(here('../runtime/app'), 'utf8')
+        if (this.environment?.config.consumer !== 'client') {
+          return code + `\nObject.setPrototypeOf(app, new Proxy({}, { get(t, k, r) { if (typeof k === 'string' && k !== 'then' && k !== 'toJSON' && !(k in Object.prototype)) throw new Error(\`clarusjs: app.\${k} is a browser value: read it in an event handler or under if (browser), or load the data and pass it as a prop\`); return Reflect.get(t, k, r) } }))\n`
+        }
+        const browser = (pluginState.provides ?? []).filter((p) => p.point === 'browser')
+        if (!browser.length) return null
+        return browser.map((p, i) => `import __cl_browser${i} from ${JSON.stringify(p.module.replace(/\\/g, '/'))}\n`).join('') + code +
+          `\nfillApp(app, [${browser.map((p, i) => `[${JSON.stringify(p.owner)}, __cl_browser${i}]`).join(', ')}], import.meta.env)\n`
+      }
       // A component's stylesheet in dev (#728): its compiled CSS; Vite's CSS pipeline takes it from here.
       if (styleRe.test(id)) {
         const file = id.replace(/\?.*$/, '').slice(0, -STYLE_SUFFIX.length)
@@ -523,10 +594,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(relative(root, file).split(sep).join('/'))) return null
         return readFileSync(file, 'utf8')
       }
-      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls() })
+      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls(), provides: pluginState.provides, envs: [...(envModule ? [{ owner: 'app', module: real(resolve(root, envModule)) }] : []), ...(pluginState.envs ?? [])] })
     } },
     transform: {
-      filter: { id: fileRe },
+      filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged
       async handler(raw, id) {
         // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
         if (/[?&](raw|url|inline)\b/.test(id)) return null

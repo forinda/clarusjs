@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { expect, test } from 'vitest'
-import { writeCloudflareWorker } from '../src/vite/cloudflare.ts'
+import { writeCloudflareWorker } from '../src/cloudflare.ts'
 
 function site(redirects?: string): string {
   const client = mkdtempSync(resolve(tmpdir(), 'clarus-cf-frag-'))

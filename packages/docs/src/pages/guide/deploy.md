@@ -41,13 +41,31 @@ A URL already under the base is left as it is, so `href()` and hand-written `/do
 | Host | Static pages | Server routes | Setup |
 |---|---|---|---|
 | Any static host (GitHub Pages, S3, nginx, Caddy…) | yes | no | upload `dist/client` |
-| [Netlify](#netlify) | yes | `adapter: 'netlify'` | `netlify.toml` |
-| [Vercel](#vercel) | yes | `adapter: 'vercel'` | build command only |
-| [Cloudflare](#cloudflare) | yes | `adapter: 'cloudflare'` | Pages, or `wrangler.jsonc` |
+| [Netlify](#netlify) | yes | `netlify()` | `netlify.toml` |
+| [Vercel](#vercel) | yes | `vercel()` | build command only |
+| [Cloudflare](#cloudflare) | yes | `cloudflare()` | Pages, or `wrangler.jsonc` |
 | [Node](#node) (VPS, Fly.io, Render, Railway) | yes | yes | `clarusjs serve` |
 | [Docker](#docker) | yes | yes | the Dockerfile below |
 
 A site's pages are static unless the [`routes`](/reference/vite-plugin#routes) option makes some `'server'`. Endpoints (`.ts` files under `src/pages`) always run per request, so a site with one needs a host from the lower rows.
+
+### Adapters {since=0.34.0}
+
+The Netlify, Vercel and Cloudflare adapters are in `@clarusjs/deploy`, one import per host. Each is a Vite plugin: add it next to `clarusjs()`. A build takes one adapter.
+
+```sh
+pnpm add -D @clarusjs/deploy
+```
+
+```ts [vite.config.ts]
+import { defineConfig } from 'vite'
+import clarusjs from 'clarusjs/vite'
+import netlify from '@clarusjs/deploy/netlify'
+
+export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'server' } }), netlify()] })
+```
+
+Before 0.34 an adapter was the plugin's `adapter` option (`adapter: 'netlify'`). That option still works with `@clarusjs/deploy` installed, and the build warns with the line to write instead. It goes in 1.0. Adapters are built on clarusjs's plugin API, which is experimental: a host can ship its own adapter the same way (see [Plugins](/reference/plugins)).
 
 ## Any static host
 
@@ -110,7 +128,7 @@ For a static site, publish `dist/client`:
   publish = "dist/client"
 ```
 
-For server routes, set `adapter: 'netlify'`. The build then also writes `.netlify/v1/functions/clarusjs-server.mjs`, one function for every server route and endpoint, through Netlify's Frameworks API. Static files are served first. Netlify reads `_headers` and `_redirects` from the published folder itself.
+For server routes, add `netlify()` from `@clarusjs/deploy/netlify` to `plugins`. The build then also writes `.netlify/v1/functions/clarusjs-server.mjs`, one function for every server route and endpoint, through Netlify's Frameworks API. Static files are served first. Netlify reads `_headers` and `_redirects` from the published folder itself.
 
 In a monorepo, set the site's package directory, in Netlify's settings, to the folder with `vite.config.ts`, where the adapter writes its function, and don't also set Netlify's `base` to it. This site deploys that way:
 
@@ -130,10 +148,12 @@ Netlify sends `/404.html`, with status 404, for any address with no file and no 
 
 ## Vercel {since=0.17.0}
 
-Set `adapter: 'vercel'`. The build writes Vercel's Build Output API to `.vercel/output`: static files, one function for server routes, and routes for your headers, redirects and 404 page.
+Add `vercel()` from `@clarusjs/deploy/vercel` to `plugins`. The build writes Vercel's Build Output API to `.vercel/output`: static files, one function for server routes, and routes for your headers, redirects and 404 page.
 
 ```ts [vite.config.ts]
-clarusjs({ adapter: 'vercel', routes: { '/account/*': 'server' } })
+import vercel from '@clarusjs/deploy/vercel'
+
+plugins: [clarusjs({ routes: { '/account/*': 'server' } }), vercel()]
 ```
 
 Vercel aborts `request.signal` when the visitor goes away only for functions opted in with `supportsCancellation`, a setting Vercel documents for `vercel.json`, not for the build output clarusjs writes. Until that's supported, a page on Vercel runs to the end even after its visitor has left.
@@ -142,12 +162,14 @@ In the Vercel project, set the build command to `vite build` (or `npm run build`
 
 ## Cloudflare {since=0.17.0}
 
-Set `adapter: 'cloudflare'`. The build adds a worker for server routes to `dist/client`, and Cloudflare serves everything else as static files, with your headers and redirects.
+Add `cloudflare()` from `@clarusjs/deploy/cloudflare` to `plugins`. The build adds a worker for server routes to `dist/client`, and Cloudflare serves everything else as static files, with your headers and redirects.
 
 With [fragment navigation](/guide/fragment-navigation) on, the build also adds two rules to `_redirects` (after your exact redirects, before the rest) that serve each `index.frag.html` as it is. Cloudflare otherwise answers a `.html` path with a redirect to the path without it, and a fragment request doesn't follow redirects, so every navigation would load the whole page. On Workers this holds for the default `html_handling` and `drop-trailing-slash`; with `"html_handling": "none"` in your wrangler config the files are served as they are and the build adds no rules; `force-trailing-slash` redirects fragments either way, so fragment navigation needs another setting.
 
 ```ts [vite.config.ts]
-clarusjs({ adapter: 'cloudflare', routes: { '/account/*': 'server' } })
+import cloudflare from '@clarusjs/deploy/cloudflare'
+
+plugins: [clarusjs({ routes: { '/account/*': 'server' } }), cloudflare()]
 ```
 
 **Pages:** set the build command to `vite build` and the output directory to `dist/client`, or run `wrangler pages deploy dist/client`. Turn on the `nodejs_compat` compatibility flag, because the server uses `AsyncLocalStorage`, and `enable_request_signal`, so that `request.signal` aborts when the visitor goes away and a page stops between its steps. A compatibility date of 2026-11-17 or later has it on by default.

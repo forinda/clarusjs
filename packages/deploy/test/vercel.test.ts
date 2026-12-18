@@ -8,17 +8,11 @@ import { pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { createBuilder } from 'vite'
 import { beforeAll, expect, test } from 'vitest'
-import clarusjs from '../src/vite/plugin.ts'
-import { unscoped } from './helpers.ts'
+import clarusjs from 'clarusjs/vite'
+import vercel from '../src/vercel.ts'
+import { quiet, site as app, unscoped } from './helpers.ts'
 
-function site(files: Record<string, string>) {
-  const root = mkdtempSync(resolve(tmpdir(), 'clarus-vercel-'))
-  for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
-  mkdirSync(resolve(root, 'node_modules'))
-  symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  return root
-}
-const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+const site = (files: Record<string, string>) => app(files, 'clarus-vercel-')
 
 type Route = { src?: string; dest?: string; headers?: Record<string, string>; status?: number; continue?: boolean; handle?: string }
 type Fn = { default: { fetch(r: Request): Promise<Response> } }
@@ -82,8 +76,8 @@ beforeAll(async () => {
     'src/pages/account/[id].load.ts': "export function load({ params, request }) { return { id: params.id, agent: request.headers.get('user-agent') } }",
     'src/pages/api/hello.ts': "export function GET({ request }) { return Response.json({ hello: new URL(request.url).searchParams.get('name') }) }",
   })
-  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({
-    adapter: 'vercel', routes: { '/account/*': 'server' }, redirects: { '/old': '/about' }, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/about': { 'X-Robots-Tag': 'noindex' } },
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [vercel(), clarusjs({
+    routes: { '/account/*': 'server' }, redirects: { '/old': '/about' }, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/about': { 'X-Robots-Tag': 'noindex' } },
   })] })).buildApp()
   output = resolve(root, '.vercel/output')
   // The function on its own, away from the app's node_modules: as Vercel runs it, nothing to install.
@@ -142,7 +136,7 @@ test('routes: static pages (with and without the slash), redirects, headers, ser
 
 test('without server routes: static output and routes only, no function', async () => {
   const plain = site({ 'src/pages/index.tscl': '<h1>Home</h1>' })
-  await (await createBuilder({ root: plain, configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'vercel' })] })).buildApp()
+  await (await createBuilder({ root: plain, configFile: false, customLogger: quiet, plugins: [clarusjs(), vercel()] })).buildApp()
   expect(existsSync(resolve(plain, '.vercel/output/static/index.html'))).toBe(true)
   expect(existsSync(resolve(plain, '.vercel/output/functions'))).toBe(false)
   expect(JSON.parse(readFileSync(resolve(plain, '.vercel/output/config.json'), 'utf8')).routes.some((r: Route) => r.dest === '/clarusjs-server')).toBe(false)
@@ -150,7 +144,7 @@ test('without server routes: static output and routes only, no function', async 
 
 test('under a base: static files and clean URLs under it', async () => {
   const docs = site({ 'src/pages/index.tscl': '<h1>Docs</h1>', 'src/pages/guide.tscl': '<h1>Guide</h1>' })
-  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'vercel' })] })).buildApp()
+  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), vercel()] })).buildApp()
   const out = resolve(docs, '.vercel/output')
   expect(JSON.parse(readFileSync(resolve(out, 'config.json'), 'utf8')).overrides).toEqual({ 'docs/index.html': { path: 'docs' }, 'docs/guide/index.html': { path: 'docs/guide' } })
   for (const path of ['/docs', '/docs/', '/docs/guide/']) expect((await emulate(out, undefined, `https://site.example${path}`)).status, path).toBe(200)
@@ -158,7 +152,7 @@ test('under a base: static files and clean URLs under it', async () => {
 
 test('a full-URL (CDN) base moves only the assets: static pages stay at the root (#653)', async () => {
   const cdn = site({ 'src/pages/index.tscl': '<h1>Docs</h1>' })
-  await (await createBuilder({ root: cdn, base: 'https://cdn.example/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'vercel' })] })).buildApp()
+  await (await createBuilder({ root: cdn, base: 'https://cdn.example/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), vercel()] })).buildApp()
   const out = resolve(cdn, '.vercel/output')
   expect(JSON.parse(readFileSync(resolve(out, 'config.json'), 'utf8')).overrides ?? {}).not.toHaveProperty('docs/index.html')
   expect(existsSync(resolve(out, 'static/index.html'))).toBe(true)

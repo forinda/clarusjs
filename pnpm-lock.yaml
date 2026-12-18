@@ -256,9 +256,6 @@ importers:
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
-      miniflare:
-        specifier: ^5.20261210.0
-        version: 5.20261210.0(@types/node@26.6.12)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -305,6 +302,45 @@ importers:
       clarusjs:
         specifier: workspace:^
         version: link:../clarusjs
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.12)(@vitejs/devtools@0.9.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.2)
+
+  packages/create-plugin:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      clarusjs:
+        specifier: workspace:^
+        version: link:../clarusjs
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.12)(@vitejs/devtools@0.9.2)(jiti@2.7.0)(yaml@2.9.1)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.2)
+
+  packages/deploy:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      clarusjs:
+        specifier: workspace:^
+        version: link:../clarusjs
+      miniflare:
+        specifier: ^5.20261210.0
+        version: 5.20261210.0(@types/node@26.6.12)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -384,6 +420,9 @@ importers:
       '@clarusjs/content':
         specifier: workspace:*
         version: link:../content
+      '@clarusjs/deploy':
+        specifier: workspace:*
+        version: link:../deploy
       '@clarusjs/eslint-plugin':
         specifier: workspace:*
         version: link:../eslint-plugin

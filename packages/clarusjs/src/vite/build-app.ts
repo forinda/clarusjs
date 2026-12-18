@@ -7,15 +7,13 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
+import { parseRoute, type BuildStep, type PluginState, type SiteBuild } from '../plugin.ts'
 import { prerender, routeToFile, writeFlatPages } from './build.ts'
 import { isClientShell, writeManifest } from './manifest.ts'
-import { writeNetlifyFunction } from './netlify.ts'
-import { writeVercelOutput } from './vercel.ts'
-import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
 import { secretsIn } from './server-only.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
-import { checkHeaders, headerConflicts, headersFor, readHeaders, writeHeaders } from './headers.ts'
+import { checkHeaders, headerConflicts, headersCode, headersFor, readHeaders, writeHeaders } from './headers.ts'
 import { cspHeader } from './csp.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
@@ -23,14 +21,14 @@ import { islandWhy, mayShip, routeParts, type Files } from './graph.ts'
 import type { Alias } from './aliases.ts'
 import { checkRouteClash, endpointFiles } from './server-entry.ts'
 import type { ClarusOptions } from './options.ts'
-import { duration, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
+import { duration, fingerprint, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
 import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
 
 /**
  * The plugin's buildApp: the whole build, in order (the server build needs the client's hashed URLs, prerendering the
  * server build). `readMs`: how long the config hook took to read the components, for the closing line.
  */
-export async function buildApp(builder: ViteBuilder, options: ClarusOptions, files: Files, readMs = 0, aliases: Alias[] = []): Promise<void> {
+export async function buildApp(builder: ViteBuilder, options: ClarusOptions, files: Files, readMs = 0, aliases: Alias[] = [], plugins: PluginState = {}): Promise<void> {
   const { client, ssr } = builder.environments
   if (!client || !ssr) return
   // vite build --watch: Vite's own per-environment watchers would rebuild client and server separately, in any
@@ -146,6 +144,30 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeFileSync(resolve(out, routeToFile('/500')), html)
       writeFileSync(resolve(out, '500.html'), html)
     }
+    // The pages step (BuildStep): site files, before the CSP, _headers, secret check and precompression.
+    const hooks = plugins.hooks ?? []
+    let flat = false // asked for in the pages step; written after its last hook, so every change reaches the copies
+    const siteBuild = (step: BuildStep, owner: string): SiteBuild => {
+      const final = (what: string) => {
+        if (step === 'pages') throw new Error(`clarusjs: ${owner}: ${what}() in the pages step: _headers is written after it; read it in package`)
+      }
+      return {
+        root: resolve(builder.config.root), client: out, server: { dir: dirname(entry), entry }, serverRoutes: server.map((s) => parseRoute(s.route)),
+        base: basePath(builder.config.base), fragments: options.fragments === true,
+        writeFile(path, text) {
+          const file = resolve(out, path)
+          mkdirSync(dirname(file), { recursive: true })
+          writeFileSync(file, text)
+          // A page a pages hook writes is a page: the link check and the sitemap see it (its markers stay).
+          const page = step === 'pages' && /(^|\/)index\.html$/.test(path) ? `/${path.replace(/\/?index\.html$/, '')}` : undefined
+          if (page && !routes.includes(page)) { routes.push(page); pageRoutes.push(page); markers.set(page, { out: false }) }
+        },
+        writeFlatPages: () => { if (step === 'pages') flat = true; else writeFlatPages(out, routes, server.map((s) => s.route)) },
+        readHeaders: () => (final('readHeaders'), readHeaders(out)), headersCode: () => (final('headersCode'), headersCode(out)),
+      }
+    }
+    for (const hook of hooks) if (hook.step === 'pages') await hook.run(siteBuild('pages', hook.owner))
+    if (flat) writeFlatPages(out, routes, server.map((s) => s.route))
     // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
     if (options.csp && options.headers === false) throw new Error('clarusjs: csp is sent in _headers: it needs headers (not false)')
     if (options.headers !== false) {
@@ -279,18 +301,30 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
     }
     // Before precompressing, so the copies get their .br/.gz too.
-    if (options.adapter === 'netlify' || options.adapter === 'cloudflare') writeFlatPages(out, routes, server.map((s) => s.route))
-    if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })
     // A secret from the environment in what visitors download (island state, a bundled module): the build stops.
     const leaked = secretsIn(out, process.env, [builder.config.envPrefix ?? 'VITE_'].flat())
     if (leaked.length) throw new Error(`clarusjs: a secret is in the built site, readable by any visitor: ${leaked.join(', ')}. Keep it in load(), an endpoint or <script server>`)
     if (options.compress) precompress(out)
-    // Adapters last: they copy dist/client as it ships (no .vite manifest). The base's path: an absolute base
-    // (https://cdn.example/docs/) is served at /docs/.
-    if (options.adapter === 'vercel') writeVercelOutput(builder.config.root, out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
-    if (options.adapter === 'cloudflare') writeCloudflareWorker(out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true, builder.config.root)
+    // The package step: host output. dist/client stays as checked, but for an adapter's hostFiles (checked again).
+    const checked = fingerprint(out)
+    let hostChanged = false
+    for (const hook of hooks) {
+      if (hook.step !== 'package') continue
+      await hook.run(siteBuild('package', hook.owner))
+      const host = (file: string) => hook.hostFiles.some((h) => h.endsWith('/') ? file.startsWith(h) : file === h)
+      const now = fingerprint(out)
+      const changed = [...new Set([...checked.keys(), ...now.keys()])].filter((f) => checked.get(f) !== now.get(f))
+      const unsealed = changed.filter((f) => !host(f))
+      if (unsealed.length) throw new Error(`clarusjs: ${hook.owner} changed dist/client after the build checked it: ${unsealed.join(', ')}. Write site files in the pages step; an adapter declares its host files (hostFiles)`)
+      if (changed.length) hostChanged = true
+      for (const f of changed) now.has(f) ? checked.set(f, now.get(f)!) : checked.delete(f)
+    }
+    if (hostChanged) {
+      const late = secretsIn(out, process.env, [builder.config.envPrefix ?? 'VITE_'].flat())
+      if (late.length) throw new Error(`clarusjs: a secret is in the built site, readable by any visitor: ${late.join(', ')}. Keep it in load(), an endpoint or <script server>`)
+    }
     const still = (o: { file: string; text: string }): boolean => { try { return readFileSync(o.file, 'utf8') === o.text } catch { return false } }
     if (openapi && !still(openapi)) throw new Error(`openapi: ${openapi.path} is also written by the build (replaced or removed after the document): choose another path`)
     // Where the time went: a slow build shows which phase to look at. Reading happens in the config hook, before

@@ -1,0 +1,72 @@
+{
+  "name": "@clarusjs/deploy",
+  "version": "0.0.0",
+  "description": "Deployment adapters for clarusjs: Netlify, Vercel and Cloudflare, each a Vite plugin (import netlify from '@clarusjs/deploy/netlify').",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    "./netlify": "./src/netlify.ts",
+    "./vercel": "./src/vercel.ts",
+    "./cloudflare": "./src/cloudflare.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./netlify": {
+        "types": "./dist/netlify.d.ts",
+        "default": "./dist/netlify.js"
+      },
+      "./vercel": {
+        "types": "./dist/vercel.d.ts",
+        "default": "./dist/vercel.js"
+      },
+      "./cloudflare": {
+        "types": "./dist/cloudflare.d.ts",
+        "default": "./dist/cloudflare.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "peerDependencies": {
+    "clarusjs": "workspace:^"
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forinda/clarusjs.git",
+    "directory": "packages/deploy"
+  },
+  "keywords": [
+    "clarusjs",
+    "deploy",
+    "adapter",
+    "netlify",
+    "vercel",
+    "cloudflare",
+    "vite"
+  ],
+  "homepage": "https://clarusjs.com",
+  "bugs": {
+    "url": "https://github.com/forinda/clarusjs/issues"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "clarusjs": "workspace:^",
+    "miniflare": "^5.20261210.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

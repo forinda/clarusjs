@@ -25,7 +25,7 @@ A docs site made only of Markdown pages needs no server: no server routes, so no
 ## Hosts
 
 - **Netlify and Cloudflare Pages:** connect the repository and set the two settings above. Both read the `_headers` and `_redirects` files the build writes. See [Netlify](/guide/deploy#netlify) and [Cloudflare](/guide/deploy#cloudflare).
-- **Vercel:** set [`adapter: 'vercel'`](/guide/deploy#vercel) in `clarusjs()`. The build then writes Vercel's own output (`.vercel/output`), with your headers and redirects as its routes; Vercel doesn't read `_headers` or `_redirects`.
+- **Vercel:** install `@clarusjs/deploy` and add [`vercel()`](/guide/deploy#vercel) to `plugins`, next to `clarusjs()`. The build then writes Vercel's own output (`.vercel/output`), with your headers and redirects as its routes; Vercel doesn't read `_headers` or `_redirects`.
 - **GitHub Pages:** build in a workflow and upload `dist/client`. A project site lives under a path (`user.github.io/my-lib/`): build with that base (below).
 - **Your own server** (nginx, Caddy, Apache): serve `dist/client` with clean URLs and `404.html` for unknown paths. [Any static host](/guide/deploy#any-static-host) has the configs.
 

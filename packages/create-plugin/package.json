@@ -1,0 +1,51 @@
+{
+  "name": "@clarusjs/create-plugin",
+  "version": "0.0.0",
+  "description": "Scaffold a clarusjs plugin: pnpm create @clarusjs/plugin my-plugin. The package it writes passes checkPlugin() from the start.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "create-plugin": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm build"
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forinda/clarusjs.git",
+    "directory": "packages/create-plugin"
+  },
+  "keywords": [
+    "clarusjs",
+    "clarusjs-plugin",
+    "create",
+    "scaffold",
+    "vite"
+  ],
+  "homepage": "https://clarusjs.com",
+  "bugs": {
+    "url": "https://github.com/forinda/clarusjs/issues"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "clarusjs": "workspace:^",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

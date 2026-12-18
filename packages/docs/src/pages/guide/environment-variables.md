@@ -86,6 +86,10 @@ clarusjs({
 
 `process.env.API_KEY` is then a `string`, not `string | undefined`, and `import.meta.env.VITE_SEARCH_URL` is known. A typo is a type error.
 
+## Typed contracts {since=0.34.0}
+
+For parsed values (numbers, booleans, defaults) and variables that plugins declare, point `env` at an [env contract](/reference/env) instead of the lists: `clarusjs({ env: './src/env.ts' })`. It is checked at build, in dev and again when the server starts. Experimental.
+
 ## Variables clarusjs reads
 
 On Node (`clarusjs serve`, and `createListener()`, the dev server and `vite preview` for `BODY_LIMIT`):

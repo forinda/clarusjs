@@ -55,6 +55,9 @@ export type ClarusOptions = {
    * Where server routes deploy. 'netlify': a Netlify Function (Frameworks API) next to the static files. 'vercel': the
    * Build Output API in .vercel/output (static files, one Node function, routes), with the server bundled.
    * 'cloudflare': a worker in dist/client/_worker.js/ and _routes.json (Pages, or a Worker with static assets).
+   * Needs `@clarusjs/deploy` installed.
+   * @deprecated Add the adapter to `plugins` instead: `import netlify from '@clarusjs/deploy/netlify'`, then
+   * `plugins: [clarusjs(), netlify()]`. The option goes in 1.0.
    * @see https://clarusjs.com/guide/deploy
    */
   adapter?: 'netlify' | 'vercel' | 'cloudflare'
@@ -124,9 +127,11 @@ export type ClarusOptions = {
    * The environment variables the site needs: `{ server: ['DATABASE_URL'], browser: ['VITE_API_URL'] }`. `vite build`
    * fails naming any that is missing (dev warns), and `.clarusjs/env.d.ts` types them as strings. Browser ones start
    * with Vite's prefix (VITE_). Server code reads every .env variable from process.env, whether named here or not.
+   * Or an env contract's module (`'./src/env.ts'`, exporting `defineEnv()` from `clarusjs/env`): typed, parsed values,
+   * checked at build, in dev and when the server starts.
    * @see https://clarusjs.com/guide/environment-variables
    */
-  env?: EnvOption
+  env?: EnvOption | string
   /**
    * Every page's <head>: `titleTemplate` ('%s · Site') wraps the document title, `tags` are added unless the page has
    * its own with the same key. Anything else: export `transformHead(head, page)` from src/head.ts.

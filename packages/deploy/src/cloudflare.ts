@@ -5,21 +5,44 @@
 // @see https://developers.cloudflare.com/pages/functions/advanced-mode/
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { segmentParam } from '../server/handler.ts'
-import { headersCode } from './headers.ts'
+import type { AdapterRoute, ClarusPlugin } from 'clarusjs/plugin'
+
+/**
+ * Deploy to Cloudflare: `plugins: [clarusjs(), cloudflare()]`. A worker in dist/client/_worker.js/ and _routes.json
+ * (Pages, or a Worker with static assets), with every dependency bundled into it.
+ * @experimental
+ */
+export default function cloudflare(): ClarusPlugin {
+  return {
+    name: '@clarusjs/deploy/cloudflare',
+    clarusjs: {
+      setup(ctx) {
+        ctx.adapter({
+          id: '@clarusjs/deploy/cloudflare',
+          ssrNoExternal: true,
+          // Host files the package step writes in dist/client: Cloudflare reads them; visitors don't get them
+          // (.assetsignore keeps the worker out of the assets). _redirects gains the fragment rules.
+          hostFiles: ['_worker.js/', '_routes.json', '.assetsignore', '_redirects'],
+          pages: (build) => build.writeFlatPages(),
+          package: (build) => writeCloudflareWorker(build.client, build.server.dir, build.serverRoutes, build.base, build.fragments, build.root, build.headersCode()),
+        })
+      },
+    },
+  }
+}
 
 const WORKER = '_worker.js'
 
-/** '/account/[id]' → ['/account/*']; '/api/hello' → ['/api/hello', '/api/hello/'] (Pages routes: * only). */
-export function cloudflareRoutes(route: string, prefix: string, fragments = false): string[] {
-  const segments = route.split('/')
-  const at = segments.findIndex((seg) => segmentParam(seg))
+/** @internal '/account/[id]' → ['/account/*']; '/api/hello' → ['/api/hello', '/api/hello/'] (Pages routes: * only). */
+export function cloudflareRoutes(route: AdapterRoute, prefix: string, fragments = false): string[] {
+  const segments = route.segments.map((seg) => seg.text)
+  const at = route.segments.findIndex((seg) => seg.param)
   // ponytail: a [param] becomes * for everything after it (Pages has no one-segment wildcard); the handler 404s the
   // rest. Pages allows 100 include rules: a site with more server routes should group them under a folder.
   // A [[...rest]] answers its folder too (/docs/* doesn't match /docs).
   const folder = segments.slice(0, at).join('/')
-  if (at !== -1) return [...(segmentParam(segments[at]!)!.rest === 2 && folder ? [`${prefix}${folder}`] : []), `${prefix}${folder}/*`]
-  const path = route === '/' ? '' : route
+  if (at !== -1) return [...(route.segments[at]!.param!.rest === 2 && folder ? [`${prefix}${folder}`] : []), `${prefix}${folder}/*`]
+  const path = route.path === '/' ? '' : route.path
   return [...(path ? [`${prefix}${path}`] : []), `${prefix}${path}/`, ...(fragments ? [`${prefix}${path}/index.frag.html`] : [])]
 }
 
@@ -43,7 +66,8 @@ function serveFragments(client: string, root?: string): void {
   writeFileSync(file, [...lines.filter(exact), ...FRAGMENT_RULES, ...lines.filter((l) => !exact(l))].join('\n').replace(/\n*$/, '\n'))
 }
 
-export function writeCloudflareWorker(client: string, server: string, serverRoutes: string[], base: string, fragments = false, root?: string): void {
+/** @internal */
+export function writeCloudflareWorker(client: string, server: string, serverRoutes: AdapterRoute[], base: string, fragments = false, root?: string, headers = ''): void {
   const worker = resolve(client, WORKER)
   const routesFile = resolve(client, '_routes.json')
   rmSync(worker, { recursive: true, force: true })
@@ -59,7 +83,7 @@ export function writeCloudflareWorker(client: string, server: string, serverRout
     "import handler from './server/index.mjs'",
     `const base = ${JSON.stringify(prefix)}`,
     // Pages applies _headers to static files only: the worker applies them to what it answers.
-    headersCode(client),
+    headers,
     // A static file, under the base: the assets' redirects (a page without its trailing slash) are root-relative, so
     // they get the base back, and a missing file gets the site's 404.html rather than an empty 404 (#917).
     'async function files(env, url, request) {',

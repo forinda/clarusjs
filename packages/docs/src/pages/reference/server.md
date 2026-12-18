@@ -117,6 +117,27 @@ declare module 'clarusjs/server' {
 }
 ```
 
+## useLocals() {since=0.34.0}
+
+```ts
+function useLocals(): Locals
+```
+
+This request's [locals](#locals), anywhere on the server while it runs: a helper module, a component's script while it renders. The same object `load()`, guards and `handle()` get, with the values [plugins provide](/reference/plugins#provide). Outside a request it throws.
+
+```ts
+import { useLocals } from 'clarusjs/server'
+export const currentUser = () => useLocals().user
+```
+
+## app {since=0.34.0}
+
+```ts
+const app: App
+```
+
+The values [plugins provide](/reference/plugins#provide) to the whole server, each made on first read and kept for the process. A plugin types what it adds by augmenting `App` in `clarusjs/server`. Experimental.
+
 ## handle()
 
 ```ts
@@ -544,4 +565,4 @@ export default { fetch: (request: Request) => handler.fetch(request) }
 
 Pages answer `GET` and `HEAD`. Any other method gets 405 with `Allow: GET, HEAD`, and `OPTIONS` gets 204 with the same header.
 
-With `adapter: 'netlify'`, the build writes that function for you (see [Vite plugin](/reference/vite-plugin#adapter)).
+With `netlify()` from `@clarusjs/deploy` in `plugins`, the build writes that function for you (see [Deploy](/guide/deploy#netlify)).
