@@ -206,12 +206,12 @@ export default () => definePlugin({
 })
 ```
 
-- **`id`:** letters, digits, `-` and `_`, unique across plugins. Two plugins using one id stop the dev server, naming both.
+- **`id`:** letters, digits, `-` and `_`, unique across plugins. Two plugins using one id is an error naming both.
 - **`title`:** shown on the dock entry or the button.
 - **`icon`** (optional): an Iconify name (`ph:database`) or an image URL, for the Vite DevTools dock. Default: a puzzle piece.
-- **`url`:** a path on the dev server, starting with `/`. Another origin, or a scheme such as `javascript:`, is an error.
+- **`url`:** a path on the dev server, starting with `/`. Another origin, a scheme such as `javascript:`, or a tab or line break in it is an error.
 
-With [Vite DevTools](/guide/devtools#set-up), each panel is a dock entry of its own, in the hub's `app` category. Without it, the plugin's card on the devtools' **Plugins** tab has a button that opens the panel in a frame. Panels exist only while `vite dev` runs: a build ignores them.
+With [Vite DevTools](/guide/devtools#set-up), each panel is a dock entry of its own, in the hub's `app` category. Without it, the plugin's card on the devtools' **Plugins** tab has a button that opens the panel in a frame. Panels show only while `vite dev` runs. They're checked wherever setup runs, so a bad panel also fails `vite build` and is reported by `clarusjs check`.
 
 ## The build pipeline
 

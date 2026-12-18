@@ -258,7 +258,7 @@ test('devtools.panel: recorded with its plugin; a url off the dev server, a bad 
   await setupPlugins([panel('clarusjs-db', { id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' })], { root: '/', command: 'serve', mode: 'development' }, state)
   expect(state.panels).toEqual([{ owner: 'clarusjs-db', id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' }])
   const serve = { root: '/', command: 'serve' as const, mode: 'development' }
-  for (const url of ['https://evil.example/', '//evil.example/', '/\\evil.example/', 'javascript:alert(1)', '__db/']) {
+  for (const url of ['https://evil.example/', '//evil.example/', '/\\evil.example/', '/\t/evil.example/', '/\n/evil.example/', 'javascript:alert(1)', '__db/']) {
     await expect(setupPlugins([panel('clarusjs-db', { id: 'db', title: 'Database', url })], serve, {})).rejects.toThrow(`clarusjs: clarusjs-db: devtools.panel() url '${url}' must be a path on the dev server, starting with /`)
   }
   await expect(setupPlugins([panel('clarusjs-db', { id: 'my db', title: 'Database', url: '/__db/' })], serve, {})).rejects.toThrow("clarusjs: clarusjs-db: devtools.panel() id 'my db': use letters, digits, - and _")

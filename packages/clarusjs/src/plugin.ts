@@ -251,8 +251,9 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
         panel({ id, title, icon, url }) {
           live('devtools.panel')
           if (!/^[\w-]+$/.test(id)) throw new Error(`clarusjs: ${name}: devtools.panel() id '${id}': use letters, digits, - and _`)
-          // Its own page on the dev server: never another origin (// and /\ are one to a browser), nor a scheme the iframe would run.
-          if (!/^\/(?![/\\])/.test(url)) throw new Error(`clarusjs: ${name}: devtools.panel() url '${url}' must be a path on the dev server, starting with /`)
+          // Its own page on the dev server: never another origin (// and /\ are one to a browser, which also drops tabs and
+          // line breaks from URLs), nor a scheme the iframe would run.
+          if (!/^\/(?![/\\])/.test(url) || /[\u0000-\u001f\u007f]/.test(url)) throw new Error(`clarusjs: ${name}: devtools.panel() url '${url}' must be a path on the dev server, starting with /`)
           const first = state.panels?.find((p) => p.id === id)
           if (first) throw new Error(`clarusjs: ${first.owner} and ${name} both add the devtools panel '${id}'`)
           ;(state.panels ??= []).push({ owner: name, id, title, ...(icon ? { icon } : {}), url })
