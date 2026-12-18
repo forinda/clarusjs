@@ -1,0 +1,95 @@
+// Values plugins provide (ctx.provide): the server app, made once per process, and each request's locals, made per
+// request. Each maker module maps keys to makers, so every key is known (and checked for clashes) before anything runs,
+// and a value is made only when something reads it, then kept.
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { Cookies, Locals, Platform } from './handler.ts'
+
+/**
+ * Values plugins provide to the whole server, made once on first read: `import { app } from 'clarusjs/server'`.
+ * A plugin types what it adds: `declare module 'clarusjs/server' { interface App { db: Pool } }`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#provide
+ */
+export interface App {}
+
+type Env = Record<string, string | undefined>
+/**
+ * A server maker module's default export: each key's maker, run on first read of `app.<key>`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#provide
+ */
+export type ServerMakers = Record<string, (context: { env: Env; mode: string }) => unknown>
+/**
+ * A request maker module's default export: each key's maker, run on first read of `useLocals().<key>` in a request.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#provide
+ */
+export type RequestMakers = Record<string, (context: { request: Request; cookies: Cookies; app: App; platform?: Platform; env: Env }) => unknown>
+/** @internal What the generated server entry passes createHandler: each plugin's makers, in setup order. */
+export type Providers = { server?: [owner: string, makers: ServerMakers][]; request?: [owner: string, makers: RequestMakers][] }
+
+// On globalThis: clarusjs/server may be loaded twice (the app's import and the server entry's), and both see one app.
+const g = globalThis as { __clApp?: App; __clLocals?: AsyncLocalStorage<Locals> }
+/**
+ * The values plugins provide to the whole server, each made on first read and kept for the process.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#provide
+ * @example
+ * const { rows } = await app.db.query('select 1')
+ */
+export const app: App = (g.__clApp ??= {})
+const current = (g.__clLocals ??= new AsyncLocalStorage<Locals>())
+
+/**
+ * This request's locals, anywhere on the server while it runs (a helper module, a component's script): what
+ * `handle()` set, and the values plugins provide. The same object `load()`, guards and `handle()` get as `locals`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#provide
+ * @example
+ * const { supabase } = useLocals()
+ */
+export function useLocals(): Locals {
+  const locals = current.getStore()
+  if (!locals) throw new Error('clarusjs: useLocals() was called outside a request')
+  return locals
+}
+
+/** @internal Runs `fn` with `locals` as the current request's. */
+export const withLocals = <T>(locals: Locals, fn: () => T): T => current.run(locals, fn)
+
+// Each key once across plugins: a second claim names both.
+function owners<M>(point: string, list: [string, Record<string, M>][] = []): [string, string, M][] {
+  const by = new Map<string, string>()
+  return list.flatMap(([owner, makers]) => Object.entries(makers).map(([key, make]): [string, string, M] => {
+    const first = by.get(key)
+    if (first !== undefined && first !== owner) throw new Error(`clarusjs: ${first} and ${owner} both provide ${point}.${key}`)
+    by.set(key, owner)
+    return [owner, key, make]
+  }))
+}
+
+// A getter that makes the value on first read and keeps it; a set (handle() assigning the key) replaces it. Not
+// enumerable: Object.keys(locals) stays what handle() set.
+function lazy(target: object, owner: string, point: string, key: string, make: () => unknown): void {
+  let made = false
+  let value: unknown
+  Object.defineProperty(target, key, {
+    configurable: true,
+    get() {
+      if (!made) {
+        try { value = make() } catch (e) { throw new Error(`${owner}: ${point}.${key}: ${(e as Error)?.message ?? e}`, { cause: e }) }
+        made = true
+      }
+      return value
+    },
+    set(v) { made = true; value = v },
+  })
+}
+
+/** @internal The handler's makers: app's set up now (a later handler's replace them), locals' per request. */
+export function providers(list: Providers | undefined, mode: string): (locals: Locals, context: Omit<Parameters<RequestMakers[string]>[0], 'app' | 'env'>) => void {
+  const env = process.env
+  for (const [owner, key, make] of owners('app', list?.server)) lazy(app, owner, 'app', key, () => make({ env, mode }))
+  const request = owners('locals', list?.request)
+  return (locals, context) => { for (const [owner, key, make] of request) lazy(locals, owner, 'locals', key, () => make({ ...context, app, env })) }
+}

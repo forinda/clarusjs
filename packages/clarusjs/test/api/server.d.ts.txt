@@ -1,3 +1,10 @@
+// app
+export declare const app: App;
+
+// App
+export interface App {
+}
+
 // CookieOptions
 export type CookieOptions = {
     path?: string;
@@ -140,6 +147,15 @@ export declare function redirect(to: string, status?: 301 | 302 | 303 | 307 | 30
 // RequestHandler
 export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>;
 
+// RequestMakers
+export type RequestMakers = Record<string, (context: {
+    request: Request;
+    cookies: Cookies;
+    app: App;
+    platform?: Platform;
+    env: Env;
+}) => unknown>;
+
 // ServerEvent
 export type ServerEvent = {
     data: unknown;
@@ -147,6 +163,12 @@ export type ServerEvent = {
     id?: string;
     retry?: number;
 };
+
+// ServerMakers
+export type ServerMakers = Record<string, (context: {
+    env: Env;
+    mode: string;
+}) => unknown>;
 
 // StandardSchemaV1
 export type StandardSchemaV1<I = unknown, O = I> = {
@@ -168,6 +190,12 @@ export type StandardSchemaV1<I = unknown, O = I> = {
         };
     };
 };
+
+// useLocals
+export declare function useLocals(): Locals;
+
+// Env (not exported here, reached from the exports above)
+type Env = Record<string, string | undefined>;
 
 // Params (not exported here, reached from the exports above)
 type Params = Record<string, string>;
