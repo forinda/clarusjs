@@ -125,7 +125,8 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     if (!isComponent(path)) return
     // A +layout.tscl (#472): the pages under its folder were compiled without it (or with it).
     const folder = dirname(path) + '/'
-    if (/\/\+layout\.tscl$/.test(path) && pageDirs.some((d) => folder.startsWith(d))) return recompile((f) => normalizePath(f).startsWith(folder))
+    // admin.tscl too: it counts as inside admin/ (#847·8).
+    if (/\/\+layout\.tscl$/.test(path) && pageDirs.some((d) => folder.startsWith(d))) return recompile((f) => normalizePath(f).startsWith(folder) || normalizePath(f).replace(/\.[^./]+$/, '/') === folder)
     // Any other (#1133): any page or component may use its tag (an automatic name now, or none any more) or @import
     // it (which failed while it didn't exist).
     recompile(() => true)
