@@ -126,6 +126,13 @@ export function parseEnv(entries: Record<string, EnvEntry>, owners: string | Rec
 export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B extends Record<string, EnvEntry> = {}, const L extends readonly EnvContract<any, any>[] = []>(
   definition: { name?: string; extends?: L; server?: S; browser?: B },
 ): EnvContract<Merge<L, 'S'> & S, Merge<L, 'B'> & B> {
+  return build(definition, false) as never
+}
+
+// copies: the registered contracts (envTable), where one owner's key met twice is one module loaded twice (by package
+// name and by path), not a clash. ponytail: two versions of one plugin meet the same way and the first wins; compare
+// validators by source when that bites.
+function build(definition: { name?: string; extends?: readonly EnvContract<any, any>[]; server?: Record<string, EnvEntry>; browser?: Record<string, EnvEntry> }, copies: boolean): EnvContract<any, any> {
   const name = definition.name ?? 'app'
   const contract: EnvContract['contract'] = { server: {}, browser: {}, owners: { server: {}, browser: {} } }
   const add = (side: 'server' | 'browser', entries: Record<string, EnvEntry> = {}, owners: string | Record<string, string>) => {
@@ -133,8 +140,7 @@ export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B
       const owner = typeof owners === 'string' ? owners : owners[key]!
       if (side === 'browser' && !key.startsWith(PREFIX)) throw new Error(`clarusjs: env: browser variable ${key} (${owner}) doesn't start with ${PREFIX}`)
       const had = contract[side][key]
-      // The same owner twice is one declaration: its module loaded twice (by package name and by path) makes copies.
-      if (had !== undefined && had !== entry && had !== true && entry !== true && contract.owners[side][key] !== owner) throw new Error(`clarusjs: env: ${key} is declared by ${contract.owners[side][key]} and ${owner} with different validators`)
+      if (had !== undefined && had !== entry && had !== true && entry !== true && !(copies && contract.owners[side][key] === owner)) throw new Error(`clarusjs: env: ${key} is declared by ${contract.owners[side][key]} and ${owner} with different validators`)
       if (had === undefined || had === true) { contract[side][key] = entry; contract.owners[side][key] = owner }
     }
   }
@@ -158,7 +164,7 @@ export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B
 /** @internal Registered contracts (the app's, then each plugin's) as one table; entries owned by 'app' in a plugin's contract are the plugin's. */
 export function envTable(list: [owner: string, contract: EnvContract<any, any>][]): EnvContract['contract'] {
   const mine = (owner: string, o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, x === 'app' ? owner : x]))
-  return defineEnv({ extends: list.map(([owner, c]) => ({ contract: { ...c.contract, owners: { server: mine(owner, c.contract.owners.server), browser: mine(owner, c.contract.owners.browser) } } }) as EnvContract<any, any>) }).contract
+  return build({ extends: list.map(([owner, c]) => ({ contract: { ...c.contract, owners: { server: mine(owner, c.contract.owners.server), browser: mine(owner, c.contract.owners.browser) } } }) as EnvContract<any, any>) }, true).contract
 }
 /** @internal A module's contract: its default export, or `env`. */
 export function contractOf(owner: string, module: string, exports: { default?: unknown; env?: unknown }): EnvContract<any, any> {

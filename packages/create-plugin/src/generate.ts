@@ -31,13 +31,37 @@ export function functionName(name: string): string {
   return RESERVED.has(id) ? `${id}Plugin` : id
 }
 
+/** The plugin's env variable prefix: its function name in SCREAMING_SNAKE (`_9LIVES` keeps a name from starting with a digit). */
+export function envName(name: string): string {
+  return functionName(name).replace(/[A-Z]/g, '_$&').toUpperCase()
+}
+
+/**
+ * A template with the blocks of kinds not chosen cut: a file starting `// @file-kind <kind>` (undefined when not
+ * chosen), and `// @kind a b` … `// @end` blocks, kept when any of their kinds is chosen. Blocks nest. LF or CRLF.
+ */
+export function cut(text: string, keep: (kind: string) => boolean): string | undefined {
+  const only = /^\/\/ @file-kind (\w+)\r?\n/.exec(text)
+  if (only) { if (!keep(only[1]!)) return undefined; text = text.slice(only[0].length) }
+  const lines: string[] = []
+  const cuts: boolean[] = [] // one per open block: an inner block inside a cut one is cut too
+  for (const line of text.split('\n')) {
+    const start = /^\s*\/\/ @kind ([\w ]+?)\s*$/.exec(line)
+    if (start) { cuts.push(cuts.at(-1) === true || !start[1]!.split(' ').some(keep)); continue }
+    if (/^\s*\/\/ @end\s*$/.test(line)) { if (!cuts.length) throw new Error('// @end without // @kind'); cuts.pop(); continue }
+    if (cuts.at(-1) !== true) lines.push(line)
+  }
+  if (cuts.length) throw new Error('unclosed // @kind block')
+  return lines.join('\n')
+}
+
 /** Write a plugin package into `dir` (made if missing, refused if not empty); returns the files written. */
 export async function generate(dir: string, { name, kinds, clarusjsVersion }: { name: string; kinds: Kind[]; clarusjsVersion: string }): Promise<string[]> {
   if (!NAME.test(name) || name.length > 214) throw new Error(`clarusjs: '${name}' is not a valid package name: lowercase letters, digits and - . _, optionally @scope/`)
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`clarusjs: ${dir} isn't empty: pick a new folder`)
   const [major, minor] = clarusjsVersion.split('.')
   const values: Record<string, string> = {
-    __NAME__: name, __ID__: functionName(name), __ENV__: functionName(name).replace(/[A-Z]/g, '_$&').replace(/^_/, '').toUpperCase(),
+    __NAME__: name, __ID__: functionName(name), __ENV__: envName(name),
     __EXPORTS__: JSON.stringify({
       '.': { types: './dist/index.d.ts', default: './dist/index.js' },
       ...(kinds.includes('env') && { './env': { types: './dist/env.d.ts', default: './dist/env.js' } }),
@@ -51,22 +75,13 @@ export async function generate(dir: string, { name, kinds, clarusjsVersion }: { 
   for (const file of readdirSync(templates, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).sort()) {
     const from = resolve(templates, file)
     if (!statSync(from).isFile()) continue
-    let text = readFileSync(from, 'utf8')
-    // A file only some kinds have starts with `// @file-kind <kind>`.
-    const only = /^\/\/ @file-kind (\w+)\n/.exec(text)
-    if (only) { if (!keep(only[1]!)) continue; text = text.slice(only[0].length) }
-    const lines: string[] = []
-    const cuts: boolean[] = [] // one per open block: blocks nest, an inner one inside a cut one is cut too
-    for (const line of text.split('\n')) {
-      const start = /^\s*\/\/ @kind ([\w ]+?)\s*$/.exec(line) // kept when any of its kinds is chosen
-      if (start) { cuts.push(cuts.at(-1) === true || !start[1]!.split(' ').some(keep)); continue }
-      if (/^\s*\/\/ @end\s*$/.test(line)) { cuts.pop(); continue }
-      if (cuts.at(-1) !== true) lines.push(line)
-    }
+    let text: string | undefined
+    try { text = cut(readFileSync(from, 'utf8'), keep) } catch (e) { throw new Error(`clarusjs: templates/${file}: ${(e as Error).message}`) }
+    if (text === undefined) continue
     const out = file === 'gitignore' ? '.gitignore' : file // npm leaves .gitignore out of a published package
     const target = resolve(dir, out)
     mkdirSync(dirname(target), { recursive: true })
-    writeFileSync(target, Object.entries(values).reduce((t, [k, v]) => t.replaceAll(k, v), lines.join('\n')))
+    writeFileSync(target, Object.entries(values).reduce((t, [k, v]) => t.replaceAll(k, v), text))
     written.push(out)
   }
   return written

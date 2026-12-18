@@ -102,6 +102,6 @@ test(".clarusjs/plugins.d.ts imports each provided module, so the app's tsconfig
   } } })
   await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(), x] })).buildApp()
   const types = readFileSync(resolve(root, '.clarusjs/plugins.d.ts'), 'utf8')
-  expect(types).toContain("import '../node_modules/clarusjs-x/dist/server'")
-  expect(types).toContain("import '../node_modules/clarusjs-x/dist/browser'")
+  expect(types).toContain('import "../node_modules/clarusjs-x/dist/server"')
+  expect(types).toContain('import "../node_modules/clarusjs-x/dist/browser"')
 }, 120_000)

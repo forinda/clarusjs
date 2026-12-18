@@ -5,6 +5,8 @@ const port = process.env.NOTES_PORT || '4396'
 
 export default defineConfig({
   testDir: 'e2e',
+  // One worker: the tests share the server's one store, which keeps NOTES_LIMIT notes for everyone.
+  workers: 1,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },

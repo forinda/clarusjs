@@ -13,20 +13,20 @@ export default defineConfig({ plugins: [clarusjs(), notes()] })
 
 ## What it provides
 
-Typed in your app as soon as the plugin is installed:
+Typed in your app once `.clarusjs/plugins.d.ts` (written by the build, the dev server and `clarusjs check`) is in your tsconfig's `include`:
 
 ```ts
 import { app, useLocals } from 'clarusjs/server'
-app.notes.greeting     // made once for the server
-useLocals().notes.path // made once per request
+app.notes.list()          // the store, made once for the server
+useLocals().notes.mine()  // this visitor's notes (the visitor cookie), made once per request
 
 import { app as browserApp } from 'clarusjs/runtime'
-browserApp.notes.mode  // in the browser: an event handler, or under if (browser)
+await browserApp.notes.add('hello') // in the browser: POSTs to your /api/notes endpoint
 ```
 
 ## Environment
 
-It needs `NOTES_GREETING` (default `hello`), checked at build, in dev and when the server starts. To read it typed
+It needs `NOTES_LIMIT`, how many notes the store keeps (a number, default 50), checked at build, in dev and when the server starts. To read it typed
 in your own contract, extend this one:
 
 ```ts

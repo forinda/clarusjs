@@ -2,7 +2,7 @@
 title: "Writing a plugin"
 group: "Tooling"
 order: 7
-description: "A plugin that gives apps a value on the server, one per request and one in the browser, with the env variables it needs, all typed: from the generator to a published package."
+description: "A plugin that gives apps typed values on the server, per request and in the browser, with the env variables it needs: from the generator to npm."
 ---
 
 # Writing a plugin

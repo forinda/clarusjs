@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { generate, parseKinds } from '../src/generate.ts'
+import { cut, envName, generate, parseKinds } from '../src/generate.ts'
 
 const tmp = () => mkdtempSync(resolve(tmpdir(), 'clarus-create-'))
 
@@ -119,4 +119,18 @@ test('parseKinds: a comma list, both (hooks and adapter) and all; an unknown kin
   expect(parseKinds('both')).toEqual(['hooks', 'adapter'])
   expect(parseKinds('all')).toEqual(['hooks', 'adapter', 'provide', 'env'])
   expect(() => parseKinds('hooks,db')).toThrow("clarusjs: unknown kind 'db': hooks, adapter, provide, env, both or all")
+})
+
+test('cut(): @file-kind and @kind blocks in CRLF templates too; an unclosed block or a stray @end is an error', () => {
+  const keep = (k: string) => k === 'env'
+  expect(cut('// @file-kind provide\r\nx', keep)).toBeUndefined()
+  expect(cut('// @file-kind env\r\na\r\n// @kind provide\r\nb\r\n// @end\r\nc', keep)).toBe('a\r\nc')
+  expect(() => cut('a\n// @kind provide\nb', keep)).toThrow('unclosed // @kind')
+  expect(() => cut('a\n// @end\nb', keep)).toThrow('// @end without // @kind')
+})
+
+test('envName(): a valid variable prefix, even for a name starting with a digit', () => {
+  expect(envName('clarusjs-notes')).toBe('NOTES')
+  expect(envName('@you/image-cdn')).toBe('IMAGE_CDN')
+  expect(envName('clarusjs-9lives')).toBe('_9LIVES')
 })

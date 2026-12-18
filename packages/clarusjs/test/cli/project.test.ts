@@ -1,5 +1,5 @@
 // #142: clarusjs check reads the page sources and Vite aliases from the app's own Vite config.
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -62,6 +62,19 @@ test("the plugins' setup runs, so .clarusjs/plugins.d.ts imports what they provi
   ].join('\n'))
   mkdirSync(resolve(root, 'x'))
   writeFileSync(resolve(root, 'x/server.js'), 'export default {}')
-  await loadProject(root)
-  expect(readFileSync(resolve(root, '.clarusjs/plugins.d.ts'), 'utf8')).toContain("import '../x/server'")
+  const project = await loadProject(root)
+  expect(project.provides?.map((p) => p.module)).toEqual([resolve(root, 'x/server.js')])
+  expect(existsSync(resolve(root, '.clarusjs/plugins.d.ts'))).toBe(false) // check writes it, not explain
+}, 30_000)
+
+test('a plugin setup that throws is reported, and the rest of the project still loads', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup() { throw new Error('no DATABASE_URL') } } }",
+    "export default { resolve: { alias: { '@ui': '/abs/ui' } }, plugins: [clarusjs(), x] }",
+    '',
+  ].join('\n'))
+  const project = await loadProject(root)
+  expect(project.viteAliases).toEqual({ '@ui': '/abs/ui' })
+  expect(project.setupError).toMatch(/no DATABASE_URL/)
 }, 30_000)

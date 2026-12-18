@@ -7,7 +7,7 @@ import { explain, type Flow } from './explain.ts'
 import { migrateFiles } from './migrate-files.ts'
 import { serve as mapper } from './mapper.ts'
 import { serve } from '../node/serve.ts'
-import { writeEnvTypes } from '../vite/env.ts'
+import { writeEnvTypes, writePluginTypes } from '../vite/env.ts'
 
 const program = new Command('clarusjs').description('clarusjs: clear, compiled views')
 
@@ -23,6 +23,9 @@ program
     const project = await loadProject(dir)
     // The env option's types too (.clarusjs/env.d.ts), as dev and build write them: a fresh clone checks the same.
     if (project.env) writeEnvTypes(dir, project.env)
+    // What plugins provide (.clarusjs/plugins.d.ts), typed for the app as the build writes it.
+    writePluginTypes(dir, project.provides)
+    if (project.setupError) console.error(`clarusjs: a plugin's setup failed, so the values it provides aren't typed: ${project.setupError}`)
     const result = check({ root: dir, ...project, strict: options.strict, fix: options.fix })
     // With --json, stdout is the diagnostics only: the files it rewrote go to stderr.
     for (const file of result.fixed ?? []) (options.json ? console.error : console.log)(`fixed ${file}`)

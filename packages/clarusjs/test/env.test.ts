@@ -45,6 +45,10 @@ test('extends: a contract builds on others, types included; one key with two val
   expect(() => defineEnv({ extends: [db], server: { T_DB: true }, name: 'app' })).not.toThrow() // true agrees with any
 })
 
+test('an app redeclaring a key of a contract it extends is still a clash, unnamed contracts included', () => {
+  expect(() => defineEnv({ extends: [defineEnv({ server: { T_X: v.number() } })], server: { T_X: v.string() } })).toThrow('different validators')
+})
+
 test('two copies of one contract (its module loaded twice: by package name and by path) are one declaration', () => {
   put({ T_DB: 'https://db.test' })
   const copy = () => defineEnv({ server: { T_DB: v.url() }, name: 'clarusjs-db' }) // a validator object per copy
