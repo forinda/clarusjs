@@ -118,6 +118,24 @@ export interface PluginContext {
   provide: { server(module: string | URL): void; request(module: string | URL): void; browser(module: string | URL): void }
   /** Register an env contract module (`defineEnv()` from `clarusjs/env`, its default export or `env`): checked at build, in dev and when the server starts. */
   env(module: string | URL): void
+  /** Devtools while `vite dev` runs: `panel()` adds the plugin's own page (one it serves) to them. */
+  devtools: { panel(panel: DevtoolsPanel): void }
+}
+
+/**
+ * A plugin's devtools panel: a page the plugin serves on the dev server (its own middleware), shown in an iframe. With
+ * Vite DevTools it is a dock entry; without, it opens from the plugin's card in the clarusjs devtools' Plugins tab.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#devtools-panels
+ */
+export interface DevtoolsPanel {
+  /** Unique across plugins: letters, digits, `-` and `_`. */
+  id: string
+  title: string
+  /** An Iconify name (`ph:database`) or an image URL, for the Vite DevTools dock. */
+  icon?: string
+  /** A path on the dev server, starting with `/` (`/__db/`). */
+  url: string
 }
 
 /**
@@ -173,10 +191,10 @@ const modulePath = (module: string | URL) => {
 }
 
 /** @internal What the plugins' setup registered. */
-export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[]; plugins?: string[]; adapterOwner?: string }
+export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[]; panels?: (DevtoolsPanel & { owner: string })[]; plugins?: string[]; adapterOwner?: string }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
-export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env'>, state: PluginState, config: object = {}, viteEnv?: object): Promise<void> {
+export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env' | 'devtools'>, state: PluginState, config: object = {}, viteEnv?: object): Promise<void> {
   const flat = async (p: unknown): Promise<unknown[]> => {
     const v = await p
     return Array.isArray(v) ? (await Promise.all(v.map(flat))).flat() : [v]
@@ -229,6 +247,18 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
         live('env')
         ;(state.envs ??= []).push({ owner: name, module: modulePath(module) })
       },
+      devtools: {
+        panel({ id, title, icon, url }) {
+          live('devtools.panel')
+          if (!/^[\w-]+$/.test(id)) throw new Error(`clarusjs: ${name}: devtools.panel() id '${id}': use letters, digits, - and _`)
+          // Its own page on the dev server: never another origin (// and /\ are one to a browser, which also drops tabs and
+          // line breaks from URLs), nor a scheme the iframe would run.
+          if (!/^\/(?![/\\])/.test(url) || /[\u0000-\u001f\u007f]/.test(url)) throw new Error(`clarusjs: ${name}: devtools.panel() url '${url}' must be a path on the dev server, starting with /`)
+          const first = state.panels?.find((p) => p.id === id)
+          if (first) throw new Error(`clarusjs: ${first.owner} and ${name} both add the devtools panel '${id}'`)
+          ;(state.panels ??= []).push({ owner: name, id, title, ...(icon ? { icon } : {}), url })
+        },
+      },
     })
     open = false
   }
@@ -239,7 +269,7 @@ const STEPS: readonly BuildStep[] = ['pages', 'package']
  * @internal The deprecated `adapter: 'netlify'` option: the same adapter, from @clarusjs/deploy as the app installed
  * it. ponytail: goes when the option does (1.0); `clarusjs migrate` doesn't rewrite vite.config, the warning says how.
  */
-export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env'>, state: PluginState, warn: (message: string) => void): Promise<void> {
+export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env' | 'devtools'>, state: PluginState, warn: (message: string) => void): Promise<void> {
   const id = `@clarusjs/deploy/${name}`
   let file: string
   try {

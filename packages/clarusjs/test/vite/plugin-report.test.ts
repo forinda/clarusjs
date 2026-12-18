@@ -118,3 +118,16 @@ test('a module registered by another spelling of the root (a symlink; on Windows
   const [report] = await (plugin as unknown as { api: { devtools: DevtoolsApi } }).api.devtools.plugins()
   expect(report!.provides.browser).toEqual(['(browser module: db/server.ts)'])
 }, 60_000)
+
+test("a plugin's devtools panels: on its card, and all of them from api.devtools.panels() for the Vite DevTools dock", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-report-'))
+  mkdirSync(resolve(root, 'src/pages'), { recursive: true })
+  writeFileSync(resolve(root, 'src/pages/index.tscl'), '<h1>Home</h1>')
+  const db = definePlugin({ name: 'clarusjs-db', clarusjs: { setup(ctx) { ctx.devtools.panel({ id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' }) } } })
+  const plugin = clarusjs()
+  const server = await createServer({ root, configFile: false, customLogger: quiet, server: { middlewareMode: true }, plugins: [plugin, db] })
+  onTestFinished(() => server.close())
+  const api = (plugin as unknown as { api: { devtools: DevtoolsApi } }).api.devtools
+  expect((await api.plugins())[0]).toEqual({ name: 'clarusjs-db', steps: [], options: [], provides: { server: [], request: [], browser: [] }, env: [], panels: [{ id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' }] })
+  expect(api.panels()).toEqual([{ owner: 'clarusjs-db', id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' }])
+})

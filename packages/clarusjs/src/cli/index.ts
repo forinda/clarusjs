@@ -19,27 +19,33 @@ program
   .option('--strict', 'fail on lint warnings too')
   .option('--fix', 'apply lint fixes to the .tscl files (wrapping a component\'s several roots in <fragment>, …) before checking')
   .action(async (dir: string, options: { json?: boolean; strict?: boolean; fix?: boolean }) => {
-    // The page sources (Markdown, …), Vite aliases and lint settings from the app's Vite config, as the build sees them.
-    const project = await loadProject(dir)
-    // The env option's types too (.clarusjs/env.d.ts), as dev and build write them: a fresh clone checks the same.
-    if (project.env) writeEnvTypes(dir, project.env)
-    // What plugins provide (.clarusjs/plugins.d.ts), typed for the app as the build writes it.
-    writePluginTypes(dir, project.provides)
-    if (project.setupError) console.error(`clarusjs: a plugin's setup failed, so the values it provides aren't typed: ${project.setupError}`)
-    const result = check({ root: dir, ...project, strict: options.strict, fix: options.fix })
-    // With --json, stdout is the diagnostics only: the files it rewrote go to stderr.
-    for (const file of result.fixed ?? []) (options.json ? console.error : console.log)(`fixed ${file}`)
-    if (options.json) console.log(result.json)
-    // Nothing checked (#873): said on stderr, so --json's stdout stays the diagnostics
-    if (!result.diagnostics.length && result.exitCode) console.error(result.text)
-    else if (options.json) return void (process.exitCode = result.exitCode)
-    else if (result.diagnostics.length) {
-      const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-      const errors = result.diagnostics.filter((d) => d.severity === 'error').length
-      console.log(result.text)
-      console.log(`\n${[errors && count(errors, 'error'), result.diagnostics.length - errors && count(result.diagnostics.length - errors, 'warning')].filter(Boolean).join(', ')}`)
-    } else console.log('No errors.')
-    process.exitCode = result.exitCode
+    try {
+      // The page sources (Markdown, …), Vite aliases and lint settings from the app's Vite config, as the build sees them.
+      const project = await loadProject(dir, { clashes: true })
+      // The env option's types too (.clarusjs/env.d.ts), as dev and build write them: a fresh clone checks the same.
+      if (project.env) writeEnvTypes(dir, project.env)
+      // What plugins provide (.clarusjs/plugins.d.ts), typed for the app as the build writes it.
+      writePluginTypes(dir, project.provides)
+      if (project.setupError) console.error(`clarusjs: a plugin's setup failed, so the values it provides aren't typed: ${project.setupError}`)
+      const result = check({ root: dir, ...project, strict: options.strict, fix: options.fix })
+      // With --json, stdout is the diagnostics only: the files it rewrote go to stderr.
+      for (const file of result.fixed ?? []) (options.json ? console.error : console.log)(`fixed ${file}`)
+      if (options.json) console.log(result.json)
+      // Nothing checked (#873): said on stderr, so --json's stdout stays the diagnostics
+      if (!result.diagnostics.length && result.exitCode) console.error(result.text)
+      else if (options.json) return void (process.exitCode = result.exitCode)
+      else if (result.diagnostics.length) {
+        const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+        const errors = result.diagnostics.filter((d) => d.severity === 'error').length
+        console.log(result.text)
+        console.log(`\n${[errors && count(errors, 'error'), result.diagnostics.length - errors && count(result.diagnostics.length - errors, 'warning')].filter(Boolean).join(', ')}`)
+      } else console.log('No errors.')
+      process.exitCode = result.exitCode
+    } finally {
+      // A plugin module check imports may leave a timer or socket open (a pool): exit once the output is written.
+      // Unref'd, so it fires only when something else is keeping the process alive.
+      setTimeout(() => process.exit(), 1000).unref()
+    }
   })
 
 program

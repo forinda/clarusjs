@@ -251,3 +251,17 @@ test('review: a page a pages hook writes (<path>/index.html) is a page: links to
   await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' }, site: { url: 'https://x.test' } }), gen] })).buildApp()
   expect(readFileSync(resolve(root, 'dist/client/sitemap.xml'), 'utf8')).toContain('https://x.test/added')
 }, 120_000)
+
+test('devtools.panel: recorded with its plugin; a url off the dev server, a bad id or one two plugins use is an error', async () => {
+  const panel = (name: string, p: Parameters<PluginContext['devtools']['panel']>[0]) => definePlugin({ name, clarusjs: { setup(ctx) { ctx.devtools.panel(p) } } })
+  const state: Parameters<typeof setupPlugins>[2] = {}
+  await setupPlugins([panel('clarusjs-db', { id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' })], { root: '/', command: 'serve', mode: 'development' }, state)
+  expect(state.panels).toEqual([{ owner: 'clarusjs-db', id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' }])
+  const serve = { root: '/', command: 'serve' as const, mode: 'development' }
+  for (const url of ['https://evil.example/', '//evil.example/', '/\\evil.example/', '/\t/evil.example/', '/\n/evil.example/', 'javascript:alert(1)', '__db/']) {
+    await expect(setupPlugins([panel('clarusjs-db', { id: 'db', title: 'Database', url })], serve, {})).rejects.toThrow(`clarusjs: clarusjs-db: devtools.panel() url '${url}' must be a path on the dev server, starting with /`)
+  }
+  await expect(setupPlugins([panel('clarusjs-db', { id: 'my db', title: 'Database', url: '/__db/' })], serve, {})).rejects.toThrow("clarusjs: clarusjs-db: devtools.panel() id 'my db': use letters, digits, - and _")
+  await expect(setupPlugins([panel('clarusjs-a', { id: 'db', title: 'A', url: '/__a/' }), panel('clarusjs-b', { id: 'db', title: 'B', url: '/__b/' })], serve, {}))
+    .rejects.toThrow("clarusjs: clarusjs-a and clarusjs-b both add the devtools panel 'db'")
+})

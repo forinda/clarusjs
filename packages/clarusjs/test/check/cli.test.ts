@@ -1184,3 +1184,10 @@ test('#870: an input named like a passed attribute (id, role, lang) takes its ow
   expect(result.text).not.toContain('index.tscl')
   expect(result.text).toMatch(/bad\.tscl:2:\d+ error TS2322: Type 'string' is not assignable to type 'number'/)
 })
+
+test("plugin problems (two plugins providing one key, …) are errors on the Vite config", () => {
+  const root = project({ 'src/pages/index.tscl': '<h1>Hi</h1>\n' })
+  const result = check({ root, typescript, problems: [{ file: 'vite.config.ts', message: 'clarusjs: clarusjs-a and clarusjs-b both provide app.db' }] })
+  expect(result.diagnostics).toEqual([{ file: 'vite.config.ts', line: 1, column: 1, severity: 'error', code: 'plugin', message: 'clarusjs: clarusjs-a and clarusjs-b both provide app.db' }])
+  expect(result.exitCode).toBe(1)
+})

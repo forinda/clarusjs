@@ -109,3 +109,87 @@ test("what plugins add with ctx.extend() reaches check: their page sources, lint
   expect(project.lintRules.map((r) => r.name)).toEqual(['x/no-blink'])
   expect(project.routes).toEqual({ '/app': 'static', '/x/*': 'server' })
 }, 30_000)
+
+test('plugin clashes a build would fail on are reported: a key two plugins provide, an env variable declared two ways', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const plugin = (name) => ({ name, clarusjs: { setup(ctx) {",
+    "  for (const point of ['server', 'request', 'browser']) ctx.provide[point](new URL(`./${name}/${point}.js`, import.meta.url))",
+    "  ctx.env(new URL(`./${name}/env.js`, import.meta.url))",
+    "} } })",
+    "export default { plugins: [clarusjs(), plugin('clarusjs-a'), plugin('clarusjs-b')] }",
+    '',
+  ].join('\n'))
+  for (const [name, check] of [['clarusjs-a', 'v.string()'], ['clarusjs-b', 'v.number()']]) {
+    mkdirSync(resolve(root, name))
+    for (const point of ['server', 'request', 'browser']) writeFileSync(resolve(root, name, `${point}.js`), 'export default { db: () => 1 }\n')
+    writeFileSync(resolve(root, name, 'env.js'), `import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ server: { TOKEN: ${check} } })\n`)
+  }
+  const { problems } = await loadProject(root, { clashes: true })
+  expect(problems?.every((p) => p.file === 'vite.config.ts')).toBe(true)
+  expect(problems?.map((p) => p.message)).toEqual([
+    'clarusjs: clarusjs-a and clarusjs-b both provide app.db',
+    'clarusjs: clarusjs-a and clarusjs-b both provide locals.db',
+    'clarusjs: clarusjs-a and clarusjs-b both provide the browser app.db',
+    'clarusjs: env: TOKEN is declared by clarusjs-a and clarusjs-b with different validators',
+  ])
+}, 60_000)
+
+test('no clash, no problems; a maker module that fails to load here is not a problem (the build reports it)', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.provide.browser(new URL('./x/browser.js', import.meta.url)); ctx.provide.server(new URL('./x/server.js', import.meta.url)) } } }",
+    'export default { plugins: [clarusjs(), x] }',
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'x'))
+  writeFileSync(resolve(root, 'x/browser.js'), 'window.addEventListener("load", () => {})\nexport default { theme: () => 1 }\n')
+  writeFileSync(resolve(root, 'x/server.js'), 'export default { db: () => 1 }\n')
+  expect((await loadProject(root, { clashes: true })).problems).toEqual([])
+}, 60_000)
+
+test("clashes with the app's own env contract and between plugins' options are reported too; only when asked (explain doesn't load modules)", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const page = (n) => ({ extension: '.page', toTscl: (code) => code + n })",
+    "const plugin = (name) => ({ name, clarusjs: { setup(ctx) {",
+    "  ctx.env(new URL('./plugin/env.js', import.meta.url))",
+    "  ctx.provide.server(new URL('./plugin/server.js', import.meta.url))",
+    "  ctx.extend({ sources: [page(name)] })",
+    "} } })",
+    "export default { plugins: [clarusjs({ env: './src/env.js' }), plugin('clarusjs-a'), plugin('clarusjs-b')] }",
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'src'))
+  mkdirSync(resolve(root, 'plugin'))
+  writeFileSync(resolve(root, 'src/env.js'), "import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ server: { TOKEN: v.string() } })\n")
+  writeFileSync(resolve(root, 'plugin/env.js'), "import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ server: { TOKEN: v.number() } })\n")
+  writeFileSync(resolve(root, 'plugin/server.js'), "import { writeFileSync } from 'node:fs'\nwriteFileSync(new URL('./loaded.txt', import.meta.url), 'yes')\nexport default {}\n")
+  expect((await loadProject(root)).problems).toBeUndefined()
+  expect(existsSync(resolve(root, 'plugin/loaded.txt'))).toBe(false)
+  const { problems } = await loadProject(root, { clashes: true })
+  expect(problems?.map((p) => p.message)).toEqual([
+    "clarusjs: clarusjs-a and clarusjs-b both add page source '.page'. Set it in clarusjs() to choose",
+    'clarusjs: env: TOKEN is declared by app and clarusjs-a with different validators',
+  ])
+}, 60_000)
+
+test('clarusjs check exits even when a provided module leaves a timer running (a pool, an interval)', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.provide.server(new URL('./x/server.js', import.meta.url)) } } }",
+    'export default { plugins: [clarusjs(), x] }',
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'x'))
+  writeFileSync(resolve(root, 'x/server.js'), 'setInterval(() => {}, 1000)\nexport default { db: () => 1 }\n')
+  mkdirSync(resolve(root, 'src/pages'), { recursive: true })
+  writeFileSync(resolve(root, 'src/pages/index.tscl'), '<h1>Hi</h1>\n')
+  const { spawn } = await import('node:child_process')
+  const child = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', resolve(import.meta.dirname, '../../src/cli/index.ts'), 'check', root], { stdio: 'ignore' })
+  const code = await new Promise<number | null>((done) => {
+    const timer = setTimeout(() => { child.kill(); done(-1) }, 40_000)
+    child.on('exit', (c) => { clearTimeout(timer); done(c) })
+  })
+  expect(code).not.toBe(-1) // -1: still running after 40 s, killed
+}, 60_000)
