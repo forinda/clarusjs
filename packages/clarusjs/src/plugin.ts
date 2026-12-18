@@ -155,7 +155,7 @@ export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; h
 /** @internal A config hook, with its plugin. */
 export type ConfigHook = { owner: string; run: (options: Readonly<ClarusOptions>) => void | Promise<void> }
 /** @internal What the plugins' setup registered. */
-export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[] }
+export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[]; plugins?: string[]; adapterOwner?: string }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
 export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env'>, state: PluginState, config: object = {}): Promise<void> {
@@ -174,6 +174,7 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
     const setup = plugin.clarusjs?.setup
     if (!setup) continue
     const name = plugin.name ?? 'a plugin'
+    ;(state.plugins ??= []).push(name)
     let open = true
     const live = (what: string) => {
       if (!open) throw new Error(`clarusjs: ${name}: ${what}() after setup finished: call it in setup`)
@@ -183,6 +184,7 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
         live('adapter')
         if (state.adapter) throw new Error(`clarusjs: two deployment adapters, ${state.adapter.id} and ${adapter.id}: keep one`)
         state.adapter = adapter
+        state.adapterOwner = name
         for (const step of STEPS) {
           const run = adapter[step]
           if (run) hooks.push({ step, owner: adapter.id, run, hostFiles: step === 'package' ? adapter.hostFiles ?? [] : [] })

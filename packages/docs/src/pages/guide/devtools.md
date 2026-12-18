@@ -83,6 +83,10 @@ The same comes with every response in `vite dev`, so the browser's own Network p
 
 The Diagnostics tab runs [`clarusjs check`](/guide/type-checking) on the project when you press **Run check**. It lists each error and warning, and clicking one opens its file at its line. Once it has run, it runs again after each file you save; turn **Re-run on save** off to stop that.
 
+## Plugins: what each one registered {since=0.34.0}
+
+Each clarusjs plugin in the project: its deployment adapter, the build steps it hooks, the options it extends, the keys it [provides](/reference/plugins#provide) at each point (`app` on the server, `useLocals()`, `app` in the browser) and the variables of its [env contract](/reference/env), each **set**, **missing** or **invalid** with what it should be. Never a value: the dev server sends keys and states only. **Refresh** reads them again.
+
 ## In production
 
 Nothing. The plugin only serves the panel and its script from the dev server, at `/__clarusjs/devtools/`. A built site has no button, no panel and none of its code.
