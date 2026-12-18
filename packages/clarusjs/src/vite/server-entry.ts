@@ -27,7 +27,7 @@ export type EntryContext = {
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
   /** Plugins' maker modules (ctx.provide), in setup order. */
-  provides?: { point: 'server' | 'request'; owner: string; module: string }[]
+  provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]
 }
 
 /**
@@ -99,7 +99,8 @@ function helperModules(root: string, folders: Folder[]): string[] {
 }
 
 /** The server entry's code. */
-export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides = [] }: EntryContext): string {
+export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides: all = [] }: EntryContext): string {
+  const provides = all.filter((p) => p.point !== 'browser')
   checkRouteClash(root, files)
   const folders = files.folders
   const pageDirs = folders.filter((f) => !f.api).map((f) => `/${f.dir}`)

@@ -105,9 +105,10 @@ export interface PluginContext {
   /**
    * Give the app values it reads anywhere on the server: a maker module (a package path, an absolute file or a file
    * URL) whose default export maps each key to its maker. `server`: `app.<key>`, made once; `request`:
-   * `useLocals().<key>`, made per request. Each is made on first read.
+   * `useLocals().<key>`, made per request; `browser`: `app.<key>` from `clarusjs/runtime`, made in the browser (its
+   * makers get the `VITE_` variables). Each is made on first read.
    */
-  provide: { server(module: string | URL): void; request(module: string | URL): void }
+  provide: { server(module: string | URL): void; request(module: string | URL): void; browser(module: string | URL): void }
 }
 
 /**
@@ -152,7 +153,7 @@ export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; h
 /** @internal A config hook, with its plugin. */
 export type ConfigHook = { owner: string; run: (options: Readonly<ClarusOptions>) => void | Promise<void> }
 /** @internal What the plugins' setup registered. */
-export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request'; owner: string; module: string }[] }
+export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[] }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
 export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide'>, state: PluginState, config: object = {}): Promise<void> {
@@ -197,7 +198,7 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
         if (bad) throw new Error(`clarusjs: ${name}: extend() can't set ${bad}: plugins add to ${PLUGIN_OPTIONS.join(', ')}`)
         ;(state.extensions ??= []).push({ owner: name, options })
       },
-      provide: Object.fromEntries((['server', 'request'] as const).map((point) => [point, (module: string | URL) => {
+      provide: Object.fromEntries((['server', 'request', 'browser'] as const).map((point) => [point, (module: string | URL) => {
         live('provide')
         ;(state.provides ??= []).push({ point, owner: name, module: module instanceof URL ? fileURLToPath(module) : module })
       }])) as PluginContext['provide'],

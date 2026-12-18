@@ -50,6 +50,8 @@ import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
+// The browser app's module, as Vite names it (forward slashes on every platform).
+const APP = here('../runtime/app').replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
@@ -539,6 +541,18 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (server) {
         const importer = this.getModuleInfo?.(id)?.importers?.[0]
         this.error(serverOnlyMessage(server, importer && relative(root, importer)))
+      }
+      // The browser app (runtime/app.ts): in the browser, filled with the plugins' browser makers (none: as it is, 0 B);
+      // on the server, a read is an error naming it a browser value.
+      if (id.replace(/\?.*$/, '').replace(/\\/g, '/') === APP) {
+        const code = readFileSync(here('../runtime/app'), 'utf8')
+        if (this.environment?.config.consumer !== 'client') {
+          return code + `\nObject.setPrototypeOf(app, new Proxy({}, { get(_, k) { if (typeof k === 'string' && k !== 'then' && !(k in Object.prototype)) throw new Error(\`clarusjs: app.\${k} is a browser value: read it in an event handler or an effect, or load the data and pass it as a prop\`) } }))\n`
+        }
+        const browser = (pluginState.provides ?? []).filter((p) => p.point === 'browser')
+        if (!browser.length) return null
+        return browser.map((p, i) => `import __cl_browser${i} from ${JSON.stringify(p.module.replace(/\\/g, '/'))}\n`).join('') + code +
+          `\nfillApp(app, [${browser.map((p, i) => `[${JSON.stringify(p.owner)}, __cl_browser${i}]`).join(', ')}], import.meta.env)\n`
       }
       // A component's stylesheet in dev (#728): its compiled CSS; Vite's CSS pipeline takes it from here.
       if (styleRe.test(id)) {
