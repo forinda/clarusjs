@@ -22,3 +22,10 @@ test('an island adds a note through the browser app.notes; the server store (app
   await expect(page.getByRole('list', { name: 'Notes' }).getByRole('listitem').filter({ hasText: bob })).toHaveText([`${bob}: two`, `${bob}: three`, `${bob}: four`])
   await expect(page.getByText('with 3 of your own')).toBeVisible()
 })
+
+test('the endpoint answers a body that is not a note with a 400, not a 500', async ({ request }) => {
+  for (const data of ['null', '{', '{"text":"  "}']) {
+    const response = await request.post('/api/notes', { data, headers: { 'content-type': 'application/json' } })
+    expect(response.status(), data).toBe(400)
+  }
+})

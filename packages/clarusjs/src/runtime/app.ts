@@ -17,7 +17,9 @@ export interface App {}
  * @stability experimental
  * @see https://clarusjs.com/reference/plugins#provide
  */
-export type BrowserMakers = Record<string, (context: { env: Record<string, string> }) => unknown>
+export type BrowserMakers = Record<string, (context: { env: BrowserEnv }) => unknown>
+/** `import.meta.env` as Vite gives it: `MODE` and `BASE_URL` strings, `DEV`, `PROD` and `SSR` booleans, then the `VITE_` variables. */
+type BrowserEnv = Record<string, string | boolean> & { MODE: string; BASE_URL: string; DEV: boolean; PROD: boolean; SSR: boolean }
 
 /**
  * The values plugins provide to the browser, each made on first read and kept for the page.
@@ -29,7 +31,7 @@ export type BrowserMakers = Record<string, (context: { env: Record<string, strin
 export const app: App = {} as App
 
 /** @internal Each plugin's browser makers on `target`, made on first read with `env` (the VITE_ variables). */
-export function fillApp(target: object, list: [owner: string, makers: BrowserMakers][], env: Record<string, string>): void {
+export function fillApp(target: object, list: [owner: string, makers: BrowserMakers][], env: Record<string, string | boolean>): void {
   const by: Record<string, string> = Object.create(null)
   for (const [owner, makers] of list) for (const key in makers) {
     if (by[key]) throw new Error(`clarusjs: ${by[key]} and ${owner} both provide app.${key}`)
@@ -40,7 +42,7 @@ export function fillApp(target: object, list: [owner: string, makers: BrowserMak
     const named = (e: unknown) => new Error(`${owner}: app.${key}: ${(e as Error)?.message ?? e}`, { cause: e })
     Object.defineProperty(target, key, { get() {
       if (!made) {
-        try { value = makers[key]!({ env }) } catch (e) { throw named(e) }
+        try { value = makers[key]!({ env: env as BrowserEnv }) } catch (e) { throw named(e) }
         made = true
         // A rejected promise isn't kept either: the next read makes it again.
         if (value instanceof Promise) value = value.catch((e) => { made = false; throw named(e) })

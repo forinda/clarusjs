@@ -8,10 +8,11 @@
 
   async function add() {
     problem = ''
+    const sent = text
     try {
-      const note = await app.notes.add(text)
+      const note = await app.notes.add(sent)
       added = [...added, `${note.by}: ${note.text}`]
-      text = ''
+      if (text === sent) text = '' // kept if they typed more while it was sent
     } catch (e) {
       problem = (e as Error).message
     }

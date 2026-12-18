@@ -16,7 +16,7 @@ export declare const browser: boolean;
 
 // BrowserMakers
 export type BrowserMakers = Record<string, (context: {
-    env: Record<string, string>;
+    env: BrowserEnv;
 }) => unknown>;
 
 // classValue
@@ -92,3 +92,12 @@ export declare function untrack<T>(fn: () => T): T;
 
 // useId
 export declare function useId(): string;
+
+// BrowserEnv (not exported here, reached from the exports above)
+type BrowserEnv = Record<string, string | boolean> & {
+    MODE: string;
+    BASE_URL: string;
+    DEV: boolean;
+    PROD: boolean;
+    SSR: boolean;
+};

@@ -34,8 +34,8 @@ export async function loadProject(root: string): Promise<Project> {
   let setupError: string | undefined
   if (plugin) {
     try {
-      await setupPlugins(loaded.config.plugins, { root: resolve(root), command: 'build', mode: 'production' }, state, loaded.config, { command: 'build', mode: 'production', isSsrBuild: false, isPreview: false })
-    } catch (e) { setupError = (e as Error).message }
+      await setupPlugins(loaded.config.plugins, { root: resolve(root, loaded.config.root ?? '.'), command: 'build', mode: 'production' }, state, loaded.config, { command: 'build', mode: 'production', isSsrBuild: false, isPreview: false })
+    } catch (e) { setupError = e instanceof Error ? e.message : String(e) }
   }
   return { sources: plugin?.api?.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: plugin?.api?.lint, lintRules: plugin?.api?.lintRules ?? [], components: plugin?.api?.components, env: plugin?.api?.env, envPrefix: loaded.config.envPrefix, routes: plugin?.api?.routes, folders: plugin?.api?.folders, layouts: plugin?.api?.layouts, provides: state.provides, setupError }
 }

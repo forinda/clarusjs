@@ -10,7 +10,7 @@ import browser from '../src/browser.ts' // each maker module declares its value'
 test('each maker makes its value', () => {
   expect(server.__ID__({ env: {}, mode: 'production' })).toEqual({ greeting: 'hello' })
   expect(request.__ID__({ request: new Request('http://x.test/a'), cookies: {} as never, app: {} as App, env: {} })).toEqual({ path: '/a' })
-  expect(browser.__ID__({ env: { MODE: 'development' } })).toEqual({ mode: 'development' })
+  expect(browser.__ID__({ env: { MODE: 'development', BASE_URL: '/', DEV: true, PROD: false, SSR: false } })).toEqual({ mode: 'development' })
 })
 
 test('apps see the values typed', () => {

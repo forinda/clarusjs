@@ -4,7 +4,7 @@
 import type { BrowserMakers } from 'clarusjs/runtime'
 
 export default {
-  __ID__: ({ env }) => ({ mode: env.MODE ?? 'production' }),
+  __ID__: ({ env }) => ({ mode: env.MODE }),
 } satisfies BrowserMakers
 
 // Its type in every app that uses the plugin: clarusjs writes .clarusjs/plugins.d.ts, importing this module.

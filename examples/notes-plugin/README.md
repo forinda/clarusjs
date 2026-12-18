@@ -39,9 +39,10 @@ export const env = defineEnv({ extends: [notesEnv] })
 ## Developing it
 
 ```sh
-npm install
-npm test        # checkPlugin(): the plugin rules, and two builds of test/fixture
-npm run build   # dist/
+pnpm install                                # from the repository root: this example uses workspace:* versions
+pnpm --filter clarusjs-notes test           # checkPlugin(): the plugin rules, and two builds of test/fixture
+pnpm --filter clarusjs-notes typecheck      # the types apps see (test/provide.test.ts)
+pnpm --filter clarusjs-notes build          # dist/
 ```
 
 `checkPlugin()` takes the plugin itself, not its factory: when your plugin needs options, pass them in the test (`checkPlugin(notes({ ... }))`). The rules it checks: https://clarusjs.com/reference/plugins#testing-a-plugin

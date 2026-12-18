@@ -16,6 +16,12 @@ function site(files: Record<string, string>) {
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
   return root
 }
+// The root by another name (a symlink here; Windows' 8.3 short paths on CI): registered modules are real paths.
+function linked(root: string): string {
+  const link = `${root}-link`
+  symlinkSync(root, link, 'junction')
+  return link
+}
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
 
 test('a static page reads app.greeting at build time; a server route reads useLocals().visit per request', async () => {
@@ -91,17 +97,20 @@ test("review: the server's app keeps Object.prototype and prints (toJSON, String
 }, 120_000)
 
 test(".clarusjs/plugins.d.ts imports each provided module, so the app's tsconfig sees the plugins' App and Locals declarations", async () => {
-  const root = site({
+  const root = linked(site({
     'src/pages/index.tscl': '<h1>hi</h1>',
     'node_modules/clarusjs-x/dist/server.js': 'export default {}',
     'node_modules/clarusjs-x/dist/browser.js': 'export default {}',
-  })
+    'node_modules/clarusjs-x/dist/request.mjs': 'export default {}', // only .mjs: its types are request.d.mts
+  }))
   const x = definePlugin({ name: 'clarusjs-x', clarusjs: { setup(ctx) {
     ctx.provide.server(resolve(root, 'node_modules/clarusjs-x/dist/server.js'))
     ctx.provide.browser(resolve(root, 'node_modules/clarusjs-x/dist/browser')) // named without its extension
+    ctx.provide.request(resolve(root, 'node_modules/clarusjs-x/dist/request'))
   } } })
   await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(), x] })).buildApp()
   const types = readFileSync(resolve(root, '.clarusjs/plugins.d.ts'), 'utf8')
   expect(types).toContain('import "../node_modules/clarusjs-x/dist/server"')
   expect(types).toContain('import "../node_modules/clarusjs-x/dist/browser"')
+  expect(types).toContain('import "../node_modules/clarusjs-x/dist/request.mjs"') // TypeScript finds .d.mts only by name
 }, 120_000)

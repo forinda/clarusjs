@@ -163,7 +163,14 @@ export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; h
 export type ConfigHook = { owner: string; run: (options: Readonly<ClarusOptions>) => void | Promise<void> }
 // A registered module's path as the file system names it (symlinks and Windows short names resolved), so the server
 // entry and the app's own imports of it resolve to one module, not two; a package name or a missing file as given.
-const modulePath = (module: string | URL) => { const file = module instanceof URL ? fileURLToPath(module) : module; try { return realpathSync.native(file) } catch { return file } }
+// A registered module by its real path (Windows' 8.3 short names, symlinks), so it is one module with the app's import of
+// it. Named without its extension, it is the file Vite loads (its resolve.extensions order), so plugins.d.ts can name
+// a .mjs one by its extension (TypeScript finds .d.mts types only that way).
+const modulePath = (module: string | URL) => {
+  const file = module instanceof URL ? fileURLToPath(module) : module
+  for (const ext of ['', '.mjs', '.js', '.mts', '.ts']) { try { return realpathSync.native(file + ext) } catch {} }
+  return file
+}
 
 /** @internal What the plugins' setup registered. */
 export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[]; plugins?: string[]; adapterOwner?: string }
