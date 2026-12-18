@@ -5347,3 +5347,19 @@ test('icons: <icon [map]> draws the icon for the picked key (#1669 review)', asy
   await page.getByRole('button', { name: 'overview' }).click()
   await expect.poll(drawn).toBe(overview)
 })
+
+test('#916·5: the current page is scrolled into view in the sidebar, and in the drawer when it opens; the page itself stays at the top', async ({ page }) => {
+  const inView = () => page.evaluate(() => {
+    const bar = document.querySelector('.td-sidebar')!.getBoundingClientRect()
+    const at = document.querySelector('.td-sidebar a[aria-current="page"]')!.getBoundingClientRect()
+    return at.top >= bar.top && at.bottom <= bar.bottom
+  }).catch(() => false) // mid-navigation
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/guide/writing-a-theme')
+  await expect.poll(inView).toBe(true)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/guide/islands')
+  await page.locator('.td-menu-button').first().click()
+  await expect.poll(inView).toBe(true)
+})

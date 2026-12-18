@@ -2,7 +2,8 @@
   Makes the sidebar's drawer modal (#916): a popover isn't, so while it is open everything outside it is inert, focus
   moves into it, and Tab and assistive tech stay in it; it is a dialog named "Menu" then (role and aria-modal), the page
   list otherwise. The popover still closes on Escape and a click outside, and puts focus back on ☰. Widened to the
-  desktop layout (1024px, as theme.css; data-wide on the drawer for another width), it closes.
+  desktop layout (1024px, as theme.css; data-wide on the drawer for another width), it closes. It also scrolls the
+  current page's link into view in the list, on load and when the drawer opens (#916·5).
 --}}
 
 <script lang="ts">
@@ -14,6 +15,15 @@
     const role = drawer.getAttribute('role')
     const label = drawer.getAttribute('aria-label')
     let outside: HTMLElement[] = []
+    // #916·5: the current page's link, scrolled to the middle of the list when it is out of view; the list's own scroll
+    // only, never the page's (scrollIntoView would move the page too).
+    function reveal() {
+      const current = drawer!.querySelector<HTMLElement>('a[aria-current="page"]')
+      if (!current) return
+      const box = drawer!.getBoundingClientRect(), at = current.getBoundingClientRect()
+      if (at.top >= box.top && at.bottom <= box.bottom) return
+      drawer!.scrollTop += at.top - box.top - (box.height - at.height) / 2
+    }
     function set(open: boolean) {
       for (const node of outside) node.inert = false
       outside = []
@@ -33,7 +43,9 @@
           }
       // Focus into the dialog, on its first control (the close button, at the top beside "Menu"), unless it is in already:
       // ☰ is inert now. Closing puts it back on ☰ (the popover remembers it).
-      if (!drawer!.contains(document.activeElement)) drawer!.querySelector<HTMLElement>('button, [href]')?.focus()
+      // preventScroll: the close button is at the top, and the list scrolls to the current page instead (reveal)
+      if (!drawer!.contains(document.activeElement)) drawer!.querySelector<HTMLElement>('button, [href]')?.focus({ preventScroll: true })
+      reveal()
     }
     // Freed before it closes (beforetoggle), so the popover can put focus back on ☰; made inert once it is open.
     const toggled = (event: ToggleEvent) => set(event.type === 'toggle' && event.newState === 'open')
@@ -41,6 +53,7 @@
     drawer.addEventListener('beforetoggle', toggled)
     drawer.addEventListener('toggle', toggled)
     desktop.addEventListener('change', widened)
+    reveal() // from 1024px the list shows at once
     // Opened before this island attached: modal now.
     if (drawer.matches(':popover-open')) desktop.matches ? drawer.hidePopover() : set(true)
     // Removed with the page (a link in the drawer swaps it out, and a popover removed open fires no toggle).
