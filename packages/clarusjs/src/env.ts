@@ -18,7 +18,7 @@ export type EnvSchema<O = unknown> = { readonly '~standard': { readonly version:
  * @see https://clarusjs.com/reference/env
  */
 export type EnvEntry = EnvSchema | true
-type Out<E> = E extends true ? string : E extends EnvSchema<infer O> ? O : never
+type Out<E> = E extends EnvSchema<infer O> ? O : E extends true ? string : never
 /**
  * The parsed values of a contract's entries.
  * @stability experimental
@@ -82,8 +82,9 @@ export interface EnvContract<S = {}, B = {}> {
   /** What it declares, extended contracts included, and who declared each. @internal */
   readonly contract: { server: Record<string, EnvEntry>; browser: Record<string, EnvEntry>; owners: Record<string, string> }
 }
+type Side<C, P extends 'S' | 'B'> = C extends EnvContract<infer S, infer B> ? (P extends 'S' ? S : B) : {}
 type Merge<L extends readonly EnvContract<any, any>[], P extends 'S' | 'B'> = L extends readonly [infer H, ...infer R extends readonly EnvContract<any, any>[]]
-  ? (H extends EnvContract<infer S, infer B> ? (P extends 'S' ? S : B) : {}) & Merge<R, P> : {}
+  ? Side<H, P> & Merge<R, P> : L extends readonly (infer C)[] ? ([C] extends [never] ? {} : Side<C, P>) : {}
 
 const PREFIX = 'VITE_'
 
@@ -93,12 +94,14 @@ export function parseEnv(entries: Record<string, EnvEntry>, owners: string | Rec
   const problems: string[] = []
   for (const [key, entry] of Object.entries(entries)) {
     const owner = typeof owners === 'string' ? owners : owners[key] ?? 'app'
-    const r = (entry === true ? v.string() : entry)['~standard'].validate(source[key])
+    const schema = entry === true ? v.string() : entry
+    const r = schema['~standard'].validate(source[key])
     if (r instanceof Promise) { problems.push(`${key} (${owner}): its validator is async; env needs a synchronous one`); continue }
-    if (r.issues) problems.push(`${key} (${owner}): ${r.issues.map((i) => i.message).join(', ')}`)
+    // Another library's message may quote the value (a secret in the wrong variable): only clarusjs's are shown.
+    if (r.issues) problems.push(`${key} (${owner}): ${schema['~standard'].vendor === 'clarusjs' ? r.issues.map((i) => i.message).join(', ') : `invalid (a ${schema['~standard'].vendor} schema)`}`)
     else out[key] = r.value
   }
-  if (problems.length) throw new Error(`clarusjs: env: ${problems.join('; ')}`)
+  if (problems.length) throw Object.assign(new Error(`clarusjs: env: ${problems.join('; ')}`), { values: out })
   return out
 }
 
@@ -136,7 +139,7 @@ export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B
   return {
     contract,
     get server() {
-      if (g.window !== undefined && typeof document !== 'undefined') throw new Error('clarusjs: env.server is server-only: read it in load(), an endpoint or server code')
+      if (g.window !== undefined && typeof document !== 'undefined' && !g.process) throw new Error('clarusjs: env.server is server-only: read it in load(), an endpoint or server code')
       return (server ??= parseEnv(contract.server, contract.owners, g.process?.env ?? {})) as never
     },
     get browser() {

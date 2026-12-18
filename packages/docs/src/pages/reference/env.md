@@ -45,12 +45,12 @@ function defineEnv(definition: { name?: string; extends?: EnvContract[]; server?
 Each entry is a [validator](#validators), any [Standard Schema](https://standardschema.dev) that validates synchronously (zod, Valibot, ArkType), or `true` for a required string.
 
 - `server`: parsed on first read from `process.env`, then kept. Reading it in the browser is an error.
-- `browser`: the build's values (`import.meta.env`), parsed. Each name starts with `VITE_`.
+- `browser`: the build's values (`import.meta.env`), parsed, for browser code. Each name starts with `VITE_`. Server code reading one: declare it in `server` too.
 - `extends`: other contracts, types included. A variable declared with two different validators is an error naming both contracts (`name`, default `'app'`); `true` agrees with any validator.
 
 ## Validators
 
-| | Parses | Type |
+| Validator | Parses | Type |
 |---|---|---|
 | `v.string()` | any non-empty string | `string` |
 | `v.number()` | a finite number (`'5'`, `'0.5'`) | `number` |
@@ -61,7 +61,7 @@ Each entry is a [validator](#validators), any [Standard Schema](https://standard
 
 Each has `.optional()` (unset or empty: `undefined`) and `.default(value)`. An unset or empty variable is `missing` otherwise.
 
-Errors name the variable, its contract and what it should be, never its value: a secret set in the wrong variable stays out of build logs. Keep a `custom()` message to the shape too.
+Errors name the variable, its contract and what it should be, never its value: a secret set in the wrong variable stays out of build logs. Another library's schema is reported as `invalid (a zod schema)`, since its messages may quote the value. Keep a `custom()` message to the shape too.
 
 ```
 clarusjs: env: POOL_SIZE (clarusjs-db): not a number; STRIPE_KEY (app): missing
@@ -72,6 +72,17 @@ clarusjs: env: POOL_SIZE (clarusjs-db): not a number; STRIPE_KEY (app): missing
 - **Build:** a missing or invalid variable fails `vite build`.
 - **Dev:** it warns.
 - **Server start:** the built server checks `process.env` before it answers anything; wrong, it doesn't start (hosts set secrets at run time, so the build's check isn't enough).
+
+On Cloudflare Workers, secrets reach `process.env` with the `nodejs_compat` flag (and a compatibility date from 2025-04-01). Without it the server finds them missing and doesn't start.
+
+## Browser code
+
+A contract's module goes wherever it is imported: an island importing `src/env.ts` ships the names of its server variables and their validators (never their values). Give browser code its own contract with only `browser` entries:
+
+```ts
+// src/env.browser.ts
+export const env = defineEnv({ browser: { VITE_SITE_NAME: v.string() } })
+```
 
 ## In a plugin
 

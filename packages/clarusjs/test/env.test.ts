@@ -1,6 +1,6 @@
 // clarusjs/env (experimental): clarusjs's own validators and env contracts, typed by inference, extendable.
 import { afterEach, expect, expectTypeOf, test } from 'vitest'
-import { defineEnv, parseEnv, v } from '../src/env.ts'
+import { defineEnv, parseEnv, v, type EnvContract, type Validator } from '../src/env.ts'
 
 const set: string[] = []
 const put = (vars: Record<string, string>) => { for (const [k, x] of Object.entries(vars)) { process.env[k] = x; set.push(k) } }
@@ -62,4 +62,27 @@ test("security: a rejected value never appears in the error (a secret in the wro
   const env = defineEnv({ server: { T_N: v.number(), T_B: v.boolean(), T_M: v.oneOf(['a', 'b']) } })
   expect(() => env.server).toThrow(/not a number; T_B \(app\): not a boolean \(true, false, 1, 0\); T_M \(app\): not one of a, b$/)
   expect(() => env.server).not.toThrow(/sk_live/)
+})
+
+test('review: extends takes a plain array too; a true entry beside a schema types as the schema', () => {
+  put({ T_DB: 'https://db.test', T_P: '3' })
+  const list: EnvContract<{ T_DB: Validator<string> }, {}>[] = [defineEnv({ server: { T_DB: v.url() } })]
+  const app = defineEnv({ extends: list })
+  expectTypeOf(app.server.T_DB).toEqualTypeOf<string>()
+  const base = defineEnv({ server: { T_P: v.number() } })
+  const both = defineEnv({ extends: [base], server: { T_P: true } })
+  expect(both.server.T_P).toBe(3)
+  expectTypeOf(both.server.T_P).toEqualTypeOf<number>()
+})
+
+test("security: another library's issue message isn't shown (it may quote the value)", () => {
+  put({ T_S: 'sk_live_secret' })
+  const leaky = { '~standard': { version: 1 as const, vendor: 'leaky', validate: (x: unknown) => ({ issues: [{ message: `received "${x}"` }] }) } }
+  expect(() => defineEnv({ server: { T_S: leaky } }).server).toThrow('clarusjs: env: T_S (app): invalid (a leaky schema)')
+})
+
+test('review: parse problems keep what parsed (dev hands makers those)', () => {
+  try { parseEnv({ A: v.number().default(5), B: v.number() }, 'app', { B: 'x' }); expect.unreachable() } catch (e) {
+    expect((e as { values?: unknown }).values).toEqual({ A: 5 })
+  }
 })

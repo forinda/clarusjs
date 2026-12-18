@@ -52,3 +52,12 @@ test("the app's contract (env: './src/env.ts') extends the plugin's; one variabl
   process.env.T_DB = 'https://db.test'
   await expect(build(root, [clarusjs({ env: './src/env.ts' }), db(root)])).rejects.toThrow('clarusjs: env: T_DB is declared by app and clarusjs-db with different validators')
 }, 120_000)
+
+test("review: the app extending a plugin's contract that the plugin registers too is no clash", async () => {
+  const root = site({ ...dbFiles,
+    'src/env.ts': "import { defineEnv, v } from 'clarusjs/env'\nimport db from '../db/env.ts'\nexport const env = defineEnv({ extends: [db], server: { T_KEY: v.string().default('k') } })",
+  })
+  process.env.T_DB = 'https://db.test'
+  await build(root, [clarusjs({ env: './src/env.ts' }), db(root)])
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toMatch(/pool of number 5/)
+}, 120_000)

@@ -336,8 +336,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // Browser variables come from the environment too (Vite reads VITE_ ones there), not only the files.
       const browserVars = { ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }
       // The env contracts (the app's, then each plugin's), loaded once, checked against this environment.
+      // A module that fails to load (a syntax error) is reported as a problem (dev warns) and loaded again next time.
       contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: resolve(projectRoot, envModule) }] : []), ...(pluginState.envs ?? [])], projectRoot)
-      const missing = [loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined), checkContracts(await contracts, process.env, browserVars)].filter(Boolean).join('\n') || undefined
+        .catch((e) => { contracts = undefined; throw e })
+      const contractProblem = await contracts.then((c) => checkContracts(c, process.env, browserVars), (e: Error) => `clarusjs: env: ${e.message}`)
+      const missing = [loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined), contractProblem].filter(Boolean).join('\n') || undefined
       if (missing && env.command === 'build' && !env.isPreview) throw new Error(missing)
       envWarning = missing && !env.isPreview ? missing : undefined
       if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption)

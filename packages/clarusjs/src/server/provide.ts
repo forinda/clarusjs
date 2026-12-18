@@ -12,7 +12,7 @@ import type { Cookies, Locals, Platform } from './handler.ts'
  */
 export interface App {}
 
-type Env = Record<string, string | undefined>
+type Env = Record<string, any> // process.env, with the env contracts' parsed values (numbers, booleans) over it
 /**
  * A server maker module's default export: each key's maker, run on first read of `app.<key>`.
  * @stability experimental
@@ -93,7 +93,8 @@ function lazy(target: object, owner: string, point: string, key: string, make: (
 
 /** @internal The handler's makers: app's set up now (a later handler's replace them), locals' per request. */
 export function providers(list: Providers | undefined, mode: string, parsed: Record<string, unknown> = {}): (locals: Locals, context: Omit<Parameters<RequestMakers[string]>[0], 'app' | 'env'>) => void {
-  const env = { ...process.env, ...parsed } as Env // the env contracts' parsed values over the raw strings
+  // Live: a value the host sets after start is still seen; the env contracts' parsed values over the raw strings.
+  const env: Env = new Proxy(globalThis.process?.env ?? {}, { get: (raw, k) => (typeof k === 'string' && k in parsed ? parsed[k] : Reflect.get(raw, k)) })
   // A later handler (a dev reload) replaces the app values an earlier one provided, keys it no longer has included.
   // ponytail: one app per process, so two roots served by one process share it; and a replaced value isn't closed
   // (a dev reload leaves the old pool to the garbage collector). A per-handler app and a dispose() if either bites.

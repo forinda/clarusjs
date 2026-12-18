@@ -558,7 +558,7 @@ export function createHandler(
   let parsed: Record<string, unknown> = {}
   if (options.env?.length) {
     const table = envTable(options.env.map(([owner, module, exports]) => [owner, contractOf(owner, module, exports)]))
-    try { parsed = parseEnv(table.server, table.owners, process.env) } catch (e) { if (!options.dev) throw e }
+    try { parsed = parseEnv(table.server, table.owners, globalThis.process?.env ?? {}) } catch (e) { if (!options.dev) throw e; parsed = (e as { values?: Record<string, unknown> }).values ?? {} }
   }
   const provide = providers(options.providers, options.dev ? 'development' : 'production', parsed)
   // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.
