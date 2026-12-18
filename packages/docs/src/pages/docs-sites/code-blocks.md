@@ -253,7 +253,7 @@ $env:ACME_KEY = "sk_test_123"
 
 ## Runnable examples
 
-Point `playground.href` at an existing editor that reads Clarus share links. Then add `:playground` to the fence info string for each complete example readers can run.
+Point `playground.href` at a page that reads clarusjs playground links, such as this site's `/repl`. The link carries the example as compressed code in its URL fragment. Add `:playground` to each fenced example readers can run.
 
 ```ts [vite.config.ts]
 clarusjs({ sources: [markdown({ playground: { href: '/repl' } })] })
@@ -265,7 +265,11 @@ clarusjs({ sources: [markdown({ playground: { href: '/repl' } })] })
 
 On this site, **Open in playground** loads the example into the editor. Select **Run** to see the preview.
 
-Check the link in a private window to confirm that the editor shows the shared code without relying on a saved draft.
+Check the link in a private window so a saved draft doesn't stand in for the shared code.
+
+To rename the link, set `playground: { href: '/repl', label: 'Try it' }`.
+
+See the [`markdown()` options](/reference/content) for the full playground configuration.
 
 ## Code in templates
 
