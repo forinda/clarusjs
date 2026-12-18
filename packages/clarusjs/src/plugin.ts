@@ -46,7 +46,7 @@ export interface SiteBuild {
   writeFlatPages(): void
   /** The site's `_headers` rules (from the `headers` option and public/_headers). Final in the package step only. */
   readHeaders(): ParsedRule[]
-  /** JavaScript defining `withHeaders(response, path)`: applies the `_headers` rules, for hosts that apply them to static files only. Package step only. */
+  /** JavaScript defining `withHeaders(response, path)`, applying `_headers` (hosts that apply it to static files only). Package step only. */
   headersCode(): string
 }
 
@@ -61,21 +61,15 @@ export interface Adapter {
   id: string
   /** The host runs the server with nothing installed: bundle every dependency into it. */
   ssrNoExternal?: boolean
-  /**
-   * Files under `client` the package step may write or change: the host reads them, visitors don't get them
-   * (`_worker.js/`, a folder with its slash; `_routes.json`). They are secret-checked after the package step.
-   */
+  /** Files in `client` the package step may write, for the host (`_worker.js/`, a folder; `_routes.json`). Secret-checked. */
   hostFiles?: string[]
   pages?: BuildHook
   package?: BuildHook
 }
 
 /**
- * The build pipeline, in this order: render (pages prerendered, error pages) → **pages** hooks: add or change site
- * files in `client` → finalize: CSP hashed from the final HTML, _headers, redirects, sitemap, secret check,
- * precompression → **package** hooks: host output (functions, workers) → seal: `client` is as it was checked, except
- * an adapter's declared `hostFiles`, secret-checked again. Hooks run in the order they were registered: `plugins`
- * order, then the order within each `setup`.
+ * A step of `vite build` plugins join: `pages` (site files, before the CSP, headers, secret check and
+ * precompression), then `package` (host output; dist/client is then sealed but for `hostFiles`).
  * @stability experimental
  * @see https://clarusjs.com/reference/plugins#the-build-pipeline
  */
@@ -145,29 +139,46 @@ export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; h
 export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[] }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
-export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook'>, state: PluginState): Promise<void> {
+export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook'>, state: PluginState, config: object = {}): Promise<void> {
   const flat = async (p: unknown): Promise<unknown[]> => {
     const v = await p
     return Array.isArray(v) ? (await Promise.all(v.map(flat))).flat() : [v]
   }
-  for (const plugin of await flat(plugins)) {
-    const setup = (plugin as Partial<ClarusPlugin> | null)?.clarusjs?.setup
+  type VitePlugin = Partial<ClarusPlugin> & { enforce?: 'pre' | 'post'; apply?: string | ((config: object, env: object) => boolean) }
+  // Vite's order: apply filters, then enforce pre, normal, post (stable within each), as its own hooks run.
+  const env = { command: ctx.command, mode: ctx.mode }
+  const applies = (p: VitePlugin) => !p.apply || (typeof p.apply === 'function' ? p.apply(config, env) : p.apply === ctx.command)
+  const all = (await flat(plugins)).filter((p): p is VitePlugin => !!p && typeof p === 'object' && applies(p as VitePlugin))
+  const rank = (p: VitePlugin) => (p.enforce === 'pre' ? 0 : p.enforce === 'post' ? 2 : 1)
+  const hooks = (state.hooks ??= [])
+  for (const plugin of all.sort((a, b) => rank(a) - rank(b))) {
+    const setup = plugin.clarusjs?.setup
     if (!setup) continue
-    const name = (plugin as ClarusPlugin).name
-    const hooks = (state.hooks ??= [])
+    const name = plugin.name ?? 'a plugin'
+    let open = true
+    const live = (what: string) => {
+      if (!open) throw new Error(`clarusjs: ${name}: ${what}() after setup finished: call it in setup`)
+    }
     await setup({ ...ctx,
       adapter(adapter) {
+        live('adapter')
         if (state.adapter) throw new Error(`clarusjs: two deployment adapters, ${state.adapter.id} and ${adapter.id}: keep one`)
         state.adapter = adapter
-        for (const step of ['pages', 'package'] as const) {
+        for (const step of STEPS) {
           const run = adapter[step]
           if (run) hooks.push({ step, owner: adapter.id, run, hostFiles: step === 'package' ? adapter.hostFiles ?? [] : [] })
         }
       },
-      hook(step, run) { hooks.push({ step, owner: name, run, hostFiles: [] }) },
+      hook(step, run) {
+        live('hook')
+        if (!STEPS.includes(step)) throw new Error(`clarusjs: ${name}: unknown build step '${step}': use ${STEPS.map((s) => `'${s}'`).join(' or ')}`)
+        hooks.push({ step, owner: name, run, hostFiles: [] })
+      },
     })
+    open = false
   }
 }
+const STEPS: readonly BuildStep[] = ['pages', 'package']
 
 /**
  * @internal The deprecated `adapter: 'netlify'` option: the same adapter, from @clarusjs/deploy as the app installed

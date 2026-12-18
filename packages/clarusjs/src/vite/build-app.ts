@@ -144,8 +144,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeFileSync(resolve(out, routeToFile('/500')), html)
       writeFileSync(resolve(out, '500.html'), html)
     }
-    // The build pipeline's pages step (see BuildStep in plugin.ts): plugins add or change site files here, before the
-    // CSP is hashed from the HTML, _headers written, the secret check and precompression.
+    // The pages step (BuildStep): site files, before the CSP, _headers, secret check and precompression.
     const hooks = plugins.hooks ?? []
     const siteBuild = (step: BuildStep, owner: string): SiteBuild => {
       const final = (what: string) => {
@@ -299,8 +298,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const leaked = secretsIn(out, process.env, [builder.config.envPrefix ?? 'VITE_'].flat())
     if (leaked.length) throw new Error(`clarusjs: a secret is in the built site, readable by any visitor: ${leaked.join(', ')}. Keep it in load(), an endpoint or <script server>`)
     if (options.compress) precompress(out)
-    // The package step: host output (functions, workers). dist/client is sealed: as it was checked, except the host
-    // files an adapter declares, which are secret-checked again.
+    // The package step: host output. dist/client stays as checked, but for an adapter's hostFiles (checked again).
     const checked = fingerprint(out)
     let hostChanged = false
     for (const hook of hooks) {

@@ -60,7 +60,7 @@ export default function myHost() {
 
 ## The build pipeline
 
-`vite build` runs in a fixed order, and plugins join it at two steps. Hooks run in the order they were registered: the order of `plugins`, then the order within each `setup`. Both steps may be async.
+`vite build` runs in a fixed order, and plugins join it at two steps. Hooks run in the order they were registered: plugins in Vite's order (those with `enforce: 'pre'`, then the rest, then `enforce: 'post'`, each group as listed in `plugins`; a plugin whose `apply` excludes the command is skipped), then the order within each `setup`. A step name other than `'pages'` or `'package'` is an error, as is calling `hook()` or `adapter()` after `setup` has finished. Both steps may be async.
 
 1. **Render.** Pages are prerendered, and the 404 and 500 pages written.
 2. **`pages` hooks.** Add or change site files in `dist/client`: generated pages, optimized images, flat copies of pages.

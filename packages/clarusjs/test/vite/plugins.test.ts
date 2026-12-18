@@ -8,7 +8,7 @@ import { createBuilder, type Plugin } from 'vite'
 import Module from 'node:module'
 import { expect, onTestFinished, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
-import { definePlugin, parseRoute, type PluginContext, type SiteBuild } from '../../src/plugin.ts'
+import { definePlugin, parseRoute, setupPlugins, type PluginContext, type SiteBuild } from '../../src/plugin.ts'
 
 function site(files: Record<string, string>) {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-plugins-'))
@@ -149,4 +149,26 @@ test("adapter: 'vercel' without @clarusjs/deploy installed: an error with the in
   onTestFinished(() => { process.env.NODE_PATH = saved; (Module as unknown as { _initPaths(): void })._initPaths() })
   await expect(async () => (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'vercel', routes: { '/docs/*': 'server' } })] })).buildApp())
     .rejects.toThrow("clarusjs: adapter 'vercel' is now in @clarusjs/deploy: install it (pnpm add -D @clarusjs/deploy), then import vercel from '@clarusjs/deploy/vercel' and add vercel() to plugins")
+})
+
+test('setup: an unknown step is an error, naming the plugin and the steps', async () => {
+  const typo = definePlugin({ name: 'typo', clarusjs: { setup(ctx) { ctx.hook('page' as 'pages', () => {}) } } })
+  await expect(setupPlugins([typo], { root: '/', command: 'build', mode: 'production' }, {}))
+    .rejects.toThrow("clarusjs: typo: unknown build step 'page': use 'pages' or 'package'")
+})
+
+test('setup: hook() and adapter() after setup finished are errors', async () => {
+  let saved: PluginContext | undefined
+  const late = definePlugin({ name: 'late', clarusjs: { setup(ctx) { saved = ctx } } })
+  await setupPlugins([late], { root: '/', command: 'build', mode: 'production' }, {})
+  expect(() => saved!.hook('pages', () => {})).toThrow('clarusjs: late: hook() after setup finished: call it in setup')
+  expect(() => saved!.adapter({ id: 'x' })).toThrow('clarusjs: late: adapter() after setup finished')
+})
+
+test("setup: runs in Vite's order (enforce pre, then normal, then post) and skips plugins whose apply excludes the command", async () => {
+  const order: string[] = []
+  const mk = (name: string, extra: object = {}) => ({ name, ...extra, clarusjs: { setup() { order.push(name) } } })
+  await setupPlugins([mk('post', { enforce: 'post' }), mk('a'), [mk('pre', { enforce: 'pre' }), mk('serve-only', { apply: 'serve' })], mk('fn', { apply: (_: unknown, env: { command: string }) => env.command === 'build' })],
+    { root: '/', command: 'build', mode: 'production' }, {})
+  expect(order).toEqual(['pre', 'a', 'fn', 'post'])
 })

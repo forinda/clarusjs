@@ -267,7 +267,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // Vite resolves the config again for each environment.
       plugins ??= (async () => {
         const ctx = { root: resolve(userConfig.root ?? process.cwd()), command: env.command, mode: env.mode }
-        await setupPlugins(userConfig.plugins, ctx, pluginState)
+        await setupPlugins(userConfig.plugins, ctx, pluginState, userConfig)
         if (options.adapter) {
           const logger = createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false })
           await legacyAdapter(options.adapter, ctx, pluginState, (m) => logger.warn(m))
