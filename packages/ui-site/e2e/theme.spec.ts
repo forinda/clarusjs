@@ -52,7 +52,7 @@ async function pickPreset(page: import('@playwright/test').Page, name: string) {
 async function scheme(page: import('@playwright/test').Page, want: 'light' | 'dark') {
   // The sheet is modal (the header behind it is inert): close it, switch, open it again.
   if (await page.getByRole('dialog', { name: 'Theme' }).isVisible()) await page.keyboard.press('Escape')
-  for (let i = 0; i < 3 && (await page.locator('html').getAttribute('data-theme')) !== want; i++) await page.locator('.theme-toggle').first().click()
+  for (let i = 0; i < 3 && (await page.locator('html').getAttribute('data-theme')) !== want; i++) await page.locator('.td-theme-toggle').first().click()
   await openSheet(page)
   await expect(page.locator('.theme-builder')).toHaveAttribute('data-mode', want)
 }
@@ -186,7 +186,7 @@ test('theme builder: on a phone the sheet rises from the bottom; Escape closes i
   await page.goto('/components/input') // a short page: this is about the sheet, and axe on a long page is slow
   const open = page.getByRole('button', { name: 'Theme', exact: true })
   expect((await open.boundingBox())!.width).toBeLessThan(44) // the icon alone; the name stays
-  expect((await page.locator('.theme-toggle').first().boundingBox())!.x + 30).toBeLessThan(390)
+  expect((await page.locator('.td-theme-toggle').first().boundingBox())!.x + 30).toBeLessThan(390)
   await openSheet(page)
   const sheet = (await page.getByRole('dialog', { name: 'Theme' }).boundingBox())!
   expect(sheet.y + sheet.height).toBeGreaterThan(799)

@@ -27,9 +27,9 @@ for (const path of ['/', '/components/button']) {
     await page.setViewportSize({ width: 320, height: 700 })
     await page.goto(path)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-    const toggle = await page.locator('.site-header .theme-toggle').boundingBox()
+    const toggle = await page.locator('.td-site-header .td-theme-toggle').boundingBox()
     expect(toggle!.x + toggle!.width).toBeLessThanOrEqual(320)
-    const brand = page.locator('.site-header .brand')
+    const brand = page.locator('.td-site-header .td-brand')
     expect((await brand.boundingBox())!.height).toBeLessThan(40) // one line, not "clarus.js / ui"
   })
 }
@@ -42,7 +42,7 @@ test('the sidebar groups components the way PrimeVue does, in its order', async 
   const order = ['Get started', 'Form', 'Button', 'Data', 'Panel', 'Overlay', 'Menu', 'Chart', 'Messages', 'Media', 'Misc']
   expect(titles.filter((t) => order.includes(t))).toEqual(order)
   // Each group shows its icon (an empty box looks broken).
-  expect(await sidebar.locator('.group-icon').evaluateAll((boxes) => boxes.filter((b) => !b.querySelector('svg path')).length)).toBe(0)
+  expect(await sidebar.locator('.td-group-icon').evaluateAll((boxes) => boxes.filter((b) => !b.querySelector('svg path')).length)).toBe(0)
 })
 
 test('/components lists the components under the same groups', async ({ page }) => {
@@ -54,7 +54,7 @@ test('/components lists the components under the same groups', async ({ page }) 
 
 test('a demo and the code right after it have room between them', async ({ page }) => {
   await page.goto('/components/button')
-  const gaps = await page.locator('.content .demo').evaluateAll((demos) => demos.flatMap((d) => {
+  const gaps = await page.locator('.td-content .demo').evaluateAll((demos) => demos.flatMap((d) => {
     let next = (d.closest('cl-island') ?? d).nextElementSibling
     return next?.classList.contains('code-block') ? [Math.round(next.getBoundingClientRect().top - d.getBoundingClientRect().bottom)] : []
   }))
@@ -64,7 +64,9 @@ test('a demo and the code right after it have room between them', async ({ page 
 
 test('headings sit closer to what they introduce than to what came before (button examples)', async ({ page }) => {
   await page.goto('/components/button')
-  const gaps = await page.locator('.content h3').evaluateAll((hs) => hs.map((h) => {
+  // A heading with its permalink, in its wrapper (#916·9a): the wrapper is what sits between the blocks
+  const gaps = await page.locator('.td-content h3').evaluateAll((hs) => hs.map((h3) => {
+    const h = h3.parentElement!.matches('.heading-wrap') ? h3.parentElement! : h3
     const prev = h.previousElementSibling!.getBoundingClientRect()
     const next = h.nextElementSibling!.getBoundingClientRect()
     const box = h.getBoundingClientRect()
