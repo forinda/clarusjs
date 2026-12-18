@@ -1,0 +1,6 @@
+<script lang="ts">
+const props = defProps<{ greeting: string; visitor: string }>()
+</script>
+<h1>Served by the host</h1>
+<p id="greeting">{{ props.greeting }}</p>
+<p id="visitor">{{ props.visitor }}</p>
