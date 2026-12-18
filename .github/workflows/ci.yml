@@ -72,7 +72,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter clarusjs test
+      # The adapters (@clarusjs/deploy) write paths and copy folders: theirs too.
+      - run: pnpm --filter clarusjs --filter @clarusjs/deploy test
 
   docker:
     # #601: examples/docker's image (the deploy guide's Dockerfile) with this checkout's clarusjs, built and run.
