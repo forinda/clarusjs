@@ -1,6 +1,6 @@
 // What the browser must never get: server-only modules in the client build, and secrets in the built site.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { relative, resolve, sep } from 'node:path'
 import { escape } from '../runtime/html.ts'
 import { real } from './shared.ts'
 
@@ -38,7 +38,7 @@ export function secretsIn(dir: string, env: Record<string, string | undefined>, 
       if (statSync(path).isDirectory()) walk(path)
       else if (TEXT.test(name)) {
         const text = readFileSync(path, 'utf8')
-        for (const [key, value] of secrets) if (text.includes(value) || text.includes(escape(value))) found.push(`${key} (${relative(dir, path)})`)
+        for (const [key, value] of secrets) if (text.includes(value) || text.includes(escape(value))) found.push(`${key} (${relative(dir, path).split(sep).join('/')})`) // / on every platform, as the seal names files
       }
     }
   }
