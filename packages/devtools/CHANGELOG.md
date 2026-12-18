@@ -1,5 +1,16 @@
 # @clarusjs/devtools
 
+## 0.4.0
+
+### Minor Changes
+
+- [#1697](https://github.com/forinda/clarusjs/pull/1697) [`0458ab3`](https://github.com/forinda/clarusjs/commit/0458ab39ec7c3d9084717826c0be113908c4a762) Thanks [@forinda](https://github.com/forinda)! - Devtools has a Plugins tab: each clarusjs plugin's adapter, build steps, extended options, the keys it provides (server `app`, `useLocals()`, browser `app`) and its env contract's variables, each set, missing or invalid. Keys and states only, never values. It reads the clarusjs plugin's new `api.devtools.plugins()` (experimental).
+
+### Patch Changes
+
+- Updated dependencies [[`0458ab3`](https://github.com/forinda/clarusjs/commit/0458ab39ec7c3d9084717826c0be113908c4a762), [`81c4613`](https://github.com/forinda/clarusjs/commit/81c461322a7c9ee2a8d091cdc8326fedacc3d97f), [`bbf1bbd`](https://github.com/forinda/clarusjs/commit/bbf1bbd01a4e1090ed00b0217d53e8ef24885383), [`77ffdd2`](https://github.com/forinda/clarusjs/commit/77ffdd25472516bc27c8716f7cd83b54bf36ff2d), [`1860ac7`](https://github.com/forinda/clarusjs/commit/1860ac7ca8a6794ec6806388b9f4a52290ddf8ff), [`12429dd`](https://github.com/forinda/clarusjs/commit/12429ddea83c4e54bb47f3e1bcd0d22c41363560), [`e10af24`](https://github.com/forinda/clarusjs/commit/e10af2424110b0f30c113665735cbc8b60064cb7)]:
+  - clarusjs@0.34.0
+
 ## 0.3.0
 
 ### Minor Changes
