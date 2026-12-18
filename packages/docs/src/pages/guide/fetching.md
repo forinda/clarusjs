@@ -7,7 +7,7 @@ description: "clarusjs/fetch: islands fetch their own data in the browser, in pa
 
 # Fetching data
 
-<p class="lead">A page's <code>load()</code> gives it data on the server. For data an island fetches itself in the browser (on demand, after a click, by polling, or data that changes after the page was built) use <code>clarusjs/fetch</code>.</p>
+<p class="td-lead">A page's <code>load()</code> gives it data on the server. For data an island fetches itself in the browser (on demand, after a click, by polling, or data that changes after the page was built) use <code>clarusjs/fetch</code>.</p>
 
 This dashboard is three kinds of islands. The stat cards share one batch, so the three of them make **one** request. The user panel and the activity feed share the signed-in user. The feed waits for it, and the demo server fails its first request so you can see the retry. Reload the page to watch it again.
 

@@ -7,7 +7,7 @@ description: "Styled clarusjs components you copy into your project and make you
 
 # Components
 
-<p class="lead">Styled components for clarusjs. Copy a component's file into your project: it's yours to change. Nothing to install but <code>@clarusjs/ui-primitives</code>, for the parts that need behaviour. They're built on native HTML (<code>&lt;dialog&gt;</code>, popover, <code>&lt;details&gt;</code>, real form inputs), so the browser does the hard parts.</p>
+<p class="td-lead">Styled components for clarusjs. Copy a component's file into your project: it's yours to change. Nothing to install but <code>@clarusjs/ui-primitives</code>, for the parts that need behaviour. They're built on native HTML (<code>&lt;dialog&gt;</code>, popover, <code>&lt;details&gt;</code>, real form inputs), so the browser does the hard parts.</p>
 
 <introShowcase />
 

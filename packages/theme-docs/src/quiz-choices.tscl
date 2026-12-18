@@ -44,10 +44,10 @@
     @for (option of props.options; track $index) {
       <label [class]="!checked ? false : $index === props.answer ? 'right' : $index === picked ? 'wrong' : false"
         ><input type="radio" [name]="props.name" [value]="$index" [disabled]="checked" (change)="picked = $index" />
-        {{ option }}@if (checked && $index === props.answer) {<span class="mark">✓ Right answer</span>} @else if (checked && $index === picked) {<span class="mark">✗ Your pick</span>}</label
+        {{ option }}@if (checked && $index === props.answer) {<span class="td-mark">✓ Right answer</span>} @else if (checked && $index === picked) {<span class="td-mark">✗ Your pick</span>}</label
       >
     }
   </div>
-  <button type="button" class="quiz-check" (click)="check()" [disabled]="checked">Check</button>
-  <p class="quiz-status" role="status">{{ status }}</p>
+  <button type="button" class="td-quiz-check" (click)="check()" [disabled]="checked">Check</button>
+  <p class="td-quiz-status" role="status">{{ status }}</p>
 </div>

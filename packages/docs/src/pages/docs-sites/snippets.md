@@ -7,7 +7,7 @@ description: "Include code from your project's files, or another Markdown file, 
 
 # Snippets and includes
 
-<p class="lead">Pages can show code straight from your project's files, and share text through includes, so they never drift from the source.</p>
+<p class="td-lead">Pages can show code straight from your project's files, and share text through includes, so they never drift from the source.</p>
 
 Show a file, or part of it, with `<<<`. `@` is the project root; regions are marked with `#region name` and `#endregion` comments:
 

@@ -7,7 +7,7 @@ description: "Native radios in a fieldset: one choice from a few."
 
 # Radio group
 
-<p class="lead">Native radios in a fieldset: one choice from a few.</p>
+<p class="td-lead">Native radios in a fieldset: one choice from a few.</p>
 
 <radioGroupDemo />
 

@@ -7,7 +7,7 @@ description: "A message box with a title, plain or destructive."
 
 # Alert
 
-<p class="lead">A message box with a title, plain or destructive.</p>
+<p class="td-lead">A message box with a title, plain or destructive.</p>
 
 <alertDemo />
 

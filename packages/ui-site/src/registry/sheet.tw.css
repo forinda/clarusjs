@@ -113,7 +113,13 @@
   /* A drawer's handle (data-part="sheet-handle", your own markup, so any element or icon): a bar atop the sheet that
      shows it can be dragged. */
   :where([data-part='sheet-handle']) {
-    @apply w-[40px] h-[4px] mt-0 mx-auto mb-(--ui-space-2) rounded-[50%] bg-(color:--ui-input);
+    @apply relative w-[40px] h-[4px] mt-0 mx-auto mb-(--ui-space-2) rounded-[50%] bg-(color:--ui-input);
+  }
+  /* Its hit area, wider and taller than the bar, so a finger can take it (at least 24px, WCAG 2.5.8); no lower than
+     its margin, so it never covers the sheet's content. An element that can have a ::before: wrap an <svg> or <img>
+     handle in a <span>. */
+  :where([data-part='sheet-handle'])::before {
+    @apply content-[''] absolute -inset-x-4 -top-4 -bottom-(--ui-space-2);
   }
   /* It slides from its side, in and out (in place of the dialog's fade and scale), and, swiped (swipe.js), back to its
      place when let go short. */
@@ -157,6 +163,13 @@
   }
   :where([data-swipe='y']) {
     @apply touch-pan-x;
+  }
+  /* A bottom or top sheet scrolls by touch (#863·4): only its handle takes the drag (a mouse drags it from anywhere). */
+  :where(dialog[data-side][data-swipe='y']) {
+    @apply touch-auto;
+  }
+  :where(dialog[data-side][data-swipe='y'] [data-part='sheet-handle']) {
+    @apply touch-none;
   }
   /* (A sheet's own rules slide it back, with its opening and closing.) */
   :where([data-swipe]:not([data-swiping], dialog[data-side])) {

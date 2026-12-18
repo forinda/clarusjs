@@ -7,7 +7,7 @@ description: "A card that opens while a link is hovered or focused, anchored to 
 
 # Preview card
 
-<p class="lead">A card that opens while a link is hovered or focused: a link preview, placed next to the link by CSS anchor positioning and flipped when there's no room.</p>
+<p class="td-lead">A card that opens while a link is hovered or focused: a link preview, placed next to the link by CSS anchor positioning and flipped when there's no room.</p>
 
 **Styled:** [Preview card on ui.clarusjs.com](https://ui.clarusjs.com/components/preview-card), ready to copy, in plain CSS or Tailwind.
 

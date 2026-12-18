@@ -7,7 +7,7 @@ description: "A native text field in four variants and three sizes, with icons, 
 
 # Input
 
-<p class="lead">A native text field in four variants and three sizes, with icons, add-ons, states and the usual patterns.</p>
+<p class="td-lead">A native text field in four variants and three sizes, with icons, add-ons, states and the usual patterns.</p>
 
 <inputDemo />
 

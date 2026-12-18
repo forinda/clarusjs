@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, createServer } from 'vite'
 import { expect, test } from 'vitest'
-import { routeClash } from '../../src/vite/server-entry.ts'
+import { routeClash, routeGroupWarnings } from '../../src/vite/server-entry.ts'
 import clarusjs from '../../src/vite/plugin.ts'
 
 test('routeClash names the two files of one route', () => {
@@ -58,4 +58,12 @@ test('#1347: [...a] and [[...b]] in one folder clash; [id] beside [...slug] does
   expect(routeClash(['src/pages/docs/[...a].tscl', 'src/pages/docs/[...b]/index.tscl'])).toMatch(/both catch-alls of \/docs/)
   expect(routeClash(['src/pages/docs/[id].tscl', 'src/pages/docs/[...slug].tscl', 'src/pages/docs/index.tscl', 'src/pages/[[...all]].tscl'])).toBeUndefined()
   expect(routeClash(['src/pages/[...slug]/edit.tscl'])).toBe('clarusjs: src/pages/[...slug]/edit.tscl: [...slug] must be the last segment of /[...slug]/edit (a catch-all takes the rest of the path)')
+})
+
+test('#847·3: a (name) folder is a URL segment today; each one warns once that it becomes a route group next breaking minor', () => {
+  const warnings = routeGroupWarnings(['src/pages/index.tscl', 'src/pages/(marketing)/pricing.tscl', 'src/pages/(marketing)/about.tscl', 'src/pages/docs/(guides)/intro.md', 'src/pages/(a)b/x.tscl'])
+  expect(warnings).toEqual([
+    { file: 'src/pages/(marketing)/pricing.tscl', message: 'the folder (marketing) is part of the URL (/(marketing)/pricing, and 1 more page); from the next breaking minor a (name) folder is a route group and leaves the URL (/pricing). Rename the folder to keep the segment' },
+    { file: 'src/pages/docs/(guides)/intro.md', message: 'the folder (guides) is part of the URL (/docs/(guides)/intro); from the next breaking minor a (name) folder is a route group and leaves the URL (/docs/intro). Rename the folder to keep the segment' },
+  ])
 })

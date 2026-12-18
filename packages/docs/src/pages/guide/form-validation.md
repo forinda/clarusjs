@@ -7,7 +7,7 @@ description: "clarusjs/forms: errors on their fields from native constraints, a 
 
 # Form validation
 
-<p class="lead">The forms engine, <code>clarusjs/forms</code>, validates a form and puts each error on its field, with nothing to wire per field. Multi-step forms keep their step in the URL, and a failed submit takes the user to the first error.</p>
+<p class="td-lead">The forms engine, <code>clarusjs/forms</code>, validates a form and puts each error on its field, with nothing to wire per field. Multi-step forms keep their step in the URL, and a failed submit takes the user to the first error.</p>
 
 It's headless: the engine finds fields, decides errors and moves focus; how fields, messages and steps look is your template and your CSS.
 

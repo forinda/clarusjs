@@ -7,7 +7,7 @@ description: "Several checkboxes as one value, a list of the checked ones, with 
 
 # Checkbox group
 
-<p class="lead">Several checkboxes as one value, a list of the checked ones, with an optional box for all of them.</p>
+<p class="td-lead">Several checkboxes as one value, a list of the checked ones, with an optional box for all of them.</p>
 
 <checkboxGroupDemo />
 

@@ -7,7 +7,7 @@ description: "Handle DOM events in islands with (event) and $event, send events 
 
 # Events
 
-<p class="lead"><code>(event)="…"</code> runs code when an element in an island gets that event. The handler is a statement, or several separated by <code>;</code>, or a function to call; <code>$event</code> is the event.</p>
+<p class="td-lead"><code>(event)="…"</code> runs code when an element in an island gets that event. The handler is a statement, or several separated by <code>;</code>, or a function to call; <code>$event</code> is the event.</p>
 
 ```tscl :playground
 <script>

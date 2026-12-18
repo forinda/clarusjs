@@ -7,7 +7,7 @@ description: "A chart with a range switch and a tooltip that follows the pointer
 
 # Chart (interactive)
 
-<p class="lead">A chart with a range switch and a tooltip that follows the pointer or the arrow keys.</p>
+<p class="td-lead">A chart with a range switch and a tooltip that follows the pointer or the arrow keys.</p>
 
 <chartInteractiveDemo />
 

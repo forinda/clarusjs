@@ -323,7 +323,10 @@ branch, row or island goes. Behaviours like `@clarusjs/ui-primitives`' get their
 page's `<head>`. The server moves them there before anything else sees the page
 (fragments included): a tag with the same key as one already in the head
 (`title`, `meta` by `name`/`property`/`charset`/`http-equiv`, the canonical
-`link`, `base`) replaces it, others are added. Then the plugin's `head` option
+`link`, `base`) replaces it, others are added. A page's own `<cl-head>` is
+compiled as `<cl-head data-cl-page>`: its tags go after its layouts', so they win
+whatever the document order. A `<title template>` in it gets the title template;
+`template="false"` keeps it as written. Then the plugin's `head` option
 applies: `titleTemplate` wraps the document title unless `<cl-head>` set one,
 and site `tags` fill only keys the page left unset. `transformHead(head, page)`
 from `src/head.ts` runs last. Pages without their own document get a minimal one

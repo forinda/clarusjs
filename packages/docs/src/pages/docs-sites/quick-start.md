@@ -7,7 +7,7 @@ description: "From an empty folder to a running docs site: install, configure Vi
 
 # Quick start
 
-<p class="lead">A handful of files make a docs site: the Vite config, a layout, the theme's settings, a type reference, and your pages.</p>
+<p class="td-lead">A handful of files make a docs site: the Vite config, a layout, the theme's settings, a type reference, and your pages.</p>
 
 ## 1. Install
 

@@ -7,7 +7,7 @@ description: "A native button in seven variants and three sizes, with icons, loa
 
 # Button
 
-<p class="lead">A native button in seven variants and three sizes, with icons, loading, shapes and full width.</p>
+<p class="td-lead">A native button in seven variants and three sizes, with icons, loading, shapes and full width.</p>
 
 <buttonDemo />
 

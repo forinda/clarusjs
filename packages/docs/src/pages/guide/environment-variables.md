@@ -7,7 +7,7 @@ description: "Which variables reach the browser and which stay on the server, .e
 
 # Environment variables {since=0.17.0}
 
-<p class="lead">Variables starting with <code>VITE_</code> reach the browser. Every other variable stays on the server.</p>
+<p class="td-lead">Variables starting with <code>VITE_</code> reach the browser. Every other variable stays on the server.</p>
 
 ## On the server
 

@@ -83,7 +83,7 @@ program
   })
 
 program
-  .command('mapper')
+  .command('mapper', { hidden: true }) // TypeScript starts it; not a command people run (1.0: hidden, free to change)
   .description('the TypeScript 7.1 content mapper for .tscl files (TypeScript starts it; see https://clarusjs.com/guide/editor)')
   .action(() => mapper())
 

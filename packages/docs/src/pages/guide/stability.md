@@ -7,7 +7,7 @@ description: "What is stable in clarusjs before 1.0, what can still change, how 
 
 # Stability
 
-<p class="lead">clarusjs is at 0.x. The way you write components is stable now. The rest of the public API can still change until 1.0, and each such change is announced.</p>
+<p class="td-lead">clarusjs is at 0.x. The way you write components is stable now. The rest of the public API can still change until 1.0, and each such change is announced.</p>
 
 ## Stable now
 
@@ -32,6 +32,7 @@ Each documented export carries a `@stability` tag in its JSDoc, which your edito
 
 - **Typed endpoints**: `defineHandler()`, `eventStream()` and their types in `clarusjs/server`; `api()`, `upload()`, `events()` and `ndjson()` in `clarusjs/fetch`; the plugin's `api` option. See [API routes](/guide/api-routes).
 - **`setHash()`** in `clarusjs/navigation`.
+- **The compiler's helpers** in `clarusjs/compiler`: `parse()` and its node types, `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()`. `compile()`, `lint()`, `applyFixes()` and `ClarusError` are stable. See [Compiler](/reference/compiler).
 
 1.0 freezes every export that is `stable` then; one still `experimental` stays marked so on its reference page.
 

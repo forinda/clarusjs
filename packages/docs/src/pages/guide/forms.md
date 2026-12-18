@@ -7,7 +7,7 @@ description: "Bind form fields two ways with [(value)] and defModel(), keep one 
 
 # Forms
 
-<p class="lead">A form is one piece of state, written back as people type. <code>[(value)]</code> binds a field two ways; field components declare the input they may write with <code>defModel&lt;T&gt;()</code>.</p>
+<p class="td-lead">A form is one piece of state, written back as people type. <code>[(value)]</code> binds a field two ways; field components declare the input they may write with <code>defModel&lt;T&gt;()</code>.</p>
 
 ## Native fields
 

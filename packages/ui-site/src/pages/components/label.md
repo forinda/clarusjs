@@ -7,7 +7,7 @@ description: "A native label for a field."
 
 # Label
 
-<p class="lead">A native label for a field.</p>
+<p class="td-lead">A native label for a field.</p>
 
 <labelDemo />
 

@@ -83,7 +83,7 @@ function pathOf(field: Element, root: Element): string {
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export function form<T extends object>(values: Signal<T> | T, options: FormOptions<T> = {}): Form<T> {
+export function form<T extends object, Out = T>(values: Signal<T> | T, options: FormOptions<T, Out> = {}): Form<T> {
   // On the server (a plain value from the compiler, or a store's signal in a module) it only renders.
   if (!browser || !values || typeof (values as Signal<T>).get !== 'function') return inert<T>()
   const signal = values as Signal<T>
@@ -110,6 +110,7 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   let checkSeq = 0
   let revision = 0 // advances with every change of the values
   let failed = false // the schema threw: nothing is submitted until a check passes
+  let parsed: [unknown, unknown] | undefined // the last passing check: the values it read, and the schema's output for them
   let timer: ReturnType<typeof setTimeout> | undefined
   let queued = false
   let last = initial
@@ -203,12 +204,15 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     if (!schema) return
     const seq = ++checkSeq
     try {
-      let result = schema['~standard'].validate(untrack(() => signal.get()))
+      const input = untrack(() => signal.get())
+      let result = schema['~standard'].validate(input)
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
       if (seq !== checkSeq) return // a newer check started
       schemaIssues = none()
       failed = false
+      // #857·V5: the schema's output, for submit, with the values it came from (copy-on-write: one object per change)
+      parsed = result.issues ? undefined : [input, result.value]
       for (const issue of result.issues ?? []) {
         const path = dotted(issue.path)
         ;(schemaIssues[path] ??= []).push(issue.message)
@@ -494,8 +498,14 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
         if (!toFirstError()) return false
         // Every step's remote check, once: a value may have changed since its step was left.
         if (!land(await stepChecks(steps().map((s) => s.id)))) return false
+        // With remote step checks, a value may have changed while they ran: the schema checks the values again (settle()
+        // waits until they stop changing), so parsed is its output for what is sent
+        if (options.steps) {
+          await settle()
+          if (!toFirstError()) return false
+        }
         const sent = untrack(() => signal.get())
-        const answer = await options.submit?.(sent)
+        const answer = await options.submit?.(sent, (parsed ? parsed[1] : sent) as never)
         // Errors for values changed while the server answered are about values no longer there: dropped.
         const now = untrack(() => signal.get())
         const errors = Object.entries(answer?.errors ?? {}).filter(([path]) => !path || read(now, path) === read(sent, path))

@@ -7,7 +7,7 @@ description: "Share state between islands with stores and shared()."
 
 # Shared stores
 
-<p class="lead">Put state that several islands use in a store: a module that exports <code>state()</code> values. Each island takes a local name for it with <code>shared()</code> and reads and writes it like its own state.</p>
+<p class="td-lead">Put state that several islands use in a store: a module that exports <code>state()</code> values. Each island takes a local name for it with <code>shared()</code> and reads and writes it like its own state.</p>
 
 ```tscl
 // stores/cart.ts

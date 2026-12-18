@@ -7,7 +7,7 @@ description: "The principles behind clarusjs: what it promises the people who us
 
 # The Zen of Clarus
 
-<p class="lead">What clarusjs holds to. For people building with it, these are promises. For people working on it, they are the questions a change has to answer. When two of them pull apart, talk it through in the open.</p>
+<p class="td-lead">What clarusjs holds to. For people building with it, these are promises. For people working on it, they are the questions a change has to answer. When two of them pull apart, talk it through in the open.</p>
 
 <ol class="zen">
   <li><strong>Clear beats clever.</strong> Templates read like the HTML they make, and the compiled output stays readable enough to open and follow. <a href="/reference/compiler">The compiler</a></li>

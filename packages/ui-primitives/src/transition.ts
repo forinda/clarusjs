@@ -1,4 +1,5 @@
-// enter and exit: Base UI's state attributes for CSS transitions. data-open / data-closed say the state;
+// enter and exit: Base UI's state attributes for CSS transitions. data-state="open" / "closed" says the state
+// (data-open / data-closed too, aliases kept one minor: #910·7);
 // data-starting-style is there for the first frame of opening, so a transition from it runs; data-ending-style while
 // closing, until the element's animations finish. Style them:
 //   .popup { transition: opacity 150ms } .popup[data-starting-style], .popup[data-ending-style] { opacity: 0 }
@@ -20,6 +21,7 @@ export async function enter(el: HTMLElement): Promise<void> {
   el.removeAttribute('data-closed')
   el.removeAttribute('data-ending-style')
   el.setAttribute('data-open', '')
+  el.setAttribute('data-state', 'open')
   el.setAttribute('data-starting-style', '')
   await frame()
   await frame() // the start has been styled: now transition from it
@@ -39,6 +41,7 @@ export async function exit(el: HTMLElement): Promise<boolean> {
   latest.set(el, me)
   el.removeAttribute('data-open')
   el.setAttribute('data-closed', '')
+  el.setAttribute('data-state', 'closed')
   el.setAttribute('data-ending-style', '')
   await frame() // the ending style applies, and its transitions start
   // Running, finite ones only: a paused animation never finishes. The wait is capped at the longest one's time left

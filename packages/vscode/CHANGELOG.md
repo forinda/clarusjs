@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The bundled `clarusjs check` warns at an attribute passed to a component that is dropped today (the root writes it, or has its own `[...]`): from the next breaking minor the passed one is kept.
+- The bundled `clarusjs check` warns at a page in a `(name)` folder: from the next breaking minor such a folder is a route group and leaves the URL.
+- `admin.tscl` is typed with `admin/+layout.tscl`'s slots and inputs, as the build now wraps it in that layout.
+- The bundled lint accepts `<title template>` and `template="false"` in a page's `<cl-head>` (the site's title template, opted in or out).
+- `clarusjs mapper` is no longer listed in `clarusjs --help` (TypeScript starts it; nothing changes in the editor).
 - The bundled `clarusjs check` types an input named `id`, `role` or `lang` by the component's own declaration, instead of `never` (#870).
 - The bundled compiler reports `<slot [name]="…">` at the attribute: a slot's name is fixed (#862).
 - Folding for `@if`, `@else`, `@for`, `@empty`, `@await`, `@then`, `@catch` and `@slot` blocks and `{{-- --}}` comments (#879), next to the tags' own.

@@ -7,7 +7,7 @@ description: "The menu for what's under the pointer: right-click, Shift+F10 or a
 
 # Context menu
 
-<p class="lead">The menu for what's under the pointer: right-click, Shift+F10 or a long press, placed where you asked for it.</p>
+<p class="td-lead">The menu for what's under the pointer: right-click, Shift+F10 or a long press, placed where you asked for it.</p>
 
 <contextMenuDemo />
 

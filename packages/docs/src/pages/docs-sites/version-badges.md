@@ -7,7 +7,7 @@ description: "Mark when a feature came, changed or goes: {since=\u2026}, {deprec
 
 # Version badges {since=0.5.0}
 
-<p class="lead">A badge beside a heading says which release a feature came in, or when it was deprecated and removed.</p>
+<p class="td-lead">A badge beside a heading says which release a feature came in, or when it was deprecated and removed.</p>
 
 Say when a feature came, and when it goes, with `{since=…}`, `{deprecated=…}` and `{removed=…}` after a heading, in a table cell or in text. Each becomes a small badge; it isn't part of the heading's `id` or of the page's contents.
 

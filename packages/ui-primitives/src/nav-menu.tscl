@@ -32,7 +32,8 @@
     const openTrigger = () => triggers().find((t) => isOpen(panelOf(t)))
     const indicator = nav.querySelector<HTMLElement>('[data-part="nav-indicator"]')
     let timer = 0
-    const later = (fn: () => void, ms: number) => { clearTimeout(timer); timer = window.setTimeout(fn, ms) }
+    let opening = false // the timer waiting is a hover's open (a toggle cancels that one only)
+    const later = (fn: () => void, ms: number, open = false) => { clearTimeout(timer); opening = open; timer = window.setTimeout(fn, ms) }
     const show = (t: HTMLElement) => { const p = panelOf(t); if (p && !isOpen(p)) p.showPopover() }
     const hide = () => { const t = openTrigger(); if (t) panelOf(t)?.hidePopover() }
 
@@ -41,6 +42,7 @@
       const open = openTrigger()
       for (const t of triggers()) t.setAttribute('aria-expanded', String(t === open))
       nav.toggleAttribute('data-open', !!open)
+      nav.setAttribute('data-state', open ? 'open' : 'closed')
       if (indicator && open) {
         const n = nav.getBoundingClientRect(), r = open.getBoundingClientRect()
         indicator.style.setProperty('--ui-nav-indicator-x', `${r.left - n.left}px`)
@@ -51,14 +53,17 @@
       const t = (event.target as Element).closest<HTMLElement>('[data-part="nav-trigger"]')
       if (!t || !nav.contains(t)) { clearTimeout(timer); return }
       if (openTrigger()) { clearTimeout(timer); show(t) } // from one open panel to the next: at once
-      else later(() => show(t), openDelay)
+      else later(() => show(t), openDelay, true)
     }
     const leave = () => later(hide, closeDelay)
     const panels = triggers().map(panelOf).filter((p): p is HTMLElement => !!p)
+    // A panel opened or closed (a click, the keyboard, the hover itself): a hover's open still waiting is moot, it won't
+    // reopen it; a close waiting (the pointer left) still runs
+    const toggled = () => { if (opening) clearTimeout(timer); sync() }
     nav.addEventListener('pointerover', enter)
     nav.addEventListener('pointerleave', leave)
     for (const p of panels) {
-      p.addEventListener('toggle', sync)
+      p.addEventListener('toggle', toggled)
       p.addEventListener('pointerenter', () => clearTimeout(timer))
       p.addEventListener('pointerleave', leave)
     }
@@ -67,7 +72,7 @@
       clearTimeout(timer)
       nav.removeEventListener('pointerover', enter)
       nav.removeEventListener('pointerleave', leave)
-      for (const p of panels) { p.removeEventListener('toggle', sync); p.removeEventListener('pointerleave', leave) }
+      for (const p of panels) { p.removeEventListener('toggle', toggled); p.removeEventListener('pointerleave', leave) }
     }
   }
 </script>

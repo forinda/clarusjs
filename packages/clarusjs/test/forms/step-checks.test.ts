@@ -108,7 +108,7 @@ test('submit() runs every step\'s check: an error on an earlier step takes the v
   expect(document.activeElement).toBe(input('username'))
   type('username', 'grace')
   expect(await f.submit()).toBe(true)
-  expect(send).toHaveBeenCalledWith({ username: 'grace', plan: 'pro' })
+  expect(send).toHaveBeenCalledWith({ username: 'grace', plan: 'pro' }, { username: 'grace', plan: 'pro' })
 })
 
 test('a value changed while its check runs is checked again: the older answer is no pass', async () => {
@@ -156,4 +156,21 @@ test('a form-level error set after a step check failed is kept: the retry clears
   down = false
   expect(await f.next()).toBe(true)
   expect(f.errors.map((e) => e.message)).toEqual(['Your session expired. Sign in again.'])
+})
+
+test('#857·V5: a value changed while a step check runs on submit: parsed is the schema\'s output for the values sent, never the raw values', async () => {
+  const upper = (v: Signup) => ({ value: { ...v, username: v.username.toUpperCase() } })
+  const schema = { '~standard': { version: 1 as const, vendor: 't', validate: (v: unknown) => upper(v as Signup) } }
+  const got: [Signup, Signup][] = []
+  let typed = false
+  const { f, type } = mount({
+    schema,
+    steps: { plan: async () => { await tick(); if (!typed) { typed = true; type('username', 'grace') } } }, // typed while it runs
+    submit: (values, parsed) => { got.push([values, parsed]) },
+  })
+  type('username', 'ada')
+  type('plan', 'pro')
+  f.go('plan')
+  for (let i = 0; i < 3 && !got.length; i++) await f.submit()
+  expect(got).toEqual([[{ username: 'grace', plan: 'pro' }, { username: 'GRACE', plan: 'pro' }]])
 })

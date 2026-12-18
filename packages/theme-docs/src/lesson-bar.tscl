@@ -29,7 +29,7 @@
   let result = state('')
   let title = state('')
   let text = state('')
-  const bar = () => document.querySelector('.lesson-bar')
+  const bar = () => document.querySelector('.td-lesson-bar')
   function verdict(kind: string, heading: string, detail: string): void {
     result = kind
     title = heading
@@ -52,7 +52,7 @@
     verdict('', '', '')
     const id = all[current].getAttribute('aria-labelledby') ?? ''
     name = document.getElementById(id)?.textContent?.replace(/#$/, '').trim() ?? ''
-    document.querySelectorAll('.segments li').forEach((li, j) => {
+    document.querySelectorAll('.td-segments li').forEach((li, j) => {
       li.className = j < current ? 'done' : j === current ? 'current' : ''
       const link = li.querySelector('a')
       if (j === current) link?.setAttribute('aria-current', 'step')
@@ -94,12 +94,12 @@
   // Each step's code and results (code blocks, whole code groups, .result) go in a side column, its text in the main one (every layout
   // but 'stacked'); CSS places the two by the step's classes.
   function split(step: Element): void {
-    const side = [...step.children].filter((el) => el.matches('.code-block, .code-group, .sample, pre, .result'))
+    const side = [...step.children].filter((el) => el.matches('.code-block, .code-group, .td-sample, pre, .td-result'))
     if (!side.length || step.classList.contains('split')) return
     const text = document.createElement('div')
-    text.className = 'step-text'
+    text.className = 'td-step-text'
     const aside = document.createElement('div')
-    aside.className = 'step-side'
+    aside.className = 'td-step-side'
     for (const el of [...step.children]) (side.includes(el) ? aside : text).append(el)
     step.append(text, aside)
     step.classList.add('split')
@@ -107,14 +107,14 @@
     // stacked-reverse: the heading, then the code, then the text, in the document too (reading order = what you see)
     if (props.layout === 'stacked-reverse') {
       step.classList.add('stacked')
-      const h2 = text.firstElementChild?.matches('h2') ? text.firstElementChild : null
+      const h2 = text.firstElementChild?.matches('h2, .heading-wrap') ? text.firstElementChild : null
       step.prepend(...(h2 ? [h2] : []), aside)
     }
   }
   if (browser && steps().length) {
     if (props.layout !== 'stacked') steps().forEach(split)
-    document.body.classList.add('one-step')
-    const lessonBar = document.querySelector('.lesson-bar')
+    document.body.classList.add('td-one-step')
+    const lessonBar = document.querySelector('.td-lesson-bar')
     if (lessonBar instanceof HTMLElement) lessonBar.hidden = false
     // A #hash opens the step it points into and keeps its target: a step heading takes focus, anything else
     // scrolls into view (Back and Continue go by step headings instead).
@@ -123,7 +123,7 @@
       if (i === -1) return false
       show(i, false)
       const target = document.getElementById(decodeURIComponent(location.hash.slice(1)))
-      if (target?.matches('.step > h2, .step-text > h2')) target.focus()
+      if (target?.matches(':is(.step, .td-step-text) > h2, :is(.step, .td-step-text) > .heading-wrap > h2')) target.focus()
       target?.scrollIntoView()
       return true
     }
@@ -146,15 +146,15 @@
   }
 </script>
 
-<div class="lesson-actions">
-  <button type="button" class="back" (click)="back()" [disabled]="current === 0 && !props.prev">Back</button>
-  <div class="feedback" role="status">
+<div class="td-lesson-actions">
+  <button type="button" class="td-back" (click)="back()" [disabled]="current === 0 && !props.prev">Back</button>
+  <div class="td-feedback" role="status">
     @if (title) {
-      <p class="feedback-title">{{ title }}</p>
-      <p class="feedback-text">{{ text }}</p>
+      <p class="td-feedback-title">{{ title }}</p>
+      <p class="td-feedback-text">{{ text }}</p>
     } @else if (total) {
-      <p class="feedback-title">Step {{ current + 1 }} of {{ total }}: {{ name }}</p>
+      <p class="td-feedback-title">Step {{ current + 1 }} of {{ total }}: {{ name }}</p>
     }
   </div>
-  <button type="button" class="primary" (click)="forward()">@if (checking) {Check} @else if (total && current === total - 1) {@if (props.next) {Next lesson} @else {Finish}} @else {Continue}</button>
+  <button type="button" class="td-primary" (click)="forward()">@if (checking) {Check} @else if (total && current === total - 1) {@if (props.next) {Next lesson} @else {Finish}} @else {Continue}</button>
 </div>

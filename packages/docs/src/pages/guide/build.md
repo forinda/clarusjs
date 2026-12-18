@@ -7,7 +7,7 @@ description: "vite build writes a complete static site in three steps."
 
 # Static build
 
-<p class="lead"><code>vite build</code> produces a complete static site. It runs in three steps:</p>
+<p class="td-lead"><code>vite build</code> produces a complete static site. It runs in three steps:</p>
 
 1. **Client:** the island loader and one chunk per interactive component, with hashed file names.
 1. **Server:** a `fetch(Request)` handler that renders every page, pointing islands at those hashed chunks.

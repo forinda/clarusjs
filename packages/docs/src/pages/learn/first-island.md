@@ -40,7 +40,7 @@ Put it on a page:
 <counter />
 ```
 
-<div class="result"><p><strong>Hello</strong></p><p><button type="button" disabled>Clicked 0 times (double: 0)</button></p><p>This button is the page's only JavaScript.</p></div>
+<div class="td-result"><p><strong>Hello</strong></p><p><button type="button" disabled>Clicked 0 times (double: 0)</button></p><p>This button is the page's only JavaScript.</p></div>
 
 ## Load later
 

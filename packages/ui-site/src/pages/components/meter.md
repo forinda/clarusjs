@@ -7,7 +7,7 @@ description: "A native meter for a value in a known range."
 
 # Meter
 
-<p class="lead">A native meter for a value in a known range.</p>
+<p class="td-lead">A native meter for a value in a known range.</p>
 
 <meterDemo />
 

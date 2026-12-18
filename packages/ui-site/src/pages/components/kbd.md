@@ -7,7 +7,7 @@ description: "A key to press, as in Ctrl K."
 
 # Kbd
 
-<p class="lead">A key to press, as in Ctrl K.</p>
+<p class="td-lead">A key to press, as in Ctrl K.</p>
 
 <kbdDemo />
 

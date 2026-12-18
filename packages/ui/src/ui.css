@@ -377,6 +377,15 @@
     margin: 0 auto var(--ui-space-2);
     border-radius: 50%;
     background: var(--ui-input);
+    position: relative;
+  }
+  /* Its hit area, wider and taller than the bar, so a finger can take it (at least 24px, WCAG 2.5.8); no lower than
+     its margin, so it never covers the sheet's content. An element that can have a ::before: wrap an <svg> or <img>
+     handle in a <span>. */
+  :where([data-part='sheet-handle'])::before {
+    content: '';
+    position: absolute;
+    inset: -16px -16px calc(-1 * var(--ui-space-2));
   }
   /* It slides from its side, in and out (in place of the dialog's fade and scale), and, swiped (swipe.js), back to its
      place when let go short. */
@@ -671,7 +680,7 @@
     transform: translateX(var(--ui-nav-indicator-x, 0));
     transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
   }
-  :where([data-part='nav-menu'][data-open]) > :where([data-part='nav-indicator']) {
+  :where([data-part='nav-menu'][data-state='open']) > :where([data-part='nav-indicator']) {
     opacity: 1;
   }
   :where([data-part='nav-panel']) {
@@ -1952,6 +1961,14 @@
   }
   :where([data-swipe='y']) {
     touch-action: pan-x;
+  }
+  /* A bottom or top sheet scrolls by touch (#863·4): pan-x on it would stop a finger scrolling its content, so it keeps
+     the browser's touch handling and only its handle takes the drag (a mouse drags it from anywhere). */
+  :where(dialog[data-side][data-swipe='y']) {
+    touch-action: auto;
+  }
+  :where(dialog[data-side][data-swipe='y'] [data-part='sheet-handle']) {
+    touch-action: none;
   }
   /* (A sheet's own rules slide it back, with its opening and closing.) */
   :where([data-swipe]:not([data-swiping], dialog[data-side])) {

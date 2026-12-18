@@ -40,7 +40,7 @@ Use it from a page, passing the input in square brackets:
 <greeting [name]="'world'" />
 ```
 
-<div class="result"><p>Hello, world!</p></div>
+<div class="td-result"><p>Hello, world!</p></div>
 
 ## Lists
 
@@ -58,7 +58,7 @@ Put some data in a module and repeat over it:
 </ul>
 ```
 
-<div class="result"><ul><li>1. Hello</li><li>2. Templates</li></ul></div>
+<div class="td-result"><ul><li>1. Hello</li><li>2. Templates</li></ul></div>
 
 ## Conditions
 

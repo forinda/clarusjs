@@ -7,7 +7,7 @@ description: "A form on clarusjs/forms: errors on their fields and in a summary,
 
 # Form
 
-<p class="lead">A form on clarusjs/forms: errors on their fields and in a summary, a pending submit, server errors placed on fields, reset.</p>
+<p class="td-lead">A form on clarusjs/forms: errors on their fields and in a summary, a pending submit, server errors placed on fields, reset.</p>
 
 <formDemo />
 

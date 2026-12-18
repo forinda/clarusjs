@@ -49,7 +49,7 @@ Create `src/pages/index.tscl` with a heading and a value in a hole:
 <p>Built in {{ new Date().getFullYear() }}.</p>
 ```
 
-<div class="result">
+<div class="td-result">
   <p><strong>Hello</strong></p>
   <p>Built in 2026.</p>
 </div>

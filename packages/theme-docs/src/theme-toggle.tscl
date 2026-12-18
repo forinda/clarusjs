@@ -55,7 +55,7 @@
 
 <button
   type="button"
-  class="theme-toggle"
+  class="td-theme-toggle"
   (click)="flip()"
   [aria-label]="mode === 'dark' ? 'Dark theme (switch to light)' : 'Light theme (switch to dark)'"
   [title]="mode === 'dark' ? 'Dark theme' : 'Light theme'"

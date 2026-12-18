@@ -7,7 +7,7 @@ description: "Load an island's code when the browser is idle, when it is visible
 
 # Lazy attach
 
-<p class="lead">By default an island's code loads as soon as the page does. Add <code>attach</code> to load it later.</p>
+<p class="td-lead">By default an island's code loads as soon as the page does. Add <code>attach</code> to load it later.</p>
 
 <div class="table-wrap" tabindex="0">
 <table>

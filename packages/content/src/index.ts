@@ -211,6 +211,7 @@ const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 type Md = InstanceType<typeof MarkdownIt>
 type Tok = { type: string; content: string }
+const HEADING_WRAP = '<div class="heading-wrap">'
 
 function renderer(options: MarkdownOptions): Md {
   const md = new MarkdownIt({ html: true, linkify: true })
@@ -512,6 +513,7 @@ function renderer(options: MarkdownOptions): Md {
   // Headings get an id and an anchor link; ids are unique within the page.
   md.core.ruler.push('cl_anchors', (state) => {
     const used = new Set<string>()
+    const wraps: [(typeof state.tokens)[number], (typeof state.tokens)[number]][] = []
     state.tokens.forEach((token, i) => {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
@@ -524,10 +526,18 @@ function renderer(options: MarkdownOptions): Md {
       token.attrSet('tabindex', '-1')
       // The page title keeps its id, but no anchor link: it would only repeat the heading for screen readers.
       if (token.tag === 'h1') return
-      const anchor = new state.Token('html_inline', '', 0)
-      anchor.content = ` <a class="header-anchor" href="#${escapeHtml(id)}" aria-label="Permalink to ${escapeHtml(text)}">#</a>`
-      inline.children = [...(inline.children ?? []), anchor]
+      // #916·9a: the link follows the heading, in a wrapper with it, so the heading's accessible name is its text alone
+      // (inside it, every heading read "Install it Permalink to Install it").
+      const open = new state.Token('html_block', '', 0)
+      open.content = HEADING_WRAP
+      const close = new state.Token('html_block', '', 0)
+      close.content = `<a class="header-anchor" href="#${escapeHtml(id)}" aria-label="Permalink to ${escapeHtml(text)}">#</a></div>\n`
+      wraps.push([token, open], [state.tokens[i + 2]!, close])
     })
+    for (const [at, html] of wraps) {
+      const k = state.tokens.indexOf(at)
+      state.tokens.splice(at.type === 'heading_open' ? k : k + 1, 0, html)
+    }
   })
   return md
 }
@@ -538,7 +548,7 @@ function renderer(options: MarkdownOptions): Md {
  */
 function pageHead(data: Record<string, unknown>, title: string | undefined, bare = false): string {
   const tags: string[] = []
-  if (data.titleTemplate === false && title !== undefined) tags.push(`<title>${escapeHtml(title)}</title>`)
+  if (data.titleTemplate === false && title !== undefined) tags.push(`<title template="false">${escapeHtml(title)}</title>`)
   // No layout receives the title and description (layout: false, or only folder layouts): they go in the head
   // here, the title with the site's template (data-cl-template), as a layout's own <title> would get it.
   else if (bare && title !== undefined) tags.push(`<title data-cl-template>${escapeHtml(title)}</title>`)
@@ -708,11 +718,14 @@ export default function markdown(options: MarkdownOptions = {}): Source & Clarus
         const Token = tokens[0]!.constructor as new (type: string, tag: string, nesting: number) => (typeof tokens)[number]
         const html = (content: string) => Object.assign(new Token('html_block', '', 0), { content })
         let open = false
-        tokens = tokens.flatMap((t) => {
-          if (t.type !== 'heading_open' || t.tag !== 'h2' || t.level !== 0) return [t]
+        tokens = tokens.flatMap((t, i) => {
+          // A heading's wrapper (its permalink sits after it, #916·9a) opens the step, before the <h2>
+          const h = t.content === HEADING_WRAP ? tokens[i + 1]! : t
+          if (h.type !== 'heading_open' || h.tag !== 'h2' || h.level !== 0) return [t]
+          if (h === t && tokens[i - 1]?.content === HEADING_WRAP) return [t]
           const before = open ? [html('</section>\n')] : []
           open = true
-          return [...before, html(`<section class="step" aria-labelledby="${escapeHtml(String(t.attrGet('id') ?? ''))}">\n`), t]
+          return [...before, html(`<section class="step" aria-labelledby="${escapeHtml(String(h.attrGet('id') ?? ''))}">\n`), t]
         })
         if (open) tokens.push(html('</section>\n'))
       }

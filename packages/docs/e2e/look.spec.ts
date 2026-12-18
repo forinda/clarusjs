@@ -22,8 +22,8 @@ test('Bridge: the look applies, over the theme, with the site\'s fonts loaded fr
       mono: document.fonts.check('16px "JetBrains Mono Variable"'),
       sans: document.fonts.check('16px "IBM Plex Sans Variable"'),
       cut: css('.code-block').clipPath,
-      marker: css('.content h2', '::before').content,
-      rail: css('.toc ul').borderLeftWidth,
+      marker: css('.td-content h2', '::before').content,
+      rail: css('.td-toc ul').borderLeftWidth,
       // the look's tokens beat @clarusjs/ui's (ui.css sets them outside layers too; the look loads after it)
       radius: css('.code-block pre').borderBottomLeftRadius,
     }
@@ -43,20 +43,20 @@ test('Bridge: the look applies, over the theme, with the site\'s fonts loaded fr
 
 test('Bridge: the corner cut never covers Copy, and a clipped link keeps a visible focus ring', async ({ page }) => {
   await page.goto('/guide/getting-started')
-  const copy = page.locator('.code-block .copy').first()
+  const copy = page.locator('.code-block .td-copy').first()
   await copy.scrollIntoViewIfNeeded()
   const box = (await copy.boundingBox())!
   // every corner of Copy is still Copy: the cut is top-left and bottom-right of the block, Copy sits top-right
   for (const [x, y] of [[box.x + 2, box.y + 2], [box.x + box.width - 2, box.y + 2], [box.x + box.width - 2, box.y + box.height - 2]]) {
-    expect(await page.evaluate(([px, py]) => Boolean(document.elementFromPoint(px!, py!)?.closest('.copy')), [x, y])).toBe(true)
+    expect(await page.evaluate(([px, py]) => Boolean(document.elementFromPoint(px!, py!)?.closest('.td-copy')), [x, y])).toBe(true)
   }
-  const next = page.locator('.pager a').last()
+  const next = page.locator('.td-pager a').last()
   await next.focus()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
   expect(await next.evaluate((a) => a.matches(':focus-visible') && parseFloat(getComputedStyle(a).outlineOffset) < 0)).toBe(true)  // Below 1280px "On this page" is a clipped <details>: its summary draws the ring inside too.
   await page.setViewportSize({ width: 1000, height: 900 })
-  const summary = page.locator('.toc-inline > summary')
+  const summary = page.locator('.td-toc-inline > summary')
   await summary.focus()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')

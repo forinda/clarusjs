@@ -22,7 +22,7 @@ export type EntryContext = {
   aliases: Alias[]
   modes: ModeTable
   extensions: string[]
-  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api'>
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf'>
   base: string
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
@@ -58,6 +58,28 @@ export function routeProblems(pages: string[], folders: Folder[] = PAGES): { fil
     } else seen.set(shape, file)
   }
   return out
+}
+
+/**
+ * #847·3: a `(name)` folder is a URL segment now; from the next breaking minor it's a route group and leaves the URL.
+ * One warning per such folder, at its first page.
+ */
+export function routeGroupWarnings(pages: string[], folders: Folder[] = PAGES): { file: string; message: string }[] {
+  const byFolder = new Map<string, { file: string; route: string; more: number }>()
+  for (const file of pages) {
+    const dirs = file.split('/').slice(0, -1)
+    const at = dirs.findIndex((d) => /^\([^/()]+\)$/.test(d))
+    if (at === -1) continue
+    const key = dirs.slice(0, at + 1).join('/')
+    const seen = byFolder.get(key)
+    if (seen) seen.more++
+    else byFolder.set(key, { file, route: routeFromFile(`/${file}`, folders), more: 0 })
+  }
+  return [...byFolder].map(([key, { file, route, more }]) => {
+    const group = key.split('/').pop()!
+    const after = route.split('/').filter((s) => s !== group).join('/') || '/'
+    return { file, message: `the folder ${group} is part of the URL (${route}${more ? `, and ${more} more page${more === 1 ? '' : 's'}` : ''}); from the next breaking minor a (name) folder is a route group and leaves the URL (${after}). Rename the folder to keep the segment` }
+  })
 }
 
 /** The build's error for the first of routeProblems, or undefined. */
@@ -211,6 +233,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  css: ${JSON.stringify(css)},\n` +
     // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
     `  site: ${JSON.stringify(options.site)},\n` +
+    `  csrf: ${JSON.stringify(options.csrf)},\n` +
     `  head: { ...${JSON.stringify(options.head ?? {})}, transform: Object.values(import.meta.glob('/src/head.ts', { eager: true }))[0]?.transformHead },\n` +
     // src/server.ts is optional too: its handle() runs once per request, before any page loads (cookies, locals); handleError() hears server errors.
     `  hooks: Object.values(import.meta.glob('/src/server.ts', { eager: true }))[0],\n` +

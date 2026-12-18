@@ -7,7 +7,7 @@ description: "Titles and descriptions, canonical URLs and social cards, the site
 
 # SEO
 
-<p class="lead">Pages are HTML from the server, so search engines read them as visitors do. This guide covers what to add on top, most of it from one plugin option, <code>site</code>.</p>
+<p class="td-lead">Pages are HTML from the server, so search engines read them as visitors do. This guide covers what to add on top, most of it from one plugin option, <code>site</code>.</p>
 
 ## Titles and descriptions
 
@@ -22,7 +22,7 @@ A page sets its own title and description in `<cl-head>`, anywhere in its templa
 <h1>Pricing</h1>
 ```
 
-The plugin's `head.titleTemplate` wraps every page's title, so `'%s · Acme'` makes it `Pricing · Acme`. Its `head.tags` go on every page unless the page has its own tag with the same key. A Markdown page sets `title` and `description` in its frontmatter. See [the head option](/reference/vite-plugin#head).
+The plugin's `head.titleTemplate` wraps the document's title, so `'%s · Acme'` makes it `Pricing · Acme`. A title a page sets in its `<cl-head>` is used as written: add `template` to wrap it too (`<title template>Pricing</title>`). From the next breaking minor the template wraps it by default, and `template="false"` keeps one as written; in dev, a page title without either says so once. Its `head.tags` go on every page unless the page has its own tag with the same key. A Markdown page sets `title` and `description` in its frontmatter. See [the head option](/reference/vite-plugin#head).
 
 ## Canonical URLs and social cards
 

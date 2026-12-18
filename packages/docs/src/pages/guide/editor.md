@@ -7,7 +7,7 @@ description: "Editor support for .tscl templates: the clarusjs language server i
 
 # Editor setup
 
-<p class="lead">The clarusjs language server gives <code>.tscl</code> templates their errors, HTML and component support, references and renames in any editor; TypeScript inside templates comes from TypeScript itself. The VS Code extension bundles the server, with highlighting and snippets.</p>
+<p class="td-lead">The clarusjs language server gives <code>.tscl</code> templates their errors, HTML and component support, references and renames in any editor; TypeScript inside templates comes from TypeScript itself. The VS Code extension bundles the server, with highlighting and snippets.</p>
 
 ## VS Code
 

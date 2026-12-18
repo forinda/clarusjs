@@ -7,7 +7,7 @@ description: "Reorder a list by dragging or with the keyboard, each step announc
 
 # Sortable list
 
-<p class="lead">Reorder a list by dragging or with the keyboard, each step announced; the order bound with [(value)].</p>
+<p class="td-lead">Reorder a list by dragging or with the keyboard, each step announced; the order bound with [(value)].</p>
 
 <sortableListDemo />
 

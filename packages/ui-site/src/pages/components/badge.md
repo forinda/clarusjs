@@ -7,7 +7,7 @@ description: "A short label, in four variants."
 
 # Badge
 
-<p class="lead">A short label, in four variants.</p>
+<p class="td-lead">A short label, in four variants.</p>
 
 <badgeDemo />
 

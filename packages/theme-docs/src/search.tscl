@@ -33,7 +33,7 @@
     searched = value.trim() !== ''
   }
   const dialog = () => {
-    const d = document.querySelector('.search-dialog')
+    const d = document.querySelector('.td-search-dialog')
     return d instanceof HTMLDialogElement ? d : null
   }
   function open() {
@@ -82,7 +82,7 @@
 </script>
 
 <div class="search">
-  <button type="button" class="search-button" aria-haspopup="dialog" (click)="open()">
+  <button type="button" class="td-search-button" aria-haspopup="dialog" (click)="open()">
     <svg
       width="16"
       height="16"
@@ -96,16 +96,16 @@
       <circle cx="11" cy="11" r="7"></circle>
       <path d="M20 20l-3.5-3.5"></path>
     </svg>
-    <span class="search-label">Search</span>
+    <span class="td-search-label">Search</span>
     <kbd aria-hidden="true">⌘K</kbd>
   </button>
   {{-- A click on the backdrop (the dialog itself, outside its box) closes it; so does choosing a result. --}}
   <dialog
-    class="search-dialog"
+    class="td-search-dialog"
     aria-label="Search the docs"
     (click)="($event.target.matches('dialog') || $event.target.closest('a')) && dialog()?.close()"
   >
-    <div class="search-box">
+    <div class="td-search-box">
       <input
         type="search"
         role="combobox"
@@ -120,14 +120,14 @@
         (input)="run($event.target.value)"
         (keydown)="key($event)"
       />
-      <p class="search-status" role="status">{{ status }}</p>
+      <p class="td-search-status" role="status">{{ status }}</p>
       <ul id="search-results" role="listbox" aria-label="Results">
         @for (r of results; track r.u) {
           {{-- The link is the option (#916): a link inside an option is interactive content nested in another. --}}
           <li role="none">
             <a [href]="r.u" tabindex="-1" [id]="'search-result-' + $index" role="option" [aria-selected]="$index === active ? 'true' : 'false'"
-              ><span class="search-heading">{{ r.h }}</span
-              >@if (r.h !== r.p) {<span class="search-page">{{ r.p }}</span>}<span class="search-text">{{ r.t }}</span></a
+              ><span class="td-search-heading">{{ r.h }}</span
+              >@if (r.h !== r.p) {<span class="td-search-page">{{ r.p }}</span>}<span class="td-search-text">{{ r.t }}</span></a
             >
           </li>
         }

@@ -216,7 +216,7 @@
   }
 </script>
 
-<div data-part="combobox" (focusout)="leave($event)">
+<div data-part="combobox" [data-state]="open ? 'open' : 'closed'" (focusout)="leave($event)">
   <label [for]="props.id + '-input'" data-part="label">{{ props.label }}</label>
   <div data-part="control">
     @if (props.multiple) {

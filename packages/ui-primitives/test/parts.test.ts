@@ -545,3 +545,8 @@ test('#1241 menu: checkbox and radio items, a group with its label, a separator,
   // menu-sub provides its id to its trigger and list; inside the menu island that takes a script of its own
   for (const p of ['menu-checkbox-item', 'menu-radio-group', 'menu-sub']) expect(statefulOf(p), p).toBe(true)
 })
+
+test('#910·7: the combobox and autocomplete roots render data-state="closed" (open in the browser: data-state="open")', async () => {
+  expect(await render('combobox', { id: 'c', label: 'Fruit', options: [{ value: 'a', label: 'Apple' }] })).toMatch(/data-part="combobox"[^>]* data-state="closed"/)
+  expect(await render('autocomplete', { id: 'a', label: 'Search', options: [] })).toMatch(/data-part="autocomplete"[^>]* data-state="closed"/)
+})

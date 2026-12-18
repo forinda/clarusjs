@@ -7,7 +7,7 @@ description: "What vite build makes, and how to deploy it: any static host, Netl
 
 # Deploying
 
-<p class="lead">A site with only static pages is a folder of files, <code>dist/client</code>, that any host serves. Server routes need a host that runs code: an adapter writes what Netlify, Vercel or Cloudflare expect, and anywhere else runs <code>clarusjs serve</code>.</p>
+<p class="td-lead">A site with only static pages is a folder of files, <code>dist/client</code>, that any host serves. Server routes need a host that runs code: an adapter writes what Netlify, Vercel or Cloudflare expect, and anywhere else runs <code>clarusjs serve</code>.</p>
 
 
 ## A site under a path {since=0.18.0}

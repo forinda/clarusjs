@@ -33,7 +33,7 @@ test('the header links Components and Blocks, and its Theme button opens the the
 
 test('/blocks shows every block, full width, each linked to its page', async ({ page }) => {
   await page.goto('/blocks')
-  await expect(page.locator('nav[aria-label="Sidebar"], .sidebar')).toHaveCount(0)
+  await expect(page.locator('nav[aria-label="Sidebar"], .td-sidebar')).toHaveCount(0)
   for (const b of blocks) {
     await expect(page.locator(`main a[href="/blocks/${b.name}"]`).first()).toBeVisible()
     await expect(page.locator(`iframe[src="/view/${b.name}"]`)).toBeAttached()
@@ -83,7 +83,7 @@ test('/blocks/login: a full-width page, no docs sidebar; the frame at desktop, t
 }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await page.goto('/blocks/login')
-  await expect(page.locator('nav[aria-label="Sidebar"], .sidebar')).toHaveCount(0)
+  await expect(page.locator('nav[aria-label="Sidebar"], .td-sidebar')).toHaveCount(0)
   const frame = page.locator('iframe[src="/view/login"]')
   await expect(frame).toHaveAttribute('title', 'Login preview')
   expect((await frame.boundingBox())!.width).toBeGreaterThan(1100)
@@ -134,7 +134,7 @@ test('/blocks/login: the toolbar stays under the header while the page scrolls',
 test("/blocks/login: the frame follows the header's light/dark switch at once", async ({ page }) => {
   await page.goto('/blocks/login')
   const scheme = () => page.frameLocator('iframe[src="/view/login"]').locator('html').getAttribute('data-theme')
-  const toggle = page.locator('.theme-toggle')
+  const toggle = page.locator('.td-theme-toggle')
   for (let i = 0; i < 3 && (await page.locator('html').getAttribute('data-theme')) !== 'dark'; i++) await toggle.click()
   await expect.poll(scheme).toBe('dark')
   for (let i = 0; i < 3 && (await page.locator('html').getAttribute('data-theme')) !== 'light'; i++)
@@ -149,7 +149,7 @@ test('/view/login: the block alone, no site chrome, kept out of search, the site
   await page.goto('/view/login')
   await expect(page.locator('form')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
-  await expect(page.locator('.sidebar, [data-pagefind-body]')).toHaveCount(0)
+  await expect(page.locator('.td-sidebar, [data-pagefind-body]')).toHaveCount(0)
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
   expect(await (await request.get('/sitemap.xml')).text()).not.toContain('/view/')
   expect(await (await request.get('/llms.txt')).text()).not.toContain('/view/')
@@ -574,7 +574,7 @@ test.describe('dashboard block', () => {
 test('/theme: a full-width tool page, no docs sidebar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/theme')
-  await expect(page.locator('nav[aria-label="Sidebar"], .sidebar')).toHaveCount(0)
+  await expect(page.locator('nav[aria-label="Sidebar"], .td-sidebar')).toHaveCount(0)
   const preview = await page.locator('[data-ui-preview]').first().boundingBox()
   expect(preview!.x).toBeGreaterThanOrEqual(16)
 })
@@ -596,7 +596,7 @@ test("the header's light/dark switch shows what another tab chose", async ({ con
   const two = await context.newPage()
   await one.goto('/')
   await two.goto('/')
-  const toggle = (p: import('@playwright/test').Page) => p.locator('.theme-toggle').first()
+  const toggle = (p: import('@playwright/test').Page) => p.locator('.td-theme-toggle').first()
   for (let i = 0; i < 3 && (await one.locator('html').getAttribute('data-theme')) !== 'dark'; i++)
     await toggle(one).click()
   await expect(two.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -605,7 +605,7 @@ test("the header's light/dark switch shows what another tab chose", async ({ con
 
 test('#1183: an Inspiration link to clarusjs-inspo in the header, the drawer and the /blocks lead', async ({ page }) => {
   await page.goto('/blocks')
-  await expect(page.locator('main .lead a[href="https://inspo.clarusjs.com"]')).toHaveCount(1)
+  await expect(page.locator('main .td-lead a[href="https://inspo.clarusjs.com"]')).toHaveCount(1)
   await expect(page.locator('header a[href="https://inspo.clarusjs.com"]').first()).toHaveText(/Inspiration/)
 })
 

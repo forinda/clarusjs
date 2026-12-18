@@ -7,7 +7,7 @@ description: "A page's <head> from its frontmatter: description, social cards, e
 
 # Head tags and SEO
 
-<p class="lead">A page's frontmatter fills its <code>&lt;head&gt;</code>: title, description, social cards and any extra tags.</p>
+<p class="td-lead">A page's frontmatter fills its <code>&lt;head&gt;</code>: title, description, social cards and any extra tags.</p>
 
 Frontmatter `head` adds tags to the page's `<head>`, and `titleTemplate: false` uses the title as written instead of the site's template:
 

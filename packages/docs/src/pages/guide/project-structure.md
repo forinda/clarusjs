@@ -7,7 +7,7 @@ description: "Where pages, layouts, components and stores live in a clarusjs pro
 
 # Project structure
 
-<p class="lead">clarusjs only requires <code>src/pages</code>. Everything else is a convention this site follows.</p>
+<p class="td-lead">clarusjs only requires <code>src/pages</code>. Everything else is a convention this site follows.</p>
 
 ```text
 my-site/

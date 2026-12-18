@@ -7,7 +7,7 @@ description: "A native multi-line text field that grows with resize."
 
 # Textarea
 
-<p class="lead">A native multi-line text field that grows with resize.</p>
+<p class="td-lead">A native multi-line text field that grows with resize.</p>
 
 <textareaDemo />
 

@@ -1,7 +1,7 @@
 // A page's folder layouts (#456): the +layout.tscl files in its folder and the folders above it, up to src/pages.
 // Only node:fs and node:path, so the language server bundles it without the plugin's graph (#847).
 import { existsSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 /**
  * The app a file is a page of, for the editor, which has no Vite root: the folder above its innermost src/pages, a
@@ -28,6 +28,9 @@ export function folderLayouts(root: string, file: string, dirs: string[] = ['src
   // In dev, adding or removing a +layout.tscl compiles the pages under it again (configureServer: relayout).
   const out: string[] = []
   const folders = dirname(rel) === '.' ? [] : dirname(rel).split(sep)
+  // X.tscl counts as inside X/ (#847·8), as for guards and config layouts: /admin gets admin/+layout.tscl.
+  const name = basename(rel).replace(/\.[^.]+$/, '')
+  if (name !== 'index') folders.push(name)
   for (let i = 0; i <= folders.length; i++) {
     const layout = resolve(pages, ...folders.slice(0, i), '+layout.tscl')
     if (existsSync(layout)) out.push(`/${relative(root, layout).split(sep).join('/')}`)

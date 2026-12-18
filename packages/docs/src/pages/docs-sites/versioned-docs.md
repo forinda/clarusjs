@@ -7,7 +7,7 @@ description: "Keep every released version's docs online under /v1/ or /v0.19/, b
 
 # Versioned docs {since=0.21.0}
 
-<p class="lead">People on an older release need the docs for that release. With the docs theme, each released line keeps its docs at its own path (<code>/v1/</code>, or <code>/v0.19/</code> before 1.0), built once from its release tag and never touched again. The live docs stay at the root for the latest release.</p>
+<p class="td-lead">People on an older release need the docs for that release. With the docs theme, each released line keeps its docs at its own path (<code>/v1/</code>, or <code>/v0.19/</code> before 1.0), built once from its release tag and never touched again. The live docs stay at the root for the latest release.</p>
 
 This site does it: open the version menu at the top of the sidebar.
 

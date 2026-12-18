@@ -7,7 +7,7 @@ description: "A field with text or icons before and after it."
 
 # Input group
 
-<p class="lead">A field with text or icons before and after it.</p>
+<p class="td-lead">A field with text or icons before and after it.</p>
 
 <inputGroupDemo />
 

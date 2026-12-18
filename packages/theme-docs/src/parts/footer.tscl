@@ -9,4 +9,4 @@
   }>()
 </script>
 
-<footer class="site-footer"><slot>@if (props.config.footer) {<p>{{ props.config.footer }}</p>}</slot></footer>
+<footer class="td-site-footer"><slot>@if (props.config.footer) {<p>{{ props.config.footer }}</p>}</slot></footer>

@@ -7,7 +7,7 @@ description: "What to show when there is nothing yet, with a way to start."
 
 # Empty
 
-<p class="lead">What to show when there is nothing yet, with a way to start.</p>
+<p class="td-lead">What to show when there is nothing yet, with a way to start.</p>
 
 <emptyDemo />
 

@@ -497,6 +497,7 @@ export const lintRules: LintRuleDef[] = [
         // A DOM property with no attribute, bound ([indeterminate], [srcObject]): the browser sets it (#1247).
         if (a.kind === 'prop' && propertyOf(el.tag, a.name)) continue
         if (el.tag === 'icon' && name === 'map') continue // <icon [map]> (#777)
+        if (el.tag === 'title' && name === 'template') continue // the site title template, opted in or out (#850·5)
         const html = a.name === 'className' ? 'class' : a.name === 'htmlFor' ? 'for' : a.name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
         if (html !== a.name && (HTML_ATTRS.has(html) || /^(data|aria)-/.test(html))) report(a.start, `<${el.tag}> has no attribute "${a.name}": write ${html}`, fix(html))
         else {

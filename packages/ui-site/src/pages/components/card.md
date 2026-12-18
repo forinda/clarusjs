@@ -7,7 +7,7 @@ description: "A box with a header, a body and a footer."
 
 # Card
 
-<p class="lead">A box with a header, a body and a footer.</p>
+<p class="td-lead">A box with a header, a body and a footer.</p>
 
 <cardDemo />
 

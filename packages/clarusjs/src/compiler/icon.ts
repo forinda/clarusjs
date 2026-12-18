@@ -8,7 +8,7 @@ import { boundNames } from './script.ts'
 
 /**
  * Finds an icon by `set:name` for `<icon>`: `resolveIcon` from clarusjs/icons, bound to the file being compiled.
- * @stability stable
+ * @stability experimental
  * @see https://clarusjs.com/guide/icons
  */
 export type IconResolver = (name: string) => IconLookup
@@ -130,7 +130,7 @@ function templateNames(nodes: TemplateNode[], out = new Set<string>()): Set<stri
  * Every `<icon>` error in a file (lower() stops at the first): `clarusjs check` reports them all.
  * @example
  * checkIcons(parse(source, file), file, source, (name) => resolveIcon(name, file)) // [ClarusError, …]
- * @stability stable
+ * @stability experimental
  * @see https://clarusjs.com/guide/icons
  */
 export function checkIcons(parsed: ParsedFile, file: string, source: string, icon: IconResolver | undefined): ClarusError[] {

@@ -7,7 +7,7 @@ description: "Short messages from anywhere with toast('Saved'), shown by one reg
 
 # Toast
 
-<p class="lead">Short messages any island sends with <code>toast('Saved')</code>, shown by one <code>&lt;toast-region&gt;</code> in your layout. It's a polite live region, so screen readers announce each message without moving focus.</p>
+<p class="td-lead">Short messages any island sends with <code>toast('Saved')</code>, shown by one <code>&lt;toast-region&gt;</code> in your layout. It's a polite live region, so screen readers announce each message without moving focus.</p>
 
 **Styled:** [Toast on ui.clarusjs.com](https://ui.clarusjs.com/components/toast), ready to copy, in plain CSS or Tailwind.
 

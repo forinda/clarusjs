@@ -8,7 +8,7 @@ badge: "New"
 
 # Tailwind CSS
 
-<p class="lead">Tailwind CSS v4 works through its official Vite plugin. clarusjs needs no extra setup: utilities in templates, Markdown pages and islands are all found.</p>
+<p class="td-lead">Tailwind CSS v4 works through its official Vite plugin. clarusjs needs no extra setup: utilities in templates, Markdown pages and islands are all found.</p>
 
 ## Set up
 

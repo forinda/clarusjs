@@ -7,7 +7,7 @@ description: "A pulsing placeholder while content loads."
 
 # Skeleton
 
-<p class="lead">A pulsing placeholder while content loads.</p>
+<p class="td-lead">A pulsing placeholder while content loads.</p>
 
 <skeletonDemo />
 

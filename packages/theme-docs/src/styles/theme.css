@@ -10,7 +10,7 @@
      them (bg-surface, text-muted, border-rule, bg-accent-soft, font-mono…), so utilities follow light and dark.
    - Classes come from the theme's own templates only, and only from their class="…" attributes: scripts/classes.js
      lists them for Tailwind (reading the templates, every word would be a candidate: .hidden, .block…). A test keeps
-     the theme's own class names (.sidebar, .step…) from also being utilities.
+     the theme's own class names (.td-sidebar, .step…) from also being utilities.
    - Rules below use @apply for keywords and token colours (flex items-center border border-rule text-muted), and
      plain declarations for sizes: Tailwind's spacing and radii are in rem, the theme's sizes in px. No hover: variant
      either (it adds @media (hover: hover)); :hover rules @apply instead. */
@@ -145,14 +145,14 @@ body {
 }
 a { color: var(--accent); text-underline-offset: 3px; }
 /* Skip link: off screen until it has keyboard focus. */
-.skip-link { position: absolute; left: 12px; top: -48px; z-index: 100; padding: 8px 14px; border-radius: var(--ui-radius-md, 8px); background: var(--accent); color: var(--bg); font-weight: var(--ui-weight-semibold, 600); text-decoration: none; }
-.skip-link:focus { top: 12px; }
+.td-skip-link { position: absolute; left: 12px; top: -48px; z-index: 100; padding: 8px 14px; border-radius: var(--ui-radius-md, 8px); background: var(--accent); color: var(--bg); font-weight: var(--ui-weight-semibold, 600); text-decoration: none; }
+.td-skip-link:focus { top: 12px; }
 /* Focused by the skip link and after navigation (the new page's heading or <main>), not controls: no ring after a
    click; keyboard users keep it so they can see where they are. */
 [tabindex="-1"]:focus:not(:focus-visible) { outline: none; } /* keyboard focus (the skip link) keeps its ring */
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui-focus-width, 2px) solid var(--accent); outline-offset: var(--ui-focus-offset, 2px); border-radius: var(--ui-radius-sm, 4px); }
 
-.site-header {
+.td-site-header {
   position: sticky;
   top: 0;
   z-index: 10;
@@ -160,35 +160,35 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: var(--ui
   align-items: center;
   gap: 12px 24px;
   background: var(--bg);
-  /* Its content lines up with the page below (.docs, at most --page-width wide), not the window's edges. */
+  /* Its content lines up with the page below (.td-docs, at most --page-width wide), not the window's edges. */
   box-sizing: border-box;
   min-height: var(--header-height); /* what the sticky sidebar and contents sit under */
   padding: 0 max(16px, env(safe-area-inset-right, 0px), calc((100% - var(--page-width)) / 2 + 16px)) 0 max(16px, env(safe-area-inset-left, 0px), calc((100% - var(--page-width)) / 2 + 16px));
   border-bottom: 1px solid var(--rule);
 }
-.brand { @apply inline-flex items-center text-fg no-underline; gap: 10px; font-weight: var(--ui-weight-semibold, 600); font-size: var(--text-lg); font-family: var(--heading-font, inherit); }
+.td-brand { @apply inline-flex items-center text-fg no-underline; gap: 10px; font-weight: var(--ui-weight-semibold, 600); font-size: var(--text-lg); font-family: var(--heading-font, inherit); }
 /* Phones (#1369): a closer header, so ☰, the brand and the end (with a Learn page's XP chip) fit at 375px; at 360px and
    below a brand with a logo shows the logo, its name kept for screen readers. */
 @media (max-width: 699px) {
-  .site-header { column-gap: 12px; padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)); }
+  .td-site-header { column-gap: 12px; padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)); }
 }
 @media (max-width: 360px) {
-  .brand:has(img) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .td-brand:has(img) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-.js { color: var(--accent); font-weight: var(--ui-weight-medium, 500); }
-.site-header nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.site-header nav a { @apply text-muted no-underline; font-size: var(--text-md); }
-.site-header nav a:hover { @apply text-fg; }
-.site-header nav a[aria-current] { @apply text-accent font-semibold; }
+.td-js { color: var(--accent); font-weight: var(--ui-weight-medium, 500); }
+.td-site-header nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.td-site-header nav a { @apply text-muted no-underline; font-size: var(--text-md); }
+.td-site-header nav a:hover { @apply text-fg; }
+.td-site-header nav a[aria-current] { @apply text-accent font-semibold; }
 
-.content {
+.td-content {
   max-width: 760px;
   margin: 0 auto;
   padding: 32px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px));
 }
 /* app: a tool that fills the window under the header (a playground); it lays itself out. */
-.content.app { max-width: none; margin: 0; padding: 0; height: calc(100dvh - var(--header-height)); display: flex; flex-direction: column; }
-@media (max-width: 899px) { .content.app { height: auto; } }
+.td-content.td-app { max-width: none; margin: 0; padding: 0; height: calc(100dvh - var(--header-height)); display: flex; flex-direction: column; }
+@media (max-width: 899px) { .td-content.td-app { height: auto; } }
 /* One heading ramp on a 1.25 ratio (16, 20, 25, 31–39), weights 400 to 700 (docs/ui-principles.md). */
 /* --heading-font (a look's heading face), the theme's own: ui.css always sets --ui-font-heading. Unset, headings keep the page's font. */
 h1, h2, h3, h4 { font-family: var(--heading-font, inherit); }
@@ -198,7 +198,17 @@ h2 { font-size: var(--text-2xl); margin: 40px 0 12px; }
 /* More room above a heading than below it: it belongs to what follows. Right under an h2, an h3 sits closer. */
 h3 { font-size: var(--text-xl); line-height: 1.3; margin: 32px 0 8px; }
 h4 { font-size: var(--text-body); line-height: 1.3; margin: 24px 0 8px; }
-h2 + h3 { margin-top: 16px; }
+h2 + h3, :is(h2, .heading-wrap:has(> h2)) + .heading-wrap:has(> h3) { margin-top: 16px; }
+/* A heading and its permalink, after it (#916·9a: in the heading, the link doubled its name). The wrapper takes the
+   heading's margins, which would not collapse with its neighbours' inside it. */
+/* In the text's flow (#916·9a): the # follows the heading's last word, wrapped or not */
+.heading-wrap > :is(h2, h3, h4) { display: inline; margin: 0; }
+.heading-wrap > .header-anchor { margin-left: 0.4em; }
+.heading-wrap:has(> h2) { margin: 40px 0 12px; }
+.heading-wrap:has(> h3) { margin: 32px 0 8px; }
+.heading-wrap:has(> h4) { margin: 24px 0 8px; }
+.header-anchor { color: var(--muted); text-decoration: underline; text-underline-offset: 0.2em; font-weight: var(--ui-weight-normal, 400); } /* underlined: in the heading's flow, colour alone wouldn't mark it a link */
+.header-anchor:hover { color: var(--accent); }
 p, ul, ol { margin: 0 0 16px; }
 li { margin-bottom: 6px; }
 
@@ -217,198 +227,204 @@ pre {
 pre code { background: none; padding: 0; font-size: var(--text-md); line-height: 1.55; overflow-wrap: normal; }
 
 
-.site-footer {
+.td-site-footer {
   @apply border-t border-rule text-muted text-center;
   font-size: var(--text-md);
   padding: 20px max(16px, env(safe-area-inset-right, 0px)) 28px max(16px, env(safe-area-inset-left, 0px));
 }
 
-.sample { position: relative; }
-.copy-root { display: contents; } /* the button and its status region, in the code's box */
-.sample pre { padding-right: 72px; }
-.copy {
+.td-sample { position: relative; }
+.td-copy-root { display: contents; } /* the button and its status region, in the code's box */
+.td-sample pre { padding-right: 72px; }
+.td-copy {
   @apply absolute border border-rule bg-bg text-muted cursor-pointer;
   top: 8px; right: 8px; font: 600 var(--text-xs) var(--sans); padding: 4px 10px; border-radius: var(--ui-radius-sm, 4px);
 }
-.copy:hover { @apply text-accent border-accent; }
-.theme-toggle {
+.td-copy:hover { @apply text-accent border-accent; }
+.td-theme-toggle {
   @apply border border-rule bg-transparent text-fg cursor-pointer;
   display: inline-grid; place-items: center; padding: 0; width: var(--ui-control-sm, 30px); height: var(--ui-control-sm, 30px); border-radius: var(--ui-radius-md, 8px);
 }
-.theme-toggle:hover { @apply border-accent text-accent; }
-.site-header nav { align-items: center; }
+.td-theme-toggle:hover { @apply border-accent text-accent; }
+.td-site-header nav { align-items: center; }
 
 /* Docs pages: sidebar, content and "On this page" (from 1280px a column, below that a box above the content). */
-.docs { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--toc-width); max-width: var(--page-width); margin: 0 auto; }
-.docs .content { margin: 0; max-width: 760px; min-width: 0; }
+.td-docs { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--toc-width); max-width: var(--page-width); margin: 0 auto; }
+.td-docs .td-content { margin: 0; max-width: 760px; min-width: 0; }
 /* Prose lines stay readable (45 to 75 characters); code blocks and tables keep the full column. */
-.docs .content :is(p, ul, ol, blockquote) { max-width: 70ch; }
-.sidebar { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 16px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--rule); }
-.crumb { @apply font-semibold text-accent; margin: 0 0 6px; font-size: var(--text-sm); letter-spacing: 0.04em; }
-.lead { @apply text-muted; font-size: var(--text-lg); }
-.page-footer { @apply border-t border-rule; margin-top: 48px; padding-top: 16px; }
-.edit { font-size: var(--text-md); }
-.updated { @apply text-muted; margin: 4px 0 0; font-size: var(--text-md); }
-.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
-.pager a { @apply block border border-rule no-underline font-semibold; padding: 12px 14px; border-radius: var(--ui-radius-md, 8px); }
-.pager a:hover { @apply border-accent; }
-.pager small { @apply block font-normal text-muted; font-size: var(--text-xs); }
-.pager .next { @apply col-start-2 text-right; }
+.td-docs .td-content :is(p, ul, ol, blockquote) { max-width: 70ch; }
+.td-sidebar { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 16px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--rule); }
+.td-crumb { @apply font-semibold text-accent; margin: 0 0 6px; font-size: var(--text-sm); letter-spacing: 0.04em; }
+.td-lead { @apply text-muted; font-size: var(--text-lg); }
+.td-page-footer { @apply border-t border-rule; margin-top: 48px; padding-top: 16px; }
+.td-edit { font-size: var(--text-md); }
+.td-updated { @apply text-muted; margin: 4px 0 0; font-size: var(--text-md); }
+.td-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+.td-pager a { @apply block border border-rule no-underline font-semibold; padding: 12px 14px; border-radius: var(--ui-radius-md, 8px); }
+.td-pager a:hover { @apply border-accent; }
+.td-pager small { @apply block font-normal text-muted; font-size: var(--text-xs); }
+.td-pager .td-next { @apply col-start-2 text-right; }
 table { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: var(--text-md); }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 /* A Markdown table's wrapper scrolls it on a small screen (#1169), so the table stays a table: width: 100% and a frame
    span the column. A table without one (written as HTML) scrolls itself, as before. */
 .table-wrap { overflow-x: auto; margin: 0 0 16px; }
 .table-wrap > table { margin: 0; }
-.content table:not(.table-wrap > table) { display: block; overflow-x: auto; }
+.td-content table:not(.table-wrap > table) { display: block; overflow-x: auto; }
+/* Code in a table wraps like prose; --table-code-wrap: nowrap keeps it on one line site-wide, a td-nowrap wrapper for
+   one table (the table scrolls instead, above). */
+.td-content table code { white-space: var(--table-code-wrap, normal); }
+.td-nowrap table code { white-space: nowrap; }
 
 
-.persist { display: contents; }
+.td-persist { display: contents; }
 
 /* Header: section links, then (pushed right) social icons, the ⋯ overflow menu and the theme toggle. */
-.top-nav { @apply flex flex-wrap; gap: 4px 18px; }
-.top-nav { align-items: center; }
+.td-top-nav { @apply flex flex-wrap; gap: 4px 18px; }
+.td-top-nav { align-items: center; }
 /* A section menu (#1354): its button reads as a link with a caret; the list pops over the page, under the button. */
-.top-menu button { @apply inline-flex items-center border-0 bg-transparent text-muted cursor-pointer; gap: 4px; padding: 0; font: inherit; }
-.top-menu button::after { content: '▾'; font-size: 0.75em; }
-.top-menu button:hover, .top-menu button:has(+ :popover-open) { @apply text-fg; }
-.top-menu button[data-current] { @apply text-accent font-semibold; }
-.top-menu [popover] {
+.td-top-menu button { @apply inline-flex items-center border-0 bg-transparent text-muted cursor-pointer; gap: 4px; padding: 0; font: inherit; }
+.td-top-menu button::after { content: '▾'; font-size: 0.75em; }
+.td-top-menu button:hover, .td-top-menu button:has(+ :popover-open) { @apply text-fg; }
+.td-top-menu button[data-current] { @apply text-accent font-semibold; }
+.td-top-menu [popover] {
   @apply border border-rule bg-bg text-fg;
   position: fixed; inset: auto; top: var(--header-height); left: 16px; margin: 0;
   min-width: 200px; padding: 6px; border-radius: var(--ui-radius-md, 8px); box-shadow: var(--ui-shadow, 0 8px 24px rgba(0, 0, 0, 0.12));
 }
 @supports (position-anchor: --a) {
-  .top-menu [popover] { top: anchor(bottom); left: anchor(left); margin-top: 8px; position-try-fallbacks: flip-inline; }
+  .td-top-menu [popover] { top: anchor(bottom); left: anchor(left); margin-top: 8px; position-try-fallbacks: flip-inline; }
 }
-.top-menu [popover]:popover-open { display: grid; }
-.top-menu [popover] a { @apply text-fg no-underline; padding: 8px 10px; border-radius: var(--ui-radius-sm, 4px); }
-.top-menu [popover] a:hover { @apply bg-surface; }
-.header-end { @apply ml-auto flex items-center; gap: 6px; }
-.social { @apply flex items-center; gap: 2px; }
-.social a, .more-button, .menu-button {
+.td-top-menu [popover]:popover-open { display: grid; }
+.td-top-menu [popover] a { @apply text-fg no-underline; padding: 8px 10px; border-radius: var(--ui-radius-sm, 4px); }
+.td-top-menu [popover] a:hover { @apply bg-surface; }
+.td-header-end { @apply ml-auto flex items-center; gap: 6px; }
+.td-social { @apply flex items-center; gap: 2px; }
+.td-social a, .td-more-button, .td-menu-button {
   @apply inline-flex items-center justify-center border-0 bg-transparent text-muted cursor-pointer no-underline;
   min-width: var(--ui-control-md, 36px); height: var(--ui-control-md, 36px); padding: 0 6px; border-radius: var(--ui-radius-md, 8px);
 }
-.social a:hover, .more-button:hover, .menu-button:hover { @apply text-fg bg-accent-soft; }
-.npm { padding: 1px 5px; border: 1.8px solid currentColor; border-radius: var(--ui-radius-sm, 4px); font: 700 var(--text-xs)/1.3 var(--mono); }
-.more-button, .menu-button { display: none; }
-.more {
+.td-social a:hover, .td-more-button:hover, .td-menu-button:hover { @apply text-fg bg-accent-soft; }
+.td-npm { padding: 1px 5px; border: 1.8px solid currentColor; border-radius: var(--ui-radius-sm, 4px); font: 700 var(--text-xs)/1.3 var(--mono); }
+.td-more-button, .td-menu-button { display: none; }
+.td-more {
   @apply m-0 border border-rule bg-bg text-fg;
   inset: auto; padding: 6px; min-width: 200px; border-radius: var(--ui-radius-lg, 12px); box-shadow: var(--ui-shadow, 0 16px 40px rgba(0, 0, 0, 0.18)); position-area: bottom span-left;
 }
-.more a { @apply flex items-center text-fg no-underline; min-height: 44px; padding: 0 12px; border-radius: var(--ui-radius-md, 8px); }
-.more a:hover { @apply bg-accent-soft; }
+.td-more a { @apply flex items-center text-fg no-underline; min-height: 44px; padding: 0 12px; border-radius: var(--ui-radius-md, 8px); }
+.td-more a:hover { @apply bg-accent-soft; }
 
 /* Search: a button in the header, a modal dialog with the results. */
-.search-button {
+.td-search-button {
   @apply inline-flex items-center border border-rule bg-bg text-muted cursor-pointer;
   gap: 8px; height: var(--ui-control-md, 36px); min-width: var(--ui-control-md, 36px); padding: 0 10px; border-radius: var(--ui-radius-md, 8px); font: inherit; font-size: var(--text-md);
 }
-.search-button:hover { @apply text-fg border-accent; }
-.search-button kbd { @apply border border-rule; padding: 1px 6px; border-radius: var(--ui-radius-sm, 4px); font: var(--text-xs) var(--mono); }
-.search-dialog {
+.td-search-button:hover { @apply text-fg border-accent; }
+.td-search-button kbd { @apply border border-rule; padding: 1px 6px; border-radius: var(--ui-radius-sm, 4px); font: var(--text-xs) var(--mono); }
+.td-search-dialog {
   @apply p-0 border border-rule bg-bg text-fg;
   width: min(640px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 96px)); margin: 72px auto auto; border-radius: var(--ui-radius-lg, 12px); box-shadow: var(--ui-shadow, 0 24px 64px rgba(0, 0, 0, 0.3));
 }
-.search-dialog::backdrop { background: rgba(15, 23, 25, 0.45); }
-.search-box { @apply flex flex-col; max-height: inherit; }
-.search-box input { @apply border-0 border-b border-rule bg-transparent text-inherit; height: 52px; padding: 0 16px; font: inherit; font-size: var(--text-lg); }
+.td-search-dialog::backdrop { background: rgba(15, 23, 25, 0.45); }
+.td-search-box { @apply flex flex-col; max-height: inherit; }
+.td-search-box input { @apply border-0 border-b border-rule bg-transparent text-inherit; height: 52px; padding: 0 16px; font: inherit; font-size: var(--text-lg); }
 /* One indicator: the bottom line turns accent (a ring would square off inside the dialog's rounded border). */
-.search-box input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--accent); }
-.search-status { @apply m-0 text-muted; padding: 8px 16px 0; font-size: var(--text-sm); }
-.search-status:empty { display: none; }
+.td-search-box input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--accent); }
+.td-search-status { @apply m-0 text-muted; padding: 8px 16px 0; font-size: var(--text-sm); }
+.td-search-status:empty { display: none; }
 #search-results { @apply list-none m-0 overflow-y-auto; padding: 8px; }
 #search-results a { @apply grid text-fg no-underline; gap: 2px; padding: 10px 12px; border-radius: var(--ui-radius-md, 8px); }
 #search-results a[aria-selected="true"], #search-results a:hover { @apply bg-accent-soft; }
-.search-heading { font-weight: var(--ui-weight-semibold, 600); }
-.search-page { @apply text-accent; font-size: var(--text-sm); }
-.search-text { @apply text-muted line-clamp-2; font-size: var(--text-sm); }
+.td-search-heading { font-weight: var(--ui-weight-semibold, 600); }
+.td-search-page { @apply text-accent; font-size: var(--text-sm); }
+.td-search-text { @apply text-muted line-clamp-2; font-size: var(--text-sm); }
 
 /* The version menu is in the header; the sidebar's copy is for the phone drawer only. */
-@media (min-width: 1024px) { .sidebar .version-menu { display: none; } }
-.version-top button { font-weight: var(--ui-weight-semibold, 600); font-size: var(--text-sm); padding: 4px 10px; border: 1px solid var(--rule); border-radius: var(--ui-radius-full, 999px); }
-.version-top button:hover, .version-top button:has(+ :popover-open) { border-color: var(--accent); }
-.version-top [popover] { left: auto; right: 16px; }
-@supports (position-anchor: --a) { .version-top [popover] { left: auto; right: anchor(right); } }
+@media (min-width: 1024px) { .td-sidebar .td-version-menu { display: none; } }
+.td-version-top button { font-weight: var(--ui-weight-semibold, 600); font-size: var(--text-sm); padding: 4px 10px; border: 1px solid var(--rule); border-radius: var(--ui-radius-full, 999px); }
+.td-version-top button:hover, .td-version-top button:has(+ :popover-open) { border-color: var(--accent); }
+.td-version-top [popover] { left: auto; right: 16px; }
+@supports (position-anchor: --a) { .td-version-top [popover] { left: auto; right: anchor(right); } }
 /* Phones: the header has no room; the drawer has the menu. */
-@media (max-width: 699px) { .version-top { display: none; } }
+@media (max-width: 699px) { .td-version-top { display: none; } }
 /* The sidebar is a popover (so it can be a drawer on small screens): shown in place from 1024px. */
 /* inset first: it would reset top. */
-.sidebar[popover] { display: block; position: sticky; inset: auto; top: var(--header-height); width: auto; height: auto; max-height: calc(100vh - var(--header-height)); margin: 0; border: 0; border-right: 1px solid var(--rule); background: transparent; color: inherit; overflow-y: auto; }
-.sidebar-head, .sidebar-links, .sidebar-switch { display: none; }
+.td-sidebar[popover] { display: block; position: sticky; inset: auto; top: var(--header-height); width: auto; height: auto; max-height: calc(100vh - var(--header-height)); margin: 0; border: 0; border-right: 1px solid var(--rule); background: transparent; color: inherit; overflow-y: auto; }
+.td-sidebar-head, .td-sidebar-links, .td-sidebar-switch { display: none; }
 
 /* On this page */
-.toc { position: sticky; top: var(--header-height); align-self: start; max-height: calc(100vh - var(--header-height)); overflow-y: auto; padding: 36px 16px; font-size: var(--text-md); }
+.td-toc { position: sticky; top: var(--header-height); align-self: start; max-height: calc(100vh - var(--header-height)); overflow-y: auto; padding: 36px 16px; font-size: var(--text-md); }
 /* Short screens (a landscape phone, 400% zoom): a sticky header would take a fifth of the height or more, so it
    scrolls with the page, and the columns beside the content stick to the top instead (#916). */
 @media (max-height: 500px) {
   html { scroll-padding-top: 16px; }
-  .site-header { position: static; }
-  :is(.sidebar[popover], .toc) { top: 0; max-height: 100vh; }
+  .td-site-header { position: static; }
+  :is(.td-sidebar[popover], .td-toc) { top: 0; max-height: 100vh; }
 }
-.toc p { margin: 0 0 8px; font-weight: var(--ui-weight-semibold, 600); }
-.toc ul, .toc-inline ul { @apply list-none m-0 p-0; }
-.toc li, .toc-inline li { margin: 0 0 6px; }
-.toc li.sub, .toc-inline li.sub { padding-left: 14px; }
-.toc a, .toc-inline a { @apply text-muted no-underline; }
-.toc a:hover, .toc-inline a:hover { @apply text-accent; }
+.td-toc p { margin: 0 0 8px; font-weight: var(--ui-weight-semibold, 600); }
+.td-toc ul, .td-toc-inline ul { @apply list-none m-0 p-0; }
+.td-toc li, .td-toc-inline li { margin: 0 0 6px; }
+.td-toc li.sub, .td-toc-inline li.sub { padding-left: 14px; }
+.td-toc a, .td-toc-inline a { @apply text-muted no-underline; }
+.td-toc a:hover, .td-toc-inline a:hover { @apply text-accent; }
 /* The section being read is marked (#916), with CSS only: the list's links are scroll markers for their headings
    (Chromium so far; elsewhere the list shows as before). */
-.toc ul { scroll-target-group: auto; }
-.toc a:target-current { @apply text-accent; font-weight: var(--ui-weight-semibold, 600); }
-.toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: var(--ui-radius-md, 8px); }
-.toc-inline > summary { @apply flex items-center cursor-pointer; min-height: 44px; padding: 0 14px; font-size: var(--text-md); font-weight: var(--ui-weight-semibold, 600); }
-.toc-inline ul { padding: 0 14px 12px; font-size: var(--text-md); }
+.td-toc ul { scroll-target-group: auto; }
+.td-toc a:target-current { @apply text-accent; font-weight: var(--ui-weight-semibold, 600); }
+.td-toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: var(--ui-radius-md, 8px); }
+.td-toc-inline > summary { @apply flex items-center cursor-pointer; min-height: 44px; padding: 0 14px; font-size: var(--text-md); font-weight: var(--ui-weight-semibold, 600); }
+.td-toc-inline ul { padding: 0 14px 12px; font-size: var(--text-md); }
 /* 24px targets (WCAG 2.5.8): the first link sits right under the summary, too close to pass by spacing. */
-.toc-inline a { display: inline-block; min-height: 24px; }
+.td-toc-inline a { display: inline-block; min-height: 24px; }
 
 /* Below 1280px: no room for the column; "On this page" is a box above the content, social links fold into ⋯. */
 @media (max-width: 1279px) {
-  .docs { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
-  .toc { display: none; }
-  .toc-inline { display: block; }
-  .social { display: none; }
-  .more-button { display: inline-flex; }
+  .td-docs { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+  .td-toc { display: none; }
+  .td-toc-inline { display: block; }
+  .td-social { display: none; }
+  .td-more-button { display: inline-flex; }
 }
 
 /* Below 1024px: the sidebar is a drawer from the ☰ button; the page takes the full width. */
 @media (max-width: 1023px) {
-  .docs { display: block; }
-  .menu-button { display: inline-flex; }
-  .sidebar[popover] { display: none; }
-  .sidebar[popover]:popover-open { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: min(340px, 86vw); height: 100%; max-height: none; padding: 0 12px 16px; border-right: 1px solid var(--rule); background: var(--bg); box-shadow: 8px 0 32px rgba(0, 0, 0, 0.25); }
-  .sidebar[popover]::backdrop { background: rgba(15, 23, 25, 0.45); }
-  .sidebar-head { @apply flex items-center justify-between font-bold border-b border-rule; min-height: 60px; margin: 0 -12px 8px; padding: 0 8px 0 16px; }
-  .sidebar-head button { @apply border-0 bg-transparent text-muted cursor-pointer; width: 44px; height: 44px; border-radius: var(--ui-radius-md, 8px); }
+  .td-docs { display: block; }
+  .td-menu-button { display: inline-flex; }
+  .td-sidebar[popover] { display: none; }
+  .td-sidebar[popover]:popover-open { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: min(340px, 86vw); height: 100%; max-height: none; padding: 0 12px 16px; border-right: 1px solid var(--rule); background: var(--bg); box-shadow: 8px 0 32px rgba(0, 0, 0, 0.25); }
+  .td-sidebar[popover]::backdrop { background: rgba(15, 23, 25, 0.45); }
+  .td-sidebar-head { @apply flex items-center justify-between font-bold border-b border-rule; min-height: 60px; margin: 0 -12px 8px; padding: 0 8px 0 16px; }
+  /* Sticky: the list scrolls to the current page as the drawer opens (#916·5), and the focused close button stays in view */
+  .td-sidebar-head { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+  .td-sidebar-head button { @apply border-0 bg-transparent text-muted cursor-pointer; width: 44px; height: 44px; border-radius: var(--ui-radius-md, 8px); }
   /* Pinned to the bottom of the drawer, over the list as it scrolls (the drawer's 16px bottom padding included). */
-  .sidebar-links { display: flex; flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -12px -16px; padding: 12px 16px 16px; background: var(--bg); }
-  .sidebar-switch { display: grid; }
+  .td-sidebar-links { display: flex; flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -12px -16px; padding: 12px 16px 16px; background: var(--bg); }
+  .td-sidebar-switch { display: grid; }
   /* The drawer (#370): no search box (the header's button is there) or icons; taller rows, the same 14px text. */
-  .sidebar .group-icon { display: none; }
-  .sidebar summary { padding-block: 10px; }
-  .sidebar details a { padding-block: 6px; }
-  .more-button, .social { display: none; }
+  .td-sidebar .td-group-icon { display: none; }
+  .td-sidebar summary { padding-block: 10px; }
+  .td-sidebar details a { padding-block: 6px; }
+  .td-more-button, .td-social { display: none; }
   /* The icon alone shows; "Search" stays for screen readers (the button's name), only out of sight. */
-  .search-button kbd { display: none; }
-  .search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .td-search-button kbd { display: none; }
+  .td-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Phones: the section links move into the drawer (width < 700px: no gap at fractional widths with the site menu's
    data-wide, header.tscl, which closes it from 700px). */
 @media (width < 700px) {
-  .site-header .top-nav { display: none; }
+  .td-site-header .td-top-nav { display: none; }
 }
 
 /* A page without a sidebar (#1168): on phones, ☰ opens the section links as a drawer of their own (header.tscl). */
-.menu-button.site-menu-button, .site-menu[popover] { display: none; }
+.td-menu-button.td-site-menu-button, .td-site-menu[popover] { display: none; }
 @media (width < 700px) {
-  .menu-button.site-menu-button { display: inline-flex; }
-  .site-menu[popover]:popover-open { display: flex; flex-direction: column; align-items: stretch; text-align: start; position: fixed; inset: 0 auto 0 0; width: min(340px, 86vw); height: 100%; max-height: none; margin: 0; padding: 0 12px 16px; border: 0; border-right: 1px solid var(--rule); color: var(--fg); background: var(--bg); box-shadow: 8px 0 32px rgba(0, 0, 0, 0.25); }
-  .site-menu[popover]::backdrop { background: rgba(15, 23, 25, 0.45); }
-  .site-menu .sidebar-head { margin: 0 -12px 8px; }
-  .site-menu > a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--fg); text-decoration: none; border-radius: var(--ui-radius-md, 8px); }
-  .site-menu > a:hover { background: var(--accent-soft); }
+  .td-menu-button.td-site-menu-button { display: inline-flex; }
+  .td-site-menu[popover]:popover-open { display: flex; flex-direction: column; align-items: stretch; text-align: start; position: fixed; inset: 0 auto 0 0; width: min(340px, 86vw); height: 100%; max-height: none; margin: 0; padding: 0 12px 16px; border: 0; border-right: 1px solid var(--rule); color: var(--fg); background: var(--bg); box-shadow: 8px 0 32px rgba(0, 0, 0, 0.25); }
+  .td-site-menu[popover]::backdrop { background: rgba(15, 23, 25, 0.45); }
+  .td-site-menu .td-sidebar-head { margin: 0 -12px 8px; }
+  .td-site-menu > a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--fg); text-decoration: none; border-radius: var(--ui-radius-md, 8px); }
+  .td-site-menu > a:hover { background: var(--accent-soft); }
 }
 
 /* ::: details blocks from Markdown: a native <details>. */
@@ -431,7 +447,7 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .code-block .lang { grid-area: 1 / 1; padding: 0 12px; font: var(--text-xs) var(--mono); color: var(--muted); pointer-events: none; }
 .code-block .code-title { grid-area: 1 / 1; min-width: 0; overflow-wrap: anywhere; margin: 0; padding: 6px 12px; font: 600 var(--text-sm)/1.55 var(--mono); }
 .code-block .code-title ~ .lang { grid-area: 1 / 2; padding: 0 4px; }
-.code-block .copy { grid-area: 1 / 4; position: static; margin: 3px 4px 3px 0; }
+.code-block .td-copy { grid-area: 1 / 4; position: static; margin: 3px 4px 3px 0; }
 /* content's playground option: a sample's "Open in playground" link, beside Copy. */
 .code-block .open-playground { grid-area: 1 / 3; margin: 3px 6px 3px 0; padding: 4px 10px; border: 1px solid var(--rule); border-radius: var(--ui-radius-sm, 4px); background: var(--bg); color: var(--muted); font: 600 var(--text-xs) var(--sans); text-decoration: none; }
 .code-block .open-playground:hover { border-color: var(--accent); color: var(--accent); }
@@ -474,8 +490,8 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .code-group > input:focus-visible + label { outline: var(--ui-focus-width, 2px) solid var(--accent); outline-offset: var(--ui-focus-offset, 2px); }
 /* ```mermaid diagrams (mermaid.tscl): the source until drawn, then the SVG at full size, scrolling sideways when wider than the column */
 .mermaid-diagram { margin: 0 0 20px; }
-.mermaid-svg { display: flex; overflow-x: auto; }
-.mermaid-svg svg { margin: 0 auto; height: auto; } /* centred; wider than the column, it scrolls (flex centring would cut off its start) */
+.td-mermaid-svg { display: flex; overflow-x: auto; }
+.td-mermaid-svg svg { margin: 0 auto; height: auto; } /* centred; wider than the column, it scrolls (flex centring would cut off its start) */
 .code-group > .code-block { order: 1; width: 100%; display: none; margin: 0; }
 .code-group > input:checked + label + .code-block { display: grid; }
 .code-group > .code-block::before { border-top-left-radius: 0; }
@@ -522,43 +538,43 @@ details.custom-block[open] > summary { margin-bottom: 8px; }
 .quiz-options label:has(input:focus-visible) { outline: var(--ui-focus-width, 2px) solid var(--accent); outline-offset: var(--ui-focus-offset, 2px); }
 .quiz .quiz-options label.right { border-color: var(--ok); background: var(--ok-soft); }
 .quiz .quiz-options label.wrong { border-color: var(--bad); background: var(--bad-soft); }
-.quiz-options .mark { margin-left: auto; font-size: var(--text-sm); font-weight: var(--ui-weight-bold, 700); }
-.quiz-options .right .mark { color: var(--ok); }
-.quiz-options .wrong .mark { color: var(--bad); }
+.quiz-options .td-mark { margin-left: auto; font-size: var(--text-sm); font-weight: var(--ui-weight-bold, 700); }
+.quiz-options .right .td-mark { color: var(--ok); }
+.quiz-options .wrong .td-mark { color: var(--bad); }
 .quiz-options input { accent-color: var(--accent); width: 18px; height: 18px; }
-.quiz-check { @apply border-0 bg-accent text-bg cursor-pointer; margin-top: 12px; min-height: 44px; padding: 0 18px; border-radius: var(--ui-radius-md, 8px); font: inherit; font-weight: var(--ui-weight-bold, 700); }
-.quiz-check:disabled { opacity: 0.5; cursor: default; }
-.quiz-status { margin: 8px 0 0; font-size: var(--text-md); }
-.quiz-status:empty { display: none; }
+.td-quiz-check { @apply border-0 bg-accent text-bg cursor-pointer; margin-top: 12px; min-height: 44px; padding: 0 18px; border-radius: var(--ui-radius-md, 8px); font: inherit; font-weight: var(--ui-weight-bold, 700); }
+.td-quiz-check:disabled { opacity: 0.5; cursor: default; }
+.td-quiz-status { margin: 8px 0 0; font-size: var(--text-md); }
+.td-quiz-status:empty { display: none; }
 .quiz-answer { margin-top: 12px; font-size: var(--text-md); }
 .quiz-answer > summary { @apply cursor-pointer text-muted; }
 .quiz-correct { font-weight: var(--ui-weight-semibold, 600); margin: 8px 0; }
 
 /* Learn: the XP chip, lesson states in the sidebar (a hint: every lesson stays open), the progress page. */
-.xp-chip {
+.td-xp-chip {
   @apply inline-flex items-center border border-rule bg-bg text-fg font-bold no-underline whitespace-nowrap;
   gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--ui-radius-full, 999px); font-size: var(--text-md);
 }
-.xp-chip[hidden] { display: none; }
-.xp-chip svg { color: #c99400; }
-.xp-chip:hover { @apply border-accent; }
-.sidebar a[data-status]::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--rule); vertical-align: -1px; }
-.sidebar a[data-status="done"]::before { background: var(--ok); border-color: var(--ok); }
-.sidebar a[data-status="current"]::before { border-color: var(--accent); }
-.sidebar a[data-status="locked"] { color: var(--muted); }
-.status-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.progress-board .status-note { position: static; width: auto; height: auto; clip-path: none; color: var(--muted); font-size: var(--text-md); }
-.progress-note { @apply border border-rule bg-surface; padding: 12px 14px; border-radius: var(--ui-radius-md, 8px); }
-.progress-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 24px; }
-.progress-stats div { @apply border border-rule bg-surface; padding: 14px 16px; border-radius: var(--ui-radius-lg, 12px); }
-.progress-stats dt { @apply text-muted; font-size: var(--text-sm); }
-.progress-stats dd { margin: 4px 0 0; font-size: var(--text-2xl); font-weight: var(--ui-weight-bold, 700); }
-.badges { @apply grid p-0 list-none; gap: 8px; }
-.badges li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 12px 14px; border: 1px dashed var(--rule); border-radius: var(--ui-radius-lg, 12px); color: var(--muted); }
-.badges li.earned { border-style: solid; border-color: var(--ok); color: var(--fg); background: var(--ok-soft); }
-.badges em { margin-left: auto; font-style: normal; font-size: var(--text-sm); font-weight: var(--ui-weight-bold, 700); }
-.progress-lessons li[data-status="done"] a::after { content: ' ✓'; color: var(--ok); }
-.progress-reset { @apply bg-transparent cursor-pointer; margin-top: 16px; min-height: 44px; padding: 0 16px; border: 1px solid var(--bad); border-radius: var(--ui-radius-md, 8px); color: var(--bad); font: inherit; font-weight: var(--ui-weight-semibold, 600); }
+.td-xp-chip[hidden] { display: none; }
+.td-xp-chip svg { color: #c99400; }
+.td-xp-chip:hover { @apply border-accent; }
+.td-sidebar a[data-status]::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--rule); vertical-align: -1px; }
+.td-sidebar a[data-status="done"]::before { background: var(--ok); border-color: var(--ok); }
+.td-sidebar a[data-status="current"]::before { border-color: var(--accent); }
+.td-sidebar a[data-status="locked"] { color: var(--muted); }
+.td-status-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.td-progress-board .td-status-note { position: static; width: auto; height: auto; clip-path: none; color: var(--muted); font-size: var(--text-md); }
+.td-progress-note { @apply border border-rule bg-surface; padding: 12px 14px; border-radius: var(--ui-radius-md, 8px); }
+.td-progress-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 24px; }
+.td-progress-stats div { @apply border border-rule bg-surface; padding: 14px 16px; border-radius: var(--ui-radius-lg, 12px); }
+.td-progress-stats dt { @apply text-muted; font-size: var(--text-sm); }
+.td-progress-stats dd { margin: 4px 0 0; font-size: var(--text-2xl); font-weight: var(--ui-weight-bold, 700); }
+.td-badges { @apply grid p-0 list-none; gap: 8px; }
+.td-badges li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 12px 14px; border: 1px dashed var(--rule); border-radius: var(--ui-radius-lg, 12px); color: var(--muted); }
+.td-badges li.earned { border-style: solid; border-color: var(--ok); color: var(--fg); background: var(--ok-soft); }
+.td-badges em { margin-left: auto; font-style: normal; font-size: var(--text-sm); font-weight: var(--ui-weight-bold, 700); }
+.td-progress-lessons li[data-status="done"] a::after { content: ' ✓'; color: var(--ok); }
+.td-progress-reset { @apply bg-transparent cursor-pointer; margin-top: 16px; min-height: 44px; padding: 0 16px; border: 1px solid var(--bad); border-radius: var(--ui-radius-md, 8px); color: var(--bad); font: inherit; font-weight: var(--ui-weight-semibold, 600); }
 
 /* While a page change runs (fragments or the client router set data-cl-navigating on <html>): a thin bar at the top.
    Shown after a short delay, so fast swaps don't flash it. */

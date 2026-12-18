@@ -15,12 +15,12 @@ import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
-import { documentIn, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
+import { documentIn, droppedAttrs, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
-import { routeProblems } from '../vite/server-entry.ts'
+import { routeGroupWarnings, routeProblems } from '../vite/server-entry.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -215,6 +215,10 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     touch()
     browser.push(...importedComponents(root, realpathSync(island), readRaw, ['.tscl'], aliases, names))
   }
+  // #830·P3/P4: attributes passed to a component and dropped today (the next breaking minor keeps them)
+  for (const f of pageFiles.filter((x) => x.endsWith('.tscl'))) {
+    for (const d of droppedAttrs(root, realpathSync(f), readRaw, aliases, names)) diagnostics.push({ file: posix(relative(root, f)), ...position(readRaw(f), d.start), severity: 'warning', code: 'passed-attr', message: d.message })
+  }
   // #1642: an island page that renders the document never attaches
   for (const page of islands) {
     // A client route renders whole in the browser (the router), not as an island the server wraps
@@ -230,6 +234,9 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   for (const p of options.problems ?? []) diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message })
   for (const p of routeProblems(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
     diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
+  }
+  for (const w of routeGroupWarnings(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
+    diagnostics.push({ file: w.file, line: 1, column: 1, severity: 'warning', code: 'route-group', message: w.message })
   }
   for (const path of pageFiles) {
     touch()

@@ -7,7 +7,7 @@ description: "A card that opens while a link is hovered or focused: a preview of
 
 # Preview card
 
-<p class="lead">A card that opens while a link is hovered or focused: a preview of where it goes.</p>
+<p class="td-lead">A card that opens while a link is hovered or focused: a preview of where it goes.</p>
 
 <previewCardDemo />
 

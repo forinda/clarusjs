@@ -1,5 +1,5 @@
 // #115: titles, descriptions and <head> tags per page and site-wide.
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { createHandler } from '../../src/server/handler.ts'
 import type { HeadTag } from '../../src/server/head.ts'
 
@@ -162,4 +162,34 @@ test('#1070: a page without its own document gets site.lang, else en; a page\'s 
   expect(await get(createHandler(page('<h1>x</h1>'), {}))).toMatch(/^<!doctype html><html lang="en"><head>/)
   expect(await get(createHandler(page('<h1>x</h1>'), { site: { url: 'https://x.test', lang: '"><script>' } }))).toMatch(/^<!doctype html><html lang="&quot;&gt;&lt;script&gt;"><head>/)
   expect(await get(createHandler(page('<html lang="fr"><head><title>t</title></head><body>x</body></html>'), { site: { url: 'https://x.test', lang: 'sw' } }))).toContain('<html lang="fr">')
+})
+
+test("#850·5: a page's <cl-head> tags win over its layout's, whichever comes first in the document", async () => {
+  // The layout's <cl-head> after its <slot /> (the page's content): document order would let the layout win.
+  const page = doc('', '<main><cl-head data-cl-page><title>Page</title><meta name="description" content="page"></cl-head><p>body</p></main><cl-head><title>Layout</title><meta name="description" content="layout"><meta name="author" content="org"></cl-head>')
+  const h = createHandler({ '/src/pages/index.tscl': async () => ({ render: () => page }) }, {})
+  const html = await get(h)
+  expect(headOf(html)).toBe('<meta charset="utf-8"><title>Page</title><meta name="description" content="page"><meta name="author" content="org">')
+  expect(html).not.toContain('data-cl-page')
+})
+
+test('#850·5: <title template> wraps a page title in the site template now; template="false" keeps it as written', async () => {
+  const of = async (title: string) => headOf(await get(createHandler({ '/src/pages/index.tscl': async () => ({ render: () => `<cl-head data-cl-page>${title}</cl-head><h1>x</h1>` }) }, { head: { titleTemplate: '%s · Site' } })))
+  expect(await of('<title template>Pricing</title>')).toContain('<title>Pricing · Site</title>')
+  expect(await of('<title template="false">Pricing</title>')).toContain('<title>Pricing</title>')
+})
+
+test('#850·5: in dev, a page title the template will wrap next minor warns once per route; template or template="false" silences it', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const h = (title: string) => createHandler({ '/src/pages/index.tscl': async () => ({ render: () => `<cl-head data-cl-page>${title}</cl-head><h1>x</h1>` }) }, { dev: true, head: { titleTemplate: '%s · Site' } })
+    const plain = h('<title>Pricing</title>')
+    await get(plain)
+    await get(plain)
+    expect(warn.mock.calls.filter(([m]) => /title template/.test(String(m)))).toHaveLength(1)
+    warn.mockClear()
+    await get(h('<title template="false">Pricing</title>'))
+    await get(h('<title template>Pricing</title>'))
+    expect(warn.mock.calls.filter(([m]) => /title template/.test(String(m)))).toHaveLength(0)
+  } finally { warn.mockRestore() }
 })

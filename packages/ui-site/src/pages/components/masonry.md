@@ -7,7 +7,7 @@ description: "Photos or cards in columns at their own heights, as many columns a
 
 # Masonry
 
-<p class="lead">Photos or cards in columns at their own heights, as many columns as fit. CSS only.</p>
+<p class="td-lead">Photos or cards in columns at their own heights, as many columns as fit. CSS only.</p>
 
 <masonryDemo />
 

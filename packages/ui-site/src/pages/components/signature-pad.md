@@ -7,7 +7,7 @@ description: "Sign with a mouse, finger or pen, or type a name instead; the sign
 
 # Signature pad
 
-<p class="lead">Sign with a mouse, finger or pen, or type a name instead; the signature is a PNG its form sends.</p>
+<p class="td-lead">Sign with a mouse, finger or pen, or type a name instead; the signature is a PNG its form sends.</p>
 
 <signaturePadDemo />
 

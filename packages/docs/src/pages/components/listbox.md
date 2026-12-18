@@ -7,7 +7,7 @@ description: "A list of options on its own: one pick or several, in groups, filt
 
 # Listbox
 
-<p class="lead">A list to pick from that stays on the page, for a filterable list, a command palette or a transfer list. Focus stays on one element and <code>aria-activedescendant</code> names the option the keys are on.</p>
+<p class="td-lead">A list to pick from that stays on the page, for a filterable list, a command palette or a transfer list. Focus stays on one element and <code>aria-activedescendant</code> names the option the keys are on.</p>
 
 **Styled:** [Listbox on ui.clarusjs.com](https://ui.clarusjs.com/components/listbox), ready to copy, in plain CSS or Tailwind.
 

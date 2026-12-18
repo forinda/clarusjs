@@ -16,7 +16,7 @@
     </div>
     <div class="hero-pitch">
       <img src="/logo.svg" alt="" width="64" height="64" />
-      <h1>clarus<span class="js">.js</span></h1>
+      <h1>clarus<span class="td-js">.js</span></h1>
       <p class="tagline">Clear, compiled views.</p>
       <p>
         Write components in a familiar template language. clarusjs compiles them to plain server HTML and ships
@@ -26,11 +26,11 @@
         <a class="button" href="/guide/getting-started">Get started</a>
         <a class="button ghost" href="https://github.com/forinda/clarusjs">GitHub</a>
       </p>
-      <div class="sample install"><code tabindex="0" verbatim>pnpm add clarusjs && pnpm add -D vite</code><copyButton attach="interaction" [label]="'install'" /></div>
+      <div class="td-sample install"><code tabindex="0" verbatim>pnpm add clarusjs && pnpm add -D vite</code><copyButton attach="interaction" [label]="'install'" /></div>
     </div>
     <div class="hero-console">
       <p class="console-bar"><span>src/components/counter.tscl</span><span>island</span></p>
-      <div class="sample">
+      <div class="td-sample">
         <pre tabindex="0"><code verbatim lang="tscl">@input start: number = 0
 
 <script>

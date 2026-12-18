@@ -14,7 +14,7 @@
         {{-- The same sheet as the header's button. --}}
         <uiDialogTrigger target="theme-sheet"><icon name="lucide:sliders-horizontal" /> Customize</uiDialogTrigger>
       </div>
-      <p class="lead">
+      <p class="td-lead">
         Every component styles itself with the <code>--ui-</code> tokens. Change them in the Theme sheet (the header's
         button, on every page) and see the whole set at once.
       </p>
@@ -44,7 +44,7 @@
   .theme-title h1 {
     margin: 0;
   }
-  .theme-head .lead {
+  .theme-head .td-lead {
     margin: 8px 0 0;
   }
   .theme-canvas {

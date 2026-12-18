@@ -7,7 +7,7 @@ description: "A modal dialog on native <dialog>: focus kept in it, Escape and a 
 
 # Dialog
 
-<p class="lead">A modal dialog on native <code>&lt;dialog&gt;</code>: focus kept in it, Escape and a click outside close it.</p>
+<p class="td-lead">A modal dialog on native <code>&lt;dialog&gt;</code>: focus kept in it, Escape and a click outside close it.</p>
 
 <dialogDemo />
 

@@ -7,7 +7,7 @@ description: "Use Zustand, Redux, RxJS, nanostores, XState or Preact signals in 
 
 # External stores
 
-<p class="lead">A store from another library (Zustand, Redux, RxJS, nanostores, XState, Preact signals) becomes a clarusjs signal with <code>from()</code> from <code>clarusjs/interop</code>. Give it a local name with <code>shared()</code>, as you would a <a href="/guide/stores">shared store</a>, and the island reads and writes it as a plain variable.</p>
+<p class="td-lead">A store from another library (Zustand, Redux, RxJS, nanostores, XState, Preact signals) becomes a clarusjs signal with <code>from()</code> from <code>clarusjs/interop</code>. Give it a local name with <code>shared()</code>, as you would a <a href="/guide/stores">shared store</a>, and the island reads and writes it as a plain variable.</p>
 
 ```tscl
 <script lang="ts">

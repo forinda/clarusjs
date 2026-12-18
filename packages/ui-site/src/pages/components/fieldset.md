@@ -7,7 +7,7 @@ description: "Related fields in one labelled group, disabled together, marked wh
 
 # Fieldset
 
-<p class="lead">Related fields in one labelled group, disabled together, marked when one of them is invalid.</p>
+<p class="td-lead">Related fields in one labelled group, disabled together, marked when one of them is invalid.</p>
 
 <fieldsetDemo />
 

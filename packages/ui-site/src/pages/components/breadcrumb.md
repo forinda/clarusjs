@@ -7,7 +7,7 @@ description: "Where a page sits in the site, as links back up."
 
 # Breadcrumb
 
-<p class="lead">Where a page sits in the site, as links back up.</p>
+<p class="td-lead">Where a page sits in the site, as links back up.</p>
 
 <breadcrumbDemo />
 

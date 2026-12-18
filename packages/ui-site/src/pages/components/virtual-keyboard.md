@@ -7,7 +7,7 @@ description: "Keep sheets, dialogs, toasts and the field being typed in above th
 
 # Virtual keyboard
 
-<p class="lead">Keep sheets, dialogs, toasts and the field being typed in above the on-screen keyboard on phones.</p>
+<p class="td-lead">Keep sheets, dialogs, toasts and the field being typed in above the on-screen keyboard on phones.</p>
 
 <virtualKeyboardDemo />
 

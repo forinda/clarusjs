@@ -33,32 +33,32 @@
 
 <style global>
   /* A demo and the code shown after it (<<< on a page) don't touch. */
-  .content .demo {
+  .td-content .demo {
     margin-bottom: 16px;
   }
   /* The docs theme makes Markdown tables scroll (display: block); a chart's data table and Table's stay tables. */
-  .content [data-part='chart-table'],
-  .content [data-part='table'] {
+  .td-content [data-part='chart-table'],
+  .td-content [data-part='table'] {
     display: table;
     overflow: visible;
   }
   /* A calendar's grid is a table too: the docs theme's table rules (unlayered) step aside for its own. */
-  .content [data-part='calendar-grid'],
-  .content [data-part='calendar-grid'] :is(th, td) {
+  .td-content [data-part='calendar-grid'],
+  .td-content [data-part='calendar-grid'] :is(th, td) {
     all: revert-layer;
   }
   /* Typography's prose sets its own headings, lists, code and tables: the docs theme's step aside there too. */
-  .content [data-part='prose'],
-  .content [data-part='prose'] * {
+  .td-content [data-part='prose'],
+  .td-content [data-part='prose'] * {
     all: revert-layer;
   }
   /* Under 380 px the header (menu, brand, search, Theme, theme toggle) needs tighter gaps and a smaller brand to fit
      on one line at 320 px (WCAG 1.4.10). */
   @media (max-width: 379px) {
-    .site-header {
+    .td-site-header {
       column-gap: 8px;
     }
-    .site-header .brand {
+    .td-site-header .td-brand {
       gap: 6px;
       font-size: 16px;
       white-space: nowrap;

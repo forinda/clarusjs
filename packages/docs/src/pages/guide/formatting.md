@@ -7,7 +7,7 @@ description: "Format .tscl components with Prettier and @clarusjs/prettier-plugi
 
 # Formatting
 
-<p class="lead"><code>@clarusjs/prettier-plugin</code> formats <code>.tscl</code> components with Prettier: the template is indented like any HTML, <code>&lt;script&gt;</code> is formatted as JavaScript and <code>&lt;style&gt;</code> as CSS, all with your project's Prettier options.</p>
+<p class="td-lead"><code>@clarusjs/prettier-plugin</code> formats <code>.tscl</code> components with Prettier: the template is indented like any HTML, <code>&lt;script&gt;</code> is formatted as JavaScript and <code>&lt;style&gt;</code> as CSS, all with your project's Prettier options.</p>
 
 ## Set up
 

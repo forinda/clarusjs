@@ -7,7 +7,7 @@ description: "Plain HTML, Markdown's or a CMS's, set from the theme: headings, l
 
 # Typography
 
-<p class="lead">Plain HTML, Markdown's or a CMS's, set from the theme: headings, lists, quotes, code and tables. CSS only.</p>
+<p class="td-lead">Plain HTML, Markdown's or a CMS's, set from the theme: headings, lists, quotes, code and tables. CSS only.</p>
 
 <typographyDemo />
 

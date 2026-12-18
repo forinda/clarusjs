@@ -7,7 +7,7 @@ description: "Show one of several branches with @if, @else if and @else."
 
 # Conditionals
 
-<p class="lead">Show one of several branches with <code>@if</code>, <code>@else if</code> and <code>@else</code>.</p>
+<p class="td-lead">Show one of several branches with <code>@if</code>, <code>@else if</code> and <code>@else</code>.</p>
 
 ```tscl
 @if (user.isAdmin) {

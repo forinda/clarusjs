@@ -7,7 +7,7 @@ description: "One thumb or two for a range: native range inputs, kept apart, wit
 
 # Range slider
 
-<p class="lead">One thumb or two for a range: native range inputs, kept apart, with a readout, marks and a formatted value.</p>
+<p class="td-lead">One thumb or two for a range: native range inputs, kept apart, with a readout, marks and a formatted value.</p>
 
 <rangeSliderDemo />
 

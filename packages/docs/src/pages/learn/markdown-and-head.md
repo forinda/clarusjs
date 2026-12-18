@@ -45,7 +45,7 @@ description: Who we are and what we build.
 We build **small, fast** sites.
 ```
 
-<div class="result"><p><strong>About</strong></p><p>We build <strong>small, fast</strong> sites.</p></div>
+<div class="td-result"><p><strong>About</strong></p><p>We build <strong>small, fast</strong> sites.</p></div>
 
 ## Head
 

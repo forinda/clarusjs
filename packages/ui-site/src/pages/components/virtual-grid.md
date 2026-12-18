@@ -7,7 +7,7 @@ description: "A spreadsheet of 10,000 rows and 26 columns that renders only the 
 
 # Virtual grid
 
-<p class="lead">A spreadsheet of 10,000 rows and 26 columns that renders only the cells in view, moved through with the keyboard like a grid.</p>
+<p class="td-lead">A spreadsheet of 10,000 rows and 26 columns that renders only the cells in view, moved through with the keyboard like a grid.</p>
 
 <virtualGridDemo />
 

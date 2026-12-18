@@ -32,9 +32,9 @@ type PathOf<T, D extends number> = [D] extends [never] ? never
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export type FormOptions<T> = {
-  /** Validates the whole object; its issues land on their fields by path. Sync or async. */
-  schema?: StandardSchema<T>
+export type FormOptions<T, Out = T> = {
+  /** Validates the whole object; its issues land on their fields by path. Sync or async. Its output goes to `submit`. */
+  schema?: StandardSchema<Out>
   /** When a field's error appears: after it's been left once ('blur', the default), on input, or on submit. */
   show?: 'blur' | 'input' | 'submit'
   /**
@@ -46,8 +46,11 @@ export type FormOptions<T> = {
   steps?: Record<string, (values: T, context: { signal: AbortSignal }) => StepErrors | Promise<StepErrors>>
   /** Messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`…). */
   messages?: Record<string, string>
-  /** Called with the values once everything is valid; may return server errors by path. */
-  submit?(values: T): void | { errors?: Record<string, string> } | Promise<void | { errors?: Record<string, string> }>
+  /**
+   * Called once everything is valid, with the values as typed and `parsed`, the schema's output for them (trimmed,
+   * coerced, defaulted; the values themselves without a schema). May return server errors by path.
+   */
+  submit?(values: T, parsed: Out): void | { errors?: Record<string, string> } | Promise<void | { errors?: Record<string, string> }>
 }
 
 /** What a step check returns: errors by path, or nothing when the step is fine. */

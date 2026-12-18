@@ -7,7 +7,7 @@ description: "Site navigation with dropdown panels: links stay links, triggers o
 
 # Navigation menu
 
-<p class="lead">Site navigation with dropdown panels, a mega menu. Its links stay links and its triggers buttons, with no menu roles, so Tab goes through them all.</p>
+<p class="td-lead">Site navigation with dropdown panels, a mega menu. Its links stay links and its triggers buttons, with no menu roles, so Tab goes through them all.</p>
 
 **Styled:** [Navigation menu on ui.clarusjs.com](https://ui.clarusjs.com/components/nav-menu), ready to copy, in plain CSS or Tailwind.
 

@@ -8,7 +8,7 @@ description: "Repeat content with @for: track keys, @empty, and each row's $inde
 
 # Lists
 
-<p class="lead">Repeat content with <code>@for</code>.</p>
+<p class="td-lead">Repeat content with <code>@for</code>.</p>
 
 ```tscl
 <ul>

@@ -7,7 +7,7 @@ description: "A button that's on or off (aria-pressed), and toggles that belong 
 
 # Toggle and toggle group
 
-<p class="lead">A button that's on or off, and a group of toggles that belong together, such as text alignment. The server writes <code>aria-pressed</code>, so nothing changes when the island attaches.</p>
+<p class="td-lead">A button that's on or off, and a group of toggles that belong together, such as text alignment. The server writes <code>aria-pressed</code>, so nothing changes when the island attaches.</p>
 
 **Styled:** [Toggle and toggle group on ui.clarusjs.com](https://ui.clarusjs.com/components/toggle), ready to copy, in plain CSS or Tailwind.
 

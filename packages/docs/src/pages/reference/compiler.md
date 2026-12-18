@@ -7,7 +7,7 @@ description: "compile(), parse() and ClarusError: the compiler's API for tools, 
 
 # clarusjs/compiler
 
-<p class="lead">The compiler, for tools: an editor, a linter, a docs generator, a different bundler. Apps don't need it; the Vite plugin calls it.</p>
+<p class="td-lead">The compiler, for tools: an editor, a linter, a docs generator, a different bundler. Apps don't need it; the Vite plugin calls it.</p>
 
 ```ts
 import { compile, parse, ClarusError } from 'clarusjs/compiler'
@@ -61,6 +61,8 @@ for (const w of warnings) console.warn(w.message)
 
 ## parse()
 
+Experimental: `parse()`, `ParsedFile` and its node types can still change in a 1.x minor, as the template syntax grows. `compile()`, `lint()`, `applyFixes()` and `ClarusError` are stable.
+
 ```ts
 parse(source: string, file: string): ParsedFile
 ```
@@ -108,6 +110,8 @@ for (const m of lint(source, 'src/components/card.tscl')) console.log(`${m.line}
 `lintRules` is the list of built-in rules, and `LintRuleDef` the type of one. See [Writing a rule](/guide/lint#writing-a-rule).
 
 ## libraryNames() {since=0.16.0}
+
+Experimental, like `componentIndex()`, `COMPONENT_DIRS` and `withLibraries()`.
 
 ```ts
 libraryNames(libraries: { name: string; prefix: string; files: string[] }[]): ComponentNames
@@ -178,5 +182,5 @@ import { resolveIcon, iconSets, iconNames, iconSvg } from 'clarusjs/icons'
 - **`iconNames(set, fromFile)`**: the names in a set, sorted (none when it isn't installed).
 - **`iconSvg(data, attrs?)`**: a standalone `<svg>` for an icon.
 
-`checkIcons(parsed, file, source, icon)` from `clarusjs/compiler` returns every `<icon>` error in a file (compiling stops at the first).
+`checkIcons(parsed, file, source, icon)` from `clarusjs/compiler` returns every `<icon>` error in a file (compiling stops at the first). Experimental.
 

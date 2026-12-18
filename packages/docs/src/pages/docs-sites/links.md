@@ -7,7 +7,7 @@ description: "Links between Markdown pages, by file or by route; anchors; checke
 
 # Links
 
-<p class="lead">Links between pages are checked when the site builds: a link to a page or anchor that doesn't exist is reported, with the closest match.</p>
+<p class="td-lead">Links between pages are checked when the site builds: a link to a page or anchor that doesn't exist is reported, with the closest match.</p>
 
 ## Between pages
 

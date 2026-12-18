@@ -4,15 +4,15 @@ import { resolve } from 'node:path'
 import { buildIndex, sectionsOf } from '../src/vite.js'
 import { search, tokens } from '../src/search.js'
 
-const page = (main: string, head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><nav class="sidebar">Sidebar words</nav><main class="content" id="content" tabindex="-1">${main}</main></body></html>`
+const page = (main: string, head = '') => `<!doctype html><html><head><title>T</title>${head}</head><body><nav class="td-sidebar">Sidebar words</nav><main class="td-content" id="content" tabindex="-1">${main}</main></body></html>`
 
-const html = page(`<p class="crumb">Guide › Templates</p>
-<details class="toc-inline"><summary>On this page</summary><ul><li><a href="#one">One</a></li></ul></details>
-<h1 id="holes" tabindex="-1">Holes &amp; more</h1><p class="lead"><code>&#123;&#123; }}</code> holes print values.</p>
+const html = page(`<p class="td-crumb">Guide › Templates</p>
+<details class="td-toc-inline"><summary>On this page</summary><ul><li><a href="#one">One</a></li></ul></details>
+<h1 id="holes" tabindex="-1">Holes &amp; more</h1><p class="td-lead"><code>&#123;&#123; }}</code> holes print values.</p>
 <script>ignored()</script><style>.x{}</style>
 <h2 id="one" tabindex="-1">First <em>part</em> <a class="header-anchor" href="#one" aria-label="Permalink">#</a></h2><p>Escaped &lt;b&gt; text<!--[0-->.<!--]--></p>
 <h3 id="two">Second</h3><p>Café rows</p><h2>No id</h2><p>still second</p>
-<footer class="page-footer"><a class="edit" href="#">Edit this page</a></footer>`)
+<footer class="td-page-footer"><a class="td-edit" href="#">Edit this page</a></footer>`)
 
 test('a page splits at its h2/h3 (with ids) into sections; theme chrome, scripts and markup are left out', () => {
   expect(sectionsOf(html, '/guide/holes')).toEqual([
@@ -73,7 +73,7 @@ test('loads in Vite dev (the module runner), where the base comes from import.me
 })
 
 test("#360: the layout's parts carry a scope class; they stay out of the index all the same", () => {
-  const html = page('<h1 id="start">Start</h1><details class="toc-inline cl-c-contents-1"><summary>On this page</summary><a href="#one">One</a></details><p>Body.</p><footer class="page-footer cl-c-page-footer-2"><a class="next" href="/x">Next page</a></footer>')
+  const html = page('<h1 id="start">Start</h1><details class="td-toc-inline cl-c-contents-1"><summary>On this page</summary><a href="#one">One</a></details><p>Body.</p><footer class="td-page-footer cl-c-page-footer-2"><a class="td-next" href="/x">Next page</a></footer>')
   expect(sectionsOf(html, '/start')).toEqual([{ u: '/start', p: 'Start', h: 'Start', t: 'Body.' }])
 })
 

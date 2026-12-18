@@ -15,7 +15,7 @@
   [description]="'What changed in clarusjs ' + props.version + '.'"
 >
   <h1>clarusjs {{ props.version }}</h1>
-  <p class="lead">
+  <p class="td-lead">
     <a href="/releases">All releases</a> ·
     <a href="https://www.npmjs.com/package/clarusjs/v/{{ props.version }}">clarusjs@{{ props.version }} on npm</a>
   </p>

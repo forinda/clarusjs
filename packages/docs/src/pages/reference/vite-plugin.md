@@ -128,7 +128,7 @@ clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
 
 **Type:** `{ titleTemplate?: string; tags?: [tag, attrs, content?][]; jsonLd?: object | object[] }`
 
-Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<title>`. `tags` (`['meta', { name: 'theme-color', content: '#fff' }]`) go on every page, unless the page has its own tag with the same key: `title`, `meta` by `name`, `property`, `charset` or `http-equiv`, the canonical `link`, `base`.
+Every page's `<head>`. `titleTemplate` (`'%s · Site'`) wraps the document's `<title>`, and a page's `<cl-head>` `<title template>` (one without `template` is used as written until the next breaking minor, which wraps it too; `template="false"` opts out). `tags` (`['meta', { name: 'theme-color', content: '#fff' }]`) go on every page, unless the page has its own tag with the same key: `title`, `meta` by `name`, `property`, `charset` or `http-equiv`, the canonical `link`, `base`.
 
 A `meta` name's `media` is part of its key, so a light and a dark `theme-color` are two tags: `['meta', { name: 'theme-color', content: '#fff', media: '(prefers-color-scheme: light)' }]` and the same with `media: '(prefers-color-scheme: dark)'`. A page's tag replaces only the one with the same `media` (one without `media` replaces only the one without).
 
@@ -261,6 +261,18 @@ clarusjs({
   },
 })
 ```
+
+## csrf {since=0.36.0}
+
+**Type:** `{ trustedOrigins?: string[] }` · **Default:** none
+
+Writes (`POST`, `PUT`, `PATCH`, `DELETE`) to your endpoints from another site get a 403 (see [Endpoints](/reference/server#endpoints)). `trustedOrigins` lists other origins allowed to write: exact origins, scheme, host and port (`'https://app.example.com'`). A host alone, a path or a wildcard is an error when the server starts.
+
+```ts
+clarusjs({ csrf: { trustedOrigins: ['https://app.example.com'] } })
+```
+
+An endpoint that takes writes from anywhere (a webhook) exports `csrf = false` instead.
 
 ## headers {since=0.17.0}
 

@@ -641,7 +641,7 @@ test.describe('/repl', () => {
     const embed = page.frameLocator('iframe[title="Playground"]')
     await expect(embed.locator('.repl[data-ready]')).toBeAttached()
     // No site around it: no header, no examples, no Share (the page's address isn't the reader's).
-    await expect(embed.locator('.site-header')).toBeHidden()
+    await expect(embed.locator('.td-site-header')).toBeHidden()
     await expect(embed.getByLabel('Example')).toHaveCount(0)
     await expect(embed.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
     await expect(embed.locator('#repl-code')).toHaveValue(sample)

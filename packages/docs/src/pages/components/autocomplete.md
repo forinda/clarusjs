@@ -7,7 +7,7 @@ description: "A text field with suggestions: what's typed is the value; arrows t
 
 # Autocomplete
 
-<p class="lead">A text field with suggestions. Unlike the <a href="/components/combobox">combobox</a>, which makes you pick one of its options, what's typed is the value; the suggestions only help.</p>
+<p class="td-lead">A text field with suggestions. Unlike the <a href="/components/combobox">combobox</a>, which makes you pick one of its options, what's typed is the value; the suggestions only help.</p>
 
 **Styled:** [Autocomplete on ui.clarusjs.com](https://ui.clarusjs.com/components/autocomplete), ready to copy, in plain CSS or Tailwind.
 

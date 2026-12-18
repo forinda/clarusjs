@@ -7,7 +7,7 @@ description: "What clarusjs does for speed on its own, what a site should do (im
 
 # Performance
 
-<p class="lead">A clarusjs page is HTML from the server, plus JavaScript only for its interactive parts. Most of the speed comes from that, and this guide covers the rest.</p>
+<p class="td-lead">A clarusjs page is HTML from the server, plus JavaScript only for its interactive parts. Most of the speed comes from that, and this guide covers the rest.</p>
 
 ## What clarusjs does on its own
 

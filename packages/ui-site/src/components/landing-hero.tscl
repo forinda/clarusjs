@@ -101,7 +101,7 @@
 
 <style global>
   /* The page holding the landing hero gets a wider column than a docs page's 760px. */
-  .content.home:has(.landing-hero) {
+  .td-content.td-home:has(.landing-hero) {
     max-width: 1200px;
   }
 </style>

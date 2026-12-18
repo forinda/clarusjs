@@ -7,7 +7,7 @@ description: "Questions that open one at a time, on native details."
 
 # Accordion
 
-<p class="lead">Questions that open one at a time, on native details.</p>
+<p class="td-lead">Questions that open one at a time, on native details.</p>
 
 <accordionDemo />
 

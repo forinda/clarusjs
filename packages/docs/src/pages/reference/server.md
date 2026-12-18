@@ -7,7 +7,7 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 
 # Server
 
-<p class="lead">Server code: a server route's <code>load()</code>, and the handler <code>vite build</code> writes. For when a route renders on each request, see <a href="/guide/rendering-modes">Rendering modes</a>.</p>
+<p class="td-lead">Server code: a server route's <code>load()</code>, and the handler <code>vite build</code> writes. For when a route renders on each request, see <a href="/guide/rendering-modes">Rendering modes</a>.</p>
 
 ## LoadContext
 
@@ -228,7 +228,13 @@ To have the params, query and body checked and typed by a schema first, wrap the
 ### Caveats
 
 - **Endpoints are server routes:** they need a server deploy (an adapter, or `dist/server/index.mjs` in your own server). They are never prerendered.
-- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)).
+- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is neither the request's own nor your `site.url` gets a 403, as does one the browser marks cross-site (`Sec-Fetch-Site`). This blocks cross-site request forgery. Without an `Origin`, the `Referer`'s origin is checked instead. A request with neither, from a server or a script, is allowed when it carries no `Cookie`: then it isn't a browser acting for a visitor. With a `Cookie` and neither header, it's refused. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node), or the request's own origin is `http://…` and every browser's write is refused. In tests, send `Origin` with a request that carries a `Cookie`, as a browser does (see [Testing](/guide/testing#test-pages-and-endpoints)). Other origins of yours that write here (an app on another subdomain) go in the plugin's [`csrf.trustedOrigins`](/reference/vite-plugin#csrf). An endpoint that takes writes from anywhere, such as a webhook (which checks its own signature), exports `csrf = false`:
+
+```ts
+// src/pages/api/webhooks/payments.ts
+export const csrf = false
+export const POST: RequestHandler = async ({ request }) => { /* verify the signature first */ }
+```
 - **Methods:** `HEAD` uses `GET`'s handler without the body. Any other method a file doesn't export gets 405, with an `Allow` header listing those it does.
 - **Private by default with credentials:** when the request carries a `Cookie` or `Authorization` header and the Response sets no `Cache-Control`, it gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else. Set `Cache-Control` yourself to cache it.
 - **`request.signal` aborts when the visitor goes away** before the answer is sent (on `clarusjs serve`, the dev server and `vite preview`; on Cloudflare with the `enable_request_signal` flag, see [Deploying](/guide/deploy#cloudflare)). Pass it to slow work you start, `fetch(url, { signal: request.signal })` or a model SDK's call, so it stops too. A page stops on its own between its steps: once the visitor has gone, its guards, `load()`, component loaders and render that haven't started yet never do. Try it: [a slow report](/demos/slow-report?run=mine) has a guard that waits a second; leave before it answers and [its record](/api/demo-report-run?run=mine) shows the guard but no `load()`. Do costly work in a `POST`, which the cross-site check covers, not a `GET` any page can trigger.

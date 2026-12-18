@@ -3,6 +3,6 @@
 
 <docsLayout [title]="'Page not found'" [path]="'/404'" [description]="'This page does not exist.'">
   <h1>Page not found</h1>
-  <p class="lead">There is no page at this address. It may have moved, or the link may be wrong.</p>
+  <p class="td-lead">There is no page at this address. It may have moved, or the link may be wrong.</p>
   <p><a class="button" href="guide/getting-started">Get started</a> <a class="button ghost" href="./">Home</a></p>
 </docsLayout>

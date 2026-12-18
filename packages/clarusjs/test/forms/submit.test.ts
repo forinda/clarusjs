@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Submit: everything is checked, and with errors the user is taken to the first one (its step, its field), with every
 // error listed for a summary; server errors from the submit callback land the same way.
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from 'vitest'
 import { connect, form } from '../../src/forms/index.ts'
 import type { FormOptions } from '../../src/forms/types.ts'
 import { scope, state } from '../../src/runtime/signals.ts'
@@ -60,7 +60,7 @@ test('valid: the submit callback gets the values once; server errors it returns 
   expect(f.submitting).toBe(true)
   expect(await first).toBe(false) // the server said no
   expect(submit).toHaveBeenCalledTimes(1)
-  expect(submit).toHaveBeenCalledWith({ name: 'Ada', plan: 'free', email: 'a@b.c' })
+  expect(submit).toHaveBeenCalledWith({ name: 'Ada', plan: 'free', email: 'a@b.c' }, { name: 'Ada', plan: 'free', email: 'a@b.c' }) // no schema: parsed is the values
   expect(f.submitting).toBe(false)
   expect(f.step).toBe('confirm')
   expect(f.error('email')).toBe('Already registered.')
@@ -277,4 +277,31 @@ test('#722: with a submit option, the form is never submitted natively', async (
   await vi.waitFor(() => expect(submit).toHaveBeenCalled())
   await new Promise((r) => setTimeout(r, 20))
   expect(sent).toEqual([true])
+})
+
+test('#857·V5: submit gets the schema\'s output too (coerced, defaulted), beside the values as typed', async () => {
+  // A schema that lowercases and adds a default: what a validator's .toLowerCase(), coercion or .default() returns
+  for (const async of [false, true]) {
+    const out = (v: Values) => ({ value: { ...v, email: v.email.toLowerCase(), newsletter: false } })
+    const schema = { '~standard': { version: 1 as const, vendor: 'test', validate: (v: unknown) => (async ? Promise.resolve(out(v as Values)) : out(v as Values)) } }
+    const got: unknown[] = []
+    const { f, input } = mount({ schema, submit: (values, parsed) => { got.push(values, parsed) } }, { name: 'Ada', plan: 'free', email: 'ADA@X.IO' })
+    input('name').value = 'Ada'; input('email').value = 'ADA@X.IO' // as the other tests: the DOM as the user filled it
+    f.go('confirm')
+    expect(await f.submit()).toBe(true)
+    expect(got).toEqual([{ name: 'Ada', plan: 'free', email: 'ADA@X.IO' }, { name: 'Ada', plan: 'free', email: 'ada@x.io', newsletter: false }])
+  }
+  // Without a schema, parsed is the values
+  const got: unknown[] = []
+  const { f, input } = mount({ submit: (values, parsed) => { got.push(values === parsed) } }, { name: 'Ada', plan: 'free', email: 'a@x.io' })
+  input('name').value = 'Ada'; input('email').value = 'a@x.io'
+  f.go('confirm')
+  expect(await f.submit()).toBe(true)
+  expect(got).toEqual([true])
+})
+
+test('#857·V5: parsed is typed as the schema\'s output', () => {
+  const schema = { '~standard': { version: 1 as const, vendor: 't', validate: () => ({ value: { age: 1 } }) } }
+  form({ age: '1' }, { schema, submit: (values, parsed) => { expectTypeOf(values).toEqualTypeOf<{ age: string }>(); expectTypeOf(parsed).toEqualTypeOf<{ age: number }>() } })
+  form({ age: '1' }, { submit: (_values, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ age: string }>() } })
 })

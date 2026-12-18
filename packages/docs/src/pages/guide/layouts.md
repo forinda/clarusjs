@@ -7,7 +7,7 @@ description: "A layout is a component that renders the whole document around a p
 
 # Layouts
 
-<p class="lead">A layout is an ordinary component that renders the whole document (<code>&lt;html&gt;</code>, <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>) with a <code>&lt;slot /&gt;</code> where the page goes. A page wraps its content in the layout it imports; a folder's <code>+layout.tscl</code>, or the config, can wrap every page under it instead.</p>
+<p class="td-lead">A layout is an ordinary component that renders the whole document (<code>&lt;html&gt;</code>, <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>) with a <code>&lt;slot /&gt;</code> where the page goes. A page wraps its content in the layout it imports; a folder's <code>+layout.tscl</code>, or the config, can wrap every page under it instead.</p>
 
 ## A layout and a page
 
@@ -115,7 +115,7 @@ A page can add tags to the `<head>` the layout renders without the layout knowin
 </site>
 ```
 
-A page's tag wins over the layout's and the site's with the same key (the title, a `meta` name or property, the canonical link).
+A page's tag wins over the layout's and the site's with the same key (the title, a `meta` name or property, the canonical link), wherever the layout puts its `<cl-head>`.
 
 ## Styles
 
@@ -149,7 +149,7 @@ A page under `src/pages/docs/` uses the docs layout because it imports it, which
 
 ## Folder layouts
 
-A `+layout.tscl` in a folder of `src/pages` wraps every page in that folder and below it. A deeper folder's layout goes inside the outer one's.
+A `+layout.tscl` in a folder of `src/pages` wraps every page in that folder and below it. A deeper folder's layout goes inside the outer one's. A page named like the folder counts as inside it: `admin.tscl` (the page `/admin`) gets `admin/+layout.tscl` too, as `admin/index.tscl` would, and as the folder's guards already apply to it {since=0.36.0}.
 
 ```text
 src/pages/

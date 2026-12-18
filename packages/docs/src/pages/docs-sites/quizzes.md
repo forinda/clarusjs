@@ -7,7 +7,7 @@ description: "Quick checks inside Markdown lessons: questions with choices and e
 
 # Quizzes
 
-<p class="lead">A question with choices and an explanation, written in Markdown, checked in the browser.</p>
+<p class="td-lead">A question with choices and an explanation, written in Markdown, checked in the browser.</p>
 
 In a lesson (frontmatter `steps: true`), `::: quiz` asks a question. Its task list is the options, with the right one ticked; whatever follows is the explanation:
 

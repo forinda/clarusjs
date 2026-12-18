@@ -7,7 +7,7 @@ description: "Files in S3, R2 and S3-compatible stores: the endpoint signs an up
 
 # Storage
 
-<p class="lead">Keep files in an object store (Amazon S3, Cloudflare R2, or any S3-compatible one) rather than on your server's disk. The usual way: your endpoint <strong>signs</strong> a short-lived upload URL, and the browser sends the file <strong>straight to the bucket</strong>. The file never passes through your server, so its body limit and memory don't matter.</p>
+<p class="td-lead">Keep files in an object store (Amazon S3, Cloudflare R2, or any S3-compatible one) rather than on your server's disk. The usual way: your endpoint <strong>signs</strong> a short-lived upload URL, and the browser sends the file <strong>straight to the bucket</strong>. The file never passes through your server, so its body limit and memory don't matter.</p>
 
 ## Presigned uploads
 

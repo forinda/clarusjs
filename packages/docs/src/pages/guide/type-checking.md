@@ -7,7 +7,7 @@ description: "Type-check templates with clarusjs check: inputs, holes, events an
 
 # Type checking
 
-<p class="lead"><code>clarusjs check</code> type-checks your templates with your project's own TypeScript, and reports errors where you wrote them: <code>file.tscl:line:col</code>.</p>
+<p class="td-lead"><code>clarusjs check</code> type-checks your templates with your project's own TypeScript, and reports errors where you wrote them: <code>file.tscl:line:col</code>.</p>
 
 ## Set up
 

@@ -7,7 +7,7 @@ description: "Move items between zones with the pointer, touch or the keyboard, 
 
 # Drag and drop
 
-<p class="lead">Move items between zones with the pointer, touch or the keyboard, with each step announced: a kanban board.</p>
+<p class="td-lead">Move items between zones with the pointer, touch or the keyboard, with each step announced: a kanban board.</p>
 
 <dragDropDemo />
 

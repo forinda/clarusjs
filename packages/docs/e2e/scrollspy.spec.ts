@@ -7,7 +7,7 @@ test.use({ viewport: { width: 1400, height: 900 } })
 test('#916: the contents column marks the section in view, and follows the scroll', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'scroll-target-group is Chromium-only so far')
   await page.goto('/guide/getting-started')
-  const links = page.locator('.toc a')
+  const links = page.locator('.td-toc a')
   expect(await links.count()).toBeGreaterThan(2)
   const current = () => links.evaluateAll((all) => all.findIndex((a) => a.matches(':target-current')))
   const go = async (i: number) => {

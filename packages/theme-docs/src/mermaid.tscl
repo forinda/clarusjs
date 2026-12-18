@@ -27,10 +27,10 @@
           ...(dark() && { themeVariables: { edgeLabelBackground: '#333333' } }) })
         const { svg } = await mermaid.render('cl-mermaid-' + Math.random().toString(36).slice(2), source)
         if (gone || run !== latest) return
-        let out = box.querySelector('.mermaid-svg')
+        let out = box.querySelector('.td-mermaid-svg')
         if (!out) {
           out = document.createElement('div')
-          out.className = 'mermaid-svg'
+          out.className = 'td-mermaid-svg'
           out.tabIndex = 0 // it scrolls sideways on a narrow screen: reachable by keyboard
           box.insertBefore(out, pre)
         }

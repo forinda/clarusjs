@@ -7,7 +7,7 @@ description: "A clarusjs component is a .tscl file: a template, optional typed i
 
 # Components
 
-<p class="lead">A component is a <code>.tscl</code> file: a template, optional typed inputs, and an optional <code>&lt;script&gt;</code>. Without a script it is HTML only.</p>
+<p class="td-lead">A component is a <code>.tscl</code> file: a template, optional typed inputs, and an optional <code>&lt;script&gt;</code>. Without a script it is HTML only.</p>
 
 ```tscl
 {{-- components/greeting.tscl --}}
@@ -81,7 +81,7 @@ Attributes you write on a component's tag land on its root element: an `id` to l
 - **The `data-cl-` attributes you write**, the forms engine's `data-cl-step`, `data-cl-field` and `data-cl-message` and fragment navigation's `data-cl-swap`, land on the root when written on the tag (`<address-step id="address" data-cl-step />`), as is or bound. From a spread (`[...]`) they're dropped, and the ones the framework sets or wires never pass, wherever they come from: data passed in can't mark a step or fake the runtime's wiring. (`data-cl-persist` passes like any `data-*`.)
 - **A declared input is never an attribute:** a component that declares `id` in `defProps()` gets `id` as its input.
 - **One root:** they land on the component's [one root element](#one-root-element) (or a component there, which passes them on); with an `@if` chain at the top, outside islands, on the branch that renders.
-- **Server HTML only:** they ship no JavaScript. In an island they're in the first HTML; an island whose root has its own `[...]` spread, or is a component, takes none yet. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
+- **Server HTML only:** they ship no JavaScript. In an island they're in the first HTML; an island whose root is a component takes none yet. A root with its own `[...]` spread takes none either, in any component, and an attribute the root writes itself wins over the one passed: `clarusjs check` warns at each attribute dropped this way, since from the next breaking minor the passed one is kept (after the root's spread, and over the root's own attribute) {since=0.36.0}. A passed `style` reaches a root that binds single properties (`[style.color]`): the island sets only those in the browser, so the passed ones stay, and a property the root binds is the root's even when its value is `null`. A root that binds a whole `[style]` takes no passed `style`.
 
 <toneDemo />
 
@@ -145,7 +145,7 @@ A fragment takes no attributes.
 
 - **The root is that element:** one `<input>` here (or, in a stateless component, with no `<script>` and no `@model`, an `@if` … `@else` of one each). Anything else is a build error.
 - **Elements:** `button`, `input`, `textarea`, `select`, `option`, `a`, `img`, `form`, `label`, `details`, `dialog`, plus the attributes every element takes (`title`, `autofocus`, `popover`…).
-- **The rules above still hold:** the root's own attribute wins (`type` here), and a declared input is never an attribute.
+- **The rules above still hold:** the root's own attribute wins (`type` here; `clarusjs check` warns, as the passed one wins from the next breaking minor), and a declared input is never an attribute.
 
 ## Importing data
 

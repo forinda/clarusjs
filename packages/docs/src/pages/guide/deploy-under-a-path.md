@@ -7,7 +7,7 @@ description: "Recipes for a site that isn't at its domain's root: a GitHub Pages
 
 # Deploying under a path
 
-<p class="lead">Recipes for a site that isn't at the root of its domain. The rules are in <a href="/guide/deploy#a-site-under-a-path">A site under a path</a>: set Vite's <code>base</code>, write links as if the site were at the root, and use <code>withBase()</code> for URLs built in code.</p>
+<p class="td-lead">Recipes for a site that isn't at the root of its domain. The rules are in <a href="/guide/deploy#a-site-under-a-path">A site under a path</a>: set Vite's <code>base</code>, write links as if the site were at the root, and use <code>withBase()</code> for URLs built in code.</p>
 
 ## A GitHub Pages project site
 

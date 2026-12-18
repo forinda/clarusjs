@@ -7,7 +7,7 @@ head:
 
 # View transitions demo, page two
 
-<p class="lead">The card is the one from the first page: same name, new place and size. The browser animated between them.</p>
+<p class="td-lead">The card is the one from the first page: same name, new place and size. The browser animated between them.</p>
 
 <vtCard size="large" />
 

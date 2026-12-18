@@ -7,7 +7,7 @@ description: "@clarusjs/editor: parts to put together (a field, a toolbar, sugge
 
 # Rich text editor
 
-<p class="lead"><code>@clarusjs/editor</code> is a rich text editor made for clarusjs: an island whose value is a signal you bind with <code>[(value)]</code>, checked and rendered on the server, built on ProseMirror. It comes in layers: parts you put together, the behaviours they're made from, and the core under both.</p>
+<p class="td-lead"><code>@clarusjs/editor</code> is a rich text editor made for clarusjs: an island whose value is a signal you bind with <code>[(value)]</code>, checked and rendered on the server, built on ProseMirror. It comes in layers: parts you put together, the behaviours they're made from, and the core under both.</p>
 
 <composerDemo />
 

@@ -13,13 +13,13 @@
   }>(() => ({ path: '/', source: '' }))
 </script>
 
-<footer class="page-footer">
-  @if (editHref(props.config, props.source || props.path)) {<a class="edit" [href]="editHref(props.config, props.source || props.path)">Edit this page on GitHub</a>}
+<footer class="td-page-footer">
+  @if (editHref(props.config, props.source || props.path)) {<a class="td-edit" [href]="editHref(props.config, props.source || props.path)">Edit this page on GitHub</a>}
   @if (updatedOf(props.config, props.source || props.path)) {
-    <p class="updated">
+    <p class="td-updated">
       Last updated
       <time [datetime]="updatedOf(props.config, props.source || props.path)?.iso">{{ updatedOf(props.config, props.source || props.path)?.text }}</time>
     </p>
   }
-  <nav class="pager" aria-label="Previous and next">@if (pager(props.config.sections, props.path).prev.href) {<a class="prev" [href]="pager(props.config.sections, props.path).prev.href"><small>Previous</small>{{ pager(props.config.sections, props.path).prev.title }}</a>} @if (pager(props.config.sections, props.path).next.href) {<a class="next" [href]="pager(props.config.sections, props.path).next.href"><small>Next</small>{{ pager(props.config.sections, props.path).next.title }}</a>}</nav>
+  <nav class="td-pager" aria-label="Previous and next">@if (pager(props.config.sections, props.path).prev.href) {<a class="td-prev" [href]="pager(props.config.sections, props.path).prev.href"><small>Previous</small>{{ pager(props.config.sections, props.path).prev.title }}</a>} @if (pager(props.config.sections, props.path).next.href) {<a class="td-next" [href]="pager(props.config.sections, props.path).next.href"><small>Next</small>{{ pager(props.config.sections, props.path).next.title }}</a>}</nav>
 </footer>

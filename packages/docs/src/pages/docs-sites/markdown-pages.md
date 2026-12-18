@@ -11,7 +11,7 @@ head:
 
 # Markdown pages
 
-<p class="lead">Any <code>.md</code> file under <code>src/pages</code> is a page: its Markdown becomes static HTML inside your layout, at build time.</p>
+<p class="td-lead">Any <code>.md</code> file under <code>src/pages</code> is a page: its Markdown becomes static HTML inside your layout, at build time.</p>
 
 ## A page
 

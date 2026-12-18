@@ -7,7 +7,7 @@ description: "A native checkbox in its label, bound two ways, with a mixed state
 
 # Checkbox and checkbox group
 
-<p class="lead">A native checkbox inside its label, bound two ways, and a group of them whose value is one array. Tab and Space are the browser's.</p>
+<p class="td-lead">A native checkbox inside its label, bound two ways, and a group of them whose value is one array. Tab and Space are the browser's.</p>
 
 **Styled:** [Checkbox and checkbox group on ui.clarusjs.com](https://ui.clarusjs.com/components/checkbox), ready to copy, in plain CSS or Tailwind.
 

@@ -83,3 +83,29 @@ test('review: a write without Origin is checked by Referer, and refused when it 
 test('review: a malformed escape in an endpoint path is a 404, not a crash', async () => {
   expect((await call('/api/items/%E0%A4%A')).status).toBe(404)
 })
+
+test('#896·10: csrf.trustedOrigins lets those origins write; an endpoint exporting csrf = false (a webhook) takes cross-site writes', async () => {
+  const handler = createHandler({}, {
+    csrf: { trustedOrigins: ['https://app.example.com'] },
+    endpoints: {
+      '/src/pages/api/items.ts': async () => ({ POST: () => new Response('ok') }),
+      '/src/pages/api/hook.ts': async () => ({ csrf: false, POST: () => new Response('hooked') }),
+    },
+  })
+  const post = (path: string, origin: string, site = 'cross-site') => handler.fetch(new Request(`http://x${path}`, { method: 'POST', headers: { origin, cookie: 'a=1', 'sec-fetch-site': site }, body: '' }))
+  // As a browser sends it: another registrable domain says sec-fetch-site: cross-site
+  expect((await post('/api/items', 'https://app.example.com')).status).toBe(200)
+  expect((await post('/api/items', 'https://app.example.com', 'same-site')).status).toBe(200)
+  expect((await post('/api/items', 'null')).status).toBe(403)
+  expect((await post('/api/items', 'https://app.example.com.evil.test')).status).toBe(403)
+  expect((await post('/api/items', 'https://evil.test')).status).toBe(403)
+  const hook = await post('/api/hook', 'https://evil.test')
+  expect([hook.status, await hook.text()]).toEqual([200, 'hooked'])
+})
+
+test('#896·10: a trusted origin that is not an origin (a path, not a URL) is an error when the server starts', () => {
+  for (const bad of ['app.example.com', 'https://app.example.com/path', '*.example.com']) {
+    expect(() => createHandler({}, { csrf: { trustedOrigins: [bad] } }), bad).toThrow(/csrf\.trustedOrigins/)
+  }
+  expect(() => createHandler({}, { csrf: { trustedOrigins: ['https://app.example.com', 'http://localhost:5173/'] } })).not.toThrow()
+})

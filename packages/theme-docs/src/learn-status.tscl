@@ -19,16 +19,16 @@
     const s = stats(load(), props.lessons)
     xp = s.xp
     ready = true
-    for (const link of document.querySelectorAll('.sidebar ul a[href]')) {
+    for (const link of document.querySelectorAll('.td-sidebar ul a[href]')) {
       // the link has the site's base; lessons are routes, without it
       const href = withoutBase(link.getAttribute('href') ?? '')
       if (!(link instanceof HTMLElement) || !props.lessons.includes(href)) continue
       const status = s.status(href)
       link.dataset.status = status
-      let note = link.querySelector('.status-note')
+      let note = link.querySelector('.td-status-note')
       if (!note) {
         note = document.createElement('span')
-        note.className = 'status-note'
+        note.className = 'td-status-note'
         link.append(note)
       }
       note.textContent = ' (' + words[status] + ')'
@@ -40,7 +40,7 @@
   }
 </script>
 
-<a class="xp-chip" [href]="props.progress" [hidden]="!ready" [aria-label]="xp + ' XP: your progress'">
+<a class="td-xp-chip" [href]="props.progress" [hidden]="!ready" [aria-label]="xp + ' XP: your progress'">
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M13 2L4 14h7l-1 8 9-12h-7z"></path>
   </svg>

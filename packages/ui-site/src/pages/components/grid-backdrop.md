@@ -7,7 +7,7 @@ description: "Ruled lines behind a section, fading at the edges; no JavaScript."
 
 # Grid backdrop
 
-<p class="lead">Ruled lines behind a section, fading at the edges; no JavaScript.</p>
+<p class="td-lead">Ruled lines behind a section, fading at the edges; no JavaScript.</p>
 
 <gridBackdropDemo />
 

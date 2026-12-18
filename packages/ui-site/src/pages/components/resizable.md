@@ -7,7 +7,7 @@ description: "Two panels and a handle between them, dragged with a pointer or mo
 
 # Resizable
 
-<p class="lead">Two panels and a handle between them, dragged with a pointer or moved with the keyboard.</p>
+<p class="td-lead">Two panels and a handle between them, dragged with a pointer or moved with the keyboard.</p>
 
 <resizableDemo />
 

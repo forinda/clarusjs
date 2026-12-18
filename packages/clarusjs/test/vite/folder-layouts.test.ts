@@ -25,3 +25,16 @@ test('folderLayouts: outermost first, as root paths; none for a + file or a file
   expect(folderLayouts(root, resolve(root, 'src/pages/docs/+layout.tscl'))).toBeUndefined()
   expect(folderLayouts(root, resolve(root, 'src/a.tscl'))).toBeUndefined()
 })
+
+test('#847·8: X.tscl counts as inside X/: admin.tscl gets admin/+layout.tscl, as /admin\'s guards and config layouts already do', () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-fl-'))
+  for (const f of ['src/pages/+layout.tscl', 'src/pages/admin/+layout.tscl', 'src/pages/blog/[slug]/+layout.tscl']) {
+    mkdirSync(resolve(root, f, '..'), { recursive: true })
+    writeFileSync(resolve(root, f), '<slot />\n')
+  }
+  expect(folderLayouts(root, resolve(root, 'src/pages/admin.tscl'))).toEqual(['/src/pages/+layout.tscl', '/src/pages/admin/+layout.tscl'])
+  expect(folderLayouts(root, resolve(root, 'src/pages/blog/[slug].md'))).toEqual(['/src/pages/+layout.tscl', '/src/pages/blog/[slug]/+layout.tscl'])
+  // index.tscl is its folder's page already; other names don't borrow a sibling folder's layout.
+  expect(folderLayouts(root, resolve(root, 'src/pages/index.tscl'))).toEqual(['/src/pages/+layout.tscl'])
+  expect(folderLayouts(root, resolve(root, 'src/pages/administrator.tscl'))).toEqual(['/src/pages/+layout.tscl'])
+})

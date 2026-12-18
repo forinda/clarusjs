@@ -7,7 +7,7 @@ description: "Fetching patterns to copy: search as you type, load more, polling,
 
 # Fetching recipes
 
-<p class="lead">Whole patterns, each one live below its code. They use <a href="/guide/fetching"><code>clarusjs/fetch</code></a>: <code>resource()</code> to read, <code>action()</code> to change, <code>request()</code> for any response. Every one is a single island you can copy.</p>
+<p class="td-lead">Whole patterns, each one live below its code. They use <a href="/guide/fetching"><code>clarusjs/fetch</code></a>: <code>resource()</code> to read, <code>action()</code> to change, <code>request()</code> for any response. Every one is a single island you can copy.</p>
 
 ## Search as you type
 

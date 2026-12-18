@@ -7,7 +7,7 @@ description: "A text field that filters a list of options as you type."
 
 # Combobox
 
-<p class="lead">A text field that filters a list of options as you type.</p>
+<p class="td-lead">A text field that filters a list of options as you type.</p>
 
 <comboboxDemo />
 

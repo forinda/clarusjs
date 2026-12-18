@@ -7,7 +7,7 @@ description: "form() and its types: the exact contract of the forms engine, with
 
 # clarusjs/forms
 
-<p class="lead">A headless forms engine. For the how-to with live forms, see <a href="/guide/form-validation">Form validation</a>.</p>
+<p class="td-lead">A headless forms engine. For the how-to with live forms, see <a href="/guide/form-validation">Form validation</a>.</p>
 
 ```ts
 import { form } from 'clarusjs/forms'
@@ -29,7 +29,7 @@ The engine for a form. Connect it to a `<form>` with `[engine]="f"`. It validate
   - **`show`** (default `'blur'`): when a field's error appears: after the field is left once (`'blur'`), as you type (`'input'`), or on submit (`'submit'`).
   - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …); `schema` for a [schema that failed](#the-form-couldnt-be-checked), `step` for a [step check](#step-checks) that failed. See [Rules](#rules).
   - **`steps`**: remote checks by step id, `(values, { signal }) => errors`, sync or async: run when `next()` leaves that step (once its fields are valid) and once per step on submit, never per keystroke. Errors by path land like the server's; a move to another step aborts the check through `signal`; one that throws keeps the step, with a form-level error. See [Checking a step on the server](/guide/multistep-forms#checking-a-step-on-the-server).
-  - **`submit(values)`**: called with the values once everything is valid. It may return `{ errors }` from the server, by path; they show on their fields. Without it, a valid form is submitted as usual: to its `action`, with its `method` and the button that sent it.
+  - **`submit(values, parsed)`**: called with the values once everything is valid, and `parsed` {since=0.36.0}: the schema's output for them, what its `.trim()`, coercions and defaults made of them, typed as the schema's output (without a schema, the values again). Send `parsed` when the server should get clean data. It may return `{ errors }` from the server, by path; they show on their fields. Without it, a valid form is submitted as usual: to its `action`, with its `method` and the button that sent it.
 
 ### Returns
 

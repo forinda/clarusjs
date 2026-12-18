@@ -142,3 +142,18 @@ test('every documented export has a @stability tag: stable or experimental', () 
   }
   expect([...new Set(missing)].sort()).toEqual([])
 }, 60_000)
+
+// 1.0 freezes compile(), its options and result, ClarusError and the lint API; the parser and component helpers stay
+// experimental (tools use them, but their shapes follow the template syntax's growth).
+test('clarusjs/compiler: which exports 1.0 freezes and which stay experimental', () => {
+  const { program, entries } = declarations()
+  const checker = program.getTypeChecker()
+  const sf = entries.find((e) => e.entry === './compiler')!.sf
+  const experimental: string[] = []
+  for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(sf)!)) {
+    const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym
+    const docs = (target.declarations ?? []).flatMap((d) => ts.getJSDocCommentsAndTags(ts.isVariableDeclaration(d) ? d.parent.parent : d).map((j) => j.getText()))
+    if (docs.some((t) => /@stability experimental\b/.test(t))) experimental.push(sym.name)
+  }
+  expect(experimental.sort()).toEqual(['Attr', 'checkIcons', 'COMPONENT_DIRS', 'componentIndex', 'ComponentNames', 'EventDecl', 'IconResolver', 'ImportDecl', 'InputDecl', 'Library', 'libraryNames', 'parse', 'ParsedFile', 'TemplateNode', 'withLibraries'].sort())
+}, 60_000)

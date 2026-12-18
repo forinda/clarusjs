@@ -7,7 +7,7 @@ description: "Files in an endpoint: a schema that checks them, a body limit per 
 
 # Uploads
 
-<p class="lead">A file reaches your server as a form field. An <a href="/guide/fetching-recipes#uploading-a-file">island sends it</a> with <code>FormData</code>, an endpoint checks it and stores it. For files of more than a few megabytes, or on a serverless host, send them <a href="/guide/storage">straight to storage</a> instead.</p>
+<p class="td-lead">A file reaches your server as a form field. An <a href="/guide/fetching-recipes#uploading-a-file">island sends it</a> with <code>FormData</code>, an endpoint checks it and stores it. For files of more than a few megabytes, or on a serverless host, send them <a href="/guide/storage">straight to storage</a> instead.</p>
 
 ## Taking a file in an endpoint
 

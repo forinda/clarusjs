@@ -7,7 +7,7 @@ description: "A one-time code shown as a box per digit; one native field, so pas
 
 # OTP input
 
-<p class="lead">A one-time code shown as a box per digit; one native field, so paste and SMS autofill just work.</p>
+<p class="td-lead">A one-time code shown as a box per digit; one native field, so paste and SMS autofill just work.</p>
 
 <otpInputDemo />
 

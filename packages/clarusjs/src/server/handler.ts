@@ -359,7 +359,10 @@ export type HandleError = (context: { error: unknown; request: Request; locals: 
 export type RequestHandler = (context: Omit<LoadContext, 'status'>) => Response | Promise<Response>
 
 /** An endpoint module: one handler per HTTP method it answers. @internal */
-export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>>
+export type EndpointModule = Partial<Record<'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS', RequestHandler>> & {
+  /** false: this endpoint takes writes from other sites (a webhook); the cross-site check is skipped (#896). */
+  csrf?: false
+}
 export { defineHandler, endpointSchemas } from './endpoint.ts'
 export { eventStream, type EventStream, type ServerEvent } from './event-stream.ts'
 import { endpointSchemas, problem } from './endpoint.ts'
@@ -527,6 +530,8 @@ export function createHandler(
     head?: HeadOptions
     /** The site's public address: canonical URLs and social cards (see head.ts). */
     site?: SiteOptions
+    /** Origins besides the site's that may write to its endpoints (another app of yours): exact origins (#896). */
+    csrf?: { trustedOrigins?: string[] }
     /** Development: a failing page throws its error (the dev server shows it with its stack) instead of answering 500. */
     dev?: boolean
     /** src/server.ts: its `handle()` runs once per request, before any page loads. */
@@ -551,6 +556,12 @@ export function createHandler(
     env?: [owner: string, module: string, exports: { default?: unknown; env?: unknown }][]
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
+  // Each trusted origin is an exact origin: a host alone, a path or a wildcard would never match, silently (#896).
+  for (const t of options.csrf?.trustedOrigins ?? []) {
+    let origin: string | undefined
+    try { origin = new URL(t).origin } catch {}
+    if (!origin || origin === 'null' || origin !== t.replace(/\/$/, '')) throw new Error(`clarusjs: csrf.trustedOrigins: '${t}' isn't an origin (scheme, host and port, like 'https://app.example.com')`)
+  }
   pages = detached(pages)!
   const folders = options.folders ?? PAGES
   // The env contracts, checked as the server starts (hosts set secrets at run time): wrong, it doesn't start. In dev the
@@ -559,6 +570,13 @@ export function createHandler(
   if (options.env?.length) {
     const table = envTable(options.env.map(([owner, module, exports]) => [owner, contractOf(owner, module, exports)]))
     try { parsed = parseEnv(table.server, table.owners.server, globalThis.process?.env ?? {}) } catch (e) { if (!options.dev) throw e; parsed = (e as { values?: Record<string, unknown> }).values ?? {} }
+  }
+  // #850·5: once per page file in dev, a page <title> the site template will wrap from the next breaking minor.
+  const warnedTitles = new Set<string>()
+  const untemplated = (file: string) => {
+    if (warnedTitles.has(file)) return
+    warnedTitles.add(file)
+    console.warn(`[clarusjs] ${file}: its <cl-head> <title> is used as written, but from the next breaking minor the site's title template (head.titleTemplate) wraps it. Add template to wrap it now, or template="false" to keep it as written.`)
   }
   const provide = providers(options.providers, options.dev ? 'development' : 'production', parsed)
   // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.
@@ -1129,7 +1147,7 @@ export function createHandler(
       // site.lang (#1070), else en; a page in another language writes its own <html lang> (or a layout does).
       if (!/<html[\s>]/i.test(maskComments(html))) html = `<!doctype html><html lang="${escape(options.site?.lang ?? 'en')}"><head><meta charset="utf-8">${viewport}<title>clarusjs</title></head><body>${html}</body></html>`
       try {
-        html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) })
+        html = completeHead(html, maskComments, { ...options.head, site: options.site, base: options.base }, { route: found.route.path, path: pagePath(pathname, wantsFrag) }, options.dev ? () => untemplated(found.route.file) : undefined)
       } catch (err) {
         return fail(`${found.route.file}: ${(err as Error).message}`, err)
       }
@@ -1399,7 +1417,7 @@ const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  * An endpoint's answer: the method's handler (HEAD falls back to GET), 405 with Allow for others, 403 for a write from
  * another site. Undefined when the module exports no handler at all (a helper file, not an endpoint).
  */
-async function callEndpoint(file: string, mod: EndpointModule, context: GuardContext, options: { site?: SiteOptions; dev?: boolean; report(error: unknown, request: Request, locals: Locals): Promise<void> }): Promise<Response | undefined> {
+async function callEndpoint(file: string, mod: EndpointModule, context: GuardContext, options: { site?: SiteOptions; csrf?: { trustedOrigins?: string[] }; dev?: boolean; report(error: unknown, request: Request, locals: Locals): Promise<void> }): Promise<Response | undefined> {
   const exported = METHODS.filter((m) => typeof mod[m] === 'function')
   if (!exported.length) return undefined
   const { request } = context
@@ -1409,7 +1427,7 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
     const allow = [...new Set(exported.flatMap((m) => (m === 'GET' ? ['GET', 'HEAD'] : [m])))].sort()
     return new Response('Method Not Allowed', { status: 405, headers: { allow: allow.join(', '), 'content-type': 'text/plain; charset=utf-8' } })
   }
-  if (WRITES.has(method) && !sameOrigin(request, options.site?.url)) {
+  if (WRITES.has(method) && mod.csrf !== false && !sameOrigin(request, options.site?.url, options.csrf?.trustedOrigins)) {
     return new Response('Forbidden: cross-site request', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } })
   }
   let response: unknown
@@ -1469,16 +1487,21 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
  * header, a write carrying cookies is refused (a browser acting for the visitor, unidentified); one without cookies
  * (a server or a script) has nothing of the visitor's to abuse, and is allowed.
  */
-function sameOrigin(request: Request, site?: string): boolean {
-  if (request.headers.get('sec-fetch-site') === 'cross-site') return false
+function sameOrigin(request: Request, site?: string, trusted: string[] = []): boolean {
+  // A browser says cross-site for another registrable domain: only csrf.trustedOrigins may write from there
+  const cross = request.headers.get('sec-fetch-site') === 'cross-site'
   let origin = request.headers.get('origin')
   if (origin === 'null') return false // an opaque origin (a sandboxed frame, a data: page): never this site
   if (!origin) {
     const referer = request.headers.get('referer')
     try { origin = referer ? new URL(referer).origin : null } catch { origin = null }
   }
-  if (!origin) return !request.headers.has('cookie')
-  const allowed = [new URL(request.url).origin]
-  if (site) try { allowed.push(new URL(site).origin) } catch {}
+  if (!origin) return !cross && !request.headers.has('cookie')
+  const allowed: string[] = []
+  if (!cross) {
+    allowed.push(new URL(request.url).origin)
+    if (site) try { allowed.push(new URL(site).origin) } catch {}
+  }
+  for (const t of trusted) try { allowed.push(new URL(t).origin) } catch {}
   return allowed.includes(origin)
 }

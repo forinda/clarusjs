@@ -90,7 +90,7 @@
   .api-doc {
     min-width: 16em;
   }
-  /* The wrapper scrolls (a named, focusable region), not the table: the theme's .content table scrolls itself */
+  /* The wrapper scrolls (a named, focusable region), not the table: the theme's .td-content table scrolls itself */
   .api-scroll > .api-table {
     display: table;
   }

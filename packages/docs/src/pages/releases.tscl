@@ -13,7 +13,7 @@
     <cl-head><meta name="sitemap:lastmod" [content]="changelogUpdated" /></cl-head>
   }
   <h1>Release notes</h1>
-  <p class="lead">
+  <p class="td-lead">
     Every release of the <code>clarusjs</code> package, newest first. Each page is generated from the changelog when
     this site is built.
   </p>

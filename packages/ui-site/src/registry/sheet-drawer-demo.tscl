@@ -17,7 +17,7 @@
     @slot('title') {
       Share
     }
-    <p>Drag it down to close it.</p>
+    <p>Drag it down to close it (by its handle, on a touch screen).</p>
     <uiDialogClose target="sheet-drawer">Done</uiDialogClose>
   </uiDialog>
 </div>

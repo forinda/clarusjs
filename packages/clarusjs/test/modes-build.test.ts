@@ -122,12 +122,12 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // 2,016 B (was 2,000): on a first load, a guarded client route's data redirect goes to its target (#1545): 1,986 B before,
 // 2,008 B after, approved by the maintainer, 2026-12-16.
 // 1,976 → 1,986 B, approved by the maintainer, 2026-12-15 (cap 2,000 B).
-test('size budget: the client router stays within 2,016 B gzip', async () => {
+test('size budget: the client router stays within 2,096 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2016) // was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2096) // was 2,016: batch 39 review (#850·5), a client navigation applies the page's <cl-head> over its layout's and its title follows template as on the server, approved by the maintainer, 2026-12-18; measures 2,083 B (main 1,998). Was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
 })
 
 test('review: an island with a bracketed file name inside a client page points at its real chunk', async () => {

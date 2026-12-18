@@ -7,7 +7,7 @@ description: "File-based routes in clarusjs, dynamic routes with [param] segment
 
 # Pages and routes
 
-<p class="lead">Every <code>.tscl</code> file under <code>src/pages</code> is a route. The file's path is the URL.</p>
+<p class="td-lead">Every <code>.tscl</code> file under <code>src/pages</code> is a route. The file's path is the URL.</p>
 
 <div class="table-wrap" tabindex="0">
 <table>
@@ -100,6 +100,10 @@ On a host, the adapters send a server catch-all's paths to the server:
 ::: tip
 This site has a catch-all endpoint: [/api/demo-rest/a/b](/api/demo-rest/a/b) answers `{"path":"a/b"}`, from `src/pages/api/demo-rest/[...path].ts`.
 :::
+
+## Folders in parentheses {since=0.36.0}
+
+A folder named in parentheses, `src/pages/(marketing)/pricing.tscl`, is part of the URL today: that page is `/(marketing)/pricing`. From the next breaking minor it becomes a route group: it organises pages and their [folder layouts](/guide/layouts) without adding a segment, so the page is `/pricing`. Until then, the dev server, the build and `clarusjs check` warn once per such folder; rename it if you want the segment kept.
 
 ## Other page folders {since=0.30.0}
 

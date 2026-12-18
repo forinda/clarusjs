@@ -7,7 +7,7 @@ description: "Content that opens and closes under a trigger, on native details."
 
 # Collapsible
 
-<p class="lead">Content that opens and closes under a trigger, on native details.</p>
+<p class="td-lead">Content that opens and closes under a trigger, on native details.</p>
 
 <collapsibleDemo />
 

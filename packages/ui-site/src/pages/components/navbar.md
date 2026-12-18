@@ -7,7 +7,7 @@ description: "The bar at the top of a site: logo, links or menus, actions; on ph
 
 # Navbar
 
-<p class="lead">The bar at the top of a site: logo, links or menus, actions; on phones a Menu button opens a sheet.</p>
+<p class="td-lead">The bar at the top of a site: logo, links or menus, actions; on phones a Menu button opens a sheet.</p>
 
 <navbarDemo />
 

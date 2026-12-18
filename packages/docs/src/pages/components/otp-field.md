@@ -7,7 +7,7 @@ description: "A one-time code, a box per digit, on one native input: SMS autofil
 
 # OTP field
 
-<p class="lead">A one-time code shown as a box per digit. Underneath it's one native input (<code>autocomplete="one-time-code"</code>, a number pad) laid over the boxes, so a phone's SMS autofill, a password manager, paste and screen readers work as in any field.</p>
+<p class="td-lead">A one-time code shown as a box per digit. Underneath it's one native input (<code>autocomplete="one-time-code"</code>, a number pad) laid over the boxes, so a phone's SMS autofill, a password manager, paste and screen readers work as in any field.</p>
 
 **Styled:** [OTP field on ui.clarusjs.com](https://ui.clarusjs.com/components/otp-input), ready to copy, in plain CSS or Tailwind.
 

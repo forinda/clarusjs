@@ -7,7 +7,7 @@ description: "Highlighted code in Markdown: languages, titles, line numbers and 
 
 # Code blocks
 
-<p class="lead">Code blocks are highlighted at build time, with titles, line numbers, highlighted lines and tabbed groups, and ship no JavaScript.</p>
+<p class="td-lead">Code blocks are highlighted at build time, with titles, line numbers, highlighted lines and tabbed groups, and ship no JavaScript.</p>
 
 ## Code
 

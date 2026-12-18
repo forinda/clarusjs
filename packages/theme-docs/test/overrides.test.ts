@@ -37,9 +37,9 @@ test("a part replaced by the site's own file: it gets the layout's inputs; the o
   await s.build({ header: '/src/theme/header.tscl', sidebar: 'src/theme/sidebar.tscl' })
   const html = page(s.root)
   expect(html).toMatch(/<header class="my-header">acme at \/guide\/start\s*<\/header>/)
-  expect(html).not.toContain('class="site-header"')
+  expect(html).not.toContain('class="td-site-header"')
   expect(html).toMatch(/<nav id="sidebar" class="my-sidebar"><p class="promo">Promo<\/p><\/nav>/) // the layout's slot, forwarded
-  expect(html).toContain('<footer class="page-footer">') // not replaced: the theme's
+  expect(html).toContain('<footer class="td-page-footer">') // not replaced: the theme's
 }, 120_000)
 
 test('mistakes are build errors that say what to fix', async () => {

@@ -141,7 +141,7 @@
     margin-inline-end: 6px;
   }
   /* Examples wrap rather than scroll (a scrolling block would need a Tab stop); the wrapper scrolls the table, not
-     the table itself (the theme's .content table scrolls on its own) */
+     the table itself (the theme's .td-content table scrolls on its own) */
   .parts-reference pre {
     overflow: visible;
     white-space: pre-wrap;

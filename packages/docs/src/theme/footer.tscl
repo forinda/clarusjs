@@ -10,7 +10,7 @@
   }>()
 </script>
 
-<footer class="site-footer site-footer-links">
+<footer class="td-site-footer site-footer-links">
   <slot>@if (props.config.footer) {<p>{{ props.config.footer }}</p>}</slot>
   <nav aria-label="Project">
     @for (link of projectLinks; track link.href) {
