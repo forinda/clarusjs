@@ -108,7 +108,7 @@ test('submit() runs every step\'s check: an error on an earlier step takes the v
   expect(document.activeElement).toBe(input('username'))
   type('username', 'grace')
   expect(await f.submit()).toBe(true)
-  expect(send).toHaveBeenCalledWith({ username: 'grace', plan: 'pro' })
+  expect(send).toHaveBeenCalledWith({ username: 'grace', plan: 'pro' }, { username: 'grace', plan: 'pro' })
 })
 
 test('a value changed while its check runs is checked again: the older answer is no pass', async () => {
