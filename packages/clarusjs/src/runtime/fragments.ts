@@ -64,6 +64,9 @@ export async function swap(
   h.lang = doc.documentElement.lang
   h.dir = doc.documentElement.dir
   old.before(next)
+  // Its inline scripts run as on a load (#904·8): one parsed into the fragment's document never does, so once the region
+  // is in the page each is parsed again here, attributes and all (type, nonce); a data one (JSON) stays data.
+  for (const o of next.querySelectorAll('script')) o.replaceWith(document.createRange().createContextualFragment(o.outerHTML))
   kept.forEach((at, live) => {
     const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }
     p.moveBefore ? p.moveBefore(live, at) : at.before(live)
