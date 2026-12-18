@@ -546,6 +546,26 @@ test("dev pages run Vite's transformIndexHtml: a plugin's head tag is on the pag
   }
 }, 30_000)
 
+test('review: transformIndexHtml tags keep their place: head-prepend before the page\'s head, body-prepend before its body, appends at the ends', async () => {
+  const placed: Plugin = { name: 'placed', transformIndexHtml: () => (['head-prepend', 'head', 'body-prepend', 'body'] as const).map((injectTo) => ({ tag: 'script', attrs: { 'data-at': injectTo }, children: '', injectTo })) }
+  const { s, url } = await devServer((w) => {
+    w('src/pages/doc.tscl', '<!doctype html><html><head><meta charset="utf-8"><title>D</title></head><body><p>d</p></body></html>\n')
+  }, [placed])
+  try {
+    const html = await (await fetch(url + '/doc')).text()
+    const at = (k: string) => html.indexOf(k)
+    expect(at('data-at="head-prepend"')).toBeGreaterThan(at('cl-dev.js'))
+    expect(at('data-at="head-prepend"')).toBeLessThan(at('<title>'))
+    expect(at('data-at="head"')).toBeGreaterThan(at('<title>'))
+    expect(at('data-at="head"')).toBeLessThan(at('</head>'))
+    expect(at('data-at="body-prepend"')).toBeGreaterThan(at('<body>'))
+    expect(at('data-at="body-prepend"')).toBeLessThan(at('<p>d</p>'))
+    expect(at('data-at="body"')).toBeGreaterThan(at('<p>d</p>'))
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
 test("transformIndexHtml leaves fragments alone, and a plugin that throws doesn't stop the page", async () => {
   const st = app()
   const throws: Plugin = { name: 'throws', transformIndexHtml: () => { throw new Error('broken plugin') } }
