@@ -1488,16 +1488,20 @@ async function callEndpoint(file: string, mod: EndpointModule, context: GuardCon
  * (a server or a script) has nothing of the visitor's to abuse, and is allowed.
  */
 function sameOrigin(request: Request, site?: string, trusted: string[] = []): boolean {
-  if (request.headers.get('sec-fetch-site') === 'cross-site') return false
+  // A browser says cross-site for another registrable domain: only csrf.trustedOrigins may write from there
+  const cross = request.headers.get('sec-fetch-site') === 'cross-site'
   let origin = request.headers.get('origin')
   if (origin === 'null') return false // an opaque origin (a sandboxed frame, a data: page): never this site
   if (!origin) {
     const referer = request.headers.get('referer')
     try { origin = referer ? new URL(referer).origin : null } catch { origin = null }
   }
-  if (!origin) return !request.headers.has('cookie')
-  const allowed = [new URL(request.url).origin]
-  if (site) try { allowed.push(new URL(site).origin) } catch {}
+  if (!origin) return !cross && !request.headers.has('cookie')
+  const allowed: string[] = []
+  if (!cross) {
+    allowed.push(new URL(request.url).origin)
+    if (site) try { allowed.push(new URL(site).origin) } catch {}
+  }
   for (const t of trusted) try { allowed.push(new URL(t).origin) } catch {}
   return allowed.includes(origin)
 }

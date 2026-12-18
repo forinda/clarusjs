@@ -92,8 +92,11 @@ test('#896·10: csrf.trustedOrigins lets those origins write; an endpoint export
       '/src/pages/api/hook.ts': async () => ({ csrf: false, POST: () => new Response('hooked') }),
     },
   })
-  const post = (path: string, origin: string) => handler.fetch(new Request(`http://x${path}`, { method: 'POST', headers: { origin, cookie: 'a=1' }, body: '' }))
+  const post = (path: string, origin: string, site = 'cross-site') => handler.fetch(new Request(`http://x${path}`, { method: 'POST', headers: { origin, cookie: 'a=1', 'sec-fetch-site': site }, body: '' }))
+  // As a browser sends it: another registrable domain says sec-fetch-site: cross-site
   expect((await post('/api/items', 'https://app.example.com')).status).toBe(200)
+  expect((await post('/api/items', 'https://app.example.com', 'same-site')).status).toBe(200)
+  expect((await post('/api/items', 'null')).status).toBe(403)
   expect((await post('/api/items', 'https://app.example.com.evil.test')).status).toBe(403)
   expect((await post('/api/items', 'https://evil.test')).status).toBe(403)
   const hook = await post('/api/hook', 'https://evil.test')
