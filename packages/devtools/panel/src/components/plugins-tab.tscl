@@ -1,0 +1,94 @@
+{{--
+  The Plugins tab: each clarusjs plugin (a Vite plugin with a clarusjs key), what it registered in setup. Keys and
+  states only: the dev server never sends a provided value or an env value.
+--}}
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { bridge } from '#devtools/bridge.ts'
+
+  type Report = {
+    name: string
+    adapter?: string
+    steps: string[]
+    options: string[]
+    provides: { server: string[]; request: string[]; browser: string[] }
+    env: { key: string; side: string; state: 'set' | 'missing' | 'invalid'; problem?: string }[]
+    problem?: string
+  }
+  type Row = { label: string; value: string }
+  type Env = { id: string; key: string; side: string; state: string; tone: string; problem: string }
+  type Card = { name: string; rows: Row[]; env: Env[]; problem: string }
+
+  let cards = state<Card[]>([])
+  let status = state('Loading…')
+  const TONE: Record<string, string> = { set: 'success', missing: 'warning', invalid: 'danger' }
+  const list = (keys: string[]) => keys.join(', ')
+
+  async function load() {
+    const dt = bridge()
+    if (!dt) return
+    status = 'Loading…'
+    try {
+      const found = await dt.call<Report[]>('plugins')
+      cards = found.map((p) => ({
+        name: p.name,
+        rows: [
+          ...(p.adapter ? [{ label: 'Adapter', value: p.adapter }] : []),
+          ...(p.steps.length ? [{ label: 'Build steps', value: list(p.steps) }] : []),
+          ...(p.options.length ? [{ label: 'Options', value: list(p.options) }] : []),
+          ...(p.provides.server.length ? [{ label: 'app (server)', value: list(p.provides.server) }] : []),
+          ...(p.provides.request.length ? [{ label: 'useLocals()', value: list(p.provides.request) }] : []),
+          ...(p.provides.browser.length ? [{ label: 'app (browser)', value: list(p.provides.browser) }] : []),
+        ],
+        env: p.env.map((e) => ({ id: `${e.side}:${e.key}`, key: e.key, side: e.side, state: e.state, tone: TONE[e.state] ?? 'info', problem: e.problem ?? '' })),
+        problem: p.problem ?? '',
+      }))
+      status = found.length ? `${found.length} plugin${found.length === 1 ? '' : 's'}` : 'No clarusjs plugins in this project.'
+    } catch (err) {
+      status = `Couldn't read the plugins: ${(err as Error).message}`
+    }
+  }
+
+  if (browser) void load()
+</script>
+
+<section class="plugins-tab">
+  <div class="dt-bar">
+    <button type="button" class="dt-btn" (click)="load()">Refresh</button>
+    <span class="dt-hint" role="status">{{ status }}</span>
+  </div>
+  @for (card of cards; track card.name) {
+    <article class="dt-plugin" [aria-label]="card.name">
+      <h2 class="dt-plugin-name dt-mono">{{ card.name }}</h2>
+      @if (card.problem) {
+        <p class="dt-hint"><span class="dt-badge" data-tone="danger">env</span> {{ card.problem }}</p>
+      }
+      @if (!card.rows.length && !card.env.length && !card.problem) {
+        <p class="dt-hint">Registers nothing yet.</p>
+      }
+      @if (card.rows.length) {
+        <table class="dt-table" [aria-label]="`${card.name} registrations`">
+          <tbody>
+            @for (row of card.rows; track row.label) {
+              <tr><th scope="row">{{ row.label }}</th><td class="dt-mono">{{ row.value }}</td></tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (card.env.length) {
+        <table class="dt-table" [aria-label]="`${card.name} environment variables`">
+          <thead><tr><th scope="col">Variable</th><th scope="col">Read by</th><th scope="col">State</th></tr></thead>
+          <tbody>
+            @for (e of card.env; track e.id) {
+              <tr>
+                <th scope="row" class="dt-mono">{{ e.key }}</th>
+                <td>{{ e.side }}</td>
+                <td><span class="dt-badge" [data-tone]="e.tone">{{ e.state }}</span> {{ e.problem }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </article>
+  }
+</section>

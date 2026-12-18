@@ -28,6 +28,8 @@ export type EntryContext = {
   urls: Map<string, string> | undefined
   /** Plugins' maker modules (ctx.provide), in setup order. */
   provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]
+  /** Env contract modules (the app's, then each plugin's): checked when the server starts. */
+  envs?: { owner: string; module: string }[]
 }
 
 /**
@@ -99,7 +101,7 @@ function helperModules(root: string, folders: Folder[]): string[] {
 }
 
 /** The server entry's code. */
-export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides: all = [] }: EntryContext): string {
+export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls, provides: all = [], envs = [] }: EntryContext): string {
   const provides = all.filter((p) => p.point !== 'browser')
   checkRouteClash(root, files)
   const folders = files.folders
@@ -161,6 +163,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   // Plugins' maker modules (ctx.provide): imported here only, so they never reach a browser bundle.
   const providers = (point: string) => `[${provides.flatMap((p, i) => (p.point === point ? [`[${JSON.stringify(p.owner)}, __cl_provide${i}]`] : [])).join(', ')}]`
   return provides.map((p, i) => `import __cl_provide${i} from ${JSON.stringify(p.module.replace(/\\/g, '/'))}\n`).join('') +
+    envs.map((e, i) => `import * as __cl_env${i} from ${JSON.stringify(e.module.replace(/\\/g, '/'))}\n`).join('') +
     `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
     (trace && `import { tracer as __cl_tracer } from ${JSON.stringify(here('../server/trace'))}\n`) +
     `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
@@ -198,6 +201,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
     `  dev: ${command === 'serve'},\n` +
     (provides.length ? `  providers: { server: ${providers('server')}, request: ${providers('request')} },\n` : '') +
+    (envs.length ? `  env: [${envs.map((e, i) => `[${JSON.stringify(e.owner)}, ${JSON.stringify(e.module)}, __cl_env${i}]`).join(', ')}],\n` : '') +
     trace +
     `  navUrl: ${JSON.stringify(navUrl)},\n` +
     // The build's id (#923): the client entries' URLs carry content hashes that include their imports', so any change

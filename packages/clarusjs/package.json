@@ -50,6 +50,7 @@
     "./vite": "./src/vite/plugin.ts",
     "./plugin": "./src/plugin.ts",
     "./plugin/testing": "./src/plugin-testing.ts",
+    "./env": "./src/env.ts",
     "./manifest": "./src/server/manifest.ts",
     "./views": "./src/server/views.ts",
     "./node": "./src/node/serve.ts",
@@ -142,6 +143,10 @@
       "./plugin/testing": {
         "types": "./dist/plugin-testing.d.ts",
         "default": "./dist/plugin-testing.js"
+      },
+      "./env": {
+        "types": "./dist/env.d.ts",
+        "default": "./dist/env.js"
       },
       "./manifest": {
         "types": "./dist/server/manifest.d.ts",

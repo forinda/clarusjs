@@ -109,6 +109,8 @@ export interface PluginContext {
    * makers get the `VITE_` variables). Each is made on first read.
    */
   provide: { server(module: string | URL): void; request(module: string | URL): void; browser(module: string | URL): void }
+  /** Register an env contract module (`defineEnv()` from `clarusjs/env`, its default export or `env`): checked at build, in dev and when the server starts. */
+  env(module: string | URL): void
 }
 
 /**
@@ -153,10 +155,10 @@ export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; h
 /** @internal A config hook, with its plugin. */
 export type ConfigHook = { owner: string; run: (options: Readonly<ClarusOptions>) => void | Promise<void> }
 /** @internal What the plugins' setup registered. */
-export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[] }
+export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[]; plugins?: string[]; adapterOwner?: string }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
-export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide'>, state: PluginState, config: object = {}): Promise<void> {
+export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env'>, state: PluginState, config: object = {}): Promise<void> {
   const flat = async (p: unknown): Promise<unknown[]> => {
     const v = await p
     return Array.isArray(v) ? (await Promise.all(v.map(flat))).flat() : [v]
@@ -172,6 +174,7 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
     const setup = plugin.clarusjs?.setup
     if (!setup) continue
     const name = plugin.name ?? 'a plugin'
+    ;(state.plugins ??= []).push(name)
     let open = true
     const live = (what: string) => {
       if (!open) throw new Error(`clarusjs: ${name}: ${what}() after setup finished: call it in setup`)
@@ -181,6 +184,7 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
         live('adapter')
         if (state.adapter) throw new Error(`clarusjs: two deployment adapters, ${state.adapter.id} and ${adapter.id}: keep one`)
         state.adapter = adapter
+        state.adapterOwner = name
         for (const step of STEPS) {
           const run = adapter[step]
           if (run) hooks.push({ step, owner: adapter.id, run, hostFiles: step === 'package' ? adapter.hostFiles ?? [] : [] })
@@ -202,6 +206,10 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
         live('provide')
         ;(state.provides ??= []).push({ point, owner: name, module: module instanceof URL ? fileURLToPath(module) : module })
       }])) as PluginContext['provide'],
+      env(module) {
+        live('env')
+        ;(state.envs ??= []).push({ owner: name, module: module instanceof URL ? fileURLToPath(module) : module })
+      },
     })
     open = false
   }
@@ -212,7 +220,7 @@ const STEPS: readonly BuildStep[] = ['pages', 'package']
  * @internal The deprecated `adapter: 'netlify'` option: the same adapter, from @clarusjs/deploy as the app installed
  * it. ponytail: goes when the option does (1.0); `clarusjs migrate` doesn't rewrite vite.config, the warning says how.
  */
-export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide'>, state: PluginState, warn: (message: string) => void): Promise<void> {
+export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env'>, state: PluginState, warn: (message: string) => void): Promise<void> {
   const id = `@clarusjs/deploy/${name}`
   let file: string
   try {

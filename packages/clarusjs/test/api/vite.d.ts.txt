@@ -46,7 +46,7 @@ export type ClarusOptions = {
     redirects?: Record<string, string>;
     headers?: HeaderRules | false;
     csp?: CspOption;
-    env?: EnvOption;
+    env?: EnvOption | string;
     head?: Pick<HeadOptions, 'titleTemplate' | 'tags' | 'jsonLd'>;
     site?: SiteOptions;
     sitemap?: boolean | {
