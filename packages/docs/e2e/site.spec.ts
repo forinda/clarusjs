@@ -5433,3 +5433,22 @@ test('#1709: at 320px no page scrolls sideways (long headings and their code wra
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320)
   }
 })
+
+test('#1708: opening and closing the phone drawer leaves the page where it was (by pointer and by keyboard)', async ({ page }) => {
+  // A real pointer and keys: locator.click() and .press() scroll their element into view first, a jump of their own
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/guide/components')
+  await page.evaluate(() => scrollTo(0, 3000))
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(3000)
+  const box = (await page.locator('.td-menu-button').first().boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(page.locator('#sidebar')).toBeVisible()
+  expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#sidebar')).toBeHidden()
+  expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
+  await page.evaluate(() => document.querySelector<HTMLElement>('.td-menu-button')!.focus({ preventScroll: true }))
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#sidebar')).toBeVisible()
+  expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
+})
