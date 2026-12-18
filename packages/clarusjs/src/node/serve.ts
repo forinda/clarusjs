@@ -222,6 +222,9 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     }
     // Encoded slashes or backslashes that would make another path once decoded (/x/..%2fadmin): refused.
     if (canonical(pathname) !== pathname) return bad()
+    // As a middleware, the host's own routes and guards before it matched the path as sent: one that only normalizes to
+    // another (/x/../admin, //admin, an escaped letter /%61dmin) could have got past a guard on /admin. Refused.
+    if (next && (encoded !== raw || /%(?:2[de]|3\d|[46][1-9a-f]|[57][0-9a]|5f|7e)/i.test(raw))) return bad()
     // The base as sent (%64ocs isn't docs): stripped from the encoded path, then decoded with it.
     const inBaseEncoded = encoded === base.slice(0, -1) ? '/' : encoded.startsWith(base) ? '/' + encoded.slice(base.length) : undefined
     const inBase = inBaseEncoded === undefined ? undefined : decodeURIComponent(inBaseEncoded)
