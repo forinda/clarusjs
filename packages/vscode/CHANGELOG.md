@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled `clarusjs check` warns at a page in a `(name)` folder: from the next breaking minor such a folder is a route group and leaves the URL.
 - `admin.tscl` is typed with `admin/+layout.tscl`'s slots and inputs, as the build now wraps it in that layout.
 - The bundled lint accepts `<title template>` and `template="false"` in a page's `<cl-head>` (the site's title template, opted in or out).
 - `clarusjs mapper` is no longer listed in `clarusjs --help` (TypeScript starts it; nothing changes in the editor).

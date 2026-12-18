@@ -60,6 +60,28 @@ export function routeProblems(pages: string[], folders: Folder[] = PAGES): { fil
   return out
 }
 
+/**
+ * #847·3: a `(name)` folder is a URL segment now; from the next breaking minor it's a route group and leaves the URL.
+ * One warning per such folder, at its first page.
+ */
+export function routeGroupWarnings(pages: string[], folders: Folder[] = PAGES): { file: string; message: string }[] {
+  const byFolder = new Map<string, { file: string; route: string; more: number }>()
+  for (const file of pages) {
+    const dirs = file.split('/').slice(0, -1)
+    const at = dirs.findIndex((d) => /^\([^/()]+\)$/.test(d))
+    if (at === -1) continue
+    const key = dirs.slice(0, at + 1).join('/')
+    const seen = byFolder.get(key)
+    if (seen) seen.more++
+    else byFolder.set(key, { file, route: routeFromFile(`/${file}`, folders), more: 0 })
+  }
+  return [...byFolder].map(([key, { file, route, more }]) => {
+    const group = key.split('/').pop()!
+    const after = route.split('/').filter((s) => s !== group).join('/') || '/'
+    return { file, message: `the folder ${group} is part of the URL (${route}${more ? `, and ${more} more page${more === 1 ? '' : 's'}` : ''}); from the next breaking minor a (name) folder is a route group and leaves the URL (${after}). Rename the folder to keep the segment` }
+  })
+}
+
 /** The build's error for the first of routeProblems, or undefined. */
 export const routeClash = (pages: string[], folders: Folder[] = PAGES): string | undefined => routeProblems(pages, folders)[0]?.text
 

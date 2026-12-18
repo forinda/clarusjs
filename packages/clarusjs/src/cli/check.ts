@@ -20,7 +20,7 @@ import { layoutsFor } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
-import { routeProblems } from '../vite/server-entry.ts'
+import { routeGroupWarnings, routeProblems } from '../vite/server-entry.ts'
 import { modeFor, type ModeTable } from '../server/modes.ts'
 
 /** A type error, a template error, or a lint finding (#304: `code` is the rule, usually a warning). */
@@ -230,6 +230,9 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   for (const p of options.problems ?? []) diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message })
   for (const p of routeProblems(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
     diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
+  }
+  for (const w of routeGroupWarnings(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
+    diagnostics.push({ file: w.file, line: 1, column: 1, severity: 'warning', code: 'route-group', message: w.message })
   }
   for (const path of pageFiles) {
     touch()

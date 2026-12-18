@@ -101,6 +101,10 @@ On a host, the adapters send a server catch-all's paths to the server:
 This site has a catch-all endpoint: [/api/demo-rest/a/b](/api/demo-rest/a/b) answers `{"path":"a/b"}`, from `src/pages/api/demo-rest/[...path].ts`.
 :::
 
+## Folders in parentheses {since=0.36.0}
+
+A folder named in parentheses, `src/pages/(marketing)/pricing.tscl`, is part of the URL today: that page is `/(marketing)/pricing`. From the next breaking minor it becomes a route group: it organises pages and their [folder layouts](/guide/layouts) without adding a segment, so the page is `/pricing`. Until then, the dev server, the build and `clarusjs check` warn once per such folder; rename it if you want the segment kept.
+
 ## Other page folders {since=0.30.0}
 
 Pages can come from other folders than `src/pages`, each mounted at a path: the [`pages`](/reference/vite-plugin#pages) option lists them. A section kept apart from the rest of the site, say:

@@ -59,7 +59,7 @@ import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings,
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
 import { progress, type Progress, type ProgressOptions } from './output.ts'
-import { serverEntry } from './server-entry.ts'
+import { routeGroupWarnings, serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
@@ -485,6 +485,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (said.has(w)) continue
         said.add(w)
         config.logger.warn(w)
+      }
+      // #847·3: (name) folders leave the URL from the next breaking minor; said once per folder.
+      for (const w of routeGroupWarnings(files.pages(root).map((f) => relative(root, f).split(sep).join('/')), files.folders)) {
+        const text = `clarusjs: ${w.file}: ${w.message}`
+        if (!said.has(text)) { said.add(text); config.logger.warn(text) }
       }
       // #1642: an island page that renders the document (<html>) never attaches; said once per page.
       const names = files.names(root)

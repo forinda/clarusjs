@@ -1198,3 +1198,11 @@ test('plugin problems are kept when there are no pages to check: the empty-proje
   expect(result.exitCode).toBe(1)
   expect(JSON.parse(result.json).map((d: { message: string }) => d.message)).toEqual(['clarusjs: x and y both provide app.db'])
 })
+
+test('#847·3: check warns at the first page of a (name) folder that it leaves the URL next breaking minor', () => {
+  const root = project({ 'src/pages/index.tscl': '<h1>Hi</h1>\n', 'src/pages/(marketing)/pricing.tscl': '<h1>Pricing</h1>\n' })
+  const result = check({ root, typescript })
+  const groups = result.diagnostics.filter((d) => d.code === 'route-group')
+  expect(groups.map((d) => [d.file, d.severity])).toEqual([['src/pages/(marketing)/pricing.tscl', 'warning']])
+  expect(result.exitCode).toBe(0)
+})
