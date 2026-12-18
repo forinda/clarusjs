@@ -649,13 +649,12 @@
   h2 + h3, :is(h2, .heading-wrap:has(> h2)) + .heading-wrap:has(> h3) {
     margin-top: 16px;
   }
-  .heading-wrap {
-    display: flex;
-    align-items: baseline;
-    gap: 0.4em;
-  }
   .heading-wrap > :is(h2, h3, h4) {
+    display: inline;
     margin: 0;
+  }
+  .heading-wrap > .header-anchor {
+    margin-left: 0.4em;
   }
   .heading-wrap:has(> h2) {
     margin: 40px 0 12px;
@@ -668,7 +667,8 @@
   }
   .header-anchor {
     color: var(--muted);
-    text-decoration: none;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
     font-weight: var(--ui-weight-normal, 400);
   }
   .header-anchor:hover {

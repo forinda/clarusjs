@@ -1750,6 +1750,21 @@ test('lesson with reduced motion: steps change without animation', async ({ brow
   await context.close()
 })
 
+test('#916·9a: a heading that wraps keeps its # after its last word, not at the far edge', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/guide/components')
+  const gap = await page.locator('#several-elements-without-a-wrapper-fragment').evaluate((h) => {
+    const range = document.createRange()
+    range.selectNodeContents(h)
+    const lines = [...range.getClientRects()]
+    const end = lines[lines.length - 1]!, a = h.nextElementSibling!.getBoundingClientRect()
+    return [lines.length > 1, Math.round(a.left - end.right), Math.abs(a.bottom - end.bottom) < 12]
+  })
+  expect(gap[0]).toBe(true) // it wraps at 320px
+  expect(gap[1]).toBeLessThan(24)
+  expect(gap[2]).toBe(true)
+})
+
 test('a Markdown page renders in the layout, with anchors, a component and the right edit link', async ({ page }) => {
   await page.goto('/guide/what-is-clarusjs')
   await expect(page.locator('h1')).toHaveText(/What is clarusjs\?/)
