@@ -194,6 +194,7 @@ const UNESCAPED = /(?<=(?:^|[^\\])(?:\\\\)*)/
  * punctuation one `-`, an underscore before a leading digit. 'HTTPS and HTTP/2' → 'https-and-http-2'.
  * @example
  * ```ts
+ * import markdown, { vitepressSlugify } from '@clarusjs/content'
  * markdown({ slugify: vitepressSlugify })
  * ```
  * @see https://clarusjs.com/reference/content#vitepressslugify
