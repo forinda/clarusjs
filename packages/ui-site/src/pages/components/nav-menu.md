@@ -7,7 +7,7 @@ description: "Site navigation with dropdown panels: links stay links, panels ope
 
 # Navigation menu
 
-<p class="lead">Site navigation with dropdown panels: links stay links, panels open on click or hover, an indicator follows the open one.</p>
+<p class="td-lead">Site navigation with dropdown panels: links stay links, panels open on click or hover, an indicator follows the open one.</p>
 
 <navMenuDemo />
 

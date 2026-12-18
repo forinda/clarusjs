@@ -7,7 +7,7 @@ description: "A list to pick one or several from, in groups, filtered by a searc
 
 # Listbox
 
-<p class="lead">A list to pick one or several from, in groups, filtered by a search field that keeps focus while the keys move.</p>
+<p class="td-lead">A list to pick one or several from, in groups, filtered by a search field that keeps focus while the keys move.</p>
 
 <listboxDemo />
 

@@ -7,7 +7,7 @@ description: "Mermaid diagrams in Markdown: flowcharts, sequence and state diagr
 
 # Diagrams
 
-<p class="lead">A <code>```mermaid</code> block is a diagram, drawn in the browser when it scrolls into view.</p>
+<p class="td-lead">A <code>```mermaid</code> block is a diagram, drawn in the browser when it scrolls into view.</p>
 
 A ` ```mermaid ` block becomes a [Mermaid](https://mermaid.js.org) diagram with the `mermaid` option and theme-docs' diagram component. Install `mermaid` beside the theme:
 

@@ -7,7 +7,7 @@ description: "A rich text editor in parts you put together: a field that's a tex
 
 # Editor
 
-<p class="lead">A rich text editor in parts you put together: a field that's a textarea until focused, a toolbar, @ / : suggestions, a count, Send and files.</p>
+<p class="td-lead">A rich text editor in parts you put together: a field that's a textarea until focused, a toolbar, @ / : suggestions, a count, Send and files.</p>
 
 **Styled:** [Editor on ui.clarusjs.com](https://ui.clarusjs.com/components/editor), with whole examples to copy: the [chat composer](https://ui.clarusjs.com/blocks/chat-composer) and the [comment box](https://ui.clarusjs.com/blocks/comment-box).
 

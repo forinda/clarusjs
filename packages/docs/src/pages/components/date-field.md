@@ -7,7 +7,7 @@ description: "A date or a time typed in segments, each a spinbutton, in the loca
 
 # Date and time fields
 
-<p class="lead">A date or a time typed in segments (month, day, year; hour, minute), each a spinbutton, in the locale's order with its separators. A typed date with no calendar, for a birth date or a deadline.</p>
+<p class="td-lead">A date or a time typed in segments (month, day, year; hour, minute), each a spinbutton, in the locale's order with its separators. A typed date with no calendar, for a birth date or a deadline.</p>
 
 **Styled:** [Date and time fields on ui.clarusjs.com](https://ui.clarusjs.com/components/date-field), ready to copy, in plain CSS or Tailwind.
 

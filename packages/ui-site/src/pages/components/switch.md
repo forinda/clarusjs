@@ -7,7 +7,7 @@ description: "An on/off switch on a native checkbox."
 
 # Switch
 
-<p class="lead">An on/off switch on a native checkbox.</p>
+<p class="td-lead">An on/off switch on a native checkbox.</p>
 
 <switchDemo />
 

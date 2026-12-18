@@ -7,7 +7,7 @@ description: "A month to pick a day or a range from, by pointer or keyboard, wit
 
 # Calendar
 
-<p class="lead">A month to pick a day or a range from, by pointer or keyboard, within limits, in your locale.</p>
+<p class="td-lead">A month to pick a day or a range from, by pointer or keyboard, within limits, in your locale.</p>
 
 <calendarDemo />
 

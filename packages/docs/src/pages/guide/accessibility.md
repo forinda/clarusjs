@@ -7,14 +7,14 @@ description: What this site's layout does for keyboard and screen reader users, 
 
 # Accessibility
 
-<p class="lead">clarusjs sends plain HTML, so most of accessibility is the markup you write. This site's layout is a working example: these are the patterns it uses, each checked by its Playwright tests (with axe).</p>
+<p class="td-lead">clarusjs sends plain HTML, so most of accessibility is the markup you write. This site's layout is a working example: these are the patterns it uses, each checked by its Playwright tests (with axe).</p>
 
 ## Skip link
 
 The first thing in the body is a link to the main content. It stays off screen until it has keyboard focus, so a keyboard user can skip the header and the page list with one key press:
 
 ```tscl
-<a class="skip-link" href="#content">Skip to content</a>
+<a class="td-skip-link" href="#content">Skip to content</a>
 …
 <main id="content" tabindex="-1"><slot /></main>
 ```

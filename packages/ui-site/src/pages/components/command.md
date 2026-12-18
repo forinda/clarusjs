@@ -7,7 +7,7 @@ description: "A dialog with a search field over grouped commands: ⌘K opens it,
 
 # Command palette
 
-<p class="lead">A dialog with a search field over grouped commands: ⌘K opens it, typing filters, Enter runs one.</p>
+<p class="td-lead">A dialog with a search field over grouped commands: ⌘K opens it, typing filters, Enter runs one.</p>
 
 <commandDemo />
 

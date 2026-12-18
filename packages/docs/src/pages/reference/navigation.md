@@ -7,7 +7,7 @@ description: "currentUrl, searchParams, navigate, setSearch, navigationState, th
 
 # clarusjs/navigation
 
-<p class="lead">Moving between pages from code, and hooking into it. For the how-to, see <a href="/guide/navigation">Navigation</a>, <a href="/guide/fragment-navigation">Fragment navigation</a> and <a href="/guide/client-routes">Client routes</a>.</p>
+<p class="td-lead">Moving between pages from code, and hooking into it. For the how-to, see <a href="/guide/navigation">Navigation</a>, <a href="/guide/fragment-navigation">Fragment navigation</a> and <a href="/guide/client-routes">Client routes</a>.</p>
 
 ```ts
 import { currentUrl, searchParams, navigate, setSearch, beforeNavigate, navigating, href } from 'clarusjs/navigation'

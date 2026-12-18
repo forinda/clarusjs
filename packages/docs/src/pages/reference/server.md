@@ -7,7 +7,7 @@ description: "Server code: load()'s context (cookies, locals), handle(), handleE
 
 # Server
 
-<p class="lead">Server code: a server route's <code>load()</code>, and the handler <code>vite build</code> writes. For when a route renders on each request, see <a href="/guide/rendering-modes">Rendering modes</a>.</p>
+<p class="td-lead">Server code: a server route's <code>load()</code>, and the handler <code>vite build</code> writes. For when a route renders on each request, see <a href="/guide/rendering-modes">Rendering modes</a>.</p>
 
 ## LoadContext
 

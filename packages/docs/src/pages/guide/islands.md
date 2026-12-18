@@ -7,7 +7,7 @@ description: "Interactive components that attach to server HTML, and what ships 
 
 # Islands
 
-<p class="lead">A component with a <code>&lt;script&gt;</code> is interactive: an island. It is rendered to HTML on the server like everything else, then <em>attached</em> in the browser: its event handlers and updates are wired to the HTML that is already there. Nothing re-renders.</p>
+<p class="td-lead">A component with a <code>&lt;script&gt;</code> is interactive: an island. It is rendered to HTML on the server like everything else, then <em>attached</em> in the browser: its event handlers and updates are wired to the HTML that is already there. Nothing re-renders.</p>
 
 ```tscl :playground
 <script>

@@ -7,7 +7,7 @@ description: "A menu of actions: arrow keys, typeahead, Escape."
 
 # Menu
 
-<p class="lead">A menu of actions: arrow keys, typeahead, Escape.</p>
+<p class="td-lead">A menu of actions: arrow keys, typeahead, Escape.</p>
 
 <menuDemo />
 

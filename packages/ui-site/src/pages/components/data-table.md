@@ -7,7 +7,7 @@ description: "Sort (by several columns), search, filter, page and count rows, an
 
 # Data table
 
-<p class="lead">Sort (by several columns), search, filter, page and count rows, and keep it all in the URL: plain functions.</p>
+<p class="td-lead">Sort (by several columns), search, filter, page and count rows, and keep it all in the URL: plain functions.</p>
 
 <dataTableDemo />
 

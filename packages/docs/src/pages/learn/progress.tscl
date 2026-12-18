@@ -9,7 +9,7 @@
   [description]="'Your XP, lessons, quiz answers and badges, kept in this browser.'"
 >
   <h1>Your progress</h1>
-  <p class="lead">
+  <p class="td-lead">
     Lessons you finish, quiz answers and badges are kept in this browser only: no account, nothing sent anywhere.
   </p>
   <learnProgress [config]="theme" />

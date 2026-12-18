@@ -7,7 +7,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 
 # Template syntax
 
-<p class="lead">Everything you can write in a <code>.tscl</code> file, with links to the guide.</p>
+<p class="td-lead">Everything you can write in a <code>.tscl</code> file, with links to the guide.</p>
 
 | Syntax | What it does | Guide |
 |---|---|---|

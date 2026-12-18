@@ -8,7 +8,7 @@ description: "Give components their own CSS with <style scoped>, scoped with nat
 
 # Styles
 
-<p class="lead">A component can bring its own CSS in a <code>&lt;style scoped&gt;</code> block. Its rules reach the component's own elements and stop at the rest of the page.</p>
+<p class="td-lead">A component can bring its own CSS in a <code>&lt;style scoped&gt;</code> block. Its rules reach the component's own elements and stop at the rest of the page.</p>
 
 ```tscl
 {{-- components/card.tscl --}}

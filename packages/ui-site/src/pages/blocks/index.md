@@ -8,7 +8,7 @@ layout: "/src/layouts/wide.tscl"
 
 # Blocks
 
-<p class="lead">Whole pages built from the components: a login, a checkout, a dashboard, a calendar, a chat composer, a comment box. And Marketing sections, a hero, pricing, an FAQ, in several versions each, to stack into a landing page. Copy one into <code>src/pages/</code>, the components it lists into <code>src/components/ui/</code>, and it looks done and works. Then swap in your data and your submit. They style themselves with your <code>theme.css</code>, so a theme from the header's Theme button restyles them too. For more examples and variations of the same patterns, see <a href="https://inspo.clarusjs.com">clarusjs-inspo</a>.</p>
+<p class="td-lead">Whole pages built from the components: a login, a checkout, a dashboard, a calendar, a chat composer, a comment box. And Marketing sections, a hero, pricing, an FAQ, in several versions each, to stack into a landing page. Copy one into <code>src/pages/</code>, the components it lists into <code>src/components/ui/</code>, and it looks done and works. Then swap in your data and your submit. They style themselves with your <code>theme.css</code>, so a theme from the header's Theme button restyles them too. For more examples and variations of the same patterns, see <a href="https://inspo.clarusjs.com">clarusjs-inspo</a>.</p>
 
 <blockFilter>
 

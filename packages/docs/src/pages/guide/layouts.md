@@ -7,7 +7,7 @@ description: "A layout is a component that renders the whole document around a p
 
 # Layouts
 
-<p class="lead">A layout is an ordinary component that renders the whole document (<code>&lt;html&gt;</code>, <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>) with a <code>&lt;slot /&gt;</code> where the page goes. A page wraps its content in the layout it imports; a folder's <code>+layout.tscl</code>, or the config, can wrap every page under it instead.</p>
+<p class="td-lead">A layout is an ordinary component that renders the whole document (<code>&lt;html&gt;</code>, <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>) with a <code>&lt;slot /&gt;</code> where the page goes. A page wraps its content in the layout it imports; a folder's <code>+layout.tscl</code>, or the config, can wrap every page under it instead.</p>
 
 ## A layout and a page
 

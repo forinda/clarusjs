@@ -7,7 +7,7 @@ description: "Write llms.txt and llms-full.txt from your pages at build time, fo
 
 # llms.txt and AI tools
 
-<p class="lead">The theme can write <code>llms.txt</code> and <code>llms-full.txt</code> from your pages, so AI tools read your docs as text.</p>
+<p class="td-lead">The theme can write <code>llms.txt</code> and <code>llms-full.txt</code> from your pages, so AI tools read your docs as text.</p>
 
 `themeDocs({ llms })` writes two files for AI tools after the build, as [llmstxt.org](https://llmstxt.org) describes:
 

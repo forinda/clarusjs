@@ -7,7 +7,7 @@ description: "A label, an input, a description and an error, wired together."
 
 # Field
 
-<p class="lead">A label, an input, a description and an error, wired together.</p>
+<p class="td-lead">A label, an input, a description and an error, wired together.</p>
 
 <fieldDemo />
 

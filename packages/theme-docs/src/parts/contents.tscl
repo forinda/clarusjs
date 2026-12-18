@@ -12,7 +12,7 @@
 </script>
 
 @if (props.headings.length && props.inline) {
-  <details class="toc-inline">
+  <details class="td-toc-inline">
     <summary>On this page</summary>
     <ul>
       @for (h of props.headings; track h.id) {
@@ -23,7 +23,7 @@
     </ul>
   </details>
 } @else if (props.headings.length) {
-  <aside class="toc" aria-label="On this page">
+  <aside class="td-toc" aria-label="On this page">
     <p>On this page</p>
     <ul>
       @for (h of props.headings; track h.id) {

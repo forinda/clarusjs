@@ -7,7 +7,7 @@ description: "Routes rendered in the browser by a small router, with data from l
 
 # Client routes
 
-<p class="lead">A client route is rendered in the browser. Moving between client routes doesn't reload the page.</p>
+<p class="td-lead">A client route is rendered in the browser. Moving between client routes doesn't reload the page.</p>
 
 ```sh
 clarusjs({ routes: { '/app/*': 'client' } })

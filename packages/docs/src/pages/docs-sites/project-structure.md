@@ -7,7 +7,7 @@ description: "The files of a clarusjs docs site and what each does: pages, layou
 
 # Docs site structure
 
-<p class="lead">A docs site is a clarusjs site whose pages are mostly Markdown. Everything has a place.</p>
+<p class="td-lead">A docs site is a clarusjs site whose pages are mostly Markdown. Everything has a place.</p>
 
 ```text
 my-docs/

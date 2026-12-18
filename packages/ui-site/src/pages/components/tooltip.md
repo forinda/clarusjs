@@ -7,7 +7,7 @@ description: "A short hint on hover and focus."
 
 # Tooltip
 
-<p class="lead">A short hint on hover and focus.</p>
+<p class="td-lead">A short hint on hover and focus.</p>
 
 <tooltipDemo />
 

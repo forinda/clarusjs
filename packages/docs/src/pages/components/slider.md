@@ -7,7 +7,7 @@ description: "One thumb or two for a range, on native range inputs: the keys, dr
 
 # Slider
 
-<p class="lead">A value or a range picked on a track. Each thumb is a native <code>&lt;input type="range"&gt;</code>, so the keys, dragging, the form value and the ARIA work before any JavaScript.</p>
+<p class="td-lead">A value or a range picked on a track. Each thumb is a native <code>&lt;input type="range"&gt;</code>, so the keys, dragging, the form value and the ARIA work before any JavaScript.</p>
 
 **Styled:** [Slider on ui.clarusjs.com](https://ui.clarusjs.com/components/slider), ready to copy, in plain CSS or Tailwind.
 

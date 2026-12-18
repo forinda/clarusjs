@@ -7,7 +7,7 @@ description: "A date typed in segments, month, day and year in the locale's orde
 
 # Date field
 
-<p class="lead">A date typed in segments, month, day and year in the locale's order, each one a spinbutton.</p>
+<p class="td-lead">A date typed in segments, month, day and year in the locale's order, each one a spinbutton.</p>
 
 <dateFieldDemo />
 

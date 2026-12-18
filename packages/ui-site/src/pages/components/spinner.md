@@ -7,7 +7,7 @@ description: "A turning mark that tells screen readers it is loading."
 
 # Spinner
 
-<p class="lead">A turning mark that tells screen readers it is loading.</p>
+<p class="td-lead">A turning mark that tells screen readers it is loading.</p>
 
 <spinnerDemo />
 

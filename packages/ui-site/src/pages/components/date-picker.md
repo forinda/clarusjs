@@ -7,7 +7,7 @@ description: "A button that opens a calendar to pick a date or a range; the date
 
 # Date picker
 
-<p class="lead">A button that opens a calendar to pick a date or a range; the date goes to its form.</p>
+<p class="td-lead">A button that opens a calendar to pick a date or a range; the date goes to its form.</p>
 
 <datePickerDemo />
 

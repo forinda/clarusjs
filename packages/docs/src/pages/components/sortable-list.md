@@ -7,7 +7,7 @@ description: "Reorder by dragging or the keyboard: Space picks up, arrows move, 
 
 # Sortable list
 
-<p class="lead">A list you reorder by dragging (pointer or touch) or with the keyboard, each step announced to screen readers. Items slide to their new places, except for visitors who ask for less motion.</p>
+<p class="td-lead">A list you reorder by dragging (pointer or touch) or with the keyboard, each step announced to screen readers. Items slide to their new places, except for visitors who ask for less motion.</p>
 
 **Styled:** [Sortable list on ui.clarusjs.com](https://ui.clarusjs.com/components/sortable-list), ready to copy, in plain CSS or Tailwind.
 

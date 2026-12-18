@@ -7,7 +7,7 @@ description: "A number input with − and + buttons, min, max and step, keys to 
 
 # Number field
 
-<p class="lead">A number input with − and + buttons, min, max and step, keys to jump, and an optional formatted reading.</p>
+<p class="td-lead">A number input with − and + buttons, min, max and step, keys to jump, and an optional formatted reading.</p>
 
 <numberFieldDemo />
 

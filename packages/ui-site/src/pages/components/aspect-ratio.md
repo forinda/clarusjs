@@ -7,7 +7,7 @@ description: "A box that keeps its shape as its width changes."
 
 # Aspect ratio
 
-<p class="lead">A box that keeps its shape as its width changes.</p>
+<p class="td-lead">A box that keeps its shape as its width changes.</p>
 
 <aspectRatioDemo />
 

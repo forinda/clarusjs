@@ -7,7 +7,7 @@ description: "Turn a section into lessons: steps, a lesson bar, progress, XP and
 
 # Lessons and progress
 
-<p class="lead">A section of the docs can be a course: each page a lesson in steps, with progress, XP and badges kept in the reader's browser.</p>
+<p class="td-lead">A section of the docs can be a course: each page a lesson in steps, with progress, XP and badges kept in the reader's browser.</p>
 
 ## Lessons
 
@@ -32,7 +32,7 @@ minutes: 5
 - **Header:** a ✕ to leave (the section's link), "Learn · Lesson 1 of 6" (the lessons are the items of the config section the page is in), one segment per step, and a `header-end` slot.
 - **One step at a time:** with JavaScript, the bar shows one step, with Back, the step's name and Continue; the URL follows the step (`#write`) and the segments fill in. After the last step, Continue goes to the next lesson. Without JavaScript the bar stays hidden and the lesson is one plain page; the segments jump to each step.
 - **Quizzes:** on a step with a quiz the main button is **Check**: the bar turns green ("Correct!") or red ("Not quite", with the right answer), then Continue. The quiz marks the right option and a wrong pick in words as well as colour.
-- **Code beside the text:** from 1024px, a step's code blocks and `.result` boxes sit in a column to the right of its text.
+- **Code beside the text:** from 1024px, a step's code blocks and `.td-result` boxes sit in a column to the right of its text.
 - **Reduced motion:** steps change without animation.
 - **The path:** with `learn` set (below), from 1024px a lesson has the path beside it: the course (its sidebar group) and how many lessons are done, each lesson with the XP it can earn (50, plus 10 a step and 20 a quiz, counted from the page) and its frontmatter `minutes`, marked done, next or locked from your progress, this lesson's steps following along, and your XP and badges, linking to the progress page.
 
@@ -74,7 +74,7 @@ learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' }, // 
 - **Pick `'stacked'` when the text walks through the code:** several blocks per step with a paragraph between each, prose that refers to "the line above", or wide code (tables, long commands) that would wrap in half the width.
 - **The `-reverse` variants lead with the code:** `'split-reverse'` puts the code column on the left, for steps where the code is the point and the text explains it; `'stacked-reverse'` puts each step's code right under its heading, then the text, at every width.
 - **On a phone, split is stacked:** below 1024px there's no room for two columns, so `'split'` and `'split-reverse'` both show the text, then the code. Screen readers and the Tab key meet the text first in both split layouts; in `'stacked-reverse'` they meet the code first, as you see it.
-- **How it works:** in the browser, each step's code blocks, code groups (whole, tabs and all), samples and results (`.code-block`, `.code-group`, `.sample`, `pre`, `.result`) move to a column beside the rest, in their order. A step with none stays one column. Without JavaScript a lesson is stacked.
+- **How it works:** in the browser, each step's code blocks, code groups (whole, tabs and all), samples and results (`.code-block`, `.code-group`, `.td-sample`, `pre`, `.td-result`) move to a column beside the rest, in their order. A step with none stays one column. Without JavaScript a lesson is stacked.
 
 #### One lesson, its own layout
 

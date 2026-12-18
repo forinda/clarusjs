@@ -7,7 +7,7 @@ description: "Animate what @if and @for insert with CSS (@starting-style), what 
 
 # Animations
 
-<p class="lead">Most animation needs no JavaScript: CSS animates what an island's <code>@if</code> and <code>@for</code> insert, <code>@transition</code> plays what an <code>@if</code> removes before it goes, and page changes run as view transitions.</p>
+<p class="td-lead">Most animation needs no JavaScript: CSS animates what an island's <code>@if</code> and <code>@for</code> insert, <code>@transition</code> plays what an <code>@if</code> removes before it goes, and page changes run as view transitions.</p>
 
 ## Which one?
 

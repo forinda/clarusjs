@@ -41,19 +41,19 @@
 @layer components.theme-docs-look {
 
 /* The cut: top-left and bottom-right corners, so a top-right Copy button is never clipped. */
-:is(.code-block, .content > pre, .callout, details.custom-block, .toc-inline, .quiz, .progress-note, .progress-stats div, .pager a) {
+:is(.code-block, .td-content > pre, .td-callout, details.custom-block, .td-toc-inline, .quiz, .td-progress-note, .td-progress-stats div, .td-pager a) {
   clip-path: polygon(var(--ui-cut) 0, 100% 0, 100% calc(100% - var(--ui-cut)), calc(100% - var(--ui-cut)) 100%, 0 100%, 0 var(--ui-cut));
 }
-:is(.quiz-check, .progress-reset, .lesson-actions button, .xp-chip, .search-button, .sidebar-search) {
+:is(.td-quiz-check, .td-progress-reset, .td-lesson-actions button, .td-xp-chip, .td-search-button, .td-sidebar-search) {
   clip-path: polygon(var(--ui-cut-sm) 0, 100% 0, 100% calc(100% - var(--ui-cut-sm)), calc(100% - var(--ui-cut-sm)) 100%, 0 100%, 0 var(--ui-cut-sm));
 }
 /* A clip cuts an outside focus ring: those draw theirs inside. */
-:is(.pager a, .toc-inline > summary, .quiz-check, .progress-reset, .lesson-actions button, .xp-chip, .search-button, .sidebar-search):focus-visible {
+:is(.td-pager a, .td-toc-inline > summary, .td-quiz-check, .td-progress-reset, .td-lesson-actions button, .td-xp-chip, .td-search-button, .td-sidebar-search):focus-visible {
   outline-offset: calc(-1 * var(--ui-focus-width, 2px) - 2px);
 }
 
 /* Headings: a diamond node before each h2 in the content. */
-.content h2::before {
+.td-content h2::before {
   content: '';
   display: inline-block;
   width: 0.36em;
@@ -63,12 +63,12 @@
   transform: rotate(45deg);
 }
 /* The crumb as a readout. */
-.crumb { font: 500 var(--text-xs)/1.4 var(--mono); letter-spacing: 0; color: var(--muted); }
+.td-crumb { font: 500 var(--text-xs)/1.4 var(--mono); letter-spacing: 0; color: var(--muted); }
 
 /* On this page: a rail with a node per heading. */
-.toc ul { position: relative; padding-left: 16px; border-left: 1px solid var(--rule); }
-.toc li { position: relative; }
-.toc li::before {
+.td-toc ul { position: relative; padding-left: 16px; border-left: 1px solid var(--rule); }
+.td-toc li { position: relative; }
+.td-toc li::before {
   content: '';
   position: absolute;
   top: 0.55em;
@@ -79,13 +79,13 @@
   background: var(--bg);
   transform: rotate(45deg);
 }
-.toc li.sub::before { left: -7px; width: 5px; height: 5px; }
-.toc li:has(a:hover)::before, .toc li:has(a:focus-visible)::before { border-color: var(--accent); background: var(--accent); }
+.td-toc li.sub::before { left: -7px; width: 5px; height: 5px; }
+.td-toc li:has(a:hover)::before, .td-toc li:has(a:focus-visible)::before { border-color: var(--accent); background: var(--accent); }
 
 /* Sidebar: the current page is marked by its rule, not a filled box. */
-.sidebar a[aria-current='page'] { background: transparent; }
+.td-sidebar a[aria-current='page'] { background: transparent; }
 
 /* Lesson progress: angled segments, like a gauge. */
-.segments a::before { clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
+.td-segments a::before { clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
 
 } /* @layer components.theme-docs-look */

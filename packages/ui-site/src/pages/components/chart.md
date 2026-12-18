@@ -7,7 +7,7 @@ description: "An area, line or bar chart drawn as SVG on the server, coloured by
 
 # Chart
 
-<p class="lead">An area, line or bar chart drawn as SVG on the server, coloured by the chart tokens.</p>
+<p class="td-lead">An area, line or bar chart drawn as SVG on the server, coloured by the chart tokens.</p>
 
 <chartDemo />
 

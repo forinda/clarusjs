@@ -7,7 +7,7 @@ description: "File-based routes in clarusjs, dynamic routes with [param] segment
 
 # Pages and routes
 
-<p class="lead">Every <code>.tscl</code> file under <code>src/pages</code> is a route. The file's path is the URL.</p>
+<p class="td-lead">Every <code>.tscl</code> file under <code>src/pages</code> is a route. The file's path is the URL.</p>
 
 <div class="table-wrap" tabindex="0">
 <table>

@@ -262,7 +262,7 @@ test('every marketing page copies its versions into a folder of its own kind (ea
   for (const kind of Object.keys(SECTION_KINDS) as SectionKind[]) {
     if (!sectionsOf(kind).length) continue
     await page.goto(`/blocks/marketing/${kind}`)
-    await expect(page.locator('.lead'), kind).toContainText(`src/components/sections/${kind}/`)
+    await expect(page.locator('.td-lead'), kind).toContainText(`src/components/sections/${kind}/`)
   }
 })
 

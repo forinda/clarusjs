@@ -5,7 +5,7 @@
   const props = defProps<{ label?: string }>()
   let copied = state(false)
   async function copy(button: Element) {
-    const block = button.closest('.sample, .code-block')?.querySelector('code')
+    const block = button.closest('.td-sample, .code-block')?.querySelector('code')
     // Removed diff lines aren't part of the code to copy.
     const clone = block?.cloneNode(true)
     if (clone instanceof Element)
@@ -24,4 +24,4 @@
   }
 </script>
 
-<span class="copy-root"><button type="button" class="copy" [aria-label]="props.label ? 'Copy code: ' + props.label : 'Copy code'" (click)="copy($event.currentTarget)">{{ copied ? 'Copied' : 'Copy' }}</button><span class="status-note" role="status">{{ copied ? 'Copied' : '' }}</span></span>
+<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? 'Copy code: ' + props.label : 'Copy code'" (click)="copy($event.currentTarget)">{{ copied ? 'Copied' : 'Copy' }}</button><span class="td-status-note" role="status">{{ copied ? 'Copied' : '' }}</span></span>

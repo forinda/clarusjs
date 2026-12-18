@@ -7,7 +7,7 @@ description: "A native select with its label, bound two ways."
 
 # Select
 
-<p class="lead">A native select with its label, bound two ways.</p>
+<p class="td-lead">A native select with its label, bound two ways.</p>
 
 <selectDemo />
 

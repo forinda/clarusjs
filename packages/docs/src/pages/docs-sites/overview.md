@@ -7,7 +7,7 @@ description: "A documentation site from Markdown files with clarusjs: what you g
 
 # Docs sites
 
-<p class="lead">Write your docs in Markdown and get a fast documentation site: static HTML for every page, a sidebar from your folders, search, versions, and islands only where a page needs one. This site is built that way.</p>
+<p class="td-lead">Write your docs in Markdown and get a fast documentation site: static HTML for every page, a sidebar from your folders, search, versions, and islands only where a page needs one. This site is built that way.</p>
 
 ## What you get
 

@@ -7,7 +7,7 @@ description: "form() and its types: the exact contract of the forms engine, with
 
 # clarusjs/forms
 
-<p class="lead">A headless forms engine. For the how-to with live forms, see <a href="/guide/form-validation">Form validation</a>.</p>
+<p class="td-lead">A headless forms engine. For the how-to with live forms, see <a href="/guide/form-validation">Form validation</a>.</p>
 
 ```ts
 import { form } from 'clarusjs/forms'

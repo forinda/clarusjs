@@ -7,7 +7,7 @@ description: "A date and a time in one popover, with shortcuts (Today, Tomorrow,
 
 # Appointment picker
 
-<p class="lead">A date and a time in one popover, with shortcuts (Today, Tomorrow, Next week) and time slots.</p>
+<p class="td-lead">A date and a time in one popover, with shortcuts (Today, Tomorrow, Next week) and time slots.</p>
 
 <appointmentPickerDemo />
 

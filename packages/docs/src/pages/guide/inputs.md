@@ -7,7 +7,7 @@ description: "Declare what a component receives with defProps<T>() in its script
 
 # Inputs
 
-<p class="lead">A component declares what it receives in its script, with <code>defProps&lt;T&gt;()</code>: one input per member of a TypeScript type, with its JSDoc and defaults.</p>
+<p class="td-lead">A component declares what it receives in its script, with <code>defProps&lt;T&gt;()</code>: one input per member of a TypeScript type, with its JSDoc and defaults.</p>
 
 ::: code-group
 ```tscl [TypeScript]

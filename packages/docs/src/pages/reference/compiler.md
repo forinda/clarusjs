@@ -7,7 +7,7 @@ description: "compile(), parse() and ClarusError: the compiler's API for tools, 
 
 # clarusjs/compiler
 
-<p class="lead">The compiler, for tools: an editor, a linter, a docs generator, a different bundler. Apps don't need it; the Vite plugin calls it.</p>
+<p class="td-lead">The compiler, for tools: an editor, a linter, a docs generator, a different bundler. Apps don't need it; the Vite plugin calls it.</p>
 
 ```ts
 import { compile, parse, ClarusError } from 'clarusjs/compiler'

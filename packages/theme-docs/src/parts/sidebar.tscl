@@ -22,9 +22,9 @@
   }>(() => ({ path: '/' }))
 </script>
 
-<div id="sidebar" class="sidebar" role="navigation" aria-label="Pages" popover>
+<div id="sidebar" class="td-sidebar" role="navigation" aria-label="Pages" popover>
   <drawerModal />
-  <div class="sidebar-head">
+  <div class="td-sidebar-head">
     <span>Menu</span>
     <button type="button" popovertarget="sidebar" popovertargetaction="hide" aria-label="Close the menu">
       <svg
@@ -41,7 +41,7 @@
       </svg>
     </button>
   </div>
-  <div class="sidebar-switch mb-3 auto-cols-fr grid-flow-col gap-1 rounded-[var(--ui-radius-lg,12px)] bg-surface p-1">
+  <div class="td-sidebar-switch mb-3 auto-cols-fr grid-flow-col gap-1 rounded-[var(--ui-radius-lg,12px)] bg-surface p-1">
     @for (s of props.config.sections.filter((s) => s.switch !== false); track s.key) {
       <a
         [href]="s.href"
@@ -62,7 +62,7 @@
       <summary
         class="flex cursor-pointer list-none items-center gap-2.5 rounded-[var(--ui-radius-sm,4px)] py-1.5 pr-1 text-[length:var(--text-md)] font-semibold text-fg select-none [&::-webkit-details-marker]:hidden"
       >
-        <span class="group-icon grid size-[22px] flex-none place-items-center rounded-[var(--ui-radius-sm,4px)] bg-accent-soft text-accent"
+        <span class="td-group-icon grid size-[22px] flex-none place-items-center rounded-[var(--ui-radius-sm,4px)] bg-accent-soft text-accent"
           >@if (group.icon) {<groupIcon [name]="group.icon" />}</span
         >
         <span class="flex-1">{{ group.title }}</span>
@@ -87,7 +87,7 @@
   <slot name="bottom"></slot>
   {{-- The drawer's links row: config.menuLinks, then the social links. --}}
   <div
-    class="sidebar-links mt-auto justify-start gap-x-4 gap-y-1 border-t border-rule pt-3 text-[length:var(--text-sm)] font-medium [&_a]:text-accent [&_a]:no-underline"
+    class="td-sidebar-links mt-auto justify-start gap-x-4 gap-y-1 border-t border-rule pt-3 text-[length:var(--text-sm)] font-medium [&_a]:text-accent [&_a]:no-underline"
   >
     @for (link of [...(props.config.menuLinks ?? []), ...(props.config.social ?? [])]; track link.href) {
       <a [href]="link.href">{{ link.label }}</a>

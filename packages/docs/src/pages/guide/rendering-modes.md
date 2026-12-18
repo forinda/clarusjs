@@ -7,7 +7,7 @@ description: "Choose per route whether a page is prerendered at build time or re
 
 # Rendering modes
 
-<p class="lead">Each route chooses when it renders. The default is at build time; routes that depend on the request render on the server instead.</p>
+<p class="td-lead">Each route chooses when it renders. The default is at build time; routes that depend on the request render on the server instead.</p>
 
 <div class="table-wrap" tabindex="0">
 <table>

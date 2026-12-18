@@ -7,7 +7,7 @@ description: "What is stable in clarusjs before 1.0, what can still change, how 
 
 # Stability
 
-<p class="lead">clarusjs is at 0.x. The way you write components is stable now. The rest of the public API can still change until 1.0, and each such change is announced.</p>
+<p class="td-lead">clarusjs is at 0.x. The way you write components is stable now. The rest of the public API can still change until 1.0, and each such change is announced.</p>
 
 ## Stable now
 

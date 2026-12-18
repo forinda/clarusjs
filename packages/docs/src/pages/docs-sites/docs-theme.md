@@ -9,7 +9,7 @@ description: "Build a documentation site with @clarusjs/theme-docs: install it, 
 
 # Docs theme
 
-<p class="lead">This site's look is a package, <code>@clarusjs/theme-docs</code>: a layout with a header, a sidebar, the content and "On this page", light and dark modes, copy buttons and callouts.</p>
+<p class="td-lead">This site's look is a package, <code>@clarusjs/theme-docs</code>: a layout with a header, a sidebar, the content and "On this page", light and dark modes, copy buttons and callouts.</p>
 
 ## Use it
 

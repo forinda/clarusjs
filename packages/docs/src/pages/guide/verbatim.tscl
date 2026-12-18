@@ -6,7 +6,7 @@
   [description]="'Show template code as text with the verbatim attribute.'"
 >
   <h1>Verbatim</h1>
-  <p class="lead">
+  <p class="td-lead">
     Add <code>verbatim</code> to an element and everything inside it is shown as text: no holes, tags or directives.
     That's how every code sample on this site is written.
   </p>

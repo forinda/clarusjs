@@ -7,7 +7,7 @@ description: "Short messages any island can send, announced politely, gone after
 
 # Toast
 
-<p class="lead">Short messages any island can send, announced politely, gone after a few seconds.</p>
+<p class="td-lead">Short messages any island can send, announced politely, gone after a few seconds.</p>
 
 <toastDemo />
 

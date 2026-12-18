@@ -6,7 +6,7 @@ description: clarusjs compiles templates to server HTML and ships JavaScript onl
 ---
 # What is clarusjs?
 
-<p class="lead">clarusjs is a compiled view framework built on Vite. You write components in a familiar template language; clarusjs turns them into plain server HTML and ships JavaScript only for the parts of a page that are interactive.</p>
+<p class="td-lead">clarusjs is a compiled view framework built on Vite. You write components in a familiar template language; clarusjs turns them into plain server HTML and ships JavaScript only for the parts of a page that are interactive.</p>
 
 ## What makes it different
 

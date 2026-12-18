@@ -7,7 +7,7 @@ description: "A field where each value typed becomes a chip: tags, email address
 
 # Chip input
 
-<p class="lead">A field where each value typed becomes a chip: tags, email addresses.</p>
+<p class="td-lead">A field where each value typed becomes a chip: tags, email addresses.</p>
 
 <chipInputDemo />
 

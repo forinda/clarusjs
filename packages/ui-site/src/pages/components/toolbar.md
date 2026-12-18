@@ -7,7 +7,7 @@ description: "A row of buttons, toggles and links that is one Tab stop, with the
 
 # Toolbar
 
-<p class="lead">A row of buttons, toggles and links that is one Tab stop, with the arrow keys moving between them.</p>
+<p class="td-lead">A row of buttons, toggles and links that is one Tab stop, with the arrow keys moving between them.</p>
 
 <toolbarDemo />
 

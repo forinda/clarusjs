@@ -7,7 +7,7 @@ description: "A row of menus, WAI-ARIA's menubar: one Tab stop, arrows between t
 
 # Menubar
 
-<p class="lead">A row of <a href="/components/menu">menus</a> (File, Edit, View), as in a desktop app. Each menu keeps its own keys, typeahead and <code>(select)</code>.</p>
+<p class="td-lead">A row of <a href="/components/menu">menus</a> (File, Edit, View), as in a desktop app. Each menu keeps its own keys, typeahead and <code>(select)</code>.</p>
 
 **Styled:** [Menubar on ui.clarusjs.com](https://ui.clarusjs.com/components/menubar), ready to copy, in plain CSS or Tailwind.
 

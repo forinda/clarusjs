@@ -7,7 +7,7 @@ description: "Pick or drop files: a list with image previews and remove buttons,
 
 # File upload
 
-<p class="lead">Pick or drop files: a list with image previews and remove buttons, checked by type, size and count.</p>
+<p class="td-lead">Pick or drop files: a list with image previews and remove buttons, checked by type, size and count.</p>
 
 <fileUploadDemo />
 

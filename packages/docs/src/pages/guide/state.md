@@ -7,7 +7,7 @@ description: "Reactive state and derived values in islands, starting from the se
 
 # State
 
-<p class="lead"><code>state()</code> makes a value reactive and <code>derived()</code> computes from it. You read and write them as plain variables; the compiler rewrites <code>count++</code> into a signal update.</p>
+<p class="td-lead"><code>state()</code> makes a value reactive and <code>derived()</code> computes from it. You read and write them as plain variables; the compiler rewrites <code>count++</code> into a signal update.</p>
 
 ```tscl :playground
 <script>

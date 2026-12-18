@@ -7,7 +7,7 @@ description: "Endpoints from file to deploy: a .ts file per route, defineHandler
 
 # API routes
 
-<p class="lead">An API route is a <code>.ts</code> file beside your pages that exports a handler per HTTP method. It runs on the server, takes a <code>Request</code> and answers a <code>Response</code>, and your islands call it with <code>api()</code>, typed from the file.</p>
+<p class="td-lead">An API route is a <code>.ts</code> file beside your pages that exports a handler per HTTP method. It runs on the server, takes a <code>Request</code> and answers a <code>Response</code>, and your islands call it with <code>api()</code>, typed from the file.</p>
 
 ## A file per route
 

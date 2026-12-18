@@ -14,7 +14,7 @@
 >
   <cl-head><meta name="robots" content="noindex" /></cl-head>
   <h1>Members</h1>
-  <p class="lead">Hello, {{ props.name }}. You're signed in, so the folder's guard let you through.</p>
+  <p class="td-lead">Hello, {{ props.name }}. You're signed in, so the folder's guard let you through.</p>
   <p>
     Every page under <code>src/pages/members/</code> is protected by one file, <code>+guard.ts</code>. Back to the
     <a href="/guide/auth#guarding-a-folder">Auth guide</a>.

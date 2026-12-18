@@ -7,7 +7,7 @@ description: "Sending an answer as it's made: server-sent events with eventStrea
 
 # Streaming
 
-<p class="lead">An endpoint can send its answer a piece at a time: a <code>Response</code> whose body is a stream goes to the browser as it's written. Use it for live updates (server-sent events), long lists (NDJSON) and large downloads.</p>
+<p class="td-lead">An endpoint can send its answer a piece at a time: a <code>Response</code> whose body is a stream goes to the browser as it's written. Use it for live updates (server-sent events), long lists (NDJSON) and large downloads.</p>
 
 ## Server-sent events
 

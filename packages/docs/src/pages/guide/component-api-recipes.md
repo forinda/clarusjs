@@ -7,7 +7,7 @@ description: "Whole components declaring their API in the script: a field with a
 
 # Component API recipes
 
-<p class="lead">Each recipe is a real component, its code read from this site's source as the page is built, and its result live below it. They use <a href="/reference/runtime#defprops"><code>defProps()</code></a>, <a href="/reference/runtime#defmodel"><code>defModel()</code></a>, <a href="/reference/runtime#defevents"><code>defEvents()</code></a> and <a href="/reference/runtime#defcontext"><code>defContext()</code></a> in a <code>&lt;script lang="ts"&gt;</code>; the last one shows the same in plain JavaScript.</p>
+<p class="td-lead">Each recipe is a real component, its code read from this site's source as the page is built, and its result live below it. They use <a href="/reference/runtime#defprops"><code>defProps()</code></a>, <a href="/reference/runtime#defmodel"><code>defModel()</code></a>, <a href="/reference/runtime#defevents"><code>defEvents()</code></a> and <a href="/reference/runtime#defcontext"><code>defContext()</code></a> in a <code>&lt;script lang="ts"&gt;</code>; the last one shows the same in plain JavaScript.</p>
 
 ## Documented props: required, optional, defaulted
 

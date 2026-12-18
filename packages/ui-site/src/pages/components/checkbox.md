@@ -7,7 +7,7 @@ description: "A native checkbox with its label."
 
 # Checkbox
 
-<p class="lead">A native checkbox with its label.</p>
+<p class="td-lead">A native checkbox with its label.</p>
 
 <checkboxDemo />
 

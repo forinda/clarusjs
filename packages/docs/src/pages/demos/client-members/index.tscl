@@ -14,7 +14,7 @@
 >
   <cl-head><meta name="robots" content="noindex" /></cl-head>
   <h1>Members, in the browser</h1>
-  <p class="lead client-members">Hello, {{ props.name }}. This page rendered in your browser from data the guard let through.</p>
+  <p class="td-lead client-members">Hello, {{ props.name }}. This page rendered in your browser from data the guard let through.</p>
   <p>
     Its markup is a public file; its <code>__data.json</code> is answered per request, after
     <code>+guard.ts</code>. Back to the <a href="/guide/auth#client-routes-and-open-pages">Auth guide</a>.

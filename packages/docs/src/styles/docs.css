@@ -62,7 +62,7 @@
 .install { position: relative; display: flex; align-items: center; margin-top: 16px; padding: 10px 76px 10px 14px; border: 1px solid var(--rule); border-radius: var(--ui-radius-md); background: var(--code-bg); font: 13px/1.5 var(--mono); }
 .install::before { content: '$'; margin-right: 10px; color: var(--muted); }
 .install code { min-width: 0; overflow-x: auto; background: none; padding: 0; font: inherit; white-space: nowrap; } /* focusable: it may scroll */
-.install .copy { top: 50%; translate: 0 -50%; }
+.install .td-copy { top: 50%; translate: 0 -50%; }
 .hero-console { min-width: 0; border: 1px solid var(--rule); border-radius: var(--ui-radius-lg); background: var(--surface); overflow: hidden; }
 /* The home's panels take the look's cut (--ui-cut, none without a look); a clipped link keeps its ring inside. */
 :is(.hero-console, .bento-card, .way) { clip-path: polygon(var(--ui-cut, 0) 0, 100% 0, 100% calc(100% - var(--ui-cut, 0)), calc(100% - var(--ui-cut, 0)) 100%, 0 100%, 0 var(--ui-cut, 0)); }
@@ -136,7 +136,7 @@
 .pm .pm-tabs button:hover { color: var(--fg); }
 .pm .pm-tabs button[aria-selected='true'] { background: var(--bg); color: var(--accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--rule); }
 .pm pre { margin: 0; border: 0; border-radius: 0; padding-right: 16px; }
-.pm .copy { top: 4px; right: 6px; }
+.pm .td-copy { top: 4px; right: 6px; }
 /* A block, so its lines take code's line height (1.55), as in the other code blocks, not the page's. */
 .pm pre code { display: block; }
 
@@ -345,10 +345,10 @@
 }
 
 /* Home: its page is wider (the layout's <main>); the bento grid's own styles are in index.tscl, scoped to it. */
-.content.home { max-width: 1120px; }
+.td-content.td-home { max-width: 1120px; }
 
 /* The embedded playground (#1390, /repl/embed): no site around it, the playground fills the frame. */
-body:has(.repl-embed) :is(.site-header, .skip-link) { display: none; }
+body:has(.repl-embed) :is(.td-site-header, .td-skip-link) { display: none; }
 .repl-embed { display: contents; }
 a.repl-share { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
 .repl-download { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--ui-radius-sm, 4px); cursor: pointer; }

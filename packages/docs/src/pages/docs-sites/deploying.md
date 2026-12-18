@@ -7,7 +7,7 @@ description: "Deploy a docs site: build to static files, pick a host, set a base
 
 # Deploying a docs site
 
-<p class="lead">A docs site builds to static files in <code>dist/client</code>: upload that folder to any static host.</p>
+<p class="td-lead">A docs site builds to static files in <code>dist/client</code>: upload that folder to any static host.</p>
 
 ## Build
 

@@ -7,7 +7,7 @@ description: "A native table that scrolls sideways on small screens."
 
 # Table
 
-<p class="lead">A native table that scrolls sideways on small screens.</p>
+<p class="td-lead">A native table that scrolls sideways on small screens.</p>
 
 <tableDemo />
 

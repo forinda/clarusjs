@@ -7,7 +7,7 @@ description: "state, derived, shared, effect, batch, untrack, scope, onDispose, 
 
 # Runtime
 
-<p class="lead">The functions you use in island scripts and stores, from <code>clarusjs/runtime</code>. For the how-to, see <a href="/guide/state">State</a> and <a href="/guide/events">Events</a>.</p>
+<p class="td-lead">The functions you use in island scripts and stores, from <code>clarusjs/runtime</code>. For the how-to, see <a href="/guide/state">State</a> and <a href="/guide/events">Events</a>.</p>
 
 ```ts
 import { state, derived, shared, lens, effect, batch, untrack, scope, onDispose, useId, browser } from 'clarusjs/runtime'

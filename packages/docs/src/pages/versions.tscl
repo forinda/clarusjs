@@ -10,7 +10,7 @@
   [description]="'Every version of the clarusjs docs: the latest, and each earlier release kept as it was.'"
 >
   <h1>All versions</h1>
-  <p class="lead">
+  <p class="td-lead">
     These docs are for the latest release. Earlier releases keep their docs as they were, each at its own path (see
     <a href="/docs-sites/versioned-docs">Versioned docs</a>).
   </p>

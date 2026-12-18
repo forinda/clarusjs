@@ -7,7 +7,7 @@ description: "Wrap content with <slot />, named slots and fallback content, and 
 
 # Slots
 
-<p class="lead">A component can wrap content: whatever you put between its tags renders at its <code>&lt;slot /&gt;</code>.</p>
+<p class="td-lead">A component can wrap content: whatever you put between its tags renders at its <code>&lt;slot /&gt;</code>.</p>
 
 ```tscl
 {{-- components/card.tscl --}}

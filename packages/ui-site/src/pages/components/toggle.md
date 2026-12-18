@@ -7,7 +7,7 @@ description: "A button that is on or off, alone or in a group with one Tab stop.
 
 # Toggle
 
-<p class="lead">A button that is on or off, alone or in a group with one Tab stop.</p>
+<p class="td-lead">A button that is on or off, alone or in a group with one Tab stop.</p>
 
 <toggleDemo />
 

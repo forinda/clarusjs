@@ -7,7 +7,7 @@ description: "Bind attributes, classes and styles: [name], {{ }} in values, [cla
 
 # Attributes
 
-<p class="lead">Bind an attribute with <code verbatim>[name]="expression"</code>, put <code verbatim>{{ }}</code> inside a value, toggle classes and style properties one by one, or spread a whole object of attributes with <code>[...]</code>.</p>
+<p class="td-lead">Bind an attribute with <code verbatim>[name]="expression"</code>, put <code verbatim>{{ }}</code> inside a value, toggle classes and style properties one by one, or spread a whole object of attributes with <code>[...]</code>.</p>
 
 <attrDemo />
 

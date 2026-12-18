@@ -7,7 +7,7 @@ description: "App navigation beside the page that collapses, and opens as a pane
 
 # Sidebar
 
-<p class="lead">App navigation beside the page that collapses, and opens as a panel on phones.</p>
+<p class="td-lead">App navigation beside the page that collapses, and opens as a panel on phones.</p>
 
 <sidebarDemo />
 

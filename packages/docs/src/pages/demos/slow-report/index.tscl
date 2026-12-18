@@ -14,7 +14,7 @@
 >
   <cl-head><meta name="robots" content="noindex" /></cl-head>
   <h1>A slow report</h1>
-  <p class="lead">This page took a second to answer: its guard waited before its <code>load()</code> ran.</p>
+  <p class="td-lead">This page took a second to answer: its guard waited before its <code>load()</code> ran.</p>
   <p>
     Had you left during that second, the server would have stopped there, and <code>load()</code> would never have
     started. See which steps ran for this visit at <a [href]="'/api/demo-report-run?run=' + encodeURIComponent(props.run)">/api/demo-report-run</a>

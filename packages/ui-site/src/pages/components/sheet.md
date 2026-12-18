@@ -7,7 +7,7 @@ description: "A dialog against one side of the screen, for navigation, filters o
 
 # Sheet
 
-<p class="lead">A dialog against one side of the screen, for navigation, filters or a form.</p>
+<p class="td-lead">A dialog against one side of the screen, for navigation, filters or a form.</p>
 
 <sheetDemo />
 

@@ -7,7 +7,7 @@ description: "Titles and descriptions, canonical URLs and social cards, the site
 
 # SEO
 
-<p class="lead">Pages are HTML from the server, so search engines read them as visitors do. This guide covers what to add on top, most of it from one plugin option, <code>site</code>.</p>
+<p class="td-lead">Pages are HTML from the server, so search engines read them as visitors do. This guide covers what to add on top, most of it from one plugin option, <code>site</code>.</p>
 
 ## Titles and descriptions
 

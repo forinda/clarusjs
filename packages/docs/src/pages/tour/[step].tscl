@@ -12,7 +12,7 @@
 
 <p class="eyebrow-step">Step {{ props.step }} of {{ props.total }}</p>
 <h1>{{ props.current.title }}</h1>
-<p class="lead">{{ props.current.text }}</p>
+<p class="td-lead">{{ props.current.text }}</p>
 <nav class="tour" aria-label="Tour">@if (props.current.n > 1) {<a class="prev" [href]="href('/tour/[step]', { step: String(props.current.n - 1) })">← Step {{ props.current.n - 1 }}</a>} @if (props.current.n < props.total) {<a class="next" [href]="href('/tour/[step]', { step: String(props.current.n + 1) })">Step {{ props.current.n + 1 }} →</a>} @else {<a class="next" href="/guide/client-routes">Back to the guide</a>}</nav>
 <tour-keys
   [prev]="props.current.n > 1 ? href('/tour/[step]', { step: String(props.current.n - 1) }) : ''"

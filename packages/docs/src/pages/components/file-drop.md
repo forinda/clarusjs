@@ -7,7 +7,7 @@ description: "A real file input behind its label, the drop zone: it picks and se
 
 # File drop
 
-<p class="lead">A drop zone that's a real <code>&lt;input type="file"&gt;</code> behind its label, so it picks files and sends them with its form before any JavaScript. The island adds dropping, the list of files with a remove button each, and the checks.</p>
+<p class="td-lead">A drop zone that's a real <code>&lt;input type="file"&gt;</code> behind its label, so it picks files and sends them with its form before any JavaScript. The island adds dropping, the list of files with a remove button each, and the checks.</p>
 
 **Styled:** [File drop on ui.clarusjs.com](https://ui.clarusjs.com/components/file-upload), ready to copy, in plain CSS or Tailwind.
 

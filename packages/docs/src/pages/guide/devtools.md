@@ -7,7 +7,7 @@ description: "@clarusjs/devtools in vite dev: the page's components and islands,
 
 # Devtools {since=0.31.0}
 
-<p class="lead">While <code>vite dev</code> runs, <code>@clarusjs/devtools</code> puts a panel beside your page. It shows which components rendered the page and which of them are islands, every route and where its parts run, and what the dev server did for each request. It also runs requests against your endpoints and shows <code>clarusjs check</code>'s findings. Nothing of it reaches a build.</p>
+<p class="td-lead">While <code>vite dev</code> runs, <code>@clarusjs/devtools</code> puts a panel beside your page. It shows which components rendered the page and which of them are islands, every route and where its parts run, and what the dev server did for each request. It also runs requests against your endpoints and shows <code>clarusjs check</code>'s findings. Nothing of it reaches a build.</p>
 
 ## Set up
 

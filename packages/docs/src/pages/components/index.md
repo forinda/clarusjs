@@ -7,7 +7,7 @@ description: "The components of @clarusjs/ui-primitives and @clarusjs/editor, ea
 
 # Components
 
-<p class="lead">The parts of <code>@clarusjs/ui-primitives</code>, styled by <code>@clarusjs/ui</code>, and the editor from <code>@clarusjs/editor</code>: each page has a live demo and its props, and what the keyboard does where the part adds keys of its own. For styled components to copy into your app, see the gallery at <a href="https://ui.clarusjs.com/components">ui.clarusjs.com</a>. Every part, with what it ships, is listed in the <a href="/guide/ui-primitives#parts">UI primitives guide</a>.</p>
+<p class="td-lead">The parts of <code>@clarusjs/ui-primitives</code>, styled by <code>@clarusjs/ui</code>, and the editor from <code>@clarusjs/editor</code>: each page has a live demo and its props, and what the keyboard does where the part adds keys of its own. For styled components to copy into your app, see the gallery at <a href="https://ui.clarusjs.com/components">ui.clarusjs.com</a>. Every part, with what it ships, is listed in the <a href="/guide/ui-primitives#parts">UI primitives guide</a>.</p>
 
 - [Accordion](/components/accordion): sections that open and close, one open at a time in a group. No JavaScript.
 - [Autocomplete](/components/autocomplete): a text field with suggestions; what's typed is the value.

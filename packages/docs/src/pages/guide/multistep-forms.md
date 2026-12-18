@@ -7,7 +7,7 @@ description: "One form over several steps with clarusjs/forms: steps in the URL,
 
 # Multistep forms
 
-<p class="lead">A long form, a step at a time. It's still one form and one piece of state: the <a href="/guide/form-validation">forms engine</a> shows a step at a time, checks each before moving on, and takes you to the step holding an error.</p>
+<p class="td-lead">A long form, a step at a time. It's still one form and one piece of state: the <a href="/guide/form-validation">forms engine</a> shows a step at a time, checks each before moving on, and takes you to the step holding an error.</p>
 
 <signupSteps />
 

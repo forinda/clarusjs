@@ -7,7 +7,7 @@ description: "Swipe gestures: reveal a row's actions, dismiss a toast, drag a sh
 
 # Swipe
 
-<p class="lead">Swipe gestures: reveal a row's actions, dismiss a toast, drag a sheet closed; each a shortcut for a button.</p>
+<p class="td-lead">Swipe gestures: reveal a row's actions, dismiss a toast, drag a sheet closed; each a shortcut for a button.</p>
 
 <swipeDemo />
 

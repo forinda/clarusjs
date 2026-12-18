@@ -7,7 +7,7 @@ description: "A box that scrolls, with thin themed scrollbars and shadows at an 
 
 # Scroll area
 
-<p class="lead">A box that scrolls, with thin themed scrollbars and shadows at an edge with more to see. CSS only.</p>
+<p class="td-lead">A box that scrolls, with thin themed scrollbars and shadows at an edge with more to see. CSS only.</p>
 
 <scrollAreaDemo />
 

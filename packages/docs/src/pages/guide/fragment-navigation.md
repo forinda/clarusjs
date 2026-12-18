@@ -7,7 +7,7 @@ description: "Move between server-rendered pages without reloading: swap the pag
 
 # Fragment navigation
 
-<p class="lead">With fragment navigation on, moving between pages swaps the changed part of the page instead of reloading it. Every page is still a complete HTML page that works without JavaScript.</p>
+<p class="td-lead">With fragment navigation on, moving between pages swaps the changed part of the page instead of reloading it. Every page is still a complete HTML page that works without JavaScript.</p>
 
 ```sh
 clarusjs({ fragments: true })

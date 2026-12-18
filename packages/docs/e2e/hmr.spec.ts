@@ -76,7 +76,7 @@ test('editing a page updates it in place: island state, typed text, focus, open 
   expect(y).toBeGreaterThan(500)
 
   edit(recipes, 'Each recipe is a real component', 'Each recipe is a live component')
-  await expect(page.locator('.lead')).toContainText('Each recipe is a live component')
+  await expect(page.locator('.td-lead')).toContainText('Each recipe is a live component')
   expect(await stayed(page)).toBe(true)
   await expect(page.locator('.api-todo-app li')).toHaveCount(1)
   await expect(todo).toHaveValue('eggs')
@@ -101,7 +101,7 @@ test('after a fragment navigation, editing the new page updates it in place', as
   await expect(page.locator('h1')).toHaveText('Slots')
   expect(await stayed(page)).toBe(true) // a fragment swap, not a load
   edit(slots, 'A component can wrap content', 'A component can hold content')
-  await expect(page.locator('.lead')).toContainText('A component can hold content')
+  await expect(page.locator('.td-lead')).toContainText('A component can hold content')
   expect(await stayed(page)).toBe(true)
   await expect(page.locator('h1')).toHaveCount(1)
   await expect(page.locator('main')).toHaveCount(1)
@@ -125,6 +125,6 @@ test("localStorage['clarusjs:full-reload'] turns it off: an edit reloads the pag
   const reloaded = page.waitForEvent('framenavigated')
   edit(slots, 'A component can wrap content', 'A component can hold content')
   await reloaded
-  await expect(page.locator('.lead')).toContainText('A component can hold content')
+  await expect(page.locator('.td-lead')).toContainText('A component can hold content')
   expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBeUndefined()
 })

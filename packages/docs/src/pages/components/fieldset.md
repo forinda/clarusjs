@@ -7,7 +7,7 @@ description: "A native fieldset and legend around related fields: disabled is th
 
 # Fieldset
 
-<p class="lead">A native <code>&lt;fieldset&gt;</code> and <code>&lt;legend&gt;</code> around related fields. No JavaScript: disabling and the group's name are the browser's.</p>
+<p class="td-lead">A native <code>&lt;fieldset&gt;</code> and <code>&lt;legend&gt;</code> around related fields. No JavaScript: disabling and the group's name are the browser's.</p>
 
 **Styled:** [Fieldset on ui.clarusjs.com](https://ui.clarusjs.com/components/fieldset), ready to copy, in plain CSS or Tailwind.
 

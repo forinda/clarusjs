@@ -7,7 +7,7 @@ description: "A dialog that asks before something can't be undone."
 
 # Alert dialog
 
-<p class="lead">A dialog that asks before something can't be undone.</p>
+<p class="td-lead">A dialog that asks before something can't be undone.</p>
 
 <alertDialogDemo />
 

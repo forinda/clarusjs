@@ -7,7 +7,7 @@ description: "A clarusjs component is a .tscl file: a template, optional typed i
 
 # Components
 
-<p class="lead">A component is a <code>.tscl</code> file: a template, optional typed inputs, and an optional <code>&lt;script&gt;</code>. Without a script it is HTML only.</p>
+<p class="td-lead">A component is a <code>.tscl</code> file: a template, optional typed inputs, and an optional <code>&lt;script&gt;</code>. Without a script it is HTML only.</p>
 
 ```tscl
 {{-- components/greeting.tscl --}}

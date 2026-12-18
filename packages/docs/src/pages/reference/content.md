@@ -7,7 +7,7 @@ description: "markdown(), slugify() and highlightTemplates(): Markdown pages as 
 
 # @clarusjs/content
 
-<p class="lead">Markdown pages as a page source. For the how-to, see <a href="/docs-sites/markdown-pages">Markdown pages</a>.</p>
+<p class="td-lead">Markdown pages as a page source. For the how-to, see <a href="/docs-sites/markdown-pages">Markdown pages</a>.</p>
 
 ```ts
 import markdown, { slugify, vitepressSlugify, highlightTemplates } from '@clarusjs/content'

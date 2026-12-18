@@ -7,7 +7,7 @@ description: "A component provides values with provide(); components inside it r
 
 # Context
 
-<p class="lead">A component can hand values to every component rendered inside it, at any depth, without the page passing props to each one. Tabs, menus and radio groups use it so their parts know the selection.</p>
+<p class="td-lead">A component can hand values to every component rendered inside it, at any depth, without the page passing props to each one. Tabs, menus and radio groups use it so their parts know the selection.</p>
 
 ```ts [src/context.ts]
 import { contextKey } from 'clarusjs/runtime'

@@ -7,7 +7,7 @@ description: "A row of controls that's one Tab stop, arrows between its buttons 
 
 # Toolbar
 
-<p class="lead">A row of controls that's one Tab stop: the arrow keys move between its buttons, links, checkboxes and radios. Text fields and selects keep their own arrow keys and their own Tab stop.</p>
+<p class="td-lead">A row of controls that's one Tab stop: the arrow keys move between its buttons, links, checkboxes and radios. Text fields and selects keep their own arrow keys and their own Tab stop.</p>
 
 **Styled:** [Toolbar on ui.clarusjs.com](https://ui.clarusjs.com/components/toolbar), ready to copy, in plain CSS or Tailwind.
 

@@ -7,7 +7,7 @@ description: "Test what components render and how islands behave with Vitest, wh
 
 # Testing
 
-<p class="lead">A component is HTML from the server plus, where it's interactive, a little JavaScript in the browser. Test the HTML, the islands and what your routes answer with Vitest, whole pages in a browser with Playwright, and let <code>clarusjs check</code> catch type and template errors.</p>
+<p class="td-lead">A component is HTML from the server plus, where it's interactive, a little JavaScript in the browser. Test the HTML, the islands and what your routes answer with Vitest, whole pages in a browser with Playwright, and let <code>clarusjs check</code> catch type and template errors.</p>
 
 The examples on this page are a small app this site runs in its own tests, `clarusjs check` included, so they work as shown.
 

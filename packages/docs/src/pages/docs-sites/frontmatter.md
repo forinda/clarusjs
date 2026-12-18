@@ -7,7 +7,7 @@ description: "Check every page's frontmatter against a schema at build time, wit
 
 # Frontmatter schemas
 
-<p class="lead">A schema says which frontmatter fields a page must have, and of what type: a page that doesn't match fails the build, naming the file.</p>
+<p class="td-lead">A schema says which frontmatter fields a page must have, and of what type: a page that doesn't match fails the build, naming the file.</p>
 
 Validate frontmatter with any [Standard Schema](https://standardschema.dev) library (Zod, Valibot, ArkType…): one schema for every page, or one per folder under `src/pages`:
 

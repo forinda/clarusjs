@@ -7,7 +7,7 @@ description: "A native number input between − and + buttons: PageUp and PageDo
 
 # Number field
 
-<p class="lead">A number input between − and + buttons. It's a native one, so its role, typing, ↑ ↓ and validation are the browser's; the island adds the buttons and more keys.</p>
+<p class="td-lead">A number input between − and + buttons. It's a native one, so its role, typing, ↑ ↓ and validation are the browser's; the island adds the buttons and more keys.</p>
 
 **Styled:** [Number field on ui.clarusjs.com](https://ui.clarusjs.com/components/number-field), ready to copy, in plain CSS or Tailwind.
 

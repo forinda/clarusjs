@@ -7,7 +7,7 @@ description: "The menu for what's inside it, opened where you right-click, by Sh
 
 # Context menu
 
-<p class="lead">The menu for what's inside it, opened where you right-click. Shift+F10 or the ContextMenu key open it under the focused element, and a long press does on touch.</p>
+<p class="td-lead">The menu for what's inside it, opened where you right-click. Shift+F10 or the ContextMenu key open it under the focused element, and a long press does on touch.</p>
 
 **Styled:** [Context menu on ui.clarusjs.com](https://ui.clarusjs.com/components/context-menu), ready to copy, in plain CSS or Tailwind.
 

@@ -7,7 +7,7 @@ description: "::: tip blocks and GitHub-style > [!NOTE] alerts, rendered by a co
 
 # Containers and alerts
 
-<p class="lead">Callouts for tips, warnings and notes, written as <code>:::</code> containers or GitHub-style alerts.</p>
+<p class="td-lead">Callouts for tips, warnings and notes, written as <code>:::</code> containers or GitHub-style alerts.</p>
 
 `::: tip`, `::: info`, `::: warning` and `::: danger` blocks, with an optional title, and `::: details` (a native `<details>`):
 

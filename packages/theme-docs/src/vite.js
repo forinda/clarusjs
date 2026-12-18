@@ -294,11 +294,11 @@ export function sectionsOf(html, url) {
   if (main === undefined || /\bdata-search="false"/.test(main)) return []
   const body = main.replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, '')
-    // By whole class token: the layout's parts carry their scope class too (class="page-footer cl-c-…"), and a class
+    // By whole class token: the layout's parts carry their scope class too (class="td-page-footer cl-c-…"), and a class
     // that only starts the same (crumb-note) isn't one of them.
-    .replace(withClass('p', 'crumb'), '')
-    .replace(withClass('details', 'toc-inline'), '')
-    .replace(withClass('footer', 'page-footer'), '')
+    .replace(withClass('p', 'td-crumb'), '')
+    .replace(withClass('details', 'td-toc-inline'), '')
+    .replace(withClass('footer', 'td-page-footer'), '')
     .replace(/<a class="header-anchor"[\s\S]*?<\/a>/g, '')
   const parts = body.split(/(<h[1-3]\b[^>]*\bid="[^"]*"[^>]*>[\s\S]*?<\/h[1-3]>)/i)
   const page = plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(body)?.[1] ?? /<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '')

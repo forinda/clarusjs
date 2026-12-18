@@ -18,7 +18,7 @@
   [description]="'A catch-all client route: one page for a folder and everything under it.'"
 >
   <h1 class="files-path">/{{ props.path }}</h1>
-  <p class="lead">One client route, <code>[[...path]]</code>, renders every folder here in the browser.</p>
+  <p class="td-lead">One client route, <code>[[...path]]</code>, renders every folder here in the browser.</p>
   <ul class="files">
     @if (props.path) {<li><a class="up" [href]="href(route, { path: props.path.split('/').slice(0, -1).join('/') })">..</a></li>}
     @for (name of props.children; track name) {<li><a [href]="href(route, { path: join(name) })">{{ name }}/</a></li>}

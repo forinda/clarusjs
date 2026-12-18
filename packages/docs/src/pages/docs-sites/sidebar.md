@@ -7,7 +7,7 @@ description: "The sidebar from your pages folder: groups, order, icons; edit lin
 
 # Sidebar and navigation
 
-<p class="lead">The sidebar is built from <code>src/pages</code>: each page's frontmatter puts it in a group, in order.</p>
+<p class="td-lead">The sidebar is built from <code>src/pages</code>: each page's frontmatter puts it in a group, in order.</p>
 
 ## Sidebar from the pages
 

@@ -7,7 +7,7 @@ description: "Change the theme: regions at every width, slots, replacing a part 
 
 # Customizing the theme
 
-<p class="lead">Restyle the theme with tokens, add to it through slots, or replace any of its parts with a component of your own.</p>
+<p class="td-lead">Restyle the theme with tokens, add to it through slots, or replace any of its parts with a component of your own.</p>
 
 ## Regions at every width
 
@@ -75,7 +75,7 @@ themeDocs({ components: { footer: '/src/theme/footer.tscl' } })
   const { config } = defProps<{ config: ThemeConfig }>()
 </script>
 
-<footer class="site-footer">
+<footer class="td-site-footer">
   <slot>@if (config.footer) {<p>{{ config.footer }}</p>}</slot>
   <nav><a href="https://github.com/acme/docs">GitHub</a></nav>
 </footer>
@@ -116,6 +116,8 @@ The theme's styles are written with Tailwind and shipped as a built stylesheet, 
 
 All of the theme's CSS is in one cascade layer, `components.theme-docs`, ordered after Tailwind's `base` and before its `utilities` (`@layer theme, base, components, utilities`). So your Tailwind utilities win over the theme (`class="text-6xl"` on a heading, `lg:hidden` on an element the theme makes `flex`), and so does any CSS of yours outside a layer, whatever its specificity and whichever stylesheet loads first. The theme's rules still win over Tailwind's reset (`base`).
 
+Every class the theme styles starts with `td-` (`.td-sidebar`, `.td-content`, `.td-lead`; theme-docs 0.14.0), so it never meets a class of your own: your site's `.content` or `.lead` is yours alone. Write your rules against the `td-` names; a part's modifier classes (`.td-callout.tip`, `.td-lesson-bar.ok`) sit next to them.
+
 
 ## Looks
 
@@ -149,7 +151,7 @@ A look is a CSS file: its tokens on `:root`, then its rules in that layer. Decla
   --ui-radius: 2px;
 }
 @layer components.theme-docs-look {
-  .content h2 { border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+  .td-content h2 { border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
 }
 ```
 

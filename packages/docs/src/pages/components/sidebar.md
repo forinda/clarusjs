@@ -7,7 +7,7 @@ description: "The app's navigation beside the page: inline and collapsible (reme
 
 # Sidebar
 
-<p class="lead">The app's navigation beside the page. On a wide screen it sits inline and its trigger collapses it, remembered across visits; on a phone it's a popover the trigger opens.</p>
+<p class="td-lead">The app's navigation beside the page. On a wide screen it sits inline and its trigger collapses it, remembered across visits; on a phone it's a popover the trigger opens.</p>
 
 **Styled:** [Sidebar on ui.clarusjs.com](https://ui.clarusjs.com/components/sidebar), ready to copy, in plain CSS or Tailwind.
 

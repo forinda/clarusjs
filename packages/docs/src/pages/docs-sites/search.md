@@ -7,7 +7,7 @@ description: "Full-text search over the built pages, in the browser: Ctrl/\u2318
 
 # Search
 
-<p class="lead">The theme searches your built pages in the browser, from an index written at build time.</p>
+<p class="td-lead">The theme searches your built pages in the browser, from an index written at build time.</p>
 
 Set `search: true` in the config, and keep `themeDocs()` in `vite.config.ts`: after the build it reads every built page and writes a search index next to them, in `dist/client/search/`.
 

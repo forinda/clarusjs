@@ -605,7 +605,7 @@ test("the header's light/dark switch shows what another tab chose", async ({ con
 
 test('#1183: an Inspiration link to clarusjs-inspo in the header, the drawer and the /blocks lead', async ({ page }) => {
   await page.goto('/blocks')
-  await expect(page.locator('main .lead a[href="https://inspo.clarusjs.com"]')).toHaveCount(1)
+  await expect(page.locator('main .td-lead a[href="https://inspo.clarusjs.com"]')).toHaveCount(1)
   await expect(page.locator('header a[href="https://inspo.clarusjs.com"]').first()).toHaveText(/Inspiration/)
 })
 

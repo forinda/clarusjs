@@ -7,7 +7,7 @@ description: "Use .tscl components inside Markdown pages: by tag, with props, sl
 
 # Components in Markdown
 
-<p class="lead">A Markdown page can use any component, static or an island, by its tag.</p>
+<p class="td-lead">A Markdown page can use any component, static or an island, by its tag.</p>
 
 Import components at the top, then use them like HTML. Leave blank lines around Markdown inside a component:
 

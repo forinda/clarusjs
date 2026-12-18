@@ -7,7 +7,7 @@ description: "Create a clarusjs project with Vite (or from a Vite template), wri
 
 # Getting started
 
-<p class="lead">clarusjs is a Vite plugin plus a small runtime. You need Node 22.12 or later.</p>
+<p class="td-lead">clarusjs is a Vite plugin plus a small runtime. You need Node 22.12 or later.</p>
 
 ## Create a project
 

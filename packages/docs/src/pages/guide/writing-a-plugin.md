@@ -7,7 +7,7 @@ description: "A plugin that gives apps typed values on the server, per request a
 
 # Writing a plugin
 
-<p class="lead">A plugin packages what several apps need, a database, a session, an analytics client, so each app adds one line to its Vite config and gets the values typed. This page builds <code>clarusjs-notes</code>, a small notes store, from the generator to an app that uses it. Its whole source is in <a href="https://github.com/forinda/clarusjs/tree/main/examples/notes-plugin">examples/notes-plugin</a>, and the app in <a href="https://github.com/forinda/clarusjs/tree/main/examples/notes">examples/notes</a>.</p>
+<p class="td-lead">A plugin packages what several apps need, a database, a session, an analytics client, so each app adds one line to its Vite config and gets the values typed. This page builds <code>clarusjs-notes</code>, a small notes store, from the generator to an app that uses it. Its whole source is in <a href="https://github.com/forinda/clarusjs/tree/main/examples/notes-plugin">examples/notes-plugin</a>, and the app in <a href="https://github.com/forinda/clarusjs/tree/main/examples/notes">examples/notes</a>.</p>
 
 The plugin API is experimental: it can change in a minor version until 1.0. Every option is in the [plugins reference](/reference/plugins).
 

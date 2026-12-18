@@ -7,7 +7,7 @@ description: "Buttons that belong together, joined into one row."
 
 # Button group
 
-<p class="lead">Buttons that belong together, joined into one row.</p>
+<p class="td-lead">Buttons that belong together, joined into one row.</p>
 
 <buttonGroupDemo />
 

@@ -7,7 +7,7 @@ description: "A line between content, horizontal or vertical."
 
 # Separator
 
-<p class="lead">A line between content, horizontal or vertical.</p>
+<p class="td-lead">A line between content, horizontal or vertical.</p>
 
 <separatorDemo />
 

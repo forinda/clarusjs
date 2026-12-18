@@ -7,7 +7,7 @@ description: "Where cookies, user data and tokens live in a clarusjs app, how to
 
 # Auth and cookies
 
-<p class="lead">A signed-in visitor is a cookie the server reads on each request. clarusjs gives every server route and endpoint the request's <code>cookies</code>, and an optional <code>handle()</code> that turns the cookie into <code>locals.user</code> once, before anything loads.</p>
+<p class="td-lead">A signed-in visitor is a cookie the server reads on each request. clarusjs gives every server route and endpoint the request's <code>cookies</code>, and an optional <code>handle()</code> that turns the cookie into <code>locals.user</code> once, before anything loads.</p>
 
 ## Where things live
 

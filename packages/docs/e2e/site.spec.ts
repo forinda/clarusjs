@@ -77,7 +77,7 @@ for (const { path } of guides) {
 
 test('every header nav link, followed as written, lands on a page', async ({ page }) => {
   await page.goto('/')
-  const hrefs = (await page.locator('header nav.top-nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
+  const hrefs = (await page.locator('header nav.td-top-nav a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!)))
     .filter((href) => href.startsWith('/')) // the site's own pages; external links are not ours to test
   expect(hrefs).toEqual(sections.map((s) => s.href))
   for (const href of hrefs) {
@@ -133,7 +133,7 @@ for (const section of docSections) {
   test(`the sidebar marks the current page and the header its section: ${section.key}`, async ({ page }) => {
     for (const { path } of items([section])) {
       await page.goto(path, { waitUntil: 'domcontentloaded' }) // what it checks is in the server's HTML
-      const current = page.locator('.sidebar a[aria-current="page"]')
+      const current = page.locator('.td-sidebar a[aria-current="page"]')
       await expect(current, path).toHaveCount(1)
       await expect(current, path).toHaveAttribute('href', path)
       await expect(page.locator('header nav a[aria-current]'), path).toHaveAttribute('href', section.href)
@@ -150,19 +150,19 @@ test('each docs page has its own description; the home page has no sidebar and n
   expect(descriptions.size).toBe(docs.length)
   await page.goto('/')
   await expect(page.locator('header nav a[aria-current]')).toHaveCount(0)
-  await expect(page.locator('.sidebar')).toHaveCount(0)
+  await expect(page.locator('.td-sidebar')).toHaveCount(0)
 })
 
 test('every sidebar link lands on a page, and the edit link points at its source', async ({ page }) => {
   await page.goto('/guide/what-is-clarusjs')
   for (const section of docSections) {
     await page.goto(section.href)
-    const hrefs = await page.locator('.sidebar details[data-group] ul a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
+    const hrefs = await page.locator('.td-sidebar details[data-group] ul a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
     expect(hrefs).toEqual(section.groups.flatMap((g) => pagesIn(g.items).map((i) => i.href)))
   }
   await page.goto('/guide/lists')
-  await expect(page.locator('a.edit')).toHaveAttribute('href', /\/packages\/docs\/src\/pages\/guide\/lists\.md$/) // a Markdown page
-  await expect(page.locator('.crumb')).toHaveText('Guide › Templates')
+  await expect(page.locator('a.td-edit')).toHaveAttribute('href', /\/packages\/docs\/src\/pages\/guide\/lists\.md$/) // a Markdown page
+  await expect(page.locator('.td-crumb')).toHaveText('Guide › Templates')
 })
 
 test('home: the "what ships" island switches @if branches in the browser', async ({ page }) => {
@@ -191,10 +191,10 @@ test('home: the "what ships" island switches @if branches in the browser', async
 
 test('a server-side @if in the layout: docs pages get the sidebar and breadcrumb, home does not', async ({ page }) => {
   await page.goto('/guide/islands')
-  await expect(page.locator('.crumb')).toHaveText('Guide › Interactivity')
+  await expect(page.locator('.td-crumb')).toHaveText('Guide › Interactivity')
   await page.goto('/')
-  await expect(page.locator('.crumb')).toHaveCount(0)
-  await expect(page.locator('main.home')).toHaveCount(1)
+  await expect(page.locator('.td-crumb')).toHaveCount(0)
+  await expect(page.locator('main.td-home')).toHaveCount(1)
 })
 
 test('home: the list island adds and removes rows by key, with @empty', async ({ page }) => {
@@ -230,8 +230,8 @@ test('previous and next follow sidebar order within each section', async ({ page
     const items = section.groups.flatMap((g) => pagesIn(g.items))
     for (const [i, item] of items.entries()) {
       await page.goto(item.href)
-      const prev = page.locator('.pager a.prev')
-      const next = page.locator('.pager a.next')
+      const prev = page.locator('.td-pager a.td-prev')
+      const next = page.locator('.td-pager a.td-next')
       if (i === 0) await expect(prev, item.href).toHaveCount(0)
       else await expect(prev, item.href).toHaveAttribute('href', items[i - 1]!.href)
       if (i === items.length - 1) await expect(next, item.href).toHaveCount(0)
@@ -258,12 +258,12 @@ test('the sidebar is generated from the pages: each Markdown page sits in its fr
 
 test('a verbatim element in a Markdown page shows its text as written', async ({ page }) => {
   await page.goto('/guide/holes')
-  await expect(page.locator('.lead code').first()).toHaveText('{{ }}')
+  await expect(page.locator('.td-lead code').first()).toHaveText('{{ }}')
 })
 
 test('#1167: each callout kind reads a token for its edge and background, defaulting to the old colours', async ({ page }) => {
   await page.goto('/guide/attributes')
-  const tip = page.locator('aside.callout.tip').first()
+  const tip = page.locator('aside.td-callout.tip').first()
   const look = () => tip.evaluate((el) => [getComputedStyle(el).borderLeftColor, getComputedStyle(el).backgroundColor])
   const [edge, background] = await look()
   expect(edge).toBe('rgb(47, 158, 110)') // #2f9e6e, as before
@@ -274,9 +274,9 @@ test('#1167: each callout kind reads a token for its edge and background, defaul
 
 test('named slot: a callout shows its filled title, or the fallback from its type', async ({ page }) => {
   await page.goto('/guide/state')
-  await expect(page.locator('.callout.warning .callout-title')).toHaveText('Island props and state are public')
+  await expect(page.locator('.td-callout.warning .callout-title')).toHaveText('Island props and state are public')
   await page.goto('/guide/attributes')
-  await expect(page.locator('.callout.tip .callout-title')).toHaveText('Tip')
+  await expect(page.locator('.td-callout.tip .callout-title')).toHaveText('Tip')
 })
 
 test('phone width: the page list is a drawer from ☰ that works without JavaScript (native popover)', async ({ browser }) => {
@@ -284,13 +284,13 @@ test('phone width: the page list is a drawer from ☰ that works without JavaScr
   const page = await context.newPage()
   await page.goto('/guide/lists')
   // The section links live in the drawer on phones, not in the header.
-  await expect(page.locator('.site-header .top-nav')).toBeHidden()
-  const sidebar = page.locator('.sidebar')
+  await expect(page.locator('.td-site-header .td-top-nav')).toBeHidden()
+  const sidebar = page.locator('.td-sidebar')
   await expect(sidebar).toBeHidden()
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(sidebar).toBeVisible()
   await expect(sidebar.locator('a[aria-current="page"]')).toHaveText('Lists')
-  await expect(sidebar.locator('.sidebar-links')).toContainText('GitHub') // the header's links live in the drawer
+  await expect(sidebar.locator('.td-sidebar-links')).toContainText('GitHub') // the header's links live in the drawer
   await page.keyboard.press('Escape')
   await expect(sidebar).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -320,7 +320,7 @@ test('external stores (#884): two islands share a Zustand-shaped store through f
   await counters.first().locator('button').click()
   await expect(counters.locator('button')).toHaveText(['Clicked 2 times', 'Clicked 2 times'])
   // Away and back by fragment navigation: the server rendered 0; the islands read the store when they attach.
-  await page.locator('.sidebar a[href="/guide/stores"]').click()
+  await page.locator('.td-sidebar a[href="/guide/stores"]').click()
   await expect(page.locator('h1')).toHaveText('Shared stores')
   await page.locator('#content').getByRole('link', { name: 'External stores', exact: true }).click()
   await expect(page.locator('h1')).toHaveText('External stores')
@@ -336,7 +336,7 @@ test('#1207: the chrome\'s buttons and inputs use the page\'s font, and the them
   await page.goto('/guide/islands')
   const fonts = await page.evaluate(() => {
     const font = (el: Element | null) => el && getComputedStyle(el).fontFamily
-    return { body: font(document.body), toggle: font(document.querySelector('.theme-toggle')), search: font(document.querySelector('.site-header .search-button')) }
+    return { body: font(document.body), toggle: font(document.querySelector('.td-theme-toggle')), search: font(document.querySelector('.td-site-header .td-search-button')) }
   })
   expect(fonts.toggle).toBe(fonts.body)
   expect(fonts.search).toBe(fonts.body)
@@ -394,8 +394,8 @@ test('copy buttons load on first click and copy their sample', async ({ page, co
   await page.goto('/guide/getting-started')
   await page.waitForLoadState('networkidle')
   expect(chunks).toEqual([])
-  const sample = page.locator('.sample').first()
-  const button = sample.locator('button.copy')
+  const sample = page.locator('.td-sample').first()
+  const button = sample.locator('button.td-copy')
   await button.click() // loads the island; the click is replayed once it attaches
   await expect(button).toHaveText('Copied')
   expect(chunks).toHaveLength(1)
@@ -487,7 +487,7 @@ test('release notes: one prerendered page per version in the changelog (a dynami
   await expect(page.locator('.changes code').first()).toBeVisible()
   await expect(page.locator('.changes a[href*="/pull/"]').first()).toBeVisible()
   // Its edit link opens the version page's own source, not the index's.
-  await expect(page.locator('a.edit')).toHaveAttribute('href', /\/src\/pages\/releases\/\[version\]\.tscl$/)
+  await expect(page.locator('a.td-edit')).toHaveAttribute('href', /\/src\/pages\/releases\/\[version\]\.tscl$/)
   expect((await page.goto('/releases/9.9.9'))?.status()).toBe(404)
 })
 
@@ -525,8 +525,8 @@ test('package-manager tabs: one choice switches every group and is remembered ac
   await expect(groups.nth(1).locator('code')).toHaveText(/^npm run dev /) // the other group followed
   await expect(groups.nth(1).getByRole('tab', { name: 'npm', exact: true })).toHaveAttribute('aria-selected', 'true')
   // The copy button copies what is shown.
-  await groups.first().locator('button.copy').click()
-  await expect(groups.first().locator('button.copy')).toHaveText('Copied')
+  await groups.first().locator('button.td-copy').click()
+  await expect(groups.first().locator('button.td-copy')).toHaveText('Copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('mkdir my-site && cd my-site\nnpm init -y\nnpm install clarusjs\nnpm install -D vite')
   // Remembered on the next page.
   await page.goto('/guide/type-checking')
@@ -656,17 +656,17 @@ test('fragment navigation: no reloads, title and sidebar follow, the theme toggl
   await toggle.locator('button').click() // system → light
   await page.evaluate(() => { (window as { __kept?: Element | null }).__kept = document.querySelector('[data-cl-persist="theme"] cl-island') })
 
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page).toHaveURL(/\/guide\/lists$/)
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect(page).toHaveTitle('Lists · clarusjs')
-  await expect(page.locator('.sidebar a[aria-current="page"]')).toHaveText('Lists')
+  await expect(page.locator('.td-sidebar a[aria-current="page"]')).toHaveText('Lists')
   // The same toggle element, still on "light".
   expect(await page.evaluate(() => (window as { __kept?: Element | null }).__kept === document.querySelector('[data-cl-persist="theme"] cl-island'))).toBe(true)
   await expect(toggle.locator('button')).toHaveAttribute('aria-label', /light/)
 
   // Islands on the new page attach: the package-manager tabs on Getting started.
-  await page.locator('.sidebar a[href="/guide/getting-started"]').click()
+  await page.locator('.td-sidebar a[href="/guide/getting-started"]').click()
   await expect(page.locator('h1')).toHaveText('Getting started')
   await expect(page.locator('cl-island[c="pm"]').first()).toHaveAttribute('data-cl-ready', '')
 
@@ -684,7 +684,7 @@ test('fragment navigation sets <html> lang and dir from the page that arrives', 
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]').first()).toHaveAttribute('data-cl-ready', '')
   await page.evaluate(() => { document.documentElement.lang = 'xx'; document.documentElement.dir = 'rtl' })
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   expect(await page.evaluate(() => document.documentElement.dir)).toBe('')
@@ -701,7 +701,7 @@ test('fragment navigation applies an arriving dir and clears lang when the page 
   })
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]').first()).toHaveAttribute('data-cl-ready', '')
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('')
@@ -716,7 +716,7 @@ test('fragment navigation reaches server routes; client routes and failures load
   const documents: string[] = []
   page.on('request', (req) => { if (req.resourceType() === 'document') documents.push(new URL(req.url()).pathname) })
   await page.goto('/guide/rendering-modes')
-  await page.locator('.content a[href="/server-demo"]').first().click() // the page's link (the sidebar's sits in a collapsed group)
+  await page.locator('.td-content a[href="/server-demo"]').first().click() // the page's link (the sidebar's sits in a collapsed group)
   await expect(page.locator('h1')).toHaveText('Server demo')
   await expect(page.locator('#pill-html')).toHaveText(/^<span class="pill cl-c-pill-[a-z0-9]+">guest<\/span>$/) // rendered by the server for this request
   expect(documents).toEqual(['/guide/rendering-modes'])
@@ -764,7 +764,7 @@ test('#807: in <style scoped>, a plain .class rule styles the component\'s own t
 
 test('component styles: scoped with @scope, from one stylesheet, not leaking', async ({ page }) => {
   await page.goto('/guide/state')
-  const warning = page.locator('aside.callout.warning')
+  const warning = page.locator('aside.td-callout.warning')
   await expect(warning).toHaveClass(/\bcl-c-callout-[a-z0-9]+\b/)
   expect(await warning.evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe('rgb(201, 138, 18)')
   expect(await warning.locator('p').last().evaluate((el) => getComputedStyle(el).marginBottom)).toBe('0px')
@@ -798,7 +798,7 @@ test('no theme flash: the saved theme is on <html> before any module script runs
 test('the saved theme survives fragment navigation and client routes (the router runs inline head scripts)', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.setItem('clarusjs-theme', 'dark') } catch {} })
   await page.goto('/guide/holes')
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   // On a client route, block the theme toggle's own code: only the page's inline head script can set the theme.
@@ -816,7 +816,7 @@ test('the theme and site stylesheets go through Vite: imported by the layouts, h
   expect(hrefs[1]).toMatch(/^\/assets\/.*docs-[\w-]+\.css$/) // this site's own, after the theme so it can override
   expect(hrefs[2]).toMatch(/^\/assets\/cl-styles-[\w-]+\.css$/)
   expect((await page.request.get('/docs.css')).status()).toBe(404) // no longer a raw public file
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.site-header')!).borderBottomStyle)).toBe('solid')
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.td-site-header')!).borderBottomStyle)).toBe('solid')
 })
 
 test('#1125: every page is one document, <html> first and every stylesheet in <head> (the layout guide\'s rule)', async ({ page }) => {
@@ -839,7 +839,7 @@ test('last updated: each page shows the last commit date of its source file from
   for (const [path, file] of [['/guide/lists', 'guide/lists.md'], ['/guide/verbatim', 'guide/verbatim.tscl']]) {
     const seconds = Number(execFileSync('git', ['log', '-1', '--format=%ct', '--', file], { cwd: resolve(import.meta.dirname, '../src/pages'), encoding: 'utf8' }))
     await page.goto(path)
-    const time = page.locator('.page-footer p.updated time')
+    const time = page.locator('.td-page-footer p.td-updated time')
     await expect(time, path).toHaveAttribute('datetime', new Date(seconds * 1000).toISOString())
     await expect(time, path).toHaveText(new Date(seconds * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }))
   }
@@ -853,7 +853,7 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
     if (r.resourceType() === 'document') documents.push(new URL(r.url()).pathname)
   })
   await page.goto('/guide/holes')
-  const dialog = page.locator('dialog.search-dialog')
+  const dialog = page.locator('dialog.td-search-dialog')
   await expect(dialog).not.toBeVisible()
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
   await page.keyboard.press('Control+k')
@@ -886,27 +886,27 @@ test('search: Ctrl+K opens a modal, results load from small index files, arrows 
   await expect(dialog).not.toBeVisible()
   // The header's button opens the same dialog (at every width); while it's open, the page behind is inert
   // (focus stays inside).
-  await page.locator('.site-header .search-button').click()
+  await page.locator('.td-site-header .td-search-button').click()
   await expect(dialog).toBeVisible()
   for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
   expect(await page.evaluate(() => !!document.activeElement?.closest('dialog'))).toBe(true)
-  expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
+  expect((await (await axe(page)).include('dialog.td-search-dialog').analyze()).violations).toEqual([])
 })
 
 test('#916: search results pass axe: each result is the option itself, not a link inside one', async ({ page }) => {
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
   await page.keyboard.press('Control+k')
-  const dialog = page.locator('dialog.search-dialog')
+  const dialog = page.locator('dialog.td-search-dialog')
   await dialog.getByRole('combobox', { name: 'Search the docs' }).fill('fragment navig')
   await expect(dialog.getByRole('option').first()).toContainText('Fragment navigation')
-  expect((await (await axe(page)).include('dialog.search-dialog').analyze()).violations).toEqual([])
+  expect((await (await axe(page)).include('dialog.td-search-dialog').analyze()).violations).toEqual([])
 })
 
 test('#916: an in-page jump puts its heading below the sticky header, not under it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/guide/islands#cleaning-up')
-  const header = (await page.locator('header.site-header').boundingBox())!
+  const header = (await page.locator('header.td-site-header').boundingBox())!
   const heading = (await page.locator('#cleaning-up').boundingBox())!
   expect(heading.y).toBeGreaterThanOrEqual(header.y + header.height)
   expect(heading.y + heading.height).toBeLessThanOrEqual(800 / 2) // and it was jumped to: near the top, not left below
@@ -916,29 +916,29 @@ test('#916: on a short screen (a landscape phone) the headers and the lesson bar
   await page.setViewportSize({ width: 844, height: 390 })
   // A docs page: scrolled, its header has gone; a jump still lands its heading at the top, in view.
   await page.goto('/guide/islands#cleaning-up')
-  expect((await page.locator('header.site-header').boundingBox())!.y).toBeLessThan(0)
+  expect((await page.locator('header.td-site-header').boundingBox())!.y).toBeLessThan(0)
   const heading = (await page.locator('#cleaning-up').boundingBox())!
   expect(heading.y).toBeGreaterThanOrEqual(0)
   expect(heading.y + heading.height).toBeLessThanOrEqual(390 / 2)
   // A lesson: the bar is after the lesson, not over it, and the lesson header scrolls away.
   await page.goto('/learn/first-page')
-  const bar = page.locator('.lesson-bar')
+  const bar = page.locator('.td-lesson-bar')
   await expect(bar).toBeVisible()
   expect((await bar.boundingBox())!.y).toBeGreaterThanOrEqual(390)
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-  expect((await page.locator('.lesson-header').boundingBox())!.y).toBeLessThan(0)
+  expect((await page.locator('.td-lesson-header').boundingBox())!.y).toBeLessThan(0)
   await expect(bar).toBeInViewport()
   // A taller screen keeps them in place.
   await page.setViewportSize({ width: 844, height: 800 })
-  await expect(page.locator('.lesson-header')).toBeInViewport()
+  await expect(page.locator('.td-lesson-header')).toBeInViewport()
   expect((await bar.boundingBox())!.y + (await bar.boundingBox())!.height).toBeCloseTo(800, 0)
 })
 
 test('review #1471: on a short, narrow screen the step segments stay on the lesson header\'s bottom edge', async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 400 })
   await page.goto('/learn/first-page')
-  const header = (await page.locator('.lesson-header').boundingBox())!
-  const segments = (await page.locator('.lesson-header .segments').boundingBox())!
+  const header = (await page.locator('.td-lesson-header').boundingBox())!
+  const segments = (await page.locator('.td-lesson-header .td-segments').boundingBox())!
   expect(Math.abs(segments.y + segments.height / 2 - (header.y + header.height))).toBeLessThanOrEqual(2) // its border: 1px
 })
 
@@ -968,7 +968,7 @@ test('#916: inline code wraps at 320px instead of widening the page', async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   // Only what would overflow breaks: at 375px the file names in the routes table stay whole (the table scrolls).
   await page.setViewportSize({ width: 375, height: 800 })
-  const lines = await page.locator('.content table code').evaluateAll((codes) => codes.map((c) => c.getClientRects().length))
+  const lines = await page.locator('.td-content table code').evaluateAll((codes) => codes.map((c) => c.getClientRects().length))
   expect(lines.length).toBeGreaterThan(0)
   expect(lines.every((n) => n === 1)).toBe(true)
 })
@@ -976,14 +976,14 @@ test('#916: inline code wraps at 320px instead of widening the page', async ({ p
 test('#1169: a Markdown table fills the column as a table; its wrapper scrolls it on a phone and takes focus', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/docs-sites/customizing') // its token tables are Markdown
-  const wrap = page.locator('.content .table-wrap').first()
+  const wrap = page.locator('.td-content .table-wrap').first()
   const table = wrap.locator('> table')
   expect(await table.evaluate((t) => getComputedStyle(t).display)).toBe('table')
   // width: 100% holds now: a site's frame on the table spans the column, not just its columns
   expect(await table.evaluate((t) => Math.round(t.getBoundingClientRect().width))).toBe(await wrap.evaluate((w) => w.clientWidth))
   // On a phone the wide one scrolls inside its wrapper, not the page, and its wrapper takes focus
   await page.setViewportSize({ width: 375, height: 800 })
-  const wraps = page.locator('.content .table-wrap')
+  const wraps = page.locator('.td-content .table-wrap')
   const scrolling = await wraps.evaluateAll((ws) => ws.findIndex((w) => w.scrollWidth > w.clientWidth))
   expect(scrolling).toBeGreaterThanOrEqual(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
@@ -994,7 +994,7 @@ test('#1169: a Markdown table fills the column as a table; its wrapper scrolls i
 test('#916: a <summary> gets the focus ring, like links and buttons', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/routing')
-  const summary = page.locator('.toc-inline > summary')
+  const summary = page.locator('.td-toc-inline > summary')
   await summary.focus()
   const ring = await summary.evaluate((el) => ({ visible: el.matches(':focus-visible'), style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth }))
   expect(ring).toEqual({ visible: true, style: 'solid', width: '2px' })
@@ -1003,8 +1003,8 @@ test('#916: a <summary> gets the focus ring, like links and buttons', async ({ p
 test("#916: the inline contents' links are 24px targets, the first one too (it sits right under the summary)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/guide/routing')
-  await page.locator('.toc-inline > summary').click()
-  const heights = await page.locator('.toc-inline a').evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height))
+  await page.locator('.td-toc-inline > summary').click()
+  const heights = await page.locator('.td-toc-inline a').evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height))
   expect(heights.length).toBeGreaterThan(1)
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(24)
 })
@@ -1016,7 +1016,7 @@ test('#916: copy buttons are named by their block, and "Copied" is announced pol
   const button = block.getByRole('button', { name: 'Copy code: vite.config.ts' })
   await expect(button).toBeVisible()
   // An untitled block is named by its language.
-  await expect(page.locator('.code-block.language-sh').first().locator('button.copy')).toHaveAccessibleName('Copy code: sh')
+  await expect(page.locator('.code-block.language-sh').first().locator('button.td-copy')).toHaveAccessibleName('Copy code: sh')
   await button.click()
   await expect(block.getByRole('status')).toHaveText('Copied')
   await expect(button).toHaveAccessibleName('Copy code: vite.config.ts') // the name stays; the region speaks
@@ -1026,7 +1026,7 @@ test('search: the focused input draws one indicator, its accent bottom line, not
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
   await page.keyboard.press('Control+k')
-  const input = page.locator('dialog.search-dialog').getByRole('combobox', { name: 'Search the docs' })
+  const input = page.locator('dialog.td-search-dialog').getByRole('combobox', { name: 'Search the docs' })
   await input.click()
   await expect(input).toBeFocused()
   const style = await input.evaluate((el) => {
@@ -1087,13 +1087,13 @@ test('navigation hooks: beforeNavigate cancels a link click, navigate() leaves a
   await page.goto('/guide/navigation')
   await expect(page.locator('cl-island[c="leave-guard"]')).toHaveAttribute('data-cl-ready', '')
   await page.locator('#leave-note').fill('draft')
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page.getByRole('alert')).toContainText('unsaved note')
   await expect(page).toHaveURL(/\/guide\/navigation$/) // cancelled: still here
   await page.getByRole('button', { name: 'Leave anyway' }).click()
   await expect(page.locator('h1')).toHaveText('Lists')
   // The island was swapped out with its page: its hook no longer stops anything.
-  await page.locator('.sidebar a[href="/guide/holes"]').click()
+  await page.locator('.td-sidebar a[href="/guide/holes"]').click()
   await expect(page.locator('h1')).toHaveText('Holes')
 })
 
@@ -1101,7 +1101,7 @@ test('transitions: <html data-cl-navigating> shows the phase while a fragment lo
   await page.route('**/guide/lists/index.frag.html', async (route) => { await new Promise((done) => setTimeout(done, 600)); await route.continue() })
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page.locator('html')).toHaveAttribute('data-cl-navigating', 'loading')
   await expect(page.locator('h1')).toHaveText('Lists')
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
@@ -1121,7 +1121,7 @@ test('transitions: the loading bar stays hidden for the first 150 ms of a page c
       new MutationObserver((_, o) => { o.disconnect(); const first = look(); setTimeout(() => done([first, look()]), 300) })
         .observe(document.documentElement, { attributeFilter: ['data-cl-navigating'] })
     }))
-    await page.locator('.sidebar a[href="/guide/lists"]').click()
+    await page.locator('.td-sidebar a[href="/guide/lists"]').click()
     const [start, later] = await bar
     if (reducedMotion == 'reduce') expect([start, later]).toEqual(['0 matrix(1, 0, 0, 1, 0, 0)', '0.6 matrix(1, 0, 0, 1, 0, 0)'])
     else expect(start).toBe('1 matrix(0, 0, 0, 1, 0, 0)'), expect(later).not.toBe(start) // grows from nothing
@@ -1141,7 +1141,7 @@ test('navigation: the next page\'s island chunks are requested before it swaps i
   let fetched = 0
   page.on('request', (req) => { if (new URL(req.url()).pathname === chunk) fetched++ })
   const requested = page.waitForRequest((req) => new URL(req.url()).pathname === chunk)
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await requested
   await expect(page.locator('h1')).toHaveText('Navigation') // still held by beforeSwap
   await expect(page.locator('h1')).toHaveText('Lists')
@@ -1155,7 +1155,7 @@ test('transitions: beforeSwap holds the page change, the navigating store shows 
   await expect(demo).toHaveAttribute('data-cl-ready', '')
   await expect(demo.locator('.swap-status')).toHaveText('Idle')
   await demo.getByRole('checkbox').check()
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(demo.locator('.swap-status')).toHaveText('Going to /guide/lists: swapping')
   await expect(page.locator('html')).toHaveAttribute('data-cl-navigating', 'swapping')
   await expect(page.locator('h1')).toHaveText('Navigation') // held by beforeSwap
@@ -1208,7 +1208,7 @@ test('abort: the URL is held while a page loads; Stop cancels its request and le
   await page.goto('/guide/navigation')
   const demo = page.locator('cl-island[c="swap-demo"]')
   await expect(demo).toHaveAttribute('data-cl-ready', '')
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page.locator('html')).toHaveAttribute('data-cl-navigating', 'loading')
   await expect(page).toHaveURL(/\/guide\/navigation$/) // held: not committed while loading
   await demo.getByRole('button', { name: 'Stop' }).click()
@@ -1218,7 +1218,7 @@ test('abort: the URL is held while a page loads; Stop cancels its request and le
   await expect(page.locator('h1')).toHaveText('Navigation')
   await expect.poll(() => failed).toContain('/guide/lists/index.frag.html') // the request was cancelled
   // The next navigation works as usual, and its URL changes once the page is in.
-  await page.locator('.sidebar a[href="/guide/holes"]').click()
+  await page.locator('.td-sidebar a[href="/guide/holes"]').click()
   await expect(page.locator('h1')).toHaveText('Holes')
   await expect(page).toHaveURL(/\/guide\/holes$/)
 })
@@ -1228,7 +1228,7 @@ test('error pages: the 500 page renders at /500 and as 500.html, with links that
   expect(readFileSync(new URL('../dist/client/500.html', import.meta.url), 'utf8')).toContain('Something went wrong')
   await page.goto('/500')
   await expect(page.locator('h1')).toHaveText('Something went wrong')
-  await expect(page.locator('.lead')).toContainText('error 500')
+  await expect(page.locator('.td-lead')).toContainText('error 500')
   await page.getByRole('link', { name: 'Get started' }).first().click()
   await expect(page).toHaveURL(/\/guide\/getting-started$/)
 })
@@ -1239,8 +1239,8 @@ test('client routes: a first render that fails shows the site\'s 500 or 404 page
   await expect(page.locator('h1')).toHaveText('Something went wrong')
   await expect(page).toHaveURL(/\/tour\/2$/)
   await expect(page.locator('cl-island[c="theme-toggle"]')).toHaveAttribute('data-cl-ready', '')
-  await expect(page.locator('.site-header')).toBeVisible() // styled: the shell links the error pages' stylesheets
-  expect(await page.locator('.site-header').evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
+  await expect(page.locator('.td-site-header')).toBeVisible() // styled: the shell links the error pages' stylesheets
+  expect(await page.locator('.td-site-header').evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
   await page.route('**/tour/3/__data.json', (route) => route.fulfill({ status: 404, body: 'gone' }))
   await page.goto('/tour/3')
   await expect(page.locator('h1')).toHaveText('Page not found')
@@ -1254,7 +1254,7 @@ test('view transitions: a page change runs inside document.startViewTransition, 
     ;(window as { __vt?: number }).__vt = 0
     document.startViewTransition = ((update: () => Promise<void>) => { (window as { __vt?: number }).__vt!++; return start(update) }) as typeof document.startViewTransition
   })
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   await expect(page.locator('h1')).toHaveText('Lists')
   expect(await page.evaluate(() => (window as { __vt?: number }).__vt)).toBe(1)
   await expect(page.locator('cl-island[c="view-transitions"]')).toHaveAttribute('data-cl-ready', '') // kept across swaps
@@ -1277,7 +1277,7 @@ test('view transitions demo: the named card is on both pages, larger on the seco
   await expect(card).toHaveCSS('view-transition-name', 'vt-demo-card')
   expect((await card.boundingBox())!.width).toBeGreaterThan(small.width * 2)
   // Not in the sidebar: a demo, linked from the animations guide.
-  await expect(page.locator('.sidebar a[href="/demos/view-transitions/one"]')).toHaveCount(0)
+  await expect(page.locator('.td-sidebar a[href="/demos/view-transitions/one"]')).toHaveCount(0)
 })
 
 test('inputs: a nested island gets new props in place, keeping its own state', async ({ page }) => {
@@ -1468,16 +1468,16 @@ test('lesson without JavaScript: a plain page, every step shown, segments jump t
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/learn/first-page')
-  await expect(page.locator('.lesson-header .eyebrow')).toHaveText(/^Learn · Lesson 1 of \d+$/)
+  await expect(page.locator('.td-lesson-header .td-eyebrow')).toHaveText(/^Learn · Lesson 1 of \d+$/)
   await expect(page.locator('main .step')).toHaveCount(6)
   for (const step of await page.locator('main .step').all()) await expect(step).toBeVisible()
-  await expect(page.locator('.segments a')).toHaveText(['Read', 'Create', 'Write', 'Run', 'Quiz', 'Done'])
+  await expect(page.locator('.td-segments a')).toHaveText(['Read', 'Create', 'Write', 'Run', 'Quiz', 'Done'])
   // The quiz: radios to pick, and the answer in a <details> to open.
   const quiz = page.locator('.quiz')
   await quiz.getByRole('radio', { name: 'src/pages/about.tscl' }).check()
   await quiz.locator('summary', { hasText: 'Show the answer' }).click()
   await expect(quiz.locator('.quiz-correct')).toHaveText('Answer: src/pages/about.tscl')
-  await expect(page.locator('.lesson-bar')).toBeHidden()
+  await expect(page.locator('.td-lesson-bar')).toBeHidden()
   await context.close()
 })
 
@@ -1494,22 +1494,22 @@ test('lesson: one step at a time, Continue and Back, the URL and the segments fo
   await expect(visible.locator('h2')).toHaveText(/^Create/)
   await expect(page).toHaveURL(/#create$/)
   await expect(page.locator('#create')).toBeFocused()
-  await expect(page.locator('.segments li.done')).toHaveCount(1)
-  await expect(page.locator('.segments li.current a')).toHaveAttribute('aria-current', 'step')
-  await expect(page.locator('.segments a[aria-current]')).toHaveCount(1)
+  await expect(page.locator('.td-segments li.done')).toHaveCount(1)
+  await expect(page.locator('.td-segments li.current a')).toHaveAttribute('aria-current', 'step')
+  await expect(page.locator('.td-segments a[aria-current]')).toHaveCount(1)
   await bar.getByRole('button', { name: 'Back' }).click()
   await expect(visible.locator('h2')).toHaveText(/^Read/)
   // A segment link (or any #hash in a step) shows that step.
-  await page.locator('.segments a[href="#run"]').click()
+  await page.locator('.td-segments a[href="#run"]').click()
   await expect(visible.locator('h2')).toHaveText(/^Run/)
   // Opened at a step: that step; the last step's button finishes the lesson.
   await page.goto('/learn/first-page#done')
   await expect(visible.locator('h2')).toHaveText(/^Done/)
   await expect(bar.getByRole('status')).toHaveText('Step 6 of 6: Done')
-  const finish = bar.locator('button.primary')
+  const finish = bar.locator('button.td-primary')
   await expect(finish).toHaveText(/^(Next lesson|Finish)$/)
   // The bar never covers the lesson's end: the page leaves room for it.
-  const room = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('main.lesson')!).paddingBottom))
+  const room = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('main.td-lesson')!).paddingBottom))
   expect(room).toBeGreaterThanOrEqual((await bar.boundingBox())!.height)
   expect((await (await axe(page)).analyze()).violations).toEqual([])
 })
@@ -1518,10 +1518,10 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   await page.goto('/learn/first-page#quiz')
   const bar = page.getByRole('region', { name: 'Lesson actions' })
   await expect(page.locator('cl-island[c="quiz-choices"]')).toHaveAttribute('data-cl-ready', '')
-  const primary = bar.locator('button.primary')
+  const primary = bar.locator('button.td-primary')
   await expect(primary).toHaveText('Check')
   // The quiz's own button and announcement step aside: the bar does both.
-  await expect(page.locator('.quiz-check')).toBeHidden()
+  await expect(page.locator('.td-quiz-check')).toBeHidden()
   await primary.click()
   await expect(bar.getByRole('status')).toContainText('Pick an answer')
   await expect(primary).toHaveText('Check')
@@ -1531,7 +1531,7 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   await expect(bar.getByRole('status')).toContainText('The answer is: src/pages/about.tscl.')
   // #916 item 9: said once, by the bar: the quiz's own status is out of the accessibility tree in a lesson.
   await expect(page.getByRole('status').filter({ hasText: 'Not quite' })).toHaveCount(1)
-  await expect(page.locator('.lesson-bar')).toHaveClass(/\bbad\b/)
+  await expect(page.locator('.td-lesson-bar')).toHaveClass(/\bbad\b/)
   // Right and wrong are said in words, not only in colour.
   await expect(page.locator('.quiz-options label.wrong')).toHaveText(/src\/about\.html\s*✗ Your pick/)
   await expect(page.locator('.quiz-options label.right')).toHaveText(/src\/pages\/about\.tscl\s*✓ Right answer/)
@@ -1542,34 +1542,34 @@ test('lesson quiz: the bar checks it, says how it went in green or red, then con
   expect((await (await axe(page)).analyze()).violations).toEqual([])
   await primary.click()
   await expect(page.locator('main .step:visible h2')).toHaveText(/^Done/)
-  await expect(page.locator('.lesson-bar')).not.toHaveClass(/\b(ok|bad)\b/)
+  await expect(page.locator('.td-lesson-bar')).not.toHaveClass(/\b(ok|bad)\b/)
 })
 
 test('lesson quiz, right answer: the bar turns green', async ({ page }) => {
   await page.goto('/learn/first-page#quiz')
   await expect(page.locator('cl-island[c="quiz-choices"]')).toHaveAttribute('data-cl-ready', '')
   await page.getByRole('radio', { name: 'src/pages/about.tscl' }).check()
-  await page.locator('.lesson-bar button.primary').click()
-  await expect(page.locator('.lesson-bar')).toHaveClass(/\bok\b/)
+  await page.locator('.td-lesson-bar button.td-primary').click()
+  await expect(page.locator('.td-lesson-bar')).toHaveClass(/\bok\b/)
   await expect(page.getByRole('region', { name: 'Lesson actions' }).getByRole('status')).toContainText('Correct!')
 })
 
 test('progress: a lesson done, its quiz right, XP and badges on the progress page, the sidebar marks it, Reset', async ({ page }) => {
   await page.goto('/learn/progress')
-  const board = page.locator('.progress-board')
-  await expect(board.locator('.progress-stats')).toContainText(/XP\s*0/)
-  await expect(board.locator('.progress-stats')).toContainText(/Lessons\s*0 of 6/)
-  await expect(board.locator('.progress-stats')).toContainText('no quizzes answered yet')
-  await expect(page.locator('.sidebar ul a[href="/learn/first-page"]')).toHaveAttribute('data-status', 'current')
-  await expect(page.locator('.sidebar ul a[href="/learn/first-page"] .status-note')).toHaveText(' (up next)')
-  await expect(page.locator('.site-header .xp-chip')).toHaveText(/0 XP/)
+  const board = page.locator('.td-progress-board')
+  await expect(board.locator('.td-progress-stats')).toContainText(/XP\s*0/)
+  await expect(board.locator('.td-progress-stats')).toContainText(/Lessons\s*0 of 6/)
+  await expect(board.locator('.td-progress-stats')).toContainText('no quizzes answered yet')
+  await expect(page.locator('.td-sidebar ul a[href="/learn/first-page"]')).toHaveAttribute('data-status', 'current')
+  await expect(page.locator('.td-sidebar ul a[href="/learn/first-page"] .td-status-note')).toHaveText(' (up next)')
+  await expect(page.locator('.td-site-header .td-xp-chip')).toHaveText(/0 XP/)
 
   await page.goto('/learn/first-page')
   const bar = page.getByRole('region', { name: 'Lesson actions' })
-  const primary = bar.locator('button.primary')
+  const primary = bar.locator('button.td-primary')
   await expect(page.locator('cl-island[c="quiz-choices"]')).toHaveAttribute('data-cl-ready', '')
   for (let i = 0; i < 4; i++) await primary.click() // Read, Create, Write, Run
-  await expect(page.locator('.lesson-header .xp-chip')).toHaveText(/40 XP/) // 10 a step, live
+  await expect(page.locator('.td-lesson-header .td-xp-chip')).toHaveText(/40 XP/) // 10 a step, live
   await page.getByRole('radio', { name: 'src/pages/about.tscl' }).check()
   await primary.click() // Check: right
   await primary.click() // Continue to Done
@@ -1578,13 +1578,13 @@ test('progress: a lesson done, its quiz right, XP and badges on the progress pag
   await expect(page).toHaveURL(/\/learn\/templates$/)
   await page.goto('/learn/progress')
   // 6 steps × 10 + the lesson 50 + a quiz right 20.
-  await expect(board.locator('.progress-stats')).toContainText(/XP\s*130/)
-  await expect(board.locator('.progress-stats')).toContainText(/Lessons\s*1 of 6/)
-  await expect(board.locator('.progress-stats')).toContainText('100% (1 of 1)')
-  await expect(board.locator('.badges li.earned strong')).toHaveText(['First lesson'])
-  await expect(page.locator('.sidebar ul a[href="/learn/first-page"]')).toHaveAttribute('data-status', 'done')
-  await expect(page.locator('.sidebar ul a[href="/learn/templates"]')).toHaveAttribute('data-status', 'current')
-  await expect(page.locator('.sidebar ul a[href="/learn/ship-it"]')).toHaveAttribute('data-status', 'locked')
+  await expect(board.locator('.td-progress-stats')).toContainText(/XP\s*130/)
+  await expect(board.locator('.td-progress-stats')).toContainText(/Lessons\s*1 of 6/)
+  await expect(board.locator('.td-progress-stats')).toContainText('100% (1 of 1)')
+  await expect(board.locator('.td-badges li.earned strong')).toHaveText(['First lesson'])
+  await expect(page.locator('.td-sidebar ul a[href="/learn/first-page"]')).toHaveAttribute('data-status', 'done')
+  await expect(page.locator('.td-sidebar ul a[href="/learn/templates"]')).toHaveAttribute('data-status', 'current')
+  await expect(page.locator('.td-sidebar ul a[href="/learn/ship-it"]')).toHaveAttribute('data-status', 'locked')
   // Stored in one versioned key, in this browser only.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('clarusjs-learn')!).v)).toBe(1)
   expect((await (await axe(page)).analyze()).violations).toEqual([])
@@ -1593,8 +1593,8 @@ test('progress: a lesson done, its quiz right, XP and badges on the progress pag
   await reset.click()
   await expect(board.getByRole('button', { name: 'Click again to erase your progress' })).toBeVisible()
   await board.getByRole('button', { name: 'Click again to erase your progress' }).click()
-  await expect(board.locator('.progress-stats')).toContainText(/XP\s*0/)
-  await expect(page.locator('.site-header .xp-chip')).toHaveText(/0 XP/)
+  await expect(board.locator('.td-progress-stats')).toContainText(/XP\s*0/)
+  await expect(page.locator('.td-site-header .td-xp-chip')).toHaveText(/0 XP/)
 })
 
 test('progress with storage blocked: the page says so, lessons still work; without JavaScript: plain links, no chip', async ({ browser }) => {
@@ -1604,7 +1604,7 @@ test('progress with storage blocked: the page says so, lessons still work; witho
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/learn/progress')
-  await expect(page.locator('.progress-note')).toContainText('storage is blocked')
+  await expect(page.locator('.td-progress-note')).toContainText('storage is blocked')
   await page.goto('/learn/first-page')
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.locator('main .step:visible h2')).toHaveText(/^Create/)
@@ -1614,9 +1614,9 @@ test('progress with storage blocked: the page says so, lessons still work; witho
   const plain = await browser.newContext({ javaScriptEnabled: false })
   const noJs = await plain.newPage()
   await noJs.goto('/learn/progress')
-  await expect(noJs.locator('.progress-note')).toContainText('with JavaScript on')
-  await expect(noJs.locator('.progress-lessons a')).toHaveText(['Install and a first page', 'Templates', 'Your first island', 'Pages and data', 'Markdown and the head', 'Ship it'])
-  await expect(noJs.locator('.xp-chip')).toBeHidden()
+  await expect(noJs.locator('.td-progress-note')).toContainText('with JavaScript on')
+  await expect(noJs.locator('.td-progress-lessons a')).toHaveText(['Install and a first page', 'Templates', 'Your first island', 'Pages and data', 'Markdown and the head', 'Ship it'])
+  await expect(noJs.locator('.td-xp-chip')).toBeHidden()
   await plain.close()
 })
 
@@ -1625,13 +1625,13 @@ test('the learning path: six lessons in order, each with steps, a quiz and links
   expect(lessons.map((l) => l.href)).toEqual(['/learn/first-page', '/learn/templates', '/learn/first-island', '/learn/pages-and-data', '/learn/markdown-and-head', '/learn/ship-it'])
   for (const [i, lesson] of lessons.entries()) {
     await page.goto(lesson.href + '#done')
-    await expect(page.locator('.lesson-header .eyebrow'), lesson.href).toHaveText(`Learn · Lesson ${i + 1} of 6`)
+    await expect(page.locator('.td-lesson-header .td-eyebrow'), lesson.href).toHaveText(`Learn · Lesson ${i + 1} of 6`)
     expect(await page.locator('main .step').count(), lesson.href).toBeGreaterThanOrEqual(4)
     await expect(page.locator('main .quiz'), lesson.href).toHaveCount(1)
     // The Done step points to the matching docs pages, and each link lands.
     const docs = await page.locator('main .step:visible a[href^="/guide/"], main .step:visible a[href^="/reference/"]').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
     expect(docs.length, lesson.href).toBeGreaterThan(0)
-    await expect(page.locator('.lesson-bar button.primary'), lesson.href).toHaveText(i < lessons.length - 1 ? 'Next lesson' : 'Finish')
+    await expect(page.locator('.td-lesson-bar button.td-primary'), lesson.href).toHaveText(i < lessons.length - 1 ? 'Next lesson' : 'Finish')
     for (const href of docs) expect((await page.request.get(href)).status(), `${lesson.href} → ${href}`).toBe(200)
   }
 })
@@ -1649,7 +1649,7 @@ test('home (#1204): the hero pairs the pitch with a console (the island beside i
   await page.goto('/')
   const hero = page.locator('.hero')
   await expect(hero.locator('.install code')).toHaveText('pnpm add clarusjs && pnpm add -D vite')
-  await expect(hero.locator('.install button.copy')).toHaveAccessibleName('Copy code: install')
+  await expect(hero.locator('.install button.td-copy')).toHaveAccessibleName('Copy code: install')
   const consoleBox = hero.locator('.hero-console')
   await expect(consoleBox.locator('cl-island[c="counter"]')).toHaveCount(1)
   await expect(consoleBox.locator('pre code')).toContainText('@input start: number = 0')
@@ -1660,15 +1660,15 @@ test('home (#1204): the hero pairs the pitch with a console (the island beside i
   const [pitchPhone, panelPhone] = [await hero.locator('.hero-pitch').boundingBox(), await consoleBox.boundingBox()]
   expect(panelPhone!.y).toBeGreaterThan(pitchPhone!.y + pitchPhone!.height - 1)
   // The footer already says how the site is built.
-  await expect(page.locator('main aside.callout')).toHaveCount(0)
+  await expect(page.locator('main aside.td-callout')).toHaveCount(0)
 })
 
 test('#1353 lesson: text keeps a readable measure, and the lesson title shows once', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await page.goto('/learn/first-page')
-  await expect(page.locator('.lesson-bar')).toBeVisible()
+  await expect(page.locator('.td-lesson-bar')).toBeVisible()
   // No visible paragraph is wider than 70 characters of its own font (the measure is 68ch).
-  const widest = await page.locator('main.lesson p:visible').evaluateAll((ps) =>
+  const widest = await page.locator('main.td-lesson p:visible').evaluateAll((ps) =>
     Math.max(...ps.map((p) => {
       const probe = Object.assign(document.createElement('span'), { textContent: '0'.repeat(70) })
       probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'
@@ -1680,16 +1680,16 @@ test('#1353 lesson: text keeps a readable measure, and the lesson title shows on
   )
   expect(widest).toBeLessThanOrEqual(1)
   // The h1 names the lesson; the header names the course (on a desktop the path beside it already does).
-  const h1 = (await page.locator('main.lesson h1').textContent())!.trim()
-  await expect(page.locator('.lesson-header')).not.toContainText(h1)
-  await expect(page.locator('.lesson-header .name')).toBeHidden()
+  const h1 = (await page.locator('main.td-lesson h1').textContent())!.trim()
+  await expect(page.locator('.td-lesson-header')).not.toContainText(h1)
+  await expect(page.locator('.td-lesson-header .td-name')).toBeHidden()
   await page.setViewportSize({ width: 390, height: 800 })
-  await expect(page.locator('.lesson-header .name')).toHaveText('Your first site')
+  await expect(page.locator('.td-lesson-header .td-name')).toHaveText('Your first site')
 })
 
 test('lesson: a #link to something inside a step opens that step and keeps the target', async ({ page }) => {
   await page.goto('/learn/pages-and-data')
-  await expect(page.locator('.lesson-bar')).toBeVisible()
+  await expect(page.locator('.td-lesson-bar')).toBeVisible()
   await page.evaluate(() => { location.hash = '#the-page' })
   await expect(page.locator('main .step:visible h2')).toHaveText(/^Route/)
   await expect(page).toHaveURL(/#the-page$/)
@@ -1700,7 +1700,7 @@ test('lesson: keyboard users see where focus went when a step opens; a mouse cli
   await page.goto('/learn/first-page')
   // The bar's island must be attached before the keypress, or Enter lands on a button with no handler yet (#291).
   await expect(page.locator('cl-island[c="lesson-bar"]')).toHaveAttribute('data-cl-ready', '')
-  const continueButton = page.locator('.lesson-bar button.primary')
+  const continueButton = page.locator('.td-lesson-bar button.td-primary')
   await continueButton.focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('#create')).toBeFocused()
@@ -1714,7 +1714,7 @@ test('fragment navigation: a replaceState while the next page loads still shows 
   await page.route('**/guide/lists/index.frag.html', async (route) => { await new Promise((done) => setTimeout(done, 600)); await route.continue() })
   await page.goto('/guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
-  await page.locator('.sidebar a[href="/guide/lists"]').click()
+  await page.locator('.td-sidebar a[href="/guide/lists"]').click()
   // While it loads (the URL is held), the page changes its own URL: the clicked page still shows.
   await expect(page.locator('html')).toHaveAttribute('data-cl-navigating', 'loading')
   await page.evaluate(() => history.replaceState(null, '', location.pathname + '#top'))
@@ -1736,10 +1736,10 @@ test('a Markdown page renders in the layout, with anchors, a component and the r
   await expect(page.locator('h1')).toHaveText(/What is clarusjs\?/)
   await expect(page).toHaveTitle('What is clarusjs? · clarusjs')
   await expect(page.locator('h2#what-makes-it-different a.header-anchor')).toHaveAttribute('href', '#what-makes-it-different')
-  await expect(page.locator('.sidebar a[aria-current="page"]')).toHaveText('What is clarusjs?')
-  await expect(page.locator('aside.callout.info').filter({ hasText: 'built with clarusjs' })).toContainText('This page is written in Markdown.')
+  await expect(page.locator('.td-sidebar a[aria-current="page"]')).toHaveText('What is clarusjs?')
+  await expect(page.locator('aside.td-callout.info').filter({ hasText: 'built with clarusjs' })).toContainText('This page is written in Markdown.')
   await expect(page.locator('main li code').first()).toHaveText('<script>')
-  await expect(page.locator('a.edit')).toHaveAttribute('href', /\/src\/pages\/guide\/what-is-clarusjs\.md$/)
+  await expect(page.locator('a.td-edit')).toHaveAttribute('href', /\/src\/pages\/guide\/what-is-clarusjs\.md$/)
 })
 
 test('#1497: a heading ending in {#id} has that id, without the suffix in its text or "On this page"', async ({ page }) => {
@@ -1748,15 +1748,15 @@ test('#1497: a heading ending in {#id} has that id, without the suffix in its te
   await expect(heading).toBeInViewport()
   await expect(heading).toHaveText(/^Choosing an id\s*#$/)
   await expect(heading.locator('a.header-anchor')).toHaveAttribute('href', '#heading-ids')
-  await expect(page.locator('aside.toc a[href="#heading-ids"]')).toHaveText('Choosing an id')
+  await expect(page.locator('aside.td-toc a[href="#heading-ids"]')).toHaveText('Choosing an id')
 })
 
 test('Markdown containers and alerts render as the site callouts; details is native', async ({ page }) => {
   await page.goto('/docs-sites/containers')
-  const warning = page.locator('aside.callout.warning').filter({ hasText: 'This block was written as' })
+  const warning = page.locator('aside.td-callout.warning').filter({ hasText: 'This block was written as' })
   await expect(warning.locator('.callout-title')).toHaveText('A title from the Markdown')
   expect(await warning.evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe('rgb(201, 138, 18)') // the component's own styles
-  await expect(page.locator('aside.callout.tip').filter({ hasText: 'GitHub alert' }).locator('.callout-title')).toHaveText('Tip')
+  await expect(page.locator('aside.td-callout.tip').filter({ hasText: 'GitHub alert' }).locator('.callout-title')).toHaveText('Tip')
   const details = page.locator('details.custom-block')
   await expect(details.locator('summary')).toHaveText('What does a container compile to?')
   await expect(details.locator('p')).toBeHidden()
@@ -1782,8 +1782,8 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
   await expect(page.locator('.code-block.language-ts .line.highlighted:not(.error, .warning)')).toHaveCount(1)
   // Copy: the diff block without its removed line.
   const diffBlock = page.locator('.code-block').filter({ has: page.locator('.diff.remove') })
-  await diffBlock.locator('button.copy').click()
-  await expect(diffBlock.locator('button.copy')).toHaveText('Copied')
+  await diffBlock.locator('button.td-copy').click()
+  await expect(diffBlock.locator('button.td-copy')).toHaveText('Copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("import clarusjs from 'clarusjs/vite'\nconst site = clarusjs({ sources: [markdown({ lineNumbers: true, codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' } })] }) ")
 
   const noJs = await browser.newContext({ javaScriptEnabled: false })
@@ -1805,7 +1805,7 @@ test('snippets show real source files; includes share Markdown between pages', a
   await expect(snippet.locator('code')).not.toContainText('#region')
   for (const path of ['/docs-sites/snippets', '/guide/what-is-clarusjs']) {
     await page.goto(path)
-    const box = page.locator('aside.callout.info').filter({ hasText: 'Node 22.12' })
+    const box = page.locator('aside.td-callout.info').filter({ hasText: 'Node 22.12' })
     await expect(box.locator('.callout-title'), path).toHaveText('Requirements')
     await expect(box.locator('a'), path).toHaveAttribute('href', '/guide/getting-started')
   }
@@ -1971,11 +1971,11 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
 test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites, Components, Reference), Playground, UI', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/guide/getting-started')
-  const nav = page.locator('header nav.top-nav')
-  await expect(nav.locator(':scope > a, :scope > .top-menu > button')).toHaveText(['Learn', 'Docs', 'Playground', /^UI/])
+  const nav = page.locator('header nav.td-top-nav')
+  await expect(nav.locator(':scope > a, :scope > .td-top-menu > button')).toHaveText(['Learn', 'Docs', 'Playground', /^UI/])
   const docs = nav.getByRole('button', { name: 'Docs' })
   await expect(docs).toHaveAttribute('data-current', '') // the page is in one of its sections
-  const menu = nav.locator('.top-menu [popover]')
+  const menu = nav.locator('.td-top-menu [popover]')
   await expect(menu).toBeHidden()
   await docs.click()
   await expect(menu).toBeVisible()
@@ -1996,16 +1996,16 @@ test('#1354: the header has four entries: Learn, a Docs menu (Guide, Docs sites,
   await docs.click()
   await menu.getByRole('link', { name: 'Reference' }).click()
   await expect(page).toHaveURL(/\/reference\//)
-  await expect(nav.locator('.top-menu [popover]')).toBeHidden()
+  await expect(nav.locator('.td-top-menu [popover]')).toBeHidden()
 })
 
 test('#1369: a Learn page\'s header, with its XP chip, fits a phone: nothing scrolls sideways, the theme toggle is in view', async ({ page }) => {
   for (const width of [390, 375, 320]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/learn/progress')
-    await expect(page.locator('.site-header .xp-chip')).toBeVisible()
+    await expect(page.locator('.td-site-header .td-xp-chip')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBe(0)
-    const toggle = (await page.locator('.site-header .theme-toggle').boundingBox())!
+    const toggle = (await page.locator('.td-site-header .td-theme-toggle').boundingBox())!
     expect(toggle.x + toggle.width, `${width}px`).toBeLessThanOrEqual(width)
   }
 })
@@ -2013,7 +2013,7 @@ test('#1369: a Learn page\'s header, with its XP chip, fits a phone: nothing scr
 test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section links as a modal drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/')
-  await expect(page.locator('.site-header .top-nav')).toBeHidden()
+  await expect(page.locator('.td-site-header .td-top-nav')).toBeHidden()
   await page.getByRole('button', { name: 'Open menu' }).click()
   const menu = page.getByRole('dialog', { name: 'Menu' })
   await expect(menu).toBeVisible()
@@ -2030,7 +2030,7 @@ test('#1168: on a phone, the home page (no sidebar) has ☰, opening the section
   expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(false)
   // Wider, the section links are in the header and ☰ is gone
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden()
-  await expect(page.locator('.site-header .top-nav')).toBeVisible()
+  await expect(page.locator('.td-site-header .td-top-nav')).toBeVisible()
 })
 
 test('review: a release page\'s TechArticle points at that release, not the release index', async ({ page }) => {
@@ -2056,14 +2056,14 @@ test('theme regions: header, sidebar, content and "On this page" at desktop, lap
   const toc = page.getByRole('complementary', { name: 'On this page' })
   await expect(toc).toBeVisible()
   await expect(toc.getByRole('link', { name: 'Code in templates' })).toHaveAttribute('href', '#code-in-templates')
-  await expect(page.locator('details.toc-inline')).toBeHidden()
-  await expect(page.locator('.social').getByRole('link', { name: 'npm' })).toBeVisible()
+  await expect(page.locator('details.td-toc-inline')).toBeHidden()
+  await expect(page.locator('.td-social').getByRole('link', { name: 'npm' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'More links' })).toBeHidden()
   await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
   // Laptop: the column becomes a box above the content; social links fold into ⋯.
   await page.setViewportSize({ width: 1100, height: 900 })
   await expect(toc).toBeHidden()
-  await expect(page.locator('details.toc-inline')).toBeVisible()
+  await expect(page.locator('details.td-toc-inline')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Pages' })).toBeVisible()
   await page.getByRole('button', { name: 'More links' }).click()
   await expect(page.locator('#more').getByRole('link', { name: 'GitHub' })).toBeVisible()
@@ -2072,25 +2072,25 @@ test('theme regions: header, sidebar, content and "On this page" at desktop, lap
   await page.setViewportSize({ width: 820, height: 1100 })
   await expect(page.getByRole('navigation', { name: 'Pages' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible()
-  await expect(page.locator('details.toc-inline')).toBeVisible()
+  await expect(page.locator('details.td-toc-inline')).toBeVisible()
   // The header stays at the top while reading.
   await page.mouse.wheel(0, 2000)
-  await expect(page.locator('header.site-header')).toBeInViewport()
+  await expect(page.locator('header.td-site-header')).toBeInViewport()
 })
 
 test('wide screens: the sidebar and the table of contents stay in view under the header, and the header lines up with the page', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 900 })
   await page.goto('/docs-sites/code-blocks')
   await page.evaluate(() => scrollTo(0, 2000))
-  const header = await page.locator('header.site-header').boundingBox()
+  const header = await page.locator('header.td-site-header').boundingBox()
   for (const name of ['Pages', 'On this page']) {
     const box = (await page.getByRole(name === 'Pages' ? 'navigation' : 'complementary', { name }).boundingBox())!
     expect(box.y, name).toBeCloseTo(header!.height, 0)
   }
   // The header's content is as wide as the page below it, not the whole window.
-  const docs = (await page.locator('.docs').boundingBox())!
-  const brand = (await page.locator('.site-header .brand').boundingBox())!
-  const end = (await page.locator('.site-header .header-end').boundingBox())!
+  const docs = (await page.locator('.td-docs').boundingBox())!
+  const brand = (await page.locator('.td-site-header .td-brand').boundingBox())!
+  const end = (await page.locator('.td-site-header .td-header-end').boundingBox())!
   expect(brand.x).toBeGreaterThanOrEqual(docs.x)
   expect(brand.x).toBeLessThan(docs.x + 32)
   expect(end.x + end.width).toBeLessThanOrEqual(docs.x + docs.width)
@@ -2581,7 +2581,7 @@ test('#97: a component loads its own data (the latest release), without the page
 test("#361: the site's own footer, in place of the theme's, on every kind of page", async ({ page }) => {
   for (const path of ['/', '/guide/islands', '/learn/progress']) {
     await page.goto(path)
-    const footer = page.locator('footer.site-footer')
+    const footer = page.locator('footer.td-site-footer')
     await expect(footer, path).toContainText('MIT licensed')
     await expect(footer.getByRole('link', { name: 'For AI agents' }), path).toHaveAttribute('href', '/guide/ai-coding')
   }
@@ -2600,9 +2600,9 @@ test('#369: the sidebar as designed: groups collapse, the current one is open; s
   await expect(page.locator('#sidebar a[href="/guide/tailwind"] .badge')).toHaveText('New')
   // Search: the header's button, beside the sidebar too.
   await expect(page.locator('#sidebar [data-search-open]')).toHaveCount(0)
-  await page.locator('.site-header .search-button').click()
-  await expect(page.locator('dialog.search-dialog')).toBeVisible()
-  await expect(page.locator('dialog.search-dialog input')).toBeFocused()
+  await page.locator('.td-site-header .td-search-button').click()
+  await expect(page.locator('dialog.td-search-dialog')).toBeVisible()
+  await expect(page.locator('dialog.td-search-dialog input')).toBeFocused()
 })
 
 test('#369: a page in a collapsed group opens it', async ({ page }) => {
@@ -2615,7 +2615,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/docs-sites/sidebar')
     if (width < 1024) {
-      await page.locator('.menu-button').focus()
+      await page.locator('.td-menu-button').focus()
       await page.keyboard.press('Enter') // by keyboard, so focus stays visible
     }
     // Theme › Lessons: an item of Theme's list holding a <details> and its own list, closed until opened.
@@ -2651,13 +2651,13 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
     await expect(lessons).not.toHaveAttribute('open')
     // On one of its pages the chain is open and the page marked; prev/next walk into and out of it.
     await page.goto('/docs-sites/quizzes')
-    if (width < 1024) await page.locator('.menu-button').click()
+    if (width < 1024) await page.locator('.td-menu-button').click()
     await expect(page.locator('#sidebar details[data-group="Theme"]')).toHaveAttribute('open', '')
     await expect(lessons).toHaveAttribute('open', '')
     await expect(lessons.locator('a[aria-current="page"]')).toHaveText('Quizzes')
-    await expect(page.locator('.pager a.prev')).toHaveAttribute('href', '/docs-sites/lessons')
-    await expect(page.locator('.pager a.next')).toHaveAttribute('href', '/docs-sites/writing-a-theme')
-    await expect(page.locator('.crumb')).toHaveText('Docs sites › Theme')
+    await expect(page.locator('.td-pager a.td-prev')).toHaveAttribute('href', '/docs-sites/lessons')
+    await expect(page.locator('.td-pager a.td-next')).toHaveAttribute('href', '/docs-sites/writing-a-theme')
+    await expect(page.locator('.td-crumb')).toHaveText('Docs sites › Theme')
   })
 }
 
@@ -2720,7 +2720,7 @@ test('#914: Copy and the language label never cover code, however long the first
           const text = [...range.getClientRects()]
             .map((r) => new DOMRect(Math.max(r.left, box.left), r.top, Math.min(r.right, box.right) - Math.max(r.left, box.left), r.height))
             .filter((r) => r.width > 0)
-          for (const control of block.querySelectorAll('.copy, .lang')) {
+          for (const control of block.querySelectorAll('.td-copy, .lang')) {
             const rect = control.getBoundingClientRect()
             if (text.some((r) => meets(r, rect))) covered.push(`${control.classList[0]} over "${line.textContent!.slice(0, 40)}"`)
           }
@@ -2733,7 +2733,7 @@ test('#914: Copy and the language label never cover code, however long the first
     expect(longAtWidth, `a first line wider than its block at ${width}px`).toBeGreaterThan(0)
   }
   // Copy is still shown, and reached from the keyboard.
-  const copy = page.locator('.code-block .copy').first()
+  const copy = page.locator('.code-block .td-copy').first()
   await copy.focus()
   await expect(copy).toBeFocused()
   await expect(copy).toBeInViewport()
@@ -2826,7 +2826,7 @@ test('the theme reads the --ui-* tokens: one accent restyles the header, the sid
   // Polled: the sidebar link's colour transitions.
   await expect.poll(() => page.evaluate(() => {
     const style = (selector: string) => getComputedStyle(document.querySelector(selector)!)
-    return { section: style('.site-header nav a[aria-current]').color, current: style('.sidebar a[aria-current="page"]').color, alias: style('html').getPropertyValue('--accent').trim() }
+    return { section: style('.td-site-header nav a[aria-current]').color, current: style('.td-sidebar a[aria-current="page"]').color, alias: style('html').getPropertyValue('--accent').trim() }
   })).toEqual({ section: 'rgb(255, 0, 0)', current: 'rgb(255, 0, 0)', alias: '#ff0000' })
 })
 
@@ -2855,7 +2855,7 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
   test(`the sidebar's current page is as tall as its neighbours, so the list doesn't shift (${label})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/reference/template-syntax')
-    if (width < 1024) await page.locator('.menu-button').click()
+    if (width < 1024) await page.locator('.td-menu-button').click()
     const heights = await page.locator('#sidebar details[data-group="Templates"] ul a').evaluateAll((links) =>
       links.map((a) => ({ current: a.hasAttribute('aria-current'), height: a.getBoundingClientRect().height, size: getComputedStyle(a).fontSize })),
     )
@@ -2868,17 +2868,17 @@ for (const [label, width] of [['desktop', 1280], ['drawer', 390]] as const) {
 test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, and a links row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/guide/islands')
-  await page.locator('.menu-button').click()
+  await page.locator('.td-menu-button').click()
   const drawer = page.locator('#sidebar')
-  await expect(drawer.locator('.sidebar-head')).toContainText('Menu')
-  await expect(drawer.locator('.sidebar-switch a')).toHaveText(['Learn', 'Guide'])
-  await expect(drawer.locator('.sidebar-switch a[aria-current="true"]')).toHaveText('Guide')
+  await expect(drawer.locator('.td-sidebar-head')).toContainText('Menu')
+  await expect(drawer.locator('.td-sidebar-switch a')).toHaveText(['Learn', 'Guide'])
+  await expect(drawer.locator('.td-sidebar-switch a[aria-current="true"]')).toHaveText('Guide')
   await expect(drawer.locator('[data-search-open]')).toBeHidden() // the header's search button is there
-  await expect(drawer.locator('.sidebar-links a')).toHaveText(['Components', 'Docs sites', 'Reference', 'Releases', 'UI', 'GitHub', 'npm'])
-  await expect(drawer.locator('.sidebar-links')).toBeInViewport()
+  await expect(drawer.locator('.td-sidebar-links a')).toHaveText(['Components', 'Docs sites', 'Reference', 'Releases', 'UI', 'GitHub', 'npm'])
+  await expect(drawer.locator('.td-sidebar-links')).toBeInViewport()
   // Nothing wider than the drawer.
   expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
-  await drawer.locator('.sidebar-switch a', { hasText: 'Learn' }).click()
+  await drawer.locator('.td-sidebar-switch a', { hasText: 'Learn' }).click()
   await expect(page).toHaveURL(/\/learn\//)
 })
 
@@ -2893,7 +2893,7 @@ test('#916: the phone drawer is modal: the page behind is inert, Tab stays in it
   await expect(drawer).toBeVisible()
   // Everything but the drawer is out of reach, for the keyboard and for assistive tech.
   // Polled: inert follows the popover's toggle event, which is queued.
-  for (const selector of ['main', '.site-header', '.skip-link', 'footer']) await expect.poll(() => inert(selector), selector).toBe(true)
+  for (const selector of ['main', '.td-site-header', '.td-skip-link', 'footer']) await expect.poll(() => inert(selector), selector).toBe(true)
   expect(await inert('#sidebar a')).toBe(false)
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab')
@@ -2991,7 +2991,7 @@ test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its
   // Lessons 1 and 2 done: 3 is the one to do, 4 is next, 5 and 6 are locked.
   await page.addInitScript(() => localStorage.setItem('clarusjs-learn', JSON.stringify({ v: 1, steps: {}, done: ['/learn/first-page', '/learn/templates'], quizzes: {} })))
   await page.goto('/learn/first-island')
-  const path = page.locator('.learn-path')
+  const path = page.locator('.td-learn-path')
   await expect(path).toContainText('Your first site')
   await expect(path).toContainText('2 of 6')
   const lessons = path.locator('> ol > li')
@@ -3004,11 +3004,11 @@ test('#371: a lesson has the Learn path: progress, done / next / locked, XP, its
   await expect(lessons.nth(3)).toHaveAttribute('data-status', 'next')
   await expect(lessons.nth(4)).toHaveAttribute('data-status', 'locked')
   await expect(lessons.nth(4)).not.toContainText(/first/) // #1189: every lesson stays open
-  await expect(path.locator('.path-footer')).toContainText(/\d+ XP · \d+ badges?\b/)
+  await expect(path.locator('.td-path-footer')).toContainText(/\d+ XP · \d+ badges?\b/)
   // The steps follow the bar.
-  const steps = path.locator('.path-steps li')
+  const steps = path.locator('.td-path-steps li')
   await expect(steps.first()).toHaveAttribute('data-step', 'current')
-  await page.locator('.lesson-bar').getByRole('button', { name: 'Continue' }).click()
+  await page.locator('.td-lesson-bar').getByRole('button', { name: 'Continue' }).click()
   await expect(steps.nth(0)).toHaveAttribute('data-step', 'done')
   await expect(steps.nth(1)).toHaveAttribute('data-step', 'current')
   // Phones: the header's segments, no path.
@@ -3026,9 +3026,9 @@ test('#1190: a quiz question keeps its inline Markdown: code shows as code, brac
 test('#1189: with no progress, a later lesson\'s path never says to finish another first (every lesson stays open)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/learn/ship-it')
-  const lessons = page.locator('.learn-path > ol > li')
+  const lessons = page.locator('.td-learn-path > ol > li')
   await expect(lessons.last()).toHaveAttribute('data-status', /./) // progress read
-  await expect(page.locator('.learn-path')).not.toContainText(/finish/i)
+  await expect(page.locator('.td-learn-path')).not.toContainText(/finish/i)
 })
 
 test('#372: the home is a bento grid: live islands in cards, columns on desktop, one column on phones', async ({ page }) => {
@@ -3712,7 +3712,7 @@ test('#454 recipes: a rate-limited answer says when to try again (GitHub, answer
 test('#456 folder layouts: the tour pages are wrapped in tour/+layout.tscl, on the server and by the client router', async ({ page }) => {
   await page.goto('/tour/1')
   await expect(page).toHaveTitle(/^Client tour, step 1/) // the layout's title, from the route's params
-  await expect(page.locator('.sidebar, nav[aria-label]').first()).toBeVisible() // the docs layout around the page
+  await expect(page.locator('.td-sidebar, nav[aria-label]').first()).toBeVisible() // the docs layout around the page
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.getByRole('link', { name: 'Step 2 →' }).click() // the router renders the next step in the browser
   await expect(page).toHaveURL(/\/tour\/2$/)
@@ -4132,7 +4132,7 @@ test('version badges: a feature says when it came; the heading id and contents l
   await page.goto('/guide/components')
   const heading = page.locator('h3#a-component-that-stands-for-an-element-extends')
   await expect(heading.locator('.version[data-version="since"]')).toHaveText('Since 0.16.0')
-  const toc = page.locator('aside.toc a[href="#a-component-that-stands-for-an-element-extends"]')
+  const toc = page.locator('aside.td-toc a[href="#a-component-that-stands-for-an-element-extends"]')
   await expect(toc).toHaveText('A component that stands for an element: @extends')
 })
 
@@ -4142,7 +4142,7 @@ test('#373: the version menu (a slot of the theme): the current version, release
   const page = await context.newPage()
   await page.goto('/guide/lists')
   // In the header, with search: where readers look for them, not at the foot of the sidebar.
-  const header = page.locator('.site-header')
+  const header = page.locator('.td-site-header')
   const button = header.getByRole('button', { name: `Version: v${version}` })
   await expect(button).toBeVisible()
   const menu = header.locator('#version-menu')
@@ -4166,22 +4166,22 @@ test('search and the version menu are in the header at every width; the wide sid
   for (const width of [1440, 1024, 800]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/guide/lists')
-    const header = page.locator('.site-header')
+    const header = page.locator('.td-site-header')
     await expect(header.getByRole('button', { name: /Search/ }), `${width}`).toBeVisible()
     await expect(header.getByRole('button', { name: /^Version: / }), `${width}`).toBeVisible()
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  await expect(page.locator('.sidebar .sidebar-search')).toHaveCount(0)
-  await expect(page.locator('.sidebar .version-menu')).toBeHidden()
+  await expect(page.locator('.td-sidebar .td-sidebar-search')).toHaveCount(0)
+  await expect(page.locator('.td-sidebar .td-version-menu')).toBeHidden()
   // Ctrl/⌘K and the header's button still open search.
-  await page.locator('.site-header').getByRole('button', { name: /Search/ }).click()
+  await page.locator('.td-site-header').getByRole('button', { name: /Search/ }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
 test('#129: All versions: the menu links a page listing the latest docs and each archived version, with its release', async ({ page }) => {
   const { versions } = JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8'))
   await page.goto('/guide/lists')
-  await page.locator('.site-header').getByRole('button', { name: /^Version: / }).click()
+  await page.locator('.td-site-header').getByRole('button', { name: /^Version: / }).click()
   await page.locator('#version-menu').getByRole('link', { name: 'All versions' }).click()
   await expect(page).toHaveURL(/\/versions$/)
   const table = page.locator('table.version-list')
@@ -4196,8 +4196,8 @@ test('#373: the phone drawer ends with the site\'s own links, those its links ro
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/guide/lists')
   await page.getByRole('button', { name: 'Open menu' }).click()
-  const drawer = page.locator('.sidebar')
-  await expect(drawer.locator('.version-menu summary')).toBeVisible()
+  const drawer = page.locator('.td-sidebar')
+  await expect(drawer.locator('.td-version-menu summary')).toBeVisible()
   const own = drawer.locator('.drawer-footer')
   await expect(own.getByRole('link', { name: 'For AI agents' })).toBeVisible()
   await expect(own.getByRole('link', { name: 'GitHub' })).toHaveCount(0) // already in the links row
@@ -4439,14 +4439,14 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
   const drawn = async () => {
     await box.scrollIntoViewIfNeeded()
     await expect(box).toHaveAttribute('data-state', 'drawn')
-    await expect(box.locator('.mermaid-svg svg')).toBeVisible()
+    await expect(box.locator('.td-mermaid-svg svg')).toBeVisible()
     await expect(box.locator('pre.mermaid')).toBeHidden()
     await readable()
   }
   // every label is there, visible, and reads against the page: contrast at least 4.5:1 (WCAG AA)
   const readable = async () => {
     for (const label of ['page.md', '.tscl', 'server module', 'island modules', 'HTML', '@clarusjs/content', 'compile']) {
-      await expect(box.locator('.mermaid-svg').getByText(label, { exact: true }).first()).toBeVisible()
+      await expect(box.locator('.td-mermaid-svg').getByText(label, { exact: true }).first()).toBeVisible()
     }
     const worst = await box.evaluate((el) => {
       const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
@@ -4461,7 +4461,7 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
         return fill && !/none|rgba\(0, 0, 0, 0\)|transparent/.test(fill) ? fill : getComputedStyle(document.body).backgroundColor
       }
       let min = Infinity
-      for (const node of el.querySelectorAll('.mermaid-svg .nodeLabel, .mermaid-svg .edgeLabel span, .mermaid-svg text')) {
+      for (const node of el.querySelectorAll('.td-mermaid-svg .nodeLabel, .td-mermaid-svg .edgeLabel span, .td-mermaid-svg text')) {
         if (!node.textContent?.trim()) continue
         const text = lum(rgb(getComputedStyle(node).getPropertyValue(node.tagName === 'text' ? 'fill' : 'color')))
         const back = lum(rgb(behind(node)))
@@ -4473,7 +4473,7 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
   }
   // reached by navigation (a fragment swap), then reloaded: drawn each time
   await page.goto('/docs-sites/overview')
-  await page.locator('.sidebar a[href="/docs-sites/diagrams"]').click()
+  await page.locator('.td-sidebar a[href="/docs-sites/diagrams"]').click()
   await expect(page).toHaveURL(/\/docs-sites\/diagrams$/)
   await drawn()
   for (let i = 0; i < 2; i++) {
@@ -4481,9 +4481,9 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
     await drawn()
   }
   // the theme changes: drawn again, in the other theme
-  const light = await box.locator('.mermaid-svg').innerHTML()
+  const light = await box.locator('.td-mermaid-svg').innerHTML()
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
-  await expect.poll(() => box.locator('.mermaid-svg').innerHTML()).not.toBe(light)
+  await expect.poll(() => box.locator('.td-mermaid-svg').innerHTML()).not.toBe(light)
   await readable()
   expect(errors).toEqual([])
 })
@@ -4502,9 +4502,9 @@ test('on a phone a wide diagram keeps its text readable: full size, scrolled sid
   const box = page.locator('.mermaid-diagram').first()
   await box.scrollIntoViewIfNeeded()
   await expect(box).toHaveAttribute('data-state', 'drawn')
-  const label = box.locator('.mermaid-svg').getByText('server module', { exact: true }).first()
+  const label = box.locator('.td-mermaid-svg').getByText('server module', { exact: true }).first()
   expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(14)
-  const region = box.locator('.mermaid-svg')
+  const region = box.locator('.td-mermaid-svg')
   expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   await expect(region).toHaveAttribute('tabindex', '0')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true) // the page itself doesn't scroll sideways
@@ -4672,7 +4672,7 @@ test('tabs and diagram variants (#696): package-manager groups switch together a
     const box = page.locator('.mermaid-diagram').filter({ hasText: label }).first()
     await box.scrollIntoViewIfNeeded()
     await expect(box).toHaveAttribute('data-state', 'drawn')
-    await expect(box.locator('.mermaid-svg svg')).toBeVisible()
+    await expect(box.locator('.td-mermaid-svg svg')).toBeVisible()
   }
   expect(errors).toEqual([])
 })
@@ -4690,12 +4690,12 @@ test('lesson layouts (#697): the guide pictures both; a lesson is split from 102
   await page.goto('/learn/first-page#' + id)
   const step = page.locator('main .step.split:visible').first()
   await expect(step).toBeVisible()
-  const text = (await step.locator('.step-text').boundingBox())!
-  const side = (await step.locator('.step-side').boundingBox())!
+  const text = (await step.locator('.td-step-text').boundingBox())!
+  const side = (await step.locator('.td-step-side').boundingBox())!
   expect(side.x).toBeGreaterThan(text.x + text.width - 1) // beside it
   await page.setViewportSize({ width: 390, height: 800 })
-  const narrowText = (await step.locator('.step-text').boundingBox())!
-  const narrowSide = (await step.locator('.step-side').boundingBox())!
+  const narrowText = (await step.locator('.td-step-text').boundingBox())!
+  const narrowSide = (await step.locator('.td-step-side').boundingBox())!
   expect(narrowSide.y).toBeGreaterThanOrEqual(narrowText.y + narrowText.height - 1) // under it
 })
 
@@ -4714,11 +4714,11 @@ test('#658: a lesson picks its layout in frontmatter (split-reverse, stacked-rev
   await page.setViewportSize({ width: 1280, height: 900 })
   await open('/learn/templates')
   await expect(page.locator('main .step.split:visible')).toHaveClass(/\breverse\b/)
-  let text = await box('.step-text'), side = await box('.step-side')
+  let text = await box('.td-step-text'), side = await box('.td-step-side')
   expect(side.x + side.width).toBeLessThanOrEqual(text.x + 1)
   expect(Math.abs(side.y - text.y)).toBeLessThan(40)
   await page.setViewportSize({ width: 390, height: 800 })
-  text = await box('.step-text'); side = await box('.step-side')
+  text = await box('.td-step-text'); side = await box('.td-step-side')
   expect(side.y).toBeGreaterThanOrEqual(text.y + text.height - 1)
   // pages-and-data: stacked-reverse. At every width: heading, then code, then text; the #heading still takes focus.
   for (const width of [1280, 390]) {
@@ -4726,21 +4726,21 @@ test('#658: a lesson picks its layout in frontmatter (split-reverse, stacked-rev
     const id = await open('/learn/pages-and-data')
     await expect(page.locator(`#${id}`)).toBeFocused()
     const h2 = await box('> h2')
-    side = await box('.step-side'); text = await box('.step-text')
+    side = await box('.td-step-side'); text = await box('.td-step-text')
     expect(side.y, `${width}px`).toBeGreaterThanOrEqual(h2.y + h2.height - 1)
     expect(text.y, `${width}px`).toBeGreaterThanOrEqual(side.y + side.height - 1)
   }
   // A ::: code-group is code too: it moves whole (radios, labels, blocks) to the side column, under the heading (#706).
   await page.goto('/learn/pages-and-data#run')
   const run = page.locator('main .step:visible')
-  await expect(run.locator('.step-side > .code-group')).toHaveCount(1)
-  await expect(run.locator('.step-text .code-group')).toHaveCount(0)
-  await run.locator('.step-side .code-group label', { hasText: /^npm$/ }).click()
-  await expect(run.locator('.step-side .code-group .code-block:visible')).toContainText('npx vite build')
+  await expect(run.locator('.td-step-side > .code-group')).toHaveCount(1)
+  await expect(run.locator('.td-step-text .code-group')).toHaveCount(0)
+  await run.locator('.td-step-side .code-group label', { hasText: /^npm$/ }).click()
+  await expect(run.locator('.td-step-side .code-group .code-block:visible')).toContainText('npx vite build')
   // first-page: no lessonLayout, the site's split: code on the right.
   await page.setViewportSize({ width: 1280, height: 900 })
   await open('/learn/first-page')
-  text = await box('.step-text'); side = await box('.step-side')
+  text = await box('.td-step-text'); side = await box('.td-step-side')
   expect(side.x).toBeGreaterThan(text.x + text.width - 1)
 })
 

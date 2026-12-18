@@ -7,7 +7,7 @@ description: "A round picture of someone, or their initials."
 
 # Avatar
 
-<p class="lead">A round picture of someone, or their initials.</p>
+<p class="td-lead">A round picture of someone, or their initials.</p>
 
 <avatarDemo />
 

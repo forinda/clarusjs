@@ -7,7 +7,7 @@ description: "A native range input, styled."
 
 # Slider
 
-<p class="lead">A native range input, styled.</p>
+<p class="td-lead">A native range input, styled.</p>
 
 <sliderDemo />
 
