@@ -16,11 +16,52 @@ body { margin: 0; font: var(--ui-font-size)/1.45 var(--ui-font); -webkit-font-sm
 }
 .dt-header small { color: var(--ui-muted); font-weight: var(--ui-weight-regular); }
 
-/* Tabs stay in view while a tab scrolls. */
-[data-part='tabs'] > [data-part='list'] {
-  position: sticky; top: 0; z-index: 1; background: var(--ui-bg); padding: 0 var(--ui-space-2);
+/* The shell (the approved canvas): a header naming the tab shown, an icon rail of tabs on the left, the tab beside it.
+   The panel's tabs are the outermost tabs group (the runner's code tabs sit inside a tab). */
+.dt-header { flex: none; padding: 0 var(--ui-space-4); height: 46px; border-bottom: 1px solid var(--ui-border); }
+.dt-sep { color: var(--ui-border); }
+.dt-title { margin: 0; font: inherit; }
+/* Only the shown tab's name: CSS follows the tabs' own aria-selected, so the header needs no script. */
+.dt-title > span { display: none; }
+body:has(#devtools-tab-page[aria-selected='true']) .dt-title > [data-tab='page'],
+body:has(#devtools-tab-routes[aria-selected='true']) .dt-title > [data-tab='routes'],
+body:has(#devtools-tab-requests[aria-selected='true']) .dt-title > [data-tab='requests'],
+body:has(#devtools-tab-diagnostics[aria-selected='true']) .dt-title > [data-tab='diagnostics'] { display: inline; }
+
+[data-part='tabs']:not([data-part='tabs'] *) { height: calc(100vh - 46px); display: grid; grid-template-columns: 56px minmax(0, 1fr); }
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] {
+  display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-1); padding: 10px 8px;
+  border-right: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-fg) 3%, var(--ui-bg));
 }
-[data-part='tabs'] > [data-part='panel'] { padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-6); }
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list']::after { display: none; } /* ui.css's sliding underline: the rail marks a tab by its fill */
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'] {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; margin: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--ui-muted); cursor: pointer;
+}
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab']:hover { color: var(--ui-fg); background: color-mix(in srgb, var(--ui-fg) 6%, transparent); }
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab'][aria-selected='true'] { color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 14%, transparent); }
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] > [data-part='tab']:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+[data-part='tabs']:not([data-part='tabs'] *) > [data-part='panel'] { grid-column: 2; grid-row: 1; min-height: 0; overflow: auto; padding: var(--ui-space-4) var(--ui-space-4) var(--ui-space-6); container-type: inline-size; }
+/* A rail icon's name: its accessible name, shown beside it on hover and focus. */
+.dt-tip {
+  position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%; z-index: 2; padding: 3px 8px; border-radius: 6px;
+  background: var(--ui-fg); color: var(--ui-bg); font: var(--ui-weight-medium) 0.75rem var(--ui-font); white-space: nowrap;
+  pointer-events: none; opacity: 0; transition: opacity var(--ui-duration-fast) var(--ui-ease-standard);
+}
+[data-part='tab']:is(:hover, :focus-visible) > .dt-tip { opacity: 1; }
+.dt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The error count on the Diagnostics icon */
+.dt-count {
+  position: absolute; top: 3px; right: 2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px;
+  background: var(--ui-danger); color: var(--ui-bg); font: 700 10px/15px var(--ui-font); text-align: center;
+}
+.dt-count[hidden] { display: none; }
+
+/* The Page tab in a wide panel (the Vite DevTools dock): the list and the selected component side by side. */
+@container (min-width: 720px) {
+  .dt-split { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: var(--ui-space-4); align-items: start; }
+  .dt-split > .dt-card { position: sticky; top: 0; }
+}
 
 /* Toolbar over a tab: controls left, a hint or status after them. */
 .dt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-3); margin-bottom: var(--ui-space-3); }

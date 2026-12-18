@@ -252,3 +252,28 @@ test('the runner\'s shared headers go with every endpoint\'s request (its own he
   run = await runner(page, /^\/api\/ping/)
   await expect(run.getByTestId('code-fetch')).toContainText('"authorization":"Bearer dev","x-team":"core"')
 })
+
+test('the panel: an icon rail of tabs (↑ ↓ move between them), and the header names the tab shown', async ({ page }) => {
+  const panel = await open(page)
+  const rail = panel.getByRole('tablist', { name: 'clarusjs devtools' })
+  await expect(rail).toHaveAttribute('aria-orientation', 'vertical')
+  const title = panel.getByRole('heading', { level: 1 })
+  await expect(title).toHaveText('Page', { useInnerText: true }) // the other tabs' names are there, hidden
+  await panel.getByRole('tab', { name: 'Page' }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(panel.getByRole('tab', { name: 'Routes' })).toHaveAttribute('aria-selected', 'true')
+  await expect(title).toHaveText('Routes', { useInnerText: true })
+  // Each icon's name shows as a tooltip on hover
+  await panel.getByRole('tab', { name: 'Requests' }).hover()
+  await expect(panel.getByRole('tab', { name: 'Requests' }).getByText('Requests')).toBeVisible()
+})
+
+test('the rail shows the error count from the last check on the Diagnostics tab', async ({ page }) => {
+  const panel = await open(page)
+  const tab = panel.getByRole('tab', { name: /^Diagnostics/ })
+  await expect(tab).toHaveAccessibleName('Diagnostics')
+  await tab.click()
+  await panel.getByRole('button', { name: 'Run check' }).click()
+  await expect(tab).toHaveAccessibleName('Diagnostics (1 error)', { timeout: 30_000 })
+  await expect(tab.getByText('1', { exact: true })).toBeVisible()
+})

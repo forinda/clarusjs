@@ -202,6 +202,16 @@ test('tabs: Radix-shaped, on context; the server writes every ARIA attribute and
   for (const p of ['tab-list', 'tab', 'tab-panel']) expect(statefulOf(p)).toBe(false)
 })
 
+test('tabs: orientation="vertical" marks the tab list vertical (arrow keys go up and down); horizontal adds nothing', async () => {
+  const page = (o: string) => `@import tabs from './tabs.tscl'
+@import tabList from './tab-list.tscl'
+@import tab from './tab.tscl'
+<tabs id="side" label="Side" value="a"${o}><tabList><tab value="a">a</tab></tabList></tabs>
+`
+  expect(await renderPage(page(' orientation="vertical"'), ['tabs', 'tab-list', 'tab'])).toContain('<div role="tablist" aria-label="Side" aria-orientation="vertical" data-part="list">')
+  expect(await renderPage(page(''), ['tabs', 'tab-list', 'tab'])).toContain('<div role="tablist" aria-label="Side" data-part="list">')
+})
+
 test('radio group: native radios in a fieldset, named and checked from context; only the group is an island', async () => {
   const page = `@import radioGroup from './radio-group.tscl'
 @import radio from './radio.tscl'

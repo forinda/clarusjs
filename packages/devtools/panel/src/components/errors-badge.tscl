@@ -1,0 +1,9 @@
+{{-- The rail's error count on the Diagnostics tab: the last check's errors (diagnostics-tab sends them), none at zero. --}}
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { EVENTS } from '#devtools/bridge.ts'
+  let errors = state(0)
+  if (browser) addEventListener(EVENTS.errors, (e) => { errors = (e as CustomEvent<number>).detail })
+</script>
+
+<span class="dt-count" [hidden]="!errors"><span aria-hidden="true">{{ errors }}</span><span class="dt-sr">({{ errors }} error{{ errors === 1 ? '' : 's' }})</span></span>
