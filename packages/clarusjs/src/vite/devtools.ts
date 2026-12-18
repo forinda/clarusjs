@@ -11,6 +11,7 @@ import { islandWhy, mayShip, routeParts, type Files } from './graph.ts'
 import type { IslandWhy } from './manifest.ts'
 import type { EndpointEntry } from './endpoint-manifest.ts'
 import type { TraceRecord } from '../server/trace.ts'
+import type { DevtoolsPanel } from '../plugin.ts'
 import type { ViteDevServer } from 'vite'
 import type { check, Diagnostic } from '../cli/check.ts'
 import { endpointFiles } from './server-entry.ts'
@@ -58,6 +59,8 @@ export type DevtoolsApi = {
   endpoints(): Promise<EndpointEntry[]>
   /** Each clarusjs plugin: its adapter, build steps, extended options, provided keys and env states, never a value. */
   plugins(): Promise<PluginReport[]>
+  /** Every plugin's devtools panel, with its plugin (ctx.devtools.panel), known once the config has resolved. */
+  panels(): (DevtoolsPanel & { owner: string })[]
   /** @internal The dev server's handler hands each request's trace here (#1655). */
   record(trace: TraceRecord): void
 }
@@ -79,7 +82,7 @@ const insideOf = (root: string) => {
 const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
 
 /** @internal The plugin's `api.devtools`, over its files; `root` is read when called (the root is set in the config hook). */
-export function devtoolsApi({ root, files, modes, aliases, server, checkOptions, endpoints: manifest, plugins }: {
+export function devtoolsApi({ root, files, modes, aliases, server, checkOptions, endpoints: manifest, plugins, panels }: {
   root: () => string
   files: Files
   modes: () => ModeTable
@@ -91,6 +94,7 @@ export function devtoolsApi({ root, files, modes, aliases, server, checkOptions,
   endpoints: () => Promise<EndpointEntry[]>
   /** The plugins' report (plugin-report.ts). */
   plugins: () => Promise<PluginReport[]>
+  panels: () => (DevtoolsPanel & { owner: string })[]
 }): DevtoolsApi {
   // The last requests' traces (#1655), oldest first.
   const traces: TraceRecord[] = []
@@ -113,6 +117,7 @@ export function devtoolsApi({ root, files, modes, aliases, server, checkOptions,
   }
   return {
     plugins,
+    panels,
     traces: () => [...traces],
     endpoints: manifest,
     record(trace) {
