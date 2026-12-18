@@ -11,7 +11,7 @@ description: "clarusjs plugins (experimental): a Vite plugin with a clarusjs key
 The plugin API is new and can change in any minor version until it is marked stable. The adapters in `@clarusjs/deploy` are written on it.
 :::
 
-A clarusjs plugin is an ordinary Vite plugin with a `clarusjs` key. It goes in `plugins` next to `clarusjs()`, in any order, and can also use every Vite hook. Its `setup` runs once, in the order of `plugins`, before clarusjs reads its routes and components.
+A clarusjs plugin is an ordinary Vite plugin with a `clarusjs` key. It goes in `plugins` next to `clarusjs()`, in any order, and can also use every Vite hook. Its `setup` runs once, in Vite's plugin order (see [the build pipeline](#the-build-pipeline)), before clarusjs reads its routes and components.
 
 ```ts [vite.config.ts]
 import { defineConfig } from 'vite'
@@ -20,6 +20,23 @@ import netlify from '@clarusjs/deploy/netlify'
 
 export default defineConfig({ plugins: [clarusjs(), netlify()] })
 ```
+
+## Writing a plugin
+
+Start from the generator: it writes a plugin package that already keeps the rules below, with a test that checks them.
+
+<pm [commands]="['create @clarusjs/plugin images']" />
+
+It asks what the plugin does: `hooks` (build steps), `adapter` (a deployment host) or `both` (or pass `--kind`). An unscoped name gets the `clarusjs-` prefix (`clarusjs-images`); a scoped one (`@you/images`) is kept. The package has:
+
+| File | What |
+|---|---|
+| `src/index.ts` | The plugin: a function returning `definePlugin({ name, clarusjs: { setup(ctx) { … } } })`. |
+| `test/plugin.test.ts` | [`checkPlugin()`](#testing-a-plugin) on the fixture site, and a check of the plugin's own output. |
+| `test/fixture/` | A one-page site the tests build. |
+| `package.json` | `clarusjs` and `vite` as peer dependencies, the `clarusjs-plugin` keyword. |
+
+A plugin's name starts with `clarusjs-` or is scoped, so it never clashes with clarusjs's own or another package's.
 
 ## definePlugin()
 
@@ -109,3 +126,33 @@ A route as its file names it, segment by segment: a `param` has its `key` and `r
 parseRoute('/docs/[...slug]')
 // { path: '/docs/[...slug]', segments: [{ text: '' }, { text: 'docs' }, { text: '[...slug]', param: { key: 'slug', rest: 1 } }] }
 ```
+
+## Testing a plugin
+
+```ts
+import { checkPlugin } from 'clarusjs/plugin/testing'
+
+checkPlugin(plugin: unknown, options?: { site?: string; clarusjs?: ClarusOptions }): Promise<void>
+```
+
+Call it in the plugin's tests. It runs the plugin's `setup`, then two real builds of `site` (a project root with `src/pages/`; without one, a one-page site of its own) with `clarusjs(options.clarusjs)`, and throws one error listing every rule the plugin breaks, each with a link here:
+
+| Rule | What it checks |
+|---|---|
+| shape | A Vite plugin with `clarusjs.setup` (as [`definePlugin()`](#defineplugin) makes). |
+| name | Starts with `clarusjs-` or is scoped (`@you/name`). |
+| setup | It finishes, with known [steps](#the-build-pipeline) only. |
+| idempotent | Run again, `setup` registers the same hooks: it can run again when the config reloads, so it keeps no outside state. |
+| adapter | Each of `hostFiles` is inside `dist/client` and uses `/`. |
+| pipeline | The build passes the seal: nothing in `dist/client` changes in the `package` step but `hostFiles`. |
+| deterministic | Two builds of the same site give the same files, byte for byte: no times or random values in the output. |
+
+```ts [test/plugin.test.ts]
+import { checkPlugin } from 'clarusjs/plugin/testing'
+import { test } from 'vitest'
+import images from '../src/index.ts'
+
+test('images keeps the plugin rules', () => checkPlugin(images({ sizes: [640, 1280] }), { site: 'test/fixture' }))
+```
+
+It takes the plugin, not its factory: pass the options it needs. It is Node only (it runs Vite), for tests; nothing in it reaches a browser.
