@@ -29,7 +29,7 @@ export type RequestMakers = Record<string, (context: { request: Request; cookies
 export type Providers = { server?: [owner: string, makers: ServerMakers][]; request?: [owner: string, makers: RequestMakers][] }
 
 // On globalThis: clarusjs/server may be loaded twice (the app's import and the server entry's), and both see one app.
-const g = globalThis as { __clApp?: App; __clLocals?: AsyncLocalStorage<Locals> }
+const g = globalThis as { __clApp?: App; __clAppKeys?: Set<string>; __clLocals?: AsyncLocalStorage<Locals> }
 /**
  * The values plugins provide to the whole server, each made on first read and kept for the process.
  * @stability experimental
@@ -54,6 +54,8 @@ export function useLocals(): Locals {
   return locals
 }
 
+// ponytail: a Response body pulled after the endpoint returned (a ReadableStream's pull()) runs outside the request,
+// where useLocals() throws; read what it needs before returning. AsyncLocalStorage.snapshot() around reads if asked.
 /** @internal Runs `fn` with `locals` as the current request's. */
 export const withLocals = <T>(locals: Locals, fn: () => T): T => current.run(locals, fn)
 
@@ -62,34 +64,43 @@ function owners<M>(point: string, list: [string, Record<string, M>][] = []): [st
   const by = new Map<string, string>()
   return list.flatMap(([owner, makers]) => Object.entries(makers).map(([key, make]): [string, string, M] => {
     const first = by.get(key)
-    if (first !== undefined && first !== owner) throw new Error(`clarusjs: ${first} and ${owner} both provide ${point}.${key}`)
+    if (first !== undefined) throw new Error(first === owner ? `clarusjs: ${owner} provides ${point}.${key} twice` : `clarusjs: ${first} and ${owner} both provide ${point}.${key}`)
     by.set(key, owner)
     return [owner, key, make]
   }))
 }
 
-// A getter that makes the value on first read and keeps it; a set (handle() assigning the key) replaces it. Not
-// enumerable: Object.keys(locals) stays what handle() set.
+// A getter that makes the value on first read and keeps it; a maker that throws, or whose promise rejects, is made
+// again on the next read (a database down at start-up doesn't stay down for the process). Not enumerable, so
+// Object.keys(locals) is what handle() set; a set (handle() assigning the key) makes it an ordinary key.
 function lazy(target: object, owner: string, point: string, key: string, make: () => unknown): void {
+  const named = (e: unknown) => new Error(`${owner}: ${point}.${key}: ${(e as Error)?.message ?? e}`, { cause: e })
   let made = false
   let value: unknown
   Object.defineProperty(target, key, {
     configurable: true,
     get() {
       if (!made) {
-        try { value = make() } catch (e) { throw new Error(`${owner}: ${point}.${key}: ${(e as Error)?.message ?? e}`, { cause: e }) }
+        try { value = make() } catch (e) { throw named(e) }
         made = true
+        if (value instanceof Promise) value = value.catch((e) => { made = false; throw named(e) })
       }
       return value
     },
-    set(v) { made = true; value = v },
+    set(v) { Object.defineProperty(target, key, { value: v, writable: true, enumerable: true, configurable: true }) },
   })
 }
 
 /** @internal The handler's makers: app's set up now (a later handler's replace them), locals' per request. */
 export function providers(list: Providers | undefined, mode: string): (locals: Locals, context: Omit<Parameters<RequestMakers[string]>[0], 'app' | 'env'>) => void {
   const env = process.env
-  for (const [owner, key, make] of owners('app', list?.server)) lazy(app, owner, 'app', key, () => make({ env, mode }))
+  // A later handler (a dev reload) replaces the app values an earlier one provided, keys it no longer has included.
+  // ponytail: one app per process, so two roots served by one process share it; and a replaced value isn't closed
+  // (a dev reload leaves the old pool to the garbage collector). A per-handler app and a dispose() if either bites.
+  const server = owners('app', list?.server)
+  for (const key of (g.__clAppKeys ??= new Set())) delete (app as Record<string, unknown>)[key]
+  g.__clAppKeys = new Set(server.map(([, key]) => key))
+  for (const [owner, key, make] of server) lazy(app, owner, 'app', key, () => make({ env, mode }))
   const request = owners('locals', list?.request)
   return (locals, context) => { for (const [owner, key, make] of request) lazy(locals, owner, 'locals', key, () => make({ ...context, app, env })) }
 }

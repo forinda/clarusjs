@@ -89,3 +89,34 @@ test('a maker that throws: the error names the plugin and the key', async () => 
   expect((await get(h)).status).toBe(500)
   expect(errors[0]).toBe('clarusjs-x: locals.broken: no connection')
 })
+
+test('review: a maker whose promise rejects names its plugin and key, and is made again on the next read', async () => {
+  let tries = 0
+  createHandler({}, { providers: { server: [['clarusjs-db', { pool: () => (++tries === 1 ? Promise.reject(new Error('refused')) : Promise.resolve('ok')) }]] } })
+  const a = app as Record<string, Promise<string>>
+  await expect(a.pool).rejects.toThrow('clarusjs-db: app.pool: refused')
+  await expect(a.pool).resolves.toBe('ok')
+  expect(tries).toBe(2)
+})
+
+test('review: a key handle() sets over a provided one is an ordinary key (the dev built-once warning sees it)', async () => {
+  const keys: string[][] = []
+  const h = handlerWith(() => keys.push(Object.keys(useLocals())), {
+    hooks: { handle: (({ locals, resolve }) => { (locals as Record<string, unknown>).user = 'ann'; return resolve() }) as Handle },
+    providers: { request: [['clarusjs-auth', { user: () => 'guest', other: () => 1 }]] },
+  })
+  await get(h)
+  expect(keys).toEqual([['user']])
+})
+
+test("review: a later handler drops the keys an earlier one provided and it doesn't", () => {
+  createHandler({}, { providers: { server: [['clarusjs-old', { gone: () => 1 }]] } })
+  createHandler({}, { providers: { server: [['clarusjs-new', { kept: () => 2 }]] } })
+  expect('gone' in app).toBe(false)
+  expect((app as Record<string, number>).kept).toBe(2)
+})
+
+test('review: one plugin providing a key from two modules is an error too', () => {
+  expect(() => createHandler({}, { providers: { server: [['clarusjs-a', { db: () => 1 }], ['clarusjs-a', { db: () => 2 }]] } }))
+    .toThrow('clarusjs: clarusjs-a provides app.db twice')
+})
