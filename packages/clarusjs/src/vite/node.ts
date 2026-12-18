@@ -28,12 +28,6 @@ export function sendRefusal(res: ServerResponse, status: number): void {
 }
 
 /**
- * The fetch Request for a Node request. `origin` (the site's public address) is trusted over the Host header, which
- * the client chooses: a URL built from the request (fetch(new URL(path, request.url))) then stays on the site.
- * With `res`, `request.signal` aborts when the client goes away before the answer is sent, so work it started (a model
- * call, a long query) can stop.
- */
-/**
  * The URL toRequest() gives the Request, so what looks a route up before (a route's body limit, #1609) reads the
  * same path fetch() routes on.
  */
@@ -46,17 +40,53 @@ export function requestUrl(req: Pick<IncomingMessage, 'url' | 'headers'>, origin
   return base + path
 }
 
-export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLimit(), res?: ServerResponse): Request {
+/** @stability experimental @see https://clarusjs.com/guide/own-server */
+export type ToRequestOptions = {
+  /** The site's public address: trusted over the Host header, which the client chooses. */
+  origin?: string
+  /** The most bytes a body may have (default: $BODY_LIMIT, else 1 MB); past it, reading the body fails (413 from defineHandler()). */
+  limit?: number
+  /** The response: with it, `request.signal` aborts when the client goes away before the answer is sent. */
+  res?: ServerResponse
+}
+
+// A body a parser already read (req.body), as bytes again; undefined when the stream is still there to read.
+function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
+  const body = (req as { body?: unknown }).body
+  // body-parser 1 sets {} on every request, read or not: only a consumed stream means req.body holds the body
+  if (body === undefined || !req.readableEnded) return
+  if (typeof body == 'string' || body instanceof Uint8Array) return body
+  const type = String(req.headers['content-type'] ?? '')
+  if (/json/i.test(type)) return JSON.stringify(body)
+  const flat = body && typeof body == 'object' && Object.values(body).every((v) => typeof v == 'string' || (Array.isArray(v) && v.every((x) => typeof x == 'string')))
+  if (flat && /urlencoded/i.test(type)) return new URLSearchParams(Object.entries(body as Record<string, string | string[]>).flatMap(([k, v]) => [v].flat().map((x) => [k, x]))).toString()
+  throw new TypeError(`clarusjs: ${req.method} ${req.url}: a body parser already read this ${type || 'request'} body, which can't be sent on as it was (a nested form, multipart); mount clarusjs before body parsers`)
+}
+
+/**
+ * The fetch Request for a Node request (node:http, Express, Fastify's raw request), its body streamed and counted
+ * against `limit`. A body a parser in front already read (`req.body`: a Buffer, a string, JSON, a flat form) is sent
+ * on from that, its Content-Length dropped; one it can't rebuild throws, saying to mount clarusjs first.
+ * @stability experimental
+ * @see https://clarusjs.com/guide/own-server
+ * @example
+ * import { sendResponse, toRequest } from 'clarusjs/node'
+ * app.use(async (req, res) => sendResponse(res, await handler.fetch(toRequest(req, { res }))))
+ */
+export function toRequest(req: IncomingMessage, { origin, limit = bodyLimit(), res }: ToRequestOptions = {}): Request {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers)) {
     if (Array.isArray(value)) value.forEach((v) => headers.append(key, v))
     else if (value !== undefined) headers.set(key, value)
   }
   const method = req.method ?? 'GET'
+  const read = method === 'GET' || method === 'HEAD' ? undefined : parsedBody(req)
+  if (read !== undefined) headers.delete('content-length')
   // A body (POST, PUT, …) is streamed through; GET and HEAD have none.
   // Counted as it comes: past the limit (a missing or false Content-Length) reading it fails, so memory stays bounded.
   let size = 0
-  const body = method === 'GET' || method === 'HEAD' ? undefined : (Readable.toWeb(req) as ReadableStream<Uint8Array>).pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+  const source = read !== undefined ? new Blob([read as BlobPart]).stream() : (Readable.toWeb(req) as ReadableStream<Uint8Array>)
+  const body = method === 'GET' || method === 'HEAD' ? undefined : source.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, out) {
       // Marked, so defineHandler() answers it 413 (and no other read error).
       if ((size += chunk.byteLength) > limit) out.error(Object.assign(new RangeError(`request body over ${limit} bytes`), { [Symbol.for('clarusjs.body-limit')]: true }))
@@ -71,8 +101,15 @@ export function toRequest(req: IncomingMessage, origin?: string, limit = bodyLim
 }
 
 /**
- * Streamed: a body is sent as it comes (an event stream, a long render), with backpressure. A client that goes away
- * cancels the body (pipeline destroys the source, which cancels the web stream).
+ * Writes a fetch Response to a Node response: status, headers (Vary, Link and Set-Cookie an earlier middleware set are
+ * added to), and the body streamed as it comes (an event stream, a long render), with backpressure. A client that goes
+ * away cancels the body (pipeline destroys the source, which cancels the web stream).
+ * @stability experimental
+ * @see https://clarusjs.com/guide/own-server
+ * @example
+ * import { createServer } from 'node:http'
+ * import { sendResponse, toRequest } from 'clarusjs/node'
+ * createServer(async (req, res) => sendResponse(res, await handler.fetch(toRequest(req, { res }))))
  */
 export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
   res.statusCode = response.status

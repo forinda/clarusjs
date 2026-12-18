@@ -1,6 +1,9 @@
 // createListener
 export declare function createListener(root?: string, options?: Pick<ServeOptions, 'origin' | 'allowedHosts'>): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>>;
 
+// sendResponse
+export declare function sendResponse(res: ServerResponse, response: Response): Promise<void>;
+
 // serve
 export declare function serve(options?: ServeOptions): Promise<Server>;
 
@@ -11,4 +14,14 @@ export type ServeOptions = {
     host?: string;
     origin?: string;
     allowedHosts?: string[] | true;
+};
+
+// toRequest
+export declare function toRequest(req: IncomingMessage, { origin, limit, res }?: ToRequestOptions): Request;
+
+// ToRequestOptions
+export type ToRequestOptions = {
+    origin?: string;
+    limit?: number;
+    res?: ServerResponse;
 };

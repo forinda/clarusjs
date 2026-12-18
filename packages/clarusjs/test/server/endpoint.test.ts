@@ -123,7 +123,7 @@ test('#1597 review: a body the Node adapter stops at its own limit answers 413; 
   // Chunk by chunk, as a request arrives (an array all at once trips Node 22's toWeb after the stream has errored).
   async function* chunks() { for (const c of ['{"a":"', 'x'.repeat(20), '"}']) { await new Promise((r) => setTimeout(r, 1)); yield Buffer.from(c) } }
   const req = Object.assign(Readable.from(chunks()), { method: 'POST', url: '/api/form', headers: { host: 'x.test', 'content-type': 'application/json', origin: 'https://x.test' } })
-  expect((await h.fetch(toRequest(req as never, 'https://x.test', 10))).status).toBe(413)
+  expect((await h.fetch(toRequest(req as never, { origin: 'https://x.test', limit: 10 }))).status).toBe(413)
   const body = new ReadableStream({ pull(c) { c.error(new RangeError('something else')) } })
   const r = await call('/api/form', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://x.test' }, body, duplex: 'half' } as RequestInit)
   expect(r.status).toBe(500)
@@ -135,7 +135,7 @@ test('#1597 review: through a real Node server, a chunked body over either limit
   const plain = defineHandler({ body: z.unknown() }, () => null)
   const app = createHandler({}, { endpoints: { '/src/pages/api/own.ts': async () => ({ POST: big }), '/src/pages/api/adapter.ts': async () => ({ POST: plain }) } })
   const server = createServer(async (req, res) => {
-    const r = await app.fetch(toRequest(req, 'http://x.test', req.url === '/api/adapter' ? 1000 : 10_000_000))
+    const r = await app.fetch(toRequest(req, { origin: 'http://x.test', limit: req.url === '/api/adapter' ? 1000 : 10_000_000 }))
     res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()))
   })
   await new Promise<void>((done) => server.listen(0, done))
@@ -191,7 +191,7 @@ test('#1608: a plain endpoint that reads a chunked body past the adapter limit a
     endpoints: { '/src/pages/api/plain.ts': async () => ({ POST: async ({ request }: { request: Request }) => new Response(String((await request.text()).length)) }) },
   })
   const server = createServer(async (req, res) => {
-    const r = await app.fetch(toRequest(req, 'http://x.test', 1000))
+    const r = await app.fetch(toRequest(req, { origin: 'http://x.test', limit: 1000 }))
     res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()))
   })
   await new Promise<void>((done) => server.listen(0, done))

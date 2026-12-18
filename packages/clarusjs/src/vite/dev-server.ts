@@ -167,7 +167,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
         const most = (await app.default.routeBodyLimit(requestUrl(req), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
-        let response = await app.default.fetch(toRequest(req, undefined, most, res))
+        let response = await app.default.fetch(toRequest(req, { limit: most, res }))
         const html = response.headers.get('content-type')?.startsWith('text/html')
         // The 404 page (HTML) is the answer, and so is a server route's own 404 (an endpoint's JSON, #872); a plain 404
         // for any other path falls through to Vite (a file it serves).

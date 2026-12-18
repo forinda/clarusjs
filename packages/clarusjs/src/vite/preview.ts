@@ -49,7 +49,7 @@ export function configurePreview(server: PreviewServer): () => void {
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
         // A server route's 404 is its answer (an endpoint's JSON, #872), as in production
-        const response = await app.default.fetch(toRequest(req, undefined, most, res))
+        const response = await app.default.fetch(toRequest(req, { limit: most, res }))
         await sendResponse(res, response)
       } catch (err) {
         next(err)
