@@ -351,7 +351,7 @@ test('swapIn: a light and a dark theme-color are two tags, each replaced by the 
 test('swapIn: a <cl-head> tag wins over the page head\'s tag with the same key', async () => {
   await swapIn(doc('<html><head><title>A</title><meta name="description" content="layout"><meta charset="utf-8"></head><body><cl-head><meta name="description" content="page"><meta charset="utf-8"></cl-head><h1>A</h1></body></html>'))
   expect([...document.head.querySelectorAll('meta[name=description]')].map((m) => m.getAttribute('content'))).toEqual(['page'])
-  expect(document.head.querySelectorAll('meta[charset]')).toHaveLength(2)
+  expect(document.head.querySelectorAll('meta[charset]')).toHaveLength(1) // the same tag twice is put in once (#1678)
 })
 
 test('review (#186): show() resolves once the new page\'s islands that attach right away are attached', async () => {
@@ -429,4 +429,20 @@ test('#850·5: on a client navigation the page\'s <cl-head> wins over its layout
   expect(document.title).toBe('Home')
   await swapIn(doc('<html><head><title>L</title></head><body><h1>x</h1></body></html>'), '%s · Site')
   expect(document.title).toBe('L · Site')
+})
+
+test('#1678: a client navigation swaps the layouts\' head stylesheets: the new one\'s go in, the old one\'s leave, one already there stays', async () => {
+  const sheets = () => [...document.head.querySelectorAll('link[rel=stylesheet], style')].map((e) => e.getAttribute('href') ?? e.textContent)
+  for (const e of document.head.querySelectorAll('link, style')) e.remove()
+  // The shell as the server wrote it: the first page's layout sheets in its head
+  document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/docs.css"><style>.a{}</style>')
+  const kept = document.head.querySelector('link')
+  const page = (sheet: string) => doc(`<html><head><title>T</title>${sheet}</head><body><h1>x</h1></body></html>`)
+  await swapIn(page('<link rel="stylesheet" href="/docs.css"><style>.a{}</style>')) // the first render: nothing doubled
+  expect(sheets()).toEqual(['/docs.css', '.a{}'])
+  expect(document.head.querySelector('link')).toBe(kept) // the same node: no flash of an unstyled page
+  await swapIn(page('<link rel="stylesheet" href="/app.css">')) // another layout
+  expect(sheets()).toEqual(['/app.css'])
+  await swapIn(page('<link rel="stylesheet" href="/docs.css"><style>.a{}</style>'))
+  expect(sheets()).toEqual(['/docs.css', '.a{}'])
 })

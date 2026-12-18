@@ -89,13 +89,17 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   // ponytail: what they replaced isn't put back (it was the shell's: the first page's own, or a site default), so a
   // page that doesn't set a key has none after a navigation, never another page's; keep the replaced tags to restore site defaults.
   const site = document.head.querySelector('meta[name=viewport]')
-  for (const e of added) e.remove()
-  added = [...doc.querySelectorAll('head>meta,cl-head:not([data-cl-page])>*'), ...doc.querySelectorAll(own + '*')]
+  // Its layouts' head stylesheets too (#1678): one already in the head (the shell's, the last page's) stays as it is, so
+  // nothing flashes unstyled; the last page's others leave once the new ones are in.
+  const next: Element[] = []
   // one at a time, so a <cl-head> tag (after the page head's) replaces the one put in just before it with the same key
-  for (const t of added) {
-    for (const e of document.head.querySelectorAll('*')) e != site && key(t) && key(t) == key(e) && e.remove()
-    document.head.append(t)
+  for (const t of [...doc.querySelectorAll('head>:is(meta,style,link[rel=stylesheet]),cl-head:not([data-cl-page])>:not(title)'), ...doc.querySelectorAll(own + ':not(title)')]) {
+    let same: Element | undefined
+    for (const e of document.head.querySelectorAll('*')) e.isEqualNode(t) ? (same = e) : e != site && key(t) && key(t) == key(e) && e.remove()
+    next.push(same ?? (document.head.append(t), t))
   }
+  for (const e of added) next.includes(e) || e.remove()
+  added = next
   for (const e of doc.querySelectorAll('cl-head')) e.remove()
   document.body.replaceWith(doc.body)
   // Its body's scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each
