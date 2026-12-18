@@ -22,7 +22,7 @@ const TYPES: Record<string, string> = {
 // Files and folders the build leaves for hosts, not visitors (compared in lower case: some file systems ignore case).
 const HIDDEN = new Set(['_headers', '_redirects', '_routes.json', '.assetsignore', '_worker.js'])
 
-type App = { fetch(request: Request): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
+type App = { fetch(request: Request, platform?: NodePlatform): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
 
 /** @stability stable @see https://clarusjs.com/guide/deploy#node */
 export type ServeOptions = {
@@ -52,6 +52,16 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
   if (name.startsWith('[') || /^[\d.]+$/.test(name) || name === 'localhost' || name.endsWith('.localhost')) return true
   return allowed.some((h) => (h = h.trim().toLowerCase()).startsWith('.') ? name === h.slice(1) || name.endsWith(h) : name === h)
 }
+
+/**
+ * What load(), guards and endpoints get as `platform` when served on Node (`clarusjs serve`, createListener(),
+ * createMiddleware(), vite dev and preview): the host's request and response, with whatever its middleware put on them
+ * (Express's `req.user`). Typed by augmenting Platform:
+ * `declare module 'clarusjs/server' { interface Platform extends Partial<NodePlatform> {} }`.
+ * @stability experimental
+ * @see https://clarusjs.com/guide/own-server
+ */
+export type NodePlatform = { req: IncomingMessage; res: ServerResponse }
 
 /** @stability experimental @see https://clarusjs.com/guide/own-server */
 export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts'> & {
@@ -227,7 +237,7 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
         const most = (await app.routeBodyLimit?.(requestUrl(req, origin), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
-        const response = await app.fetch(toRequest(req, { origin, limit: most, res }))
+        const response = await app.fetch(toRequest(req, { origin, limit: most, res }), { req, res })
         withRules(res, pathname)
         return await sendResponse(res, response)
       } catch (err) {

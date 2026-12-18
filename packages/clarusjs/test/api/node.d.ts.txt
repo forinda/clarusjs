@@ -10,6 +10,12 @@ export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts'> & 
     notFound?: boolean;
 };
 
+// NodePlatform
+export type NodePlatform = {
+    req: IncomingMessage;
+    res: ServerResponse;
+};
+
 // sendResponse
 export declare function sendResponse(res: ServerResponse, response: Response): Promise<void>;
 

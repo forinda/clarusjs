@@ -14,17 +14,18 @@ import clarusjs from '../../src/vite/plugin.ts'
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => unknown
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
 
-async function built(base = '/') {
+async function built(base = '/', more: Record<string, string> = {}, routes: Record<string, 'server'> = {}) {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-mw-'))
   const files: Record<string, string> = {
     'src/pages/index.tscl': '<h1>Home</h1>',
     'src/pages/api/echo.ts': 'export async function POST({ request }) { return Response.json({ got: await request.json() }) }',
     'src/pages/404.tscl': '<h1>Nothing here</h1>',
+    ...more,
   }
   for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  await (await createBuilder({ root, base, configFile: false, customLogger: quiet, plugins: [clarusjs()] })).buildApp()
+  await (await createBuilder({ root, base, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes })] })).buildApp()
   return root
 }
 
@@ -97,3 +98,38 @@ describe('#1625: createMiddleware()', () => {
     expect(wrong.errors[0]).toMatch(/mounted at \/site.*base is \/docs\//)
   })
 })
+
+// #1626: the host's request objects reach load(), guards and endpoints as platform: { req, res }
+test('#1626: through the middleware (and createListener()), a guard, a load() and an endpoint read platform.req', async () => {
+  const user = "(platform as { req?: { headers: Record<string, string> } } | undefined)?.req?.headers['x-user']"
+  const root = await built('/', {
+    'src/pages/me.tscl': '<script lang="ts">const props = defProps<{ who: string }>()</script>\n<p id="who">{{ props.who }}</p>',
+    'src/pages/me.load.ts': `export function load({ platform }) { return { who: ${user} } }`,
+    'src/pages/api/who.ts': `export function GET({ platform }) { return new Response(${user}) }`,
+    'src/pages/admin/index.tscl': '<h1>Admin</h1>',
+    'src/pages/admin/+guard.ts': `export function guard({ platform }) { if (${user} !== 'ada') return new Response('no', { status: 403 }) }`,
+  }, { '/me': 'server', '/admin/*': 'server' })
+  const { createListener } = await import('../../src/node/serve.ts')
+  for (const mw of [await createMiddleware(root), await createListener(root)]) {
+    const { origin, close } = await host(mw as Middleware)
+    try {
+      const as = { headers: { 'x-user': 'ada' } }
+      expect(await (await fetch(`${origin}/api/who`, as)).text()).toBe('ada')
+      expect(await (await fetch(`${origin}/me`, as)).text()).toContain('>ada</p>')
+      expect((await fetch(`${origin}/admin/`, as)).status).toBe(200)
+      expect((await fetch(`${origin}/admin/`)).status).toBe(403)
+    } finally { await close() }
+  }
+}, 120_000)
+
+test('#1626: vite dev and vite preview pass the same { req, res } as platform', async () => {
+  const { createServer: devServer, preview } = await import('vite')
+  const root = await built('/', { 'src/pages/api/who.ts': "export function GET({ platform }) { return new Response(String(platform?.req?.headers['x-user'] && typeof platform.res.setHeader)) }" })
+  const as = { headers: { 'x-user': 'ada' } }
+  const dev = await devServer({ root, configFile: false, customLogger: quiet, server: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+  await dev.listen()
+  const shown = await preview({ root, configFile: false, customLogger: quiet, preview: { port: 0, host: '127.0.0.1' }, plugins: [clarusjs()] })
+  try {
+    for (const url of [dev.resolvedUrls!.local[0]!, shown.resolvedUrls!.local[0]!]) expect(await (await fetch(`${url}api/who`, as)).text()).toBe('function')
+  } finally { await Promise.all([dev.close(), shown.close()]) }
+}, 120_000)
