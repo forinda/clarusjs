@@ -64,6 +64,10 @@ test("the dock's Pick turns the page's picker on; a pick opens the panel on that
   const panel = panelFrame()!
   await expect(panel.getByRole('tab', { name: 'Page' })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('region', { name: 'Selected component' }).getByTestId('props')).toHaveText('{"start":10}')
+  // The dock's panel is wide: the selected component sits beside the list, not under it
+  const list = await panel.getByRole('list', { name: 'Components' }).boundingBox()
+  const card = await panel.getByRole('region', { name: 'Selected component' }).boundingBox()
+  expect(card!.x).toBeGreaterThanOrEqual(list!.x + list!.width)
   // From another tab: the pick brings the Page tab back
   await panel.getByRole('tab', { name: 'Routes' }).click()
   await dock(page, 'Pick a component', picking)

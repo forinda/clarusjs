@@ -1,4 +1,4 @@
 {{-- Tab list (#465): the row of <tab>s inside <tabs>, labelled by the tabs' label. --}}
-@context tabs: { label: string }
+@context tabs: { label: string; orientation?: 'horizontal' | 'vertical' }
 
-<div role="tablist" [aria-label]="tabs.label" data-part="list"><slot /></div>
+<div role="tablist" [aria-label]="tabs.label" [aria-orientation]="tabs.orientation === 'vertical' ? 'vertical' : undefined" data-part="list"><slot /></div>

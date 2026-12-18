@@ -33,6 +33,8 @@ export const EVENTS = {
   updated: 'clarusjs-devtools:updated',
   /** A request's dev trace (#1655; detail: the TraceRecord). */
   trace: 'clarusjs-devtools:trace',
+  /** In the panel's own window: the last check's error count (detail: a number), for the rail's badge. */
+  errors: 'clarusjs-devtools:errors',
 } as const
 
 /** The page's bridge, from inside the panel; none when the panel is opened on its own. */

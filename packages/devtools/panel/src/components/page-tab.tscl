@@ -114,6 +114,8 @@
     <ui-switch label="Pick an element" [(checked)]="picking" />
     <span class="dt-hint">Hover the page, click to select, Alt-click to open its file, Escape to stop.</span>
   </div>
+  <div class="dt-split">
+  <div>
   @if (alone) {
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   } @else if (!rows.length) {
@@ -131,6 +133,7 @@
       </li>
     }
   </ul>
+  </div>
   @if (detail.shown) {
     <section class="dt-card" aria-label="Selected component">
       <div class="dt-card-head">
@@ -164,4 +167,5 @@
       </div>
     </section>
   }
+</div>
 </section>

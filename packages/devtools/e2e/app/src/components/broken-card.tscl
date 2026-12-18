@@ -1,0 +1,5 @@
+{{-- A component with a type error, for the Diagnostics tab's error count (not used by any page). --}}
+<script lang="ts">
+  const count: number = 'not a number'
+</script>
+<p>{{ count }}</p>

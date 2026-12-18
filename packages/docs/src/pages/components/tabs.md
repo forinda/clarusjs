@@ -33,7 +33,8 @@ description: "Tabs over panels, Radix-shaped: the parts read the selection from 
 - **`id`** names the group: its tabs and panels get ids from it. **`label`** labels the tab list.
 - **`value`** is the selected tab's value, or bind it with **`[(value)]`**. A tab can hold any content, an icon included.
 - **`(change)`** comes first with the new value; `$info.cancel()` keeps the current tab.
-- **Keyboard:** ← → move between tabs and select them; Home and End jump.
+- **`orientation="vertical"`** is for tabs in a column (a sidebar): the tab list says so to screen readers (`aria-orientation`), and ↑ ↓ move instead of ← →. Style the column yourself: `ui.css` draws the horizontal row and its underline.
+- **Keyboard:** ← → (↑ ↓ when vertical) move between tabs and select them; Home and End jump.
 - **Styling:** `data-part` `tabs`, `list`, `tab` and `panel`; the selected tab has `aria-selected="true"`.
 
 ## In an island

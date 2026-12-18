@@ -24,11 +24,13 @@
     id: string
     /** Names the tab list for screen readers. */
     label: string
+    /** 'vertical' for tabs in a column (a sidebar): ↑ ↓ move between them instead of ← →. Default 'horizontal'. */
+    orientation?: 'horizontal' | 'vertical'
   }>()
   /** The selected tab's value, bound two ways with [(value)]. */
   let value = defModel<string>()
   const emit = defEvents<{ change: string }>()
-  provide('tabs', { id: props.id, label: props.label, value })
+  provide('tabs', { id: props.id, label: props.label, value, orientation: props.orientation })
   // The tabs and panels are the page's server HTML (no markers of their own): wired here, by data-value and id.
   // Only this group's: a tabs group nested in a panel has its own.
   function wire(el: HTMLElement) {
@@ -41,7 +43,7 @@
     }
     el.addEventListener('click', click)
     const list = [...el.querySelectorAll<HTMLElement>('[role="tablist"]')].find(own)
-    const stopKeys = list ? rovingFocus(list, { onMove: (tab) => tab.click() }) : () => {}
+    const stopKeys = list ? rovingFocus(list, { orientation: props.orientation, onMove: (tab) => tab.click() }) : () => {}
     // The list's indicator (#910): where the selected tab is, for its ::after to slide to (data-indicator: drawn there,
     // not by the tab's own underline). Again when a tab's size changes (a font loading, the list wrapping).
     const place = () => {
