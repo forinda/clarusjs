@@ -1,5 +1,11 @@
 # @clarusjs/ui-primitives
 
+## 0.6.0
+
+### Minor Changes
+
+- [#1681](https://github.com/forinda/clarusjs/pull/1681) [`e118e10`](https://github.com/forinda/clarusjs/commit/e118e10c19b83643f67c6cf4a8bc664f1f1d151c) Thanks [@forinda](https://github.com/forinda)! - `tabs` takes `orientation="vertical"` for tabs in a column: the tab list gets `aria-orientation="vertical"`, and the arrow keys are ↑ ↓ instead of ← →.
+
 ## 0.5.7
 
 ### Patch Changes
