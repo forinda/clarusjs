@@ -340,7 +340,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const browserVars = { ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }
       // The env contracts (the app's, then each plugin's), loaded once, checked against this environment.
       // A module that fails to load (a syntax error) is reported as a problem (dev warns) and loaded again next time.
-      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: resolve(projectRoot, envModule) }] : []), ...(pluginState.envs ?? [])], projectRoot)
+      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: real(resolve(projectRoot, envModule)) }] : []), ...(pluginState.envs ?? [])], projectRoot)
         .catch((e) => { contracts = undefined; throw e })
       const contractProblem = await contracts.then((c) => checkContracts(c, process.env, browserVars), (e: Error) => `clarusjs: env: ${e.message}`)
       const missing = [loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined), contractProblem].filter(Boolean).join('\n') || undefined
@@ -590,7 +590,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(relative(root, file).split(sep).join('/'))) return null
         return readFileSync(file, 'utf8')
       }
-      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls(), provides: pluginState.provides, envs: [...(envModule ? [{ owner: 'app', module: resolve(root, envModule) }] : []), ...(pluginState.envs ?? [])] })
+      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls(), provides: pluginState.provides, envs: [...(envModule ? [{ owner: 'app', module: real(resolve(root, envModule)) }] : []), ...(pluginState.envs ?? [])] })
     } },
     transform: {
       filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged

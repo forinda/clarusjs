@@ -101,3 +101,20 @@ test('security: a module on another drive (Windows) is named by its bare name, n
   expect(fromRoot('/app', '/app/db/server.ts', posix)).toBe('db/server.ts')
   expect(fromRoot('/app', 'clarusjs-db/server', posix)).toBe('clarusjs-db/server') // a package path stays
 })
+
+test('a module registered by another spelling of the root (a symlink; on Windows a short name) is named from the root', async () => {
+  const base = mkdtempSync(resolve(tmpdir(), 'clarus-report-'))
+  const root = resolve(base, 'app')
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/pages/index.tscl', '<h1>Home</h1>')
+  w('db/server.ts', 'export default { db: () => 1 }')
+  mkdirSync(resolve(root, 'node_modules'), { recursive: true })
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  symlinkSync(root, resolve(base, 'alias'), 'junction')
+  const db = definePlugin({ name: 'clarusjs-db', clarusjs: { setup(ctx) { ctx.provide.browser(resolve(base, 'alias/db/server.ts')) } } })
+  const plugin = clarusjs()
+  const server = await createServer({ root, configFile: false, customLogger: quiet, server: { middlewareMode: true }, plugins: [plugin, db] })
+  onTestFinished(() => server.close())
+  const [report] = await (plugin as unknown as { api: { devtools: DevtoolsApi } }).api.devtools.plugins()
+  expect(report!.provides.browser).toEqual(['(browser module: db/server.ts)'])
+}, 60_000)

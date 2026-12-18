@@ -1,6 +1,7 @@
 // clarusjs plugins (experimental): an ordinary Vite plugin with a `clarusjs` key. The `clarusjs()` plugin runs each
 // one's setup in its `config` hook, in vite.config order; what setup registers is kept on the plugin's state.
 // Node only: plugins run at build and dev time, never in a browser.
+import { realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -154,6 +155,10 @@ export function parseRoute(path: string): AdapterRoute {
 export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; hostFiles: string[] }
 /** @internal A config hook, with its plugin. */
 export type ConfigHook = { owner: string; run: (options: Readonly<ClarusOptions>) => void | Promise<void> }
+// A registered module's path as the file system names it (symlinks and Windows short names resolved), so the server
+// entry and the app's own imports of it resolve to one module, not two; a package name or a missing file as given.
+const modulePath = (module: string | URL) => { const file = module instanceof URL ? fileURLToPath(module) : module; try { return realpathSync.native(file) } catch { return file } }
+
 /** @internal What the plugins' setup registered. */
 export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[]; plugins?: string[]; adapterOwner?: string }
 
@@ -204,11 +209,11 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
       },
       provide: Object.fromEntries((['server', 'request', 'browser'] as const).map((point) => [point, (module: string | URL) => {
         live('provide')
-        ;(state.provides ??= []).push({ point, owner: name, module: module instanceof URL ? fileURLToPath(module) : module })
+        ;(state.provides ??= []).push({ point, owner: name, module: modulePath(module) })
       }])) as PluginContext['provide'],
       env(module) {
         live('env')
-        ;(state.envs ??= []).push({ owner: name, module: module instanceof URL ? fileURLToPath(module) : module })
+        ;(state.envs ??= []).push({ owner: name, module: modulePath(module) })
       },
     })
     open = false
