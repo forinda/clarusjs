@@ -86,3 +86,11 @@ test('review: parse problems keep what parsed (dev hands makers those)', () => {
     expect((e as { values?: unknown }).values).toEqual({ A: 5 })
   }
 })
+
+test("security: the values that parsed aren't printed with the error (Node prints an error's own enumerable keys)", async () => {
+  const { inspect } = await import('node:util')
+  try { parseEnv({ A: v.string(), B: v.number() }, 'app', { A: 'sk_live_secret', B: 'x' }); expect.unreachable() } catch (e) {
+    expect(inspect(e)).not.toContain('sk_live')
+    expect(Object.keys(e as object)).not.toContain('values')
+  }
+})

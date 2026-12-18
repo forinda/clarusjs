@@ -101,7 +101,8 @@ export function parseEnv(entries: Record<string, EnvEntry>, owners: string | Rec
     if (r.issues) problems.push(`${key} (${owner}): ${schema['~standard'].vendor === 'clarusjs' ? r.issues.map((i) => i.message).join(', ') : `invalid (a ${schema['~standard'].vendor} schema)`}`)
     else out[key] = r.value
   }
-  if (problems.length) throw Object.assign(new Error(`clarusjs: env: ${problems.join('; ')}`), { values: out })
+  // What parsed rides along for dev (handler.ts), not enumerable: Node prints an error's own enumerable keys, secrets included.
+  if (problems.length) throw Object.defineProperty(new Error(`clarusjs: env: ${problems.join('; ')}`), 'values', { value: out })
   return out
 }
 
