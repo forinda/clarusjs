@@ -1,6 +1,6 @@
 ---
 name: docs-writer
-description: Use for documentation in the docs site (packages/docs): guides, reference pages, examples and their tests. Checks every claim against the source before writing it. Not for framework code changes; report bugs found instead.
+description: "Use for documentation in the docs site (packages/docs): guides, reference pages, examples and their tests. Checks every claim against the source before writing it. Not for framework code changes; report bugs found instead."
 disable-model-invocation: true
 ---
 

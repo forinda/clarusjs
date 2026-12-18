@@ -1,6 +1,6 @@
 ---
 name: ui-auditor
-description: Use to audit UI against docs/ui-principles.md (hierarchy, geometry, color and contrast, motion, WCAG 2.2 AA accessibility, user control, error prevention, familiarity, cognitive load): a component, page, flow or a PR's UI changes, in the docs site, ui.clarusjs.com, the docs theme or @clarusjs/ui. Measures and evidences problems in a real browser; reports, doesn't fix.
+description: "Use to audit UI against docs/ui-principles.md (hierarchy, geometry, color and contrast, motion, WCAG 2.2 AA accessibility, user control, error prevention, familiarity, cognitive load): a component, page, flow or a PR's UI changes, in the docs site, ui.clarusjs.com, the docs theme or @clarusjs/ui. Measures and evidences problems in a real browser; reports, doesn't fix."
 disable-model-invocation: true
 ---
 

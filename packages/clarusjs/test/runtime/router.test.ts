@@ -452,3 +452,25 @@ test('#1678: a client navigation swaps the layouts\' head stylesheets: the new o
   await swapIn(page('<link rel="stylesheet" href="/docs.css"><style>.a{}</style>'))
   expect(sheets()).toEqual(['/docs.css', '.a{}'])
 })
+
+// #1711 review: a sheet another navigation put in and is still loading is waited for too, not taken as loaded.
+test('#1711 review: a navigation that reuses a still-loading sheet waits for it before its page goes in', async () => {
+  const page = (h: string) => doc(`<html><head><link rel="stylesheet" href="/shared.css"></head><body><h1>${h}</h1></body></html>`)
+  const seen: string[] = []
+  const loaded = (e: Event) => (e.target as Element).matches?.('link') && seen.push('loaded')
+  document.addEventListener('load', loaded, true) // load doesn't bubble: caught on the way down
+  const a = swapIn(page('A'))
+  const b = swapIn(page('B'))
+  await b
+  seen.push(document.body.textContent!)
+  await a
+  document.removeEventListener('load', loaded, true)
+  expect(seen).toEqual(['loaded', 'B'])
+})
+
+// #1711 review: a navigation overtaken while its sheets load doesn't put its page in afterwards.
+test('#1711 review: a navigation overtaken while its new sheets load leaves the page alone', async () => {
+  document.body.innerHTML = '<h1>Now</h1>'
+  await swapIn(doc('<html><head><link rel="stylesheet" href="/slow.css"></head><body><h1>Late</h1></body></html>'), '%s', () => false)
+  expect(document.body.textContent).toBe('Now')
+})

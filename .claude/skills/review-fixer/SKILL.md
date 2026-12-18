@@ -1,6 +1,6 @@
 ---
 name: review-fixer
-description: Use to work through code-review findings (CodeRabbit or human) or a failing check on an open PR: verify each claim against the code, reproduce it with a failing test, fix it, and draft the thread reply. Never pushes or posts.
+description: "Use to work through code-review findings (CodeRabbit or human) or a failing check on an open PR: verify each claim against the code, reproduce it with a failing test, fix it, and draft the thread reply. Never pushes or posts."
 disable-model-invocation: true
 ---
 

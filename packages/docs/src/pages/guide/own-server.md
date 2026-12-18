@@ -87,6 +87,7 @@ serve({ fetch: app.fetch, port: 3000 })
 
 ```ts [Bun]
 import site from './dist/server/index.mjs'
+import { resolve } from 'node:path'
 import { filesFor } from './files.ts' // from examples/hosts/hosts/site.ts
 
 Bun.serve({
@@ -94,7 +95,7 @@ Bun.serve({
   async fetch(request, server) {
     const { pathname } = new URL(request.url)
     if (site.isServerPath(pathname)) return site.fetch(request, { server })
-    for (const path of filesFor('./dist/client', pathname)) { // /about, then /about/index.html, inside dist/client
+    for (const path of filesFor(resolve('dist/client'), pathname)) { // /about, then /about/index.html, inside dist/client
       const file = Bun.file(path)
       if ((await file.exists()) && !(await file.stat()).isDirectory()) return new Response(file)
     }
@@ -146,5 +147,14 @@ import { createServer } from 'node:http'
 import { sendResponse, toRequest } from 'clarusjs/node'
 import site from './dist/server/index.mjs'
 
-createServer(async (req, res) => sendResponse(res, await site.fetch(toRequest(req, { res }), { req, res }))).listen(3000)
+createServer(async (req, res) => {
+  try {
+    await sendResponse(res, await site.fetch(toRequest(req, { res }), { req, res }))
+  } catch (error) {
+    // toRequest() throws for a request fetch can't carry (a TRACE, a body a parser already took):
+    // answer it here, or Node stops the server on the unhandled rejection
+    console.error(error)
+    res.headersSent ? res.destroy() : res.writeHead(500).end()
+  }
+}).listen(3000)
 ```

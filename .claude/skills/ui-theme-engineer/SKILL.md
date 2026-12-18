@@ -1,6 +1,6 @@
 ---
 name: ui-theme-engineer
-description: Use for the component library and themes: @clarusjs/ui-primitives, @clarusjs/ui, @clarusjs/theme-docs, @clarusjs/editor and the ui.clarusjs.com site (packages/ui-site). Knows the per-behaviour budgets, CSS layering and accessibility checks.
+description: "Use for the component library and themes: @clarusjs/ui-primitives, @clarusjs/ui, @clarusjs/theme-docs, @clarusjs/editor and the ui.clarusjs.com site (packages/ui-site). Knows the per-behaviour budgets, CSS layering and accessibility checks."
 disable-model-invocation: true
 ---
 

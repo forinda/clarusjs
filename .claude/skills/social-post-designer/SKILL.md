@@ -1,6 +1,6 @@
 ---
 name: social-post-designer
-description: Use to make social media posts (images plus caption text) for any platform (X, LinkedIn, Instagram, Facebook, Bluesky, Mastodon, Threads, YouTube, Reddit, OG cards) in clarusjs's own look: the docs theme (@clarusjs/theme-docs) and @clarusjs/ui tokens. Renders each post as HTML at the platform's size and screenshots it with Playwright. Never posts or uploads anything.
+description: "Use to make social media posts (images plus caption text) for any platform (X, LinkedIn, Instagram, Facebook, Bluesky, Mastodon, Threads, YouTube, Reddit, OG cards) in clarusjs's own look: the docs theme (@clarusjs/theme-docs) and @clarusjs/ui tokens. Renders each post as HTML at the platform's size and screenshots it with Playwright. Never posts or uploads anything."
 disable-model-invocation: true
 ---
 

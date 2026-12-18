@@ -1,6 +1,6 @@
 ---
 name: forms-data-engineer
-description: Use for `clarusjs/forms` (the form engine, validation, steps, remote checks) and `clarusjs/fetch` (resources, actions, caching): packages/clarusjs/src/forms and src/fetch. Knows the forms byte budget and the data-comparison rules.
+description: "Use for `clarusjs/forms` (the form engine, validation, steps, remote checks) and `clarusjs/fetch` (resources, actions, caching): packages/clarusjs/src/forms and src/fetch. Knows the forms byte budget and the data-comparison rules."
 disable-model-invocation: true
 ---
 

@@ -137,12 +137,13 @@ test('#1626: vite dev and vite preview pass the same { req, res } as platform', 
 // A host's own guard in front (app.use('/admin', auth)) matches the path as sent: one that only normalizes to /admin
 // (dot segments, doubled slashes, an escaped letter) would get past it, then be served as /admin. Refused instead.
 test('#1625: as a middleware, a path that only normalizes to another (/x/../admin, //admin, /%61dmin) is refused with 400', async () => {
-  const root = await built('/', { 'src/pages/admin/index.tscl': '<h1>Admin</h1>' })
+  const root = await built('/', { 'src/pages/admin/index.tscl': '<h1>Admin</h1>', 'src/pages/admin/secret.tscl': '<h1>Secret</h1>' })
   const { origin, close } = await host(await createMiddleware(root))
   const { request } = await import('node:http')
   const status = (path: string) => new Promise<number>((done, fail) => request({ host: '127.0.0.1', port: new URL(origin).port, path }, (r) => { r.resume(); done(r.statusCode!) }).on('error', fail).end())
   try {
-    for (const path of ['/x/../admin/', '//admin/', '/%61dmin/', '/admin/./']) expect([path, await status(path)]).toEqual([path, 400])
+    // and an escaped slash or backslash (#1711 review): /admin%2fsecret/ misses a host's /admin guard
+    for (const path of ['/x/../admin/', '//admin/', '/%61dmin/', '/admin/./', '/admin%2fsecret/', '/admin%2Fsecret/', '/admin%5csecret/']) expect([path, await status(path)]).toEqual([path, 400])
     expect(await status('/admin/')).toBe(200)
     expect(await status('/files/my%20doc')).toBe(200) // an escaped space is no other path: left to the host (next())
   } finally { await close() }

@@ -1,6 +1,6 @@
 ---
 name: ci-doctor
-description: Use when a CI job fails on a clarusjs PR or on main: pulls the job logs, decides whether the failure is real, flaky, environmental or a test bug, and makes the smallest correct fix. Starts read-only; changes code only once the cause is known.
+description: "Use when a CI job fails on a clarusjs PR or on main: pulls the job logs, decides whether the failure is real, flaky, environmental or a test bug, and makes the smallest correct fix. Starts read-only; changes code only once the cause is known."
 disable-model-invocation: true
 ---
 

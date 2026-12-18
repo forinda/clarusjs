@@ -59,6 +59,8 @@ export async function swap(
     // Not a spot inside one already taken (#1512 review): its live element moves in with that one.
     if (live && doc.contains(spot)) spot.replaceWith(at), kept.set(live, at)
   }
+  // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
+  const scripts = [...next.querySelectorAll('script')]
   document.title = doc.title
   // The new page's language and direction (#904), none if it sets none.
   const h = document.documentElement
@@ -72,7 +74,7 @@ export async function swap(
   })
   old.remove()
   // Its scripts, once the old region is gone and the kept elements are in (#904·8): not waited for
-  void runScripts(next.querySelectorAll('script'))
+  void runScripts(scripts)
   swapped()
   // Attaches the new islands; the loader also releases those that left with the old region.
   // navigated, with the elements kept: an [autofocus] field in one isn't focused, one in a new persisted element is (#1512 review)

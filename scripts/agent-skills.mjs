@@ -3,24 +3,27 @@
 // `node scripts/agent-skills.mjs` after editing one, and `--check` (part of `pnpm test`) fails while a skill is stale.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = new URL('..', import.meta.url).pathname
+const root = fileURLToPath(new URL('..', import.meta.url))
 const agents = join(root, '.claude/agents'), skills = join(root, '.claude/skills')
 const check = process.argv.includes('--check')
 const stale = []
 
 const want = new Map()
 for (const file of readdirSync(agents).filter((f) => f.endsWith('.md')).sort()) {
-  const text = readFileSync(join(agents, file), 'utf8')
+  // LF whatever the checkout's line endings (core.autocrlf), here and in the comparison below
+  const text = readFileSync(join(agents, file), 'utf8').replace(/\r\n/g, '\n')
   const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text)
   if (!m) throw new Error(`${file}: no frontmatter`)
+  // a description may be quoted in the brief; JSON-quoted in the skill, so ': ' in it stays valid YAML
   const field = (k) => new RegExp(`^${k}:\\s*(.*)$`, 'm').exec(m[1])?.[1]?.trim()
   const name = field('name') ?? file.replace(/\.md$/, '')
   const description = field('description')
   if (!description) throw new Error(`${file}: no description`)
   want.set(name, `---
 name: ${name}
-description: ${description}
+description: ${JSON.stringify(description)}
 disable-model-invocation: true
 ---
 
@@ -33,7 +36,7 @@ ${m[2].trimStart()}`)
 
 for (const [name, content] of want) {
   const file = join(skills, name, 'SKILL.md')
-  if (existsSync(file) && readFileSync(file, 'utf8') === content) continue
+  if (existsSync(file) && readFileSync(file, 'utf8').replace(/\r\n/g, '\n') === content) continue
   if (check) stale.push(name)
   else { mkdirSync(join(skills, name), { recursive: true }); writeFileSync(file, content) }
 }

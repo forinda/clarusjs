@@ -146,3 +146,12 @@ test('#1707: every colour the theme reads is a --td-* token; each defaults to it
     expect(built, part).toMatch(new RegExp(`background: var\\(--td-${part}-bg\\)`))
   }
 })
+
+// #1711 review: the rules that win over .td-sidebar and the TOC's inline form (below 1280px) read the part tokens too
+test('#1711 review: the popover sidebar, its drawer head and links, and the inline TOC read their part\'s tokens', () => {
+  const src = readFileSync(resolve(import.meta.dirname, '../src/styles/theme.css'), 'utf8')
+  const rule = (selector: string) => src.split('\n').filter((l) => l.trim().startsWith(selector + ' {')).join('\n')
+  expect(rule('.td-sidebar[popover]')).toMatch(/background: var\(--td-sidebar-bg\); color: var\(--td-sidebar-fg\)/)
+  for (const s of ['.td-sidebar-head', '.td-sidebar-links']) expect(rule(s), s).toContain('background: var(--td-sidebar-bg)')
+  expect(rule('.td-toc-inline')).toMatch(/background: var\(--td-toc-bg\); color: var\(--td-toc-fg\)/)
+})

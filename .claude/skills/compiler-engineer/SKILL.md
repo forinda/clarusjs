@@ -1,6 +1,6 @@
 ---
 name: compiler-engineer
-description: Use for changes to the clarusjs compiler, `clarusjs check`, template lint rules and `clarusjs migrate`: packages/clarusjs/src/compiler, src/check, src/cli. Knows the compiler's purity and error rules, fixtures, stable-syntax policy and editor-facing changelog.
+description: "Use for changes to the clarusjs compiler, `clarusjs check`, template lint rules and `clarusjs migrate`: packages/clarusjs/src/compiler, src/check, src/cli. Knows the compiler's purity and error rules, fixtures, stable-syntax policy and editor-facing changelog."
 disable-model-invocation: true
 ---
 

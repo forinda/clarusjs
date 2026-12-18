@@ -52,3 +52,29 @@ test('#904·8 review: an external script then an inline one that uses it run in 
   await expect.poll(() => page.evaluate(() => (window as any).__h1s)).toBe(1) // the outgoing page's h1 is gone
   expect(await page.evaluate(() => (window as any).__order)).toBe(1) // the library had loaded
 })
+
+test('#1711 review: a nomodule script is skipped, not waited for, and a script\'s onload attribute still runs', async ({ page }) => {
+  await page.route('**/__lib.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.__lib = 1' }))
+  await page.route('**/guide/lists/index.frag.html', async (route) => {
+    const html = await (await route.fetch()).text()
+    await route.fulfill({ contentType: 'text/html', body: html.replace('</body>', '<script nomodule src="/__legacy.js"></script><script src="/__lib.js" onload="window.__init = window.__lib"></script><script>window.__after = 1</script></body>') })
+  })
+  await page.goto('/guide/holes')
+  await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
+  await page.evaluate(() => (document.querySelector('a[href="/guide/lists"]') as HTMLAnchorElement).click())
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await expect.poll(() => page.evaluate(() => [(window as any).__init, (window as any).__after])).toEqual([1, 1])
+})
+
+test('#1711 review: a script inside a kept (data-cl-persist) element doesn\'t run again after a swap', async ({ page }) => {
+  const kept = (html: string) => html.replace(/(data-cl-persist="theme"[^>]*>)/, '$1<script>window.__kept = (window.__kept || 0) + 1</script>')
+  await page.route('**/guide/holes', async (route) => route.fulfill({ response: await route.fetch(), body: kept(await (await route.fetch()).text()) }))
+  await page.route('**/guide/lists/index.frag.html', async (route) => route.fulfill({ contentType: 'text/html', body: kept(await (await route.fetch()).text()) }))
+  await page.goto('/guide/holes')
+  await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
+  expect(await page.evaluate(() => (window as any).__kept)).toBe(1)
+  await page.evaluate(() => { (window as any).__ran = 0; (document.querySelector('a[href="/guide/lists"]') as HTMLAnchorElement).click() })
+  await expect(page.locator('h1')).toHaveText('Lists')
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)))
+  expect(await page.evaluate(() => (window as any).__kept)).toBe(1)
+})

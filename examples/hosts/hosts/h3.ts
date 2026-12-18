@@ -7,8 +7,9 @@ import { builtSite } from './site.ts'
 export async function start(root: string) {
   const site = await builtSite(root)
   const client = resolve(root, 'dist/client')
-  // A path under dist/client only: ../ can't leave it
-  const file = (id: string) => { const p = resolve(client, `.${decodeURIComponent(id).replace(/\/$/, '/index.html')}`); return p.startsWith(client + sep) ? p : '' }
+  // A path under dist/client only: ../ can't leave it. h3 passes the id decoded already: not decoded again (a
+  // file named 100%.txt would throw)
+  const file = (id: string) => { const p = resolve(client, `.${id.replace(/\/$/, '/index.html')}`); return p.startsWith(client + sep) ? p : '' }
   const app = new H3()
   app.get('/healthz', () => 'ok from the host')
   app.use((event) => (site.isServerPath(event.url.pathname) ? site.fetch(event.req, { event }) : undefined))

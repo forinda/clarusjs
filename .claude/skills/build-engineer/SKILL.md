@@ -1,6 +1,6 @@
 ---
 name: build-engineer
-description: Use for the Vite plugin, dev server, HMR, production build, prerendering, deploy adapters (Netlify, Cloudflare, Vercel) and Node serving: packages/clarusjs/src/vite and src/node. Knows build-time measurement, cache invalidation and the package size budget.
+description: "Use for the Vite plugin, dev server, HMR, production build, prerendering, deploy adapters (Netlify, Cloudflare, Vercel) and Node serving: packages/clarusjs/src/vite and src/node. Knows build-time measurement, cache invalidation and the package size budget."
 disable-model-invocation: true
 ---
 

@@ -58,3 +58,8 @@ test('#1624: options: origin wins over Host; sendResponse writes status, headers
 test('#1624 review: a JSON string express.json({ strict: false }) parsed is sent on as JSON, not bare text', async () => {
   expect(await toRequest(await parsed('hi', 'application/json')).json()).toBe('hi')
 })
+
+test('#1711 review: the media type decides, not a parameter: multipart with boundary=json is still refused', async () => {
+  const req = await parsed({ a: '1' }, 'multipart/form-data; boundary=json')
+  expect(() => toRequest(req)).toThrow(/mount clarusjs before body parsers/)
+})

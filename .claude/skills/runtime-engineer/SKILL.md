@@ -1,6 +1,6 @@
 ---
 name: runtime-engineer
-description: Use for browser runtime work in packages/clarusjs/src/runtime: signals, DOM wiring, the island loader, events, attributes, motion, the client router and navigation. Knows the byte budgets, the HTML contract and how to prove behaviour in a real browser.
+description: "Use for browser runtime work in packages/clarusjs/src/runtime: signals, DOM wiring, the island loader, events, attributes, motion, the client router and navigation. Knows the byte budgets, the HTML contract and how to prove behaviour in a real browser."
 disable-model-invocation: true
 ---
 

@@ -59,7 +59,7 @@ export async function show(
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
   // titleTemplate, from the shell (always set: '%s' without one).
-  await swapIn(doc, document.getElementById('cl-routes')!.dataset.title)
+  await swapIn(doc, document.getElementById('cl-routes')!.dataset.title, isCurrent)
   return true
 }
 
@@ -74,7 +74,7 @@ let added: Element[] = []
 // is part of its key: a light and a dark theme-color are two tags (#1188).
 const key = (e: Element) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
 
-export async function swapIn(doc: Document, template = '%s'): Promise<void> {
+export async function swapIn(doc: Document, template = '%s', isCurrent: () => Promise<boolean> | boolean = () => true): Promise<void> {
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
@@ -93,19 +93,25 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   // Its layouts' head stylesheets too (#1678): one already in the head (the shell's, the last page's) stays as it is, so
   // nothing flashes unstyled; the last page's others leave once the new ones are in.
   const next: Element[] = []
-  const loading: Promise<unknown>[] = []
+  const loading: (Promise<unknown> | undefined)[] = []
   // one at a time, so a <cl-head> tag (after the page head's) replaces the one put in just before it with the same key
   // ponytail: a new sheet goes at the head's end, after any kept one; the cascade follows the page's order only when
   // its kept sheets come first (fragments.ts inserts in order; the router's budget has no room for it).
   for (const t of [...doc.querySelectorAll('head>:is(meta,style,link[rel=stylesheet]),cl-head:not([data-cl-page])>:not(title)'), ...doc.querySelectorAll(own + ':not(title)')]) {
     let same: Element | undefined
     for (const e of document.head.querySelectorAll('*')) e.isEqualNode(t) ? (same = e) : e != site && key(t) && key(t) == key(e) && e.remove()
-    if (!same && t.matches('link[rel=stylesheet]')) loading.push(new Promise((done) => ((t as HTMLLinkElement).onload = (t as HTMLLinkElement).onerror = done)))
+    // a sheet keeps its load (or error) on itself: one another navigation put in, still loading, is waited for too
+    const l = (same ?? t) as Element & { l?: Promise<unknown> }
+    if (!same && t.matches('link[rel=stylesheet]')) l.l = new Promise((done) => ['load', 'error'].map((e) => t.addEventListener(e, done)))
+    loading.push(l.l)
     // the site's viewport is never the page's to take out
     same !== site && next.push(same ?? (document.head.append(t), t))
   }
-  // The new sheets loaded before the old ones leave and the body changes: no moment unstyled
+  // The new sheets loaded before the old ones leave and the body changes: no moment unstyled. What this one put in
+  // counts as added meanwhile, so the navigation that overtakes it takes it out again; overtaken, it stops there.
+  added = [...added, ...next]
   await Promise.all(loading)
+  if (!(await isCurrent())) return
   for (const e of added) next.includes(e) || e.remove()
   added = next
   for (const e of doc.querySelectorAll('cl-head')) e.remove()

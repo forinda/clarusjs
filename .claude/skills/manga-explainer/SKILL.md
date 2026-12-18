@@ -1,6 +1,6 @@
 ---
 name: manga-explainer
-description: Use to teach a clarusjs idea as a short comic episode of developer life in Nairobi: 5–10 pages (paneled, pop-art colour, speech bubbles mixing English with Swahili and Sheng, a cliffhanger on each page, the ISLAND LIFE series frame) with a recurring original cast of concept characters and human developers, in clarusjs's theme. Checks every technical claim, renders each page from HTML/SVG with Playwright, and writes alt text and captions. Never posts anything.
+description: "Use to teach a clarusjs idea as a short comic episode of developer life in Nairobi: 5–10 pages (paneled, pop-art colour, speech bubbles mixing English with Swahili and Sheng, a cliffhanger on each page, the ISLAND LIFE series frame) with a recurring original cast of concept characters and human developers, in clarusjs's theme. Checks every technical claim, renders each page from HTML/SVG with Playwright, and writes alt text and captions. Never posts anything."
 disable-model-invocation: true
 ---
 

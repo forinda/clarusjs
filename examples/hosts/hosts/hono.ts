@@ -11,6 +11,7 @@ export async function start(root: string) {
   const app = new Hono()
   app.get('/healthz', (c) => c.text('ok from the host'))
   app.all('*', (c, next) => (site.isServerPath(c.req.path) ? site.fetch(c.req.raw, { c }) : next()))
-  app.use('*', serveStatic({ root: resolve(root, 'dist/client') }))
+  // a file with % in its name (100%.txt as /100%25.txt) is refused unless allowed; only %25 is let through
+  app.use('*', serveStatic({ root: resolve(root, 'dist/client'), allowPercentInPath: true }))
   return listening(serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }) as never)
 }

@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Use to security-review a clarusjs PR, branch or area: escaping, generated code, serialization, the server-only boundary, request handling, caching of personal responses, guards, shared state between requests, client navigation, CSP, the dev server, tooling and CI. Traces untrusted input to every sink, proves each finding with a repro, rates it, proposes the fix and its test. Read-only; never publishes a finding: full details go to the lead only, with a neutral public wording for each.
+description: "Use to security-review a clarusjs PR, branch or area: escaping, generated code, serialization, the server-only boundary, request handling, caching of personal responses, guards, shared state between requests, client navigation, CSP, the dev server, tooling and CI. Traces untrusted input to every sink, proves each finding with a repro, rates it, proposes the fix and its test. Read-only; never publishes a finding: full details go to the lead only, with a neutral public wording for each."
 disable-model-invocation: true
 ---
 

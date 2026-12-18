@@ -863,7 +863,11 @@ export function createHandler(
    */
   async function sitePage(status: number, request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response | undefined> {
     visitor.only = true
-    const page = await answer(new Request(new URL(`/${status}`, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor, true)
+    const statusRequest = new Request(new URL(`/${status}`, request.url), { method: request.method, headers: request.headers, signal: request.signal })
+    // the same platform as the request it answers (#1711 review)
+    const platform = platforms.get(request)
+    if (platform) platforms.set(statusRequest, platform)
+    const page = await answer(statusRequest, cookies, locals, visitor, true)
     // 200, or the page's own HTML at this status (its load() called status()); never an error() or a failure.
     if (page.status !== 200 && (page.status !== status || errorStatus(page) || !page.headers.get('content-type')?.startsWith('text/html'))) return undefined
     return new Response(request.method === 'HEAD' ? null : rootLinks(await page.text(), options.base ?? '/'), { status, headers: page.headers })

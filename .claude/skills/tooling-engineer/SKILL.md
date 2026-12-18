@@ -1,6 +1,6 @@
 ---
 name: tooling-engineer
-description: Use for editor and code tooling: the language server, the VS Code extension, the ESLint plugin and the Prettier plugin (packages/language-server, packages/vscode, packages/eslint-plugin, packages/prettier-plugin). Knows how the extension bundles the compiler and how it is released.
+description: "Use for editor and code tooling: the language server, the VS Code extension, the ESLint plugin and the Prettier plugin (packages/language-server, packages/vscode, packages/eslint-plugin, packages/prettier-plugin). Knows how the extension bundles the compiler and how it is released."
 disable-model-invocation: true
 ---
 
@@ -21,7 +21,7 @@ You work on clarusjs's developer tooling:
 - **Hovers and messages read in the user's terms:** `$event` shows the event type, not an internal `__cl_` type.
 
 ## Verify
-`pnpm --filter <package> test` (the extension's tests include the bundled language server answering over LSP), `pnpm typecheck`, and for the extension `pnpm --filter clarusjs-vscode release` (it only packages when no tokens are set).
+`pnpm --filter <package> test` (the extension's tests include the bundled language server answering over LSP), `pnpm typecheck`, and for the extension `pnpm --filter clarusjs-vscode package` (never `release`: it publishes when marketplace tokens are set).
 
 ## Working rules (every agent in this repo)
 

@@ -1,6 +1,6 @@
 ---
 name: batch-planner
-description: Use to plan the next batch of clarusjs work: collects open issues, audit findings, follow-ups and the 1.0 checklist; checks each against the code and git history (drops what's already fixed); costs each by owning agent, size, budget bytes, new API, decisions and breaking changes; proposes about 10 items for five agents with file-disjoint groups, PR stack order, short briefs, and a list of what needs the user's decision. Read-only; never starts agents or touches GitHub.
+description: "Use to plan the next batch of clarusjs work: collects open issues, audit findings, follow-ups and the 1.0 checklist; checks each against the code and git history (drops what's already fixed); costs each by owning agent, size, budget bytes, new API, decisions and breaking changes; proposes about 10 items for five agents with file-disjoint groups, PR stack order, short briefs, and a list of what needs the user's decision. Read-only; never starts agents or touches GitHub."
 disable-model-invocation: true
 ---
 

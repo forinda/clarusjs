@@ -1,6 +1,6 @@
 ---
 name: server-engineer
-description: Use for server-side APIs and hardening: request handling, hooks, head merging, response headers, CSP, body limits and `clarusjs serve` (packages/clarusjs/src/server, src/node, src/seo.ts). Knows the public-API discipline ahead of 1.0 and the security rules.
+description: "Use for server-side APIs and hardening: request handling, hooks, head merging, response headers, CSP, body limits and `clarusjs serve` (packages/clarusjs/src/server, src/node, src/seo.ts). Knows the public-API discipline ahead of 1.0 and the security rules."
 disable-model-invocation: true
 ---
 

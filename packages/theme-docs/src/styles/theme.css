@@ -362,7 +362,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
 @media (max-width: 699px) { .td-version-top { display: none; } }
 /* The sidebar is a popover (so it can be a drawer on small screens): shown in place from 1024px. */
 /* inset first: it would reset top. */
-.td-sidebar[popover] { display: block; position: sticky; inset: auto; top: var(--header-height); width: auto; height: auto; max-height: calc(100vh - var(--header-height)); margin: 0; border: 0; border-right: 1px solid var(--td-rule); background: transparent; color: inherit; overflow-y: auto; }
+.td-sidebar[popover] { display: block; position: sticky; inset: auto; top: var(--header-height); width: auto; height: auto; max-height: calc(100vh - var(--header-height)); margin: 0; border: 0; border-right: 1px solid var(--td-rule); background: var(--td-sidebar-bg); color: var(--td-sidebar-fg); overflow-y: auto; }
 .td-sidebar-head, .td-sidebar-links, .td-sidebar-switch { display: none; }
 
 /* On this page */
@@ -384,7 +384,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
    (Chromium so far; elsewhere the list shows as before). */
 .td-toc ul { scroll-target-group: auto; }
 .td-toc a:target-current { @apply text-accent; font-weight: var(--ui-weight-semibold, 600); }
-.td-toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: var(--ui-radius-md, 8px); }
+.td-toc-inline { @apply hidden border border-rule; margin: 0 0 24px; border-radius: var(--ui-radius-md, 8px); background: var(--td-toc-bg); color: var(--td-toc-fg); }
 .td-toc-inline > summary { @apply flex items-center cursor-pointer; min-height: 44px; padding: 0 14px; font-size: var(--text-md); font-weight: var(--ui-weight-semibold, 600); }
 .td-toc-inline ul { padding: 0 14px 12px; font-size: var(--text-md); }
 /* 24px targets (WCAG 2.5.8): the first link sits right under the summary, too close to pass by spacing. */
@@ -408,10 +408,10 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--td-
   .td-sidebar[popover]::backdrop { background: rgba(15, 23, 25, 0.45); }
   .td-sidebar-head { @apply flex items-center justify-between font-bold border-b border-rule; min-height: 60px; margin: 0 -12px 8px; padding: 0 8px 0 16px; }
   /* Sticky: the list scrolls to the current page as the drawer opens (#916·5), and the focused close button stays in view */
-  .td-sidebar-head { position: sticky; top: 0; z-index: 1; background: var(--td-bg); }
+  .td-sidebar-head { position: sticky; top: 0; z-index: 1; background: var(--td-sidebar-bg); }
   .td-sidebar-head button { @apply border-0 bg-transparent text-muted cursor-pointer; width: 44px; height: 44px; border-radius: var(--ui-radius-md, 8px); }
   /* Pinned to the bottom of the drawer, over the list as it scrolls (the drawer's 16px bottom padding included). */
-  .td-sidebar-links { display: flex; flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -12px -16px; padding: 12px 16px 16px; background: var(--td-bg); }
+  .td-sidebar-links { display: flex; flex-wrap: wrap; position: sticky; bottom: -16px; margin: auto -12px -16px; padding: 12px 16px 16px; background: var(--td-sidebar-bg); }
   .td-sidebar-switch { display: grid; }
   /* The drawer (#370): no search box (the header's button is there) or icons; taller rows, the same 14px text. */
   .td-sidebar .td-group-icon { display: none; }

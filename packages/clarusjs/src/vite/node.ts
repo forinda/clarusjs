@@ -56,13 +56,14 @@ function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
   // body-parser 1 sets {} on every request, read or not: only a consumed stream means req.body holds the body
   if (body === undefined || !req.readableEnded) return
   if (body instanceof Uint8Array) return body
-  const type = String(req.headers['content-type'] ?? '')
+  // the media type alone (multipart/form-data; boundary=json isn't JSON, #1711 review)
+  const type = String(req.headers['content-type'] ?? '').split(';')[0].trim()
   // JSON as parsed (a string too: express.json({ strict: false })), so not the bytes sent: a check over the raw
   // body (a webhook's signature) needs clarusjs mounted before the parser
-  if (/json/i.test(type)) return JSON.stringify(body)
+  if (/^application\/([\w.-]+\+)?json$/i.test(type)) return JSON.stringify(body)
   if (typeof body == 'string') return body
   const flat = body && typeof body == 'object' && Object.values(body).every((v) => typeof v == 'string' || (Array.isArray(v) && v.every((x) => typeof x == 'string')))
-  if (flat && /urlencoded/i.test(type)) return new URLSearchParams(Object.entries(body as Record<string, string | string[]>).flatMap(([k, v]) => [v].flat().map((x) => [k, x]))).toString()
+  if (flat && /^application\/x-www-form-urlencoded$/i.test(type)) return new URLSearchParams(Object.entries(body as Record<string, string | string[]>).flatMap(([k, v]) => [v].flat().map((x) => [k, x]))).toString()
   // Marked, so the middleware answers it with its message (and no other error's)
   throw Object.assign(new TypeError(`clarusjs: ${req.method} ${req.url}: a body parser already read this ${type || 'request'} body, which can't be sent on as it was (a nested form, multipart); mount clarusjs before body parsers`), { [Symbol.for('clarusjs.parsed-body')]: true })
 }
@@ -114,7 +115,11 @@ export function toRequest(req: IncomingMessage, { origin, limit = bodyLimit(), r
  * @example
  * import { createServer } from 'node:http'
  * import { sendResponse, toRequest } from 'clarusjs/node'
- * createServer(async (req, res) => sendResponse(res, await handler.fetch(toRequest(req, { res }))))
+ * createServer(async (req, res) => {
+ *   // toRequest() throws for a request fetch can't carry (TRACE): caught, or Node stops on the unhandled rejection
+ *   try { await sendResponse(res, await handler.fetch(toRequest(req, { res }))) }
+ *   catch { res.headersSent ? res.destroy() : res.writeHead(500).end() }
+ * })
  */
 export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
   res.statusCode = response.status

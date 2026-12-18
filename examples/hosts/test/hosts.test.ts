@@ -52,6 +52,11 @@ describe.each(hosts)('%s', (_name, start, skip) => {
     expect(answers).toEqual(['ada', 'grace', 'linus', 'barbara'].map((v) => ({ body: { n: v }, visitor: v, greeting: 'hello from the plugin' })))
   })
 
+  test.skipIf(skip)('a file with an escaped % in its name (#1711 review: decoded once, not twice)', async () => {
+    const file = await at('/100%25.txt')
+    expect([file.status, await file.text()]).toEqual([200, 'a hundred percent\n'])
+  })
+
   test.skipIf(skip)('a page built ahead, at its address without a slash, as HTML', async () => {
     const about = await at('/about')
     expect([about.status, about.headers.get('content-type')?.split(';')[0], (await about.text()).includes('About</h1>')]).toEqual([200, 'text/html', true])
