@@ -350,7 +350,12 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     }))
   }
   // A native reset button (#857): the browser would reset the fields only, so the state does it, as reset() does.
-  const onReset = (e: Event) => { e.preventDefault(); engine.reset() }
+  // Controls it doesn't bind go back to their HTML defaults, as the browser would have done.
+  const onReset = (e: any) => {
+    e.preventDefault()
+    for (const c of e.currentTarget.elements) if (!c.dataset.clPath) { 'defaultValue' in c && (c.value = c.defaultValue, c.checked = c.defaultChecked); for (const o of c.options ?? []) o.selected = o.hasAttribute('selected') }
+    engine.reset()
+  }
   const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit], ['reset', onReset]] as const
   /**
    * Run the step checks of these steps (options.steps) on the values as they are, all at once: their errors by path,

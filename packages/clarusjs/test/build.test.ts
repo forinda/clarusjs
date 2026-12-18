@@ -524,7 +524,7 @@ test('size budget: clarusjs/interop stays within 320 B gzip on its own, and a si
 // [data-cl-message="form"] element, announced and focused on submit (#857 V1): 4,127 B before, 4,234 B after.
 // 4,272 B (was 4,240; #1346 review, approved by the maintainer, 2026-12-12): a refresh looks fields up in a path set,
 // and submit focuses the form message in the shown step (or opens the step of the only one): 4,268 B.
-test('size budget: clarusjs/forms stays within 4,520 B gzip on its own, and a site without forms ships none of it', async () => {
+test('size budget: clarusjs/forms stays within 4,600 B gzip on its own, and a site without forms ships none of it', async () => {
   const { build: viteBuild } = await import('vite')
   const out = (await viteBuild({
     configFile: false, logLevel: 'silent',
@@ -532,7 +532,7 @@ test('size budget: clarusjs/forms stays within 4,520 B gzip on its own, and a si
   })) as { output: { type: string; code?: string }[] }[]
   const code = out[0]!.output.find((o) => o.type === 'chunk')!.code!
   const size = gzipSync(code, { level: 9 }).length
-  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4520) // was 4,360: batch 36 (1.0 batch A), fields named like Object.prototype members, the native reset button and server errors following their rows (#857, #860), approved by the maintainer, 2026-12-17; the batch measures 4,498 B. Was 4,304: batch 34, issues(path) (#1014), approved by the maintainer, 2026-12-17; the batch measures 4,353 B. Was 4,272: batch 22 (stability), approved by the maintainer, 2026-12-15; the batch measures 4,303 B
+  expect(size, `clarusjs/forms: ${size} B gzip`).toBeLessThanOrEqual(4600) // was 4,520: batch 36 review (#1674), a native reset puts the controls the engine does not bind back to their HTML defaults, approved by the maintainer, 2026-12-18; measures 4,596 B. Was 4,360: batch 36 (1.0 batch A), fields named like Object.prototype members, the native reset button and server errors following their rows (#857, #860), approved by the maintainer, 2026-12-17; the batch measures 4,498 B. Was 4,304: batch 34, issues(path) (#1014), approved by the maintainer, 2026-12-17; the batch measures 4,353 B. Was 4,272: batch 22 (stability), approved by the maintainer, 2026-12-15; the batch measures 4,303 B
   // The fixture site has no [engine]: none of the engine is in its assets.
   const assets = (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
   // Engine-only text: its message ids, the steps marker, and the schema failure notice.
