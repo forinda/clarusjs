@@ -45,7 +45,7 @@ export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { devtoolsApi } from './devtools.ts'
-import { checkModes, checkPattern, modeFor } from '../server/modes.ts'
+import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
@@ -58,6 +58,7 @@ import { serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
 import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
+import { frozenCopy, mergeOptions } from './merge-options.ts'
 import { configurePreview } from './preview.ts'
 import { configureDev, devManifest } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
@@ -108,23 +109,31 @@ let buildInputs: { key: string; src: string; read: Map<string, number>; listed: 
  * @see https://clarusjs.com/reference/vite-plugin#clarusjs
  */
 export default function clarusjs(options: ClarusOptions = {}): Plugin {
-  const modes = options.routes ?? {}
-  checkModes(modes)
-  const sources = options.sources ?? []
-  if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
-  options.layouts?.forEach(({ layout, include, exclude }, i) => {
-    if (!/^\.?\//.test(layout)) throw new Error(`clarusjs: layouts[${i}].layout "${layout}" must be a path from the app root, such as '/src/layouts/site.tscl'`)
-    // As routes' (#847): a config written in JavaScript isn't type-checked.
-    for (const [key, list] of [['include', include], ['exclude', exclude]] as const) {
-      if (list === undefined) continue
-      if (!Array.isArray(list)) throw new Error(`clarusjs: layouts[${i}].${key} must be a list of route patterns, such as ['/docs/*']`)
-      for (const pattern of list) checkPattern(pattern, `layouts[${i}].${key} pattern`)
+  // The app's options, and a copy plugins' options are merged into after their setup (ctx.extend): the argument stays
+  // as written. modes, sources and extensions are updated in place then.
+  const app = options
+  options = { ...options }
+  const modes: ModeTable = { ...options.routes }
+  const sources = [...(options.sources ?? [])]
+  // The checks run on the app's options now (errors at once) and again on the merged ones.
+  const checkOptions = () => {
+    checkModes(modes)
+    options.layouts?.forEach(({ layout, include, exclude }, i) => {
+      if (!/^\.?\//.test(layout)) throw new Error(`clarusjs: layouts[${i}].layout "${layout}" must be a path from the app root, such as '/src/layouts/site.tscl'`)
+      // As routes' (#847): a config written in JavaScript isn't type-checked.
+      for (const [key, list] of [['include', include], ['exclude', exclude]] as const) {
+        if (list === undefined) continue
+        if (!Array.isArray(list)) throw new Error(`clarusjs: layouts[${i}].${key} must be a list of route patterns, such as ['/docs/*']`)
+        for (const pattern of list) checkPattern(pattern, `layouts[${i}].${key} pattern`)
+      }
+    })
+    for (const src of sources) {
+      if (!/^\.[\w-]+$/.test(src.extension)) throw new Error(`clarusjs: a source extension must look like ".md", got "${src.extension}"`)
+      if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')
     }
-  })
-  for (const src of sources) {
-    if (!/^\.[\w-]+$/.test(src.extension)) throw new Error(`clarusjs: a source extension must look like ".md", got "${src.extension}"`)
-    if (src.extension === '.tscl') throw new Error('clarusjs: .tscl files are compiled directly; a source needs its own extension')
   }
+  checkOptions()
+  if (options.site && !/^https?:\/\/[^/]/.test(options.site.url)) throw new Error(`clarusjs: site.url must be an absolute http(s) URL, got "${options.site.url}"`)
   const extensions = ['.tscl', ...sources.map((src) => src.extension)]
   // The route folders (#1620): page folders first, then the API folders. `inPages`: a path from the root is in a page folder.
   const folders = resolveFolders(options)
@@ -200,9 +209,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return convert(src, code, file, { route: inPages(rel) ? routeFromFile(`/${rel}`, folders) : '', root: appRoot, addDependency: (dep) => onDependency?.(dep) })
     },
   }
-  const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
+  let fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
   // A component's stylesheet in dev (#728): note.tscl.css
-  const styleRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})\\.css(\\?|$)`)
+  let styleRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})\\.css(\\?|$)`)
   // Each component's source when it was last compiled, to tell an edit that only changed its styles (#728)
   const edits = styleEdits()
   if (options.adapter !== undefined && !['netlify', 'vercel', 'cloudflare'].includes(options.adapter)) {
@@ -261,7 +270,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
-    api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts, folders, endpoints, devtools },
+    api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
     async config(userConfig, env) {
       // Plugins first (a `clarusjs` key on any Vite plugin): what they register shapes the rest. Once per instance:
       // Vite resolves the config again for each environment.
@@ -272,6 +281,19 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const logger = createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false })
           await legacyAdapter(options.adapter, ctx, pluginState, (m) => logger.warn(m))
         }
+        // Plugins' options under the app's (ctx.extend), checked as the app's are; then the config hooks read them.
+        if (pluginState.extensions?.length) {
+          Object.assign(options, mergeOptions(app, pluginState.extensions))
+          Object.assign(modes, options.routes)
+          sources.splice(0, sources.length, ...(options.sources ?? []))
+          extensions.splice(1, extensions.length, ...sources.map((src) => src.extension))
+          const kinds = extensions.map((e) => e.slice(1)).join('|')
+          fileRe = new RegExp(`\\.(${kinds})(\\?|$)`)
+          styleRe = new RegExp(`\\.(${kinds})\\.css(\\?|$)`)
+          checkOptions()
+        }
+        const frozen = frozenCopy(options)
+        for (const hook of pluginState.config ?? []) await hook.run(frozen)
       })()
       await plugins
       building = env.command === 'build' && !env.isPreview
@@ -541,7 +563,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls() })
     } },
     transform: {
-      filter: { id: fileRe },
+      filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged
       async handler(raw, id) {
         // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
         if (/[?&](raw|url|inline)\b/.test(id)) return null

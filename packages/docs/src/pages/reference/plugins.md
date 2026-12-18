@@ -11,7 +11,7 @@ description: "clarusjs plugins (experimental): a Vite plugin with a clarusjs key
 The plugin API is new and can change in any minor version until it is marked stable. The adapters in `@clarusjs/deploy` are written on it.
 :::
 
-A clarusjs plugin is an ordinary Vite plugin with a `clarusjs` key. It goes in `plugins` next to `clarusjs()`, in any order, and can also use every Vite hook. Its `setup` runs once, in the order of `plugins`, before clarusjs reads its routes and components.
+A clarusjs plugin is an ordinary Vite plugin with a `clarusjs` key. It goes in `plugins` next to `clarusjs()`, in any order, and can also use every Vite hook. Its `setup` runs once, in Vite's plugin order (see [the build pipeline](#the-build-pipeline)), before clarusjs reads its routes and components.
 
 ```ts [vite.config.ts]
 import { defineConfig } from 'vite'
@@ -20,6 +20,23 @@ import netlify from '@clarusjs/deploy/netlify'
 
 export default defineConfig({ plugins: [clarusjs(), netlify()] })
 ```
+
+## Writing a plugin
+
+Start from the generator: it writes a plugin package that already keeps the rules below, with a test that checks them.
+
+<pm [commands]="['create @clarusjs/plugin images']" />
+
+It asks what the plugin does: `hooks` (build steps), `adapter` (a deployment host) or `both` (or pass `--kind`). An unscoped name gets the `clarusjs-` prefix (`clarusjs-images`); a scoped one (`@you/images`) is kept. The package has:
+
+| File | What |
+|---|---|
+| `src/index.ts` | The plugin: a function returning `definePlugin({ name, clarusjs: { setup(ctx) { … } } })`. |
+| `test/plugin.test.ts` | [`checkPlugin()`](#testing-a-plugin) on the fixture site, and a check of the plugin's own output. |
+| `test/fixture/` | A one-page site the tests build. |
+| `package.json` | `clarusjs` and `vite` as peer dependencies, the `clarusjs-plugin` keyword. |
+
+A plugin's name starts with `clarusjs-` or is scoped, so it never clashes with clarusjs's own or another package's.
 
 ## definePlugin()
 
@@ -57,6 +74,52 @@ export default function myHost() {
 | `mode` | Vite's mode (`'production'`, `'development'`…). |
 | `adapter(adapter)` | Register a deployment adapter. A build takes one: a second is an error naming both. |
 | `hook(step, fn)` | Run `fn(build)` in a step of the [build pipeline](#the-build-pipeline): `'pages'` or `'package'`. |
+| `hook('config', fn)` | Run `fn(options)` once every plugin has set up, in dev and build: the [merged options](#options), frozen, for reading. |
+| `extend(options)` | Add to clarusjs's [options](#options): lists and maps, merged under the app's. |
+
+## Options
+
+A plugin brings what it needs with `ctx.extend()`: an image plugin its components, a content plugin its page source and lint rules. It adds to the app's options and never replaces them.
+
+```ts [src/index.ts]
+import { definePlugin } from 'clarusjs/plugin'
+
+export default () => definePlugin({
+  name: 'clarusjs-images',
+  clarusjs: {
+    setup(ctx) {
+      ctx.extend({
+        components: { libraries: ['clarusjs-images'] }, // <img-picture> on any page, no @import
+        headers: { '/img/*': { 'Cache-Control': 'public, max-age=86400' } },
+      })
+    },
+  },
+})
+```
+
+A plugin can add `components` (`dirs`, `libraries`), `sources`, `lintRules`, `layouts`, `redirects`, `headers`, `csp` (`directives`), `head` (`tags`), `env` and `routes`. Switches (`compress`, `fragments`, `site`…) stay the app's: another key is an error naming the plugin.
+
+| Option | Merged | When two disagree |
+|---|---|---|
+| `components.libraries`, `sources`, `lintRules` | the app's, then each plugin's | the app's wins; two plugins adding the same library, extension or rule name is an error |
+| `components.dirs`, `env` | joined, without repeats | none |
+| `layouts`, `head.tags` | the app's, then each plugin's (layouts: the app's outermost) | none |
+| `routes`, `redirects`, `headers` | key by key (`headers`: header by header) | the app's wins; two plugins with different values is an error naming both |
+| `csp.directives` | sources joined per directive | applies only when the app sets `csp`: a plugin doesn't turn CSP on |
+
+With `headers: false` in the app, plugins' header rules are dropped. Plugins merge in [setup order](#the-build-pipeline); the app's options go on top. `hook('config', (options) => …)` reads the result.
+
+An alias goes through Vite: a clarusjs plugin is a Vite plugin, and clarusjs resolves components and stylesheets through Vite's aliases.
+
+```ts
+import { fileURLToPath } from 'node:url'
+
+definePlugin({
+  name: 'clarusjs-images',
+  config: () => ({ resolve: { alias: { '~images': fileURLToPath(new URL('./components', import.meta.url)) } } }),
+  clarusjs: { setup(ctx) { /* … */ } },
+})
+```
 
 ## The build pipeline
 
@@ -109,3 +172,33 @@ A route as its file names it, segment by segment: a `param` has its `key` and `r
 parseRoute('/docs/[...slug]')
 // { path: '/docs/[...slug]', segments: [{ text: '' }, { text: 'docs' }, { text: '[...slug]', param: { key: 'slug', rest: 1 } }] }
 ```
+
+## Testing a plugin
+
+```ts
+import { checkPlugin } from 'clarusjs/plugin/testing'
+
+checkPlugin(plugin: unknown, options?: { site?: string; clarusjs?: ClarusOptions }): Promise<void>
+```
+
+Call it in the plugin's tests. It runs the plugin's `setup`, then two real builds of `site` (a project root with `src/pages/`; without one, a one-page site of its own) with `clarusjs(options.clarusjs)`, and throws one error listing every rule the plugin breaks, each with a link here:
+
+| Rule | What it checks |
+|---|---|
+| shape | A Vite plugin with `clarusjs.setup` (as [`definePlugin()`](#defineplugin) makes). |
+| name | Starts with `clarusjs-` or is scoped (`@you/name`). |
+| setup | It finishes, with known [steps](#the-build-pipeline) only. |
+| idempotent | Run again, `setup` registers the same hooks: it can run again when the config reloads, so it keeps no outside state. |
+| adapter | Each of `hostFiles` is inside `dist/client` and uses `/`. |
+| pipeline | The build passes the seal: nothing in `dist/client` changes in the `package` step but `hostFiles`. |
+| deterministic | Two builds of the same site give the same files, byte for byte: no times or random values in the output. |
+
+```ts [test/plugin.test.ts]
+import { checkPlugin } from 'clarusjs/plugin/testing'
+import { test } from 'vitest'
+import images from '../src/index.ts'
+
+test('images keeps the plugin rules', () => checkPlugin(images({ sizes: [640, 1280] }), { site: 'test/fixture' }))
+```
+
+It takes the plugin, not its factory: pass the options it needs. It is Node only (it runs Vite), for tests; nothing in it reaches a browser.

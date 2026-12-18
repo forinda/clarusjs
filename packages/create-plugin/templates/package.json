@@ -1,0 +1,32 @@
+{
+  "name": "__NAME__",
+  "version": "0.0.0",
+  "description": "A clarusjs plugin.",
+  "type": "module",
+  "license": "MIT",
+  "files": ["dist", "README.md"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": ["clarusjs-plugin", "clarusjs", "vite-plugin"],
+  "peerDependencies": {
+    "clarusjs": "__CLARUSJS__",
+    "vite": "__VITE__"
+  },
+  "devDependencies": {
+    "@types/node": "__TYPES_NODE__",
+    "clarusjs": "__CLARUSJS__",
+    "typescript": "__TYPESCRIPT__",
+    "vite": "__VITE__",
+    "vitest": "__VITEST__"
+  }
+}
