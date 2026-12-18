@@ -16,11 +16,10 @@ export default function netlify(): ClarusPlugin {
       setup(ctx) {
         ctx.adapter({
           id: '@clarusjs/deploy/netlify',
-          // Before precompressing, so the copies get their .br/.gz too.
-          pages(build) {
-            build.writeFlatPages()
-            writeNetlifyFunction(build.root, build.server.entry, build.serverRoutes, build.fragments, build.headersCode())
-          },
+          // Site files: checked, hashed into the CSP and precompressed with the rest.
+          pages: (build) => build.writeFlatPages(),
+          // The function (outside dist/client) applies the final _headers.
+          package: (build) => writeNetlifyFunction(build.root, build.server.entry, build.serverRoutes, build.fragments, build.headersCode()),
         })
       },
     },

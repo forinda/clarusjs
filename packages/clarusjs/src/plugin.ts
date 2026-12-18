@@ -22,12 +22,12 @@ export type RouteSegment = { text: string; param?: { key: string; rest: 0 | 1 | 
 export type AdapterRoute = { path: string; segments: RouteSegment[] }
 
 /**
- * What a deployment adapter gets: the built site, its server bundle and routes, and helpers that keep it off
- * clarusjs internals.
+ * What a build hook gets: the built site, its server bundle and routes, and helpers that keep it off clarusjs
+ * internals.
  * @stability experimental
  * @see https://clarusjs.com/reference/plugins#adapters
  */
-export interface AdapterBuild {
+export interface SiteBuild {
   /** The project root (Vite's `root`). */
   root: string
   /** The static site as it ships (dist/client). */
@@ -36,23 +36,23 @@ export interface AdapterBuild {
   server: { dir: string; entry: string }
   /** Routes rendered per request. Empty when every route is a file. */
   serverRoutes: AdapterRoute[]
-  /** The base's path, with its slashes: `/`, or `/docs/` (also for an absolute base such as https://cdn.example/docs/). */
+  /** The path pages live under, with its slashes: `/`, or `/docs/`. An absolute base (https://cdn.example/docs/) moves only the assets: `/`. */
   base: string
   /** Fragment navigation is on: each page has `<path>/index.frag.html`, which the server routes answer too. */
   fragments: boolean
-  /** Write a file under `client` (folders made as needed). */
+  /** Write a file under `client` (folders made as needed). In the package step, only an adapter's `hostFiles`. */
   writeFile(path: string, text: string): void
   /** Each page's `<path>/index.html` copied to `<path>.html`, for hosts that serve `/path` from it without a redirect. */
   writeFlatPages(): void
-  /** The site's `_headers` rules (from the `headers` option and public/_headers). */
+  /** The site's `_headers` rules (from the `headers` option and public/_headers). Final in the package step only. */
   readHeaders(): ParsedRule[]
-  /** JavaScript defining `withHeaders(response, path)`: applies the `_headers` rules, for hosts that apply them to static files only. */
+  /** JavaScript defining `withHeaders(response, path)`: applies the `_headers` rules, for hosts that apply them to static files only. Package step only. */
   headersCode(): string
 }
 
 /**
- * A deployment target. `pages` runs before the build's secret scan and precompression (what it writes is checked and
- * compressed with the site: the recommended phase); `write` runs after, for output that copies the site as it ships.
+ * A deployment target: its `pages` and `package` hooks join the build pipeline (see `BuildStep`) where the adapter
+ * registers, in `plugins` order.
  * @stability experimental
  * @see https://clarusjs.com/reference/plugins#adapters
  */
@@ -61,9 +61,31 @@ export interface Adapter {
   id: string
   /** The host runs the server with nothing installed: bundle every dependency into it. */
   ssrNoExternal?: boolean
-  pages?(build: AdapterBuild): void | Promise<void>
-  write?(build: AdapterBuild): void | Promise<void>
+  /**
+   * Files under `client` the package step may write or change: the host reads them, visitors don't get them
+   * (`_worker.js/`, a folder with its slash; `_routes.json`). They are secret-checked after the package step.
+   */
+  hostFiles?: string[]
+  pages?: BuildHook
+  package?: BuildHook
 }
+
+/**
+ * The build pipeline, in this order: render (pages prerendered, error pages) → **pages** hooks: add or change site
+ * files in `client` → finalize: CSP hashed from the final HTML, _headers, redirects, sitemap, secret check,
+ * precompression → **package** hooks: host output (functions, workers) → seal: `client` is as it was checked, except
+ * an adapter's declared `hostFiles`, secret-checked again. Hooks run in the order they were registered: `plugins`
+ * order, then the order within each `setup`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#the-build-pipeline
+ */
+export type BuildStep = 'pages' | 'package'
+/**
+ * A build hook: one step of the pipeline (see `BuildStep`), may be async.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#the-build-pipeline
+ */
+export type BuildHook = (build: SiteBuild) => void | Promise<void>
 
 /**
  * What a plugin's `setup` gets.
@@ -76,6 +98,8 @@ export interface PluginContext {
   mode: string
   /** Register a deployment adapter. One per build. */
   adapter(adapter: Adapter): void
+  /** Run `hook` in a step of the build pipeline (see `BuildStep`). The package step may not change `client`. */
+  hook(step: BuildStep, hook: BuildHook): void
 }
 
 /**
@@ -92,7 +116,7 @@ export type ClarusPlugin = Plugin & { clarusjs: { setup(ctx: PluginContext): voi
  * @example
  * ```ts
  * import { definePlugin } from 'clarusjs/plugin'
- * export default () => definePlugin({ name: 'my-host', clarusjs: { setup(ctx) { ctx.adapter({ id: 'my-host', write(build) {} }) } } })
+ * export default () => definePlugin({ name: 'my-plugin', clarusjs: { setup(ctx) { ctx.hook('pages', (build) => build.writeFile('hello.txt', 'hi')) } } })
  * ```
  */
 export function definePlugin<T extends ClarusPlugin>(plugin: T): T {
@@ -115,11 +139,13 @@ export function parseRoute(path: string): AdapterRoute {
   }) }
 }
 
+/** @internal A registered hook, with who registered it (errors name them) and the host files it may write. */
+export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; hostFiles: string[] }
 /** @internal What the plugins' setup registered. */
-export type PluginState = { adapter?: Adapter }
+export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[] }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
-export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter'>, state: PluginState): Promise<void> {
+export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook'>, state: PluginState): Promise<void> {
   const flat = async (p: unknown): Promise<unknown[]> => {
     const v = await p
     return Array.isArray(v) ? (await Promise.all(v.map(flat))).flat() : [v]
@@ -127,10 +153,19 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
   for (const plugin of await flat(plugins)) {
     const setup = (plugin as Partial<ClarusPlugin> | null)?.clarusjs?.setup
     if (!setup) continue
-    await setup({ ...ctx, adapter(adapter) {
-      if (state.adapter) throw new Error(`clarusjs: two deployment adapters, ${state.adapter.id} and ${adapter.id}: keep one`)
-      state.adapter = adapter
-    } })
+    const name = (plugin as ClarusPlugin).name
+    const hooks = (state.hooks ??= [])
+    await setup({ ...ctx,
+      adapter(adapter) {
+        if (state.adapter) throw new Error(`clarusjs: two deployment adapters, ${state.adapter.id} and ${adapter.id}: keep one`)
+        state.adapter = adapter
+        for (const step of ['pages', 'package'] as const) {
+          const run = adapter[step]
+          if (run) hooks.push({ step, owner: adapter.id, run, hostFiles: step === 'package' ? adapter.hostFiles ?? [] : [] })
+        }
+      },
+      hook(step, run) { hooks.push({ step, owner: name, run, hostFiles: [] }) },
+    })
   }
 }
 
@@ -138,7 +173,7 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
  * @internal The deprecated `adapter: 'netlify'` option: the same adapter, from @clarusjs/deploy as the app installed
  * it. ponytail: goes when the option does (1.0); `clarusjs migrate` doesn't rewrite vite.config, the warning says how.
  */
-export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter'>, state: PluginState, warn: (message: string) => void): Promise<void> {
+export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook'>, state: PluginState, warn: (message: string) => void): Promise<void> {
   const id = `@clarusjs/deploy/${name}`
   let file: string
   try {

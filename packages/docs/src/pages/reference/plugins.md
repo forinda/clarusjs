@@ -39,7 +39,7 @@ export default function myHost() {
     name: 'my-host',
     clarusjs: {
       setup(ctx) {
-        ctx.adapter({ id: 'my-host', write(build) { build.writeFile('_host.json', JSON.stringify({ routes: build.serverRoutes.map((r) => r.path) })) } })
+        ctx.adapter({ id: 'my-host', hostFiles: ['_host.json'], package(build) { build.writeFile('_host.json', JSON.stringify({ routes: build.serverRoutes.map((r) => r.path) })) } })
       },
     },
   })
@@ -56,6 +56,19 @@ export default function myHost() {
 | `command` | `'build'` or `'serve'`. |
 | `mode` | Vite's mode (`'production'`, `'development'`…). |
 | `adapter(adapter)` | Register a deployment adapter. A build takes one: a second is an error naming both. |
+| `hook(step, fn)` | Run `fn(build)` in a step of the [build pipeline](#the-build-pipeline): `'pages'` or `'package'`. |
+
+## The build pipeline
+
+`vite build` runs in a fixed order, and plugins join it at two steps. Hooks run in the order they were registered: the order of `plugins`, then the order within each `setup`. Both steps may be async.
+
+1. **Render.** Pages are prerendered, and the 404 and 500 pages written.
+2. **`pages` hooks.** Add or change site files in `dist/client`: generated pages, optimized images, flat copies of pages.
+3. **Finalize.** The [CSP](/reference/vite-plugin#csp) is hashed from the HTML as it now is, then `_headers`, redirects, the sitemap and robots.txt are written. The secret check runs, and the files are precompressed.
+4. **`package` hooks.** Host output: a function, a worker, `.vercel/output`. `readHeaders()` and `headersCode()` work from here on (in `pages` they throw: `_headers` isn't written yet).
+5. **Seal.** `dist/client` must be as the build checked it. A `package` hook that changes or adds a file there fails the build, naming the plugin, unless the file is one of its adapter's `hostFiles`. Those files are secret-checked again.
+
+What ships is what was checked: every page a plugin adds gets its inline scripts and styles into the CSP and goes through the secret check.
 
 ## Adapters
 
@@ -65,10 +78,11 @@ An adapter writes what a host needs to run the server routes. Its `id` is its pa
 |---|---|
 | `id` | Its package path, shown in errors. |
 | `ssrNoExternal` | The host runs the server with nothing installed: every dependency is bundled into the server. |
-| `pages(build)` | Runs before the build's secret check and precompression: what it writes into the site is checked and compressed with it. Use it for files in `dist/client`. |
-| `write(build)` | Runs last, after precompression: for output that copies the site as it ships. |
+| `hostFiles` | Files in `dist/client` its `package` hook may write: ones the host reads and visitors don't get, such as `_worker.js/` (a folder, with its slash) or `_routes.json`. |
+| `pages(build)` | Its `pages` hook. |
+| `package(build)` | Its `package` hook. |
 
-Both may be async. `build` describes the built site:
+An adapter's hooks run where it registered, like any other plugin's. `build` describes the built site:
 
 | Field | What |
 |---|---|
@@ -76,12 +90,12 @@ Both may be async. `build` describes the built site:
 | `client` | The static site (`dist/client`). |
 | `server` | `{ dir, entry }`: the server bundle and its entry, whose default export has `fetch(request)` and `isServerPath(pathname)`. |
 | `serverRoutes` | The routes rendered per request (pages and endpoints), each `{ path, segments }`, as [`parseRoute()`](#parseroute) returns them. |
-| `base` | The base's path with its slashes: `/`, or `/docs/` (also for an absolute base such as `https://cdn.example/docs/`). |
+| `base` | The path pages live under, with its slashes: `/`, or `/docs/`. With an absolute base (`https://cdn.example/docs/`) only the assets move, and pages stay at `/`. |
 | `fragments` | [Fragment navigation](/guide/fragment-navigation) is on: server pages also answer at `<path>/index.frag.html`. |
-| `writeFile(path, text)` | Write a file under `client`. |
+| `writeFile(path, text)` | Write a file under `client` (in `package`, only an adapter's `hostFiles`). |
 | `writeFlatPages()` | Copy each page's `<path>/index.html` to `<path>.html`, for hosts that would otherwise redirect `/path` to `/path/`. |
-| `readHeaders()` | The site's [`headers`](/reference/vite-plugin#headers) rules, as `{ regex, headers }`. |
-| `headersCode()` | JavaScript defining `withHeaders(response, path)`, for a generated function on a host that applies `_headers` to static files only. |
+| `readHeaders()` | The site's [`headers`](/reference/vite-plugin#headers) rules, as `{ regex, headers }`. In `package` only. |
+| `headersCode()` | JavaScript defining `withHeaders(response, path)`, for a generated function on a host that applies `_headers` to static files only. In `package` only. |
 
 ## parseRoute()
 

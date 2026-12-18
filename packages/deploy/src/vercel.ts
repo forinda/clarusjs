@@ -5,7 +5,7 @@
 // @see https://vercel.com/docs/build-output-api/v3
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { AdapterBuild, AdapterRoute, ClarusPlugin } from 'clarusjs/plugin'
+import type { AdapterRoute, ClarusPlugin, SiteBuild } from 'clarusjs/plugin'
 
 /**
  * Deploy to Vercel: `plugins: [clarusjs(), vercel()]`. Writes the Build Output API (.vercel/output): the static files,
@@ -17,8 +17,8 @@ export default function vercel(): ClarusPlugin {
     name: '@clarusjs/deploy/vercel',
     clarusjs: {
       setup(ctx) {
-        // Last: it copies dist/client as it ships (no .vite manifest, precompressed copies left out).
-        ctx.adapter({ id: '@clarusjs/deploy/vercel', ssrNoExternal: true, write: writeVercelOutput })
+        // Package step: it copies dist/client as checked (no precompressed copies) into .vercel/output.
+        ctx.adapter({ id: '@clarusjs/deploy/vercel', ssrNoExternal: true, package: writeVercelOutput })
       },
     },
   }
@@ -40,7 +40,7 @@ export function vercelSource(route: AdapterRoute, prefix: string, fragments = fa
   return `^${escape(prefix)}${path}/?${fragments ? '(?:index\\.frag\\.html)?' : ''}$`
 }
 
-function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes, base, fragments, readHeaders }: AdapterBuild): void {
+function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes, base, fragments, readHeaders }: SiteBuild): void {
   const prefix = base.replace(/\/$/, '')
   const output = resolve(root, '.vercel/output')
   rmSync(output, { recursive: true, force: true })

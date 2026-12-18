@@ -1,8 +1,9 @@
 // The built output: what the sitemap reads from built pages, precompressed copies, rebuilding on changes
 // (vite build --watch), and the progress a long build reports.
-import { existsSync, readdirSync, readFileSync, watch as watchFs, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync, watch as watchFs, writeFileSync } from 'node:fs'
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
-import { resolve } from 'node:path'
+import { resolve, sep } from 'node:path'
 
 /** An attribute of a built <meta> or <link> in any valid form: "x", 'x' or unquoted (transformHead output isn't normalized). */
 export function metaAttr(tag: string, name: string): string | undefined {
@@ -27,6 +28,16 @@ export function lastmodTime(value: string): number {
  * Precompressed copies for self-hosted servers that serve them directly (nginx gzip_static/brotli_static, Caddy
  * precompressed): `x.html.br` and `x.html.gz` next to each text file, kept only when smaller than the original.
  */
+/** Each file under `dir` (relative, with /) → a hash of its bytes: what the build checked, to tell a later change. */
+export function fingerprint(dir: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+    const path = resolve(dir, file)
+    if (statSync(path).isFile()) out.set(file.split(sep).join('/'), createHash('sha1').update(readFileSync(path)).digest('base64'))
+  }
+  return out
+}
+
 export function precompress(dir: string): void {
   for (const name of readdirSync(dir, { recursive: true }) as string[]) {
     if (!/\.(html|js|css|svg|json|xml)$/.test(name)) continue

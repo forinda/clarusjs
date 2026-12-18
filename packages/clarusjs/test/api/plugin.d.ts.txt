@@ -2,25 +2,9 @@
 export interface Adapter {
     id: string;
     ssrNoExternal?: boolean;
-    pages?(build: AdapterBuild): void | Promise<void>;
-    write?(build: AdapterBuild): void | Promise<void>;
-}
-
-// AdapterBuild
-export interface AdapterBuild {
-    root: string;
-    client: string;
-    server: {
-        dir: string;
-        entry: string;
-    };
-    serverRoutes: AdapterRoute[];
-    base: string;
-    fragments: boolean;
-    writeFile(path: string, text: string): void;
-    writeFlatPages(): void;
-    readHeaders(): ParsedRule[];
-    headersCode(): string;
+    hostFiles?: string[];
+    pages?: BuildHook;
+    package?: BuildHook;
 }
 
 // AdapterRoute
@@ -28,6 +12,12 @@ export type AdapterRoute = {
     path: string;
     segments: RouteSegment[];
 };
+
+// BuildHook
+export type BuildHook = (build: SiteBuild) => void | Promise<void>;
+
+// BuildStep
+export type BuildStep = 'pages' | 'package';
 
 // ClarusPlugin
 export type ClarusPlugin = Plugin & {
@@ -48,6 +38,7 @@ export interface PluginContext {
     command: 'build' | 'serve';
     mode: string;
     adapter(adapter: Adapter): void;
+    hook(step: BuildStep, hook: BuildHook): void;
 }
 
 // RouteSegment
@@ -58,6 +49,23 @@ export type RouteSegment = {
         rest: 0 | 1 | 2;
     };
 };
+
+// SiteBuild
+export interface SiteBuild {
+    root: string;
+    client: string;
+    server: {
+        dir: string;
+        entry: string;
+    };
+    serverRoutes: AdapterRoute[];
+    base: string;
+    fragments: boolean;
+    writeFile(path: string, text: string): void;
+    writeFlatPages(): void;
+    readHeaders(): ParsedRule[];
+    headersCode(): string;
+}
 
 // ParsedRule (not exported here, reached from the exports above)
 export type ParsedRule = {

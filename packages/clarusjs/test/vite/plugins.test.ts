@@ -1,13 +1,14 @@
 // Plugins (experimental): an ordinary Vite plugin with a `clarusjs` key; its setup runs in vite.config order and can
 // register a deployment adapter, which the build calls in two phases.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder, type Plugin } from 'vite'
 import Module from 'node:module'
 import { expect, onTestFinished, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
-import { definePlugin, parseRoute, type AdapterBuild, type PluginContext } from '../../src/plugin.ts'
+import { definePlugin, parseRoute, type PluginContext, type SiteBuild } from '../../src/plugin.ts'
 
 function site(files: Record<string, string>) {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-plugins-'))
@@ -28,9 +29,9 @@ test('parseRoute: a route as its file names it, segment by segment', () => {
   ] })
 })
 
-test('a plugin registers an adapter: pages() runs before precompression, write() after, with the build described', async () => {
+test('the build pipeline: pages hooks, then finalize (CSP, headers, secret check, precompression), then package hooks, in plugins order', async () => {
   const root = site(pages)
-  const seen: { phase: string; build: AdapterBuild; ctx?: PluginContext }[] = []
+  const seen: { step: string; build: SiteBuild; ctx?: PluginContext }[] = []
   const order: string[] = []
   const adapter = definePlugin({
     name: 'test-adapter',
@@ -39,16 +40,21 @@ test('a plugin registers an adapter: pages() runs before precompression, write()
         order.push('adapter')
         ctx.adapter({
           id: 'test-adapter',
-          pages(build) { seen.push({ phase: 'pages', build, ctx }); build.writeFile('from-pages.html', '<p>pages</p>'.repeat(200)) },
-          write(build) { seen.push({ phase: 'write', build }); build.writeFile('from-write.html', '<p>write</p>'.repeat(200)) },
+          hostFiles: ['_host.json'],
+          pages(build) { seen.push({ step: 'adapter pages', build, ctx }); build.writeFile('from-pages.html', '<p>pages</p>'.repeat(200)) },
+          package(build) { seen.push({ step: 'adapter package', build }); build.writeFile('_host.json', JSON.stringify({ headers: build.readHeaders().length })) },
         })
       },
     },
   })
-  const other: Plugin = { name: 'other', clarusjs: { setup() { order.push('other') } } } as Plugin
+  const other = definePlugin({ name: 'other', clarusjs: { setup(ctx) {
+    order.push('other')
+    ctx.hook('pages', (build) => { seen.push({ step: 'other pages', build }) })
+    ctx.hook('package', (build) => { seen.push({ step: 'other package', build }) })
+  } } })
   await (await createBuilder({ root, base: '/docs-site/', configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' }, compress: true, fragments: true }), [adapter, Promise.resolve(other)]] })).buildApp()
   expect(order).toEqual(['adapter', 'other'])
-  expect(seen.map((s) => s.phase)).toEqual(['pages', 'write'])
+  expect(seen.map((s) => s.step)).toEqual(['adapter pages', 'other pages', 'adapter package', 'other package'])
   const [{ build, ctx }] = seen
   expect(ctx).toMatchObject({ root, command: 'build', mode: 'production' })
   // Native paths, from Vite's root: the real path (a Windows runner's temp dir is a short name, RUNNER~1, before that).
@@ -57,13 +63,44 @@ test('a plugin registers an adapter: pages() runs before precompression, write()
   expect(build.server.entry).toBe(resolve(real, 'dist/server/index.mjs'))
   expect(build.server.dir).toBe(resolve(real, 'dist/server'))
   expect(build.serverRoutes).toEqual([parseRoute('/docs/[...slug]')])
-  expect(build.headersCode()).toContain('function withHeaders(response, path)')
-  // The build's own rules (long caching for hashed assets…), as the host reads _headers
-  expect(build.readHeaders()[0]).toMatchObject({ regex: expect.any(RegExp), headers: expect.any(Array) })
-  // pages() output is precompressed with the site; write() output isn't
+  expect(seen[2]!.build.headersCode()).toContain('function withHeaders(response, path)')
+  // In package, _headers is final: the build's own rules (long caching for hashed assets…) are there
+  expect(JSON.parse(readFileSync(resolve(root, 'dist/client/_host.json'), 'utf8')).headers).toBeGreaterThan(0)
+  // pages output is precompressed with the site; a declared host file written in package isn't
   expect(existsSync(resolve(root, 'dist/client/from-pages.html.br'))).toBe(true)
-  expect(existsSync(resolve(root, 'dist/client/from-write.html'))).toBe(true)
-  expect(existsSync(resolve(root, 'dist/client/from-write.html.br'))).toBe(false)
+  expect(existsSync(resolve(root, 'dist/client/_host.json.br'))).toBe(false)
+}, 120_000)
+
+test("headers are final only after the pages step: reading them in pages is an error", async () => {
+  const root = site(pages)
+  const early = definePlugin({ name: 'early', clarusjs: { setup(ctx) { ctx.hook('pages', (build) => { build.readHeaders() }) } } })
+  await expect(async () => (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' } }), early] })).buildApp())
+    .rejects.toThrow("clarusjs: early: readHeaders() in the pages step: _headers is written after it; read it in package")
+}, 120_000)
+
+test('a page added in the pages step gets its inline script into the CSP', async () => {
+  const root = site(pages)
+  const script = "console.log('added')"
+  const adder = definePlugin({ name: 'adder', clarusjs: { setup(ctx) { ctx.hook('pages', (build) => { build.writeFile('added/index.html', `<!doctype html><title>x</title><script>${script}</script>`) }) } } })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' }, csp: {} }), adder] })).buildApp()
+  const hash = `'sha256-${createHash('sha256').update(script).digest('base64')}'`
+  expect(readFileSync(resolve(root, 'dist/client/_headers'), 'utf8')).toContain(hash)
+}, 120_000)
+
+test('the seal: a package step that changes dist/client after it was checked fails the build, naming the plugin', async () => {
+  const root = site(pages)
+  const late = definePlugin({ name: 'late', clarusjs: { setup(ctx) { ctx.hook('package', (build) => { build.writeFile('index.html', '<p>changed</p>') }) } } })
+  await expect(async () => (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' } }), late] })).buildApp())
+    .rejects.toThrow('clarusjs: late changed dist/client after the build checked it: index.html. Write site files in the pages step; an adapter declares its host files (hostFiles)')
+}, 120_000)
+
+test("the seal: a declared host file is secret-checked too", async () => {
+  const root = site(pages)
+  process.env.SEAL_TEST_SECRET = 'sk_live_0123456789abcdef'
+  onTestFinished(() => { delete process.env.SEAL_TEST_SECRET })
+  const leaky = definePlugin({ name: 'leaky', clarusjs: { setup(ctx) { ctx.adapter({ id: 'leaky', hostFiles: ['_worker.js/'], package(build) { build.writeFile('_worker.js/index.js', `const key = '${process.env.SEAL_TEST_SECRET}'`) } }) } } })
+  await expect(async () => (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' } }), leaky] })).buildApp())
+    .rejects.toThrow('clarusjs: a secret is in the built site, readable by any visitor: SEAL_TEST_SECRET (_worker.js/index.js)')
 }, 120_000)
 
 test('writeFlatPages copies each page to <path>.html', async () => {
@@ -92,7 +129,7 @@ test('ssrNoExternal bundles every dependency into the server', async () => {
 // The `adapter` option (deprecated): the same adapter, from @clarusjs/deploy installed in the app.
 const stub = (name: string) => ({
   'node_modules/@clarusjs/deploy/package.json': JSON.stringify({ name: '@clarusjs/deploy', type: 'module', exports: { [`./${name}`]: `./${name}.js` } }),
-  [`node_modules/@clarusjs/deploy/${name}.js`]: `export default () => ({ name: 'stub', clarusjs: { setup(ctx) { ctx.adapter({ id: '@clarusjs/deploy/${name}', write(build) { build.writeFile('stub.txt', '${name}') } }) } } })`,
+  [`node_modules/@clarusjs/deploy/${name}.js`]: `export default () => ({ name: 'stub', clarusjs: { setup(ctx) { ctx.adapter({ id: '@clarusjs/deploy/${name}', pages(build) { build.writeFile('stub.txt', '${name}') } }) } } })`,
 })
 
 test("adapter: 'netlify' (deprecated) loads @clarusjs/deploy/netlify, with a warning naming the replacement", async () => {

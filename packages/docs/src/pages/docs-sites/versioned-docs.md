@@ -316,7 +316,7 @@ Set the build command to `npm run build && npx clarusjs-docs-versions fetch`, an
 
 ### Vercel
 
-With [`adapter: 'vercel'`](/guide/deploy#vercel), the build writes `.vercel/output`. Run `fetch` after it, in the same build command (`npm run build && npx clarusjs-docs-versions fetch`): it finds `.vercel/output`, unpacks the archives into it, and adds their routes to `.vercel/output/config.json`.
+With [`vercel()`](/guide/deploy#vercel) from `@clarusjs/deploy` in `plugins`, the build writes `.vercel/output`. Run `fetch` after it, in the same build command (`npm run build && npx clarusjs-docs-versions fetch`): it finds `.vercel/output`, unpacks the archives into it, and adds their routes to `.vercel/output/config.json`.
 
 ### GitHub Pages and other file hosts
 

@@ -7,7 +7,7 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import type { ViteBuilder } from 'vite'
 import { rootLinks, routeFromFile, routeRegex } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
-import { parseRoute, type AdapterBuild, type PluginState } from '../plugin.ts'
+import { parseRoute, type BuildStep, type PluginState, type SiteBuild } from '../plugin.ts'
 import { prerender, routeToFile, writeFlatPages } from './build.ts'
 import { isClientShell, writeManifest } from './manifest.ts'
 import { checkLinks } from './links.ts'
@@ -21,7 +21,7 @@ import { islandWhy, mayShip, routeParts, type Files } from './graph.ts'
 import type { Alias } from './aliases.ts'
 import { checkRouteClash, endpointFiles } from './server-entry.ts'
 import type { ClarusOptions } from './options.ts'
-import { duration, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
+import { duration, fingerprint, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
 import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
 
 /**
@@ -144,6 +144,22 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       writeFileSync(resolve(out, routeToFile('/500')), html)
       writeFileSync(resolve(out, '500.html'), html)
     }
+    // The build pipeline's pages step (see BuildStep in plugin.ts): plugins add or change site files here, before the
+    // CSP is hashed from the HTML, _headers written, the secret check and precompression.
+    const hooks = plugins.hooks ?? []
+    const siteBuild = (step: BuildStep, owner: string): SiteBuild => {
+      const final = (what: string) => {
+        if (step === 'pages') throw new Error(`clarusjs: ${owner}: ${what}() in the pages step: _headers is written after it; read it in package`)
+      }
+      return {
+        root: resolve(builder.config.root), client: out, server: { dir: dirname(entry), entry }, serverRoutes: server.map((s) => parseRoute(s.route)),
+        base: basePath(builder.config.base), fragments: options.fragments === true,
+        writeFile(path, text) { const file = resolve(out, path); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text) },
+        writeFlatPages: () => writeFlatPages(out, routes, server.map((s) => s.route)),
+        readHeaders: () => (final('readHeaders'), readHeaders(out)), headersCode: () => (final('headersCode'), headersCode(out)),
+      }
+    }
+    for (const hook of hooks) if (hook.step === 'pages') await hook.run(siteBuild('pages', hook.owner))
     // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
     if (options.csp && options.headers === false) throw new Error('clarusjs: csp is sent in _headers: it needs headers (not false)')
     if (options.headers !== false) {
@@ -276,16 +292,6 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const sitemap = options.sitemap !== false ? `\nSitemap: ${new URL('sitemap.xml', new URL(builder.config.base, options.site.url.replace(/\/?$/, '/'))).href}\n` : ''
       writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
     }
-    // A plugin's adapter: pages() before the secret scan and precompressing, write() last (see AdapterBuild).
-    const adapter = plugins.adapter
-    const adapterBuild: AdapterBuild | undefined = adapter && {
-      root: resolve(builder.config.root), client: out, server: { dir: dirname(entry), entry }, serverRoutes: server.map((s) => parseRoute(s.route)),
-      base: basePath(builder.config.base), fragments: options.fragments === true,
-      writeFile(path, text) { const file = resolve(out, path); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text) },
-      writeFlatPages: () => writeFlatPages(out, routes, server.map((s) => s.route)),
-      readHeaders: () => readHeaders(out), headersCode: () => headersCode(out),
-    }
-    if (adapterBuild) await adapter!.pages?.(adapterBuild)
     // Before precompressing, so the copies get their .br/.gz too.
     // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
     rmSync(resolve(out, '.vite'), { recursive: true, force: true })
@@ -293,8 +299,25 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     const leaked = secretsIn(out, process.env, [builder.config.envPrefix ?? 'VITE_'].flat())
     if (leaked.length) throw new Error(`clarusjs: a secret is in the built site, readable by any visitor: ${leaked.join(', ')}. Keep it in load(), an endpoint or <script server>`)
     if (options.compress) precompress(out)
-    // write() last: it copies dist/client as it ships (no .vite manifest).
-    if (adapterBuild) await adapter!.write?.(adapterBuild)
+    // The package step: host output (functions, workers). dist/client is sealed: as it was checked, except the host
+    // files an adapter declares, which are secret-checked again.
+    const checked = fingerprint(out)
+    let hostChanged = false
+    for (const hook of hooks) {
+      if (hook.step !== 'package') continue
+      await hook.run(siteBuild('package', hook.owner))
+      const host = (file: string) => hook.hostFiles.some((h) => h.endsWith('/') ? file.startsWith(h) : file === h)
+      const now = fingerprint(out)
+      const changed = [...new Set([...checked.keys(), ...now.keys()])].filter((f) => checked.get(f) !== now.get(f))
+      const unsealed = changed.filter((f) => !host(f))
+      if (unsealed.length) throw new Error(`clarusjs: ${hook.owner} changed dist/client after the build checked it: ${unsealed.join(', ')}. Write site files in the pages step; an adapter declares its host files (hostFiles)`)
+      if (changed.length) hostChanged = true
+      for (const f of changed) now.has(f) ? checked.set(f, now.get(f)!) : checked.delete(f)
+    }
+    if (hostChanged) {
+      const late = secretsIn(out, process.env, [builder.config.envPrefix ?? 'VITE_'].flat())
+      if (late.length) throw new Error(`clarusjs: a secret is in the built site, readable by any visitor: ${late.join(', ')}. Keep it in load(), an endpoint or <script server>`)
+    }
     const still = (o: { file: string; text: string }): boolean => { try { return readFileSync(o.file, 'utf8') === o.text } catch { return false } }
     if (openapi && !still(openapi)) throw new Error(`openapi: ${openapi.path} is also written by the build (replaced or removed after the document): choose another path`)
     // Where the time went: a slow build shows which phase to look at. Reading happens in the config hook, before

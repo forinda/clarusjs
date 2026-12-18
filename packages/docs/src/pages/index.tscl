@@ -59,7 +59,7 @@
       <div><dt>runtime in the browser, gzipped</dt><dd>6.4 KB</dd></div>
       <div><dt>of JavaScript on a page without islands</dt><dd>0 KB</dd></div>
       <div><dt>rendering modes: static, server, client</dt><dd>3</dd></div>
-      <div><dt>packages on npm, from content to an editor</dt><dd>11</dd></div>
+      <div><dt>packages on npm, from content to an editor</dt><dd>12</dd></div>
     </dl>
   </section>
 
