@@ -12,7 +12,7 @@ type Host = { client?: string } & Record<string, unknown>
 
 // The requests it answers: read-only, each one of api.devtools's functions, and shipped (its own). Nothing else is
 // called, whatever the message names (rule 2).
-const METHODS = new Set(['routes', 'match', 'components', 'suggest', 'why', 'diagnostics', 'traces', 'endpoints'])
+const METHODS = new Set(['routes', 'match', 'components', 'suggest', 'why', 'diagnostics', 'traces', 'endpoints', 'plugins'])
 const CLIENT = 'virtual:clarusjs-devtools'
 // The client's config: whether the Vite DevTools hub shows the panel (then the page adds no button of its own).
 const CONFIG = 'virtual:clarusjs-devtools/config'

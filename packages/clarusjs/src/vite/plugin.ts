@@ -44,6 +44,7 @@ export { packageOf } from './build.ts'
 export { gitDates } from './sitemap.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes, type EnvOption } from './env.ts'
 import { checkContracts, loadContracts } from './env-contracts.ts'
+import { pluginReport } from './plugin-report.ts'
 import type { EnvContract } from '../env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { devtoolsApi } from './devtools.ts'
@@ -270,7 +271,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // endpoints(): the endpoint manifest while the dev server runs, for devtools (#1595).
   const endpoints = () => (devServer ? devManifest(devServer, folders) : Promise.reject(new Error('clarusjs: endpoints() needs the dev server')))
   // For devtools (#1650): routes, matching and component files while the dev server runs.
-  const devtools = devtoolsApi({ endpoints,
+  // The plugins as devtools shows them: keys and env states, never values.
+  const pluginsReport = async () => devServer ? pluginReport(pluginState, devServer, await (contracts ?? Promise.resolve([])).catch(() => [])) : Promise.reject(new Error('clarusjs: plugins() needs the dev server'))
+  const devtools = devtoolsApi({ endpoints, plugins: pluginsReport,
     root: () => devServer?.config.root ?? root, files, modes: () => options.routes ?? {}, aliases: () => aliases, server: () => devServer,
     checkOptions: () => ({ sources, viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
   })
