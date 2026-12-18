@@ -497,6 +497,19 @@ export const themeKey = contextKey<'light' | 'dark'>('theme', { public: true })
 export const sessionKey = contextKey<Session>('session') // read only by components without a script
 ```
 
+## app {since=0.34.0}
+
+```ts
+const app: App
+```
+
+The values [plugins provide to the browser](/reference/plugins#provide), each made on first read and kept for the page. Read them where browser code runs: an event handler, an effect, `if (browser) { … }`. The server render reading one is an error (`app.analytics is a browser value: …`): load the data and pass it as a prop instead. Experimental.
+
+```ts
+import { app } from 'clarusjs/runtime'
+const buy = () => app.analytics.track('buy')
+```
+
 ## browser
 
 ```ts

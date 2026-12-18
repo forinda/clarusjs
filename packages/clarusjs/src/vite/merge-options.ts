@@ -1,6 +1,7 @@
 // Plugins' options (ctx.extend) under the app's: lists and maps only, never switches. The app wins; two plugins that
 // set the same key differently are an error naming both, so no plugin silently overrides another.
 import { COMPONENT_DIRS } from '../compiler/components.ts'
+import type { EnvOption } from './env.ts'
 import type { ClarusOptions } from './options.ts'
 
 /**
@@ -17,7 +18,7 @@ export type PluginOptions = {
   headers?: Exclude<ClarusOptions['headers'], false>
   csp?: { directives?: Record<string, string[]> }
   head?: { tags?: NonNullable<ClarusOptions['head']>['tags'] }
-  env?: ClarusOptions['env']
+  env?: EnvOption
   routes?: ClarusOptions['routes']
 }
 export const PLUGIN_OPTIONS = ['components', 'sources', 'lintRules', 'layouts', 'redirects', 'headers', 'csp', 'head', 'env', 'routes']
@@ -77,9 +78,10 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
   if (layouts.length) out.layouts = layouts
   const tags = [...(app.head?.tags ?? []), ...extensions.flatMap((e) => e.options.head?.tags ?? [])]
   if (tags.length) out.head = { ...app.head, tags }
-  const server = union(app.env?.server, (o) => o.env?.server)
-  const browser = union(app.env?.browser, (o) => o.env?.browser)
-  if (server || browser) out.env = { ...app.env, ...(server && { server }), ...(browser && { browser }) }
+  const lists = typeof app.env === 'string' ? undefined : app.env // a contract module is read apart (env contracts)
+  const server = union(lists?.server, (o) => o.env?.server)
+  const browser = union(lists?.browser, (o) => o.env?.browser)
+  if (server || browser) out.env = { ...lists, ...(server && { server }), ...(browser && { browser }) }
   const routes = map('routes', app.routes, (o) => o.routes)
   if (routes) out.routes = routes
   const redirects = map('redirects', app.redirects, (o) => o.redirects)

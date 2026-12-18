@@ -27,7 +27,8 @@ body:has(#devtools-tab-page[aria-selected='true']) .dt-title > [data-tab='page']
 body:has(#devtools-tab-routes[aria-selected='true']) .dt-title > [data-tab='routes'],
 body:has(#devtools-tab-requests[aria-selected='true']) .dt-title > [data-tab='requests'],
 body:has(#devtools-tab-diagnostics[aria-selected='true']) .dt-title > [data-tab='diagnostics'],
-body:has(#devtools-tab-head[aria-selected='true']) .dt-title > [data-tab='head'] { display: inline; }
+body:has(#devtools-tab-head[aria-selected='true']) .dt-title > [data-tab='head'],
+body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plugins'] { display: inline; }
 
 [data-part='tabs']:not([data-part='tabs'] *) { height: calc(100vh - 46px); display: grid; grid-template-columns: 56px minmax(0, 1fr); }
 [data-part='tabs']:not([data-part='tabs'] *) > [data-part='list'] {
@@ -236,3 +237,6 @@ body:has(#devtools-tab-head[aria-selected='true']) .dt-title > [data-tab='head']
 .dt-social { overflow: hidden; }
 .dt-social > .dt-card-body { gap: 2px; }
 .dt-social-img { display: grid; place-items: center; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; background: color-mix(in srgb, var(--ui-fg) 5%, var(--ui-bg)); border-bottom: 1px solid var(--ui-border); }
+.dt-plugin { margin-bottom: var(--ui-space-4); padding: var(--ui-space-3); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
+.dt-plugin-name { margin: 0 0 var(--ui-space-2); font-size: 0.875rem; }
+.dt-plugin .dt-table + .dt-table { margin-top: var(--ui-space-3); }

@@ -15,6 +15,7 @@ import type { ViteDevServer } from 'vite'
 import type { check, Diagnostic } from '../cli/check.ts'
 import { endpointFiles } from './server-entry.ts'
 import { scopeFor } from './shared.ts'
+import type { PluginReport } from './plugin-report.ts'
 
 /** A page or an endpoint, and where each of its parts is. */
 export type DevRoute = {
@@ -55,6 +56,8 @@ export type DevtoolsApi = {
   traces(): TraceRecord[]
   /** Each endpoint's methods, params and schemas (#1656), as `api.endpoints()` gives them. */
   endpoints(): Promise<EndpointEntry[]>
+  /** Each clarusjs plugin: its adapter, build steps, extended options, provided keys and env states, never a value. */
+  plugins(): Promise<PluginReport[]>
   /** @internal The dev server's handler hands each request's trace here (#1655). */
   record(trace: TraceRecord): void
 }
@@ -76,7 +79,7 @@ const insideOf = (root: string) => {
 const methodsOf = (methods: string[] | null) => (methods ? { methods } : {})
 
 /** @internal The plugin's `api.devtools`, over its files; `root` is read when called (the root is set in the config hook). */
-export function devtoolsApi({ root, files, modes, aliases, server, checkOptions, endpoints: manifest }: {
+export function devtoolsApi({ root, files, modes, aliases, server, checkOptions, endpoints: manifest, plugins }: {
   root: () => string
   files: Files
   modes: () => ModeTable
@@ -86,6 +89,8 @@ export function devtoolsApi({ root, files, modes, aliases, server, checkOptions,
   checkOptions: () => Omit<Parameters<typeof check>[0], 'root'>
   /** The plugin's api.endpoints(). */
   endpoints: () => Promise<EndpointEntry[]>
+  /** The plugins' report (plugin-report.ts). */
+  plugins: () => Promise<PluginReport[]>
 }): DevtoolsApi {
   // The last requests' traces (#1655), oldest first.
   const traces: TraceRecord[] = []
@@ -107,6 +112,7 @@ export function devtoolsApi({ root, files, modes, aliases, server, checkOptions,
     }).sort((a, b) => routeOrder(a.pattern, b.pattern) || (a.kind === b.kind ? 0 : a.kind === 'page' ? -1 : 1))
   }
   return {
+    plugins,
     traces: () => [...traces],
     endpoints: manifest,
     record(trace) {
