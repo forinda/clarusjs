@@ -57,6 +57,7 @@ import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
+import { legacyAdapter, setupPlugins, type PluginState } from '../plugin.ts'
 import { configurePreview } from './preview.ts'
 import { configureDev, devManifest } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
@@ -207,6 +208,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   if (options.adapter !== undefined && !['netlify', 'vercel', 'cloudflare'].includes(options.adapter)) {
     throw new Error(`clarusjs: adapter "${options.adapter}" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
   }
+  // What the plugins' setup registered (an adapter), filled in the config hook.
+  const pluginState: PluginState = {}
+  let plugins: Promise<void> | undefined
   let root = process.cwd()
   let command: 'build' | 'serve' = 'serve'
   let base = '/'
@@ -258,7 +262,18 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
     api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes, layouts: options.layouts, folders, endpoints, devtools },
-    config(userConfig, env) {
+    async config(userConfig, env) {
+      // Plugins first (a `clarusjs` key on any Vite plugin): what they register shapes the rest. Once per instance:
+      // Vite resolves the config again for each environment.
+      plugins ??= (async () => {
+        const ctx = { root: resolve(userConfig.root ?? process.cwd()), command: env.command, mode: env.mode }
+        await setupPlugins(userConfig.plugins, ctx, pluginState)
+        if (options.adapter) {
+          const logger = createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false })
+          await legacyAdapter(options.adapter, ctx, pluginState, (m) => logger.warn(m))
+        }
+      })()
+      await plugins
       building = env.command === 'build' && !env.isPreview
       preview = !!env.isPreview
       extra = (appRoot) => pluginsOf(userConfig.plugins).flatMap((p) => (p.api as { clarusComponents?: (root: string) => string[] } | undefined)?.clarusComponents?.(appRoot) ?? [])
@@ -322,7 +337,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           if (include.length) config.optimizeDeps = { include }
         }
         // Vercel and Cloudflare run the server with nothing installed: every dependency goes in the bundle.
-        if (options.adapter === 'vercel' || options.adapter === 'cloudflare') config.ssr = { noExternal: true }
+        if (pluginState.adapter?.ssrNoExternal) config.ssr = { noExternal: true }
       }
       if (env.command !== 'build') return config
       if (userConfig.base !== undefined && !userConfig.base.startsWith('/') && !/^https?:\/\//.test(userConfig.base)) {
@@ -446,7 +461,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
       try {
-        await buildApp(builder, options, files, readMs, aliases)
+        await buildApp(builder, options, files, readMs, aliases, pluginState)
       } finally {
         buildConversions = buildInputs = undefined
         // A builder can run buildApp() again: the next build lists folders, names and real paths afresh (a component

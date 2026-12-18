@@ -7,17 +7,11 @@ import { resolve } from 'node:path'
 import { Miniflare, Response as MfResponse, type MiniflareOptions } from 'miniflare'
 import { createBuilder } from 'vite'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import clarusjs from '../src/vite/plugin.ts'
-import { unscoped } from './helpers.ts'
+import clarusjs from 'clarusjs/vite'
+import cloudflare from '../src/cloudflare.ts'
+import { quiet, site as app, unscoped } from './helpers.ts'
 
-function site(files: Record<string, string>) {
-  const root = mkdtempSync(resolve(tmpdir(), 'clarus-cloudflare-'))
-  for (const [path, text] of Object.entries(files)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
-  mkdirSync(resolve(root, 'node_modules'))
-  symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/clarusjs'), 'junction')
-  return root
-}
-const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+const site = (files: Record<string, string>) => app(files, 'clarus-cloudflare-')
 
 type WorkerConfig = NonNullable<MiniflareOptions['workers']>[number]['config']
 // Miniflare 5 takes a worker as an explicit module manifest: every .js/.mjs file of dist/client/_worker.js, as ES modules.
@@ -51,8 +45,8 @@ beforeAll(async () => {
       'export async function GET({ params, platform }) { const o = await platform.env.BUCKET.get(params.key); return Response.json({ text: o && await o.text(), greeting: platform.env.GREETING, waits: typeof platform.ctx.waitUntil }) }',
     ].join('\n'),
   })
-  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({
-    adapter: 'cloudflare', routes: { '/account/*': 'server' }, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/api/hello': { 'Cache-Control': 'no-store' } },
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [cloudflare(), clarusjs({
+    routes: { '/account/*': 'server' }, headers: { '/*': { 'X-Frame-Options': 'DENY' }, '/api/hello': { 'Cache-Control': 'no-store' } },
   })] })).buildApp()
   client = resolve(root, 'dist/client')
   // Static files from dist/client, as Cloudflare serves them (a page at <path>/index.html).
@@ -99,7 +93,7 @@ test('anything else is a static file (the worker hands it to ASSETS)', async () 
 
 test('without server routes: no worker', async () => {
   const plain = site({ 'src/pages/index.tscl': '<h1>Home</h1>' })
-  await (await createBuilder({ root: plain, configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root: plain, configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   expect(existsSync(resolve(plain, 'dist/client/index.html'))).toBe(true)
   expect(existsSync(resolve(plain, 'dist/client/_worker.js'))).toBe(false)
   expect(existsSync(resolve(plain, 'dist/client/_routes.json'))).toBe(false)
@@ -107,7 +101,7 @@ test('without server routes: no worker', async () => {
 
 test('under a base: the worker takes the base and hands static requests to ASSETS without it', async () => {
   const docs = site({ 'src/pages/index.tscl': '<h1>Docs</h1>', 'src/pages/about.tscl': '<h1>About</h1>', 'src/pages/api/ping.ts': 'export function GET() { return new Response("pong") }' })
-  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   const out = resolve(docs, 'dist/client')
   expect(JSON.parse(readFileSync(resolve(out, '_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/docs', '/docs/*'], exclude: [] })
   const asked: string[] = []
@@ -128,13 +122,13 @@ test("more include rules than Pages allows (100): the worker takes every request
   const many: Record<string, string> = { 'src/pages/index.tscl': '<h1>Home</h1>' }
   for (let i = 0; i < 51; i++) many[`src/pages/api/e${i}.ts`] = 'export function GET() { return new Response("ok") }'
   const root = site(many)
-  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   expect(JSON.parse(readFileSync(resolve(root, 'dist/client/_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/*'], exclude: [] })
 }, 120_000)
 
 test('a static site under a base gets the worker too (to serve its files under the base)', async () => {
   const docs = site({ 'src/pages/index.tscl': '<h1>Docs</h1>' })
-  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   expect(existsSync(resolve(docs, 'dist/client/_worker.js/index.js'))).toBe(true)
   expect(JSON.parse(readFileSync(resolve(docs, 'dist/client/_routes.json'), 'utf8')).include).toEqual(['/docs', '/docs/*'])
 }, 120_000)
@@ -143,7 +137,7 @@ test('Workers serve matching assets first: under a base, run_worker_first on the
   // /about's page is about/index.html; a page whose own route is /docs/about is docs/about/index.html. Under the base
   // /docs/, /docs/about/ means the first: asset-first routing would serve the second.
   const docs = site({ 'src/pages/about.tscl': '<h1>About</h1>', 'src/pages/docs/about.tscl': '<h1>Docs about</h1>', 'src/pages/index.tscl': '<h1>Home</h1>' })
-  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   const out = resolve(docs, 'dist/client')
   const workers = (runWorkerFirst?: string[]) => worker(out, { env: { ASSETS: { type: 'assets' } }, assets: { directory: out, hasUserWorker: true, runWorkerFirst } })
   const assetFirst = workers()
@@ -160,19 +154,19 @@ test('Workers serve matching assets first: under a base, run_worker_first on the
 test('a base longer than Pages allows in a rule (100 characters): the worker takes every request', async () => {
   const base = `/${'a'.repeat(98)}/`
   const root = site({ 'src/pages/index.tscl': '<h1>Home</h1>' })
-  await (await createBuilder({ root, base, configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root, base, configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   expect(JSON.parse(readFileSync(resolve(root, 'dist/client/_routes.json'), 'utf8')).include).toEqual(['/*'])
 }, 120_000)
 
 test('a full-URL (CDN) base moves only the assets: the worker answers at the site root (#653)', async () => {
   const cdn = site({ 'src/pages/index.tscl': '<h1>Docs</h1>', 'src/pages/api/ping.ts': 'export function GET() { return new Response("pong") }' })
-  await (await createBuilder({ root: cdn, base: 'https://cdn.example/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root: cdn, base: 'https://cdn.example/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   expect(JSON.parse(readFileSync(resolve(cdn, 'dist/client/_routes.json'), 'utf8')).include).toEqual(['/api/ping', '/api/ping/']) // at the root, not under /docs
 }, 120_000)
 
 test('#917: under a base, a page answers at its canonical URL and a static file redirect stays under the base; a missing one gets 404.html', async () => {
   const docs = site({ 'src/pages/index.tscl': '<h1>Home</h1>', 'src/pages/guide/install.tscl': '<h1>Install</h1>', 'src/pages/404.tscl': '<h1>Not here</h1>', 'public/_redirects': '/legacy /docs/guide/install/ 301\n', 'public/manual/index.html': '<h1>Manual</h1>' })
-  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs({ adapter: 'cloudflare' })] })).buildApp()
+  await (await createBuilder({ root: docs, base: '/docs/', configFile: false, customLogger: quiet, plugins: [clarusjs(), cloudflare()] })).buildApp()
   const out = resolve(docs, 'dist/client')
   const mf = worker(out, { env: { ASSETS: { type: 'assets' } }, assets: { directory: out, hasUserWorker: true, runWorkerFirst: ['/docs', '/docs/*'] } })
   try {

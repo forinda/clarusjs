@@ -5,26 +5,42 @@
 // @see https://vercel.com/docs/build-output-api/v3
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { segmentParam } from '../server/handler.ts'
-import { readHeaders } from './headers.ts'
+import type { AdapterBuild, AdapterRoute, ClarusPlugin } from 'clarusjs/plugin'
+
+/**
+ * Deploy to Vercel: `plugins: [clarusjs(), vercel()]`. Writes the Build Output API (.vercel/output): the static files,
+ * one Node function for the server routes (with every dependency bundled into it) and the routes.
+ * @experimental
+ */
+export default function vercel(): ClarusPlugin {
+  return {
+    name: '@clarusjs/deploy/vercel',
+    clarusjs: {
+      setup(ctx) {
+        // Last: it copies dist/client as it ships (no .vite manifest, precompressed copies left out).
+        ctx.adapter({ id: '@clarusjs/deploy/vercel', ssrNoExternal: true, write: writeVercelOutput })
+      },
+    },
+  }
+}
 
 const FUNCTION = 'clarusjs-server'
 type Route = Record<string, unknown>
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
+ * @internal
  * '/account/[id]' under '/docs' → '^/docs/account/[^/]+/?$' (and its fragment, with fragments on); a catch-all takes
  * one or more segments ([...rest]) or that or none ([[...rest]]).
  */
-export function vercelSource(route: string, prefix: string, fragments = false): string {
-  const path = route === '/' ? '' : route.split('/').slice(1).map((seg) => {
-    const param = segmentParam(seg)
-    return param ? ['/[^/]+', '/[^/]+(?:/[^/]+)*', '(?:/[^/]+(?:/[^/]+)*)?'][param.rest] : `/${escape(seg)}`
+export function vercelSource(route: AdapterRoute, prefix: string, fragments = false): string {
+  const path = route.path === '/' ? '' : route.segments.slice(1).map(({ text, param }) => {
+    return param ? ['/[^/]+', '/[^/]+(?:/[^/]+)*', '(?:/[^/]+(?:/[^/]+)*)?'][param.rest] : `/${escape(text)}`
   }).join('')
   return `^${escape(prefix)}${path}/?${fragments ? '(?:index\\.frag\\.html)?' : ''}$`
 }
 
-export function writeVercelOutput(root: string, client: string, server: string, serverRoutes: string[], base: string, fragments = false): void {
+function writeVercelOutput({ root, client, server: { dir: server }, serverRoutes, base, fragments, readHeaders }: AdapterBuild): void {
   const prefix = base.replace(/\/$/, '')
   const output = resolve(root, '.vercel/output')
   rmSync(output, { recursive: true, force: true })
@@ -40,7 +56,7 @@ export function writeVercelOutput(root: string, client: string, server: string, 
   const routes: Route[] = [
     // _headers: on every response, static or not. Each rule takes its path's slash form too (parseHeaders), as the
     // slash rewrite below comes after.
-    ...readHeaders(client).map((rule) => ({ src: rule.regex.source, headers: Object.fromEntries(rule.headers), continue: true })),
+    ...readHeaders().map((rule) => ({ src: rule.regex.source, headers: Object.fromEntries(rule.headers), continue: true })),
     // _redirects (`from to status`).
     ...(existsSync(resolve(client, '_redirects')) ? readFileSync(resolve(client, '_redirects'), 'utf8').split('\n') : [])
       .map((line) => line.trim().split(/\s+/))

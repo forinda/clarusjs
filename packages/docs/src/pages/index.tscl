@@ -169,6 +169,7 @@ src/pages/index.tscl:3:13 error TS2339:
     <ul class="packages">
         <li><a href="https://www.npmjs.com/package/clarusjs"><code>clarusjs</code></a><span>the compiler, runtime and Vite plugin: templates to server HTML, islands for the rest</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/content"><code>@clarusjs/content</code></a><span>Markdown pages: frontmatter, layouts and components in Markdown</span></li>
+        <li><a href="https://www.npmjs.com/package/@clarusjs/deploy"><code>@clarusjs/deploy</code></a><span>deployment adapters: Netlify, Vercel and Cloudflare, one import each</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/theme-docs"><code>@clarusjs/theme-docs</code></a><span>this site's theme: header, sidebar, search, dark mode, looks</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/ui-primitives"><code>@clarusjs/ui-primitives</code></a><span>accessible behaviours: roving focus, typeahead, dismiss, positioning</span></li>
         <li><a href="https://www.npmjs.com/package/@clarusjs/ui"><code>@clarusjs/ui</code></a><span>design tokens and thin styles over the primitives, light and dark</span></li>

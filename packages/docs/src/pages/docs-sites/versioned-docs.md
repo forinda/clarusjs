@@ -293,7 +293,7 @@ The archived pages are plain files in your built site, so every static host serv
 |---|---|---|---|
 | Netlify | yes | yes (`_redirects`) | yes (`_redirects`) |
 | Cloudflare Pages | yes | yes (`_redirects`) | yes (`_redirects`) |
-| Vercel (`adapter: 'vercel'`) | yes | yes | yes |
+| Vercel (`vercel()`) | yes | yes | yes |
 | GitHub Pages, S3 and other plain file hosts | yes | no: the site's 404 | no |
 | nginx, Caddy, Apache | yes | with the config below | with the config below |
 | Node (`clarusjs serve`), Docker | yes | no: the site's 404 | no: put nginx or Caddy in front |

@@ -55,6 +55,9 @@ export type ClarusOptions = {
    * Where server routes deploy. 'netlify': a Netlify Function (Frameworks API) next to the static files. 'vercel': the
    * Build Output API in .vercel/output (static files, one Node function, routes), with the server bundled.
    * 'cloudflare': a worker in dist/client/_worker.js/ and _routes.json (Pages, or a Worker with static assets).
+   * Needs `@clarusjs/deploy` installed.
+   * @deprecated Add the adapter to `plugins` instead: `import netlify from '@clarusjs/deploy/netlify'`, then
+   * `plugins: [clarusjs(), netlify()]`. The option goes in 1.0.
    * @see https://clarusjs.com/guide/deploy
    */
   adapter?: 'netlify' | 'vercel' | 'cloudflare'

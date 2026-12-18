@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import clarusjs from 'clarusjs/vite'
+import netlify from '@clarusjs/deploy/netlify'
 import markdown, { highlightTemplates } from '@clarusjs/content'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { guidePage } from './src/schemas.ts'
@@ -31,10 +32,11 @@ export default defineConfig({
     replRuntime(),
     // Code blocks in .tscl pages highlighted like Markdown's (before clarusjs compiles them).
     highlightTemplates(),
+    // On Netlify: the server routes as a Netlify Function (see the Deploy guide).
+    netlify(),
     clarusjs({
       // Rendered on every request; on Netlify, by a function (see the Server demo page).
       routes: { '/server-demo': 'server', '/tour/*': 'client', '/demos/files/*': 'client', '/members/*': 'server', '/demos/client-members': 'client', '/demos/slow-report': 'server', '/demos/sign-in-elsewhere': 'server' },
-      adapter: 'netlify',
       // Pages from a second folder, and a folder of endpoints only (see Other page folders in the Routing guide).
       pages: [{ dir: 'src/pages' }, { dir: 'src/more-pages', prefix: '/demos/folder' }],
       api: { dirs: [{ dir: 'src/endpoints', prefix: '/api' }] },

@@ -58,7 +58,7 @@
     <p>
       The route is <code>'server'</code> in this site's <code>vite.config.ts</code>, so the build leaves it out of the
       static files. Its <code>load()</code> reads the request: the <code>?name=</code> query and your browser's user
-      agent. On Netlify, <code>adapter: 'netlify'</code> deploys it as a function; the page is plain HTML with no
+      agent. On Netlify, <code>netlify()</code> from <code>@clarusjs/deploy</code> deploys it as a function; the page is plain HTML with no
       JavaScript of its own. Run <code>clarusjs explain /server-demo</code> to see it.
     </p></docsCallout
   >

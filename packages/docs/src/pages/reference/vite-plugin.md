@@ -66,7 +66,11 @@ clarusjs({ components: { dirs: ['src/components', 'src/ui'], libraries: ['@claru
 
 ## adapter
 
-**Type:** `'netlify' | 'vercel' | 'cloudflare'` · **Default:** none
+**Type:** `'netlify' | 'vercel' | 'cloudflare'` · **Default:** none · **Deprecated** {since=0.34.0}
+
+::: warning Deprecated
+The adapters are now plugins in `@clarusjs/deploy`: `import netlify from '@clarusjs/deploy/netlify'`, then `plugins: [clarusjs(), netlify()]` (see [Adapters](/guide/deploy#adapters)). The option still works with `@clarusjs/deploy` installed, and warns; it goes in 1.0.
+:::
 
 Where server routes deploy. With `'netlify'`, `vite build` writes `.netlify/v1/functions/clarusjs-server.mjs` (Netlify's Frameworks API, read from the site's package directory: in a monorepo, set Netlify's package directory to the folder with `vite.config.ts`, and don't also set `base` to it): a function that calls `dist/server/index.mjs` for the server routes' paths, with static files served first. Netlify applies `_headers` to static files only, so the function applies them to its own responses. With no server routes, no function is written.
 
@@ -78,7 +82,7 @@ With `'cloudflare'` {since=0.17.0}, `vite build` writes a worker to `dist/client
 
 **Type:** `boolean` · **Default:** `false`
 
-Fragment navigation. Every static and server page also answers at `<path>/index.frag.html`: its `<title>` and the element marked `data-cl-swap` (or its `<body>`). `vite build` writes those files next to each static page; server routes serve them from the handler (and, with `adapter: 'netlify'`, from the function).
+Fragment navigation. Every static and server page also answers at `<path>/index.frag.html`: its `<title>` and the element marked `data-cl-swap` (or its `<body>`). `vite build` writes those files next to each static page; server routes serve them from the handler (and, on Netlify, from the function).
 
 ## links
 

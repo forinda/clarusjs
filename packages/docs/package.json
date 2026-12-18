@@ -28,6 +28,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@clarusjs/ai": "workspace:*",
     "@clarusjs/content": "workspace:*",
+    "@clarusjs/deploy": "workspace:*",
     "@clarusjs/eslint-plugin": "workspace:*",
     "@clarusjs/prettier-plugin": "workspace:*",
     "@codemirror/autocomplete": "^6.20.4",

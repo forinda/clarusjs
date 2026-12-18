@@ -48,6 +48,7 @@
     "./runtime/server": "./src/runtime/server.ts",
     "./server": "./src/server/handler.ts",
     "./vite": "./src/vite/plugin.ts",
+    "./plugin": "./src/plugin.ts",
     "./manifest": "./src/server/manifest.ts",
     "./views": "./src/server/views.ts",
     "./node": "./src/node/serve.ts",
@@ -85,7 +86,6 @@
     "@types/node": "^26.6.12",
     "fast-check": "4.11.0",
     "happy-dom": "^21.0.4",
-    "miniflare": "^5.20261210.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "typescript-beta": "npm:typescript@7.1.0-beta",
@@ -133,6 +133,10 @@
       "./vite": {
         "types": "./dist/vite/plugin.d.ts",
         "default": "./dist/vite/plugin.js"
+      },
+      "./plugin": {
+        "types": "./dist/plugin.d.ts",
+        "default": "./dist/plugin.js"
       },
       "./manifest": {
         "types": "./dist/server/manifest.d.ts",

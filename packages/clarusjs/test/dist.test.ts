@@ -101,7 +101,7 @@ test('built compiler exports parse, declared in the .d.ts', async () => {
 test('built Vite plugin points at built runtime files that exist', async () => {
   const { default: clarusjs } = await import(`${dist}/vite/plugin.js`)
   const plugin = clarusjs()
-  const aliases = plugin.config({}, { command: 'serve', mode: 'development' }).resolve.alias as { find: string | RegExp; replacement: string }[]
+  const aliases = (await plugin.config({}, { command: 'serve', mode: 'development' })).resolve.alias as { find: string | RegExp; replacement: string }[]
   // The runtime's own entries (the project's path aliases, like ~/, point into the project).
   for (const a of aliases.filter((x) => typeof x.find === 'string' && x.find.startsWith('clarusjs/'))) {
     expect(a.replacement.startsWith(dist)).toBe(true)

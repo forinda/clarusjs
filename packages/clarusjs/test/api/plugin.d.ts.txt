@@ -1,0 +1,69 @@
+// Adapter
+export interface Adapter {
+    id: string;
+    ssrNoExternal?: boolean;
+    pages?(build: AdapterBuild): void | Promise<void>;
+    write?(build: AdapterBuild): void | Promise<void>;
+}
+
+// AdapterBuild
+export interface AdapterBuild {
+    root: string;
+    client: string;
+    server: {
+        dir: string;
+        entry: string;
+    };
+    serverRoutes: AdapterRoute[];
+    base: string;
+    fragments: boolean;
+    writeFile(path: string, text: string): void;
+    writeFlatPages(): void;
+    readHeaders(): ParsedRule[];
+    headersCode(): string;
+}
+
+// AdapterRoute
+export type AdapterRoute = {
+    path: string;
+    segments: RouteSegment[];
+};
+
+// ClarusPlugin
+export type ClarusPlugin = Plugin & {
+    clarusjs: {
+        setup(ctx: PluginContext): void | Promise<void>;
+    };
+};
+
+// definePlugin
+export declare function definePlugin<T extends ClarusPlugin>(plugin: T): T;
+
+// parseRoute
+export declare function parseRoute(path: string): AdapterRoute;
+
+// PluginContext
+export interface PluginContext {
+    root: string;
+    command: 'build' | 'serve';
+    mode: string;
+    adapter(adapter: Adapter): void;
+}
+
+// RouteSegment
+export type RouteSegment = {
+    text: string;
+    param?: {
+        key: string;
+        rest: 0 | 1 | 2;
+    };
+};
+
+// ParsedRule (not exported here, reached from the exports above)
+export type ParsedRule = {
+    regex: RegExp;
+    headers: [
+        string,
+        string
+    ][];
+};

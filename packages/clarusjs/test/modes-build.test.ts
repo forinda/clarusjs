@@ -46,8 +46,6 @@ test('a guarded client route: shell written, data answered per request, marked i
   const manifest = JSON.parse(readFileSync(resolve(root, 'dist/clarusjs-manifest.json'), 'utf8'))
   expect(manifest.routes['/app/vault']).toMatchObject({ mode: 'client', guards: ['src/pages/app/vault/+guard.ts'] })
   expect(manifest.routes['/app/vault/__data.json']).toMatchObject({ mode: 'server', loader: 'request', cookies: true })
-  const fn = readFileSync(resolve(root, '.netlify/v1/functions/clarusjs-server.mjs'), 'utf8')
-  expect(fn).toContain('"/app/vault/__data.json"')
 })
 
 test('vite preview serves server routes through the built handler', async () => {
@@ -71,43 +69,9 @@ test('vite preview serves server routes through the built handler', async () => 
   }
 })
 
-test('#32: adapter netlify writes a function that serves the server routes with the same handler', async () => {
-  const file = resolve(root, '.netlify/v1/functions/clarusjs-server.mjs')
-  expect(existsSync(file)).toBe(true)
-  const fn = await import(`${pathToFileURL(file).href}?t=${Date.now()}`)
-  // Static routes stay files: Netlify serves them first, and only the server routes reach the function.
-  // Endpoints (#95) are server routes too. (Their index.frag.html path is a 404: only pages have fragments.)
-  expect(fn.config).toEqual({ path: ['/account/:id', '/account/:id/', '/account/:id/index.frag.html', '/api/hello', '/api/hello/', '/api/hello/index.frag.html', '/app/vault/__data.json'], preferStatic: true })
-  const res = await fn.default(new Request('https://site.example/account/3', { headers: { 'user-agent': 'netlify/1' } }))
-  expect(res.status).toBe(200)
-  expect(unscoped(await res.text())).toContain('<p>netlify/1</p>')
-})
-
-test('#1026: adapter netlify writes each page as <path>.html too, so Netlify serves /path (the canonical URL) without a redirect', () => {
-  const out = resolve(root, 'dist/client')
-  for (const path of ['spacing', 'app', 'app/one', 'blog/hello']) {
-    expect(readFileSync(resolve(out, `${path}.html`), 'utf8'), path).toBe(readFileSync(resolve(out, path, 'index.html'), 'utf8'))
-  }
-  expect(existsSync(resolve(out, '.html'))).toBe(false) // / is index.html only
-  // Not a page: a client route's data, a fragment.
-  expect(existsSync(resolve(out, 'app/one/__data.json.html'))).toBe(false)
-  expect(existsSync(resolve(out, 'spacing/index.frag.html.html'))).toBe(false)
-  expect(existsSync(resolve(out, 'spacing/index.frag.html'))).toBe(true)
-  // Precompressed like the page it copies.
-  expect(existsSync(resolve(out, 'spacing.html.br'))).toBe(existsSync(resolve(out, 'spacing/index.html.br')))
-})
-
 test('#32: the adapter config is checked', async () => {
   const { default: clarusjs } = await import('../src/vite/plugin.ts')
   expect(() => clarusjs({ adapter: 'heroku' as 'netlify' })).toThrow(`clarusjs: adapter "heroku" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
-})
-
-test('#32: Netlify paths use URLPattern syntax, with literal text escaped', async () => {
-  const { netlifyPaths } = await import('../src/vite/netlify.ts')
-  expect(netlifyPaths('/')).toEqual(['/'])
-  expect(netlifyPaths('/a/[id]/b')).toEqual(['/a/:id/b', '/a/:id/b/'])
-  expect(netlifyPaths('/x/[$id]')).toEqual(['/x/:p0', '/x/:p0/'])
-  expect(netlifyPaths('/v(2)*')).toEqual(['/v\\(2\\)\\*', '/v\\(2\\)\\*/'])
 })
 
 test('#33: client routes are prerendered as shells, with their data files and render modules', async () => {
@@ -164,13 +128,6 @@ test('size budget: the client router stays within 2,016 B gzip', async () => {
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
   expect(size, `${size} B gzip`).toBeLessThanOrEqual(2016) // was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
-})
-
-test('review: Netlify parameter names never collide', async () => {
-  const { netlifyPaths } = await import('../src/vite/netlify.ts')
-  expect(netlifyPaths('/[p0]/[$id]')).toEqual(['/:p0/:p1', '/:p0/:p1/'])
-  expect(netlifyPaths('/[$id]/[p0]')).toEqual(['/:p1/:p0', '/:p1/:p0/'])
-  expect(netlifyPaths('/account/[id]')).toEqual(['/account/:id', '/account/:id/'])
 })
 
 test('review: an island with a bracketed file name inside a client page points at its real chunk', async () => {

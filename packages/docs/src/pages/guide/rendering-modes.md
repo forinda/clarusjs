@@ -52,13 +52,12 @@ A server route's answers are the visitor's, so they carry `Cache-Control: privat
 
 ## Deploying server routes
 
-On Netlify, add `adapter: 'netlify'`. The build then writes a Netlify Function that runs the same handler for the server routes only; static routes stay files and are served first.
+On Netlify, add `netlify()` from [`@clarusjs/deploy`](/guide/deploy#adapters) to `plugins`. The build then writes a Netlify Function that runs the same handler for the server routes only; static routes stay files and are served first.
 
-```sh
-clarusjs({
-  routes: { '/account/*': 'server' },
-  adapter: 'netlify',
-})
+```ts [vite.config.ts]
+import netlify from '@clarusjs/deploy/netlify'
+
+plugins: [clarusjs({ routes: { '/account/*': 'server' } }), netlify()]
 ```
 
 Anywhere else, serve `dist/client` as static files and send the server routes to `dist/server/index.mjs`: its default export has `fetch(request)`, and `isServerPath(pathname)` says which requests are its own.

@@ -1,0 +1,22 @@
+# @clarusjs/deploy
+
+Deployment adapters for [clarusjs](https://clarusjs.com): Netlify, Vercel and Cloudflare. Each is a Vite plugin, imported from its own subpath; there is no root import.
+
+```sh
+pnpm add -D @clarusjs/deploy
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite'
+import clarusjs from 'clarusjs/vite'
+import netlify from '@clarusjs/deploy/netlify' // or vercel from '@clarusjs/deploy/vercel', cloudflare from '@clarusjs/deploy/cloudflare'
+
+export default defineConfig({ plugins: [clarusjs({ routes: { '/account/*': 'server' } }), netlify()] })
+```
+
+- `netlify()`: server routes as one Netlify Function (Frameworks API), static files served first.
+- `vercel()`: the Build Output API in `.vercel/output`, with the server bundled.
+- `cloudflare()`: a worker in `dist/client/_worker.js/` and `_routes.json`, for Pages or a Worker with static assets.
+
+The adapters run only during `vite build`: nothing from this package reaches the browser. They are written on clarusjs's plugin API, which is experimental. See the [deploy guide](https://clarusjs.com/guide/deploy) and the [plugin reference](https://clarusjs.com/reference/plugins).
