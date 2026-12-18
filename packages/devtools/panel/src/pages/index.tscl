@@ -9,6 +9,7 @@
 @import diagnosticsTab from '../components/diagnostics-tab.tscl'
 @import requestsTab from '../components/requests-tab.tscl'
 @import errorsBadge from '../components/errors-badge.tscl'
+@import headTab from '../components/head-tab.tscl'
 <!doctype html>
 <html lang="en">
 <head>
@@ -17,18 +18,20 @@
   <title>clarusjs devtools</title>
 </head>
 <body>
-  <header class="dt-header"><svg viewBox="0 0 128 128" width="24" height="24" aria-hidden="true" class="dt-logo"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg> clarusjs <span class="dt-sep" aria-hidden="true">/</span> <h1 class="dt-title"><span data-tab="page">Page</span><span data-tab="routes">Routes</span><span data-tab="requests">Requests</span><span data-tab="diagnostics">Diagnostics</span></h1></header>
+  <header class="dt-header"><svg viewBox="0 0 128 128" width="24" height="24" aria-hidden="true" class="dt-logo"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg> clarusjs <span class="dt-sep" aria-hidden="true">/</span> <h1 class="dt-title"><span data-tab="page">Page</span><span data-tab="routes">Routes</span><span data-tab="requests">Requests</span><span data-tab="diagnostics">Diagnostics</span><span data-tab="head">Head and SEO</span></h1></header>
   <ui-tabs id="devtools" label="clarusjs devtools" value="page" orientation="vertical">
     <ui-tab-list>
       <ui-tab value="page"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg><span class="dt-tip">Page</span></ui-tab>
       <ui-tab value="routes"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 3v12.5M18 8.5a9 9 0 0 1-9.5 9"/></svg><span class="dt-tip">Routes</span></ui-tab>
       <ui-tab value="requests"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg><span class="dt-tip">Requests</span></ui-tab>
       <ui-tab value="diagnostics"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18v.01"/></svg><span class="dt-tip">Diagnostics</span><errors-badge /></ui-tab>
+      <ui-tab value="head"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="dt-tip">Head and SEO</span></ui-tab>
     </ui-tab-list>
     <ui-tab-panel value="page"><page-tab /></ui-tab-panel>
     <ui-tab-panel value="routes"><routes-tab /></ui-tab-panel>
     <ui-tab-panel value="requests"><requests-tab /></ui-tab-panel>
     <ui-tab-panel value="diagnostics"><diagnostics-tab /></ui-tab-panel>
+    <ui-tab-panel value="head"><head-tab /></ui-tab-panel>
   </ui-tabs>
 </body>
 </html>
