@@ -41,6 +41,10 @@ export interface PluginContext {
     hook(step: BuildStep, hook: BuildHook): void;
     hook(step: 'config', hook: (options: Readonly<ClarusOptions>) => void | Promise<void>): void;
     extend(options: PluginOptions): void;
+    provide: {
+        server(module: string | URL): void;
+        request(module: string | URL): void;
+    };
 }
 
 // PluginOptions

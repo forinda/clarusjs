@@ -560,7 +560,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(relative(root, file).split(sep).join('/'))) return null
         return readFileSync(file, 'utf8')
       }
-      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls() })
+      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls(), provides: pluginState.provides })
     } },
     transform: {
       filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged
