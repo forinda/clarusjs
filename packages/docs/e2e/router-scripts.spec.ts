@@ -7,7 +7,7 @@ test('#904·8: a client navigation runs the new body\'s inline scripts once each
   await page.addInitScript(() => {
     const parse = DOMParser.prototype.parseFromString
     DOMParser.prototype.parseFromString = function (html: string, type: DOMParserSupportedType) {
-      if (html.includes('eyebrow-step')) html = html.replace('</body>', '<script>window.__ran = (window.__ran || 0) + 1</script><script type="application/json" id="data-x">{"a":1}</script></body>')
+      if (html.includes('eyebrow-step')) html = html.replace('</body>', '<script>window.__ran = (window.__ran || 0) + 1</script><noscript><script>window.__noscript = 1</script></noscript><script type="application/json" id="data-x">{"a":1}</script></body>')
       return parse.call(this, html, type)
     }
   })
@@ -18,4 +18,5 @@ test('#904·8: a client navigation runs the new body\'s inline scripts once each
   await expect(page.locator('h1')).toHaveText('The router renders')
   await expect.poll(() => page.evaluate(() => (window as { __ran?: number }).__ran)).toBe(2)
   expect(await page.evaluate(() => JSON.parse(document.getElementById('data-x')!.textContent!))).toEqual({ a: 1 })
+  expect(await page.evaluate(() => (window as { __noscript?: number }).__noscript)).toBeUndefined() // a load wouldn't run it
 })

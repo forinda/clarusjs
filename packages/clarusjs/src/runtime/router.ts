@@ -98,6 +98,10 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   }
   for (const e of doc.querySelectorAll('cl-head')) e.remove()
   document.body.replaceWith(doc.body)
+  // Its body's scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each
+  // is parsed again here; not one in a <noscript>, nor, on a page with a nonce, one without it (as fragments.ts).
+  for (const o of document.body.querySelectorAll<HTMLScriptElement>('script:not(noscript *)'))
+    if (o.nonce == nonce) o.replaceWith(document.createRange().createContextualFragment(o.outerHTML))
   swapped()
   for (const old of doc.head.querySelectorAll<HTMLScriptElement>('script:not([src])')) {
     // scripts only: data (JSON-LD, JSON) isn't run, and a module stays one
@@ -117,6 +121,8 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   await (globalThis as { __clAttach?: (root: ParentNode, navigated: number) => Promise<void> }).__clAttach?.(document.body, latest && 1) // 1: navigated (bytes)
 }
 
+// The page's script nonce, if its policy uses one (browsers hide the attribute's value, not the property)
+const nonce = globalThis.document?.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
 const routes = globalThis.document?.getElementById('cl-routes')
 if (routes) {
   const table = JSON.parse(routes.textContent!) as Entry[]
