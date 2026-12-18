@@ -41,6 +41,7 @@
       const open = openTrigger()
       for (const t of triggers()) t.setAttribute('aria-expanded', String(t === open))
       nav.toggleAttribute('data-open', !!open)
+      nav.setAttribute('data-state', open ? 'open' : 'closed')
       if (indicator && open) {
         const n = nav.getBoundingClientRect(), r = open.getBoundingClientRect()
         indicator.style.setProperty('--ui-nav-indicator-x', `${r.left - n.left}px`)

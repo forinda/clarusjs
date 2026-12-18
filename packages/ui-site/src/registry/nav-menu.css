@@ -70,7 +70,7 @@
     transform: translateX(var(--ui-nav-indicator-x, 0));
     transition: transform var(--ui-duration-normal) var(--ui-ease-standard), width var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard);
   }
-  :where([data-part='nav-menu'][data-open]) > :where([data-part='nav-indicator']) {
+  :where([data-part='nav-menu'][data-state='open']) > :where([data-part='nav-indicator']) {
     opacity: 1;
   }
   :where([data-part='nav-panel']) {

@@ -173,6 +173,15 @@ test('enter / exit: data-starting-style for a frame, data-open; then data-ending
   expect(el.hasAttribute('data-open')).toBe(false)
   expect(el.hasAttribute('data-ending-style')).toBe(true)
   await done
+})
+
+test('#910·7: enter / exit also say the state as data-state="open" / "closed" (data-open and data-closed stay, as aliases)', async () => {
+  const el = html('<div></div>')
+  enter(el)
+  expect(el.getAttribute('data-state')).toBe('open')
+  const done = exit(el)
+  expect(el.getAttribute('data-state')).toBe('closed')
+  await done
   expect(el.hasAttribute('data-ending-style')).toBe(false)
 })
 

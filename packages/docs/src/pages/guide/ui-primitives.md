@@ -55,12 +55,14 @@ With `focusOutside: true`, focus moving outside it closes it too (`'focus-outsid
 
 ### enter and exit
 
-`enter(el)` marks an element `data-open`, with `data-starting-style` for its first frame; `exit(el)` marks it `data-closed` with `data-ending-style` until its and its children's animations finish, infinite ones (a spinner) aside. It resolves `true` once closed (then remove or hide the element) and `false` if `enter(el)` opened it again meanwhile: `if (await exit(el)) el.hidden = true`. Style the transition from those attributes:
+`enter(el)` marks an element `data-state="open"`, with `data-starting-style` for its first frame; `exit(el)` marks it `data-state="closed"` with `data-ending-style` until its and its children's animations finish, infinite ones (a spinner) aside. It resolves `true` once closed (then remove or hide the element) and `false` if `enter(el)` opened it again meanwhile: `if (await exit(el)) el.hidden = true`. Style the transition from those attributes:
 
 ```css
 .popup { transition: opacity 150ms; }
 .popup[data-starting-style], .popup[data-ending-style] { opacity: 0; }
 ```
+
+One state attribute across the parts that open and close in JavaScript {since=0.36.0}: `enter()` and `exit()`, toasts, the combobox, autocomplete and navigation menu roots all write `data-state="open"` or `"closed"`, so `[data-state='open']` selectors (shadcn's and Radix's habit) work on each. Toggles keep `on`/`off`, the sidebar `open`/`collapsed`, and checkboxes `checked`/`unchecked`/`indeterminate`; parts built on native elements keep the native state (`[open]`, `:popover-open`). `data-open` and `data-closed` are still written for one more minor: move selectors to `data-state`.
 
 ### focusReturn
 
