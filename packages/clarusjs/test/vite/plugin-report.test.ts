@@ -91,3 +91,13 @@ test('review: paths from the root, a hung or browser module never stalls or runs
   expect(both.map((p) => p.name)).toEqual(['vite:acme', 'clarusjs-other'])
   expect(both[0]!.problem).toBe('T_JSON is declared by acme-env and other with different validators')
 }, 60_000)
+
+test('security: a module on another drive (Windows) is named by its bare name, never its absolute path', async () => {
+  const { win32, posix } = await import('node:path')
+  const { fromRoot } = await import('../../src/vite/plugin-report.ts')
+  expect(fromRoot('C:\\app', 'D:\\pkgs\\db\\server.ts', win32)).toBe('server.ts')
+  expect(fromRoot('C:\\app', 'C:\\app\\db\\server.ts', win32)).toBe('db/server.ts')
+  expect(fromRoot('C:\\app', 'C:\\other\\server.ts', win32)).toBe('server.ts')
+  expect(fromRoot('/app', '/app/db/server.ts', posix)).toBe('db/server.ts')
+  expect(fromRoot('/app', 'clarusjs-db/server', posix)).toBe('clarusjs-db/server') // a package path stays
+})

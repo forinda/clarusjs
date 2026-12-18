@@ -1,6 +1,6 @@
 // api.devtools.plugins() (experimental): each clarusjs plugin as devtools shows it, from what its setup registered.
 // Keys and states only: provided values aren't made, env values never leave this file.
-import { basename, isAbsolute, relative, sep } from 'node:path'
+import path from 'node:path'
 import type { ViteDevServer } from 'vite'
 import { envTable, parseEnv, type EnvContract } from '../env.ts'
 import type { PluginState } from '../plugin.ts'
@@ -22,10 +22,19 @@ export type PluginReport = {
 const SAFE = /^(missing|not a number|not a boolean \(true, false, 1, 0\)|not a URL|not one of .*|invalid \(an? [\w@/.-]+ schema\))$/
 const LOAD_MS = 2000
 
+/**
+ * A module's path from the root (devtools answers never hold one outside it): outside the root, or on another drive
+ * (where relative() gives back the absolute path), its bare name; a package path as written. @internal
+ */
+export function fromRoot(root: string, module: string, p: Pick<typeof path, 'relative' | 'isAbsolute' | 'basename' | 'sep'> = path): string {
+  if (!p.isAbsolute(module)) return module
+  const rel = p.relative(root, module)
+  return rel.startsWith('..') || p.isAbsolute(rel) ? p.basename(module) : rel.split(p.sep).join('/')
+}
+
 export async function pluginReport(state: PluginState, server: ViteDevServer, contracts: [string, EnvContract<any, any>][]): Promise<PluginReport[]> {
   const root = server.config.root
-  // A path from the root (devtools answers never hold one outside it); outside the root, its bare name.
-  const named = (module: string) => { const rel = relative(root, module).split(sep).join('/'); return isAbsolute(module) ? (rel.startsWith('..') ? basename(module) : rel) : module }
+  const named = (module: string) => fromRoot(root, module)
   const ssr = server.environments.ssr as unknown as { runner: { import(id: string): Promise<{ default?: object }> } }
   // Server and request modules through the runner the server entry uses (one instance); never waits long.
   const keys = (module: string) => Promise.race([
