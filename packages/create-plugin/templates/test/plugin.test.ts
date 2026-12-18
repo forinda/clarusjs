@@ -1,4 +1,6 @@
+// @kind hooks adapter
 import { existsSync } from 'node:fs'
+// @end
 import { resolve } from 'node:path'
 import { checkPlugin } from 'clarusjs/plugin/testing'
 import { expect, test } from 'vitest'
@@ -11,6 +13,7 @@ test('__NAME__ keeps the plugin rules', async () => {
   await checkPlugin(__ID__(), { site })
 })
 
+// @kind hooks adapter
 test('__NAME__ writes its files', async () => {
   await checkPlugin(__ID__(), { site })
   // @kind hooks
@@ -20,3 +23,4 @@ test('__NAME__ writes its files', async () => {
   expect(existsSync(resolve(site, 'dist/client/_host.json'))).toBe(true)
   // @end
 })
+// @end

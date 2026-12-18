@@ -16,6 +16,12 @@ function site(files: Record<string, string>) {
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
   return root
 }
+// The root by another name (a symlink here; Windows' 8.3 short paths on CI): registered modules are real paths.
+function linked(root: string): string {
+  const link = `${root}-link`
+  symlinkSync(root, link, 'junction')
+  return link
+}
 const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
 const build = (root: string, plugins: unknown[]) => createBuilder({ root, configFile: false, customLogger: quiet, plugins: plugins as never }).then((b) => b.buildApp())
 afterEach(() => { delete process.env.T_POOL; delete process.env.T_DB })
@@ -76,4 +82,17 @@ test("review: the browser check sees only what Vite sends the browser (envPrefix
   })
   await expect(createBuilder({ root, configFile: false, customLogger: quiet, envPrefix: 'PUBLIC_', plugins: [clarusjs({ env: './src/env.ts' })] }).then((b) => b.buildApp()))
     .rejects.toThrow('clarusjs: env: VITE_N (app): missing')
+}, 120_000)
+
+test('a contract registered without its extension (db/env) is the module the app imports as db/env.ts: no clash', async () => {
+  const root = linked(site({ ...dbFiles,
+    'src/env.ts': "import { defineEnv, v } from 'clarusjs/env'\nimport db from '../db/env.ts'\nexport const env = defineEnv({ extends: [db], server: { T_KEY: v.string().default('k') } })",
+  }))
+  process.env.T_DB = 'https://db.test'
+  const bare = definePlugin({ name: 'clarusjs-db', clarusjs: { setup(ctx) {
+    ctx.env(resolve(root, 'db/env'))
+    ctx.provide.server(resolve(root, 'db/server'))
+  } } })
+  await build(root, [clarusjs({ env: './src/env.ts' }), bare])
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toMatch(/pool of number 5/)
 }, 120_000)

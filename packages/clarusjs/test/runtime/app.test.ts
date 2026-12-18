@@ -1,11 +1,11 @@
 // The browser app (experimental): values plugins provide to the browser, each made on first read and kept.
-import { expect, test } from 'vitest'
-import { fillApp } from '../../src/runtime/app.ts'
+import { expect, expectTypeOf, test } from 'vitest'
+import { fillApp, type BrowserMakers } from '../../src/runtime/app.ts'
 
 test('fillApp: each value is made on first read, once, with the env', () => {
   const app: Record<string, unknown> = {}
   let made = 0
-  fillApp(app, [['clarusjs-fb', { fb: ({ env }: { env: Record<string, string> }) => ({ key: env.VITE_FB, n: ++made }) }]], { VITE_FB: 'k' })
+  fillApp(app, [['clarusjs-fb', { fb: ({ env }) => ({ key: env.VITE_FB, n: ++made }) }]], { VITE_FB: 'k' })
   expect(made).toBe(0)
   expect(app.fb).toEqual({ key: 'k', n: 1 })
   expect(app.fb).toBe(app.fb)
@@ -39,4 +39,9 @@ test('review: a maker whose promise rejects names its plugin and key, and is mad
   await expect(target.client).resolves.toBe('ok')
   expect(target.client).toBe(target.client) // a fulfilled promise is kept
   expect(calls).toBe(2)
+})
+
+test("BrowserMakers: Vite's built-ins are typed as Vite has them (DEV, PROD and SSR are booleans)", () => {
+  const makers = { mode: ({ env }) => ({ dev: env.DEV === true, mode: env.MODE, key: env.VITE_KEY }) } satisfies BrowserMakers
+  expectTypeOf(makers.mode).returns.toEqualTypeOf<{ dev: boolean; mode: string; key: string | boolean }>()
 })

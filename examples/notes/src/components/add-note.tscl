@@ -1,0 +1,33 @@
+{{-- An island: adds a note with the plugin's browser client (app.notes from clarusjs/runtime). --}}
+<script lang="ts">
+  import { app } from 'clarusjs/runtime'
+
+  let text = state('')
+  let added = state<string[]>([])
+  let problem = state('')
+
+  async function add() {
+    problem = ''
+    const sent = text
+    try {
+      const note = await app.notes.add(sent)
+      added = [...added, `${note.by}: ${note.text}`]
+      if (text === sent) text = '' // kept if they typed more while it was sent
+    } catch (e) {
+      problem = (e as Error).message
+    }
+  }
+</script>
+
+<form (submit)="$event.preventDefault(); add()">
+  <label>Note <input [(value)]="text" /></label>
+  <button>Add</button>
+  @if (problem) {
+    <p role="alert">{{ problem }}</p>
+  }
+  <ul aria-label="Added now">
+    @for (line of added; track line) {
+      <li>{{ line }}</li>
+    }
+  </ul>
+</form>

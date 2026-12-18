@@ -133,6 +133,28 @@ jobs:
           name: devtools-playwright-report
           path: packages/devtools/test-results
 
+  example-plugin:
+    name: Example plugin (browser tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @clarusjs/example-notes exec playwright install --with-deps chromium
+      # the app's types come from the plugin (.clarusjs/plugins.d.ts): clarusjs check proves they reach it
+      - run: pnpm --filter @clarusjs/example-notes check
+      # examples/notes-plugin's values and env contract, end to end in the built app (its unit tests ran with pnpm test)
+      - run: pnpm --filter @clarusjs/example-notes test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: example-plugin-playwright-report
+          path: examples/notes/test-results
+
   ui-site:
     name: UI site (build + browser tests)
     runs-on: ubuntu-latest

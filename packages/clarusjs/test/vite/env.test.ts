@@ -1,11 +1,13 @@
 // #602: environment variables. Server code reads .env's variables from process.env (dev and build), the browser gets
 // VITE_ ones through import.meta.env, and the `env` option names the required ones: the build fails without them, and
 // .clarusjs/env.d.ts types them.
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder } from 'vite'
 import { afterEach, expect, test } from 'vitest'
+import { pathToFileURL } from 'node:url'
+import { writePluginTypes } from '../../src/vite/env.ts'
 import clarusjs, { type ClarusOptions } from '../../src/vite/plugin.ts'
 
 function site(files: Record<string, string>) {
@@ -90,4 +92,20 @@ test('envDir: false loads no .env file, and still fails the build on a missing r
   // Thrown by the config hook, so by createBuilder itself.
   await expect((async () => (await createBuilder({ root, envDir: false, configFile: false, customLogger: quiet, plugins: [clarusjs({ env: { server: ['CL_ENV_FROM_FILE'] } })] })).buildApp())())
     .rejects.toThrow('clarusjs: missing environment variables: CL_ENV_FROM_FILE (server)')
+})
+
+test('plugins.d.ts names each provided module so TypeScript finds it from .clarusjs/', () => {
+  // Real paths, as registered modules are (Windows' short paths on CI aren't)
+  const root = realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-ptypes-')))
+  writePluginTypes(root, [
+    { module: resolve(root, "o'brien/server.ts") }, // a quote in the path
+    { module: pathToFileURL(resolve(root, 'x/request.js')).href }, // a file: URL string
+    { module: resolve(root, 'x/browser.mjs') }, // .mjs stays: TypeScript finds x.mjs's types only by that name
+    { module: 'clarusjs-db/server' }, // a package subpath, as is
+  ])
+  const text = readFileSync(resolve(root, '.clarusjs/plugins.d.ts'), 'utf8')
+  expect(text).toContain(`import "../o'brien/server"`)
+  expect(text).toContain('import "../x/request"')
+  expect(text).toContain('import "../x/browser.mjs"')
+  expect(text).toContain('import "clarusjs-db/server"')
 })

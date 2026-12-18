@@ -1,5 +1,5 @@
 // #142: clarusjs check reads the page sources and Vite aliases from the app's own Vite config.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -51,4 +51,45 @@ test("#847: the plugin's config layouts reach clarusjs check, so a page's @slot 
   ].join('\n'))
   const project = await loadProject(root)
   expect(project.layouts).toEqual([{ layout: '/src/layouts/site.tscl', include: ['/docs/*'] }])
+}, 30_000)
+
+test("the plugins' setup runs, so .clarusjs/plugins.d.ts imports what they provide (their App and Locals types)", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.provide.server(new URL('./x/server.js', import.meta.url)) } } }",
+    'export default { plugins: [clarusjs(), x] }',
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'x'))
+  writeFileSync(resolve(root, 'x/server.js'), 'export default {}')
+  const project = await loadProject(root)
+  expect(project.provides?.map((p) => p.module)).toEqual([realpathSync.native(resolve(root, 'x/server.js'))]) // a real path (Windows' short names)
+  expect(existsSync(resolve(root, '.clarusjs/plugins.d.ts'))).toBe(false) // check writes it, not explain
+}, 30_000)
+
+test('a plugin setup that throws is reported, and the rest of the project still loads', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup() { throw new Error('no DATABASE_URL') } } }",
+    "export default { resolve: { alias: { '@ui': '/abs/ui' } }, plugins: [clarusjs(), x] }",
+    '',
+  ].join('\n'))
+  const project = await loadProject(root)
+  expect(project.viteAliases).toEqual({ '@ui': '/abs/ui' })
+  expect(project.setupError).toMatch(/no DATABASE_URL/)
+}, 30_000)
+
+test("setup gets the config's root, and a thrown non-Error is reported too", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.provide.server(ctx.root + '/server.js'); throw 'not ready' } } }",
+    "export default { root: 'site', plugins: [clarusjs(), x] }",
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'site'))
+  const link = `${root}-link` // the root by another name, as Windows' short paths give it on CI
+  symlinkSync(root, link, 'junction')
+  const project = await loadProject(link)
+  expect(project.setupError).toBe('not ready')
+  expect(project.provides?.[0]?.module).toBe(resolve(realpathSync.native(root), 'site/server.js'))
 }, 30_000)
