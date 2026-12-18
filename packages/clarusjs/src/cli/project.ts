@@ -3,6 +3,8 @@
 import type { LibraryOption } from '../vite/libraries.ts'
 import type { EnvOption } from '../vite/env.ts'
 import { setupPlugins, type PluginState } from '../plugin.ts'
+import { mergeOptions } from '../vite/merge-options.ts'
+import type { ClarusOptions } from '../vite/options.ts'
 import type { ModeTable } from '../server/modes.ts'
 import type { Folder } from '../server/folders.ts'
 import { resolve } from 'node:path'
@@ -29,7 +31,6 @@ export async function loadProject(root: string): Promise<Project> {
   const plugin = (await flatten(loaded.config.plugins)).find((p) => p.name === 'clarusjs')
   // The plugins' setup, as a build runs it: what they provide, for check's .clarusjs/plugins.d.ts. A setup that throws
   // (it needs a secret, say) is reported and the rest still checks.
-  // ponytail: provide only, with apply as a build sees it; their ctx.extend() options aren't applied to the check yet.
   const state: PluginState = {}
   let setupError: string | undefined
   if (plugin) {
@@ -37,5 +38,11 @@ export async function loadProject(root: string): Promise<Project> {
       await setupPlugins(loaded.config.plugins, { root: resolve(root, loaded.config.root ?? '.'), command: 'build', mode: 'production' }, state, loaded.config, { command: 'build', mode: 'production', isSsrBuild: false, isPreview: false })
     } catch (e) { setupError = e instanceof Error ? e.message : String(e) }
   }
-  return { sources: plugin?.api?.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: plugin?.api?.lint, lintRules: plugin?.api?.lintRules ?? [], components: plugin?.api?.components, env: plugin?.api?.env, envPrefix: loaded.config.envPrefix, routes: plugin?.api?.routes, folders: plugin?.api?.folders, layouts: plugin?.api?.layouts, provides: state.provides, setupError }
+  const api = plugin?.api
+  // What plugins add with ctx.extend(), under the app's options, as the build merges them.
+  let own = { sources: api?.sources, lintRules: api?.lintRules, components: api?.components, env: api?.env, routes: api?.routes, layouts: api?.layouts } as ClarusOptions
+  if (state.extensions?.length) {
+    try { own = mergeOptions(own, state.extensions) } catch (e) { setupError ??= e instanceof Error ? e.message : String(e) }
+  }
+  return { sources: own.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: api?.lint, lintRules: own.lintRules ?? [], components: own.components, env: own.env as Project['env'], envPrefix: loaded.config.envPrefix, routes: own.routes, folders: api?.folders, layouts: own.layouts as Project['layouts'], provides: state.provides, setupError }
 }

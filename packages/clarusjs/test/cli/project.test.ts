@@ -93,3 +93,19 @@ test("setup gets the config's root, and a thrown non-Error is reported too", asy
   expect(project.setupError).toBe('not ready')
   expect(project.provides?.[0]?.module).toBe(resolve(realpathSync.native(root), 'site/server.js'))
 }, 30_000)
+
+test("what plugins add with ctx.extend() reaches check: their page sources, lint rules and routes, under the app's", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const page = { extension: '.page', toTscl: (code) => code }",
+    "const own = { extension: '.own', toTscl: (code) => code }",
+    "const rule = { name: 'x/no-blink', check() {} }",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.extend({ sources: [page], lintRules: [rule], routes: { '/x/*': 'server', '/app': 'client' } }) } } }",
+    "export default { plugins: [clarusjs({ sources: [own], routes: { '/app': 'static' } }), x] }",
+    '',
+  ].join('\n'))
+  const project = await loadProject(root)
+  expect(project.sources.map((s) => s.extension)).toEqual(['.own', '.page'])
+  expect(project.lintRules.map((r) => r.name)).toEqual(['x/no-blink'])
+  expect(project.routes).toEqual({ '/app': 'static', '/x/*': 'server' })
+}, 30_000)
