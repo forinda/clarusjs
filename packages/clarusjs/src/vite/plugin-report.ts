@@ -3,7 +3,7 @@
 import path from 'node:path'
 import type { ViteDevServer } from 'vite'
 import { envTable, parseEnv, type EnvContract } from '../env.ts'
-import type { PluginState } from '../plugin.ts'
+import type { DevtoolsPanel, PluginState } from '../plugin.ts'
 
 // One plugin: its build steps, extended options, keys per provide point (a module that can't load here is named
 // instead) and env variables' states; `problem`: why its env couldn't be read (two contracts clash).
@@ -14,6 +14,8 @@ export type PluginReport = {
   options: string[]
   provides: { server: string[]; request: string[]; browser: string[] }
   env: { key: string; side: 'server' | 'browser'; state: 'set' | 'missing' | 'invalid'; problem?: string }[]
+  /** Its devtools panels (ctx.devtools.panel), when it has any. */
+  panels?: DevtoolsPanel[]
   problem?: string
 }
 
@@ -64,6 +66,7 @@ export async function pluginReport(state: PluginState, server: ViteDevServer, co
         }
       }
     }
+    const panels = (state.panels ?? []).filter((p) => p.owner === name).map(({ owner, ...panel }) => panel)
     const adapter = state.adapter && state.adapterOwner === name ? state.adapter.id : undefined
     const mine = (owner: string) => owner === name || owner === adapter
     return {
@@ -73,6 +76,7 @@ export async function pluginReport(state: PluginState, server: ViteDevServer, co
       options: [...new Set((state.extensions ?? []).filter((x) => x.owner === name).flatMap((x) => Object.keys(x.options)))],
       provides,
       env,
+      ...(panels.length ? { panels } : {}),
       ...(problem && contracts.some(([o]) => o === name) ? { problem } : {}),
     }
   }))

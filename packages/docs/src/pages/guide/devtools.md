@@ -87,6 +87,8 @@ The Diagnostics tab runs [`clarusjs check`](/guide/type-checking) on the project
 
 Each clarusjs plugin in the project: its deployment adapter, the build steps it hooks, the options it extends, the keys it [provides](/reference/plugins#provide) at each point (`app` on the server, `useLocals()`, `app` in the browser) and the variables of its [env contract](/reference/env), each **set**, **missing** or **invalid** with what it should be. Never a value: the dev server sends keys and states only, and shows a problem only for clarusjs's own validators (a `custom()` or another library's message may quote the value). A browser module is named, not run on the dev server. **Refresh** reads them again.
 
+A plugin with its own [devtools panel](/reference/plugins#devtools-panels) has a button on its card that opens the panel in a frame. With Vite DevTools, the panel is also a dock entry of its own.
+
 ## In production
 
 Nothing. The plugin only serves the panel and its script from the dev server, at `/__clarusjs/devtools/`. A built site has no button, no panel and none of its code.

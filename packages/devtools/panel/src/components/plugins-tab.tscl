@@ -13,14 +13,18 @@
     options: string[]
     provides: { server: string[]; request: string[]; browser: string[] }
     env: { key: string; side: string; state: 'set' | 'missing' | 'invalid'; problem?: string }[]
+    panels?: { id: string; title: string; url: string }[]
     problem?: string
   }
   type Row = { label: string; value: string }
   type Env = { id: string; key: string; side: string; state: string; tone: string; problem: string }
-  type Card = { name: string; rows: Row[]; env: Env[]; problem: string }
+  type Panel = { id: string; title: string; url: string }
+  type Card = { name: string; rows: Row[]; env: Env[]; panels: Panel[]; problem: string }
 
   let cards = state<Card[]>([])
   let status = state('Loading…')
+  // The plugin panel shown (its id), one at a time; '' for none.
+  let shown = state('')
   const TONE: Record<string, string> = { set: 'success', missing: 'warning', invalid: 'danger' }
   const list = (keys: string[]) => keys.join(', ')
 
@@ -41,6 +45,7 @@
           ...(p.provides.browser.length ? [{ label: 'app (browser)', value: list(p.provides.browser) }] : []),
         ],
         env: p.env.map((e) => ({ id: `${e.side}:${e.key}`, key: e.key, side: e.side, state: e.state, tone: TONE[e.state] ?? 'info', problem: e.problem ?? '' })),
+        panels: p.panels ?? [],
         problem: p.problem ?? '',
       }))
       status = found.length ? `${found.length} plugin${found.length === 1 ? '' : 's'}` : 'No clarusjs plugins in this project.'
@@ -63,7 +68,19 @@
       @if (card.problem) {
         <p class="dt-hint"><span class="dt-badge" data-tone="danger">env</span> {{ card.problem }}</p>
       }
-      @if (!card.rows.length && !card.env.length && !card.problem) {
+      @if (card.panels.length) {
+        <div class="dt-bar">
+          @for (p of card.panels; track p.id) {
+            <button type="button" class="dt-btn" [aria-expanded]="shown === p.id ? 'true' : 'false'" (click)="shown = shown === p.id ? '' : p.id">{{ p.title }}</button>
+          }
+        </div>
+        @for (p of card.panels; track p.id) {
+          @if (shown === p.id) {
+            <iframe class="dt-plugin-frame" src="/__clarusjs/devtools/panel/{{ p.id }}" [title]="p.title"></iframe>
+          }
+        }
+      }
+      @if (!card.rows.length && !card.env.length && !card.panels.length && !card.problem) {
         <p class="dt-hint">Registers nothing yet.</p>
       }
       @if (card.rows.length) {

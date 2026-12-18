@@ -273,7 +273,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // For devtools (#1650): routes, matching and component files while the dev server runs.
   // The plugins as devtools shows them: keys and env states, never values.
   const pluginsReport = async () => devServer ? pluginReport(pluginState, devServer, await (contracts ?? Promise.resolve([])).catch(() => [])) : Promise.reject(new Error('clarusjs: plugins() needs the dev server'))
-  const devtools = devtoolsApi({ endpoints, plugins: pluginsReport,
+  const devtools = devtoolsApi({ endpoints, plugins: pluginsReport, panels: () => pluginState.panels ?? [],
     root: () => devServer?.config.root ?? root, files, modes: () => options.routes ?? {}, aliases: () => aliases, server: () => devServer,
     checkOptions: () => ({ sources, viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
   })

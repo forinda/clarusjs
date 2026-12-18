@@ -29,6 +29,14 @@ export type ClarusPlugin = Plugin & {
 // definePlugin
 export declare function definePlugin<T extends ClarusPlugin>(plugin: T): T;
 
+// DevtoolsPanel
+export interface DevtoolsPanel {
+    id: string;
+    title: string;
+    icon?: string;
+    url: string;
+}
+
 // parseRoute
 export declare function parseRoute(path: string): AdapterRoute;
 
@@ -47,6 +55,9 @@ export interface PluginContext {
         browser(module: string | URL): void;
     };
     env(module: string | URL): void;
+    devtools: {
+        panel(panel: DevtoolsPanel): void;
+    };
 }
 
 // PluginOptions
