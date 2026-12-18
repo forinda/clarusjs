@@ -1206,3 +1206,24 @@ test('#847·3: check warns at the first page of a (name) folder that it leaves t
   expect(groups.map((d) => [d.file, d.severity])).toEqual([['src/pages/(marketing)/pricing.tscl', 'warning']])
   expect(result.exitCode).toBe(0)
 })
+
+test('#830·P3/P4: check warns where a passed attribute is dropped today (the root writes it, or has its own [...]): the caller\'s wins next breaking minor', () => {
+  const root = project({
+    'src/components/btn.tscl': '<button type="button" class="b" aria-describedby="hint"><slot /></button>\n',
+    'src/components/inp.tscl': '<script lang="ts">\nconst { field } = defProps<{ field?: Record<string, unknown> }>()\n</script>\n<input [...]="field" />\n',
+    'src/pages/index.tscl': [
+      "@import Btn from '../components/btn.tscl'",
+      "@import Inp from '../components/inp.tscl'",
+      '<main>',
+      '  <Btn type="submit" name="go" class="wide" aria-describedby="more">Go</Btn>',
+      '  <Inp [field]="{ name: \'q\' }" id="x" />',
+      '</main>',
+      '',
+    ].join('\n'),
+  })
+  const found = check({ root, typescript }).diagnostics.filter((d) => d.code === 'passed-attr')
+  expect(found.map((d) => [d.file, d.line, d.severity, d.message])).toEqual([
+    ['src/pages/index.tscl', 4, 'warning', '<Btn> writes type on its root itself, so the type passed here is dropped; from the next breaking minor the one passed wins'],
+    ['src/pages/index.tscl', 5, 'warning', "<Inp>'s root has its own [...], so id passed here is dropped; from the next breaking minor it's added after that spread"],
+  ])
+})
