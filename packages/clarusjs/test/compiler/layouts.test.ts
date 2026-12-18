@@ -85,3 +85,15 @@ test('#847: @layout in a folder layout (+layout.tscl) is a located error, not ig
   // A page's @layout none still works.
   expect(() => compile(source, { file: 'src/pages/docs/a.tscl', target: 'server', scope: 's' })).not.toThrow()
 })
+
+test("#850·5: a page's own <cl-head> is marked data-cl-page (its tags then win over the layouts'); a component's isn't", async () => {
+  const LAYOUT = '<div><slot /><cl-head><title>Layout</title></cl-head></div>\n'
+  const deps = { './l.tscl': compile(LAYOUT, { file: 'l.tscl', target: 'server', scope: 's' }).code }
+  const page = await importCode(compile('<cl-head><title>Page</title></cl-head><h1>x</h1>\n', { ...opts, layouts: ['./l.tscl'] }).code, 'page-head', deps)
+  expect(unscoped(await page.render({}, undefined, { route: { path: '/', params: {} } }))).toBe('<div><cl-head data-cl-page><title>Page</title></cl-head><h1>x</h1><cl-head><title>Layout</title></cl-head></div>')
+  // A page with no layouts is still a page (the plugin passes []).
+  const bare = await importCode(compile('<cl-head><title>Page</title></cl-head><h1>x</h1>\n', { ...opts, layouts: [] }).code, 'page-bare')
+  expect(unscoped(await bare.render({}))).toContain('<cl-head data-cl-page>')
+  const component = await importCode(compile(LAYOUT, { file: 'c.tscl', target: 'server', scope: 's' }).code, 'comp-head')
+  expect(unscoped(await component.render({}))).not.toContain('data-cl-page')
+})

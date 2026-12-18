@@ -138,6 +138,14 @@ export type ClarusOptions = {
    */
   head?: Pick<HeadOptions, 'titleTemplate' | 'tags' | 'jsonLd'>
   /**
+   * Cross-site writes to endpoints are refused (403) unless their origin is the site's (the request's, or `site.url`).
+   * `trustedOrigins`: other origins allowed to write, exact (`'https://app.example.com'`). An endpoint that takes
+   * writes from anywhere (a webhook) exports `csrf = false`.
+   * @stability stable
+   * @see https://clarusjs.com/reference/vite-plugin#csrf
+   */
+  csrf?: { trustedOrigins?: string[] }
+  /**
    * The site's public address. Every page gets a canonical URL and social cards (Open Graph, Twitter) from its title,
    * description and an image (the page's og:image, or `image`); absolute links to the site are link-checked.
    */

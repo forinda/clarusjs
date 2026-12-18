@@ -54,7 +54,7 @@ export function checkPage(route: string, html: string, options: { fragments?: bo
   // Before <html>, only a doctype, comments, whitespace and <cl-head> (moved to the head) are fine: anything else, and
   // the head's stylesheets after it, the browser puts in <body>, so it paints unstyled.
   const before = /^([\s\S]*?)<html[\s>]/i.exec(html.replace(/<!--[\s\S]*?-->/g, ''))?.[1]
-  if (before?.replace(/<!doctype[^>]*>|<cl-head>[\s\S]*?<\/cl-head>|\s/gi, '')) {
+  if (before?.replace(/<!doctype[^>]*>|<cl-head\b[^>]*>[\s\S]*?<\/cl-head>|\s/gi, '')) {
     console.warn(`[clarusjs] ${route}: content before <html> (a layout around a full-document layout?) goes into <body>, the head's stylesheets too: https://clarusjs.com/guide/layouts#the-document-goes-outermost`)
   }
   for (const [tag] of html.matchAll(/<cl-island\s[^>]*>/g)) {

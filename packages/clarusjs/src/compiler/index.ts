@@ -94,6 +94,9 @@ export function compile(source: string, options: CompileOptions): CompileResult 
   if (parsed.layoutStart !== undefined && /(^|[\\/])\+layout\.tscl$/.test(options.file)) {
     throw new ClarusError("@layout in a folder layout: a +layout.tscl can't choose its own layouts yet (it is always inside the folder and config layouts above it)", options.file, source, parsed.layoutStart)
   }
+  // A page (the plugin gives every page its layouts, [] for none): its own <cl-head>s are marked, so the server lets
+  // their tags win over its layouts' whatever the document order (#850·5).
+  if (options.layouts) markPageHead(parsed.nodes)
   // An island page (#472): its layouts go around the island, not inside it.
   if (options.layouts?.length && parsed.layout !== 'none' && isIsland(parsed, options.file, source)) return compileIslandPage(parsed, source, options)
   return compileParsed(parsed, source, options)
@@ -374,6 +377,18 @@ function wrapInLayouts(parsed: ReturnType<typeof parse>, layouts: string[]): voi
     nodes = [{ type: 'element', tag: name, attrs, children: nodes, start: 0 }]
   }
   parsed.nodes = nodes
+}
+
+function markPageHead(nodes: TemplateNode[]): void {
+  for (const node of nodes) {
+    if (node.type === 'element') {
+      if (node.tag === 'cl-head' && !node.attrs.some((a) => a.name === 'data-cl-page')) node.attrs.push({ kind: 'static', name: 'data-cl-page', value: true, start: node.start })
+      markPageHead(node.children)
+    } else if ('children' in node && Array.isArray(node.children)) markPageHead(node.children as TemplateNode[])
+    if (node.type === 'if') for (const b of node.branches) markPageHead(b.children)
+    if (node.type === 'for' && node.empty) markPageHead(node.empty)
+    if (node.type === 'await') for (const kids of awaitLists(node)) markPageHead(kids)
+  }
 }
 
 const SELF = '\0clarusjs-page'

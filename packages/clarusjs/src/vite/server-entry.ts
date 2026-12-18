@@ -22,7 +22,7 @@ export type EntryContext = {
   aliases: Alias[]
   modes: ModeTable
   extensions: string[]
-  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api'>
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head' | 'api' | 'csrf'>
   base: string
   command: 'build' | 'serve'
   urls: Map<string, string> | undefined
@@ -211,6 +211,7 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
     `  css: ${JSON.stringify(css)},\n` +
     // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
     `  site: ${JSON.stringify(options.site)},\n` +
+    `  csrf: ${JSON.stringify(options.csrf)},\n` +
     `  head: { ...${JSON.stringify(options.head ?? {})}, transform: Object.values(import.meta.glob('/src/head.ts', { eager: true }))[0]?.transformHead },\n` +
     // src/server.ts is optional too: its handle() runs once per request, before any page loads (cookies, locals); handleError() hears server errors.
     `  hooks: Object.values(import.meta.glob('/src/server.ts', { eager: true }))[0],\n` +

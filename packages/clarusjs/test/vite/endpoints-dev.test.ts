@@ -57,3 +57,25 @@ test('#1669 review: a .well-known folder\'s +guard.ts and +config.ts apply to it
     await server.close()
   }
 }, 60_000)
+
+test('#896·10: the plugin\'s csrf.trustedOrigins reaches the server; an endpoint\'s export const csrf = false is honoured', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-endpoints-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('package.json', JSON.stringify({ name: 'x', type: 'module' }))
+  w('src/pages/index.tscl', '<h1>Home</h1>\n')
+  w('src/pages/api/item.ts', "export const POST = () => new Response('saved')\n")
+  w('src/pages/api/hook.ts', "export const csrf = false\nexport const POST = () => new Response('hooked')\n")
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs({ csrf: { trustedOrigins: ['https://app.example.com'] } })] })
+  await server.listen()
+  const url = server.resolvedUrls!.local[0]!
+  const post = (path: string, origin: string) => fetch(new URL(path, url), { method: 'POST', headers: { origin, cookie: 'a=1' } })
+  try {
+    expect((await post('/api/item', 'https://app.example.com')).status).toBe(200)
+    expect((await post('/api/item', 'https://evil.test')).status).toBe(403)
+    expect((await post('/api/hook', 'https://evil.test')).status).toBe(200)
+  } finally {
+    await server.close()
+  }
+}, 60_000)

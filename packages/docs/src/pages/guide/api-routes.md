@@ -83,7 +83,7 @@ The visitor's cookies go along with `api()`, so `handle()` has resolved their se
 
 ## What the server does for you
 
-- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` from another origin gets a 403, which blocks cross-site request forgery. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node). The rules: [Endpoints](/reference/server#endpoints).
+- **Writes from other sites are refused:** a `POST`, `PUT`, `PATCH` or `DELETE` from another origin gets a 403, which blocks cross-site request forgery. Behind a proxy that ends HTTPS, set the [site's address](/guide/deploy#node). Trust your other origins with [`csrf.trustedOrigins`](/reference/vite-plugin#csrf); a webhook endpoint exports `csrf = false`. The rules: [Endpoints](/reference/server#endpoints).
 - **Private when signed in:** an answer to a request with a `Cookie` or `Authorization` header, and no `Cache-Control` of its own, gets `Cache-Control: private, no-store`, so a shared cache never serves it to someone else.
 - **Bodies are limited:** 1 MB by default; over it, a 413 with problem details. Raise it for one endpoint with `export const config = { bodyLimit: 50_000_000 }` in its file (or `bodyLimit` in `defineHandler()`'s schemas), for a folder with a [`+config.ts`](/reference/server#folder-config), or for the site with [`api.bodyLimit`](/reference/vite-plugin#apibodylimit). See [Uploads](/guide/uploads).
 - **`request.signal` aborts when the visitor leaves:** pass it to slow work (`fetch(url, { signal: request.signal })`) so it stops too.

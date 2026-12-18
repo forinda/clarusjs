@@ -98,6 +98,9 @@ export type ClarusOptions = {
     csp?: CspOption;
     env?: EnvOption | string;
     head?: Pick<HeadOptions, 'titleTemplate' | 'tags' | 'jsonLd'>;
+    csrf?: {
+        trustedOrigins?: string[];
+    };
     site?: SiteOptions;
     sitemap?: boolean | {
         exclude?: string[];

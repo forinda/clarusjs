@@ -731,3 +731,8 @@ test('#1669 review attribute-name: model hints follow the element; clarusjs bind
     '"bind:label" is Svelte syntax: write [(label)]="…" (if label is the component\'s model)',
   ])
 })
+
+test('#850·5: <title template> and template="false" (the site title template, opted in or out) are not unknown attributes', () => {
+  const messages = lint('<cl-head><title template>A</title><title template="false">B</title></cl-head><h1 template>x</h1>\n', 'src/pages/x.tscl').map((m) => m.message)
+  expect(messages).toEqual(['<h1> has no attribute "template": For your own data, use data-template'])
+})
