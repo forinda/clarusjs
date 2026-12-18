@@ -261,7 +261,7 @@ test('#915: config.lang is the page\'s <html lang> (default en)', () => {
 test('#1707: a page in a section with an accent carries data-section and that accent on <body>; light and dark through light-dark()', () => {
   expect(html).toMatch(/<body[^>]*data-section="guide"/)
   // its tint from it too, on the same element (the :root one is the site accent's)
-  expect(html).toMatch(/<body[^>]*style="--td-accent: #5b3fd1; --td-accent-soft: color-mix\(in oklch, var\(--td-accent\) 12%, var\(--td-bg\)\)"/)
+  expect(html).toMatch(/<body[^>]*style="--td-accent: #5b3fd1; --td-accent-soft: color-mix\(in oklab, var\(--td-accent\) 12%, var\(--td-bg\)\)"/)
   const lesson = unscoped(readFileSync(resolve(root, 'dist/client/learn/one/index.html'), 'utf8'))
   expect(lesson).toMatch(/<body[^>]*data-section="learn"/)
   expect(lesson).toMatch(/<body[^>]*style="--td-accent: light-dark\(#8a6100, #ffd23f\);/)
