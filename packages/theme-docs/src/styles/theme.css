@@ -261,6 +261,10 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rul
 .table-wrap { overflow-x: auto; margin: 0 0 16px; }
 .table-wrap > table { margin: 0; }
 .td-content table:not(.table-wrap > table) { display: block; overflow-x: auto; }
+/* Code in a table wraps like prose; --table-code-wrap: nowrap keeps it on one line site-wide, a td-nowrap wrapper for
+   one table (the table scrolls instead, above). */
+.td-content table code { white-space: var(--table-code-wrap, normal); }
+.td-nowrap table code { white-space: nowrap; }
 
 
 .td-persist { display: contents; }

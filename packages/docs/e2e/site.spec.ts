@@ -973,6 +973,25 @@ test('#916: inline code wraps at 320px instead of widening the page', async ({ p
   expect(lines.every((n) => n === 1)).toBe(true)
 })
 
+test('table code wraps by default; --table-code-wrap: nowrap keeps it on one line site-wide, and a td-nowrap wrapper for one table', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/docs-sites/customizing')
+  const lines = () => page.evaluate(() => {
+    const cell = '<table style="width: 120px"><tr><td><code>a long value with spaces</code></td></tr></table>'
+    const main = document.querySelector('.td-content')!
+    main.insertAdjacentHTML('beforeend', `<div id="plain">${cell}</div><div id="one" class="td-nowrap">${cell}</div>`)
+    const count = (id: string) => document.querySelector(`#${id} code`)!.getClientRects().length
+    const out = { plain: count('plain'), one: count('one') }
+    document.getElementById('plain')!.remove(); document.getElementById('one')!.remove()
+    return out
+  })
+  const before = await lines()
+  expect(before.plain).toBeGreaterThan(1)
+  expect(before.one).toBe(1)
+  await page.addStyleTag({ content: ':root { --table-code-wrap: nowrap; }' })
+  expect((await lines()).plain).toBe(1)
+})
+
 test('#1169: a Markdown table fills the column as a table; its wrapper scrolls it on a phone and takes focus', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/docs-sites/customizing') // its token tables are Markdown

@@ -106,6 +106,7 @@ When a `--ui-*` token isn't set (a site without `@clarusjs/ui`), the theme uses 
 | `--sans`, `--mono` | `--ui-font`, `--ui-font-mono` | fonts |
 | `--heading-font` | (none) | headings and the brand; without it they keep the page's font |
 | `--callout-info`, `-tip`, `-warning`, `-danger` (each with `-soft`) | the theme's own (info: `--accent`) | a callout's edge, and with `-soft` its background (default `--accent-soft`) |
+| `--table-code-wrap` {since=0.14.0} | the theme's own (`normal`) | code in a table: `nowrap` keeps each on one line, and the table scrolls sideways instead |
 | `--header-height`, `--sidebar-width`, `--toc-width`, `--page-width` | the theme's own | layout sizes (`--page-width`: the widest the page gets; the header lines up with it) |
 
 Corners, shadows, font weights and the focus ring read the same scales (`--ui-radius-sm`, `-md`, `-lg` and `-full`, `--ui-shadow`, `--ui-weight-medium`, `-semibold` and `-bold`, `--ui-focus-width` and `--ui-focus-offset`). Text sizes read `@clarusjs/ui`'s scale (`--ui-text-xs` to `--ui-text-2xl`, one 1.2 ratio) through the theme's `--text-xs` … `--text-4xl`, so the docs and the ui parts on them share it. Prose reads at `--text-body` (1rem). Set `--ui-font-size` or `--ui-type-ratio` to move the whole scale, or a `--text-*` step for the docs alone.
@@ -118,6 +119,18 @@ All of the theme's CSS is in one cascade layer, `components.theme-docs`, ordered
 
 Every class the theme styles starts with `td-` (`.td-sidebar`, `.td-content`, `.td-lead`; theme-docs 0.14.0), so it never meets a class of your own: your site's `.content` or `.lead` is yours alone. Write your rules against the `td-` names; a part's modifier classes (`.td-callout.tip`, `.td-lesson-bar.ok`) sit next to them.
 
+
+To keep the code on one line in one table only, put the table in a `td-nowrap` element, with blank lines around the Markdown table so it stays a table:
+
+```md
+<div class="td-nowrap">
+
+| Attribute | Where |
+|---|---|
+| `data-cl-path-x="path"` | `<cl-island>`s of components bound with `[(x)]` |
+
+</div>
+```
 
 ## Looks
 

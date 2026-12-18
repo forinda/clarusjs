@@ -841,6 +841,12 @@
     display: block;
     overflow-x: auto;
   }
+  .td-content table code {
+    white-space: var(--table-code-wrap, normal);
+  }
+  .td-nowrap table code {
+    white-space: nowrap;
+  }
   .td-persist {
     display: contents;
   }
