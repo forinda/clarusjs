@@ -441,7 +441,7 @@ test('review: equal plain values keep their own errors when the array is copied'
 
 test('review: a native reset still resets the controls the engine doesn\'t bind, to their HTML defaults', () => {
   const { v, el } = mount(`<form data-cl-form="0"><input data-cl-path="name"><input name="note" value="n0"><input type="checkbox" name="ok" checked><select name="s"><option>a</option><option selected>b</option></select><button type="reset">Reset</button></form>`, { name: 'start' })
-  const note = el('[name=note]') as HTMLInputElement, ok = el('[name=ok]') as HTMLInputElement, s = el('select') as HTMLSelectElement
+  const note = el('[name=note]') as HTMLInputElement, ok = el('[name=ok]') as HTMLInputElement, s = el('select') as unknown as HTMLSelectElement
   note.value = 'typed'; ok.checked = false; s.value = 'a'
   v.set({ name: 'typed' })
   el('form').dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))
