@@ -22,12 +22,19 @@ export const app: App = {}
 
 /** @internal Each plugin's browser makers on `target`, made on first read with `env` (the VITE_ variables). */
 export function fillApp(target: object, list: [owner: string, makers: Record<string, (context: { env: Record<string, string> }) => unknown>][], env: Record<string, string>): void {
-  const by: Record<string, string> = {}
+  const by: Record<string, string> = Object.create(null)
   for (const [owner, makers] of list) for (const key in makers) {
     if (by[key]) throw new Error(`clarusjs: ${by[key]} and ${owner} both provide app.${key}`)
     by[key] = owner
+    // Made on first read and kept; a maker that throws names its plugin and key, and is made again on the next read.
     let made = false
     let value: unknown
-    Object.defineProperty(target, key, { get: () => (made ? value : ((made = true), (value = makers[key]!({ env })))) })
+    Object.defineProperty(target, key, { get() {
+      if (!made) {
+        try { value = makers[key]!({ env }) } catch (e) { throw new Error(`${owner}: app.${key}: ${(e as Error)?.message ?? e}`, { cause: e }) }
+        made = true
+      }
+      return value
+    } })
   }
 }

@@ -51,7 +51,7 @@ import { folderOf } from '../server/folders.ts'
 import { resolveFolders } from './folders.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, forgetReal, renderEntry, scopeFor, sourceName } from './shared.ts'
 // The browser app's module, as Vite names it (forward slashes on every platform).
-const APP = here('../runtime/app').replace(/\\/g, '/')
+const APP = real(here('../runtime/app')).replace(/\\/g, '/')
 import { clientPages, componentLoaderOf, isStateful, layoutsFor, layoutWarnings, pageGraph, parseFile, type Files } from './graph.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
@@ -547,7 +547,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id.replace(/\?.*$/, '').replace(/\\/g, '/') === APP) {
         const code = readFileSync(here('../runtime/app'), 'utf8')
         if (this.environment?.config.consumer !== 'client') {
-          return code + `\nObject.setPrototypeOf(app, new Proxy({}, { get(_, k) { if (typeof k === 'string' && k !== 'then' && !(k in Object.prototype)) throw new Error(\`clarusjs: app.\${k} is a browser value: read it in an event handler or an effect, or load the data and pass it as a prop\`) } }))\n`
+          return code + `\nObject.setPrototypeOf(app, new Proxy({}, { get(t, k, r) { if (typeof k === 'string' && k !== 'then' && k !== 'toJSON' && !(k in Object.prototype)) throw new Error(\`clarusjs: app.\${k} is a browser value: read it in an event handler or an effect, or load the data and pass it as a prop\`); return Reflect.get(t, k, r) } }))\n`
         }
         const browser = (pluginState.provides ?? []).filter((p) => p.point === 'browser')
         if (!browser.length) return null

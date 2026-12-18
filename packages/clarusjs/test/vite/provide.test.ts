@@ -80,3 +80,12 @@ test('without a browser provider, no fill code reaches the browser', async () =>
   const js = (readdirSync(resolve(root, 'dist/client/assets'), { recursive: true }) as string[]).filter((f) => f.endsWith('.js')).map((f) => readFileSync(resolve(root, 'dist/client/assets', f), 'utf8')).join('\n')
   expect(js).not.toContain('both provide app.')
 }, 120_000)
+
+test("review: the server's app keeps Object.prototype and prints (toJSON, String()); only a value read throws", async () => {
+  const root = site({
+    'src/components/show-app.tscl': "<script lang=\"ts\">\nimport { app } from 'clarusjs/runtime'\nconst seen = [String(app), JSON.stringify(app), Object.prototype.hasOwnProperty.call(app, 'x'), app.hasOwnProperty('x')].join(' ')\nconst n = state(0)\n</script>\n<button (click)=\"n.value++\">{{ seen }}</button>",
+    'src/pages/index.tscl': '<show-app />',
+  })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs()] })).buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toContain('[object Object] {} false false')
+}, 120_000)
