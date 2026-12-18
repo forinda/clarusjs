@@ -116,7 +116,8 @@
     @apply relative w-[40px] h-[4px] mt-0 mx-auto mb-(--ui-space-2) rounded-[50%] bg-(color:--ui-input);
   }
   /* Its hit area, wider and taller than the bar, so a finger can take it (at least 24px, WCAG 2.5.8); no lower than
-     its margin, so it never covers the sheet's content. */
+     its margin, so it never covers the sheet's content. An element that can have a ::before: wrap an <svg> or <img>
+     handle in a <span>. */
   :where([data-part='sheet-handle'])::before {
     @apply content-[''] absolute -inset-x-4 -top-4 -bottom-(--ui-space-2);
   }

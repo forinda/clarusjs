@@ -62,7 +62,7 @@ With `focusOutside: true`, focus moving outside it closes it too (`'focus-outsid
 .popup[data-starting-style], .popup[data-ending-style] { opacity: 0; }
 ```
 
-One state attribute across the parts that open and close in JavaScript {since=0.36.0}: `enter()` and `exit()`, toasts, the combobox, autocomplete and navigation menu roots all write `data-state="open"` or `"closed"`, so `[data-state='open']` selectors (shadcn's and Radix's habit) work on each. Toggles keep `on`/`off`, the sidebar `open`/`collapsed`, and checkboxes `checked`/`unchecked`/`indeterminate`; parts built on native elements keep the native state (`[open]`, `:popover-open`). `data-open` and `data-closed` are still written for one more minor: move selectors to `data-state`.
+One state attribute across the parts that open and close in JavaScript {since=0.7.0}: `enter()` and `exit()`, toasts, the combobox, autocomplete and navigation menu roots all write `data-state="open"` or `"closed"`, so `[data-state='open']` selectors (shadcn's and Radix's habit) work on each. Toggles keep `on`/`off`, the sidebar `open`/`collapsed`, and checkboxes `checked`/`unchecked`/`indeterminate`; parts built on native elements keep the native state (`[open]`, `:popover-open`). `data-open` and `data-closed` are still written for one more minor: move selectors to `data-state`.
 
 ### focusReturn
 

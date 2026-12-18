@@ -4041,6 +4041,18 @@ for (const [part, check] of Object.entries(partChecks)) {
   })
 }
 
+test('nav-menu: a pointer leaving just as a panel opens still closes it (its toggle comes a task later)', async ({ page }) => {
+  await page.goto('/components/nav-menu')
+  const demo = page.locator('[data-gallery="nav-menu"]')
+  await expect(demo.getByRole('button', { name: 'Guides' }).locator('xpath=ancestor::cl-island[1]')).toHaveAttribute('data-cl-ready', '')
+  await demo.evaluate((g) => {
+    const nav = g.querySelector('[data-part="nav-menu"]')!
+    ;(g.querySelector('[data-part="nav-menu"] [popover]') as HTMLElement).showPopover()
+    nav.dispatchEvent(new PointerEvent('pointerleave')) // before the panel's toggle event
+  })
+  await expect(demo.getByRole('link', { name: 'API routes' })).toBeHidden({ timeout: 2000 })
+})
+
 test('nav-menu: a hover still waiting to open does not reopen a panel the keyboard opened and closed', async ({ page }) => {
   await page.goto('/components/nav-menu')
   const demo = page.locator('[data-gallery="nav-menu"]')
