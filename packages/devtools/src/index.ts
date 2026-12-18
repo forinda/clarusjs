@@ -16,15 +16,21 @@ const METHODS = new Set(['routes', 'match', 'components', 'suggest', 'why', 'dia
 const CLIENT = 'virtual:clarusjs-devtools'
 // The client's config: whether the Vite DevTools hub shows the panel (then the page adds no button of its own).
 const CONFIG = 'virtual:clarusjs-devtools/config'
+// Pick's module, loaded by the hub in the page when its dock button is first used.
+const PICK = 'virtual:clarusjs-devtools/pick'
 // The client as source while developing (exports point at src/), as built JavaScript once published.
 const clientFile = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './client.ts' : './client.js', import.meta.url))
 const clientDir = dirname(clientFile)
+const pickFile = resolve(clientDir, `pick${extname(clientFile)}`)
 // The panel (#1653), a clarusjs app built into the package (pnpm build:panel): dist/panel beside src/ and dist/ alike.
 const PANEL = fileURLToPath(new URL('../dist/panel/', import.meta.url))
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' }
 
-/** The part of the Vite DevTools hub's context (`@vitejs/devtools-kit`) this plugin uses: it registers a dock entry. */
-type HubContext = { docks: { register(entry: { id: string; title: string; icon: string; type: 'iframe'; url: string; category: string; when: string }): unknown } }
+/** The part of the Vite DevTools hub's context (`@vitejs/devtools-kit`) this plugin uses: it registers dock entries. */
+type DockEntry = { id: string; title: string; icon: string; category: string; when: string } & ({ type: 'iframe'; url: string } | { type: 'action'; toggle: true; action: { importFrom: string } })
+type DockHandle = { update?(patch: { badge?: string; badgeVariant?: 'danger' }): void }
+type HubContext = { docks: { register(entry: DockEntry): DockHandle | void } }
+const PICK_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="M13 13l6 6"/></svg>'
 
 /**
  * Devtools for a clarusjs app while `vite dev` runs; put it after `clarusjs()` in the Vite plugins. With Vite DevTools
@@ -36,6 +42,13 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
   let manifest = ''
   // Set when the Vite DevTools hub calls devtools.setup (it does so as the dev server starts, before any page).
   let hub = false
+  // The panel's dock entry: its badge shows the error count from the last diagnostics.
+  // ponytail: counted when the panel asks for diagnostics, not on each save (check type-checks the project, seconds
+  // of work on the server's thread); a worker could run it in the background if the badge should be live.
+  let dock: DockHandle | void
+  // Vite's base: the Pick module is served through Vite, which answers only under it. The hub calls setup after the
+  // config resolves.
+  let base = '/'
   // Each island's gzip size on a page, from the last build's manifest (#1652); null without a build.
   const shipped = (path: unknown) => {
     if (typeof path !== 'string' || !existsSync(manifest)) return null
@@ -49,18 +62,21 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
     // page only: in the hub's own tab the panel would have no page to look at.
     devtools: {
       setup(ctx: HubContext) {
-        ctx.docks.register({ id: 'clarusjs', title: 'clarusjs', icon: `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`, type: 'iframe', url: '/__clarusjs/devtools/', category: 'framework', when: 'clientType == embedded' })
+        dock = ctx.docks.register({ id: 'clarusjs', title: 'clarusjs', icon: `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`, type: 'iframe', url: '/__clarusjs/devtools/', category: 'framework', when: 'clientType == embedded' })
+        ctx.docks.register({ id: 'clarusjs:pick', title: 'Pick a component', icon: `data:image/svg+xml,${encodeURIComponent(PICK_ICON)}`, type: 'action', toggle: true, action: { importFrom: `${base}@id/${PICK}` }, category: 'framework', when: 'clientType == embedded' })
         hub = true
       },
     },
     configResolved(config) {
       manifest = resolve(config.root, config.build.outDir, 'clarusjs-manifest.json')
+      base = config.base || '/'
       host = (config.plugins.find((p) => p.name === 'clarusjs')?.api as { devtools?: Host } | undefined)?.devtools
       if (!host) throw new Error('clarusjsDevtools() needs clarusjs() in the Vite plugins')
       host.client = `@id/${CLIENT}`
     },
     resolveId(id) {
       if (id === CLIENT) return clientFile
+      if (id === PICK) return pickFile
       if (id === CONFIG) return `\0${CONFIG}`
     },
     // Read here, not by Vite: its loader serves only files under server.fs.allow, and the package may be linked from
@@ -93,7 +109,12 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
         const fn = method === 'shipped' ? shipped : METHODS.has(method) ? host?.[method] : undefined
         if (typeof fn !== 'function') return client.send('clarusjs:devtools:reply', { id, error: `clarusjs devtools: no method ${method}` })
         try {
-          client.send('clarusjs:devtools:reply', { id, result: await fn(...args) })
+          const result = await fn(...args)
+          if (method === 'diagnostics' && Array.isArray(result)) {
+            const errors = result.filter((d: { severity?: string }) => d.severity === 'error').length
+            dock?.update?.({ badge: errors ? String(errors) : undefined, badgeVariant: 'danger' })
+          }
+          client.send('clarusjs:devtools:reply', { id, result })
         } catch (err) {
           client.send('clarusjs:devtools:reply', { id, error: (err as Error).message })
         }

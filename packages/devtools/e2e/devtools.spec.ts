@@ -252,3 +252,63 @@ test('the runner\'s shared headers go with every endpoint\'s request (its own he
   run = await runner(page, /^\/api\/ping/)
   await expect(run.getByTestId('code-fetch')).toContainText('"authorization":"Bearer dev","x-team":"core"')
 })
+
+test('the panel: an icon rail of tabs (↑ ↓ move between them), and the header names the tab shown', async ({ page }) => {
+  const panel = await open(page)
+  const rail = panel.getByRole('tablist', { name: 'clarusjs devtools' })
+  await expect(rail).toHaveAttribute('aria-orientation', 'vertical')
+  const title = panel.getByRole('heading', { level: 1 })
+  await expect(title).toHaveText('Page', { useInnerText: true }) // the other tabs' names are there, hidden
+  await panel.getByRole('tab', { name: 'Page' }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(panel.getByRole('tab', { name: 'Routes' })).toHaveAttribute('aria-selected', 'true')
+  await expect(title).toHaveText('Routes', { useInnerText: true })
+  // Each icon's name shows as a tooltip on hover
+  await panel.getByRole('tab', { name: 'Requests' }).hover()
+  await expect(panel.getByRole('tab', { name: 'Requests' }).getByText('Requests')).toBeVisible()
+})
+
+test('the rail shows the error count from the last check on the Diagnostics tab', async ({ page }) => {
+  const panel = await open(page)
+  const tab = panel.getByRole('tab', { name: /^Diagnostics/ })
+  await expect(tab).toHaveAccessibleName('Diagnostics')
+  await tab.click()
+  await panel.getByRole('button', { name: 'Run check' }).click()
+  await expect(tab).toHaveAccessibleName('Diagnostics (1 error)', { timeout: 30_000 })
+  await expect(tab.getByText('1', { exact: true })).toBeVisible()
+})
+
+test('the Head and SEO tab checks the page head and previews its search result and social card', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Head and SEO' }).click()
+  const tags = panel.getByRole('region', { name: 'Head tags' })
+  await expect(tags.getByRole('row', { name: /Title devtools fixture/ })).toBeVisible()
+  await expect(tags.getByRole('row', { name: /Description Missing/ })).toBeVisible()
+  await expect(tags.getByRole('row', { name: /lang en/ })).toBeVisible()
+  await expect(tags.getByText('3 missing')).toBeVisible() // description, canonical, og:image
+  const search = panel.getByRole('region', { name: 'Search result preview' })
+  await expect(search).toContainText('devtools fixture')
+  await expect(search).toContainText('No description')
+  await expect(panel.getByRole('region', { name: 'Social card preview' })).toContainText('No og:image')
+})
+
+test('the Head tab follows head-only changes, and loads an og:image from another origin only when asked (review)', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Head and SEO' }).click()
+  const tags = panel.getByRole('region', { name: 'Head tags' })
+  const card = panel.getByRole('region', { name: 'Social card preview' })
+  let requested = 0
+  await page.route('https://cdn.example.com/**', (route) => { requested++; return route.fulfill({ status: 404 }) })
+  await page.evaluate(() => {
+    document.title = 'Updated title'
+    document.head.append(Object.assign(document.createElement('meta'), { content: 'https://cdn.example.com/og.png' }))
+    document.head.lastElementChild!.setAttribute('property', 'og:image')
+  })
+  await expect(tags.getByRole('row', { name: /Title Updated title/ })).toBeVisible()
+  const load = card.getByRole('button', { name: 'Load image from cdn.example.com' })
+  await expect(load).toBeVisible()
+  await expect(card.locator('img')).toHaveCount(0)
+  expect(requested).toBe(0)
+  await load.click()
+  await expect.poll(() => requested).toBe(1)
+})

@@ -75,6 +75,13 @@ Network panel shows the same.
 `clarusjs check`'s errors and warnings for the project, each opening its file at its line. Once you've run it, it runs
 again after each save.
 
+## Head and SEO
+
+The page's `<head>` as the server sent it (the layout's, the page's and the `head` option's tags, merged), checked the
+way search engines and social sites read it: title (and its length), description, canonical, `og:image` (a full URL),
+`og:title`, `lang`, `robots` and JSON-LD. Beside it, a preview of the page's search result and social card. It reads
+the head again after a client navigation.
+
 ## With Vite DevTools
 
 If your app also runs [Vite DevTools](https://github.com/vitejs/devtools) (the dock other tools such as Vue DevTools register into), clarusjs shows up as an entry in that dock instead of a button of its own:
@@ -87,7 +94,12 @@ export default defineConfig({
 })
 ```
 
-Nothing else to set up. The entry opens the same panel, the picker still works on the page, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock. Without Vite DevTools, you get the button and drawer as before.
+Nothing else to set up. The entry opens the same panel, and Vite DevTools' own shortcut (Shift+Alt+D) opens the dock. Without Vite DevTools, you get the button and drawer as before.
+
+The dock gets two entries:
+
+- **clarusjs** opens the panel. After the Diagnostics tab runs, its icon shows the number of errors found, in red.
+- **Pick a component** turns on the picker: hover the page to see which component each element belongs to, and click one to open the panel on it. Escape, or the button again, turns the picker off.
 
 ## Good to know
 

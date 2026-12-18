@@ -1,0 +1,75 @@
+{{--
+  The Head and SEO tab: the page's <head> as the server sent it (the layout's, the page's and the head option's tags,
+  merged), checked the way search engines and social sites read it, with a preview of each. Read again when the page
+  changes (a client navigation updates the head).
+--}}
+<script lang="ts">
+  import { browser } from 'clarusjs/runtime'
+  import { bridge, EVENTS } from '#devtools/bridge.ts'
+  import { readHead, type HeadReport } from '#devtools/head-report.ts'
+
+  let report = state<HeadReport | null>(null)
+  // An og:image on another origin loads only when asked: page metadata shouldn't pick where the panel sends requests.
+  let shown = state('')
+  const read = () => { try { report = readHead(parent.document, parent.location.href) } catch { report = null } }
+  if (browser && bridge()) {
+    read()
+    parent.addEventListener(EVENTS.changed, read)
+  }
+</script>
+
+<section class="head-tab">
+  @if (!report) {
+    <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
+  } @else {
+    <div class="dt-split">
+      <section class="dt-card" aria-label="Head tags">
+        <div class="dt-card-head">
+          <h2>Head tags on this page</h2>
+          @if (report.missing) { <span class="dt-badge" data-tone="danger">{{ report.missing }} missing</span> }
+          @if (report.fallback) { <span class="dt-badge" data-tone="warning">{{ report.fallback }} fallback</span> }
+        </div>
+        <table class="dt-table">
+          <thead><tr><th><span class="dt-sr">Status</span></th><th>Tag</th><th>Value</th><th>Note</th></tr></thead>
+          <tbody>
+            @for (row of report.rows; track row.tag) {
+              <tr>
+                <td><span class="dt-dot" [data-ok]="row.ok ? 'true' : 'false'" role="img" [aria-label]="row.ok ? 'ok' : 'problem'"></span></td>
+                <th scope="row" class="dt-mono">{{ row.tag }}</th>
+                <td class="dt-value">{{ row.value }}</td>
+                <td class="dt-hint">{{ row.note }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+      <div class="dt-stack">
+        <section class="dt-card" aria-label="Search result preview">
+          <div class="dt-card-head"><h2>Search result preview</h2></div>
+          <div class="dt-card-body dt-serp">
+            <span class="dt-hint">{{ report.search.site ? report.search.site + " · " : "" }}{{ report.search.crumbs }}</span>
+            <span class="dt-serp-title">{{ report.search.title }}</span>
+            <span class="dt-serp-text">{{ report.search.description }}</span>
+          </div>
+        </section>
+        <section class="dt-card" aria-label="Social card preview">
+          <div class="dt-card-head"><h2>Social card preview</h2></div>
+          <div class="dt-social">
+            @if (report.card.image && (!report.card.imageHost || shown === report.card.image)) {
+              <img [src]="report.card.image" alt="" class="dt-social-img" />
+            } @else if (report.card.image) {
+              <div class="dt-social-img"><button type="button" class="dt-btn" (click)="shown = report!.card.image">Load image from {{ report.card.imageHost }}</button></div>
+            } @else {
+              <div class="dt-social-img dt-hint">No og:image</div>
+            }
+            <div class="dt-card-body">
+              <span class="dt-hint">{{ report.card.host }}</span>
+              <strong>{{ report.card.title }}</strong>
+              <span class="dt-hint">{{ report.card.description || 'No description' }}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  }
+</section>

@@ -33,3 +33,50 @@ test("Alt+Shift+D doesn't open a drawer of our own while the hub runs", async ({
   await page.keyboard.press('Alt+Shift+D')
   await expect(page.getByRole('complementary', { name: 'clarusjs devtools' })).toHaveCount(0)
 })
+
+// A dock button: hovered first and clicked with force (see above). Pick is a toggle, so a click is only repeated when
+// `done` still fails after a while (the dock opening on hover can swallow one).
+async function dock(page: import('@playwright/test').Page, label: string, done: () => Promise<boolean> | boolean) {
+  const button = page.locator('devframes-dock-embedded').locator(`button[aria-label="${label}"]`)
+  for (let i = 0; i < 4; i++) {
+    await button.hover({ force: true })
+    await page.waitForTimeout(300)
+    await button.click({ force: true })
+    try { return void await expect.poll(done, { timeout: 2000 }).toBe(true) } catch {}
+  }
+  throw new Error(`the dock's ${label} didn't take`)
+}
+
+test("the dock's Pick turns the page's picker on; a pick opens the panel on that component, even on another tab", async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('cl-island[c="counter"][data-cl-ready]').first()).toBeAttached()
+  const label = page.locator('clarusjs-devtools .label')
+  const count = page.getByRole('button', { name: 'count 10' })
+  const picking = async () => { await count.hover(); return label.isVisible() }
+  // Before the panel has ever loaded
+  await dock(page, 'Pick a component', picking)
+  await expect(label).toHaveText('src/components/counter.tscl')
+  await count.click()
+  await expect(count).toBeVisible() // the click picked, it didn't count
+  await expect(label).toBeHidden()
+  const panelFrame = () => page.frames().find((f) => f.url().includes('/__clarusjs/devtools/'))
+  await expect.poll(() => !!panelFrame()).toBe(true)
+  const panel = panelFrame()!
+  await expect(panel.getByRole('tab', { name: 'Page' })).toHaveAttribute('aria-selected', 'true')
+  await expect(panel.getByRole('region', { name: 'Selected component' }).getByTestId('props')).toHaveText('{"start":10}')
+  // The dock's panel is wide: the selected component sits beside the list, not under it
+  const list = await panel.getByRole('list', { name: 'Components' }).boundingBox()
+  const card = await panel.getByRole('region', { name: 'Selected component' }).boundingBox()
+  expect(card!.x).toBeGreaterThanOrEqual(list!.x + list!.width)
+  // From another tab: the pick brings the Page tab back
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  await dock(page, 'Pick a component', picking)
+  await count.click()
+  await expect(panel.getByRole('tab', { name: 'Page' })).toHaveAttribute('aria-selected', 'true')
+  // Picking hides the open panel; Escape stops the picker and releases the dock's button, which brings the panel back
+  await dock(page, 'Pick a component', picking)
+  await expect(panel.getByRole('tab', { name: 'Page' })).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(label).toBeHidden()
+  await expect(panel.getByRole('tab', { name: 'Page' })).toBeVisible()
+})

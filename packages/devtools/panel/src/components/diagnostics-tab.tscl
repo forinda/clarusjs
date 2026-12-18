@@ -26,6 +26,7 @@
       rows = found.map((d, key) => ({ key, at: `${d.file}:${d.line}:${d.column}`, severity: d.severity, tone: d.severity === 'error' ? 'danger' : 'warning', code: d.code ?? '', message: d.message }))
       const errors = found.filter((d) => d.severity === 'error').length
       const warnings = found.length - errors
+      dispatchEvent(new CustomEvent(EVENTS.errors, { detail: errors }))
       status = found.length ? `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}` : 'No problems found.'
       ran = true
     } catch (err) {

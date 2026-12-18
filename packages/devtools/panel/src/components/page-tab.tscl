@@ -92,13 +92,19 @@
       effect(() => { if (picking !== page.on) { page.on = picking; dt.pick(picking) } })
       // Escape stops the picker wherever the focus is: the page (ui.ts) or here, after turning the switch on
       addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking) dt.pick(false) })
-      parent.addEventListener(EVENTS.picked, (e) => {
-        const n = page.nearest((e as CustomEvent<{ element: Element }>).detail.element)
-        if (n) select(page.nodes.indexOf(n))
-      })
+      // A pick selects its component and brings this tab forward (a pick from the hub's dock may come while another
+      // tab is shown, or before the panel loaded: then it's the bridge's last pick)
+      const picked = (element: Element | null) => {
+        const n = element && page.nearest(element)
+        if (!n) return
+        select(page.nodes.indexOf(n))
+        document.getElementById('devtools-tab-page')?.click()
+      }
+      parent.addEventListener(EVENTS.picked, (e) => picked((e as CustomEvent<{ element: Element }>).detail.element))
       dt.call<Record<string, string>>('components').then((s) => { page.scopes = s; rebuild() }, () => {})
       dt.call<Record<string, number> | null>('shipped', parent.location.pathname).then((s) => { page.shipped = s; rebuild() }, () => {})
       rebuild()
+      picked(dt.picked ?? null)
     }
   }
 </script>
@@ -108,6 +114,8 @@
     <ui-switch label="Pick an element" [(checked)]="picking" />
     <span class="dt-hint">Hover the page, click to select, Alt-click to open its file, Escape to stop.</span>
   </div>
+  <div class="dt-split">
+  <div>
   @if (alone) {
     <p class="dt-empty">Open this panel from the devtools button on a page of your app.</p>
   } @else if (!rows.length) {
@@ -125,6 +133,7 @@
       </li>
     }
   </ul>
+  </div>
   @if (detail.shown) {
     <section class="dt-card" aria-label="Selected component">
       <div class="dt-card-head">
@@ -158,4 +167,5 @@
       </div>
     </section>
   }
+</div>
 </section>
