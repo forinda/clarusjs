@@ -98,6 +98,12 @@ export type MarkdownOptions = {
    * @see https://clarusjs.com/docs-sites/frontmatter
    */
   schema?: StandardSchema | Record<string, StandardSchema>
+  /**
+   * Makes heading ids (and so their anchors) from the heading's text; default {@link slugify}. A site moving from
+   * VitePress passes {@link vitepressSlugify} to keep its anchors. `{#id}` on a heading still wins.
+   * @see https://clarusjs.com/reference/content#vitepressslugify
+   */
+  slugify?: (text: string) => string
 }
 
 /**
@@ -179,6 +185,23 @@ export function slugify(text: string): string {
   return text.toLowerCase().replace(/((?:[^\p{scx=Latin}\p{scx=Zyyy}\p{scx=Zinh}\p{M}]\p{M}*)+)|[^]/gu, (s, other?: string) => (other
     ? s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')
     : s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, ''))).trim().replace(/[\s_-]+/g, '-') || 'section'
+}
+
+/** Before a `<` that starts a tag: an even number of backslashes. `\<` is CommonMark's escaped `<`, text (#1683). */
+const UNESCAPED = /(?<=(?:^|[^\\])(?:\\\\)*)/
+/**
+ * VitePress's heading ids (`@mdit-vue/shared`), for `markdown({ slugify })`: accents off, each run of spaces and
+ * punctuation one `-`, an underscore before a leading digit. 'HTTPS and HTTP/2' → 'https-and-http-2'.
+ * @example
+ * ```ts
+ * import markdown, { vitepressSlugify } from '@clarusjs/content'
+ * markdown({ slugify: vitepressSlugify })
+ * ```
+ * @see https://clarusjs.com/reference/content#vitepressslugify
+ */
+export function vitepressSlugify(text: string): string {
+  return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u0000-\u001f]/g, '')
+    .replace(/[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(\d)/, '_$1').toLowerCase()
 }
 
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
@@ -492,7 +515,7 @@ function renderer(options: MarkdownOptions): Md {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
       const text = (inline.children ?? []).filter((t: Tok) => t.type === 'text' || t.type === 'code_inline').map((t: Tok) => t.content).join('').trim()
-      const base = (token.meta as { id?: string } | null)?.id ?? slugify(text)
+      const base = (token.meta as { id?: string } | null)?.id ?? (options.slugify ?? slugify)(text)
       let id = base
       for (let n = 1; used.has(id); n++) id = `${base}-${n}`
       used.add(id)
@@ -581,7 +604,7 @@ function autoImports(body: string, dirs: string[], root: string, file: string, i
   const out: string[] = []
   const seen = new Set(imported)
   const text = body.replace(new RegExp(CODE.source, 'g'), '')
-  for (const [, name] of text.matchAll(/<([A-Za-z][\w-]*)/g)) {
+  for (const [, name] of text.matchAll(new RegExp(UNESCAPED.source + /<([A-Za-z][\w-]*)/.source, 'g'))) {
     if (seen.has(name!) || HTML_TAGS.has(name!)) continue
     seen.add(name!)
     const kebab = name!.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
@@ -600,7 +623,7 @@ function protectTags(body: string, components: Set<string>, saved: string[]): { 
   // Code (fences, then inline spans) is matched first and kept as written: a tag in an example stays text.
   // ponytail: indented code blocks aren't recognised; use a fence to show a component tag in code.
   const code = CODE
-  const tag = /<\/?([A-Za-z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/
+  const tag = new RegExp(UNESCAPED.source + /<\/?([A-Za-z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/.source)
   const out = body.replace(new RegExp(`${code.source}|${tag.source}`, 'g'), (match, _fence, _ticks, name: string | undefined, attrs: string) => {
     if (name === undefined) return match
     const tag = match

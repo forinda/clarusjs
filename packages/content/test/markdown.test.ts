@@ -1,7 +1,7 @@
 // #42: Markdown pages become .tscl text: static HTML inside the layout, with components and anchors.
 import { expect, test } from 'vitest'
 import { compile } from 'clarusjs/compiler'
-import markdown, { slugify } from '../src/index.ts'
+import markdown, { slugify, vitepressSlugify } from '../src/index.ts'
 
 const md = markdown({ layout: '/src/layouts/docs.tscl' })
 const page = (code: string, route = '/guide/intro') => md.toTscl(code, '/app/src/pages/guide/intro.md', { route, root: '/a', addDependency: () => {} })
@@ -248,4 +248,22 @@ test('#658: the layout gets the page\'s frontmatter as one prop', () => {
   expect(new Function(`return ${expr}`)().frontmatter).toEqual({ title: 'It\'s "x"', lessonLayout: 'split-reverse', date: '2026-01-01', tags: ['a', 'b'] })
   // No frontmatter, no prop.
   expect(page('# T\n')).not.toContain('frontmatter')
+})
+
+test('#1684: vitepressSlugify gives VitePress\'s ids: punctuation becomes a dash, a leading digit gets an underscore', () => {
+  expect(vitepressSlugify('HTTPS and HTTP/2')).toBe('https-and-http-2')
+  expect(vitepressSlugify("Codes are the library's")).toBe('codes-are-the-library-s')
+  expect(vitepressSlugify('Columns kick/db maintains')).toBe('columns-kick-db-maintains')
+  expect(vitepressSlugify('  Café — déjà vu!  ')).toBe('cafe-—-deja-vu') // VitePress keeps the em dash: not in its set
+  expect(vitepressSlugify('2.0 release')).toBe('_2-0-release')
+})
+
+test('#1684: markdown({ slugify }) makes the heading ids; {#id} still wins, and repeats still get -1', () => {
+  const vp = markdown({ layout: '/src/layouts/docs.tscl', slugify: vitepressSlugify })
+  const out = vp.toTscl('# Title\n\n## HTTPS and HTTP/2\n\n## HTTPS and HTTP/2\n\n## Own one {#mine}\n', '/app/src/pages/guide/intro.md', { route: '/guide/intro', root: '/a', addDependency: () => {} })
+  expect(out).toContain('<h2 id="https-and-http-2" ')
+  expect(out).toContain('<h2 id="https-and-http-2-1" ')
+  expect(out).toContain('<h2 id="mine" ')
+  // The default is unchanged
+  expect(page('## HTTPS and HTTP/2\n')).toContain('<h2 id="https-and-http2" ')
 })

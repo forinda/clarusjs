@@ -95,3 +95,19 @@ test('#1192: groupOf gives the page\'s group (numbered from 1), its title, and t
   expect(groupOf(config, '/a')).toEqual({ group: 1, title: 'Start', page: 1, pages: 1 })
   expect(groupOf(config, '/nowhere')).toBeUndefined()
 })
+
+test('#1685: a page no sidebar item links to falls back to the section named by its first path segment, with no pager', () => {
+  const sections: Section[] = [
+    { key: 'guide', title: 'Guide', href: '/guide/intro', groups: [{ title: 'Start', items: [{ title: 'Intro', href: '/guide/intro' }, { title: 'Next', href: '/guide/next' }] }] },
+    { key: 'api', title: 'API', href: '/api/one', groups: [{ title: 'All', items: [{ title: 'One', href: '/api/one' }] }] },
+  ]
+  expect(sectionKey(sections, '/guide/old-migration')).toBe('guide')
+  expect(groupsOf(sections, '/guide/old-migration')).toBe(sections[0]!.groups)
+  expect(sectionKey(sections, '/elsewhere/page')).toBe('') // no section by that name
+  expect(sectionKey(sections, '/guide')).toBe('guide')
+  // Not in the list: no previous or next page, and no lesson number
+  expect(pager(sections, '/guide/old-migration')).toEqual({ prev: { title: '', href: '' }, next: { title: '', href: '' } })
+  const config: ThemeConfig = { brand: { text: 'x' }, sections }
+  expect(lessonOf(config, '/guide/old-migration')).toMatchObject({ prev: '', next: '', label: '', total: 0 }) // total 0: the lesson layout shows no "Lesson N of M"
+  expect(crumb(sections, '/guide/old-migration')).toBe('')
+})

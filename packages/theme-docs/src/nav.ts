@@ -151,7 +151,8 @@ const flat = (section: Section) => section.groups.flatMap((g) => pagesIn(g.items
 
 /** The section a page belongs to ('' for pages outside every section, like a home page). */
 export function sectionKey(sections: readonly Section[], path: string): string {
-  return sections.find((s) => flat(s).some((i) => i.href === path))?.key ?? ''
+  // Not linked from any sidebar item: the section named by the page's first path segment (#1685), as VitePress does
+  return (sections.find((s) => flat(s).some((i) => i.href === path)) ?? sections.find((s) => s.key === path.split('/')[1]))?.key ?? ''
 }
 
 /** Sidebar groups for the page's section (none outside the sections). */
@@ -172,7 +173,7 @@ export function pager(sections: readonly Section[], path: string): { prev: Item;
   const section = sections.find((s) => s.key === sectionKey(sections, path))
   const items = section ? flat(section) : []
   const i = items.findIndex((item) => item.href === path)
-  return { prev: items[i - 1] ?? none, next: items[i + 1] ?? none }
+  return i < 0 ? { prev: none, next: none } : { prev: items[i - 1] ?? none, next: items[i + 1] ?? none }
 }
 
 /**
@@ -252,7 +253,9 @@ export function lessonsOf(config: ThemeConfig): Item[] {
  */
 export function lessonOf(config: ThemeConfig, path: string): { leave: string; prev: string; next: string; label: string; total: number; course: string } {
   const section = config.sections.find((s) => s.key === sectionKey(config.sections, path))
-  const items = section ? (section.key === config.learn?.section ? lessonsOf(config) : flat(section)) : []
+  const all = section ? (section.key === config.learn?.section ? lessonsOf(config) : flat(section)) : []
+  // A page in the section but not in its list (#1685) is no lesson: no number, previous or next
+  const items = all.some((item) => item.href === path) ? all : []
   const i = items.findIndex((item) => item.href === path)
   return {
     // Learn lessons lead back to the progress page; other lessons to their section's own page, unless that is one
@@ -261,7 +264,7 @@ export function lessonOf(config: ThemeConfig, path: string): { leave: string; pr
       : section?.href && !items.some((item) => item.href === section.href) ? section.href : '/',
     prev: items[i - 1]?.href ?? '',
     next: items[i + 1]?.href ?? '',
-    label: section ? `${section.title} · Lesson ${i + 1} of ${items.length}` : '',
+    label: i < 0 ? '' : `${section!.title} · Lesson ${i + 1} of ${items.length}`,
     total: items.length,
     course: section?.groups.find((g) => holds(g, path))?.title ?? '',
   }
