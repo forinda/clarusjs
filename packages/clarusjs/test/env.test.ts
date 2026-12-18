@@ -23,7 +23,7 @@ test('validators parse strings into typed values, with defaults and optionals', 
 test('a bad or missing value: every problem, each with its variable and owner', () => {
   put({ T_N: 'seven', T_URL: 'not a url' })
   const env = defineEnv({ server: { T_N: v.number(), T_URL: v.url(), T_GONE: v.string() }, name: 'clarusjs-db' })
-  expect(() => env.server).toThrow("clarusjs: env: T_N (clarusjs-db): not a number: 'seven'; T_URL (clarusjs-db): not a URL; T_GONE (clarusjs-db): missing")
+  expect(() => env.server).toThrow("clarusjs: env: T_N (clarusjs-db): not a number; T_URL (clarusjs-db): not a URL; T_GONE (clarusjs-db): missing")
 })
 
 test('custom(): your own validator; throwing rejects with its message', () => {
@@ -55,4 +55,11 @@ test('browser values: parsed from the given source; a name without the prefix is
   const env = defineEnv({ browser: { VITE_NAME: v.string(), VITE_N: v.number() } })
   expect(parseEnv(env.contract.browser, 'app', { VITE_NAME: 'site', VITE_N: '2' })).toEqual({ VITE_NAME: 'site', VITE_N: 2 })
   expect(() => defineEnv({ browser: { NAME: v.string() }, name: 'app' })).toThrow("clarusjs: env: browser variable NAME (app) doesn't start with VITE_")
+})
+
+test("security: a rejected value never appears in the error (a secret in the wrong variable stays out of logs)", () => {
+  put({ T_N: 'sk_live_secret', T_B: 'sk_live_secret', T_M: 'sk_live_secret' })
+  const env = defineEnv({ server: { T_N: v.number(), T_B: v.boolean(), T_M: v.oneOf(['a', 'b']) } })
+  expect(() => env.server).toThrow(/not a number; T_B \(app\): not a boolean \(true, false, 1, 0\); T_M \(app\): not one of a, b$/)
+  expect(() => env.server).not.toThrow(/sk_live/)
 })

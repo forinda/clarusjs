@@ -53,7 +53,8 @@ const fail = (message: string): never => { throw new Error(message) }
 
 /**
  * clarusjs's validators, each parsing a variable's string. `custom()` is the extension point: parse the string,
- * throw to reject it.
+ * throw to reject it. Error messages name the variable and what it should be, never its value (it may be a secret
+ * in the wrong place): keep a custom() message to the shape too.
  * @stability experimental
  * @see https://clarusjs.com/reference/env#validators
  * @example
@@ -61,10 +62,10 @@ const fail = (message: string): never => { throw new Error(message) }
  */
 export const v = {
   string: (): Validator<string> => validator((raw) => raw),
-  number: (): Validator<number> => validator((raw) => { const n = Number(raw); return raw.trim() && Number.isFinite(n) ? n : fail(`not a number: '${raw}'`) }),
-  boolean: (): Validator<boolean> => validator((raw) => (/^(true|1)$/i.test(raw) ? true : /^(false|0)$/i.test(raw) ? false : fail(`not a boolean (true, false, 1, 0): '${raw}'`))),
+  number: (): Validator<number> => validator((raw) => { const n = Number(raw); return raw.trim() && Number.isFinite(n) ? n : fail('not a number') }),
+  boolean: (): Validator<boolean> => validator((raw) => (/^(true|1)$/i.test(raw) ? true : /^(false|0)$/i.test(raw) ? false : fail('not a boolean (true, false, 1, 0)'))),
   url: (): Validator<string> => validator((raw) => (URL.canParse(raw) ? raw : fail('not a URL'))),
-  oneOf: <const T extends readonly string[]>(list: T): Validator<T[number]> => validator((raw) => (list.includes(raw) ? raw : fail(`not one of ${list.join(', ')}: '${raw}'`))),
+  oneOf: <const T extends readonly string[]>(list: T): Validator<T[number]> => validator((raw) => (list.includes(raw) ? raw : fail(`not one of ${list.join(', ')}`))),
   custom: <O>(parse: (raw: string) => O): Validator<O> => validator(parse),
 }
 
