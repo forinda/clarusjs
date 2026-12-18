@@ -101,7 +101,7 @@ export function providers(list: Providers | undefined, mode: string, parsed: Rec
   // ponytail: one app per process, so two roots served by one process share it; and a replaced value isn't closed
   // (a dev reload leaves the old pool to the garbage collector). A per-handler app and a dispose() if either bites.
   const server = owners('app', list?.server)
-  for (const key of (g.__clAppKeys ??= new Set())) delete (app as Record<string, unknown>)[key]
+  for (const key of (g.__clAppKeys ??= new Set())) delete (app as object as Record<string, unknown>)[key]
   g.__clAppKeys = new Set(server.map(([, key]) => key))
   for (const [owner, key, make] of server) lazy(app, owner, 'app', key, () => make({ env, mode }))
   const request = owners('locals', list?.request)

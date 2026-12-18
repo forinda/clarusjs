@@ -14,6 +14,11 @@ export declare function batch<T>(fn: () => T): T;
 // browser
 export declare const browser: boolean;
 
+// BrowserMakers
+export type BrowserMakers = Record<string, (context: {
+    env: Record<string, string>;
+}) => unknown>;
+
 // classValue
 export declare function classValue(value: unknown): string;
 

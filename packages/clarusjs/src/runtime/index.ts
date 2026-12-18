@@ -7,4 +7,4 @@ export { attrValue, baseAttrs, baseUrl, classValue, styleValue, UNSAFE_URL } fro
 export { browser } from './env.ts'
 export { write, lens, row } from './paths.ts'
 export { contextKey, type ContextKey, type PublicContextKey } from './context.ts'
-export { app, type App } from './app.ts'
+export { app, type App, type BrowserMakers } from './app.ts'

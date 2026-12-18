@@ -10,6 +10,35 @@ import __ID__ from '__NAME__'
 
 export default defineConfig({ plugins: [clarusjs(), __ID__()] })
 ```
+// @kind provide
+
+## What it provides
+
+Typed in your app as soon as the plugin is installed:
+
+```ts
+import { app, useLocals } from 'clarusjs/server'
+app.__ID__.greeting     // made once for the server
+useLocals().__ID__.path // made once per request
+
+import { app as browserApp } from 'clarusjs/runtime'
+browserApp.__ID__.mode  // in the browser: an event handler, or under if (browser)
+```
+// @end
+// @kind env
+
+## Environment
+
+It needs `__ENV___GREETING` (default `hello`), checked at build, in dev and when the server starts. To read it typed
+in your own contract, extend this one:
+
+```ts
+// src/env.ts, with clarusjs({ env: './src/env.ts' })
+import { defineEnv } from 'clarusjs/env'
+import __ID__Env from '__NAME__/env'
+export const env = defineEnv({ extends: [__ID__Env] })
+```
+// @end
 
 ## Developing it
 

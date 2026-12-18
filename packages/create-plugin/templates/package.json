@@ -5,12 +5,7 @@
   "type": "module",
   "license": "MIT",
   "files": ["dist", "README.md"],
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
+  "exports": __EXPORTS__,
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",

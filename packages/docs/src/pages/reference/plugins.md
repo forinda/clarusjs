@@ -27,13 +27,15 @@ Start from the generator: it writes a plugin package that already keeps the rule
 
 <pm [commands]="['create @clarusjs/plugin images']" />
 
-It asks what the plugin does: `hooks` (build steps), `adapter` (a deployment host) or `both` (or pass `--kind`). An unscoped name gets the `clarusjs-` prefix (`clarusjs-images`); a scoped one (`@you/images`) is kept. The package has:
+It asks what the plugin does, any of `hooks` (build steps), `adapter` (a deployment host), `provide` (values for the app) and `env` (the variables it needs), or `all` (or pass `--kind provide,env`). An unscoped name gets the `clarusjs-` prefix (`clarusjs-images`); a scoped one (`@you/images`) is kept. The package has:
 
 | File | What |
 |---|---|
 | `src/index.ts` | The plugin: a function returning `definePlugin({ name, clarusjs: { setup(ctx) { … } } })`. |
 | `test/plugin.test.ts` | [`checkPlugin()`](#testing-a-plugin) on the fixture site, and a check of the plugin's own output. |
 | `test/fixture/` | A one-page site the tests build. |
+| `src/server.ts`, `src/request.ts`, `src/browser.ts` | With `provide`: the [maker modules](#provide), each typed with `satisfies`; `index.ts` declares their values on `App` and `Locals`, so apps get them typed from the built `index.d.ts`. `test/provide.test.ts` checks the values and the types. |
+| `src/env.ts` | With `env`: its [env contract](/reference/env), exported as `<name>/env` so an app's contract can `extends` it. |
 | `package.json` | `clarusjs` and `vite` as peer dependencies, the `clarusjs-plugin` keyword. |
 
 A plugin's name starts with `clarusjs-` or is scoped, so it never clashes with clarusjs's own or another package's.

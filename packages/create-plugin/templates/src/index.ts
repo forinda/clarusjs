@@ -1,4 +1,7 @@
 import { definePlugin } from 'clarusjs/plugin'
+// @kind provide env
+import { fileURLToPath } from 'node:url'
+// @end
 
 /** The options your plugin takes, from vite.config. */
 export type Options = Record<string, never>
@@ -30,7 +33,34 @@ export default function __ID__(options: Options = {}) {
           },
         })
         // @end
+        // @kind provide
+        // Values for the app, each made on first read: app.__ID__ on the server (made once), useLocals().__ID__ in each
+        // request, and app.__ID__ in the browser.
+        ctx.provide.server(here('server'))
+        ctx.provide.request(here('request'))
+        ctx.provide.browser(here('browser'))
+        // @end
+        // @kind env
+        // The variables it needs, checked at build, in dev and when the server starts (src/env.ts).
+        ctx.env(here('env'))
+        // @end
       },
     },
   })
 }
+// @kind provide env
+
+// A module of this package by name, without its extension: Vite finds src/<name>.ts in tests, dist/<name>.js built.
+const here = (name: string) => fileURLToPath(new URL(`./${name}`, import.meta.url))
+// @end
+// @kind provide
+
+// What it provides, typed in every app that uses the plugin (this ships in the built index.d.ts).
+declare module 'clarusjs/server' {
+  interface App { __ID__: { greeting: string } }
+  interface Locals { __ID__: { path: string } }
+}
+declare module 'clarusjs/runtime' {
+  interface App { __ID__: { mode: string } }
+}
+// @end

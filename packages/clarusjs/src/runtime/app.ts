@@ -12,6 +12,14 @@
 export interface App {}
 
 /**
+ * A browser maker module's default export: each key's maker, run on first read of `app.<key>` in the browser, with
+ * `env` (the build's `import.meta.env`, as Vite gives it).
+ * @stability experimental
+ * @see https://clarusjs.com/reference/plugins#provide
+ */
+export type BrowserMakers = Record<string, (context: { env: Record<string, string> }) => unknown>
+
+/**
  * The values plugins provide to the browser, each made on first read and kept for the page.
  * @stability experimental
  * @see https://clarusjs.com/reference/plugins#provide
@@ -21,7 +29,7 @@ export interface App {}
 export const app: App = {} as App
 
 /** @internal Each plugin's browser makers on `target`, made on first read with `env` (the VITE_ variables). */
-export function fillApp(target: object, list: [owner: string, makers: Record<string, (context: { env: Record<string, string> }) => unknown>][], env: Record<string, string>): void {
+export function fillApp(target: object, list: [owner: string, makers: BrowserMakers][], env: Record<string, string>): void {
   const by: Record<string, string> = Object.create(null)
   for (const [owner, makers] of list) for (const key in makers) {
     if (by[key]) throw new Error(`clarusjs: ${by[key]} and ${owner} both provide app.${key}`)
