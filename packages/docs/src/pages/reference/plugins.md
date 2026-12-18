@@ -74,6 +74,52 @@ export default function myHost() {
 | `mode` | Vite's mode (`'production'`, `'development'`…). |
 | `adapter(adapter)` | Register a deployment adapter. A build takes one: a second is an error naming both. |
 | `hook(step, fn)` | Run `fn(build)` in a step of the [build pipeline](#the-build-pipeline): `'pages'` or `'package'`. |
+| `hook('config', fn)` | Run `fn(options)` once every plugin has set up, in dev and build: the [merged options](#options), frozen, for reading. |
+| `extend(options)` | Add to clarusjs's [options](#options): lists and maps, merged under the app's. |
+
+## Options
+
+A plugin brings what it needs with `ctx.extend()`: an image plugin its components, a content plugin its page source and lint rules. It adds to the app's options and never replaces them.
+
+```ts [src/index.ts]
+import { definePlugin } from 'clarusjs/plugin'
+
+export default () => definePlugin({
+  name: 'clarusjs-images',
+  clarusjs: {
+    setup(ctx) {
+      ctx.extend({
+        components: { libraries: ['clarusjs-images'] }, // <img-picture> on any page, no @import
+        headers: { '/img/*': { 'Cache-Control': 'public, max-age=86400' } },
+      })
+    },
+  },
+})
+```
+
+A plugin can add `components` (`dirs`, `libraries`), `sources`, `lintRules`, `layouts`, `redirects`, `headers`, `csp` (`directives`), `head` (`tags`), `env` and `routes`. Switches (`compress`, `fragments`, `site`…) stay the app's: another key is an error naming the plugin.
+
+| Option | Merged | When two disagree |
+|---|---|---|
+| `components.libraries`, `sources`, `lintRules` | the app's, then each plugin's | the app's wins; two plugins adding the same library, extension or rule name is an error |
+| `components.dirs`, `env` | joined, without repeats | none |
+| `layouts`, `head.tags` | the app's, then each plugin's (layouts: the app's outermost) | none |
+| `routes`, `redirects`, `headers` | key by key (`headers`: header by header) | the app's wins; two plugins with different values is an error naming both |
+| `csp.directives` | sources joined per directive | applies only when the app sets `csp`: a plugin doesn't turn CSP on |
+
+With `headers: false` in the app, plugins' header rules are dropped. Plugins merge in [setup order](#the-build-pipeline); the app's options go on top. `hook('config', (options) => …)` reads the result.
+
+An alias goes through Vite: a clarusjs plugin is a Vite plugin, and clarusjs resolves components and stylesheets through Vite's aliases.
+
+```ts
+import { fileURLToPath } from 'node:url'
+
+definePlugin({
+  name: 'clarusjs-images',
+  config: () => ({ resolve: { alias: { '~images': fileURLToPath(new URL('./components', import.meta.url)) } } }),
+  clarusjs: { setup(ctx) { /* … */ } },
+})
+```
 
 ## The build pipeline
 

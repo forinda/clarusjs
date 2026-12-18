@@ -7,6 +7,10 @@ import { pathToFileURL } from 'node:url'
 import type { Plugin } from 'vite'
 import { segmentParam } from './server/handler.ts'
 import type { ParsedRule } from './vite/headers.ts'
+import { PLUGIN_OPTIONS, type PluginOptions } from './vite/merge-options.ts'
+import type { ClarusOptions } from './vite/options.ts'
+
+export type { PluginOptions }
 
 /**
  * One segment of a route as its file names it: `[id]` is a param, `[...rest]` rest 1, `[[...rest]]` rest 2.
@@ -94,6 +98,10 @@ export interface PluginContext {
   adapter(adapter: Adapter): void
   /** Run `hook` in a step of the build pipeline (see `BuildStep`). The package step may not change `client`. */
   hook(step: BuildStep, hook: BuildHook): void
+  /** Read the options once every plugin has set up: the app's with every plugin's added (frozen). Dev and build. */
+  hook(step: 'config', hook: (options: Readonly<ClarusOptions>) => void | Promise<void>): void
+  /** Add to clarusjs's options: lists and maps only, merged under the app's (the app wins; two plugins that differ are an error). */
+  extend(options: PluginOptions): void
 }
 
 /**
@@ -135,11 +143,13 @@ export function parseRoute(path: string): AdapterRoute {
 
 /** @internal A registered hook, with who registered it (errors name them) and the host files it may write. */
 export type RegisteredHook = { step: BuildStep; owner: string; run: BuildHook; hostFiles: string[] }
+/** @internal A config hook, with its plugin. */
+export type ConfigHook = { owner: string; run: (options: Readonly<ClarusOptions>) => void | Promise<void> }
 /** @internal What the plugins' setup registered. */
-export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[] }
+export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[] }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
-export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook'>, state: PluginState, config: object = {}): Promise<void> {
+export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend'>, state: PluginState, config: object = {}): Promise<void> {
   const flat = async (p: unknown): Promise<unknown[]> => {
     const v = await p
     return Array.isArray(v) ? (await Promise.all(v.map(flat))).flat() : [v]
@@ -169,10 +179,17 @@ export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'a
           if (run) hooks.push({ step, owner: adapter.id, run, hostFiles: step === 'package' ? adapter.hostFiles ?? [] : [] })
         }
       },
-      hook(step, run) {
+      hook(step: BuildStep | 'config', run: BuildHook | ConfigHook['run']) {
         live('hook')
-        if (!STEPS.includes(step)) throw new Error(`clarusjs: ${name}: unknown build step '${step}': use ${STEPS.map((s) => `'${s}'`).join(' or ')}`)
-        hooks.push({ step, owner: name, run, hostFiles: [] })
+        if (step === 'config') { (state.config ??= []).push({ owner: name, run: run as ConfigHook['run'] }); return }
+        if (!STEPS.includes(step)) throw new Error(`clarusjs: ${name}: unknown step '${step}': use 'config', 'pages' or 'package'`)
+        hooks.push({ step, owner: name, run: run as BuildHook, hostFiles: [] })
+      },
+      extend(options) {
+        live('extend')
+        const bad = Object.keys(options).find((k) => !PLUGIN_OPTIONS.includes(k))
+        if (bad) throw new Error(`clarusjs: ${name}: extend() can't set ${bad}: plugins add to ${PLUGIN_OPTIONS.join(', ')}`)
+        ;(state.extensions ??= []).push({ owner: name, options })
       },
     })
     open = false
@@ -184,7 +201,7 @@ const STEPS: readonly BuildStep[] = ['pages', 'package']
  * @internal The deprecated `adapter: 'netlify'` option: the same adapter, from @clarusjs/deploy as the app installed
  * it. ponytail: goes when the option does (1.0); `clarusjs migrate` doesn't rewrite vite.config, the warning says how.
  */
-export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook'>, state: PluginState, warn: (message: string) => void): Promise<void> {
+export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend'>, state: PluginState, warn: (message: string) => void): Promise<void> {
   const id = `@clarusjs/deploy/${name}`
   let file: string
   try {

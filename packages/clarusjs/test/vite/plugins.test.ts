@@ -4,10 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlink
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { createBuilder, type Plugin } from 'vite'
+import { createBuilder, createServer, type Plugin } from 'vite'
 import Module from 'node:module'
 import { expect, onTestFinished, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
+import type { ClarusOptions } from '../../src/vite/options.ts'
 import { definePlugin, parseRoute, setupPlugins, type PluginContext, type SiteBuild } from '../../src/plugin.ts'
 
 function site(files: Record<string, string>) {
@@ -154,7 +155,7 @@ test("adapter: 'vercel' without @clarusjs/deploy installed: an error with the in
 test('setup: an unknown step is an error, naming the plugin and the steps', async () => {
   const typo = definePlugin({ name: 'typo', clarusjs: { setup(ctx) { ctx.hook('page' as 'pages', () => {}) } } })
   await expect(setupPlugins([typo], { root: '/', command: 'build', mode: 'production' }, {}))
-    .rejects.toThrow("clarusjs: typo: unknown build step 'page': use 'pages' or 'package'")
+    .rejects.toThrow("clarusjs: typo: unknown step 'page': use 'config', 'pages' or 'package'")
 })
 
 test('setup: hook() and adapter() after setup finished are errors', async () => {
@@ -172,3 +173,51 @@ test("setup: runs in Vite's order (enforce pre, then normal, then post) and skip
     { root: '/', command: 'build', mode: 'production' }, {})
   expect(order).toEqual(['pre', 'a', 'fn', 'post'])
 })
+
+test('extend: a key plugins may not set is an error naming the plugin and the keys they may', async () => {
+  const p = definePlugin({ name: 'p', clarusjs: { setup(ctx) { ctx.extend({ compress: true } as never) } } })
+  await expect(setupPlugins([p], { root: '/', command: 'build', mode: 'production' }, {}))
+    .rejects.toThrow("clarusjs: p: extend() can't set compress: plugins add to components, sources, lintRules, layouts, redirects, headers, csp, head, env, routes")
+})
+
+test("extend: a plugin's routes, redirects and page source reach the build; the config hook sees the merged options, frozen; clarusjs()'s argument is unchanged", async () => {
+  const root = site({ ...pages, 'src/pages/about.md': 'About us' })
+  let seen: Readonly<ClarusOptions> | undefined
+  const p = definePlugin({ name: 'clarusjs-p', clarusjs: { setup(ctx) {
+    ctx.extend({ routes: { '/docs/*': 'server' }, redirects: { '/old': '/' }, sources: [{ extension: '.md', toTscl: (code) => `<p>${code}</p>` }] })
+    ctx.hook('config', (options) => { seen = options })
+  } } })
+  const app: ClarusOptions = { redirects: { '/gone': '/' } }
+  const before = JSON.stringify(app)
+  // Without the plugin's route, the catch-all page couldn't build (a static catch-all needs its paths)
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(app), p] })).buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/about/index.html'), 'utf8')).toMatch(/<p[^>]*>About us<\/p>/)
+  expect(readFileSync(resolve(root, 'dist/client/_redirects'), 'utf8')).toMatch(/\/old\s+\/\s+301[\s\S]*\/gone|\/gone[\s\S]*\/old/)
+  expect(seen!.routes).toEqual({ '/docs/*': 'server' })
+  expect(seen!.redirects).toEqual({ '/gone': '/', '/old': '/' })
+  expect(() => { (seen!.redirects as Record<string, string>)['/x'] = '/' }).toThrow(TypeError)
+  expect(JSON.stringify(app)).toBe(before)
+}, 120_000)
+
+test('extend: the config hook runs in dev too, once', async () => {
+  const root = site(pages)
+  const calls: string[] = []
+  const p = definePlugin({ name: 'clarusjs-p', clarusjs: { setup(ctx) { ctx.extend({ routes: { '/docs/*': 'server' } }); ctx.hook('config', (o) => { calls.push(ctx.command + ' ' + Object.keys(o.routes ?? {}).join()) }) } } })
+  const server = await createServer({ root, configFile: false, customLogger: quiet, server: { middlewareMode: true }, plugins: [clarusjs(), p] })
+  onTestFinished(() => server.close())
+  expect(calls).toEqual(['serve /docs/*'])
+}, 120_000)
+
+test('extend: an image plugin brings its component library; a page uses <img-picture> without @import', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>\n<img-picture src="/cat.png" />',
+    'node_modules/fixture-images/package.json': JSON.stringify({ name: 'fixture-images', exports: { './*': './src/*' }, clarusjs: { components: './src', prefix: 'img' } }),
+    'node_modules/fixture-images/src/picture.tscl': '@input src: string\n<img [src]="src" alt="" loading="lazy" decoding="async" />',
+  })
+  const images = definePlugin({ name: 'clarusjs-images', clarusjs: { setup(ctx) {
+    ctx.extend({ components: { libraries: ['fixture-images'] }, headers: { '/img/*': { 'Cache-Control': 'public, max-age=86400' } } })
+  } } })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(), images] })).buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toMatch(/<img[^>]*src="\/cat\.png"[^>]*loading="lazy"/)
+  expect(readFileSync(resolve(root, 'dist/client/_headers'), 'utf8')).toMatch(/\/img\/\*\n\s+Cache-Control: public, max-age=86400/)
+}, 120_000)
