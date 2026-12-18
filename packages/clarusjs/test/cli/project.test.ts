@@ -87,7 +87,9 @@ test("setup gets the config's root, and a thrown non-Error is reported too", asy
     '',
   ].join('\n'))
   mkdirSync(resolve(root, 'site'))
-  const project = await loadProject(root)
+  const link = `${root}-link` // the root by another name, as Windows' short paths give it on CI
+  symlinkSync(root, link, 'junction')
+  const project = await loadProject(link)
   expect(project.setupError).toBe('not ready')
   expect(project.provides?.[0]?.module).toBe(resolve(realpathSync.native(root), 'site/server.js'))
 }, 30_000)

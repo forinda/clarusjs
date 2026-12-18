@@ -1,7 +1,7 @@
 // #602: environment variables. Server code reads .env's variables from process.env (dev and build), the browser gets
 // VITE_ ones through import.meta.env, and the `env` option names the required ones: the build fails without them, and
 // .clarusjs/env.d.ts types them.
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder } from 'vite'
@@ -95,7 +95,8 @@ test('envDir: false loads no .env file, and still fails the build on a missing r
 })
 
 test('plugins.d.ts names each provided module so TypeScript finds it from .clarusjs/', () => {
-  const root = mkdtempSync(resolve(tmpdir(), 'clarus-ptypes-'))
+  // Real paths, as registered modules are (Windows' short paths on CI aren't)
+  const root = realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-ptypes-')))
   writePluginTypes(root, [
     { module: resolve(root, "o'brien/server.ts") }, // a quote in the path
     { module: pathToFileURL(resolve(root, 'x/request.js')).href }, // a file: URL string

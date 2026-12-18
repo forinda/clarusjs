@@ -3,7 +3,7 @@
 // Node only: plugins run at build and dev time, never in a browser.
 import { realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Plugin } from 'vite'
 import { segmentParam } from './server/handler.ts'
@@ -169,7 +169,7 @@ export type ConfigHook = { owner: string; run: (options: Readonly<ClarusOptions>
 const modulePath = (module: string | URL) => {
   const file = module instanceof URL ? fileURLToPath(module) : module
   for (const ext of ['', '.mjs', '.js', '.mts', '.ts']) { try { return realpathSync.native(file + ext) } catch {} }
-  return file
+  try { return join(realpathSync.native(dirname(file)), basename(file)) } catch { return file } // not there yet: its folder
 }
 
 /** @internal What the plugins' setup registered. */
