@@ -101,3 +101,12 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
   }
   return out
 }
+
+/** A deep copy, frozen: what config hooks read (functions, such as a page source's toTscl, are kept as they are). */
+export function frozenCopy<T>(value: T): T {
+  if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy)) as T
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.freeze(Object.fromEntries(Object.entries(value).map(([k, v]) => [k, frozenCopy(v)]))) as T
+  }
+  return value
+}
