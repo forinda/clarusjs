@@ -46,7 +46,7 @@ Copy it into `src/components/ui/` as `swipe.css`. It's the same as `@clarusjs/ui
 ## Styling
 
 - **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` you write on the element stay; the behaviour adds only its `data-*` state and an inline `transform` while it moves.
-- **Selectors:** a swipeable element has `data-swipe` (its axis), and `data-swiping` while it moves.
+- **Selectors:** a swipeable element has `data-swipe` (its axis), and `data-swiping` while it moves; in a bottom or top sheet (`dialog[data-side][data-swipe='y']`), its `sheet-handle` part takes the touch drag and the rest scrolls.
 - **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
 
 ## Needs
