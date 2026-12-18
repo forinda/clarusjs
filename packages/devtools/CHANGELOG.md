@@ -1,5 +1,15 @@
 # @clarusjs/devtools
 
+## 0.3.0
+
+### Minor Changes
+
+- [#1680](https://github.com/forinda/clarusjs/pull/1680) [`3363ffd`](https://github.com/forinda/clarusjs/commit/3363ffd7363c28702815fc6cba288e4197fe04c2) Thanks [@forinda](https://github.com/forinda)! - With Vite DevTools, the dock gets a "Pick a component" button: it turns on the page's picker, and a click on the page opens the clarusjs panel on that component, even when the panel hadn't opened yet or showed another tab. The clarusjs entry shows the error count from the last diagnostics as a red badge.
+
+- [#1682](https://github.com/forinda/clarusjs/pull/1682) [`e6fd3fc`](https://github.com/forinda/clarusjs/commit/e6fd3fc8aac10829865b7c5f870615b797205ef5) Thanks [@forinda](https://github.com/forinda)! - A Head and SEO tab: the page's head checked the way search engines and social sites read it (title and its length, description, canonical, `og:image` as a full URL, `og:title`, `lang`, `robots`, JSON-LD), with a preview of its search result and social card.
+
+- [#1681](https://github.com/forinda/clarusjs/pull/1681) [`e118e10`](https://github.com/forinda/clarusjs/commit/e118e10c19b83643f67c6cf4a8bc664f1f1d151c) Thanks [@forinda](https://github.com/forinda)! - The panel's new look, from the approved design: an icon rail of tabs (↑ ↓ move between them, each name shown on hover), a header naming the tab shown, and the error count from the last check on the Diagnostics icon. In a wide panel (the Vite DevTools dock), the Page tab shows the component list and the selected component side by side.
+
 ## 0.2.0
 
 ### Minor Changes
