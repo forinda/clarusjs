@@ -27,8 +27,8 @@ test("only class attributes are read: a class in a component is built on the the
   writeFileSync(resolve(dir, 'part.tscl'), '{{-- hidden block --}}\n<nav class="bg-accent-soft text-muted {{ x }}" hidden>visible contents</nav>\n')
   expect(classes(dir)).toEqual(['bg-accent-soft', 'text-muted'])
   const css = readFileSync(resolve(root, 'src/theme.css'), 'utf8')
-  expect(css).toMatch(/\.bg-accent-soft \{\s*background-color: var\(--accent-soft\);/)
-  expect(css).toMatch(/\.text-accent \{\s*color: var\(--accent\);/) // the version menu's current version
+  expect(css).toMatch(/\.bg-accent-soft \{\s*background-color: var\(--td-accent-soft\);/)
+  expect(css).toMatch(/\.text-accent \{\s*color: var\(--td-accent\);/) // the version menu's current version
   expect(css).not.toContain('tw\\:')
 })
 
@@ -128,4 +128,21 @@ test('Bridge defines --ui-mesh (a hairline grid) and --ui-web (spokes and rings)
   expect(root).toMatch(/--ui-mesh:[^;]*linear-gradient[^;]*linear-gradient/)
   expect(root).toMatch(/--ui-web:[^;]*repeating-conic-gradient[^;]*repeating-radial-gradient/)
   expect(bare('src/styles/theme.css')).not.toMatch(/--ui-(mesh|web):/) // the theme itself has no ground
+})
+
+// #1707: the theme reads its own --td-* tokens; the old names (--bg, --accent…) are what they default to, so a site
+// setting either keeps working. Each part has its own background and text tokens, defaulting to the page's.
+test('#1707: every colour the theme reads is a --td-* token; each defaults to its old name; parts have their own', () => {
+  const built = readFileSync(resolve(import.meta.dirname, '../src/theme.css'), 'utf8')
+  const old = ['bg', 'fg', 'muted', 'rule', 'accent', 'surface', 'accent-soft', 'code-bg']
+  for (const name of old) expect(built, `--td-${name}`).toContain(`--td-${name}: var(--${name})`)
+  // read only where an old token is defined (the derived ones, in light and dark) or aliased
+  const reads = [...built.matchAll(/^.*var\(--(?:accent-soft|code-bg|bg|fg|muted|rule|accent|surface)[,)].*$/gm)].map((m) => m[0].trim())
+  expect(reads.filter((line) => !/^--(?:td-)?(?:accent-soft|code-bg|bg|fg|muted|rule|accent|surface|line-highlight)\s*:/.test(line))).toEqual([])
+  // each defaulting to what the part shows today: the page's background, its text (the footer's muted)
+  for (const part of ['header', 'sidebar', 'toc', 'footer']) {
+    expect(built).toContain(`--td-${part}-bg: var(--td-bg)`)
+    expect(built).toContain(`--td-${part}-fg: var(--td-${part === 'footer' ? 'muted' : 'fg'})`)
+    expect(built, part).toMatch(new RegExp(`background: var\\(--td-${part}-bg\\)`))
+  }
 })

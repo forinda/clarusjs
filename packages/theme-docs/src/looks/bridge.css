@@ -27,15 +27,15 @@
   --radius-lg: 0px;
   --radius-xl: 0px;
   /* Floating things keep a border and lose the soft shadow. */
-  --ui-shadow: 0 0 0 1px var(--rule);
+  --ui-shadow: 0 0 0 1px var(--td-rule);
   /* Ground textures, for a site to paint as patches behind a hero or a band (background: var(--ui-mesh); masked to fade
      out): a hairline grid, and a web of spokes and rings. Unset without a look. */
   --ui-mesh:
-    linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(to bottom, var(--rule) 1px, transparent 1px) 0 0 / 48px 48px;
+    linear-gradient(to right, var(--td-rule) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(to bottom, var(--td-rule) 1px, transparent 1px) 0 0 / 48px 48px;
   --ui-web:
-    repeating-conic-gradient(from 0deg at 50% 50%, var(--rule) 0deg 0.4deg, transparent 0.4deg 15deg),
-    repeating-radial-gradient(circle at 50% 50%, transparent 0 47px, var(--rule) 47px 48px);
+    repeating-conic-gradient(from 0deg at 50% 50%, var(--td-rule) 0deg 0.4deg, transparent 0.4deg 15deg),
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 47px, var(--td-rule) 47px 48px);
 }
 
 @layer components.theme-docs-look {
@@ -59,14 +59,14 @@
   width: 0.36em;
   height: 0.36em;
   margin: 0 0.5em 0.12em 0.08em;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--td-accent);
   transform: rotate(45deg);
 }
 /* The crumb as a readout. */
-.td-crumb { font: 500 var(--text-xs)/1.4 var(--mono); letter-spacing: 0; color: var(--muted); }
+.td-crumb { font: 500 var(--text-xs)/1.4 var(--mono); letter-spacing: 0; color: var(--td-muted); }
 
 /* On this page: a rail with a node per heading. */
-.td-toc ul { position: relative; padding-left: 16px; border-left: 1px solid var(--rule); }
+.td-toc ul { position: relative; padding-left: 16px; border-left: 1px solid var(--td-rule); }
 .td-toc li { position: relative; }
 .td-toc li::before {
   content: '';
@@ -75,12 +75,12 @@
   left: -21px;
   width: 7px;
   height: 7px;
-  border: 1px solid var(--rule);
-  background: var(--bg);
+  border: 1px solid var(--td-rule);
+  background: var(--td-bg);
   transform: rotate(45deg);
 }
 .td-toc li.sub::before { left: -7px; width: 5px; height: 5px; }
-.td-toc li:has(a:hover)::before, .td-toc li:has(a:focus-visible)::before { border-color: var(--accent); background: var(--accent); }
+.td-toc li:has(a:hover)::before, .td-toc li:has(a:focus-visible)::before { border-color: var(--td-accent); background: var(--td-accent); }
 
 /* Sidebar: the current page is marked by its rule, not a filled box. */
 .td-sidebar a[aria-current='page'] { background: transparent; }

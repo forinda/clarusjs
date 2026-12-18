@@ -37,7 +37,11 @@ export function holds(group: Group, path: string): boolean {
  * A top-level section. `switch: false` leaves it out of the phone drawer's switch (#370; link it with `menuLinks`).
  * `menu`: sections with the same menu name share one header entry, a menu of their links (#1354).
  */
-export type Section = { key: string; title: string; href: string; switch?: boolean; menu?: string; groups: readonly Group[] }
+export type Section = {
+  key: string; title: string; href: string; switch?: boolean; menu?: string; groups: readonly Group[]
+  /** The section's own accent (#1707): a colour, or one each for light and dark. Its pages carry it on `<body>`, with `data-section`. */
+  accent?: string | { light: string; dark: string }
+}
 
 /** One header entry: a section, or (`menu` set) the sections that share that menu name. */
 export type TopEntry = { menu?: string; sections: Section[] }
@@ -150,6 +154,17 @@ const none: Item = { title: '', href: '' }
 const flat = (section: Section) => section.groups.flatMap((g) => pagesIn(g.items))
 
 /** The section a page belongs to ('' for pages outside every section, like a home page). */
+/**
+ * The style `<body>` carries on a page of a section with an accent (#1707): `--td-accent`, and its tint from it on the
+ * same element. Undefined elsewhere. On `<body>`, so a fragment swap or a client navigation brings the new page's.
+ */
+export function sectionAccent(sections: readonly Section[], path: string): string | undefined {
+  const accent = sections.find((s) => s.key === sectionKey(sections, path))?.accent
+  if (!accent) return undefined
+  const value = typeof accent === 'string' ? accent : `light-dark(${accent.light}, ${accent.dark})`
+  return `--td-accent: ${value}; --td-accent-soft: color-mix(in oklch, var(--td-accent) 12%, var(--td-bg))`
+}
+
 export function sectionKey(sections: readonly Section[], path: string): string {
   // Not linked from any sidebar item: the section named by the page's first path segment (#1685), as VitePress does
   return (sections.find((s) => flat(s).some((i) => i.href === path)) ?? sections.find((s) => s.key === path.split('/')[1]))?.key ?? ''

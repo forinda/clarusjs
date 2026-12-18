@@ -17,23 +17,23 @@
   /* Each kind reads a token, so a site retints callouts from its CSS (#1167): --callout-<kind> for the edge,
      --callout-<kind>-soft for the background. The defaults are the theme's. */
   :scope {
-    border-left: 3px solid var(--callout-info, var(--accent));
-    background: var(--callout-info-soft, var(--accent-soft));
+    border-left: 3px solid var(--callout-info, var(--td-accent));
+    background: var(--callout-info-soft, var(--td-accent-soft));
     padding: 12px 16px;
     border-radius: 0 var(--ui-radius-md, 8px) var(--ui-radius-md, 8px) 0;
     margin: 24px 0;
   }
   .tip {
     border-left-color: var(--callout-tip, #2f9e6e);
-    background: var(--callout-tip-soft, var(--accent-soft));
+    background: var(--callout-tip-soft, var(--td-accent-soft));
   }
   .warning {
     border-left-color: var(--callout-warning, #c98a12);
-    background: var(--callout-warning-soft, var(--accent-soft));
+    background: var(--callout-warning-soft, var(--td-accent-soft));
   }
   .danger {
     border-left-color: var(--callout-danger, #d0453b);
-    background: var(--callout-danger-soft, var(--accent-soft));
+    background: var(--callout-danger-soft, var(--td-accent-soft));
   }
   .callout-title {
     margin: 0 0 4px;
