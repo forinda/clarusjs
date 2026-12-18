@@ -5417,3 +5417,19 @@ test('#916·5: the current page is scrolled into view in the sidebar, and in the
     return [bar.scrollTop > 0, document.activeElement!.getAttribute('aria-label'), at.top >= box.top && at.bottom <= box.bottom]
   })).toEqual([true, 'Close the menu', true])
 })
+
+test('#1709: at 320px no page scrolls sideways (long headings and their code wrap)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  for (const path of ['/reference/content', '/reference/navigation']) {
+    await page.goto(path)
+    const wide = await page.evaluate(() => {
+      const W = document.documentElement.clientWidth
+      // Anything past the right edge that no scroll box of its own holds
+      const scrolls = (e: Element) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(p).overflowX)) return true; return false }
+      return [...document.body.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > W + 1 && !scrolls(e))
+        .slice(0, 3).map((e) => `${e.tagName.toLowerCase()}#${e.id}.${e.className}: ${(e.textContent ?? '').slice(0, 40)}`)
+    })
+    expect(wide, path).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320)
+  }
+})

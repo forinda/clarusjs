@@ -687,6 +687,9 @@
     border-radius: var(--ui-radius-sm, 4px);
     overflow-wrap: break-word;
   }
+  .td-content :is(h1, h2, h3, h4) {
+    overflow-wrap: anywhere;
+  }
   pre {
     background: var(--code-bg);
     border: 1px solid var(--rule);
@@ -814,7 +817,7 @@
   }
   .td-pager {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
     margin-top: 20px;
   }
@@ -828,6 +831,7 @@
     text-decoration-line: none;
     padding: 12px 14px;
     border-radius: var(--ui-radius-md, 8px);
+    overflow-wrap: anywhere;
   }
   .td-pager a:hover {
     border-color: var(--accent);
