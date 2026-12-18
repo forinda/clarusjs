@@ -1,5 +1,39 @@
 # clarusjs
 
+## 0.33.0
+
+### Minor Changes
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`17298db`](https://github.com/forinda/clarusjs/commit/17298dbeb05ef94546be740db643b4a650ddade8) Thanks [@forinda](https://github.com/forinda)! - `clarusjs migrate` renames `@for` items and aliases named `__cl_…` (deprecated in an island's `@for`, an error from the next minor): `__cl_row` becomes `row`, or `row_` when the file already uses `row`. The warning now names `clarusjs migrate`.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`5f80527`](https://github.com/forinda/clarusjs/commit/5f80527db27ab8b2345d401de24b6cadc6bf3f27) Thanks [@forinda](https://github.com/forinda)! - `<slot [name]="…">` is a compile error ("a slot's name is fixed: write name=\"…\""). It used to pass data called `name` to the default slot, which read like a dynamic slot name and silently wasn't. Data for a fill takes another name, `[item]="…"` ([#862](https://github.com/forinda/clarusjs/issues/862)).
+
+### Patch Changes
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`464821c`](https://github.com/forinda/clarusjs/commit/464821c9f52f8ab2274fe4a32006744c0bb87cb3) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` types an input named like a passed attribute (`id`, `role`, `lang`…) by the component's own declaration: `defProps<{ id: number }>()` with `<userCard [id]="42">` was `Type 'number' is not assignable to type 'never'` ([#870](https://github.com/forinda/clarusjs/issues/870)).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`159c784`](https://github.com/forinda/clarusjs/commit/159c78416616bb8e39db65d14793094474b4804a) Thanks [@forinda](https://github.com/forinda)! - Client routes keep their layout's stylesheets: the shell links the CSS a layout (or page) imports in its script, built into its chunk and linked on no page before, and keeps the `<link rel="stylesheet">` and `<style>` written in the layout's `<head>` ([#905](https://github.com/forinda/clarusjs/issues/905)).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`e22a535`](https://github.com/forinda/clarusjs/commit/e22a5356352cc1fd9e26393f47cdbb5cb6d98d19) Thanks [@forinda](https://github.com/forinda)! - `vite dev`: tags a Vite plugin adds to a page with `head-prepend` or `body-prepend` (the default is `head-prepend`) now go before the page's own head or body content, as Vite places them, instead of at the end.
+
+- [#1677](https://github.com/forinda/clarusjs/pull/1677) [`500661e`](https://github.com/forinda/clarusjs/commit/500661e18833ab590d5f027876b7364a20f1957e) Thanks [@forinda](https://github.com/forinda)! - Dev pages now get what other Vite plugins add with `transformIndexHtml`, such as the Vite DevTools dock: clarusjs runs Vite's page hook and adds its tags to every full page in dev. **Behaviour change:** plugins that add tags to pages now do so on clarusjs pages in dev. Built pages are unchanged (they don't run the hook), and the hook's additions are copied in, never applied to the page's own markup.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`519eb84`](https://github.com/forinda/clarusjs/commit/519eb84732838a4bd9a1692010a0622769dc59fe) Thanks [@forinda](https://github.com/forinda)! - The endpoint manifest (devtools, OpenAPI) keeps a zod default that holds a bigint or a Date inside an object or array, as the strings JSON carries. A client route's shell also finds its layout's CSS when the project is reached through a path Vite resolves differently (a Windows short name).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`371d7ae`](https://github.com/forinda/clarusjs/commit/371d7aede04c4e05d73d9624101c32e360de4df7) Thanks [@forinda](https://github.com/forinda)! - `clarusjs/forms`: a server error on a list row follows its row when rows above it are removed or the rows reorder (rows are matched by identity), and goes when its row is removed. It used to stay on the old index, showing on another row, or vanish ([#860](https://github.com/forinda/clarusjs/issues/860)).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`5e35e94`](https://github.com/forinda/clarusjs/commit/5e35e94663d00843a66742c07290a2a3d08631b6) Thanks [@forinda](https://github.com/forinda)! - `clarusjs/forms`: a native `<button type="reset">` (or `form.reset()` in the DOM) resets the form's state as `reset()` does: values back to the start, errors and touched fields cleared. The browser used to reset the fields alone, so they no longer showed the state ([#857](https://github.com/forinda/clarusjs/issues/857)).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`d369720`](https://github.com/forinda/clarusjs/commit/d3697208f6ab814c8a1e1f2270031ed821f7d8cf) Thanks [@forinda](https://github.com/forinda)! - `clarusjs/forms`: a field named like an `Object.prototype` member (`constructor`, `valueOf`, `toString`) validates like any other. It used to read `Object`'s own member as its error, so the form never became valid ([#860](https://github.com/forinda/clarusjs/issues/860)).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`13e64dd`](https://github.com/forinda/clarusjs/commit/13e64ddf554c59fb3db26ae2e3856b4f1f75782f) Thanks [@forinda](https://github.com/forinda)! - clarusjs/forms: a native reset button also puts the form's controls that the engine doesn't bind (no two-way binding) back to their HTML defaults, as the browser's own reset would. The forms budget is now 4,600 B gzip (was 4,520).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`6615c45`](https://github.com/forinda/clarusjs/commit/6615c45d1a2b96c109d392ce2a0938fd611666c6) Thanks [@forinda](https://github.com/forinda)! - clarusjs/forms: a server error on a list field is kept when another field in the same row is edited (a two-way binding copies the row), and equal plain values in a list keep their own errors.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`2bb844d`](https://github.com/forinda/clarusjs/commit/2bb844d0b52252ee2c254acd639ee1a25d581c2d) Thanks [@forinda](https://github.com/forinda)! - The endpoint manifest (devtools, `api.openapi`) describes a zod `Date` as an ISO date-time string and a `bigint` as a string of digits, the way JSON and a query carry them, defaults included. Before, one such field made its whole part's JSON Schema fail. A plain `z.date()` or `z.bigint()`, which can't arrive as JSON, is noted with the `z.coerce` schema that can.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`70a953d`](https://github.com/forinda/clarusjs/commit/70a953dcf1f1f8a23eca76beac0c3deaf0ce1efe) Thanks [@forinda](https://github.com/forinda)! - `clarusjs migrate`: renaming an `@for` name that starts with `__cl_` keeps property reads, quoted keys and object keys that share the name, inserts a new name with `$` in it literally, and gives `item` when the rest of the name isn't a valid loop name (`__cl_1`, `__cl_$index`).
+
 ## 0.32.0
 
 ### Minor Changes

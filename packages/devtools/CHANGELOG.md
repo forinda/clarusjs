@@ -1,5 +1,23 @@
 # @clarusjs/devtools
 
+## 0.2.0
+
+### Minor Changes
+
+- [#1677](https://github.com/forinda/clarusjs/pull/1677) [`6e855b2`](https://github.com/forinda/clarusjs/commit/6e855b2a9dd0094bbdf52d9eba05db3c91a429f3) Thanks [@forinda](https://github.com/forinda)! - With Vite DevTools in the app (`devtools: { enabled: true }`, `@vitejs/devtools`), the clarusjs devtools are an entry in its dock instead of a button of their own: the entry opens the same panel, and the picker and Page tab work as before. Without Vite DevTools nothing changes.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`2bb844d`](https://github.com/forinda/clarusjs/commit/2bb844d0b52252ee2c254acd639ee1a25d581c2d) Thanks [@forinda](https://github.com/forinda)! - The endpoint runner shows the request as code in two tabs, `fetch` and `curl` (the whole URL), each with its own Copy button, kept in step with the form; a Run button beside the tabs sends it. Reset is now "Reset to the schema's defaults". The body is prefilled from the schema's defaults, and a string by its format: a date-time as the current time, a date as today, an email, a URL or a UUID that passes. Shared headers, kept across reloads, go with every endpoint's request under its own.
+
+### Patch Changes
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`e2a8a37`](https://github.com/forinda/clarusjs/commit/e2a8a37ffd0b6605e59c69d3eb33e3c5cd0a49a7) Thanks [@forinda](https://github.com/forinda)! - The devtools button and the panel's header show the clarusjs logo in place of the "cl" lettering.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`030e9af`](https://github.com/forinda/clarusjs/commit/030e9afff6938d962bc5cf352862b4c99ef08d90) Thanks [@forinda](https://github.com/forinda)! - The endpoint runner keeps working when browser storage is blocked. An endpoint's own header replaces a shared one whatever the case of its name. Copy as curl sends the body as typed with `--data-raw` (a body starting with `@` is no longer read from a file) and uses `--head` for HEAD; both copies keep the body exactly as typed, so large numbers aren't rounded. The copy names the shared headers it includes.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`1169873`](https://github.com/forinda/clarusjs/commit/1169873ae92b6defb0bd8699f8c078c24a1d1316) Thanks [@forinda](https://github.com/forinda)! - The READMEs are laid out for reading: the clarusjs logo, links and a screenshot up top, then install and a first example, then a section per topic, tokens and parts in tables with their defaults, and code blocks for what you copy.
+- Updated dependencies [[`464821c`](https://github.com/forinda/clarusjs/commit/464821c9f52f8ab2274fe4a32006744c0bb87cb3), [`159c784`](https://github.com/forinda/clarusjs/commit/159c78416616bb8e39db65d14793094474b4804a), [`e22a535`](https://github.com/forinda/clarusjs/commit/e22a5356352cc1fd9e26393f47cdbb5cb6d98d19), [`500661e`](https://github.com/forinda/clarusjs/commit/500661e18833ab590d5f027876b7364a20f1957e), [`519eb84`](https://github.com/forinda/clarusjs/commit/519eb84732838a4bd9a1692010a0622769dc59fe), [`371d7ae`](https://github.com/forinda/clarusjs/commit/371d7aede04c4e05d73d9624101c32e360de4df7), [`5e35e94`](https://github.com/forinda/clarusjs/commit/5e35e94663d00843a66742c07290a2a3d08631b6), [`d369720`](https://github.com/forinda/clarusjs/commit/d3697208f6ab814c8a1e1f2270031ed821f7d8cf), [`13e64dd`](https://github.com/forinda/clarusjs/commit/13e64ddf554c59fb3db26ae2e3856b4f1f75782f), [`6615c45`](https://github.com/forinda/clarusjs/commit/6615c45d1a2b96c109d392ce2a0938fd611666c6), [`2bb844d`](https://github.com/forinda/clarusjs/commit/2bb844d0b52252ee2c254acd639ee1a25d581c2d), [`70a953d`](https://github.com/forinda/clarusjs/commit/70a953dcf1f1f8a23eca76beac0c3deaf0ce1efe), [`17298db`](https://github.com/forinda/clarusjs/commit/17298dbeb05ef94546be740db643b4a650ddade8), [`5f80527`](https://github.com/forinda/clarusjs/commit/5f80527db27ab8b2345d401de24b6cadc6bf3f27)]:
+  - clarusjs@0.33.0
+
 ## 0.1.1
 
 ### Patch Changes

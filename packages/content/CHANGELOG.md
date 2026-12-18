@@ -1,5 +1,17 @@
 # @clarusjs/content
 
+## 0.15.0
+
+### Minor Changes
+
+- [#1686](https://github.com/forinda/clarusjs/pull/1686) [`2dfb419`](https://github.com/forinda/clarusjs/commit/2dfb41954d72f60a4761877a312310efb86f0b5a) Thanks [@forinda](https://github.com/forinda)! - `markdown({ slugify })` makes heading ids with your own function, and `vitepressSlugify` gives VitePress's ids (punctuation becomes `-`: `HTTPS and HTTP/2` → `#https-and-http-2`), so a site moving from VitePress keeps its anchors. The default ids don't change.
+
+### Patch Changes
+
+- [#1686](https://github.com/forinda/clarusjs/pull/1686) [`af2d0a4`](https://github.com/forinda/clarusjs/commit/af2d0a479989915d4624c39ad9ce80d390d6d71a) Thanks [@forinda](https://github.com/forinda)! - A backslash-escaped `\<Name\>` in Markdown is text, as CommonMark says: it no longer fails the build as an unknown component, nor is it imported or kept as a component tag.
+- Updated dependencies [[`464821c`](https://github.com/forinda/clarusjs/commit/464821c9f52f8ab2274fe4a32006744c0bb87cb3), [`159c784`](https://github.com/forinda/clarusjs/commit/159c78416616bb8e39db65d14793094474b4804a), [`e22a535`](https://github.com/forinda/clarusjs/commit/e22a5356352cc1fd9e26393f47cdbb5cb6d98d19), [`500661e`](https://github.com/forinda/clarusjs/commit/500661e18833ab590d5f027876b7364a20f1957e), [`519eb84`](https://github.com/forinda/clarusjs/commit/519eb84732838a4bd9a1692010a0622769dc59fe), [`371d7ae`](https://github.com/forinda/clarusjs/commit/371d7aede04c4e05d73d9624101c32e360de4df7), [`5e35e94`](https://github.com/forinda/clarusjs/commit/5e35e94663d00843a66742c07290a2a3d08631b6), [`d369720`](https://github.com/forinda/clarusjs/commit/d3697208f6ab814c8a1e1f2270031ed821f7d8cf), [`13e64dd`](https://github.com/forinda/clarusjs/commit/13e64ddf554c59fb3db26ae2e3856b4f1f75782f), [`6615c45`](https://github.com/forinda/clarusjs/commit/6615c45d1a2b96c109d392ce2a0938fd611666c6), [`2bb844d`](https://github.com/forinda/clarusjs/commit/2bb844d0b52252ee2c254acd639ee1a25d581c2d), [`70a953d`](https://github.com/forinda/clarusjs/commit/70a953dcf1f1f8a23eca76beac0c3deaf0ce1efe), [`17298db`](https://github.com/forinda/clarusjs/commit/17298dbeb05ef94546be740db643b4a650ddade8), [`5f80527`](https://github.com/forinda/clarusjs/commit/5f80527db27ab8b2345d401de24b6cadc6bf3f27)]:
+  - clarusjs@0.33.0
+
 ## 0.14.0
 
 ### Minor Changes
