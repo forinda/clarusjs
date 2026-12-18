@@ -35,6 +35,14 @@
   :where([data-swipe='y']) {
     touch-action: pan-x;
   }
+  /* A bottom or top sheet scrolls by touch (#863·4): pan-x on it would stop a finger scrolling its content, so it keeps
+     the browser's touch handling and only its handle takes the drag (a mouse drags it from anywhere). */
+  :where(dialog[data-side][data-swipe='y']) {
+    touch-action: auto;
+  }
+  :where(dialog[data-side][data-swipe='y'] [data-part='sheet-handle']) {
+    touch-action: none;
+  }
   /* (A sheet's own rules slide it back, with its opening and closing.) */
   :where([data-swipe]:not([data-swiping], dialog[data-side])) {
     transition: transform var(--ui-duration-normal) var(--ui-ease-standard);

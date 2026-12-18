@@ -10,7 +10,7 @@ for (const entry of registry) {
     expect((await page.goto(path))?.status()).toBe(200)
     await expect(page.locator('h1')).toHaveText(entry.title)
     // After the Source heading: directly, or inside the CSS / Tailwind switch (the CSS file first).
-    const blocks = page.locator('h2#source ~ .code-block pre, h2#source ~ * [data-flavor-code] .code-block:first-of-type pre')
+    const blocks = page.locator(':has(> h2#source) ~ .code-block pre, :has(> h2#source) ~ * [data-flavor-code] .code-block:first-of-type pre')
     for (const [i, f] of entry.files.entries()) {
       const file = readFileSync(resolve(import.meta.dirname, '../src/registry', f), 'utf8').trimEnd()
       expect((await blocks.nth(i).innerText()).trimEnd()).toBe(file)
@@ -114,7 +114,7 @@ for (const entry of registry.filter((e) => e.examples?.length)) {
   test(`${entry.name}: every example is on its page, rendered`, async ({ page }) => {
     await page.goto(`/components/${entry.name}`)
     for (const x of entry.examples!) await expect(page.locator(`[class*="${entry.name}-${x}-demo"]`).first(), x).toBeVisible()
-    expect(await page.locator('.content h3').count()).toBeGreaterThanOrEqual(entry.examples!.length)
+    expect(await page.locator('.td-content h3').count()).toBeGreaterThanOrEqual(entry.examples!.length)
   })
 }
 
@@ -162,7 +162,7 @@ test('sizes: the nearest size wins: a small control inside a large row is small,
     box.dataset.size = 'lg'
     const make = (el: Element, size?: string) => { const c = el.cloneNode(true) as HTMLElement; if (size) c.dataset.size = size; else delete c.dataset.size; box.append(c); return c }
     const cases = [make(input, 'sm'), make(input, 'md'), make(input), make(control, 'sm'), make(control)]
-    document.querySelector('.content')!.append(box)
+    document.querySelector('.td-content')!.append(box)
     return cases.map((c) => Math.round(c.getBoundingClientRect().height))
   })
   expect(heights).toEqual([30, 36, 44, 30, 44])
@@ -173,7 +173,7 @@ test('input: a filled input keeps its warning and error borders; a filled group 
   const colors = await page.evaluate(() => {
     const input = document.querySelector('[data-part="text-input"]')!
     const group = document.querySelector('[data-part="input-group"]')!
-    const root = document.querySelector('.content')!
+    const root = document.querySelector('.td-content')!
     const warn = input.cloneNode() as HTMLElement
     Object.assign(warn.dataset, { variant: 'filled', status: 'warning' })
     const bad = input.cloneNode() as HTMLElement
@@ -780,4 +780,14 @@ test('progress (#910): an indeterminate bar moves (CSS and Tailwind), and under 
       expect(await bar.evaluate((el) => getComputedStyle(el).backgroundImage), path).toContain('repeating-linear-gradient')
     }
   }
+})
+
+test('#863·4: a bottom sheet scrolls by touch (touch-action stays auto on it); its handle takes the drag', async ({ page }) => {
+  await page.goto('/components/sheet')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('#sheet-drawer') }).first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Open the drawer' }).click()
+  const sheet = page.locator('#sheet-drawer')
+  await expect(sheet).toBeVisible()
+  expect(await sheet.evaluate((el) => [el.getAttribute('data-swipe'), getComputedStyle(el).touchAction])).toEqual(['y', 'auto'])
+  expect(await sheet.locator('[data-part="sheet-handle"]').evaluate((el) => getComputedStyle(el).touchAction)).toBe('none')
 })

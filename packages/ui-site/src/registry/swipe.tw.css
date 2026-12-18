@@ -32,6 +32,13 @@
   :where([data-swipe='y']) {
     @apply touch-pan-x;
   }
+  /* A bottom or top sheet scrolls by touch (#863·4): only its handle takes the drag (a mouse drags it from anywhere). */
+  :where(dialog[data-side][data-swipe='y']) {
+    @apply touch-auto;
+  }
+  :where(dialog[data-side][data-swipe='y'] [data-part='sheet-handle']) {
+    @apply touch-none;
+  }
   /* (A sheet's own rules slide it back, with its opening and closing.) */
   :where([data-swipe]:not([data-swiping], dialog[data-side])) {
     @apply [transition:transform_var(--ui-duration-normal)_var(--ui-ease-standard)];
