@@ -46,6 +46,9 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
   // ponytail: counted when the panel asks for diagnostics, not on each save (check type-checks the project, seconds
   // of work on the server's thread); a worker could run it in the background if the badge should be live.
   let dock: DockHandle | void
+  // Vite's base: the Pick module is served through Vite, which answers only under it. The hub calls setup after the
+  // config resolves.
+  let base = '/'
   // Each island's gzip size on a page, from the last build's manifest (#1652); null without a build.
   const shipped = (path: unknown) => {
     if (typeof path !== 'string' || !existsSync(manifest)) return null
@@ -60,12 +63,13 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
     devtools: {
       setup(ctx: HubContext) {
         dock = ctx.docks.register({ id: 'clarusjs', title: 'clarusjs', icon: `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`, type: 'iframe', url: '/__clarusjs/devtools/', category: 'framework', when: 'clientType == embedded' })
-        ctx.docks.register({ id: 'clarusjs:pick', title: 'Pick a component', icon: `data:image/svg+xml,${encodeURIComponent(PICK_ICON)}`, type: 'action', toggle: true, action: { importFrom: `/@id/${PICK}` }, category: 'framework', when: 'clientType == embedded' })
+        ctx.docks.register({ id: 'clarusjs:pick', title: 'Pick a component', icon: `data:image/svg+xml,${encodeURIComponent(PICK_ICON)}`, type: 'action', toggle: true, action: { importFrom: `${base}@id/${PICK}` }, category: 'framework', when: 'clientType == embedded' })
         hub = true
       },
     },
     configResolved(config) {
       manifest = resolve(config.root, config.build.outDir, 'clarusjs-manifest.json')
+      base = config.base || '/'
       host = (config.plugins.find((p) => p.name === 'clarusjs')?.api as { devtools?: Host } | undefined)?.devtools
       if (!host) throw new Error('clarusjsDevtools() needs clarusjs() in the Vite plugins')
       host.client = `@id/${CLIENT}`

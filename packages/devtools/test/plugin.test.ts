@@ -143,6 +143,14 @@ test('#1656: traces and endpoints are allowed; record (the handler\'s own) is no
 // devtools.setup, and the page's client learns from its config module whether that happened.
 type Hooks = { resolveId(id: string): string | undefined; load(id: string): string | undefined; devtools: { setup(ctx: unknown): void } }
 
+test('under a Vite base, Pick imports its module from under the base (Vite answers nothing outside it)', () => {
+  const plugin = clarusjsDevtools() as unknown as Hooks & { configResolved(c: unknown): void }
+  const entries: Record<string, unknown>[] = []
+  plugin.configResolved({ root: '/app', base: '/docs/', build: { outDir: 'dist' }, plugins: [{ name: 'clarusjs', api: { devtools: {} } }] })
+  plugin.devtools.setup({ docks: { register: (entry: Record<string, unknown>) => void entries.push(entry) } })
+  expect(entries[1]).toMatchObject({ action: { importFrom: '/docs/@id/virtual:clarusjs-devtools/pick' } })
+})
+
 test('devtools.setup registers the panel as an iframe dock entry, and Pick as a toggle action', () => {
   const plugin = clarusjsDevtools() as unknown as Hooks
   const entries: Record<string, unknown>[] = []
