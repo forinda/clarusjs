@@ -85,7 +85,7 @@ The Diagnostics tab runs [`clarusjs check`](/guide/type-checking) on the project
 
 ## Plugins: what each one registered {since=0.34.0}
 
-Each clarusjs plugin in the project: its deployment adapter, the build steps it hooks, the options it extends, the keys it [provides](/reference/plugins#provide) at each point (`app` on the server, `useLocals()`, `app` in the browser) and the variables of its [env contract](/reference/env), each **set**, **missing** or **invalid** with what it should be. Never a value: the dev server sends keys and states only. **Refresh** reads them again.
+Each clarusjs plugin in the project: its deployment adapter, the build steps it hooks, the options it extends, the keys it [provides](/reference/plugins#provide) at each point (`app` on the server, `useLocals()`, `app` in the browser) and the variables of its [env contract](/reference/env), each **set**, **missing** or **invalid** with what it should be. Never a value: the dev server sends keys and states only, and shows a problem only for clarusjs's own validators (a `custom()` or another library's message may quote the value). A browser module is named, not run on the dev server. **Refresh** reads them again.
 
 ## In production
 

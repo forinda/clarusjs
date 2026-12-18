@@ -40,7 +40,7 @@ test('each plugin: its adapter, steps, options, provided keys per point and env 
   const report = await api.plugins()
   expect(report).toEqual([
     { name: 'clarusjs-db', steps: ['pages'], options: ['redirects'],
-      provides: { server: ['db'], request: ['session'], browser: ['client'] },
+      provides: { server: ['db'], request: ['session'], browser: ['(browser module: db/browser.ts)'] },
       env: [
         { key: 'T_DB', side: 'server', state: 'set' },
         { key: 'T_POOL', side: 'server', state: 'invalid', problem: 'not a number' },
@@ -49,4 +49,45 @@ test('each plugin: its adapter, steps, options, provided keys per point and env 
     { name: 'clarusjs-quiet', steps: [], options: [], provides: { server: [], request: [], browser: [] }, env: [] },
   ])
   expect(JSON.stringify(report)).not.toMatch(/POOL-VALUE|SESSION-VALUE|db\.test|many/)
+}, 60_000)
+
+test('review: paths from the root, a hung or browser module never stalls or runs, env by who registered it, custom() messages and clashes kept safe', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-report-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/pages/index.tscl', '<h1>Home</h1>')
+  w('acme/hang.ts', 'await new Promise(() => {})\nexport default { never: () => 1 }')
+  w('acme/browser.ts', "globalThis.__clRanBrowserModule = true\nexport default { client: () => 1 }")
+  w('acme/env.ts', "import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ name: 'acme-env', server: { T_JSON: v.custom(JSON.parse) } })")
+  w('other/env.ts', "import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ name: 'other', server: { T_JSON: v.string() } })")
+  mkdirSync(resolve(root, 'node_modules'), { recursive: true })
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  process.env.T_SECRET = 'sk_live_secret'
+  process.env.T_JSON = 'sk_live_secret'
+  const acme = definePlugin({ name: 'vite:acme', clarusjs: { setup(ctx) {
+    ctx.provide.server(resolve(root, 'acme/hang.ts'))
+    ctx.provide.browser(resolve(root, 'acme/browser.ts'))
+    ctx.env(resolve(root, 'acme/env.ts'))
+    ctx.adapter({ id: 'acme-host', package: () => {} })
+  } } })
+  const plugin = clarusjs()
+  const server = await createServer({ root, configFile: false, customLogger: quiet, server: { middlewareMode: true }, plugins: [plugin, acme] })
+  onTestFinished(() => { server.close(); delete process.env.T_JSON })
+  const api = (plugin as unknown as { api: { devtools: DevtoolsApi } }).api.devtools
+  const [report] = await api.plugins()
+  expect(report).toMatchObject({ name: 'vite:acme', adapter: 'acme-host', steps: ['package'],
+    provides: { server: ['(could not load: acme/hang.ts)'], request: [], browser: ['(browser module: acme/browser.ts)'] },
+    env: [{ key: 'T_JSON', side: 'server', state: 'invalid' }] })
+  expect(report!.env[0]).not.toHaveProperty('problem') // custom()'s message may quote the value
+  expect((globalThis as { __clRanBrowserModule?: boolean }).__clRanBrowserModule).toBeUndefined()
+  expect(JSON.stringify(report)).not.toContain(root)
+  expect(JSON.stringify(report)).not.toContain('sk_live')
+
+  // Two contracts with one key and different validators: the plugins still show, with the problem.
+  const other = definePlugin({ name: 'clarusjs-other', clarusjs: { setup(ctx) { ctx.env(resolve(root, 'other/env.ts')) } } })
+  const plugin2 = clarusjs()
+  const server2 = await createServer({ root, configFile: false, customLogger: quiet, server: { middlewareMode: true }, plugins: [plugin2, acme, other] })
+  onTestFinished(() => server2.close())
+  const both = await (plugin2 as unknown as { api: { devtools: DevtoolsApi } }).api.devtools.plugins()
+  expect(both.map((p) => p.name)).toEqual(['vite:acme', 'clarusjs-other'])
+  expect(both[0]!.problem).toBe('T_JSON is declared by acme-env and other with different validators')
 }, 60_000)

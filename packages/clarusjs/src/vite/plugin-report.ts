@@ -1,11 +1,12 @@
 // api.devtools.plugins() (experimental): each clarusjs plugin as devtools shows it, from what its setup registered.
 // Keys and states only: provided values aren't made, env values never leave this file.
+import { basename, isAbsolute, relative, sep } from 'node:path'
 import type { ViteDevServer } from 'vite'
 import { envTable, parseEnv, type EnvContract } from '../env.ts'
 import type { PluginState } from '../plugin.ts'
 
 // One plugin: its build steps, extended options, keys per provide point (a module that can't load here is named
-// instead) and env variables' states.
+// instead) and env variables' states; `problem`: why its env couldn't be read (two contracts clash).
 export type PluginReport = {
   name: string
   adapter?: string
@@ -13,37 +14,59 @@ export type PluginReport = {
   options: string[]
   provides: { server: string[]; request: string[]; browser: string[] }
   env: { key: string; side: 'server' | 'browser'; state: 'set' | 'missing' | 'invalid'; problem?: string }[]
+  problem?: string
 }
 
+// The built-in validators' messages: the only ones shown (a custom() or another library's may quote the value, and
+// the panel is reachable by anyone who can reach the dev server).
+const SAFE = /^(missing|not a number|not a boolean \(true, false, 1, 0\)|not a URL|not one of .*|invalid \(an? [\w@/.-]+ schema\))$/
+const LOAD_MS = 2000
+
 export async function pluginReport(state: PluginState, server: ViteDevServer, contracts: [string, EnvContract<any, any>][]): Promise<PluginReport[]> {
+  const root = server.config.root
+  // A path from the root (devtools answers never hold one outside it); outside the root, its bare name.
+  const named = (module: string) => { const rel = relative(root, module).split(sep).join('/'); return isAbsolute(module) ? (rel.startsWith('..') ? basename(module) : rel) : module }
   const ssr = server.environments.ssr as unknown as { runner: { import(id: string): Promise<{ default?: object }> } }
-  const keys = async (module: string) => {
-    try { // a non-runnable ssr environment (no runner) lands in catch too
-      return Object.keys((await ssr.runner.import(module)).default ?? {})
-    } catch { return [`(could not load: ${module})`] }
-  }
-  const table = contracts.length ? envTable(contracts) : undefined
+  // Server and request modules through the runner the server entry uses (one instance); never waits long.
+  const keys = (module: string) => Promise.race([
+    ssr.runner.import(module).then((m) => Object.keys(m.default ?? {})),
+    new Promise<never>((_, reject) => setTimeout(reject, LOAD_MS).unref?.()),
+  ]).catch(() => [`(could not load: ${named(module)})`])
+  let table: EnvContract['contract'] | undefined
+  let problem: string | undefined
+  try { table = contracts.length ? envTable(contracts) : undefined } catch (e) { problem = (e as Error).message.replace(/^clarusjs: env: /, '') }
   const sources = { server: process.env, browser: server.config.env as Record<string, string> }
-  return Promise.all((state.plugins ?? []).map(async (name): Promise<PluginReport> => {
+  const names = [...new Set(state.plugins ?? [])] // one card per name: plugins sharing one (unnamed ones) share it
+  return Promise.all(names.map(async (name): Promise<PluginReport> => {
     const provides: PluginReport['provides'] = { server: [], request: [], browser: [] }
-    for (const p of state.provides ?? []) if (p.owner === name) provides[p.point].push(...await keys(p.module))
+    for (const p of state.provides ?? []) {
+      if (p.owner !== name) continue
+      // A browser module isn't run here (browser code, maybe with browser-only side effects): named, not read.
+      provides[p.point].push(...(p.point === 'browser' ? [`(browser module: ${named(p.module)})`] : await keys(p.module)))
+    }
     const env: PluginReport['env'] = []
-    for (const side of ['server', 'browser'] as const) {
-      for (const [key, entry] of Object.entries(table?.[side] ?? {})) {
-        if (table!.owners[key] !== name) continue
-        try { parseEnv({ [key]: entry }, name, sources[side]); env.push({ key, side, state: 'set' }) } catch (e) {
-          const problem = (e as Error).message.replace(/^clarusjs: env: [^:]*: /, '')
-          env.push(problem === 'missing' ? { key, side, state: 'missing' } : { key, side, state: 'invalid', problem })
+    // Its variables: those of the contracts it registered (whatever their name), checked against the one table.
+    for (const [owner, contract] of contracts) {
+      if (owner !== name || !table) continue
+      for (const side of ['server', 'browser'] as const) {
+        for (const key of Object.keys(contract.contract[side])) {
+          try { parseEnv({ [key]: table[side][key]! }, '-', sources[side]); env.push({ key, side, state: 'set' }) } catch (e) {
+            const message = (e as Error).message.slice(`clarusjs: env: ${key} (-): `.length)
+            env.push(message === 'missing' ? { key, side, state: 'missing' } : { key, side, state: 'invalid', ...(SAFE.test(message) ? { problem: message } : {}) })
+          }
         }
       }
     }
+    const adapter = state.adapter && state.adapterOwner === name ? state.adapter.id : undefined
+    const mine = (owner: string) => owner === name || owner === adapter
     return {
       name,
-      ...(state.adapter && state.adapterOwner === name ? { adapter: state.adapter.id } : {}),
-      steps: [...new Set([...(state.hooks ?? []).filter((h) => h.owner === name).map((h) => h.step), ...(state.config ?? []).filter((h) => h.owner === name).map(() => 'config')])],
+      ...(adapter ? { adapter } : {}),
+      steps: [...new Set([...(state.hooks ?? []).filter((h) => mine(h.owner)).map((h) => h.step), ...(state.config ?? []).filter((h) => h.owner === name).map(() => 'config')])],
       options: [...new Set((state.extensions ?? []).filter((x) => x.owner === name).flatMap((x) => Object.keys(x.options)))],
       provides,
       env,
+      ...(problem && contracts.some(([o]) => o === name) ? { problem } : {}),
     }
   }))
 }
