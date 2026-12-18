@@ -60,7 +60,8 @@ function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
   if (/json/i.test(type)) return JSON.stringify(body)
   const flat = body && typeof body == 'object' && Object.values(body).every((v) => typeof v == 'string' || (Array.isArray(v) && v.every((x) => typeof x == 'string')))
   if (flat && /urlencoded/i.test(type)) return new URLSearchParams(Object.entries(body as Record<string, string | string[]>).flatMap(([k, v]) => [v].flat().map((x) => [k, x]))).toString()
-  throw new TypeError(`clarusjs: ${req.method} ${req.url}: a body parser already read this ${type || 'request'} body, which can't be sent on as it was (a nested form, multipart); mount clarusjs before body parsers`)
+  // Marked, so the middleware answers it with its message (and no other error's)
+  throw Object.assign(new TypeError(`clarusjs: ${req.method} ${req.url}: a body parser already read this ${type || 'request'} body, which can't be sent on as it was (a nested form, multipart); mount clarusjs before body parsers`), { [Symbol.for('clarusjs.parsed-body')]: true })
 }
 
 /**
