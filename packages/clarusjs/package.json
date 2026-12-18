@@ -49,6 +49,7 @@
     "./server": "./src/server/handler.ts",
     "./vite": "./src/vite/plugin.ts",
     "./plugin": "./src/plugin.ts",
+    "./plugin/testing": "./src/plugin-testing.ts",
     "./manifest": "./src/server/manifest.ts",
     "./views": "./src/server/views.ts",
     "./node": "./src/node/serve.ts",
@@ -137,6 +138,10 @@
       "./plugin": {
         "types": "./dist/plugin.d.ts",
         "default": "./dist/plugin.js"
+      },
+      "./plugin/testing": {
+        "types": "./dist/plugin-testing.d.ts",
+        "default": "./dist/plugin-testing.js"
       },
       "./manifest": {
         "types": "./dist/server/manifest.d.ts",
