@@ -198,7 +198,16 @@ h2 { font-size: var(--text-2xl); margin: 40px 0 12px; }
 /* More room above a heading than below it: it belongs to what follows. Right under an h2, an h3 sits closer. */
 h3 { font-size: var(--text-xl); line-height: 1.3; margin: 32px 0 8px; }
 h4 { font-size: var(--text-body); line-height: 1.3; margin: 24px 0 8px; }
-h2 + h3 { margin-top: 16px; }
+h2 + h3, :is(h2, .heading-wrap:has(> h2)) + .heading-wrap:has(> h3) { margin-top: 16px; }
+/* A heading and its permalink, after it (#916·9a: in the heading, the link doubled its name). The wrapper takes the
+   heading's margins, which would not collapse with its neighbours' inside it. */
+.heading-wrap { display: flex; align-items: baseline; gap: 0.4em; }
+.heading-wrap > :is(h2, h3, h4) { margin: 0; }
+.heading-wrap:has(> h2) { margin: 40px 0 12px; }
+.heading-wrap:has(> h3) { margin: 32px 0 8px; }
+.heading-wrap:has(> h4) { margin: 24px 0 8px; }
+.header-anchor { color: var(--muted); text-decoration: none; font-weight: var(--ui-weight-normal, 400); }
+.header-anchor:hover { color: var(--accent); }
 p, ul, ol { margin: 0 0 16px; }
 li { margin-bottom: 6px; }
 

@@ -1754,7 +1754,12 @@ test('a Markdown page renders in the layout, with anchors, a component and the r
   await page.goto('/guide/what-is-clarusjs')
   await expect(page.locator('h1')).toHaveText(/What is clarusjs\?/)
   await expect(page).toHaveTitle('What is clarusjs? · clarusjs')
-  await expect(page.locator('h2#what-makes-it-different a.header-anchor')).toHaveAttribute('href', '#what-makes-it-different')
+  await expect(page.locator('h2#what-makes-it-different + a.header-anchor')).toHaveAttribute('href', '#what-makes-it-different')
+  // #916·9a: the permalink follows the heading, so the heading is named by its text alone, beside its # on one line
+  await expect(page.getByRole('heading', { level: 2, name: 'What makes it different', exact: true })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Permalink to What makes it different' })).toBeVisible()
+  const [h, a] = await Promise.all(['h2#what-makes-it-different', 'h2#what-makes-it-different + a'].map((s) => page.locator(s).boundingBox()))
+  expect(Math.abs(h!.y + h!.height - (a!.y + a!.height))).toBeLessThan(12) // on the heading's line, not under it
   await expect(page.locator('.td-sidebar a[aria-current="page"]')).toHaveText('What is clarusjs?')
   await expect(page.locator('aside.td-callout.info').filter({ hasText: 'built with clarusjs' })).toContainText('This page is written in Markdown.')
   await expect(page.locator('main li code').first()).toHaveText('<script>')
@@ -1765,8 +1770,8 @@ test('#1497: a heading ending in {#id} has that id, without the suffix in its te
   await page.goto('/docs-sites/links#heading-ids')
   const heading = page.locator('h3#heading-ids')
   await expect(heading).toBeInViewport()
-  await expect(heading).toHaveText(/^Choosing an id\s*#$/)
-  await expect(heading.locator('a.header-anchor')).toHaveAttribute('href', '#heading-ids')
+  await expect(heading).toHaveText('Choosing an id')
+  await expect(page.locator('h3#heading-ids + a.header-anchor')).toHaveAttribute('href', '#heading-ids')
   await expect(page.locator('aside.td-toc a[href="#heading-ids"]')).toHaveText('Choosing an id')
 })
 
@@ -4744,7 +4749,7 @@ test('#658: a lesson picks its layout in frontmatter (split-reverse, stacked-rev
     await page.setViewportSize({ width, height: 900 })
     const id = await open('/learn/pages-and-data')
     await expect(page.locator(`#${id}`)).toBeFocused()
-    const h2 = await box('> h2')
+    const h2 = await box('> .heading-wrap')
     side = await box('.td-step-side'); text = await box('.td-step-text')
     expect(side.y, `${width}px`).toBeGreaterThanOrEqual(h2.y + h2.height - 1)
     expect(text.y, `${width}px`).toBeGreaterThanOrEqual(side.y + side.height - 1)

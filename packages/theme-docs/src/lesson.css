@@ -31,7 +31,8 @@
 .td-lesson :is(p, ul, ol, blockquote) { max-width: var(--content-measure, 68ch); }
 /* The one-step view hides the others: hidden wins over any display a step gets (grid when split). */
 .td-lesson .step[hidden] { display: none !important; }
-.td-lesson .step h2 { margin-top: 24px; }
+.td-lesson .step h2, .td-lesson .step .heading-wrap:has(> h2) { margin-top: 24px; }
+.td-lesson .step .heading-wrap > h2 { margin-top: 0; }
 /* Headings take focus when a step opens (for screen readers). After a click the ring would only mark the title;
    keyboard users keep it, so they can see where focus went. */
 .td-lesson .step h2:focus:not(:focus-visible) { outline: none; }

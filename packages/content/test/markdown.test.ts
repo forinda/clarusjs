@@ -20,7 +20,8 @@ test('without a title in frontmatter, the first heading is the title; headings g
   const out = page('# Getting started\n\n## Install it\n')
   expect(out).toContain('[...]="{ title: \'Getting started\', ')
   expect(out).toContain('<h1 id="getting-started" tabindex="-1">Getting started</h1>') // the title has no anchor link
-  expect(out).toContain('<h2 id="install-it" tabindex="-1">Install it <a class="header-anchor" href="#install-it" aria-label="Permalink to Install it">#</a></h2>')
+  // #916·9a: the link sits after the heading, not in it, so the heading's name is its text alone
+  expect(out).toContain('<div class="heading-wrap"><h2 id="install-it" tabindex="-1">Install it</h2>\n<a class="header-anchor" href="#install-it" aria-label="Permalink to Install it">#</a></div>')
 })
 
 test('template syntax in prose and code stays text: holes, directives and braces are escaped', () => {
@@ -81,14 +82,14 @@ test('heading ids never collide, even with a heading that looks like a numbered 
 test('#1497: a trailing {#id} sets the heading id, and leaves the text, anchor label and On this page', () => {
   const out = page('# Title {#top}\n\n## Install it {#setup}\n\n### Then {#setup}\n')
   expect(out).toContain('<h1 id="top" tabindex="-1">Title</h1>')
-  expect(out).toContain('<h2 id="setup" tabindex="-1">Install it <a class="header-anchor" href="#setup" aria-label="Permalink to Install it">#</a></h2>')
+  expect(out).toContain('<h2 id="setup" tabindex="-1">Install it</h2>\n<a class="header-anchor" href="#setup" aria-label="Permalink to Install it">#</a>')
   expect(out).toContain('<h3 id="setup-1"') // a duplicate explicit id is numbered like a generated one
   expect(out).toContain(`title: 'Title'`)
   expect(out).toContain(`headings: [{ id: 'setup', text: 'Install it', level: 2 }, { id: 'setup-1', text: 'Then', level: 3 }]`)
 })
 
 test('#1497: {#id} counts only at the end, outside code, and only as a valid fragment', () => {
-  const ids = (src: string) => [...page(src).matchAll(/<h2 id="([^"]*)"[^>]*>(.*?) <a/g)].map((m) => [m[1], m[2]])
+  const ids = (src: string) => [...page(src).matchAll(/<h2 id="([^"]*)"[^>]*>(.*?)<\/h2>/g)].map((m) => [m[1], m[2]])
   expect(ids('## Use `{#x}`\n\n## A {#b} c\n\n## Bad {#a b}\n\n## Bad {#a#b}\n\n## Ver {since=0.1.0} {#ver}\n')).toEqual([
     ['use-x', 'Use <code>{#x}</code>'],
     ['a-b-c', 'A {#b} c'],
@@ -99,7 +100,7 @@ test('#1497: {#id} counts only at the end, outside code, and only as a valid fra
 })
 
 test('#1512: an id holds letters, digits, _ . : and -, read before Markdown can split it; others stay text', () => {
-  const ids = (src: string) => [...page(src).matchAll(/<h2 id="([^"]*)"[^>]*>(.*?) <a/g)].map((m) => [m[1], m[2]])
+  const ids = (src: string) => [...page(src).matchAll(/<h2 id="([^"]*)"[^>]*>(.*?)<\/h2>/g)].map((m) => [m[1], m[2]])
   // emphasis would split these, and & % " < would need escaping in an href, search and the link checker
   expect(ids('## A {#_a_}\n\n## B {#__b__}\n\n## C {#v1.2:x-y_z}\n\n## Ü {#über}\n\n## `c` {#code}\n')).toEqual([
     ['_a_', 'A'],
@@ -191,8 +192,8 @@ test('#124: the layout gets the page headings (h2, h3) for its "On this page"', 
 
 test('#157: steps: true wraps each h2 and what follows it in a <section class="step">, the intro stays outside', () => {
   const out = page('---\ntitle: Lesson\nsteps: true\n---\n# Lesson\n\nIntro.\n\n## Read\n\nText.\n\n### Detail\n\nMore.\n\n## Write\n\n```js\nx\n```\n')
-  expect(out).toMatch(/<h1 id="lesson" tabindex="-1">Lesson<\/h1>\n<p>Intro\.<\/p>\n<section class="step" aria-labelledby="read">\n<h2 id="read"/)
-  expect(out).toMatch(/<p>More\.<\/p>\n<\/section>\n<section class="step" aria-labelledby="write">\n<h2 id="write"/)
+  expect(out).toMatch(/<h1 id="lesson" tabindex="-1">Lesson<\/h1>\n<p>Intro\.<\/p>\n<section class="step" aria-labelledby="read">\n<div class="heading-wrap"><h2 id="read"/)
+  expect(out).toMatch(/<p>More\.<\/p>\n<\/section>\n<section class="step" aria-labelledby="write">\n<div class="heading-wrap"><h2 id="write"/)
   expect(out).toMatch(/<\/pre><\/div>\n<\/section>\n<\/cl-layout>/)
   expect(out.match(/<section/g)).toHaveLength(2)
   expect(() => compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'x.tscl', target: 'server' })).not.toThrow()

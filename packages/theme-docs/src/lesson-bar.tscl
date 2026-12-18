@@ -107,7 +107,7 @@
     // stacked-reverse: the heading, then the code, then the text, in the document too (reading order = what you see)
     if (props.layout === 'stacked-reverse') {
       step.classList.add('stacked')
-      const h2 = text.firstElementChild?.matches('h2') ? text.firstElementChild : null
+      const h2 = text.firstElementChild?.matches('h2, .heading-wrap') ? text.firstElementChild : null
       step.prepend(...(h2 ? [h2] : []), aside)
     }
   }
@@ -123,7 +123,7 @@
       if (i === -1) return false
       show(i, false)
       const target = document.getElementById(decodeURIComponent(location.hash.slice(1)))
-      if (target?.matches('.step > h2, .td-step-text > h2')) target.focus()
+      if (target?.matches(':is(.step, .td-step-text) > h2, :is(.step, .td-step-text) > .heading-wrap > h2')) target.focus()
       target?.scrollIntoView()
       return true
     }
