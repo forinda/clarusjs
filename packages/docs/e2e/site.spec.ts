@@ -5362,4 +5362,15 @@ test('#916·5: the current page is scrolled into view in the sidebar, and in the
   await page.goto('/guide/islands')
   await page.locator('.td-menu-button').first().click()
   await expect.poll(inView).toBe(true)
+  // Opened from the keyboard, far down the list: the focused close button stays in view too (the head is sticky)
+  await page.keyboard.press('Escape')
+  await page.goto('/guide/explained')
+  await page.locator('.td-menu-button').first().focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(inView).toBe(true)
+  expect(await page.evaluate(() => {
+    const bar = document.querySelector('.td-sidebar')!
+    const box = bar.getBoundingClientRect(), at = document.activeElement!.getBoundingClientRect()
+    return [bar.scrollTop > 0, document.activeElement!.getAttribute('aria-label'), at.top >= box.top && at.bottom <= box.bottom]
+  })).toEqual([true, 'Close the menu', true])
 })
