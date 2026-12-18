@@ -195,7 +195,7 @@ export type StandardSchemaV1<I = unknown, O = I> = {
 export declare function useLocals(): Locals;
 
 // Env (not exported here, reached from the exports above)
-type Env = Record<string, string | undefined>;
+type Env = Record<string, any>;
 
 // Params (not exported here, reached from the exports above)
 type Params = Record<string, string>;
