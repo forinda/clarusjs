@@ -10,7 +10,7 @@ const CSS = `
 * { box-sizing: border-box; }
 :focus-visible { outline: 2px solid #2f6fed; outline-offset: 2px; }
 .toggle { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 40px; height: 40px; border-radius: 50%;
-  border: 1px solid #c7c7cc; background: #fff; color: inherit; font: 700 13px system-ui, sans-serif; cursor: pointer;
+  border: 1px solid #c7c7cc; background: #fff; color: inherit; display: grid; place-items: center; padding: 0; cursor: pointer; --logo-knock: #fff;
   touch-action: none; box-shadow: 0 2px 8px #0003; }
 /* While the panel is open, the button sits beside it, not over it (a dragged button stays where it was put). */
 .toggle.beside { right: min(calc(min(440px, 100vw) + 16px), calc(100vw - 56px)); }
@@ -38,18 +38,20 @@ const ownerOf = (el: Element): Element | null => {
   return owner && owner.localName !== 'cl-island' && owner.parentElement?.localName === 'cl-island' ? owner.parentElement : owner
 }
 
-/** Adds the devtools to the page, once. */
-export function mount(): void {
+/** Adds the devtools to the page, once. With `hub` (the Vite DevTools dock shows the panel), no button or drawer. */
+export function mount({ hub = false }: { hub?: boolean } = {}): void {
   if (document.querySelector('clarusjs-devtools')) return
   const host = document.createElement('clarusjs-devtools')
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${CSS}</style>
-<button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)">cl</button>
+<button class="toggle" type="button" aria-label="clarusjs devtools" aria-expanded="false" title="clarusjs devtools (Alt+Shift+D)"><svg viewBox="0 0 128 128" width="26" height="26" aria-hidden="true"><path d="M 25 30 H 103 L 114 44 L 64 116 L 14 44 Z" fill="var(--logo-glass, rgba(11, 110, 112, 0.12))" stroke="var(--logo-deep, #0b6e70)" stroke-width="4.5" stroke-linejoin="round"/><path d="M 26 30 H 102" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round"/><path d="M 64 30 V 108" stroke="var(--logo-deep, #0b6e70)" stroke-width="9" stroke-linecap="round" stroke-opacity="0.4"/><path d="M 74 6 H 93 L 66 48 H 84 L 46 76 L 60 56 H 44 Z" fill="var(--logo-bolt, #f2b705)" stroke="var(--logo-deep, #0b6e70)" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-knock, #fbfcfc)" stroke-width="7"/><path d="M 68.5 79 A 5.5 5.5 0 1 0 68.5 87 M 60.5 92 V 102.5 H 67.5" stroke="var(--logo-deep, #0b6e70)" stroke-width="3"/></g></svg></button>
 <aside aria-label="clarusjs devtools" hidden></aside>
 <div class="outline" hidden></div><div class="label" hidden></div>`
   document.body.append(host)
   const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!
   const toggle = $<HTMLButtonElement>('.toggle'), drawer = $<HTMLElement>('aside'), outline = $<HTMLElement>('.outline'), label = $<HTMLElement>('.label')
+  // The hub's dock opens the panel and owns Shift+Alt+D: the picker, its outline and the bridge stay.
+  if (hub) toggle.remove(), drawer.remove()
 
   // What's outlined now, kept in place while the page scrolls.
   let lit: { els: Element[]; text?: string } | null = null
@@ -172,7 +174,7 @@ export function mount(): void {
     if (!open) setPicking(false)
   }
   addEventListener('keydown', (e) => {
-    if (e.altKey && e.shiftKey && e.code === 'KeyD') return e.preventDefault(), setOpen(drawer.hidden !== false)
+    if (!hub && e.altKey && e.shiftKey && e.code === 'KeyD') return e.preventDefault(), setOpen(drawer.hidden !== false)
     if (e.key === 'Escape' && picking) setPicking(false)
   })
 
@@ -180,7 +182,8 @@ export function mount(): void {
   // the routes change, and when a saved file was applied.
   let queued = false
   new MutationObserver(() => {
-    if (queued || drawer.hidden) return
+    // With the hub, the page can't see whether the dock's panel is open: always tell it.
+    if (queued || (!hub && drawer.hidden)) return
     queued = true
     requestAnimationFrame(() => { queued = false; send(EVENTS.changed) })
   }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })

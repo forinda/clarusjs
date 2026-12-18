@@ -472,7 +472,9 @@ test('#683 navigation menu: a nav list of links and triggers; each trigger a pop
 test('#685 sortable list: a named list (one drop zone) of draggable, focusable items in [value]\'s order; an island', async () => {
   const html = await render('sortable-list', { label: 'Priorities', value: ['b', 'a'], labels: { a: 'Alpha', b: 'Beta' } })
   expect(html).toMatch(/^<div data-part="sortable-list"><ul data-drop="list" aria-label="Priorities" data-part="sortable-items">/)
-  expect([...html.matchAll(/<li data-part="sortable-item" data-drag="(\w)" tabindex="0">(\w+)</g)].map((m) => `${m[1]}=${m[2]}`)).toEqual(['b=Beta', 'a=Alpha'])
+  // One Tab stop (#844): the first item's, until rovingFocus moves it; each item says it's sortable and how
+  expect([...html.matchAll(/<li data-part="sortable-item" data-drag="(\w)" tabindex="(-?\d)" aria-roledescription="sortable item" aria-describedby="([\w-]+)">(\w+)</g)].map((m) => `${m[1]}=${m[4]} ${m[2]}`)).toEqual(['b=Beta 0', 'a=Alpha -1'])
+  expect(html).toMatch(/<p id="[\w-]+" hidden>Space picks an item up/)
   expect(statefulOf('sortable-list')).toBe(true)
 })
 

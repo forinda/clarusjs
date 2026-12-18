@@ -1,6 +1,6 @@
 // #1656: the endpoint runner's pieces: a request prefilled from an endpoint's JSON Schemas, sent, and its answer read.
 import { expect, test } from 'vitest'
-import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase } from '../src/runner.ts'
+import { asCurl, asFetch, fillPath, mergeHeaders, readStore, writeStore, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase } from '../src/runner.ts'
 
 test('sampleOf: a value of the schema\'s shape, taking its default, example, const or first choice', () => {
   expect(sampleOf({ type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer', minimum: 18 }, admin: { type: 'boolean' }, tags: { type: 'array', items: { type: 'string' } }, kind: { enum: ['a', 'b'] }, size: { type: 'number', default: 3 }, mail: { type: 'string', examples: ['a@b.c'] }, v: { const: 2 } } }))
@@ -29,7 +29,7 @@ test('toQuery: an object as a query string; arrays repeat, objects as JSON, noth
 
 test('asFetch: the request as a fetch() call to paste', () => {
   expect(asFetch({ method: 'POST', url: '/api/items?x=1', headers: { 'content-type': 'application/json' }, body: '{"name":"a"}' }))
-    .toBe('await fetch("/api/items?x=1", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({"name":"a"}),\n})')
+    .toBe('await fetch("/api/items?x=1", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: "{\\"name\\":\\"a\\"}",\n})')
   expect(asFetch({ method: 'GET', url: '/api/ping', headers: {} })).toBe('await fetch("/api/ping")')
   expect(asFetch({ method: 'POST', url: '/x', headers: {}, body: 'not json' })).toBe('await fetch("/x", {\n  method: "POST",\n  body: "not json",\n})')
 })
@@ -56,4 +56,45 @@ test('withBase: the app base before a site path (#1659 review)', () => {
   expect(withBase('/docs/', '/api/ping?x=1')).toBe('/docs/api/ping?x=1')
   expect(withBase('/docs/', '/')).toBe('/docs/')
   expect(withBase(undefined, '/items/1')).toBe('/items/1')
+})
+
+test('asCurl: the request as a curl command, each part quoted for the shell', () => {
+  expect(asCurl({ method: 'GET', url: 'http://localhost:5173/api/ping', headers: {} })).toBe("curl 'http://localhost:5173/api/ping'")
+  expect(asCurl({ method: 'POST', url: 'http://localhost:5173/api/items', headers: { 'content-type': 'application/json' }, body: '{ "name": "it\'s" }' }))
+    .toBe("curl -X POST 'http://localhost:5173/api/items' \\\n  -H 'content-type: application/json' \\\n  --data-raw '{ \"name\": \"it'\\''s\" }'")
+})
+
+test('sampleOf: a string by its format (a date-time now, a date today) or a digits pattern, so the prefilled request passes', () => {
+  const now = new Date('2026-12-18T10:30:00.000Z')
+  expect(sampleOf({ type: 'object', properties: {
+    at: { type: 'string', format: 'date-time' }, day: { type: 'string', format: 'date' }, id: { type: 'string', pattern: '^-?\\d+$' },
+    mail: { type: 'string', format: 'email' }, link: { type: 'string', format: 'uri' }, plain: { type: 'string' },
+  } }, now)).toEqual({ at: '2026-12-18T10:30:00.000Z', day: '2026-12-18', id: '0', mail: 'user@example.com', link: 'https://example.com', plain: '' })
+  expect(sampleOf({ type: 'string', format: 'uuid' })).toMatch(/^[0-9a-f-]{36}$/)
+})
+
+test('review: the copied request sends the body exactly as typed: no file read, no rounded numbers', () => {
+  const big = '{"id":9007199254740993}'
+  expect(asCurl({ method: 'POST', url: 'http://x/a', headers: {}, body: '@example.txt' })).toContain("--data-raw '@example.txt'")
+  expect(asCurl({ method: 'POST', url: 'http://x/a', headers: {}, body: big })).toContain(`--data-raw '${big}'`)
+  expect(asFetch({ method: 'POST', url: '/a', headers: {}, body: big })).toContain(`body: ${JSON.stringify(big)},`)
+})
+
+test('review: a HEAD request is curl --head, which doesn\'t wait for a body', () => {
+  expect(asCurl({ method: 'HEAD', url: 'http://x/a', headers: {} })).toBe("curl --head 'http://x/a'")
+})
+
+test('review: an endpoint\'s header replaces a shared one whatever the case of its name', () => {
+  expect(mergeHeaders({ Authorization: 'shared', 'x-a': '1' }, { authorization: 'own' })).toEqual({ 'x-a': '1', authorization: 'own' })
+})
+
+test('review: blocked browser storage reads as the fallback and a failed write is ignored', () => {
+  const blocked = { getItem: () => { throw new Error('SecurityError') }, setItem: () => { throw new Error('QuotaExceededError') } }
+  expect(readStore(blocked, 'k', '{}')).toBe('{}')
+  expect(() => writeStore(blocked, 'k', 'v')).not.toThrow()
+  const store = new Map<string, string>()
+  const ok = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }
+  writeStore(ok, 'k', 'v')
+  expect(readStore(ok, 'k', '{}')).toBe('v')
+  expect(readStore(ok, 'none', '{}')).toBe('{}')
 })

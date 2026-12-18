@@ -4,10 +4,14 @@
   400's issues. The last request sent is kept per endpoint and method, in localStorage.
 --}}
 @import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
+@import uiTabs from '@clarusjs/ui-primitives/tabs.tscl'
+@import uiTabList from '@clarusjs/ui-primitives/tab-list.tscl'
+@import uiTab from '@clarusjs/ui-primitives/tab.tscl'
+@import uiTabPanel from '@clarusjs/ui-primitives/tab-panel.tscl'
 <script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
   import { bridge } from '#devtools/bridge.ts'
-  import { asFetch, fillPath, issuesOf, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
+  import { asCurl, asFetch, fillPath, issuesOf, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
 
   const props = defProps<{ /** The endpoint's route pattern. */ pattern: string }>()
 
@@ -20,12 +24,15 @@
   let params = state<{ name: string; value: string }[]>([])
   let query = state('{}')
   let headers = state('{}')
+  // Headers sent with every endpoint's request (a token, say), under each request's own; kept in localStorage.
+  const SHARED = 'clarusjs-devtools:headers'
+  let shared = state('{}') // read in load(): an island starts from the server's state
   let body = state('')
   let hasBody = state(false)
   let notes = state<string[]>([])
   let sending = state(false)
   let problem = state('')
-  let copied = state(false)
+  let copied = state('')
   let answer = state<Answer | null>(null)
   const all = { entry: undefined as EndpointEntry | undefined }
   const KEY = (m: string) => `clarusjs-devtools:run:${props.pattern}:${m}`
@@ -34,6 +41,7 @@
   async function load(pattern: string) {
     answer = null
     problem = ''
+    shared = readStore(localStorage, SHARED, '{}')
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
     if (pattern !== props.pattern) return
     all.entry = entries.find((e) => e.route === pattern)
@@ -56,6 +64,11 @@
     answer = null
   }
 
+  function setShared(value: string) {
+    shared = value
+    writeStore(localStorage, SHARED, value)
+  }
+
   function setParam(name: string, e: Event) {
     params = params.map((p) => (p.name === name ? { name, value: (e.target as HTMLInputElement).value } : p))
   }
@@ -65,6 +78,7 @@
     let q: unknown, h: Record<string, string>
     try { q = JSON.parse(query || '{}') } catch { return 'Query is not JSON.' }
     try { h = JSON.parse(headers || '{}') } catch { return 'Headers are not JSON.' }
+    try { h = mergeHeaders(JSON.parse(shared || '{}'), h) } catch { return 'Shared headers are not JSON.' }
     const url = withBase(bridge()?.base, fillPath(props.pattern, Object.fromEntries(params.map((p) => [p.name, p.value]))) + toQuery(q))
     if (!hasBody) return { url, init: { method, headers: h } }
     if (!Object.keys(h).some((k) => k.toLowerCase() === 'content-type')) h = { 'content-type': 'application/json', ...h }
@@ -93,7 +107,7 @@
         headers: [...res.headers].filter(([n]) => n !== 'server-timing' && n !== 'x-clarusjs-answered-by').map(([name, value]) => ({ name, value })),
         body: shown, issues: issuesOf(parsed),
       }
-      localStorage.setItem(KEY(method), JSON.stringify({ params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body } satisfies Saved))
+      writeStore(localStorage, KEY(method), JSON.stringify({ params: Object.fromEntries(params.map((p) => [p.name, p.value])), query, headers, body } satisfies Saved))
     } catch (err) {
       problem = `The request failed: ${(err as Error).message}`
     } finally {
@@ -101,16 +115,30 @@
     }
   }
 
-  async function copy() {
+  const KINDS = ['fetch', 'curl'] as const
+  // The request as code, kept in step with the form: fetch() with the site path, curl with the whole URL.
+  function code(kind: 'fetch' | 'curl'): string {
     const r = request()
-    if (typeof r === 'string') return void (problem = r)
-    await navigator.clipboard.writeText(asFetch({ method: r.init.method, url: r.url, headers: r.init.headers, body: r.init.body }))
-    copied = true
-    setTimeout(() => { copied = false }, 1500)
+    if (typeof r === 'string') return r
+    const parts = { method: r.init.method, url: r.url, headers: r.init.headers, body: r.init.body }
+    return kind === 'fetch' ? asFetch(parts) : asCurl({ ...parts, url: browser ? new URL(r.url, location.origin).href : r.url })
+  }
+
+  // A copy is pasted into tickets and chats: say which shared headers (a token, say) it carries.
+  function sharedInCopy(): string {
+    let names: string[] = []
+    try { const own = Object.keys(JSON.parse(headers || '{}')).map((k) => k.toLowerCase()); names = Object.keys(JSON.parse(shared || '{}')).filter((k) => !own.includes(k.toLowerCase())) } catch {}
+    return names.length ? `Includes the shared header${names.length > 1 ? 's' : ''} ${names.join(', ')}.` : ''
+  }
+
+  async function copy(kind: 'fetch' | 'curl') {
+    await navigator.clipboard.writeText(code(kind))
+    copied = kind
+    setTimeout(() => { copied = '' }, 1500)
   }
 
   function reset() {
-    localStorage.removeItem(KEY(method))
+    try { localStorage.removeItem(KEY(method)) } catch {}
     prepare(method)
   }
 
@@ -143,6 +171,13 @@
       <span class="dt-label">Headers (JSON)</span>
       <textarea class="dt-input dt-json" rows="2" spellcheck="false" [value]="headers" (input)="headers = $event.target.value"></textarea>
     </label>
+    <details class="dt-shared">
+      <summary class="dt-label">Shared headers <span class="dt-hint">sent with every endpoint</span></summary>
+      <label class="dt-field">
+        <span class="dt-label">Shared headers (JSON)</span>
+        <textarea class="dt-input dt-json" rows="2" spellcheck="false" [value]="shared" (input)="setShared($event.target.value)"></textarea>
+      </label>
+    </details>
     @if (hasBody) {
       <label class="dt-field">
         <span class="dt-label">Body (JSON)</span>
@@ -152,10 +187,33 @@
     @for (note of notes; track note) {
       <p class="dt-hint">{{ note }}</p>
     }
+    <div class="dt-run-code">
+      <ui-tabs id="run-code" label="The request as code" value="fetch">
+        <div class="dt-run-code-head">
+          <ui-tab-list>
+            <ui-tab value="fetch">fetch</ui-tab>
+            <ui-tab value="curl">curl</ui-tab>
+          </ui-tab-list>
+          <button type="submit" class="dt-btn dt-run-play" data-variant="primary" [disabled]="sending || !method">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+            {{ sending ? 'Running…' : 'Run' }}
+          </button>
+        </div>
+        @for (kind of KINDS; track kind) {
+          <ui-tab-panel [value]="kind">
+            <div class="dt-snippet">
+              <pre class="dt-code" [data-testid]="'code-' + kind">{{ code(kind) }}</pre>
+              <button type="button" class="dt-btn dt-copy" [aria-label]="'Copy ' + kind" (click)="copy(kind)">{{ copied === kind ? 'Copied' : 'Copy' }}</button>
+            </div>
+            @if (sharedInCopy()) {
+              <p class="dt-hint" data-testid="shared-in-copy">{{ sharedInCopy() }}</p>
+            }
+          </ui-tab-panel>
+        }
+      </ui-tabs>
+    </div>
     <div class="dt-bar">
-      <button type="submit" class="dt-btn" data-variant="primary" [disabled]="sending">{{ sending ? 'Sending…' : 'Send' }}</button>
-      <button type="button" class="dt-btn" (click)="copy()">{{ copied ? 'Copied' : 'Copy as fetch' }}</button>
-      <button type="button" class="dt-btn" (click)="reset()">Reset</button>
+      <button type="button" class="dt-link" (click)="reset()">Reset to the schema's defaults</button>
       @if (problem) {
         <span class="dt-hint dt-problem" role="alert">{{ problem }}</span>
       }

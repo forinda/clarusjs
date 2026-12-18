@@ -381,6 +381,28 @@ Each static and server page loads the navigation script (`cl-nav`), which
 brings the island loader. It intercepts same-site navigations with the
 Navigation API, swaps the fragment in and calls the loader's attach hook.
 
+### Page and author attributes
+
+Attributes the runtime sets for CSS and tests to read, and attributes authors write for `clarusjs/forms`. They are part
+of the contract like the markers above.
+
+| Part | Meaning |
+|---|---|
+| `data-cl-ready` / `data-cl-error` on `<cl-island>` | set by the loader once the island attached, or when its attach failed |
+| `data-cl-navigating` on `<html>` | while a fragment or client-route navigation runs |
+| `<p id="cl-live">` | the loader's polite live region, made on the first navigation: it announces the new page's title |
+| `<title data-cl-template>` | a page's own title that still takes the title template (a Markdown page without a layout) |
+| `cl-b0`, `cl-b1`… | ids `useId()` makes in the browser (a branch or row it renders); server ids never take this prefix |
+| `data-cl-field`, `data-cl-message`, `data-cl-message="form"` | forms: a field's wrapper, where its message is shown, the form-level message box (written by authors) |
+| `data-cl-step`, `data-cl-steps`, `data-cl-current` | forms: a step of a multistep form (author), the form that has steps and the step shown (set by the engine) |
+
+### Stability
+
+From 1.0, this section changes only additively within a major: a marker or attribute is added, never renamed or given a
+new meaning. HTML and the runtime that reads it ship from the same build, and `<meta name="cl-build">` already stops a
+page from swapping in a fragment with a different build ID (the ID follows the client build, so a deploy that changes
+only server-rendered text keeps it, and its fragments still fit), so there is no per-island version marker.
+
 ## 6. The runtime
 
 Under 6 KB gzip in total (5,758 B, with child components inside islands measured); its budget is a test, `test/build.test.ts`.

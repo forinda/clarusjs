@@ -588,6 +588,28 @@ test('sortable list (#685): the keyboard and the pointer reorder rows; [(value)]
   await expect(order).toHaveText('ship, build, design, test')
 })
 
+test('#844: the sortable list is one Tab stop; arrows move focus, and move the item only once it is picked up', async ({ page }) => {
+  await page.goto('/components/sortable-list')
+  await page.locator('cl-island[c="sortable-list"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const list = page.locator('[data-part="sortable-items"]').first()
+  const items = list.locator('[data-part="sortable-item"]')
+  await expect(items.first()).toHaveAttribute('aria-roledescription', 'sortable item')
+  const help = await items.first().getAttribute('aria-describedby')
+  await expect(page.locator(`[id="${help}"]`)).toContainText('Space')
+  expect(await items.evaluateAll((els) => els.filter((e) => (e as HTMLElement).tabIndex === 0).length)).toBe(1)
+  await items.first().focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(items.nth(1)).toBeFocused()
+  expect(await items.evaluateAll((els) => els.filter((e) => (e as HTMLElement).tabIndex === 0).length)).toBe(1)
+  // picked up, the arrow moves the item and focus stays on it
+  const name = await items.nth(1).getAttribute('data-drag')
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Space')
+  await expect(items.nth(2)).toHaveAttribute('data-drag', name!)
+  await expect(list.locator(`[data-drag="${name}"]`)).toBeFocused()
+})
+
 test('swipe (#686): a row swiped left shows its action, the keyboard reaches it too; a toast swiped away; a sheet dragged closed', async ({ page }) => {
   const drag = async (from: { x: number; y: number }, dx: number, dy = 0) => {
     await page.mouse.move(from.x, from.y)

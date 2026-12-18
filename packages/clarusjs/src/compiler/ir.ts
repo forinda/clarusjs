@@ -537,7 +537,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       // the row. Deprecated, not refused, as others (__cl_foo) worked: an error from the next minor. A loop that renders
       // only on the server has no such row, so its names stay free.
       if (stateful) for (const [name, start] of [[node.item.trim(), node.itemStart], ...node.aliases.map((x) => [x.name, x.start])] as [string, number][]) {
-        if (name.startsWith('__cl_')) warnings.push(new ClarusError(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it (an error from the next minor)`, file, source, start))
+        if (name.startsWith('__cl_')) warnings.push(new ClarusError(`"${name}": names starting with __cl_ are the compiler's in an island's @for: rename it, or run clarusjs migrate (an error from the next minor)`, file, source, start))
       }
       const parent = out
       const parentScope = scopeKey
@@ -730,9 +730,12 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
       const props: { name: string; expr: string }[] = []
       for (const a of node.attrs) {
         if (a.kind === 'static' && a.name === 'name' && typeof a.value === 'string' && a.value) name = a.value
+        // A bound name (#862 item 7) would otherwise be data called "name", given to the default slot: an error, so a
+        // dynamic slot name can be added later without changing what this compiles to.
+        else if (a.kind === 'prop' && a.name === 'name') fail('a slot\'s name is fixed: write name="…" (to pass data to the fill, give it another name, [item]="…")', a.start)
         // What the slot passes to its content (#455): [item]="r".
         else if (a.kind === 'prop' && /^[A-Za-z_$][\w$]*$/.test(a.name)) { readExpr(a.expr, a.start + a.name.length + 4); props.push({ name: a.name, expr: a.expr }) }
-        else fail('<slot> only takes name="…", and the data it passes to its fill as [name]="expression"', a.start)
+        else fail('<slot> only takes name="…", and the data it passes to its fill as [item]="expression"', a.start)
       }
       // Fallback content belongs to this component: its holes read this component's inputs.
       const fallback: IRNode[] = []

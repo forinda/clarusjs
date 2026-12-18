@@ -170,3 +170,38 @@ test('#1048: TypeScript in the template (x!, as) moves with its reads, and the r
   expect(code).toContain('($event.target as HTMLElement).id')
   expect(compile(code, { file: 'user-name.tscl', target: 'client' }).code).not.toContain(' as HTMLElement')
 })
+
+test('an island @for item or alias named __cl_… is renamed (its warning becomes an error in the next minor)', () => {
+  const source = `<script>
+  let rows = state([1, 2])
+</script>
+<ul>
+  @for (__cl_row of rows; track __cl_row; let __cl_n = $index) {
+    <li (click)="rows = [...rows, __cl_row]">{{ __cl_n }}: {{ __cl_row }}</li>
+  }
+</ul>
+`
+  const { code, notes } = migrate(source, 'list.tscl')
+  expect(code).not.toContain('__cl_')
+  expect(code).toContain('@for (row of rows; track row; let n = $index)')
+  expect(code).toContain('rows = [...rows, row]')
+  expect(code).toContain('{{ n }}: {{ row }}')
+  expect(compile(code, { file: 'list.tscl', target: 'client' }).warnings).toEqual([])
+  expect(notes).toEqual(['list.tscl: renamed __cl_row → row, __cl_n → n (names starting with __cl_ are the compiler\'s)'])
+  // a name already used in the file gets a suffix instead
+  expect(migrate(source.replace('let rows', 'let row = state(0)\n  let rows'), 'list.tscl').code).toContain('@for (row_ of rows; track row_')
+})
+
+test('review: the __cl_ loop rename keeps property keys and string keys, and always yields a valid loop name', () => {
+  const island = (loop: string, body: string) => `<script>\n  let rows = state([{ __cl_row: 'A' }])\n</script>\n<ul>\n  @for (${loop}) {\n    <li (click)="rows = [...rows]">${body}</li>\n  }\n</ul>\n`
+  // the binding and its uses are renamed; a property read with a dot or a quoted key is the data's name and stays
+  const keys = migrate(island('__cl_row of rows; track __cl_row', "{{ __cl_row['__cl_row'] }} {{ __cl_row.__cl_row }} {{ String({ ...__cl_row }) }}"), 'k.tscl').code
+  expect(keys).toContain('@for (row of rows; track row)')
+  expect(keys).toContain("{{ row['__cl_row'] }} {{ row.__cl_row }} {{ String({ ...row }) }}") // a spread is renamed
+  expect(keys).toContain("state([{ __cl_row: 'A' }])") // an object key (name, then the colon) stays too
+  // a $ in the new name is inserted literally ($$ is not a replacement pattern)
+  expect(migrate(island('__cl_$$ of rows; track __cl_$$; let $ = $index', '{{ __cl_$$ }}'), 'd.tscl').code).toContain('@for ($$ of rows; track $$; let $ = $index)')
+  // a name that wouldn't be an identifier, or would be an implicit $ name, becomes item
+  expect(migrate(island('__cl_1 of rows; track __cl_1', '{{ __cl_1 }}'), 'n.tscl').code).toContain('@for (item of rows; track item)')
+  expect(migrate(island('__cl_$index of rows; track __cl_$index', '{{ __cl_$index }}'), 'i.tscl').code).toContain('@for (item of rows; track item)')
+})

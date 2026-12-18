@@ -527,6 +527,76 @@ test('soft reload: every HTML page loads the dev script first in <head>, once, e
   }
 }, 30_000)
 
+// A plugin that adds a tag to the page in dev, as the Vite DevTools hub adds its dock.
+const hubTag = (src: string): Plugin => ({ name: 'hub-tag', transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'module', src }, injectTo: 'head' }] })
+
+test("dev pages run Vite's transformIndexHtml: a plugin's head tag is on the page, @vite/client once", async () => {
+  const { s, url } = await devServer((w) => {
+    w('src/pages/doc.tscl', '<!doctype html><html><head><meta charset="utf-8"><script inline type="module" src="/@vite/client"></script><title>D</title></head><body><p>d</p></body></html>\n')
+  }, [hubTag('/__hub.js')])
+  try {
+    for (const path of ['/', '/doc']) {
+      const html = await (await fetch(url + path)).text()
+      expect(html.match(/src="\/__hub\.js"/g), path).toHaveLength(1)
+      expect(html.match(/@vite\/client/g), path).toHaveLength(1)
+      expect(html, path).toMatch(/<head>(<meta charset="utf-8">)?<script type="module" src="\/cl-dev\.js"><\/script>/)
+    }
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('review: transformIndexHtml tags keep their place: head-prepend before the page\'s head, body-prepend before its body, appends at the ends', async () => {
+  const placed: Plugin = { name: 'placed', transformIndexHtml: () => (['head-prepend', 'head', 'body-prepend', 'body'] as const).map((injectTo) => ({ tag: 'script', attrs: { 'data-at': injectTo }, children: '', injectTo })) }
+  const { s, url } = await devServer((w) => {
+    w('src/pages/doc.tscl', '<!doctype html><html><head><meta charset="utf-8"><title>D</title></head><body><p>d</p></body></html>\n')
+  }, [placed])
+  try {
+    const html = await (await fetch(url + '/doc')).text()
+    const at = (k: string) => html.indexOf(k)
+    expect(at('data-at="head-prepend"')).toBeGreaterThan(at('cl-dev.js'))
+    expect(at('data-at="head-prepend"')).toBeLessThan(at('<title>'))
+    expect(at('data-at="head"')).toBeGreaterThan(at('<title>'))
+    expect(at('data-at="head"')).toBeLessThan(at('</head>'))
+    expect(at('data-at="body-prepend"')).toBeGreaterThan(at('<body>'))
+    expect(at('data-at="body-prepend"')).toBeLessThan(at('<p>d</p>'))
+    expect(at('data-at="body"')).toBeGreaterThan(at('<p>d</p>'))
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test("transformIndexHtml leaves fragments alone, and a plugin that throws doesn't stop the page", async () => {
+  const st = app()
+  const throws: Plugin = { name: 'throws', transformIndexHtml: () => { throw new Error('broken plugin') } }
+  const errors: string[] = []
+  const logger = { ...quiet, error: (m: string) => void errors.push(m) }
+  const s = await createServer({ root: st.root, configFile: false, customLogger: logger, plugins: [clarusjs({ fragments: true }), hubTag('/__hub.js'), throws], server: { port: 0 } })
+  await s.listen()
+  try {
+    const url = s.resolvedUrls!.local[0]!.replace(/\/$/, '')
+    const page = await fetch(`${url}/`)
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain('cl-dev.js')
+    expect(errors.join('\n')).toContain('broken plugin')
+    expect(await (await fetch(`${url}/index.frag.html`)).text()).not.toContain('__hub.js')
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('transformIndexHtml keeps the base', async () => {
+  const { s, url } = await devServer(() => {}, [hubTag('/docs/__hub.js')], '/docs/')
+  try {
+    const html = await (await fetch(`${url}/docs/`)).text()
+    expect(html.match(/src="\/docs\/cl-dev\.js"/g)).toHaveLength(1)
+    expect(html.match(/src="\/docs\/@vite\/client"/g)).toHaveLength(1)
+    expect(html).toContain('src="/docs/__hub.js"')
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
 test('soft reload: fragment responses carry no dev script', async () => {
   const st = app()
   const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [clarusjs({ fragments: true })], server: { port: 0 } })

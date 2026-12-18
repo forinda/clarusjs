@@ -175,8 +175,12 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
   if (!from || !to) return shell
   let head = shell.slice(...to)
   let added = '' // tags the shell has no key for: early in its head (after the viewport), where unfurlers look first
+  let sheets = '' // the page's own stylesheets (a layout's <link rel="stylesheet">, <style>; #905): at the end
+  // ponytail: the first page's only; the router doesn't add another client page's head sheets (a different layout's).
+  // Every client page's imported CSS is linked already (handler.ts); carry head sheets in the router if a site needs it.
   for (const t of spansOf(page.slice(...from), mask)) {
     const k = key(t.text)
+    if (k === undefined && /^<(?:style\b|link\b[^>]*\brel\s*=\s*["']?stylesheet\b)/i.test(t.text) && !head.includes(t.text)) sheets += t.text
     if (k === undefined || k === 'meta:charset') continue
     const same = spansOf(head, mask).find((s) => key(s.text) === k)
     // A viewport is added (unless the same): the router falls back to the shell's for a page without one (#1063).
@@ -185,7 +189,7 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
   }
   const viewport = spansOf(head, mask).find((s) => key(s.text) === 'meta:name:viewport')
   const at = viewport ? viewport.at + viewport.text.length : 0
-  head = head.slice(0, at) + added + head.slice(at)
+  head = head.slice(0, at) + added + head.slice(at) + sheets
   return shell.slice(0, to[0]) + head + shell.slice(to[1])
 }
 

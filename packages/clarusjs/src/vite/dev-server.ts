@@ -181,8 +181,31 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           // An existing script is a <script> loading it, not the URL written anywhere (a code sample).
           const has = (src: string) => new RegExp(`<script\\b[^>]*\\ssrc=["'][^"']*/${src}["']`, 'i').test(text)
           if (/<\/head>/i.test(text)) {
+            // Vite's own page hook, for what Vite and other plugins add to a page in dev: @vite/client, the Vite
+            // DevTools dock, inspectors. Run on an empty document and its additions copied in, so the hook never
+            // rewrites the page's own URLs (they're already under the base) or its scripts. Dev only: a build's pages
+            // don't run it. A plugin that throws is logged and the page is sent without the additions.
+            // ponytail: plugins that edit a page's existing markup (not add to it) don't apply; run the hook on the
+            // page itself if one is ever needed.
             let page = text
-            if (!has('@vite/client')) page = page.replace(/<\/head>/i, `<script type="module" src="${server.config.base}@vite/client"></script></head>`)
+            // Each region's additions as [prepended, appended]: a marker in the empty document splits them, so a
+            // head-prepend or body-prepend tag goes before the page's own content, as Vite places it.
+            let head = ['', `<script type="module" src="${server.config.base}@vite/client"></script>`], body = ['', '']
+            try {
+              const added = await server.transformIndexHtml(new URL(req.url ?? '/', 'http://x').pathname, '<!doctype html><html><head><!--cl-at--></head><body><!--cl-at--></body></html>', req.originalUrl)
+              const split = (tag: string) => (new RegExp(`<${tag}[^>]*>([\\s\\S]*)</${tag}>`, 'i').exec(added)?.[1] ?? '').split('<!--cl-at-->').map((t) => t.trim())
+              head = split('head')
+              body = split('body')
+            } catch (err) {
+              server.config.logger.error(`clarusjs: a plugin's transformIndexHtml failed: ${(err as Error).message}`)
+            }
+            // A page that loads @vite/client itself keeps its own.
+            if (has('@vite/client')) head = head.map((t) => t.replace(/<script\b[^>]*\ssrc=["'][^"']*\/@vite\/client["'][^>]*><\/script>/i, ''))
+            const [headFirst = '', headLast = ''] = head, [bodyFirst = '', bodyLast = ''] = body
+            if (headFirst) page = page.replace(/<head\b[^>]*>(\s*<meta charset[^>]*>)?/i, `$&${headFirst}`)
+            if (headLast) page = page.replace(/<\/head>/i, `${headLast}</head>`)
+            if (bodyFirst) page = page.replace(/<body\b[^>]*>/i, `$&${bodyFirst}`)
+            if (bodyLast && /<\/body>/i.test(page)) page = page.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${bodyLast}</body>`)
             // A devtools plugin's client (#1650), when one is installed.
             if (devtools?.client && !page.includes(`src="${server.config.base}${devtools.client}"`)) page = page.replace(/<\/head>/i, `<script type="module" src="${server.config.base}${devtools.client}"></script></head>`)
             if (!has('cl-dev\\.js')) page = page.replace(/<head\b[^>]*>(\s*<meta charset[^>]*>)?/i, `$&<script type="module" src="${server.config.base}cl-dev.js"></script>`)

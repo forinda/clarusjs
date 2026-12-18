@@ -222,8 +222,15 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     if (!existsSync(manifestFile)) {
       throw new Error(`clarusjs: client manifest not found at ${manifestFile}; the server build must run after the client build`)
     }
-    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as Record<string, { file: string; name?: string; isEntry?: boolean }>
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as Record<string, { file: string; name?: string; isEntry?: boolean; css?: string[]; imports?: string[] }>
     built = new Map()
+    // The CSS a chunk and the chunks it imports bring (a layout's script import, #905): a client page's render module
+    // is loaded with a plain import(), which links none of it, so its shell does.
+    const cssOf = (key: string, seen = new Set<string>()): string[] => {
+      if (seen.has(key)) return []
+      seen.add(key)
+      return [...(manifest[key]?.css ?? []), ...(manifest[key]?.imports ?? []).flatMap((k) => cssOf(k, seen))]
+    }
     // By entry name, and by source key: names are sanitized ([id] → _id_), keys keep the real path.
     for (const [key, chunk] of Object.entries(manifest)) {
       if (!chunk.isEntry) continue
@@ -233,6 +240,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // has when the project is reached through a symlink or a Windows short name (C:\\Users\\RUNNER~1).
       const [file, query] = key.split('?')
       built.set(real(resolve(root, file!)) + (query ? `?${query}` : ''), base + chunk.file)
+      const sheets = query === 'render' ? [...new Set(cssOf(key))] : []
+      // its CSS by both keys too, as server-entry.ts looks the chunk up
+      if (sheets.length) for (const k of [key, real(resolve(root, file!)) + `?${query}`]) built.set(`${k}#css`, sheets.map((f) => base + f).join('\n'))
     }
     return built
   }

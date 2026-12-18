@@ -368,3 +368,83 @@ test('#1014: a native constraint is one message in issues()', async () => {
   expect(f.issues('customer.email')).toEqual([f.error('customer.email')])
   expect(f.issues('customer.email')).toHaveLength(1)
 })
+
+test('#860: fields named like Object.prototype members (constructor, valueOf, toString) validate like any other', async () => {
+  const html = `<form data-cl-form="0"><input data-cl-path="constructor"><input data-cl-path="valueOf"><input data-cl-path="toString"></form>`
+  const { f, el } = mount(html, { constructor: 'a', valueOf: 'b', toString: 'c' } as Record<string, string>)
+  for (const path of ['constructor', 'valueOf', 'toString']) expect(f.error(path)).toBe('')
+  expect(f.valid).toBe(true)
+  expect(el('[data-cl-path="constructor"]').validationMessage).toBe('')
+  // a real error on one is shown, and clears
+  f.setErrors({ constructor: 'Taken' })
+  expect(f.error('constructor')).toBe('Taken')
+  expect(f.valid).toBe(false)
+  f.setErrors({})
+  expect(f.valid).toBe(true)
+})
+
+test('#857: a native reset button resets the form\'s state (as reset() does), not only the fields the browser knows', () => {
+  const { f, v, el } = mount(`<form data-cl-form="0"><input data-cl-path="name"><button type="reset">Reset</button></form>`, { name: 'start' })
+  f.setErrors({ name: 'Taken' })
+  v.set({ name: 'typed' })
+  const event = new Event('reset', { bubbles: true, cancelable: true })
+  el('form').dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true) // the fields follow the state, not the HTML's defaults
+  expect(v.get()).toEqual({ name: 'start' })
+  expect(f.error('name')).toBe('')
+})
+
+test('#860: a server error on a row follows the row when rows above it are removed or the rows reorder', async () => {
+  const a = { name: 'Ann' }, b = { name: 'Bob' }, c = { name: 'Cy' }
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: [a, b, c] })
+  f.setErrors({ 'rows.2.name': 'Taken' })
+  expect(f.error('rows.2.name' as never)).toBe('Taken')
+  v.set({ rows: [b, c] }) // Ann removed: Cy is row 1 now
+  await tick()
+  expect(f.error('rows.1.name' as never)).toBe('Taken')
+  expect(f.error('rows.0.name' as never)).toBe('')
+  v.set({ rows: [c, b] }) // reordered
+  await tick()
+  expect(f.error('rows.0.name' as never)).toBe('Taken')
+  expect(f.error('rows.1.name' as never)).toBe('')
+  v.set({ rows: [b] }) // Cy removed: the error goes with it
+  await tick()
+  expect(f.error('rows.0.name' as never)).toBe('')
+  expect(f.valid).toBe(true)
+})
+
+test('#860: errors on two rows that swap places both follow their rows', async () => {
+  const a = { name: 'Ann' }, b = { name: 'Bob' }
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: [a, b] })
+  f.setErrors({ 'rows.0.name': 'First', 'rows.1.name': 'Second' })
+  v.set({ rows: [b, a] })
+  await tick()
+  expect([f.error('rows.0.name' as never), f.error('rows.1.name' as never)]).toEqual(['Second', 'First'])
+})
+
+test('review: editing a sibling field copies the row; the untouched field keeps its server error', async () => {
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: [{ name: 'Ann', age: 3 }] })
+  f.setErrors({ 'rows.0.name': 'Taken' })
+  const row = v.get().rows[0]
+  v.set({ rows: [{ ...row, age: 4 }] }) // what [(value)] on rows.0.age does: copies the row and the array
+  await tick()
+  expect(f.error('rows.0.name' as never)).toBe('Taken')
+})
+
+test('review: equal plain values keep their own errors when the array is copied', async () => {
+  const { f, v } = mount(`<form data-cl-form="0"></form>`, { rows: ['x', 'x'] })
+  f.setErrors({ 'rows.0': 'First', 'rows.1': 'Second' })
+  v.set({ rows: [...v.get().rows] })
+  await tick()
+  expect([f.error('rows.0' as never), f.error('rows.1' as never)]).toEqual(['First', 'Second'])
+})
+
+test('review: a native reset still resets the controls the engine doesn\'t bind, to their HTML defaults', () => {
+  const { v, el } = mount(`<form data-cl-form="0"><input data-cl-path="name"><input name="note" value="n0"><input type="checkbox" name="ok" checked><select name="s"><option>a</option><option selected>b</option></select><button type="reset">Reset</button></form>`, { name: 'start' })
+  const note = el('[name=note]') as HTMLInputElement, ok = el('[name=ok]') as HTMLInputElement, s = el('select') as unknown as HTMLSelectElement
+  note.value = 'typed'; ok.checked = false; s.value = 'a'
+  v.set({ name: 'typed' })
+  el('form').dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))
+  expect(v.get()).toEqual({ name: 'start' })
+  expect([note.value, ok.checked, s.value, el('button').getAttribute('value')]).toEqual(['n0', true, 'b', null])
+})

@@ -310,7 +310,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // @extends tag: that element's attributes too, typed (a declared input of the same name wins).
   const ext = parsed.extends && knownElement(parsed.extends.tag) ? extendedAttrs(parsed.extends.tag) : null
   const own = ext ? ` & Omit<{ ${Object.entries(ext).map(([k, t]) => `${JSON.stringify(k)}?: ${t}`).join('; ')} }, keyof Inputs>` : ''
-  emit(`export type Attrs = ${fragment ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `__cl_Passed${own}`}\n`)
+  // A declared input wins over a passed attribute of the same name (#870: an `id: number` input met `id?: string`).
+  emit(`export type Attrs = ${fragment ? '{ __cl_fragment_root_takes_no_attributes?: never }' : `Omit<__cl_Passed, keyof Inputs>${own}`}\n`)
   emit(`export type DomEvents = ${fragment ? 'never' : '__cl_Bubbling'}\n`)
   emit('export interface Events {\n')
   for (const e of parsed.events) {

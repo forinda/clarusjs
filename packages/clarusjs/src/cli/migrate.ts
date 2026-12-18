@@ -4,7 +4,7 @@
 // that form with the factories' old names (props(), model(), events(), context(); #944) gets the new ones: only the
 // factory calls change. Strings in, strings out.
 import { parse as acornParse, parseExpressionAt } from 'acorn'
-import { parse, type TemplateNode } from '../compiler/parse.ts'
+import { awaitLists, FOR_IMPLICIT, parse, type TemplateNode } from '../compiler/parse.ts'
 import { applyFixes, compile, lint, lintRules } from '../compiler/index.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
@@ -141,13 +141,47 @@ const lineEnd = (source: string, at: number) => { const n = source.indexOf('\n',
  * which reads by name) and what may need a hand (a script that became TypeScript may need parameter types).
  */
 export function migrate(source: string, file: string): { code: string; notes: string[] } {
-  const out = scriptForm(source, file)
+  const out = reservedLoopNames(scriptForm(source, file), file)
   // #810: several root elements in a <div>, by the one-root lint rule's fix
   const roots = lint(out.code, file).filter((m) => m.rule === 'one-root' && m.fix)
   if (!roots.length) return out
   const notes = [...out.notes, `${file}: wrapped several root elements in a <div>: check the layout`]
   if (parse(out.code, file).styles.some((st) => st.mode === 'scoped' && st.css.includes(':scope'))) notes.push(`${file}: its <style scoped> uses :scope, now the new <div>: write :scope.x as .x`)
   return { code: applyFixes(out.code, roots), notes }
+}
+
+/**
+ * `@for` items and aliases named `__cl_…` (the compiler's prefix; deprecated in an island's @for), renamed without it.
+ * ponytail: a whole-word rename across the file, not by scope: the prefix is reserved, so a `__cl_x` anywhere in a
+ * component is the author's same name. A name already in the file gets `_` until it's free. Data keeps its names: a
+ * property read after a dot, a quoted key and an object key written `__cl_x:` aren't renamed; an object shorthand
+ * (`{ __cl_x }`) still is (a scope-aware rename over the parsed expressions would fix that).
+ */
+function reservedLoopNames(out: { code: string; notes: string[] }, file: string): { code: string; notes: string[] } {
+  const found = new Set<string>()
+  const walk = (nodes: TemplateNode[]): void => {
+    for (const n of nodes) {
+      if (n.type === 'for') { for (const name of [n.item.trim(), ...n.aliases.map((a) => a.name)]) if (name.startsWith('__cl_')) found.add(name); walk(n.children); walk(n.empty ?? []) }
+      else if (n.type === 'element' || n.type === 'fill') walk(n.children)
+      else if (n.type === 'if') for (const b of n.branches) walk(b.children)
+      else if (n.type === 'await') for (const l of awaitLists(n)) walk(l)
+    }
+  }
+  try { walk(parse(out.code, file).nodes) } catch { return out }
+  if (!found.size) return out
+  let code = out.code
+  const renamed: string[] = []
+  for (const name of found) {
+    let next = name.slice('__cl_'.length)
+    // the new name must be a loop binding: an identifier, and not one of a row's implicit $ names
+    if (!/^[A-Za-z_$][\w$]*$/.test(next) || FOR_IMPLICIT.includes(next)) next = 'item'
+    while (new RegExp(`(?<![\\w$])${next.replace(/\$/g, '\\$')}(?![\\w$])`).test(code)) next += '_'
+    // not after a quote or a dot (a spread's ... is fine), nor before a quote or a colon right after the name: a
+    // property, a string key or an object key is the data's name, not the binding's
+    code = code.replace(new RegExp(`(?<![\\w$'"\`])(?<!(?<!\\.\\.)\\.)${name.replace(/\$/g, '\\$')}(?![\\w$'"\`:])`, 'g'), () => next)
+    renamed.push(`${name} → ${next}`)
+  }
+  return { code, notes: [...out.notes, `${file}: renamed ${renamed.join(', ')} (names starting with __cl_ are the compiler's)`] }
 }
 
 function scriptForm(source: string, file: string): { code: string; notes: string[] } {
