@@ -47,3 +47,11 @@ test('several directories, searched in order', () => {
   expect(out).toContain("@import badge from '/src/ui/badge.tscl'")
   expect(out).toContain("@import counter from '/src/components/counter.tscl'")
 })
+
+test('#1683: an escaped \\<Name\\> is text: no import, no error, and it renders as <Name>', () => {
+  const out = page('A type: MaybePromise\\<T\\> and \\<counter\\>, then <counter />.\n')
+  expect(imports(out)).toEqual(["@import counter from '/src/components/counter.tscl'"])
+  expect(out).toContain('MaybePromise&lt;T&gt; and &lt;counter&gt;, then <counter />')
+  // An escaped backslash before it leaves the tag a tag
+  expect(imports(page('A path: C:\\\\<counter />\n'))).toEqual(["@import counter from '/src/components/counter.tscl'"])
+})

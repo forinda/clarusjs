@@ -181,6 +181,8 @@ export function slugify(text: string): string {
     : s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, ''))).trim().replace(/[\s_-]+/g, '-') || 'section'
 }
 
+/** Before a `<` that starts a tag: an even number of backslashes. `\<` is CommonMark's escaped `<`, text (#1683). */
+const UNESCAPED = /(?<=(?:^|[^\\])(?:\\\\)*)/
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
 const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\u0022').replace(/\n/g, '\\n')}'`
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -581,7 +583,7 @@ function autoImports(body: string, dirs: string[], root: string, file: string, i
   const out: string[] = []
   const seen = new Set(imported)
   const text = body.replace(new RegExp(CODE.source, 'g'), '')
-  for (const [, name] of text.matchAll(/<([A-Za-z][\w-]*)/g)) {
+  for (const [, name] of text.matchAll(new RegExp(UNESCAPED.source + /<([A-Za-z][\w-]*)/.source, 'g'))) {
     if (seen.has(name!) || HTML_TAGS.has(name!)) continue
     seen.add(name!)
     const kebab = name!.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
@@ -600,7 +602,7 @@ function protectTags(body: string, components: Set<string>, saved: string[]): { 
   // Code (fences, then inline spans) is matched first and kept as written: a tag in an example stays text.
   // ponytail: indented code blocks aren't recognised; use a fence to show a component tag in code.
   const code = CODE
-  const tag = /<\/?([A-Za-z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/
+  const tag = new RegExp(UNESCAPED.source + /<\/?([A-Za-z][\w-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/.source)
   const out = body.replace(new RegExp(`${code.source}|${tag.source}`, 'g'), (match, _fence, _ticks, name: string | undefined, attrs: string) => {
     if (name === undefined) return match
     const tag = match
