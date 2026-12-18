@@ -37,8 +37,10 @@ const g = globalThis as { __clApp?: App; __clAppKeys?: Set<string>; __clLocals?:
  * @example
  * const { rows } = await app.db.query('select 1')
  */
-export const app: App = (g.__clApp ??= {})
+export const app: App = (g.__clApp ??= {} as App)
 const current = (g.__clLocals ??= new AsyncLocalStorage<Locals>())
+/** @internal Runs `fn` outside any request (a module's top-level code): useLocals() there throws. */
+export const outsideRequest = <T>(fn: () => T): T => current.exit(fn)
 
 /**
  * This request's locals, anywhere on the server while it runs (a helper module, a component's script): what

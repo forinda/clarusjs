@@ -8,18 +8,21 @@ export type Kind = 'hooks' | 'adapter' | 'both'
 const templates = fileURLToPath(new URL('../templates', import.meta.url))
 const own = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { devDependencies: Record<string, string> }
 
-// npm's rule for package names: lowercase, URL-safe, optionally scoped.
-const NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
+// npm's rule for new package names: lowercase, URL-safe, optionally scoped (~ is refused for new packages).
+const NAME = /^(@[a-z0-9-][a-z0-9-._]*\/)?[a-z0-9-][a-z0-9-._]*$/
+// Words a function can't be named (the generated `export function <name>`).
+const RESERVED = new Set('break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof var void while with yield await implements interface package private protected public'.split(' '))
 
 /** The function a plugin's package exports: its name's last part, without clarusjs-, in camelCase. */
 export function functionName(name: string): string {
   const last = name.split('/').pop()!.replace(/^clarusjs-/, '')
-  return last.replace(/[-._~]+(\w)/g, (_, c: string) => c.toUpperCase()).replace(/^\d/, '_$&')
+  const id = last.replace(/[-._]+(\w?)/g, (_, c: string) => c.toUpperCase()).replace(/^\d/, '_$&') || 'plugin'
+  return RESERVED.has(id) ? `${id}Plugin` : id
 }
 
 /** Write a plugin package into `dir` (made if missing, refused if not empty); returns the files written. */
 export async function generate(dir: string, { name, kind, clarusjsVersion }: { name: string; kind: Kind; clarusjsVersion: string }): Promise<string[]> {
-  if (!NAME.test(name) || name.length > 214) throw new Error(`clarusjs: '${name}' is not a valid package name: lowercase letters, digits and - . _ ~, optionally @scope/`)
+  if (!NAME.test(name) || name.length > 214) throw new Error(`clarusjs: '${name}' is not a valid package name: lowercase letters, digits and - . _, optionally @scope/`)
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`clarusjs: ${dir} isn't empty: pick a new folder`)
   const [major, minor] = clarusjsVersion.split('.')
   const values: Record<string, string> = {

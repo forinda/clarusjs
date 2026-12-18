@@ -57,11 +57,11 @@ Each entry is a [validator](#validators), any [Standard Schema](https://standard
 | `v.boolean()` | `true`, `false`, `1`, `0` | `boolean` |
 | `v.url()` | a URL | `string` |
 | `v.oneOf(['a', 'b'])` | one of the list | `'a' \| 'b'` |
-| `v.custom((raw) => value)` | what your function returns; it throws to reject | the return type |
+| `v.custom((raw) => value, description?)` | what your function returns; it throws to reject, reported as the description (`'not JSON'`) or `invalid` | the return type |
 
 Each has `.optional()` (unset or empty: `undefined`) and `.default(value)`. An unset or empty variable is `missing` otherwise.
 
-Errors name the variable, its contract and what it should be, never its value: a secret set in the wrong variable stays out of build logs. Another library's schema is reported as `invalid (a zod schema)`, since its messages may quote the value. Keep a `custom()` message to the shape too.
+Errors name the variable, its contract and what it should be, never its value: a secret set in the wrong variable stays out of build logs. Another library's schema is reported as `invalid (a zod schema)`, and an error a `custom()` function throws is reported by its description, since either message may quote the value (`JSON.parse`'s does).
 
 ```
 clarusjs: env: POOL_SIZE (clarusjs-db): not a number; STRIPE_KEY (app): missing

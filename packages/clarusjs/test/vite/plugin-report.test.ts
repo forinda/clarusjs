@@ -57,7 +57,7 @@ test('review: paths from the root, a hung or browser module never stalls or runs
   w('src/pages/index.tscl', '<h1>Home</h1>')
   w('acme/hang.ts', 'await new Promise(() => {})\nexport default { never: () => 1 }')
   w('acme/browser.ts', "globalThis.__clRanBrowserModule = true\nexport default { client: () => 1 }")
-  w('acme/env.ts', "import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ name: 'acme-env', server: { T_JSON: v.custom(JSON.parse) } })")
+  w('acme/env.ts', "import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ name: 'acme-env', server: { T_JSON: v.custom((raw) => { throw new Error('not one of ' + raw) }) } })")
   w('other/env.ts', "import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ name: 'other', server: { T_JSON: v.string() } })")
   mkdirSync(resolve(root, 'node_modules'), { recursive: true })
   symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
@@ -77,7 +77,7 @@ test('review: paths from the root, a hung or browser module never stalls or runs
   expect(report).toMatchObject({ name: 'vite:acme', adapter: 'acme-host', steps: ['package'],
     provides: { server: ['(could not load: acme/hang.ts)'], request: [], browser: ['(browser module: acme/browser.ts)'] },
     env: [{ key: 'T_JSON', side: 'server', state: 'invalid' }] })
-  expect(report!.env[0]).not.toHaveProperty('problem') // custom()'s message may quote the value
+  expect(report!.env[0]!.problem).toBe('invalid') // custom()'s own message may quote the value
   expect((globalThis as { __clRanBrowserModule?: boolean }).__clRanBrowserModule).toBeUndefined()
   expect(JSON.stringify(report)).not.toContain(root)
   expect(JSON.stringify(report)).not.toContain('sk_live')

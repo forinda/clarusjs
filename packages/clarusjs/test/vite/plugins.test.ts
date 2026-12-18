@@ -221,3 +221,33 @@ test('extend: an image plugin brings its component library; a page uses <img-pic
   expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toMatch(/<img[^>]*src="\/cat\.png"[^>]*loading="lazy"/)
   expect(readFileSync(resolve(root, 'dist/client/_headers'), 'utf8')).toMatch(/\/img\/\*\n\s+Cache-Control: public, max-age=86400/)
 }, 120_000)
+
+test("review: apply() gets Vite's whole config env (isPreview, isSsrBuild), as Vite gives it", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-apply-'))
+  mkdirSync(resolve(root, 'src/pages'), { recursive: true })
+  writeFileSync(resolve(root, 'src/pages/index.tscl'), '<p>hi</p>')
+  let ran = false
+  const p = { name: 'clarusjs-dev-only', apply: (_: unknown, env: { isPreview?: boolean }) => env.isPreview === false, clarusjs: { setup() { ran = true } } }
+  const quiet = { info() {}, warn() {}, warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+  const server = await createServer({ root, configFile: false, customLogger: quiet, server: { middlewareMode: true }, plugins: [clarusjs(), p as never] })
+  onTestFinished(() => server.close())
+  expect(ran).toBe(true)
+}, 60_000)
+
+test('review: flat copies are written after every pages hook, so a later hook\'s change reaches them', async () => {
+  const root = site({ ...pages, 'src/pages/about.tscl': '<h1>About</h1>' })
+  const adapter = definePlugin({ name: 'flat', clarusjs: { setup(ctx) { ctx.adapter({ id: 'flat', pages(build) { build.writeFlatPages() } }) } } })
+  const later = definePlugin({ name: 'clarusjs-later', clarusjs: { setup(ctx) { ctx.hook('pages', (b) => {
+    const file = resolve(b.client, 'about/index.html')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('About', 'About, changed'))
+  }) } } })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' } }), adapter, later] })).buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/about.html'), 'utf8')).toContain('About, changed')
+}, 120_000)
+
+test('review: a page a pages hook writes (<path>/index.html) is a page: links to it pass, the sitemap lists it', async () => {
+  const root = site({ ...pages, 'src/pages/index.tscl': '<a href="/added">added</a>' })
+  const gen = definePlugin({ name: 'clarusjs-gen', clarusjs: { setup(ctx) { ctx.hook('pages', (b) => b.writeFile('added/index.html', '<!doctype html><html><head><title>Added</title></head><body><h1>Added</h1></body></html>')) } } })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs({ routes: { '/docs/*': 'server' }, site: { url: 'https://x.test' } }), gen] })).buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/sitemap.xml'), 'utf8')).toContain('https://x.test/added')
+}, 120_000)

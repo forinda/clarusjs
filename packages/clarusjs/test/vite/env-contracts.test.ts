@@ -61,3 +61,19 @@ test("review: the app extending a plugin's contract that the plugin registers to
   await build(root, [clarusjs({ env: './src/env.ts' }), db(root)])
   expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toMatch(/pool of number 5/)
 }, 120_000)
+
+test('review: a server variable set only in a .env file satisfies the contract', async () => {
+  const root = site({ ...dbFiles, '.env': 'T_DB=https://db.test\n' })
+  await build(root, [clarusjs(), db(root)])
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toMatch(/pool of number 5/)
+}, 120_000)
+
+test("review: the browser check sees only what Vite sends the browser (envPrefix), not every .env entry", async () => {
+  const root = site({
+    'src/pages/index.tscl': '<p>hi</p>',
+    'src/env.ts': "import { defineEnv, v } from 'clarusjs/env'\nexport const env = defineEnv({ browser: { VITE_N: v.number() } })",
+    '.env': 'VITE_N=2\n',
+  })
+  await expect(createBuilder({ root, configFile: false, customLogger: quiet, envPrefix: 'PUBLIC_', plugins: [clarusjs({ env: './src/env.ts' })] }).then((b) => b.buildApp()))
+    .rejects.toThrow('clarusjs: env: VITE_N (app): missing')
+}, 120_000)

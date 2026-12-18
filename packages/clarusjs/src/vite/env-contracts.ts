@@ -28,8 +28,8 @@ export function checkContracts(contracts: [string, EnvContract<any, any>][], ser
   try {
     const table = envTable(contracts)
     const problems: string[] = []
-    for (const [entries, source] of [[table.server, server], [table.browser, browser]] as const) {
-      try { parseEnv(entries, table.owners, source) } catch (e) { problems.push((e as Error).message.replace(/^clarusjs: env: /, '')) }
+    for (const [entries, owners, source] of [[table.server, table.owners.server, server], [table.browser, table.owners.browser, browser]] as const) {
+      try { parseEnv(entries, owners, source) } catch (e) { problems.push((e as Error).message.replace(/^clarusjs: env: /, '')) }
     }
     return problems.length ? `clarusjs: env: ${problems.join('; ')}` : undefined
   } catch (e) {

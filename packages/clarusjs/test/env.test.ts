@@ -26,9 +26,9 @@ test('a bad or missing value: every problem, each with its variable and owner', 
   expect(() => env.server).toThrow("clarusjs: env: T_N (clarusjs-db): not a number; T_URL (clarusjs-db): not a URL; T_GONE (clarusjs-db): missing")
 })
 
-test('custom(): your own validator; throwing rejects with its message', () => {
+test('custom(): your own validator; throwing rejects it, described by its fixed description', () => {
   put({ T_LIST: 'a,b' })
-  const list = v.custom((raw) => { if (!raw.includes(',')) throw new Error('needs a comma'); return raw.split(',') })
+  const list = v.custom((raw) => { if (!raw.includes(',')) throw new Error(`no comma in ${raw}`); return raw.split(',') }, 'needs a comma')
   expect(defineEnv({ server: { T_LIST: list } }).server.T_LIST).toEqual(['a', 'b'])
   expectTypeOf(defineEnv({ server: { T_LIST: list } }).server.T_LIST).toEqualTypeOf<string[]>()
   put({ T_LIST: 'a' })
@@ -93,4 +93,24 @@ test("security: the values that parsed aren't printed with the error (Node print
     expect(inspect(e)).not.toContain('sk_live')
     expect(Object.keys(e as object)).not.toContain('values')
   }
+})
+
+test('review: a custom() or third-party error never reaches a message; custom() takes a fixed description', () => {
+  const quoting = defineEnv({ server: { A: v.custom((raw) => { throw new Error('not one of ' + raw) }) } })
+  const json = defineEnv({ server: { B: v.custom(JSON.parse, 'not JSON') } })
+  const throwing = defineEnv({ server: { C: { '~standard': { version: 1, vendor: 'zod', validate: () => { throw new SyntaxError('Unexpected token in sk_live_x') } } } } })
+  process.env.A = 'sk_live_a'; process.env.B = 'sk_live_b'; process.env.C = 'sk_live_x'
+  try {
+    expect(() => quoting.server).toThrow('clarusjs: env: A (app): invalid')
+    expect(() => json.server).toThrow('clarusjs: env: B (app): not JSON')
+    expect(() => throwing.server).toThrow('clarusjs: env: C (app): invalid (a zod schema)')
+    for (const c of [quoting, json, throwing]) { try { void c.server } catch (e) { expect(String((e as Error).message)).not.toContain('sk_live') } }
+  } finally { delete process.env.A; delete process.env.B; delete process.env.C }
+})
+
+test("review: a server and a browser variable of one name keep their own owners", () => {
+  const plugin = defineEnv({ name: 'clarusjs-x', server: { VITE_N: v.number() } })
+  const app = defineEnv({ extends: [plugin], browser: { VITE_N: v.string() } })
+  process.env.VITE_N = 'many'
+  try { expect(() => app.server).toThrow('clarusjs: env: VITE_N (clarusjs-x): not a number') } finally { delete process.env.VITE_N }
 })

@@ -16,7 +16,8 @@ const docs = (anchor: string) => `https://clarusjs.com/reference/plugins#${ancho
 /**
  * Check a plugin against the plugin rules: its shape and name, its setup (known steps, the same hooks when run
  * again), an adapter's `hostFiles`, and two real builds of `site` (default: a one-page site of its own), which must
- * pass the seal on dist/client and give the same files byte for byte. Throws one error listing every broken rule.
+ * pass the seal on dist/client and give the same output (dist/, client and server) byte for byte. Throws one error
+ * listing every broken rule.
  * @stability experimental
  * @see https://clarusjs.com/reference/plugins#testing-a-plugin
  * @example
@@ -33,14 +34,26 @@ export async function checkPlugin(plugin: unknown, options: { site?: string; cla
   }
   if (!/^(clarusjs-|@[^/]+\/)/.test(name)) fail('name', `'${name}' should start with clarusjs- or be scoped (@you/${name || 'name'})`, 'writing-a-plugin')
 
-  const ctx = { root: options.site ?? process.cwd(), command: 'build' as const, mode: 'production' }
-  const run = async () => { const state: PluginState = {}; await setupPlugins([plugin], ctx, state); return state }
+  const site = options.site ?? ownSite()
+  try {
+    await checkSite(plugin, site, options, fail)
+  } finally {
+    if (!options.site) rmSync(site, { recursive: true, force: true })
+  }
+  if (broken.length) throw report(name, broken)
+}
+
+async function checkSite(plugin: unknown, site: string, options: { clarusjs?: ClarusOptions }, fail: (rule: string, detail: string, anchor: string) => number): Promise<void> {
+  // Setup sees the config and env the builds give it, so apply() picks the same plugin in both.
+  const ctx = { root: site, command: 'build' as const, mode: 'production' }
+  const config = { root: site, configFile: false, plugins: [plugin] }
+  const run = async () => { const state: PluginState = {}; await setupPlugins([plugin], ctx, state, config, { command: 'build', mode: 'production', isSsrBuild: false, isPreview: false }); return state }
   let first: PluginState | undefined
   try {
     first = await run()
     const again = await run()
-    const steps = (s: PluginState) => (s.hooks ?? []).map((h) => h.step).join()
-    if (steps(first) !== steps(again)) fail('idempotent', `setup registered ${first.hooks?.length ?? 0} hook(s), then ${again.hooks?.length ?? 0}: it may run again (a config reload), so keep it free of outside state`, 'testing-a-plugin')
+    const steps = (s: PluginState) => [...(s.hooks ?? []).map((h) => h.step), ...(s.config ?? []).map(() => 'config')]
+    if (steps(first).join() !== steps(again).join()) fail('idempotent', `setup registered ${steps(first).length} hook(s), then ${steps(again).length}: it may run again (a config reload), so keep it free of outside state`, 'testing-a-plugin')
   } catch (e) {
     fail('setup', (e as Error).message, 'the-build-pipeline')
   }
@@ -48,14 +61,13 @@ export async function checkPlugin(plugin: unknown, options: { site?: string; cla
     if (isAbsolute(file) || file.split(/[\\/]/).includes('..')) fail('adapter', `hostFiles: '${file}' leaves dist/client: name files in it`, 'adapters')
     else if (file.includes('\\')) fail('adapter', `hostFiles: '${file}' uses \\, not /`, 'adapters')
   }
-  if (broken.length) throw report(name, broken)
-
-  const site = options.site ?? ownSite()
+  // A broken setup stops here: the builds would only repeat it.
+  if (first === undefined || (first.adapter?.hostFiles ?? []).some((f) => isAbsolute(f) || f.includes('\\') || f.split(/[\\/]/).includes('..'))) return
   try {
     const build = async () => {
       rmSync(resolve(site, 'dist'), { recursive: true, force: true })
       await (await createBuilder({ root: site, configFile: false, logLevel: 'silent', plugins: [clarusjs(options.clarusjs), plugin as ClarusPlugin] })).buildApp()
-      return fingerprint(resolve(site, 'dist/client'))
+      return fingerprint(resolve(site, 'dist')) // client and server output both
     }
     const a = await build()
     const b = await build()
@@ -65,10 +77,7 @@ export async function checkPlugin(plugin: unknown, options: { site?: string; cla
     const message = (e as Error).message
     if (!message.includes('changed dist/client after the build checked it')) throw e
     fail('pipeline', message, 'the-build-pipeline')
-  } finally {
-    if (!options.site) rmSync(site, { recursive: true, force: true })
   }
-  if (broken.length) throw report(name, broken)
 }
 
 function report(name: string, broken: string[]): Error {

@@ -17,9 +17,6 @@ export type PluginReport = {
   problem?: string
 }
 
-// The built-in validators' messages: the only ones shown (a custom() or another library's may quote the value, and
-// the panel is reachable by anyone who can reach the dev server).
-const SAFE = /^(missing|not a number|not a boolean \(true, false, 1, 0\)|not a URL|not one of .*|invalid \(an? [\w@/.-]+ schema\))$/
 const LOAD_MS = 2000
 
 /**
@@ -61,7 +58,8 @@ export async function pluginReport(state: PluginState, server: ViteDevServer, co
         for (const key of Object.keys(contract.contract[side])) {
           try { parseEnv({ [key]: table[side][key]! }, '-', sources[side]); env.push({ key, side, state: 'set' }) } catch (e) {
             const message = (e as Error).message.slice(`clarusjs: env: ${key} (-): `.length)
-            env.push(message === 'missing' ? { key, side, state: 'missing' } : { key, side, state: 'invalid', ...(SAFE.test(message) ? { problem: message } : {}) })
+            // parseEnv's messages are clarusjs's own (env.ts: a thrown message is never shown), so none holds a value.
+            env.push(message === 'missing' ? { key, side, state: 'missing' } : { key, side, state: 'invalid', problem: message })
           }
         }
       }

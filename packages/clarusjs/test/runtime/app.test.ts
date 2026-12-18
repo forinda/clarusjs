@@ -30,3 +30,13 @@ test("review: a key named like an Object.prototype member isn't a false clash", 
   fillApp(app, [['clarusjs-a', { constructor: () => 1 }]], {})
   expect(app.constructor).toBe(1)
 })
+
+test('review: a maker whose promise rejects names its plugin and key, and is made again on the next read', async () => {
+  const target: Record<string, unknown> = {}
+  let calls = 0
+  fillApp(target, [['clarusjs-x', { client: () => (++calls === 1 ? Promise.reject(new Error('offline')) : Promise.resolve('ok')) }]], {})
+  await expect(target.client).rejects.toThrow('clarusjs-x: app.client: offline')
+  await expect(target.client).resolves.toBe('ok')
+  expect(target.client).toBe(target.client) // a fulfilled promise is kept
+  expect(calls).toBe(2)
+})

@@ -61,3 +61,17 @@ test('the generator has no dependencies: pnpm create installs nothing else', () 
   expect(pkg.dependencies).toBeUndefined()
   expect(pkg.bin['create-plugin']).toBe('./dist/index.js')
 })
+
+test("review: a name npm won't take for a new package (~) is refused", async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'cl-gen-'))
+  await expect(generate(resolve(dir, 'p'), { name: 'clarusjs-images~', kind: 'hooks', clarusjsVersion: '0.33.0' })).rejects.toThrow("is not a valid package name")
+})
+
+test('review: every accepted name gives a valid identifier', async () => {
+  const { functionName } = await import('../src/generate.ts')
+  expect(functionName('@me/class')).toBe('classPlugin')
+  expect(functionName('clarusjs-images-')).toBe('images')
+  expect(functionName('clarusjs-')).toBe('plugin')
+  expect(functionName('clarusjs-9lives')).toBe('_9lives')
+  expect(functionName('@me/clarusjs-image.tools')).toBe('imageTools')
+})

@@ -146,7 +146,7 @@ function hash(key: string): string {
 }
 /** A module loader that runs outside the request: a module's own set-up (a store set as it loads) is everyone's. */
 const detached = <M>(loaders: Record<string, () => Promise<M>> | undefined) =>
-  loaders && Object.fromEntries(Object.entries(loaders).map(([k, load]) => [k, () => stores.exit(load)]))
+  loaders && Object.fromEntries(Object.entries(loaders).map(([k, load]) => [k, () => stores.exit(() => outsideRequest(load))]))
 type Params = Record<string, string>
 /**
  * `[page].load.ts`: data for a route, server only. entries() lists a dynamic route's pages to prerender; load()
@@ -366,7 +366,7 @@ import { endpointSchemas, problem } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 import { folderOf, PAGES, type Folder } from './folders.ts'
 import { contractOf, envTable, parseEnv } from '../env.ts'
-import { app, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
+import { app, outsideRequest, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
 
 export { app, useLocals, type App, type RequestMakers, type ServerMakers }
 export type { Endpoint, EndpointContext, EndpointSchemas, InferInput, InferOutput, StandardSchemaV1 } from './endpoint.ts'
@@ -558,7 +558,7 @@ export function createHandler(
   let parsed: Record<string, unknown> = {}
   if (options.env?.length) {
     const table = envTable(options.env.map(([owner, module, exports]) => [owner, contractOf(owner, module, exports)]))
-    try { parsed = parseEnv(table.server, table.owners, globalThis.process?.env ?? {}) } catch (e) { if (!options.dev) throw e; parsed = (e as { values?: Record<string, unknown> }).values ?? {} }
+    try { parsed = parseEnv(table.server, table.owners.server, globalThis.process?.env ?? {}) } catch (e) { if (!options.dev) throw e; parsed = (e as { values?: Record<string, unknown> }).values ?? {} }
   }
   const provide = providers(options.providers, options.dev ? 'development' : 'production', parsed)
   // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.

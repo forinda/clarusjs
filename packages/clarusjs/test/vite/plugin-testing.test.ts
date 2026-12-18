@@ -1,5 +1,5 @@
 // checkPlugin (experimental): a plugin's own test fails when it breaks the plugin rules, every broken rule listed.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -47,7 +47,7 @@ test('pipeline: an undeclared write in package', async () => {
 
 test('deterministic: output differs between two builds', async () => {
   const clock = definePlugin({ name: 'clarusjs-clock', clarusjs: { setup(ctx) { ctx.hook('pages', (b) => b.writeFile('t.txt', String(Date.now() + Math.random()))) } } })
-  await expect(checkPlugin(clock, { site: site() })).rejects.toThrow(/deterministic: t\.txt differs between two builds/)
+  await expect(checkPlugin(clock, { site: site() })).rejects.toThrow(/deterministic: client\/t\.txt differs between two builds/)
 }, 120_000)
 
 test('idempotent: setup registers different hooks on a second run', async () => {
@@ -65,4 +65,24 @@ test('several broken rules are listed together, each with its docs link', async 
   expect(String(error)).toMatch(/clarusjs: thing breaks 2 plugin rules:/)
   expect(String(error)).toMatch(/https:\/\/clarusjs\.com\/reference\/plugins#writing-a-plugin/)
   expect(String(error)).toMatch(/https:\/\/clarusjs\.com\/reference\/plugins#adapters/)
+}, 120_000)
+
+test('review: setup is checked with the config the builds get (root set)', async () => {
+  const picky = { name: 'clarusjs-picky', apply: (config: { root?: string }) => Boolean(config.root),
+    clarusjs: { setup(ctx: { adapter(a: object): void }) { ctx.adapter({ id: 'picky', hostFiles: ['../x'], package() {} }) } } }
+  await expect(checkPlugin(picky, { site: site() })).rejects.toThrow(/adapter: hostFiles: '\.\.\/x' leaves dist\/client/)
+}, 120_000)
+
+test('review: config hooks count in the same-hooks check', async () => {
+  let runs = 0
+  const growing = definePlugin({ name: 'clarusjs-growing-config', clarusjs: { setup(ctx) {
+    runs++
+    for (let i = 0; i < runs; i++) ctx.hook('config', () => {})
+  } } })
+  await expect(checkPlugin(growing, { site: site() })).rejects.toThrow(/idempotent: setup registered 1 hook\(s\), then 2/)
+}, 120_000)
+
+test('review: the server output must be the same in both builds too', async () => {
+  const stamp = definePlugin({ name: 'clarusjs-stamp', clarusjs: { setup(ctx) { ctx.hook('package', (b) => appendFileSync(b.server.entry, `// ${Math.random()}\n`)) } } })
+  await expect(checkPlugin(stamp, { site: site() })).rejects.toThrow(/deterministic: server\/index\.mjs differs between two builds/)
 }, 120_000)

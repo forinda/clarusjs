@@ -68,7 +68,7 @@ test('provide.browser: an island reads app.<key> in the browser; the server rend
     'src/pages/index.tscl': '<top-bar />',
   })
   await expect((await createBuilder({ root: bad, configFile: false, customLogger: quiet, plugins: [clarusjs()] })).buildApp())
-    .rejects.toThrow('clarusjs: app.track is a browser value: read it in an event handler or an effect, or load the data and pass it as a prop')
+    .rejects.toThrow('clarusjs: app.track is a browser value: read it in an event handler or under if (browser), or load the data and pass it as a prop')
 }, 120_000)
 
 test('without a browser provider, no fill code reaches the browser', async () => {

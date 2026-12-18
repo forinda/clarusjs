@@ -48,17 +48,22 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
     return result
   }
   // A map: the app's keys win; two plugins with different values clash.
-  const map = <V>(what: string, own: Record<string, V> | undefined, pick: (o: PluginOptions) => Record<string, V> | undefined): Record<string, V> | undefined => {
+  // `fold`: how keys compare (header names: without case); the first spelling (the app's, else a plugin's) is kept.
+  const map = <V>(what: string, own: Record<string, V> | undefined, pick: (o: PluginOptions) => Record<string, V> | undefined, fold = (k: string) => k): Record<string, V> | undefined => {
     const added = extensions.filter((e) => pick(e.options))
     if (!added.length) return own
     const result: Record<string, V> = { ...own }
+    const spelled = new Map(Object.keys(own ?? {}).map((k) => [fold(k), k]))
     const set = new Map<string, string>()
     for (const { owner, options } of added) for (const [k, v] of Object.entries(pick(options)!)) {
-      if (own && k in own) continue
-      const first = set.get(k)
-      if (first !== undefined && JSON.stringify(result[k]) !== JSON.stringify(v)) throw new Error(`clarusjs: ${first} and ${owner} both set ${what}['${k}']: ${show(result[k])} and ${show(v)}. ${choose}`)
-      set.set(k, owner)
-      result[k] = v
+      const f = fold(k)
+      if (set.get(f) === undefined && spelled.has(f)) continue // the app's
+      const key = spelled.get(f) ?? k
+      const first = set.get(f)
+      if (first !== undefined && JSON.stringify(result[key]) !== JSON.stringify(v)) throw new Error(`clarusjs: ${first} and ${owner} both set ${what}['${k}']: ${show(result[key])} and ${show(v)}. ${choose}`)
+      set.set(f, owner)
+      spelled.set(f, key)
+      result[key] = v
     }
     return result
   }
@@ -90,7 +95,7 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
     const rules: Record<string, Record<string, string>> = { ...app.headers }
     const patterns = new Set(extensions.flatMap((e) => Object.keys(e.options.headers ?? {})))
     for (const pattern of patterns) {
-      const merged = map(`headers['${pattern}']`, app.headers?.[pattern], (o) => o.headers?.[pattern])
+      const merged = map(`headers['${pattern}']`, app.headers?.[pattern], (o) => o.headers?.[pattern], (name) => name.toLowerCase())
       if (merged) rules[pattern] = merged
     }
     if (patterns.size) out.headers = rules
@@ -107,7 +112,7 @@ export function mergeOptions(app: ClarusOptions, extensions: Extension[]): Claru
 /** A deep copy, frozen: what config hooks read (functions, such as a page source's toTscl, are kept as they are). */
 export function frozenCopy<T>(value: T): T {
   if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy)) as T
-  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+  if (value && typeof value === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(value))) {
     return Object.freeze(Object.fromEntries(Object.entries(value).map(([k, v]) => [k, frozenCopy(v)]))) as T
   }
   return value

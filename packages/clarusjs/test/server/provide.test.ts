@@ -120,3 +120,11 @@ test('review: one plugin providing a key from two modules is an error too', () =
   expect(() => createHandler({}, { providers: { server: [['clarusjs-a', { db: () => 1 }], ['clarusjs-a', { db: () => 2 }]] } }))
     .toThrow('clarusjs: clarusjs-a provides app.db twice')
 })
+
+test("review: a page module's top-level code runs outside the request: useLocals() there throws, so no request's locals stay in the module", async () => {
+  let seen: unknown = 'not read'
+  const lazy = async () => { try { seen = useLocals() } catch (e) { seen = (e as Error).message } return { render: () => '<p>ok</p>' } }
+  const h = createHandler({ '/src/pages/index.tscl': lazy }, { modes: { '/': 'server' }, providers: { request: [['clarusjs-auth', { user: () => 'first' }]] } })
+  await get(h)
+  expect(seen).toBe('clarusjs: useLocals() was called outside a request')
+})

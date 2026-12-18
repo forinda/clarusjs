@@ -1,6 +1,6 @@
 // mergeOptions: plugins' lists and maps under the app's options. The app wins; two plugins that disagree are an error.
 import { expect, test } from 'vitest'
-import { mergeOptions } from '../../src/vite/merge-options.ts'
+import { frozenCopy, mergeOptions } from '../../src/vite/merge-options.ts'
 import type { ClarusOptions } from '../../src/vite/options.ts'
 
 const src = (extension: string) => ({ extension, toTscl: (c: string) => c })
@@ -75,4 +75,18 @@ test("the app's options and the plugins' are left as they were", () => {
   const before = JSON.stringify([app, plugin])
   mergeOptions(app, [{ owner: 'p', options: plugin }])
   expect(JSON.stringify([app, plugin])).toBe(before)
+})
+
+test("review: header names compare without case: the app's wins, two plugins clash, the first spelling is kept", () => {
+  const ext = (owner: string, value: string) => ({ owner, options: { headers: { '/*': { 'cache-control': value } } } })
+  expect(mergeOptions({ headers: { '/*': { 'Cache-Control': 'private' } } }, [ext('clarusjs-a', 'public')]).headers).toEqual({ '/*': { 'Cache-Control': 'private' } })
+  expect(() => mergeOptions({}, [{ owner: 'clarusjs-a', options: { headers: { '/*': { 'Cache-Control': 'public' } } } }, ext('clarusjs-b', 'no-store')]))
+    .toThrow("clarusjs: clarusjs-a and clarusjs-b both set headers['/*']['cache-control']")
+})
+
+test('review: a null-prototype record is copied and frozen too', () => {
+  const rules = Object.assign(Object.create(null), { '/*': { 'x-a': '1' } })
+  const copy = frozenCopy({ headers: rules })
+  expect(Object.isFrozen(copy.headers)).toBe(true)
+  expect(copy.headers).not.toBe(rules)
 })

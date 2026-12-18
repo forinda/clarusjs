@@ -286,7 +286,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // Vite resolves the config again for each environment.
       plugins ??= (async () => {
         const ctx = { root: resolve(userConfig.root ?? process.cwd()), command: env.command, mode: env.mode }
-        await setupPlugins(userConfig.plugins, ctx, pluginState, userConfig)
+        await setupPlugins(userConfig.plugins, ctx, pluginState, userConfig, env)
         if (options.adapter) {
           const logger = createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false })
           await legacyAdapter(options.adapter, ctx, pluginState, (m) => logger.warn(m))
@@ -342,8 +342,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // A module that fails to load (a syntax error) is reported as a problem (dev warns) and loaded again next time.
       contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: real(resolve(projectRoot, envModule)) }] : []), ...(pluginState.envs ?? [])], projectRoot)
         .catch((e) => { contracts = undefined; throw e })
-      const contractProblem = await contracts.then((c) => checkContracts(c, process.env, browserVars), (e: Error) => `clarusjs: env: ${e.message}`)
-      const missing = [loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined), contractProblem].filter(Boolean).join('\n') || undefined
+      // The .env files' server variables reach process.env first, so the contracts see them; the browser side sees
+      // only what Vite sends the browser (its prefixes).
+      const required = loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined)
+      const sent = Object.fromEntries(Object.entries(browserVars).filter(([k]) => prefixes.some((p) => k.startsWith(p))))
+      const contractProblem = await contracts.then((c) => checkContracts(c, process.env, sent), (e: Error) => `clarusjs: env: ${e.message}`)
+      const missing = [required, contractProblem].filter(Boolean).join('\n') || undefined
       if (missing && env.command === 'build' && !env.isPreview) throw new Error(missing)
       envWarning = missing && !env.isPreview ? missing : undefined
       if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption)
@@ -563,7 +567,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id.replace(/\?.*$/, '').replace(/\\/g, '/') === APP) {
         const code = readFileSync(here('../runtime/app'), 'utf8')
         if (this.environment?.config.consumer !== 'client') {
-          return code + `\nObject.setPrototypeOf(app, new Proxy({}, { get(t, k, r) { if (typeof k === 'string' && k !== 'then' && k !== 'toJSON' && !(k in Object.prototype)) throw new Error(\`clarusjs: app.\${k} is a browser value: read it in an event handler or an effect, or load the data and pass it as a prop\`); return Reflect.get(t, k, r) } }))\n`
+          return code + `\nObject.setPrototypeOf(app, new Proxy({}, { get(t, k, r) { if (typeof k === 'string' && k !== 'then' && k !== 'toJSON' && !(k in Object.prototype)) throw new Error(\`clarusjs: app.\${k} is a browser value: read it in an event handler or under if (browser), or load the data and pass it as a prop\`); return Reflect.get(t, k, r) } }))\n`
         }
         const browser = (pluginState.provides ?? []).filter((p) => p.point === 'browser')
         if (!browser.length) return null

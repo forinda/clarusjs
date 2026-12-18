@@ -39,26 +39,30 @@ export interface Validator<O> extends EnvSchema<O> {
   default(value: O): Validator<O>
 }
 
-function validator<O>(parse: (raw: string) => O, fallback?: { value: unknown }): Validator<O> {
+// Only messages clarusjs wrote are shown: a thrown error's own message (JSON.parse's, a custom() one) may quote the
+// value, a secret in the wrong variable. A validator's rejection is `fail()`'s, or its fixed description.
+class Shown extends Error {}
+const fail = (message: string): never => { throw new Shown(message) }
+
+function validator<O>(parse: (raw: string) => O, described = 'invalid', fallback?: { value: unknown }): Validator<O> {
   return {
     '~standard': { version: 1, vendor: 'clarusjs', validate(raw: unknown): Result<O> {
       if (raw === undefined || raw === '') return fallback ? { value: fallback.value as O } : { issues: [{ message: 'missing' }] }
-      try { return { value: parse(String(raw)) } } catch (e) { return { issues: [{ message: (e as Error)?.message ?? String(e) }] } }
+      try { return { value: parse(String(raw)) } } catch (e) { return { issues: [{ message: e instanceof Shown ? e.message : described }] } }
     } },
-    optional: () => validator(parse, { value: undefined }) as Validator<O | undefined>,
-    default: (value) => validator(parse, { value }),
+    optional: () => validator(parse, described, { value: undefined }) as Validator<O | undefined>,
+    default: (value) => validator(parse, described, { value }),
   }
 }
-const fail = (message: string): never => { throw new Error(message) }
 
 /**
  * clarusjs's validators, each parsing a variable's string. `custom()` is the extension point: parse the string,
- * throw to reject it. Error messages name the variable and what it should be, never its value (it may be a secret
- * in the wrong place): keep a custom() message to the shape too.
+ * throw to reject it; the error reads `invalid`, or the fixed description you pass (what the value should be). A
+ * thrown error's own message is never shown: it may quote the value, a secret in the wrong place.
  * @stability experimental
  * @see https://clarusjs.com/reference/env#validators
  * @example
- * defineEnv({ server: { DATABASE_URL: v.url(), POOL_SIZE: v.number().default(5), DEBUG: v.boolean().optional() } })
+ * defineEnv({ server: { DATABASE_URL: v.url(), POOL_SIZE: v.number().default(5), FLAGS: v.custom(JSON.parse, 'not JSON') } })
  */
 export const v = {
   string: (): Validator<string> => validator((raw) => raw),
@@ -66,7 +70,7 @@ export const v = {
   boolean: (): Validator<boolean> => validator((raw) => (/^(true|1)$/i.test(raw) ? true : /^(false|0)$/i.test(raw) ? false : fail('not a boolean (true, false, 1, 0)'))),
   url: (): Validator<string> => validator((raw) => (URL.canParse(raw) ? raw : fail('not a URL'))),
   oneOf: <const T extends readonly string[]>(list: T): Validator<T[number]> => validator((raw) => (list.includes(raw) ? raw : fail(`not one of ${list.join(', ')}`))),
-  custom: <O>(parse: (raw: string) => O): Validator<O> => validator(parse),
+  custom: <O>(parse: (raw: string) => O, description?: string): Validator<O> => validator(parse, description),
 }
 
 /**
@@ -80,7 +84,7 @@ export interface EnvContract<S = {}, B = {}> {
   /** Parsed browser variables (the build's `import.meta.env`). */
   readonly browser: EnvValues<B>
   /** What it declares, extended contracts included, and who declared each. @internal */
-  readonly contract: { server: Record<string, EnvEntry>; browser: Record<string, EnvEntry>; owners: Record<string, string> }
+  readonly contract: { server: Record<string, EnvEntry>; browser: Record<string, EnvEntry>; owners: { server: Record<string, string>; browser: Record<string, string> } }
 }
 type Side<C, P extends 'S' | 'B'> = C extends EnvContract<infer S, infer B> ? (P extends 'S' ? S : B) : {}
 type Merge<L extends readonly EnvContract<any, any>[], P extends 'S' | 'B'> = L extends readonly [infer H, ...infer R extends readonly EnvContract<any, any>[]]
@@ -95,10 +99,11 @@ export function parseEnv(entries: Record<string, EnvEntry>, owners: string | Rec
   for (const [key, entry] of Object.entries(entries)) {
     const owner = typeof owners === 'string' ? owners : owners[key] ?? 'app'
     const schema = entry === true ? v.string() : entry
-    const r = schema['~standard'].validate(source[key])
+    let r: ReturnType<EnvSchema<unknown>['~standard']['validate']>
+    try { r = schema['~standard'].validate(source[key]) } catch { r = { issues: [{ message: '' }] } } // a throw: shown as invalid below
     if (r instanceof Promise) { problems.push(`${key} (${owner}): its validator is async; env needs a synchronous one`); continue }
     // Another library's message may quote the value (a secret in the wrong variable): only clarusjs's are shown.
-    if (r.issues) problems.push(`${key} (${owner}): ${schema['~standard'].vendor === 'clarusjs' ? r.issues.map((i) => i.message).join(', ') : `invalid (a ${schema['~standard'].vendor} schema)`}`)
+    if (r.issues) problems.push(`${key} (${owner}): ${schema['~standard'].vendor === 'clarusjs' && r.issues.every((i) => i.message) ? r.issues.map((i) => i.message).join(', ') : `invalid (a ${schema['~standard'].vendor} schema)`}`)
     else out[key] = r.value
   }
   // What parsed rides along for dev (handler.ts), not enumerable: Node prints an error's own enumerable keys, secrets included.
@@ -122,17 +127,17 @@ export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B
   definition: { name?: string; extends?: L; server?: S; browser?: B },
 ): EnvContract<Merge<L, 'S'> & S, Merge<L, 'B'> & B> {
   const name = definition.name ?? 'app'
-  const contract: EnvContract['contract'] = { server: {}, browser: {}, owners: {} }
+  const contract: EnvContract['contract'] = { server: {}, browser: {}, owners: { server: {}, browser: {} } }
   const add = (side: 'server' | 'browser', entries: Record<string, EnvEntry> = {}, owners: string | Record<string, string>) => {
     for (const [key, entry] of Object.entries(entries)) {
       const owner = typeof owners === 'string' ? owners : owners[key]!
       if (side === 'browser' && !key.startsWith(PREFIX)) throw new Error(`clarusjs: env: browser variable ${key} (${owner}) doesn't start with ${PREFIX}`)
       const had = contract[side][key]
-      if (had !== undefined && had !== entry && had !== true && entry !== true) throw new Error(`clarusjs: env: ${key} is declared by ${contract.owners[key]} and ${owner} with different validators`)
-      if (had === undefined || had === true) { contract[side][key] = entry; contract.owners[key] = owner }
+      if (had !== undefined && had !== entry && had !== true && entry !== true) throw new Error(`clarusjs: env: ${key} is declared by ${contract.owners[side][key]} and ${owner} with different validators`)
+      if (had === undefined || had === true) { contract[side][key] = entry; contract.owners[side][key] = owner }
     }
   }
-  for (const c of definition.extends ?? []) { add('server', c.contract.server, c.contract.owners); add('browser', c.contract.browser, c.contract.owners) }
+  for (const c of definition.extends ?? []) { add('server', c.contract.server, c.contract.owners.server); add('browser', c.contract.browser, c.contract.owners.browser) }
   add('server', definition.server, name)
   add('browser', definition.browser, name)
   let server: Record<string, unknown> | undefined
@@ -141,17 +146,18 @@ export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B
     contract,
     get server() {
       if (g.window !== undefined && typeof document !== 'undefined' && !g.process) throw new Error('clarusjs: env.server is server-only: read it in load(), an endpoint or server code')
-      return (server ??= parseEnv(contract.server, contract.owners, g.process?.env ?? {})) as never
+      return (server ??= parseEnv(contract.server, contract.owners.server, g.process?.env ?? {})) as never
     },
     get browser() {
-      return parseEnv(contract.browser, contract.owners, (import.meta as { env?: Record<string, string> }).env ?? g.process?.env ?? {}) as never
+      return parseEnv(contract.browser, contract.owners.browser, (import.meta as { env?: Record<string, string> }).env ?? g.process?.env ?? {}) as never
     },
   }
 }
 
 /** @internal Registered contracts (the app's, then each plugin's) as one table; entries owned by 'app' in a plugin's contract are the plugin's. */
 export function envTable(list: [owner: string, contract: EnvContract<any, any>][]): EnvContract['contract'] {
-  return defineEnv({ extends: list.map(([owner, c]) => ({ contract: { ...c.contract, owners: Object.fromEntries(Object.entries(c.contract.owners).map(([k, o]) => [k, o === 'app' ? owner : o])) } }) as EnvContract<any, any>) }).contract
+  const mine = (owner: string, o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, x === 'app' ? owner : x]))
+  return defineEnv({ extends: list.map(([owner, c]) => ({ contract: { ...c.contract, owners: { server: mine(owner, c.contract.owners.server), browser: mine(owner, c.contract.owners.browser) } } }) as EnvContract<any, any>) }).contract
 }
 /** @internal A module's contract: its default export, or `env`. */
 export function contractOf(owner: string, module: string, exports: { default?: unknown; env?: unknown }): EnvContract<any, any> {

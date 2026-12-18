@@ -45,9 +45,15 @@ export interface SiteBuild {
   base: string
   /** Fragment navigation is on: each page has `<path>/index.frag.html`, which the server routes answer too. */
   fragments: boolean
-  /** Write a file under `client` (folders made as needed). In the package step, only an adapter's `hostFiles`. */
+  /**
+   * Write a file under `client` (folders made as needed). In the package step, only an adapter's `hostFiles`. A
+   * `<path>/index.html` written in the pages step is a page: links to it pass the check and the sitemap lists it.
+   */
   writeFile(path: string, text: string): void
-  /** Each page's `<path>/index.html` copied to `<path>.html`, for hosts that serve `/path` from it without a redirect. */
+  /**
+   * Each page's `<path>/index.html` copied to `<path>.html`, for hosts that serve `/path` from it without a redirect.
+   * In the pages step the copies are made after its last hook, so every hook's changes reach them.
+   */
   writeFlatPages(): void
   /** The site's `_headers` rules (from the `headers` option and public/_headers). Final in the package step only. */
   readHeaders(): ParsedRule[]
@@ -163,14 +169,15 @@ const modulePath = (module: string | URL) => { const file = module instanceof UR
 export type PluginState = { adapter?: Adapter; hooks?: RegisteredHook[]; config?: ConfigHook[]; extensions?: { owner: string; options: PluginOptions }[]; provides?: { point: 'server' | 'request' | 'browser'; owner: string; module: string }[]; envs?: { owner: string; module: string }[]; plugins?: string[]; adapterOwner?: string }
 
 /** @internal Run each clarusjs plugin's setup, in order (arrays flattened, promises awaited). */
-export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env'>, state: PluginState, config: object = {}): Promise<void> {
+export async function setupPlugins(plugins: unknown, ctx: Omit<PluginContext, 'adapter' | 'hook' | 'extend' | 'provide' | 'env'>, state: PluginState, config: object = {}, viteEnv?: object): Promise<void> {
   const flat = async (p: unknown): Promise<unknown[]> => {
     const v = await p
     return Array.isArray(v) ? (await Promise.all(v.map(flat))).flat() : [v]
   }
   type VitePlugin = Partial<ClarusPlugin> & { enforce?: 'pre' | 'post'; apply?: string | ((config: object, env: object) => boolean) }
   // Vite's order: apply filters, then enforce pre, normal, post (stable within each), as its own hooks run.
-  const env = { command: ctx.command, mode: ctx.mode }
+  // apply() gets the config env Vite gives its own filter (isPreview, isSsrBuild too) when there is one.
+  const env = viteEnv ?? { command: ctx.command, mode: ctx.mode }
   const applies = (p: VitePlugin) => !p.apply || (typeof p.apply === 'function' ? p.apply(config, env) : p.apply === ctx.command)
   const all = (await flat(plugins)).filter((p): p is VitePlugin => !!p && typeof p === 'object' && applies(p as VitePlugin))
   const rank = (p: VitePlugin) => (p.enforce === 'pre' ? 0 : p.enforce === 'post' ? 2 : 1)

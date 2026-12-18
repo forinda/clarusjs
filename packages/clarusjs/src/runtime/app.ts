@@ -18,7 +18,7 @@ export interface App {}
  * @example
  * const buy = () => app.analytics.track('buy')
  */
-export const app: App = {}
+export const app: App = {} as App
 
 /** @internal Each plugin's browser makers on `target`, made on first read with `env` (the VITE_ variables). */
 export function fillApp(target: object, list: [owner: string, makers: Record<string, (context: { env: Record<string, string> }) => unknown>][], env: Record<string, string>): void {
@@ -26,13 +26,16 @@ export function fillApp(target: object, list: [owner: string, makers: Record<str
   for (const [owner, makers] of list) for (const key in makers) {
     if (by[key]) throw new Error(`clarusjs: ${by[key]} and ${owner} both provide app.${key}`)
     by[key] = owner
-    // Made on first read and kept; a maker that throws names its plugin and key, and is made again on the next read.
+    // Made on first read and kept; a maker that throws or rejects names its plugin and key, and is made again next read.
     let made = false
     let value: unknown
+    const named = (e: unknown) => new Error(`${owner}: app.${key}: ${(e as Error)?.message ?? e}`, { cause: e })
     Object.defineProperty(target, key, { get() {
       if (!made) {
-        try { value = makers[key]!({ env }) } catch (e) { throw new Error(`${owner}: app.${key}: ${(e as Error)?.message ?? e}`, { cause: e }) }
+        try { value = makers[key]!({ env }) } catch (e) { throw named(e) }
         made = true
+        // A rejected promise isn't kept either: the next read makes it again.
+        if (value instanceof Promise) value = value.catch((e) => { made = false; throw named(e) })
       }
       return value
     } })
