@@ -182,12 +182,14 @@ export function mount({ hub = false }: { hub?: boolean } = {}): void {
   // Tell the panel when the page changes (a navigation or fragment swap, HMR, an island attaching or updating), when
   // the routes change, and when a saved file was applied.
   let queued = false
-  new MutationObserver(() => {
+  const changes = new MutationObserver(() => {
     // With the hub, the page can't see whether the dock's panel is open: always tell it.
     if (queued || (!hub && drawer.hidden)) return
     queued = true
     requestAnimationFrame(() => { queued = false; send(EVENTS.changed) })
-  }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+  })
+  // The head too: a title or meta change alone is a change for the Head tab (review).
+  for (const node of [document.head, document.body]) changes.observe(node, { subtree: true, childList: true, attributes: true, characterData: true })
   import.meta.hot?.on('clarusjs:routes', () => send(EVENTS.routes))
   import.meta.hot?.on('vite:afterUpdate', () => send(EVENTS.updated))
   import.meta.hot?.on('clarusjs:trace', (record) => send(EVENTS.trace, record))

@@ -9,6 +9,8 @@
   import { readHead, type HeadReport } from '#devtools/head-report.ts'
 
   let report = state<HeadReport | null>(null)
+  // An og:image on another origin loads only when asked: page metadata shouldn't pick where the panel sends requests.
+  let shown = state('')
   const read = () => { try { report = readHead(parent.document, parent.location.href) } catch { report = null } }
   if (browser && bridge()) {
     read()
@@ -53,8 +55,10 @@
         <section class="dt-card" aria-label="Social card preview">
           <div class="dt-card-head"><h2>Social card preview</h2></div>
           <div class="dt-social">
-            @if (report.card.image) {
+            @if (report.card.image && (!report.card.imageHost || shown === report.card.image)) {
               <img [src]="report.card.image" alt="" class="dt-social-img" />
+            } @else if (report.card.image) {
+              <div class="dt-social-img"><button type="button" class="dt-btn" (click)="shown = report!.card.image">Load image from {{ report.card.imageHost }}</button></div>
             } @else {
               <div class="dt-social-img dt-hint">No og:image</div>
             }

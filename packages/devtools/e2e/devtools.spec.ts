@@ -291,3 +291,24 @@ test('the Head and SEO tab checks the page head and previews its search result a
   await expect(search).toContainText('No description')
   await expect(panel.getByRole('region', { name: 'Social card preview' })).toContainText('No og:image')
 })
+
+test('the Head tab follows head-only changes, and loads an og:image from another origin only when asked (review)', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Head and SEO' }).click()
+  const tags = panel.getByRole('region', { name: 'Head tags' })
+  const card = panel.getByRole('region', { name: 'Social card preview' })
+  let requested = 0
+  await page.route('https://cdn.example.com/**', (route) => { requested++; return route.fulfill({ status: 404 }) })
+  await page.evaluate(() => {
+    document.title = 'Updated title'
+    document.head.append(Object.assign(document.createElement('meta'), { content: 'https://cdn.example.com/og.png' }))
+    document.head.lastElementChild!.setAttribute('property', 'og:image')
+  })
+  await expect(tags.getByRole('row', { name: /Title Updated title/ })).toBeVisible()
+  const load = card.getByRole('button', { name: 'Load image from cdn.example.com' })
+  await expect(load).toBeVisible()
+  await expect(card.locator('img')).toHaveCount(0)
+  expect(requested).toBe(0)
+  await load.click()
+  await expect.poll(() => requested).toBe(1)
+})

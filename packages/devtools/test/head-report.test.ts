@@ -23,7 +23,7 @@ test('a complete head: every row ok, and the previews use its tags', () => {
   expect(row(report, 'JSON-LD')).toMatchObject({ value: 'BlogPosting', note: '1 block' })
   expect([report.missing, report.fallback]).toEqual([0, 0])
   expect(report.search).toEqual({ site: 'My blog', crumbs: 'example.com › blog › hello-world', title: 'Hello world · My blog', description: 'The first post.' })
-  expect(report.card).toEqual({ image: 'https://example.com/og.png', title: 'Hello world', description: 'The first post.', host: 'example.com' })
+  expect(report.card).toEqual({ image: 'https://example.com/og.png', imageHost: '', title: 'Hello world', description: 'The first post.', host: 'example.com' })
 })
 
 test('what is missing, what falls back, and a title too long for a search result', () => {
@@ -41,4 +41,18 @@ test('what is missing, what falls back, and a title too long for a search result
   expect(report.search.description).toBe('No description: search engines pick text from the page.')
   expect(report.search.site).toBe('') // no og:site_name: the crumbs already start with the host
   expect(report.card).toMatchObject({ image: 'http://localhost:5173/og.png', title: long, description: '' })
+})
+
+test('a malformed og:image: that row is flagged and the rest of the report stays (review)', () => {
+  const report = readHead(doc(`<title>Hi</title><meta property="og:image" content="https://">`), 'http://localhost:5173/')
+  expect(row(report, 'og:image')).toMatchObject({ ok: false, value: 'https://', note: 'not a valid URL' })
+  expect(row(report, 'Title')).toMatchObject({ ok: true, value: 'Hi' })
+  expect(report.card.image).toBe('')
+})
+
+test('an og:image on another origin: the card names that host, so the panel loads it only when asked (review)', () => {
+  const at = 'http://localhost:5173/'
+  expect(readHead(doc(`<meta property="og:image" content="https://cdn.example.com/og.png">`), at).card)
+    .toMatchObject({ image: 'https://cdn.example.com/og.png', imageHost: 'cdn.example.com' })
+  expect(readHead(doc(`<meta property="og:image" content="/og.png">`), at).card).toMatchObject({ image: 'http://localhost:5173/og.png', imageHost: '' })
 })
