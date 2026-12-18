@@ -80,9 +80,8 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   newRoot(root)
   // The page's own tags (data-cl-page) last, so they win over its layouts' whatever the order, as on the server (#850·5);
   // its own <title> is used as written, or with the template for <title template> (not template="false")
-  const own = [...doc.querySelectorAll('cl-head[data-cl-page]>*')]
-  const t = own.findLast((e) => e.localName == 'title'), tpl = t?.getAttribute('template') ?? t?.getAttribute('data-cl-template')
-  document.title = t && (tpl == null || tpl == 'false') ? t.textContent! : template.replace('%s', () => t?.textContent ?? doc.title) // before islands attach: the loader announces it
+  const own = 'cl-head[data-cl-page]>', t = doc.querySelector<HTMLTitleElement>(own + 'title')
+  document.title = t && !t.matches('[template]:not([template=false]),[data-cl-template]') ? t.text : template.replace('%s', () => (t ? t.text : doc.title)) // before islands attach: the loader announces it
   // The page's <cl-head> tags and its own head's <meta>s (a layout's description, its viewport) go into the head, as on
   // a full load (server/head.ts), in place of the head's tags with the same key (description, canonical, og:*…; the
   // site's viewport, the shell's first, stays: a page without one gets it); the next swap takes them out again. (Its
@@ -91,7 +90,7 @@ export async function swapIn(doc: Document, template = '%s'): Promise<void> {
   // page that doesn't set a key has none after a navigation, never another page's; keep the replaced tags to restore site defaults.
   const site = document.head.querySelector('meta[name=viewport]')
   for (const e of added) e.remove()
-  added = [...doc.querySelectorAll('head>meta,cl-head:not([data-cl-page])>*'), ...own]
+  added = [...doc.querySelectorAll('head>meta,cl-head:not([data-cl-page])>*'), ...doc.querySelectorAll(own + '*')]
   // one at a time, so a <cl-head> tag (after the page head's) replaces the one put in just before it with the same key
   for (const t of added) {
     for (const e of document.head.querySelectorAll('*')) e != site && key(t) && key(t) == key(e) && e.remove()

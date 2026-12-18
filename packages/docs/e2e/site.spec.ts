@@ -4061,7 +4061,7 @@ test('nav-menu: a hover still waiting to open does not reopen a panel the keyboa
   // The pointer arrives (its open waits 150 ms), and within that the keyboard opens and closes the panel
   await guides.evaluate((t) => {
     t.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
-    t.click()
+    ;(t as HTMLElement).click()
     t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     ;(document.querySelector('[data-gallery="nav-menu"] [popover]:popover-open') as HTMLElement | null)?.hidePopover()
   })
