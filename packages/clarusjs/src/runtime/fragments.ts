@@ -6,6 +6,9 @@ import { preload, swapped, takeOver } from './navigate.ts'
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
+// The page's script nonce, if its policy uses one: a swapped-in script runs only with it (#904·8). Browsers hide the
+// attribute's value, not the property.
+const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
 
 /** Fetch the page's fragment and swap it in. Throws its status when there is none to swap in (under 500: the caller then loads the page normally, unreported, #904). */
 export async function swap(
@@ -64,9 +67,12 @@ export async function swap(
   h.lang = doc.documentElement.lang
   h.dir = doc.documentElement.dir
   old.before(next)
-  // Its inline scripts run as on a load (#904·8): one parsed into the fragment's document never does, so once the region
-  // is in the page each is parsed again here, attributes and all (type, nonce); a data one (JSON) stays data.
-  for (const o of next.querySelectorAll('script')) o.replaceWith(document.createRange().createContextualFragment(o.outerHTML))
+  // Its scripts run as on a load (#904·8): one parsed into the fragment's document never does, so once the region is in
+  // the page each is parsed again here, attributes and all (type, nonce); a data one (JSON) stays data. Not one inside
+  // a <noscript> (the fragment's document parses those as markup; a load wouldn't run it), nor, on a page with a nonce,
+  // one without that nonce (a strict-dynamic policy would let any inserted script run).
+  for (const o of next.querySelectorAll<HTMLScriptElement>('script:not(noscript *)'))
+    if (o.nonce == nonce) o.replaceWith(document.createRange().createContextualFragment(o.outerHTML))
   kept.forEach((at, live) => {
     const p = at.parentNode as Node & { moveBefore?: Node['insertBefore'] }
     p.moveBefore ? p.moveBefore(live, at) : at.before(live)
