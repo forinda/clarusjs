@@ -277,3 +277,17 @@ test('the rail shows the error count from the last check on the Diagnostics tab'
   await expect(tab).toHaveAccessibleName('Diagnostics (1 error)', { timeout: 30_000 })
   await expect(tab.getByText('1', { exact: true })).toBeVisible()
 })
+
+test('the Head and SEO tab checks the page head and previews its search result and social card', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Head and SEO' }).click()
+  const tags = panel.getByRole('region', { name: 'Head tags' })
+  await expect(tags.getByRole('row', { name: /Title devtools fixture/ })).toBeVisible()
+  await expect(tags.getByRole('row', { name: /Description Missing/ })).toBeVisible()
+  await expect(tags.getByRole('row', { name: /lang en/ })).toBeVisible()
+  await expect(tags.getByText('3 missing')).toBeVisible() // description, canonical, og:image
+  const search = panel.getByRole('region', { name: 'Search result preview' })
+  await expect(search).toContainText('devtools fixture')
+  await expect(search).toContainText('No description')
+  await expect(panel.getByRole('region', { name: 'Social card preview' })).toContainText('No og:image')
+})
