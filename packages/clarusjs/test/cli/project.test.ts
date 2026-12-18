@@ -109,3 +109,41 @@ test("what plugins add with ctx.extend() reaches check: their page sources, lint
   expect(project.lintRules.map((r) => r.name)).toEqual(['x/no-blink'])
   expect(project.routes).toEqual({ '/app': 'static', '/x/*': 'server' })
 }, 30_000)
+
+test('plugin clashes a build would fail on are reported: a key two plugins provide, an env variable declared two ways', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const plugin = (name) => ({ name, clarusjs: { setup(ctx) {",
+    "  for (const point of ['server', 'request', 'browser']) ctx.provide[point](new URL(`./${name}/${point}.js`, import.meta.url))",
+    "  ctx.env(new URL(`./${name}/env.js`, import.meta.url))",
+    "} } })",
+    "export default { plugins: [clarusjs(), plugin('clarusjs-a'), plugin('clarusjs-b')] }",
+    '',
+  ].join('\n'))
+  for (const [name, check] of [['clarusjs-a', 'v.string()'], ['clarusjs-b', 'v.number()']]) {
+    mkdirSync(resolve(root, name))
+    for (const point of ['server', 'request', 'browser']) writeFileSync(resolve(root, name, `${point}.js`), 'export default { db: () => 1 }\n')
+    writeFileSync(resolve(root, name, 'env.js'), `import { defineEnv, v } from 'clarusjs/env'\nexport default defineEnv({ server: { TOKEN: ${check} } })\n`)
+  }
+  const { problems } = await loadProject(root)
+  expect(problems?.every((p) => p.file === 'vite.config.ts')).toBe(true)
+  expect(problems?.map((p) => p.message)).toEqual([
+    'clarusjs: clarusjs-a and clarusjs-b both provide app.db',
+    'clarusjs: clarusjs-a and clarusjs-b both provide locals.db',
+    'clarusjs: clarusjs-a and clarusjs-b both provide the browser app.db',
+    'clarusjs: env: TOKEN is declared by clarusjs-a and clarusjs-b with different validators',
+  ])
+}, 60_000)
+
+test('no clash, no problems; a maker module that fails to load here is not a problem (the build reports it)', async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.provide.browser(new URL('./x/browser.js', import.meta.url)); ctx.provide.server(new URL('./x/server.js', import.meta.url)) } } }",
+    'export default { plugins: [clarusjs(), x] }',
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'x'))
+  writeFileSync(resolve(root, 'x/browser.js'), 'window.addEventListener("load", () => {})\nexport default { theme: () => 1 }\n')
+  writeFileSync(resolve(root, 'x/server.js'), 'export default { db: () => 1 }\n')
+  expect((await loadProject(root)).problems).toEqual([])
+}, 60_000)
