@@ -61,8 +61,9 @@ export function useLocals(): Locals {
 /** @internal Runs `fn` with `locals` as the current request's. */
 export const withLocals = <T>(locals: Locals, fn: () => T): T => current.run(locals, fn)
 
-// Each key once across plugins: a second claim names both.
-function owners<M>(point: string, list: [string, Record<string, M>][] = []): [string, string, M][] {
+// Each key once across plugins: a second claim names both. Also run by clarusjs check (src/cli/project.ts).
+/** @internal */
+export function owners<M>(point: string, list: [string, Record<string, M>][] = []): [string, string, M][] {
   const by = new Map<string, string>()
   return list.flatMap(([owner, makers]) => Object.entries(makers).map(([key, make]): [string, string, M] => {
     const first = by.get(key)

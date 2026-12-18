@@ -188,3 +188,34 @@ test('the dock entry shows the error count from the last diagnostics, in red; no
   await handler({ id: 2, method: 'diagnostics' }, client)
   expect(updates.at(-1)).toEqual({ badge: undefined, badgeVariant: 'danger' })
 })
+
+test("each plugin's devtools panel is an iframe dock entry of its own (category app), after clarusjs's", () => {
+  const plugin = clarusjsDevtools() as unknown as Hooks & { configResolved(c: unknown): void }
+  const panels = [{ owner: 'clarusjs-db', id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' }, { owner: 'clarusjs-x', id: 'x', title: 'X', url: '/__x/' }]
+  plugin.configResolved({ root: '/app', base: '/', build: { outDir: 'dist' }, plugins: [{ name: 'clarusjs', api: { devtools: { panels: () => panels } } }] })
+  const entries: Record<string, unknown>[] = []
+  plugin.devtools.setup({ docks: { register: (entry: Record<string, unknown>) => void entries.push(entry) } })
+  expect(entries.slice(2)).toEqual([
+    { id: 'clarusjs-panel:db', title: 'Database', icon: 'ph:database', type: 'iframe', url: '/__db/', category: 'app', when: 'clientType == embedded' },
+    { id: 'clarusjs-panel:x', title: 'X', icon: 'ph:puzzle-piece', type: 'iframe', url: '/__x/', category: 'app', when: 'clientType == embedded' },
+  ])
+})
+
+test("/__clarusjs/devtools/panel/<id> sends the frame to the page that plugin registered; any other id is a 404", async () => {
+  const db = { name: 'clarusjs-db', clarusjs: { setup(ctx: { devtools: { panel(p: object): void } }) { ctx.devtools.panel({ id: 'db', title: 'Database', url: '/__db/' }); ctx.devtools.panel({ id: 'u', title: 'U', url: '/数据库/?q=a%20b#x' }) } } }
+  const panel = mkdtempSync(resolve(tmpdir(), 'clarus-panel-'))
+  writeFileSync(resolve(panel, 'index.html'), '<!doctype html><title>panel</title>')
+  const s = await createServer({ root: app(), configFile: false, customLogger: quiet, plugins: [clarusjs(), clarusjsDevtools({ panelDir: panel }), db], server: { port: 0 } })
+  await s.listen()
+  const at = `http://localhost:${(s.httpServer!.address() as { port: number }).port}`
+  try {
+    const found = await fetch(`${at}/__clarusjs/devtools/panel/db`, { redirect: 'manual' })
+    expect([found.status, found.headers.get('location')]).toEqual([302, '/__db/'])
+    // A non-ASCII path is sent percent-encoded (a raw one is an invalid header); escapes, query and hash kept.
+    const unicode = await fetch(`${at}/__clarusjs/devtools/panel/u`, { redirect: 'manual' })
+    expect([unicode.status, unicode.headers.get('location')]).toEqual([302, '/%E6%95%B0%E6%8D%AE%E5%BA%93/?q=a%20b#x'])
+    for (const id of ['nope', 'db/x', '..%2Fdb']) expect((await fetch(`${at}/__clarusjs/devtools/panel/${id}`, { redirect: 'manual' })).status).toBe(404)
+  } finally {
+    await s.close()
+  }
+})

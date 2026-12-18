@@ -240,3 +240,4 @@ body:has(#devtools-tab-plugins[aria-selected='true']) .dt-title > [data-tab='plu
 .dt-plugin { margin-bottom: var(--ui-space-4); padding: var(--ui-space-3); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
 .dt-plugin-name { margin: 0 0 var(--ui-space-2); font-size: 0.875rem; }
 .dt-plugin .dt-table + .dt-table { margin-top: var(--ui-space-3); }
+.dt-plugin-frame { display: block; width: 100%; height: 28rem; margin-top: var(--ui-space-2); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); background: var(--ui-bg, #fff); }

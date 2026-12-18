@@ -9,6 +9,7 @@ import { LOGO_SVG } from './logo.ts'
 
 /** What it reads from the clarusjs plugin: `api.devtools` (clarusjs/src/vite/devtools.ts). */
 type Host = { client?: string } & Record<string, unknown>
+type PanelEntry = { id: string; title: string; icon?: string; url: string }
 
 // The requests it answers: read-only, each one of api.devtools's functions, and shipped (its own). Nothing else is
 // called, whatever the message names (rule 2).
@@ -64,6 +65,10 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
       setup(ctx: HubContext) {
         dock = ctx.docks.register({ id: 'clarusjs', title: 'clarusjs', icon: `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`, type: 'iframe', url: '/__clarusjs/devtools/', category: 'framework', when: 'clientType == embedded' })
         ctx.docks.register({ id: 'clarusjs:pick', title: 'Pick a component', icon: `data:image/svg+xml,${encodeURIComponent(PICK_ICON)}`, type: 'action', toggle: true, action: { importFrom: `${base}@id/${PICK}` }, category: 'framework', when: 'clientType == embedded' })
+        // Each plugin's panel (ctx.devtools.panel), a dock entry of its own; the hub draws Iconify names.
+        for (const p of (host?.panels as (() => PanelEntry[]) | undefined)?.() ?? []) {
+          ctx.docks.register({ id: `clarusjs-panel:${p.id}`, title: p.title, icon: p.icon ?? 'ph:puzzle-piece', type: 'iframe', url: p.url, category: 'app', when: 'clientType == embedded' })
+        }
         hub = true
       },
     },
@@ -91,6 +96,15 @@ export function clarusjsDevtools(options: { /** @internal tests: the built panel
       server.middlewares.use('/__clarusjs/devtools', (req, res, next) => {
         let path: string
         try { path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname) } catch { return next() }
+        // A plugin's panel (/panel/<id>): to the page it registered, so the frame's address never comes from data.
+        const own = /^\/panel\/([\w-]+)$/.exec(path)
+        if (own) {
+          const found = ((host?.panels as (() => PanelEntry[]) | undefined)?.() ?? []).find((p) => p.id === own[1])
+          res.statusCode = found ? 302 : 404
+          // Serialized by URL: a non-ASCII path percent-encoded (a raw one is an invalid header), existing escapes kept.
+          if (found) { const to = new URL(found.url, 'http://x'); res.setHeader('location', to.pathname + to.search + to.hash) }
+          return res.end()
+        }
         if (!existsSync(panel)) {
           res.statusCode = 503
           res.setHeader('content-type', 'text/plain; charset=utf-8')

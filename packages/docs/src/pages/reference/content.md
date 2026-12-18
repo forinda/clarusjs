@@ -16,7 +16,7 @@ import markdown, { slugify, vitepressSlugify, highlightTemplates } from '@clarus
 ## markdown()
 
 ```ts
-markdown(options?: MarkdownOptions): Source
+markdown(options?: MarkdownOptions): Source & ClarusPlugin
 ```
 
 Turns `src/pages/**/*.md` into pages, rendered in your layout. They get:
@@ -50,12 +50,18 @@ It runs at build time only: nothing of it reaches the browser.
 
 ### Returns
 
-A page source (see [Page sources](/reference/vite-plugin#page-sources)), for the plugin's `sources` option.
+A page source (see [Page sources](/reference/vite-plugin#page-sources)) that is also a [clarusjs plugin](/reference/plugins). Use it either way:
+
+- in Vite's `plugins`, after `clarusjs()`: `plugins: [clarusjs(), markdown()]`;
+- in the `sources` option: `clarusjs({ sources: [markdown()] })`.
+
+Both build the same pages. If both are set, the one in `sources` wins.
 
 ### Caveats
 
 - **A page that fails its schema fails the build,** naming the file and each problem. The schema's output, with its defaults and coercions, is what the page gets.
 - **Schemas must be synchronous,** as most are.
+- **One Markdown source per app.** Two `markdown()` in `plugins` are the same plugin: the first is used.
 
 ### Usage
 
@@ -66,7 +72,7 @@ import clarusjs from 'clarusjs/vite'
 import markdown from '@clarusjs/content'
 
 export default defineConfig({
-  plugins: [clarusjs({ sources: [markdown({ layout: '/src/layouts/docs.tscl' })] })],
+  plugins: [clarusjs(), markdown({ layout: '/src/layouts/docs.tscl' })],
 })
 ```
 

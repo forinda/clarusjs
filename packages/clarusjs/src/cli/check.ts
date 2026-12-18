@@ -158,7 +158,7 @@ export function check(options: Parameters<typeof checkLocked>[0]): CheckResult {
   try { return checkLocked(options, held.touch) } finally { held.release() }
 }
 
-function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
+function checkLocked(options: { root: string; typescript?: string; sources?: CheckSource[]; viteAliases?: unknown; lint?: LintConfig; lintRules?: LintRuleDef[]; strict?: boolean; fix?: boolean; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; envPrefix?: string | string[]; routes?: ModeTable; /** The route folders (#1620), resolved from the plugin's `pages` and `api.dirs`; default src/pages. */ folders?: Folder[]; /** The plugin's `layouts` option: config layouts wrap the pages they match, as folder layouts do (#847). */ layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; /** What a build would fail on in the plugins (clashes), each on the Vite config. */ problems?: { file: string; message: string }[]; /** @internal tests: how long tsc may run */ tscTimeout?: number; /** @internal tests: how often the lock is refreshed */ touchEvery?: number }, touch: () => void = () => {}): CheckResult {
   const root = resolve(options.root)
   // Automatic component imports (#458), named as the plugin names them.
   const names = componentNames(root, options.components)
@@ -193,7 +193,10 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       writeRouteTypes(root, folders)
       rmSync(virtualRoot, { recursive: true, force: true })
     }
-    return { diagnostics: [], exitCode: 1, text: `no .tscl files or pages under ${root}`, json: '[]' }
+    // Plugin problems found on the config still count (and --json lists them).
+    const plugin: Diagnostic[] = (options.problems ?? []).map((p) => ({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message }))
+    const empty = `no .tscl files or pages under ${root}`
+    return { diagnostics: plugin, exitCode: 1, text: [empty, ...plugin.map((d) => `${d.file}:${d.line}:${d.column} ${d.severity} ${d.code}: ${d.message}`)].join('\n'), json: JSON.stringify(plugin, null, 2) }
   }
   const views: { file: string; source: string }[] = []
   const fixed: string[] = []
@@ -224,6 +227,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   }
   const inIslands = new Set(reachableComponents(root, browser, readRaw, ['.tscl'], aliases, names))
   // Routes the build refuses (#1347): a catch-all that isn't last, two files of one route; on the file named.
+  for (const p of options.problems ?? []) diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'plugin', message: p.message })
   for (const p of routeProblems(pageFiles.filter((f) => inPages(f) && isPageFile(posix(f))).map((f) => posix(relative(root, f))), folders)) {
     diagnostics.push({ file: p.file, line: 1, column: 1, severity: 'error', code: 'clarus', message: p.message })
   }
