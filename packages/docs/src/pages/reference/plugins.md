@@ -77,6 +77,7 @@ export default function myHost() {
 | `hook('config', fn)` | Run `fn(options)` once every plugin has set up, in dev and build: the [merged options](#options), frozen, for reading. |
 | `extend(options)` | Add to clarusjs's [options](#options): lists and maps, merged under the app's. |
 | `provide.server(module)`, `provide.request(module)`, `provide.browser(module)` | Give the app values it reads anywhere on the server ([`app`](#provide), [`useLocals()`](#provide)) or in the browser (`app` from `clarusjs/runtime`). |
+| `env(module)` | Register an [env contract](/reference/env) module: checked at build, in dev and when the server starts; makers get its parsed values. |
 
 ## Options
 

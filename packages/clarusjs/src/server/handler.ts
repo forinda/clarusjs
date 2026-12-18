@@ -365,6 +365,7 @@ export { eventStream, type EventStream, type ServerEvent } from './event-stream.
 import { endpointSchemas, problem } from './endpoint.ts'
 import { bodyLimit, SITE_LIMIT } from './body-limit.ts'
 import { folderOf, PAGES, type Folder } from './folders.ts'
+import { contractOf, envTable, parseEnv } from '../env.ts'
 import { app, providers, useLocals, withLocals, type App, type Providers, type RequestMakers, type ServerMakers } from './provide.ts'
 
 export { app, useLocals, type App, type RequestMakers, type ServerMakers }
@@ -546,11 +547,20 @@ export function createHandler(
     trace?: (request: Request, response: Response, steps: TraceStep[], ms: number) => Response
     /** Values plugins provide (ctx.provide), each plugin's makers in setup order. @internal */
     providers?: Providers
+    /** Env contract modules (owner, module, its exports): checked now, the parsed values to the makers. @internal */
+    env?: [owner: string, module: string, exports: { default?: unknown; env?: unknown }][]
   } = {},
 ): { fetch(request: Request, platform?: Platform): Promise<Response>; routes: string[]; serverRoutes: string[]; base: string; site?: string; bodyLimit: number; routeBodyLimit(url: string, method: string): Promise<number | undefined>; paths(): Promise<string[]>; hasLoader(route: string): Promise<boolean>; readsCookies(route: string): Promise<boolean>; isServerPath(pathname: string): boolean } {
   pages = detached(pages)!
   const folders = options.folders ?? PAGES
-  const provide = providers(options.providers, options.dev ? 'development' : 'production')
+  // The env contracts, checked as the server starts (hosts set secrets at run time): wrong, it doesn't start. In dev the
+  // plugin has warned already; the makers get what parses.
+  let parsed: Record<string, unknown> = {}
+  if (options.env?.length) {
+    const table = envTable(options.env.map(([owner, module, exports]) => [owner, contractOf(owner, module, exports)]))
+    try { parsed = parseEnv(table.server, table.owners, process.env) } catch (e) { if (!options.dev) throw e }
+  }
+  const provide = providers(options.providers, options.dev ? 'development' : 'production', parsed)
   // Each folder's +config.ts (#1621), checked now: a bad value stops the server (and the build), naming the file.
   const folderLimits = new Map<string, number>()
   for (const [path, mod] of Object.entries(options.configs ?? {})) {

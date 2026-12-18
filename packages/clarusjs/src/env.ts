@@ -144,3 +144,14 @@ export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B
     },
   }
 }
+
+/** @internal Registered contracts (the app's, then each plugin's) as one table; entries owned by 'app' in a plugin's contract are the plugin's. */
+export function envTable(list: [owner: string, contract: EnvContract<any, any>][]): EnvContract['contract'] {
+  return defineEnv({ extends: list.map(([owner, c]) => ({ contract: { ...c.contract, owners: Object.fromEntries(Object.entries(c.contract.owners).map(([k, o]) => [k, o === 'app' ? owner : o])) } }) as EnvContract<any, any>) }).contract
+}
+/** @internal A module's contract: its default export, or `env`. */
+export function contractOf(owner: string, module: string, exports: { default?: unknown; env?: unknown }): EnvContract<any, any> {
+  const c = (exports.default ?? exports.env) as EnvContract<any, any> | undefined
+  if (!c?.contract) throw new Error(`clarusjs: ${owner}: ${module} exports no defineEnv() contract (as its default export or env)`)
+  return c
+}

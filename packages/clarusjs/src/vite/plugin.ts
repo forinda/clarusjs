@@ -42,7 +42,9 @@ export function packageImports(parts: readonly (readonly [pkg: string, file: str
 export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
 export { gitDates } from './sitemap.ts'
-import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
+import { loadServerEnv, releaseServerEnv, writeEnvTypes, type EnvOption } from './env.ts'
+import { checkContracts, loadContracts } from './env-contracts.ts'
+import type { EnvContract } from '../env.ts'
 import { projectAliases, type Alias } from './aliases.ts'
 import { devtoolsApi } from './devtools.ts'
 import { checkModes, checkPattern, modeFor, type ModeTable } from '../server/modes.ts'
@@ -113,8 +115,10 @@ let buildInputs: { key: string; src: string; read: Map<string, number>; listed: 
 export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // The app's options, and a copy plugins' options are merged into after their setup (ctx.extend): the argument stays
   // as written. modes, sources and extensions are updated in place then.
-  const app = options
-  options = { ...options }
+  // The app's env contract module (env: './src/env.ts'), apart from the env lists everything else reads.
+  const envModule = typeof options.env === 'string' ? options.env : undefined
+  const app = envModule ? { ...options, env: undefined } : options
+  options = { ...app }
   const modes: ModeTable = { ...options.routes }
   const sources = [...(options.sources ?? [])]
   // The checks run on the app's options now (errors at once) and again on the merged ones.
@@ -226,6 +230,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   let command: 'build' | 'serve' = 'serve'
   let base = '/'
   let envWarning: string | undefined
+  let contracts: Promise<[string, EnvContract<any, any>][]> | undefined
   // `vite build` only: client entry name (see entryName) → public URL of its hashed chunk.
   // Read from the client manifest on disk, because Vite resolves config (and so creates a new plugin instance) per
   // environment: the server build cannot see state set during the client build.
@@ -329,10 +334,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const envFiles = userConfig.envDir === false ? {} : loadEnv(env.mode, resolve(projectRoot, userConfig.envDir ?? '.'), '')
       const prefixes = [userConfig.envPrefix ?? 'VITE_'].flat()
       // Browser variables come from the environment too (Vite reads VITE_ ones there), not only the files.
-      const missing = loadServerEnv({ ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }, prefixes, options.env)
+      const browserVars = { ...Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && prefixes.some((p) => k.startsWith(p))) as [string, string][]), ...envFiles }
+      // The env contracts (the app's, then each plugin's), loaded once, checked against this environment.
+      contracts ??= loadContracts([...(envModule ? [{ owner: 'app', module: resolve(projectRoot, envModule) }] : []), ...(pluginState.envs ?? [])], projectRoot)
+      const missing = [loadServerEnv(browserVars, prefixes, options.env as EnvOption | undefined), checkContracts(await contracts, process.env, browserVars)].filter(Boolean).join('\n') || undefined
       if (missing && env.command === 'build' && !env.isPreview) throw new Error(missing)
       envWarning = missing && !env.isPreview ? missing : undefined
-      if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env)
+      if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env as EnvOption)
       // Packages that ship components are bundled for server rendering: Node can't load a .tscl file itself.
       const shipping = new Set<string>()
       // What a long first read is doing (a large Markdown site: minutes, before Vite prints anything). The config is
@@ -576,7 +584,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (!sources.some((x) => file.endsWith(x.extension)) || !inPages(relative(root, file).split(sep).join('/'))) return null
         return readFileSync(file, 'utf8')
       }
-      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls(), provides: pluginState.provides })
+      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls(), provides: pluginState.provides, envs: [...(envModule ? [{ owner: 'app', module: resolve(root, envModule) }] : []), ...(pluginState.envs ?? [])] })
     } },
     transform: {
       filter: { get id() { return fileRe } }, // read once the plugins' page sources are merged
