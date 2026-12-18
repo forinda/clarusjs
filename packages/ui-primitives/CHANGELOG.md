@@ -1,5 +1,17 @@
 # @clarusjs/ui-primitives
 
+## 0.5.7
+
+### Patch Changes
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`7e5ee60`](https://github.com/forinda/clarusjs/commit/7e5ee6052d03c1d192491717c57071dffb130f7a) Thanks [@forinda](https://github.com/forinda)! - `rovingFocus()` settles again when items are added or removed (a `@for` changing): the group keeps one Tab stop, on the current item while it's still there and enabled, else the marked or first enabled one. Removing the current item used to leave a listbox unreachable by Tab, and added buttons were Tab stops of their own ([#844](https://github.com/forinda/clarusjs/issues/844)).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`2d2e9c8`](https://github.com/forinda/clarusjs/commit/2d2e9c8401794b9278056b703a5ef66ce76323f7) Thanks [@forinda](https://github.com/forinda)! - `<sortable-list>` is one Tab stop: ↑ ↓ move focus between its items (rovingFocus) until one is picked up with Space, when they move the item as before. Each item has `aria-roledescription="sortable item"` and is described by a hidden line with the keys. Every item used to be a Tab stop, with no instructions ([#844](https://github.com/forinda/clarusjs/issues/844)).
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`63a4386`](https://github.com/forinda/clarusjs/commit/63a4386d4a3bb4bbd14a2cb3a00e28c4500044fb) Thanks [@forinda](https://github.com/forinda)! - Sortable list: a row added to the list while an item is picked up with the keyboard no longer leaves two Tab stops after the item is put back or dropped.
+- Updated dependencies [[`464821c`](https://github.com/forinda/clarusjs/commit/464821c9f52f8ab2274fe4a32006744c0bb87cb3), [`159c784`](https://github.com/forinda/clarusjs/commit/159c78416616bb8e39db65d14793094474b4804a), [`e22a535`](https://github.com/forinda/clarusjs/commit/e22a5356352cc1fd9e26393f47cdbb5cb6d98d19), [`500661e`](https://github.com/forinda/clarusjs/commit/500661e18833ab590d5f027876b7364a20f1957e), [`519eb84`](https://github.com/forinda/clarusjs/commit/519eb84732838a4bd9a1692010a0622769dc59fe), [`371d7ae`](https://github.com/forinda/clarusjs/commit/371d7aede04c4e05d73d9624101c32e360de4df7), [`5e35e94`](https://github.com/forinda/clarusjs/commit/5e35e94663d00843a66742c07290a2a3d08631b6), [`d369720`](https://github.com/forinda/clarusjs/commit/d3697208f6ab814c8a1e1f2270031ed821f7d8cf), [`13e64dd`](https://github.com/forinda/clarusjs/commit/13e64ddf554c59fb3db26ae2e3856b4f1f75782f), [`6615c45`](https://github.com/forinda/clarusjs/commit/6615c45d1a2b96c109d392ce2a0938fd611666c6), [`2bb844d`](https://github.com/forinda/clarusjs/commit/2bb844d0b52252ee2c254acd639ee1a25d581c2d), [`70a953d`](https://github.com/forinda/clarusjs/commit/70a953dcf1f1f8a23eca76beac0c3deaf0ce1efe), [`17298db`](https://github.com/forinda/clarusjs/commit/17298dbeb05ef94546be740db643b4a650ddade8), [`5f80527`](https://github.com/forinda/clarusjs/commit/5f80527db27ab8b2345d401de24b6cadc6bf3f27)]:
+  - clarusjs@0.33.0
+
 ## 0.5.6
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @clarusjs/ui
 
+## 0.7.3
+
+### Patch Changes
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`64cd249`](https://github.com/forinda/clarusjs/commit/64cd2492115833605a8e230cadf0b417626850b2) Thanks [@forinda](https://github.com/forinda)! - README fixes: @clarusjs/ui lists the spacing steps that exist, says `--ui-raised` and `--ui-overlay` are fixed per theme, and shows an accent override that also works in dark mode; @clarusjs/editor shows posting the composer with a form (`[name]`) and narrows the form values before `validate()`.
+
+- [#1674](https://github.com/forinda/clarusjs/pull/1674) [`1169873`](https://github.com/forinda/clarusjs/commit/1169873ae92b6defb0bd8699f8c078c24a1d1316) Thanks [@forinda](https://github.com/forinda)! - The READMEs are laid out for reading: the clarusjs logo, links and a screenshot up top, then install and a first example, then a section per topic, tokens and parts in tables with their defaults, and code blocks for what you copy.
+- Updated dependencies [[`7e5ee60`](https://github.com/forinda/clarusjs/commit/7e5ee6052d03c1d192491717c57071dffb130f7a), [`2d2e9c8`](https://github.com/forinda/clarusjs/commit/2d2e9c8401794b9278056b703a5ef66ce76323f7), [`63a4386`](https://github.com/forinda/clarusjs/commit/63a4386d4a3bb4bbd14a2cb3a00e28c4500044fb)]:
+  - @clarusjs/ui-primitives@0.5.7
+
 ## 0.7.2
 
 ### Patch Changes
