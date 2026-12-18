@@ -790,4 +790,9 @@ test('#863·4: a bottom sheet scrolls by touch (touch-action stays auto on it); 
   await expect(sheet).toBeVisible()
   expect(await sheet.evaluate((el) => [el.getAttribute('data-swipe'), getComputedStyle(el).touchAction])).toEqual(['y', 'auto'])
   expect(await sheet.locator('[data-part="sheet-handle"]').evaluate((el) => getComputedStyle(el).touchAction)).toBe('none')
+  // A finger can hit it: 10 px above or below the 4 px bar, and 20 px beside it, is still the handle (at least 24 px, WCAG 2.5.8)
+  expect(await sheet.locator('[data-part="sheet-handle"]').evaluate((el) => {
+    const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2
+    return [[x, y - 10], [x, y + 6], [b.left - 12, y]].map(([px, py]) => document.elementFromPoint(px!, py!) === el)
+  })).toEqual([true, true, true])
 })

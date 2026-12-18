@@ -113,7 +113,14 @@
   /* A drawer's handle (data-part="sheet-handle", your own markup, so any element or icon): a bar atop the sheet that
      shows it can be dragged. */
   :where([data-part='sheet-handle']) {
-    @apply w-[40px] h-[4px] mt-0 mx-auto mb-(--ui-space-2) rounded-[50%] bg-(color:--ui-input);
+    @apply relative w-[40px] h-[4px] mt-0 mx-auto mb-(--ui-space-2) rounded-[50%] bg-(color:--ui-input);
+  }
+  /* Its hit area, wider and taller than the bar, so a finger can take it (at least 24px, WCAG 2.5.8); no lower than
+     its margin, so it never covers the sheet's content. */
+  :where([data-part='sheet-handle'])::before {
+    content: '';
+    position: absolute;
+    inset: -16px -16px calc(-1 * var(--ui-space-2));
   }
   /* It slides from its side, in and out (in place of the dialog's fade and scale), and, swiped (swipe.js), back to its
      place when let go short. */

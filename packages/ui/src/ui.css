@@ -377,6 +377,14 @@
     margin: 0 auto var(--ui-space-2);
     border-radius: 50%;
     background: var(--ui-input);
+    position: relative;
+  }
+  /* Its hit area, wider and taller than the bar, so a finger can take it (at least 24px, WCAG 2.5.8); no lower than
+     its margin, so it never covers the sheet's content. */
+  :where([data-part='sheet-handle'])::before {
+    content: '';
+    position: absolute;
+    inset: -16px -16px calc(-1 * var(--ui-space-2));
   }
   /* It slides from its side, in and out (in place of the dialog's fade and scale), and, swiped (swipe.js), back to its
      place when let go short. */
