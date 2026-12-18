@@ -150,7 +150,7 @@ test('CRLF: a closing fence with \\r\\n still ends the code, so later component 
 
 test('#115: frontmatter head tags and titleTemplate: false become <cl-head>', () => {
   const out = page('---\ntitle: Home\ntitleTemplate: false\nhead:\n  - [meta, { name: robots, content: noindex }]\n  - [link, { rel: alternate, href: "/feed.xml?a=1&b={{x}}" }]\n---\n# Home\n')
-  expect(out).toContain('<cl-head><title>Home</title><meta name="robots" content="noindex"><link rel="alternate" href="/feed.xml?a=1&amp;b=&#123;&#123;x}}"></cl-head>')
+  expect(out).toContain('<cl-head><title template="false">Home</title><meta name="robots" content="noindex"><link rel="alternate" href="/feed.xml?a=1&amp;b=&#123;&#123;x}}"></cl-head>')
   expect(() => compile(out.replace(/^@import.*\n/, '').replace(/<\/?cl-layout[^>]*>/g, ''), { file: 'x.tscl', target: 'server' })).not.toThrow()
   expect(page('---\ntitle: Plain\n---\nx\n')).not.toContain('cl-head')
 })
@@ -182,7 +182,7 @@ test('review: frontmatter head scripts keep their content exactly (JSON-LD, inli
 
 test('review: a frontmatter title with {{ }} and @ stays text in <cl-head>', () => {
   const out = page('---\ntitle: "Use {{ x }} @if"\ntitleTemplate: false\n---\nx\n')
-  expect(out).toContain('<cl-head><title>Use &#123;&#123; x }} &#64;if</title></cl-head>')
+  expect(out).toContain('<cl-head><title template="false">Use &#123;&#123; x }} &#64;if</title></cl-head>')
 })
 
 test('#124: the layout gets the page headings (h2, h3) for its "On this page"', () => {
@@ -236,7 +236,7 @@ test('without a layout to pass them to, the title (templated) and description go
   expect(bare).toContain('<cl-head><title data-cl-template>Notes</title><meta name="description" content="A plain page"></cl-head>')
   // layout: false too; titleTemplate: false keeps the title as written.
   const off = markdown({ layout: '/src/layouts/docs.tscl' }).toTscl('---\nlayout: false\ntitle: Bare\ntitleTemplate: false\n---\n\nHi\n', '/app/src/pages/bare.md', { route: '/bare', root: '/a', addDependency: () => {} })
-  expect(off).toContain('<cl-head><title>Bare</title></cl-head>')
+  expect(off).toContain('<cl-head><title template="false">Bare</title></cl-head>')
   // With a layout, they go to it as before, not into the head.
   expect(page('---\ntitle: Intro\ndescription: d\n---\n\nHi\n')).not.toContain('<cl-head>')
 })

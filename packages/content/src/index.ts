@@ -548,7 +548,7 @@ function renderer(options: MarkdownOptions): Md {
  */
 function pageHead(data: Record<string, unknown>, title: string | undefined, bare = false): string {
   const tags: string[] = []
-  if (data.titleTemplate === false && title !== undefined) tags.push(`<title>${escapeHtml(title)}</title>`)
+  if (data.titleTemplate === false && title !== undefined) tags.push(`<title template="false">${escapeHtml(title)}</title>`)
   // No layout receives the title and description (layout: false, or only folder layouts): they go in the head
   // here, the title with the site's template (data-cl-template), as a layout's own <title> would get it.
   else if (bare && title !== undefined) tags.push(`<title data-cl-template>${escapeHtml(title)}</title>`)
