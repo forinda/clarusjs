@@ -207,3 +207,17 @@ test('extend: the config hook runs in dev too, once', async () => {
   onTestFinished(() => server.close())
   expect(calls).toEqual(['serve /docs/*'])
 }, 120_000)
+
+test('extend: an image plugin brings its component library; a page uses <img-picture> without @import', async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>Home</h1>\n<img-picture src="/cat.png" />',
+    'node_modules/fixture-images/package.json': JSON.stringify({ name: 'fixture-images', exports: { './*': './src/*' }, clarusjs: { components: './src', prefix: 'img' } }),
+    'node_modules/fixture-images/src/picture.tscl': '@input src: string\n<img [src]="src" alt="" loading="lazy" decoding="async" />',
+  })
+  const images = definePlugin({ name: 'clarusjs-images', clarusjs: { setup(ctx) {
+    ctx.extend({ components: { libraries: ['fixture-images'] }, headers: { '/img/*': { 'Cache-Control': 'public, max-age=86400' } } })
+  } } })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(), images] })).buildApp()
+  expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toMatch(/<img[^>]*src="\/cat\.png"[^>]*loading="lazy"/)
+  expect(readFileSync(resolve(root, 'dist/client/_headers'), 'utf8')).toMatch(/\/img\/\*\n\s+Cache-Control: public, max-age=86400/)
+}, 120_000)
