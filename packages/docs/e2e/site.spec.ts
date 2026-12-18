@@ -4041,6 +4041,22 @@ for (const [part, check] of Object.entries(partChecks)) {
   })
 }
 
+test('nav-menu: a hover still waiting to open does not reopen a panel the keyboard opened and closed', async ({ page }) => {
+  await page.goto('/components/nav-menu')
+  const demo = page.locator('[data-gallery="nav-menu"]')
+  const guides = demo.getByRole('button', { name: 'Guides' })
+  await expect(guides.locator('xpath=ancestor::cl-island[1]')).toHaveAttribute('data-cl-ready', '')
+  // The pointer arrives (its open waits 150 ms), and within that the keyboard opens and closes the panel
+  await guides.evaluate((t) => {
+    t.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+    t.click()
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    ;(document.querySelector('[data-gallery="nav-menu"] [popover]:popover-open') as HTMLElement | null)?.hidePopover()
+  })
+  await page.waitForTimeout(400)
+  await expect(demo.getByRole('link', { name: 'API routes' })).toBeHidden()
+})
+
 test('#465 tabs: Radix-shaped on context, server-rendered ARIA; click, arrow keys, Home and End select, panels follow', async ({ page }) => {
   await page.goto('/components/tabs')
   const gallery = page.locator('[data-gallery="tabs"]')
@@ -4551,7 +4567,7 @@ test('on a phone a wide diagram keeps its text readable: full size, scrolled sid
 
 test('synced code tabs: picking a language switches every group of that name, keeps the tab in place, and is remembered', async ({ page }) => {
   await page.goto('/docs-sites/code-blocks')
-  const groups = page.locator('#synced-tabs ~ .code-group[data-sync="sdk"]')
+  const groups = page.locator('.heading-wrap:has(> #synced-tabs) ~ .code-group[data-sync="sdk"]')
   await expect(groups).toHaveCount(2)
   const shown = (n: number) => groups.nth(n).locator('input:checked + label')
   await expect(shown(0)).toHaveText('TypeScript')
@@ -4588,7 +4604,7 @@ test('review (#660): a tab picked before the tabs island loads is kept (and reme
   const held = new Promise<void>((r) => { release = r })
   await page.route(/code-tabs/, async (route) => { await held; await route.continue() })
   await page.goto('/docs-sites/code-blocks')
-  const groups = page.locator('#synced-tabs ~ .code-group[data-sync="sdk"]')
+  const groups = page.locator('.heading-wrap:has(> #synced-tabs) ~ .code-group[data-sync="sdk"]')
   await groups.nth(0).getByText('Python', { exact: true }).click() // works without JavaScript: the island isn't there yet
   release()
   await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')

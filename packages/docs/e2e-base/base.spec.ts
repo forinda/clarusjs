@@ -34,7 +34,7 @@ test('pages refer only to URLs under the base, and those load', async ({ page, r
 
 test('the sidebar and a Markdown link navigate within the base', async ({ page }) => {
   await page.goto(BASE + 'guide/deploy')
-  await page.locator('.sidebar a[href$="/guide/routing"]').first().click()
+  await page.locator('.td-sidebar a[href$="/guide/routing"]').first().click()
   await expect(page).toHaveURL(/\/clarusjs\/guide\/routing$/)
   await page.locator('main a[href^="/clarusjs/guide/"]').first().click()
   await expect(page).toHaveURL(/\/clarusjs\/guide\//)
@@ -44,7 +44,7 @@ test('search results link under the base', async ({ page }) => {
   await page.goto(BASE + 'guide/holes')
   await expect(page.locator('cl-island[c="search"]')).toHaveAttribute('data-cl-ready', '')
   await page.keyboard.press('Control+k')
-  const dialog = page.locator('dialog.search-dialog')
+  const dialog = page.locator('dialog.td-search-dialog')
   await dialog.getByRole('combobox', { name: 'Search the docs' }).fill('fragment navig')
   const result = dialog.getByRole('option').first() // the result link is the option itself (#916)
   await expect(result).toContainText('Fragment navigation')
@@ -53,7 +53,7 @@ test('search results link under the base', async ({ page }) => {
 
 test('lesson progress marks the sidebar\'s lessons under the base', async ({ page }) => {
   await page.goto(BASE + 'learn/progress')
-  await expect(page.locator('.sidebar ul a[href="/clarusjs/learn/first-page"]')).toHaveAttribute('data-status', 'current')
+  await expect(page.locator('.td-sidebar ul a[href="/clarusjs/learn/first-page"]')).toHaveAttribute('data-status', 'current')
 })
 
 test('a client route (the tour) navigates without leaving the base', async ({ page }) => {
@@ -93,11 +93,11 @@ test('#1594: api() calls an endpoint under the base (the feed recipe)', async ({
 test('#669: lesson navigation and the XP chip keep the base', async ({ page }) => {
   await page.goto(BASE + 'learn/first-page#done')
   await expect(page.locator('cl-island[c="lesson-bar"]')).toHaveAttribute('data-cl-ready', '')
-  await expect(page.locator('a.xp-chip')).toHaveAttribute('href', BASE + 'learn/progress')
-  await page.locator('.lesson-bar button.primary', { hasText: 'Next lesson' }).click()
+  await expect(page.locator('a.td-xp-chip')).toHaveAttribute('href', BASE + 'learn/progress')
+  await page.locator('.td-lesson-bar button.td-primary', { hasText: 'Next lesson' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE}learn/templates$`))
   // Back on a lesson's first step goes to the previous lesson
   await expect(page.locator('cl-island[c="lesson-bar"]')).toHaveAttribute('data-cl-ready', '')
-  await page.locator('.lesson-bar button.back').click()
+  await page.locator('.td-lesson-bar button.td-back').click()
   await expect(page).toHaveURL(new RegExp(`${BASE}learn/first-page$`))
 })

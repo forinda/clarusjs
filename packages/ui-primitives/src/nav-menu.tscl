@@ -56,10 +56,12 @@
     }
     const leave = () => later(hide, closeDelay)
     const panels = triggers().map(panelOf).filter((p): p is HTMLElement => !!p)
+    // A panel opened or closed (a click, the keyboard, the hover itself): a hover still waiting is moot, it won't reopen it
+    const toggled = () => { clearTimeout(timer); sync() }
     nav.addEventListener('pointerover', enter)
     nav.addEventListener('pointerleave', leave)
     for (const p of panels) {
-      p.addEventListener('toggle', sync)
+      p.addEventListener('toggle', toggled)
       p.addEventListener('pointerenter', () => clearTimeout(timer))
       p.addEventListener('pointerleave', leave)
     }
@@ -68,7 +70,7 @@
       clearTimeout(timer)
       nav.removeEventListener('pointerover', enter)
       nav.removeEventListener('pointerleave', leave)
-      for (const p of panels) { p.removeEventListener('toggle', sync); p.removeEventListener('pointerleave', leave) }
+      for (const p of panels) { p.removeEventListener('toggle', toggled); p.removeEventListener('pointerleave', leave) }
     }
   }
 </script>
