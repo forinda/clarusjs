@@ -1,0 +1,58 @@
+// clarusjs/env (experimental): clarusjs's own validators and env contracts, typed by inference, extendable.
+import { afterEach, expect, expectTypeOf, test } from 'vitest'
+import { defineEnv, parseEnv, v } from '../src/env.ts'
+
+const set: string[] = []
+const put = (vars: Record<string, string>) => { for (const [k, x] of Object.entries(vars)) { process.env[k] = x; set.push(k) } }
+afterEach(() => { for (const k of set.splice(0)) delete process.env[k] })
+
+test('validators parse strings into typed values, with defaults and optionals', () => {
+  put({ T_URL: 'https://db.test', T_N: '7', T_B: 'true', T_MODE: 'b' })
+  const env = defineEnv({ server: {
+    T_URL: v.url(), T_N: v.number(), T_B: v.boolean(), T_MODE: v.oneOf(['a', 'b']),
+    T_POOL: v.number().default(5), T_DEBUG: v.boolean().optional(), T_REQ: true,
+  }, name: 'app' })
+  put({ T_REQ: 'x' })
+  expect(env.server).toEqual({ T_URL: 'https://db.test', T_N: 7, T_B: true, T_MODE: 'b', T_POOL: 5, T_DEBUG: undefined, T_REQ: 'x' })
+  expectTypeOf(env.server.T_N).toEqualTypeOf<number>()
+  expectTypeOf(env.server.T_MODE).toEqualTypeOf<'a' | 'b'>()
+  expectTypeOf(env.server.T_DEBUG).toEqualTypeOf<boolean | undefined>()
+  expectTypeOf(env.server.T_REQ).toEqualTypeOf<string>()
+})
+
+test('a bad or missing value: every problem, each with its variable and owner', () => {
+  put({ T_N: 'seven', T_URL: 'not a url' })
+  const env = defineEnv({ server: { T_N: v.number(), T_URL: v.url(), T_GONE: v.string() }, name: 'clarusjs-db' })
+  expect(() => env.server).toThrow("clarusjs: env: T_N (clarusjs-db): not a number: 'seven'; T_URL (clarusjs-db): not a URL; T_GONE (clarusjs-db): missing")
+})
+
+test('custom(): your own validator; throwing rejects with its message', () => {
+  put({ T_LIST: 'a,b' })
+  const list = v.custom((raw) => { if (!raw.includes(',')) throw new Error('needs a comma'); return raw.split(',') })
+  expect(defineEnv({ server: { T_LIST: list } }).server.T_LIST).toEqual(['a', 'b'])
+  expectTypeOf(defineEnv({ server: { T_LIST: list } }).server.T_LIST).toEqualTypeOf<string[]>()
+  put({ T_LIST: 'a' })
+  expect(() => parseEnv({ T_LIST: list }, 'p', process.env)).toThrow("T_LIST (p): needs a comma")
+})
+
+test('extends: a contract builds on others, types included; one key with two validators names both owners', () => {
+  put({ T_DB: 'https://db.test', T_KEY: 'k' })
+  const db = defineEnv({ server: { T_DB: v.url() }, name: 'clarusjs-db' })
+  const app = defineEnv({ extends: [db], server: { T_KEY: v.string() }, name: 'app' })
+  expect(app.server).toEqual({ T_DB: 'https://db.test', T_KEY: 'k' })
+  expectTypeOf(app.server.T_DB).toEqualTypeOf<string>()
+  expect(() => defineEnv({ extends: [db], server: { T_DB: v.string() }, name: 'app' })).toThrow('clarusjs: env: T_DB is declared by clarusjs-db and app with different validators')
+  expect(() => defineEnv({ extends: [db], server: { T_DB: true }, name: 'app' })).not.toThrow() // true agrees with any
+})
+
+test('any Standard Schema works in a contract slot', () => {
+  put({ T_S: 'x' })
+  const upper = { '~standard': { version: 1 as const, vendor: 'test', validate: (x: unknown) => ({ value: String(x).toUpperCase() }), types: undefined as unknown as { input: unknown; output: string } } }
+  expect(defineEnv({ server: { T_S: upper } }).server.T_S).toBe('X')
+})
+
+test('browser values: parsed from the given source; a name without the prefix is an error', () => {
+  const env = defineEnv({ browser: { VITE_NAME: v.string(), VITE_N: v.number() } })
+  expect(parseEnv(env.contract.browser, 'app', { VITE_NAME: 'site', VITE_N: '2' })).toEqual({ VITE_NAME: 'site', VITE_N: 2 })
+  expect(() => defineEnv({ browser: { NAME: v.string() }, name: 'app' })).toThrow("clarusjs: env: browser variable NAME (app) doesn't start with VITE_")
+})

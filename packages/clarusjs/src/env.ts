@@ -1,0 +1,145 @@
+// clarusjs/env (experimental): environment variables as a typed contract. clarusjs's own validators (so a plugin never
+// brings a schema library into the app), any Standard Schema beside them, and contracts that extend others: the types
+// come from inference, the checks run at build, in dev and at server start (the plugin wires those).
+
+type Issues = { issues: readonly { message: string }[]; value?: undefined }
+type Result<O> = { value: O; issues?: undefined } | Issues
+
+/**
+ * A Standard Schema (https://standardschema.dev): clarusjs's validators are, and zod, Valibot or ArkType ones work
+ * in a contract too, if they validate synchronously.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/env
+ */
+export type EnvSchema<O = unknown> = { readonly '~standard': { readonly version: 1; readonly vendor: string; readonly validate: (value: unknown) => Result<O> | Promise<Result<O>>; readonly types?: { readonly input: unknown; readonly output: O } } }
+/**
+ * A contract's entry: a schema, or `true` for a required string.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/env
+ */
+export type EnvEntry = EnvSchema | true
+type Out<E> = E extends true ? string : E extends EnvSchema<infer O> ? O : never
+/**
+ * The parsed values of a contract's entries.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/env
+ */
+export type EnvValues<T> = { readonly [K in keyof T]: Out<T[K]> }
+
+/**
+ * One of clarusjs's validators: a Standard Schema that parses a variable's string, with `.optional()` and
+ * `.default()`.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/env#validators
+ */
+export interface Validator<O> extends EnvSchema<O> {
+  /** Unset (or empty) is fine: the value is `undefined`. */
+  optional(): Validator<O | undefined>
+  /** Unset (or empty): this value. */
+  default(value: O): Validator<O>
+}
+
+function validator<O>(parse: (raw: string) => O, fallback?: { value: unknown }): Validator<O> {
+  return {
+    '~standard': { version: 1, vendor: 'clarusjs', validate(raw: unknown): Result<O> {
+      if (raw === undefined || raw === '') return fallback ? { value: fallback.value as O } : { issues: [{ message: 'missing' }] }
+      try { return { value: parse(String(raw)) } } catch (e) { return { issues: [{ message: (e as Error)?.message ?? String(e) }] } }
+    } },
+    optional: () => validator(parse, { value: undefined }) as Validator<O | undefined>,
+    default: (value) => validator(parse, { value }),
+  }
+}
+const fail = (message: string): never => { throw new Error(message) }
+
+/**
+ * clarusjs's validators, each parsing a variable's string. `custom()` is the extension point: parse the string,
+ * throw to reject it.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/env#validators
+ * @example
+ * defineEnv({ server: { DATABASE_URL: v.url(), POOL_SIZE: v.number().default(5), DEBUG: v.boolean().optional() } })
+ */
+export const v = {
+  string: (): Validator<string> => validator((raw) => raw),
+  number: (): Validator<number> => validator((raw) => { const n = Number(raw); return raw.trim() && Number.isFinite(n) ? n : fail(`not a number: '${raw}'`) }),
+  boolean: (): Validator<boolean> => validator((raw) => (/^(true|1)$/i.test(raw) ? true : /^(false|0)$/i.test(raw) ? false : fail(`not a boolean (true, false, 1, 0): '${raw}'`))),
+  url: (): Validator<string> => validator((raw) => (URL.canParse(raw) ? raw : fail('not a URL'))),
+  oneOf: <const T extends readonly string[]>(list: T): Validator<T[number]> => validator((raw) => (list.includes(raw) ? raw : fail(`not one of ${list.join(', ')}: '${raw}'`))),
+  custom: <O>(parse: (raw: string) => O): Validator<O> => validator(parse),
+}
+
+/**
+ * A contract made by `defineEnv()`: its parsed values (`server` on first read; `browser`), and what it declares.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/env#defineenv
+ */
+export interface EnvContract<S = {}, B = {}> {
+  /** Parsed server variables, on first read (then kept). Reading them in the browser is an error. */
+  readonly server: EnvValues<S>
+  /** Parsed browser variables (the build's `import.meta.env`). */
+  readonly browser: EnvValues<B>
+  /** What it declares, extended contracts included, and who declared each. @internal */
+  readonly contract: { server: Record<string, EnvEntry>; browser: Record<string, EnvEntry>; owners: Record<string, string> }
+}
+type Merge<L extends readonly EnvContract<any, any>[], P extends 'S' | 'B'> = L extends readonly [infer H, ...infer R extends readonly EnvContract<any, any>[]]
+  ? (H extends EnvContract<infer S, infer B> ? (P extends 'S' ? S : B) : {}) & Merge<R, P> : {}
+
+const PREFIX = 'VITE_'
+
+/** @internal Every entry parsed from `source`; all problems in one error, each with its variable and owner. */
+export function parseEnv(entries: Record<string, EnvEntry>, owners: string | Record<string, string>, source: Record<string, string | undefined>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  const problems: string[] = []
+  for (const [key, entry] of Object.entries(entries)) {
+    const owner = typeof owners === 'string' ? owners : owners[key] ?? 'app'
+    const r = (entry === true ? v.string() : entry)['~standard'].validate(source[key])
+    if (r instanceof Promise) { problems.push(`${key} (${owner}): its validator is async; env needs a synchronous one`); continue }
+    if (r.issues) problems.push(`${key} (${owner}): ${r.issues.map((i) => i.message).join(', ')}`)
+    else out[key] = r.value
+  }
+  if (problems.length) throw new Error(`clarusjs: env: ${problems.join('; ')}`)
+  return out
+}
+
+/**
+ * An env contract: the variables `server` and `browser` code needs, each a validator (`v`), any Standard Schema or
+ * `true` (a required string); `extends` takes other contracts (a plugin's) in, types included. Its `server` and
+ * `browser` are the parsed values, typed. Register it with `clarusjs({ env: './src/env.ts' })` (a plugin:
+ * `ctx.env(module)`) to have it checked at build, in dev and when the server starts.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/env#defineenv
+ * @example
+ * import db from 'clarusjs-db/env'
+ * export const env = defineEnv({ extends: [db], server: { STRIPE_KEY: v.string() }, browser: { VITE_SITE: v.string() } })
+ * env.server.POOL_SIZE // number, from the plugin's contract
+ */
+export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B extends Record<string, EnvEntry> = {}, const L extends readonly EnvContract<any, any>[] = []>(
+  definition: { name?: string; extends?: L; server?: S; browser?: B },
+): EnvContract<Merge<L, 'S'> & S, Merge<L, 'B'> & B> {
+  const name = definition.name ?? 'app'
+  const contract: EnvContract['contract'] = { server: {}, browser: {}, owners: {} }
+  const add = (side: 'server' | 'browser', entries: Record<string, EnvEntry> = {}, owners: string | Record<string, string>) => {
+    for (const [key, entry] of Object.entries(entries)) {
+      const owner = typeof owners === 'string' ? owners : owners[key]!
+      if (side === 'browser' && !key.startsWith(PREFIX)) throw new Error(`clarusjs: env: browser variable ${key} (${owner}) doesn't start with ${PREFIX}`)
+      const had = contract[side][key]
+      if (had !== undefined && had !== entry && had !== true && entry !== true) throw new Error(`clarusjs: env: ${key} is declared by ${contract.owners[key]} and ${owner} with different validators`)
+      if (had === undefined || had === true) { contract[side][key] = entry; contract.owners[key] = owner }
+    }
+  }
+  for (const c of definition.extends ?? []) { add('server', c.contract.server, c.contract.owners); add('browser', c.contract.browser, c.contract.owners) }
+  add('server', definition.server, name)
+  add('browser', definition.browser, name)
+  let server: Record<string, unknown> | undefined
+  const g = globalThis as { window?: unknown; process?: { env: Record<string, string | undefined> } }
+  return {
+    contract,
+    get server() {
+      if (g.window !== undefined && typeof document !== 'undefined') throw new Error('clarusjs: env.server is server-only: read it in load(), an endpoint or server code')
+      return (server ??= parseEnv(contract.server, contract.owners, g.process?.env ?? {})) as never
+    },
+    get browser() {
+      return parseEnv(contract.browser, contract.owners, (import.meta as { env?: Record<string, string> }).env ?? g.process?.env ?? {}) as never
+    },
+  }
+}

@@ -316,6 +316,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
             { find: 'clarusjs/runtime/server', replacement: here('../runtime/server') },
             { find: 'clarusjs/runtime', replacement: here('../runtime/index') },
             { find: 'clarusjs/motion', replacement: here('../runtime/motion') },
+            // One copy, served by Vite (never pre-bundled): its browser values read import.meta.env.
+            { find: /^clarusjs\/env$/, replacement: here('../env') },
             ...own,
           ],
         },
