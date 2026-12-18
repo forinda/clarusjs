@@ -54,3 +54,7 @@ test('#1624: options: origin wins over Host; sendResponse writes status, headers
   await sendResponse(sink as never, new Response('hi', { status: 201, headers: { 'x-a': '1' } }))
   expect([sink.statusCode, sink.headers['x-a'], Buffer.concat(out).toString()]).toEqual([201, '1', 'hi'])
 })
+
+test('#1624 review: a JSON string express.json({ strict: false }) parsed is sent on as JSON, not bare text', async () => {
+  expect(await toRequest(await parsed('hi', 'application/json')).json()).toBe('hi')
+})

@@ -191,7 +191,8 @@ async function siteHandler(root: string, options: MiddlewareOptions) {
     if (unknownHost && !next) return forbidden()
     // Mounted under a path (Express: req.url without it, req.originalUrl with it), the whole path is the one to read,
     // and the mount path must be the base's, or every URL would be off by it
-    const full = req.originalUrl ?? req.url ?? '/'
+    // (the middleware's only: a listener reads req.url, as it always has)
+    const full = (next && req.originalUrl) || req.url || '/'
     const own = (req.url ?? '/').split('?')[0]!
     const path = full.split('?')[0]!
     const mount = path.endsWith(own) ? path.slice(0, path.length - own.length) : own === '/' ? path : ''

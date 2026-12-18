@@ -147,3 +147,15 @@ test('#1625: as a middleware, a path that only normalizes to another (/x/../admi
     expect(await status('/files/my%20doc')).toBe(200) // an escaped space is no other path: left to the host (next())
   } finally { await close() }
 }, 120_000)
+
+// Review: createListener() is as it was: it reads req.url (a host's rewrite of it, or a mount, as before), never
+// req.originalUrl; the mount check is the middleware's.
+test('#1625 review: createListener() reads req.url as before, even mounted Express-style at a path', async () => {
+  const root = await built()
+  const { createListener } = await import('../../src/node/serve.ts')
+  const { origin, close } = await host((await createListener(root)) as Middleware, { at: '/site' })
+  try {
+    const home = await fetch(`${origin}/site/`)
+    expect([home.status, (await home.text()).includes('Home</h1>')]).toEqual([200, true])
+  } finally { await close() }
+}, 120_000)

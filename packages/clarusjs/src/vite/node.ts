@@ -55,9 +55,12 @@ function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
   const body = (req as { body?: unknown }).body
   // body-parser 1 sets {} on every request, read or not: only a consumed stream means req.body holds the body
   if (body === undefined || !req.readableEnded) return
-  if (typeof body == 'string' || body instanceof Uint8Array) return body
+  if (body instanceof Uint8Array) return body
   const type = String(req.headers['content-type'] ?? '')
+  // JSON as parsed (a string too: express.json({ strict: false })), so not the bytes sent: a check over the raw
+  // body (a webhook's signature) needs clarusjs mounted before the parser
   if (/json/i.test(type)) return JSON.stringify(body)
+  if (typeof body == 'string') return body
   const flat = body && typeof body == 'object' && Object.values(body).every((v) => typeof v == 'string' || (Array.isArray(v) && v.every((x) => typeof x == 'string')))
   if (flat && /urlencoded/i.test(type)) return new URLSearchParams(Object.entries(body as Record<string, string | string[]>).flatMap(([k, v]) => [v].flat().map((x) => [k, x]))).toString()
   // Marked, so the middleware answers it with its message (and no other error's)
@@ -67,7 +70,8 @@ function parsedBody(req: IncomingMessage): Uint8Array | string | undefined {
 /**
  * The fetch Request for a Node request (node:http, Express, Fastify's raw request), its body streamed and counted
  * against `limit`. A body a parser in front already read (`req.body`: a Buffer, a string, JSON, a flat form) is sent
- * on from that, its Content-Length dropped; one it can't rebuild throws, saying to mount clarusjs first.
+ * on from that, its Content-Length dropped (as parsed, so not byte for byte: a webhook checking a signature over the
+ * raw body needs clarusjs before the parser); one it can't rebuild throws, saying to mount clarusjs first.
  * @stability experimental
  * @see https://clarusjs.com/guide/own-server
  * @example
