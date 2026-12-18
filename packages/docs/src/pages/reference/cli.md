@@ -34,7 +34,7 @@ Exits with 1 when there are errors, or with `--strict`, any warning, and when th
 
 ## clarusjs explain
 
-Explains where each part of a built route runs: how it was rendered, its data, its islands and when they attach, and the JavaScript and CSS it ships. Reads `dist/clarusjs-manifest.json`, so run `vite build` first.
+Explains where each part of a built route runs: how it was rendered, its data, its islands and when they attach, and the JavaScript and CSS it ships. Reads `dist/clarusjs-manifest.json`, so run `vite build` first. 1.0 freezes its options and the shape of its `--json` output.
 
 ```sh
 clarusjs explain [route] [--root dir] [--json] [--flow kind]
@@ -135,4 +135,4 @@ Each request gets a file from `dist/client` (a page from `<path>/index.html`), e
 
 ## clarusjs mapper
 
-The content mapper that lets TypeScript 7.1 read `.tscl` files. You don't run it: TypeScript starts it when your tsconfig names it (see [Editor setup](/guide/editor)), and it talks to TypeScript over stdin and stdout.
+The content mapper that lets TypeScript 7.1 read `.tscl` files. You don't run it: TypeScript starts it when your tsconfig names it (see [Editor setup](/guide/editor)), and it talks to TypeScript over stdin and stdout. It isn't listed in `clarusjs --help`, and isn't part of what 1.0 freezes.

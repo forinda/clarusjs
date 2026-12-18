@@ -227,3 +227,13 @@ test('#847 tsc 7.1 with the mapper: a page\'s fill for its folder layout\'s slot
   const out = spawnSync(process.execPath, [resolve(pkg, 'node_modules/typescript-beta/bin/tsc'), '-p', '.', '--runExternalCode', '--pretty', 'false'], { cwd: dir, encoding: 'utf8' }).stdout.trim()
   expect(out.split('\n').map((l) => l.replace(/: error (\w+):.*/, ' $1'))).toEqual([expect.stringMatching(/^src\/pages\/docs\/bad\.tscl\(2,7\) TS\d+$/)])
 }, 30_000)
+
+test('1.0: `mapper` is hidden from --help (TypeScript starts it, people don\'t); it still runs', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const cli = (await import('node:path')).resolve(import.meta.dirname, '../../src/cli/index.ts')
+  const help = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, '--help'], { encoding: 'utf8' })
+  expect(help.stdout).toContain('check')
+  expect(help.stdout).not.toMatch(/^\s+mapper\b/m)
+  const own = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'mapper', '--help'], { encoding: 'utf8' })
+  expect(own.status).toBe(0)
+})
