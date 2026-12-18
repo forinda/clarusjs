@@ -416,3 +416,17 @@ test('show() imports the new page\'s eager islands before the swap; never deferr
   await new Promise((r) => setTimeout(r, 50))
   expect(loads).toEqual(['a Old'])
 })
+
+test('#850·5: on a client navigation the page\'s <cl-head> wins over its layout\'s, whatever the order; its title follows template as on the server', async () => {
+  const desc = () => document.head.querySelector('meta[name=description]')?.getAttribute('content')
+  // The layout's <cl-head> comes after the page's (it sits after the <slot />): the page's still wins
+  await swapIn(doc('<html><head><title>L</title></head><body><main><cl-head data-cl-page><meta name="description" content="page"><title>Page</title></cl-head></main><cl-head><meta name="description" content="layout"></cl-head></body></html>'), '%s · Site')
+  expect(desc()).toBe('page')
+  expect(document.title).toBe('Page') // a page's own title as written (until the next breaking minor)
+  await swapIn(doc('<html><head><title>L</title></head><body><cl-head data-cl-page><title template>Page</title></cl-head></body></html>'), '%s · Site')
+  expect(document.title).toBe('Page · Site')
+  await swapIn(doc('<html><head><title>L</title></head><body><cl-head data-cl-page><title template="false">Home</title></cl-head></body></html>'), '%s · Site')
+  expect(document.title).toBe('Home')
+  await swapIn(doc('<html><head><title>L</title></head><body><h1>x</h1></body></html>'), '%s · Site')
+  expect(document.title).toBe('L · Site')
+})
