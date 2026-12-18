@@ -25,9 +25,10 @@ clarusjs check [dir] [--json] [--strict] [--fix]
 It also runs your [plugins'](/reference/plugins) setup and reports, as errors on `vite.config.ts`, what a build or server start would fail on:
 
 - a key two plugins provide (for `app`, `useLocals()` or the browser `app`);
-- an env variable two plugins declare with different validators.
+- an env variable declared with different validators by two plugins, or by a plugin and your own [contract](/reference/env);
+- two plugins adding the same page source, route or other [option](/reference/plugins#options).
 
-To find the keys, it loads each provided module but makes no values. A module that can't load in Node (browser code) is skipped; the build still checks it.
+To find the keys, it imports each provided module. Makers are lazy, so no value is made, but the module's top-level code runs, as it does when the server starts. A module that can't load in Node (browser code) is skipped; the build still checks it.
 
 Exits with 1 when there are errors, or with `--strict`, any warning, and when the folder has no `.tscl` files or pages to check {since=0.32.0}, so a wrong path in CI fails (the message goes to stderr; with `--json`, stdout is `[]`). See [Type checking](/guide/type-checking) for what it checks and how to run it in CI.
 
