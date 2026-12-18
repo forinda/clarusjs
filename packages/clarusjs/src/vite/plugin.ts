@@ -273,14 +273,14 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // For devtools (#1650): routes, matching and component files while the dev server runs.
   // The plugins as devtools shows them: keys and env states, never values.
   const pluginsReport = async () => devServer ? pluginReport(pluginState, devServer, await (contracts ?? Promise.resolve([])).catch(() => [])) : Promise.reject(new Error('clarusjs: plugins() needs the dev server'))
-  const devtools = devtoolsApi({ endpoints, plugins: pluginsReport,
+  const devtools = devtoolsApi({ endpoints, plugins: pluginsReport, panels: () => pluginState.panels ?? [],
     root: () => devServer?.config.root ?? root, files, modes: () => options.routes ?? {}, aliases: () => aliases, server: () => devServer,
     checkOptions: () => ({ sources, viteAliases: devServer?.config.resolve.alias, lint: options.lint, lintRules: options.lintRules, components: options.components, envPrefix: devServer?.config.envPrefix, routes: options.routes, folders, layouts: options.layouts }),
   })
   return {
     name: 'clarusjs',
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
-    api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
+    api: { sources, get lint() { return options.lint }, get lintRules() { return options.lintRules }, get components() { return options.components }, get env() { return options.env }, envModule, get routes() { return options.routes }, get layouts() { return options.layouts }, folders, endpoints, devtools },
     async config(userConfig, env) {
       // Plugins first (a `clarusjs` key on any Vite plugin): what they register shapes the rest. Once per instance:
       // Vite resolves the config again for each environment.

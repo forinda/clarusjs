@@ -79,6 +79,7 @@ export default function myHost() {
 | `hook('config', fn)` | Run `fn(options)` once every plugin has set up, in dev and build: the [merged options](#options), frozen, for reading. |
 | `extend(options)` | Add to clarusjs's [options](#options): lists and maps, merged under the app's. |
 | `provide.server(module)`, `provide.request(module)`, `provide.browser(module)` | Give the app values it reads anywhere on the server ([`app`](#provide), [`useLocals()`](#provide)) or in the browser (`app` from `clarusjs/runtime`). |
+| `devtools.panel(panel)` | Add a page the plugin serves to the [devtools](#devtools-panels) while `vite dev` runs. |
 | `env(module)` | Register an [env contract](/reference/env) module: checked at build, in dev and when the server starts; server and request makers get its parsed values. Browser makers get `import.meta.env` as Vite gives it (strings, no defaults): read the contract's `env.browser` for parsed ones. |
 
 ## Options
@@ -178,12 +179,39 @@ const session = await useLocals().session
 - **Made on first read, then kept.** A value nothing reads is never made: a static page that doesn't read `app.db` builds without a database. A maker may return a promise; the reader awaits it. A maker that throws, or whose promise rejects, is made again on the next read.
 - **Request values on a route built once** (`'static'`, and a `'client'` route's page) are the build's: its prerender request has no visitor. Read visitor values (a session) on `'server'` routes.
 - **`handle()` can set a key** a plugin provides; its value then wins for that request.
-- **One plugin per key.** Two plugins providing the same key stop the server, naming both. A maker that throws names its plugin and key (`clarusjs-db: app.db: …`).
-- **Browser values** are typed on `clarusjs/runtime`'s `App` (`declare module 'clarusjs/runtime' { interface App { analytics: Analytics } }`) and read where browser code runs: an event handler, or under `if (browser)` (effects run in the server render too, so guard them). The server render reading one is an error saying so. Browser makers are synchronous; for async set-up, provide a promise. Two plugins providing one browser key are found in the browser, where the error stops the islands that import `app`. A site without a browser provider ships no code for them.
+- **One plugin per key.** Two plugins providing the same key stop the server, naming both; [`clarusjs check`](/reference/cli#clarusjs-check) reports it too. A maker that throws names its plugin and key (`clarusjs-db: app.db: …`).
+- **Browser values** are typed on `clarusjs/runtime`'s `App` (`declare module 'clarusjs/runtime' { interface App { analytics: Analytics } }`) and read where browser code runs: an event handler, or under `if (browser)` (effects run in the server render too, so guard them). The server render reading one is an error saying so. Browser makers are synchronous; for async set-up, provide a promise. Two plugins providing one browser key are found in the browser, where the error stops the islands that import `app`, and by `clarusjs check` when the modules load in Node. A site without a browser provider ships no code for them.
 - **Server values stay on the server.** Server and request maker modules are imported by the server entry alone, and `clarusjs/server` in browser code is a build error. `useLocals()` outside a request (module set-up, a timer) throws `clarusjs: useLocals() was called outside a request`.
 - **A dev reload** makes the server values again on first read; the old ones aren't closed.
 - **A streamed body** an endpoint returns is read after the endpoint finishes: read what it needs from `useLocals()` before returning.
 - `module` is a package path, an absolute file, or a file `URL` (`new URL('./server.ts', import.meta.url)`). `env` is `process.env`.
+
+## Devtools panels
+
+A plugin can add its own page to the [devtools](/guide/devtools): a database browser, a queue's jobs, a cache's keys. It serves the page itself, from its own middleware, and registers it in `setup`:
+
+```ts
+import { definePlugin } from 'clarusjs/plugin'
+
+export default () => definePlugin({
+  name: 'clarusjs-db',
+  clarusjs: {
+    setup(ctx) {
+      ctx.devtools.panel({ id: 'db', title: 'Database', icon: 'ph:database', url: '/__db/' })
+    },
+  },
+  configureServer(server) {
+    server.middlewares.use('/__db', (req, res) => res.end('<!doctype html><title>Database</title>…'))
+  },
+})
+```
+
+- **`id`:** letters, digits, `-` and `_`, unique across plugins. Two plugins using one id is an error naming both.
+- **`title`:** shown on the dock entry or the button.
+- **`icon`** (optional): an Iconify name (`ph:database`) or an image URL, for the Vite DevTools dock. Default: a puzzle piece.
+- **`url`:** a path on the dev server, starting with `/`. Another origin, a scheme such as `javascript:`, or a tab or line break in it is an error.
+
+With [Vite DevTools](/guide/devtools#set-up), each panel is a dock entry of its own, in the hub's `app` category. Without it, the plugin's card on the devtools' **Plugins** tab has a button that opens the panel in a frame. Panels show only while `vite dev` runs. They're checked wherever setup runs, so a bad panel also fails `vite build` and is reported by `clarusjs check`.
 
 ## The build pipeline
 

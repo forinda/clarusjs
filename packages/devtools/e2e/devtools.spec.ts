@@ -324,3 +324,16 @@ test('the Plugins tab lists each plugin: the keys it provides and its env variab
   await expect(card.getByRole('row', { name: /FIXTURE_TOKEN\s+server\s+missing/ })).toBeVisible()
   await expect(panel.locator('body')).not.toContainText(/FIXTURE-VALUE|fixture\.test/)
 })
+
+test("a plugin's own devtools panel opens from its card on the Plugins tab, in a frame", async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Plugins' }).click()
+  const card = panel.getByRole('article', { name: 'clarusjs-fixture' })
+  const button = card.getByRole('button', { name: 'Fixture data' })
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await button.click()
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  await expect(card.frameLocator('iframe[title="Fixture data"]').getByRole('heading', { name: 'Fixture panel' })).toBeVisible()
+  await button.click()
+  await expect(card.locator('iframe')).toHaveCount(0)
+})

@@ -3,13 +3,18 @@
 import type { LibraryOption } from '../vite/libraries.ts'
 import type { EnvOption } from '../vite/env.ts'
 import { setupPlugins, type PluginState } from '../plugin.ts'
+import { mergeOptions } from '../vite/merge-options.ts'
+import { owners } from '../server/provide.ts'
+import { envTable } from '../env.ts'
+import { loadContracts } from '../vite/env-contracts.ts'
+import type { ClarusOptions } from '../vite/options.ts'
 import type { ModeTable } from '../server/modes.ts'
 import type { Folder } from '../server/folders.ts'
-import { resolve } from 'node:path'
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { CheckSource } from './check.ts'
 import type { LintConfig, LintRuleDef } from '../compiler/lint.ts'
 
-type Plugin = { name?: string; api?: { sources?: CheckSource[]; lint?: LintConfig; lintRules?: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string } }
+type Plugin = { name?: string; api?: { sources?: CheckSource[]; lint?: LintConfig; lintRules?: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; envModule?: string } }
 
 /** Vite's plugins option: plugins, falsy entries, nested arrays and promises of any of these. */
 async function flatten(plugins: unknown): Promise<Plugin[]> {
@@ -18,10 +23,42 @@ async function flatten(plugins: unknown): Promise<Plugin[]> {
   return value && typeof value === 'object' ? [value as Plugin] : []
 }
 
-type Project = { sources: CheckSource[]; viteAliases: unknown; lint: LintConfig | undefined; lintRules: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; envPrefix?: string | string[]; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string }
+type Project = { sources: CheckSource[]; viteAliases: unknown; lint: LintConfig | undefined; lintRules: LintRuleDef[]; components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }; env?: EnvOption; envPrefix?: string | string[]; routes?: ModeTable; folders?: Folder[]; layouts?: { layout: string; include?: string[]; exclude?: string[] }[]; provides?: { module: string }[]; setupError?: string; problems?: { file: string; message: string }[] }
 const none: Project = { sources: [], viteAliases: undefined, lint: undefined, lintRules: [] }
 
-export async function loadProject(root: string): Promise<Project> {
+// The config file from the root; its bare name when relative() can't say (Windows' short and long paths of one folder).
+const configName = (root: string, file: string) => {
+  const rel = relative(resolve(root), file)
+  return rel.startsWith('..') || isAbsolute(rel) ? basename(file) : rel.split(sep).join('/')
+}
+
+// What a build would fail on that check can see now: a key two plugins provide, an env variable declared two ways (the
+// app's contract first, as the build loads them). Maker modules are imported for their keys: their makers are lazy,
+// but their top-level code runs. One that fails to load here (browser code) is left to the build.
+async function clashes(state: PluginState, root: string, appEnv: unknown): Promise<string[]> {
+  const { runnerImport } = await import('vite')
+  const problems: string[] = []
+  const load = async (module: string) => {
+    try { return (await runnerImport<{ default?: Record<string, unknown> }>(module, { root, configFile: false, logLevel: 'silent' })).module.default ?? {} } catch { return undefined }
+  }
+  for (const [point, label] of [['server', 'app'], ['request', 'locals'], ['browser', 'the browser app']] as const) {
+    const list: [string, Record<string, unknown>][] = []
+    for (const p of state.provides ?? []) {
+      if (p.point !== point) continue
+      const makers = await load(p.module)
+      if (makers) list.push([p.owner, makers])
+    }
+    try { owners(label, list) } catch (e) { problems.push((e as Error).message) }
+  }
+  const envs = [...(typeof appEnv === 'string' ? [{ owner: 'app', module: resolve(root, appEnv) }] : []), ...(state.envs ?? [])]
+  if (envs.length) {
+    try { envTable(await loadContracts(envs, root)) } catch (e) { problems.push((e as Error).message) }
+  }
+  return problems
+}
+
+/** `clashes`: also load the plugins' modules to find what a build would fail on (check; explain needs only folders). */
+export async function loadProject(root: string, { clashes: find = false } = {}): Promise<Project> {
   let vite: typeof import('vite')
   try { vite = await import('vite') } catch { return none } // vite is a peer dependency
   const loaded = await vite.loadConfigFromFile({ command: 'build', mode: 'production' }, undefined, resolve(root), 'silent')
@@ -29,7 +66,6 @@ export async function loadProject(root: string): Promise<Project> {
   const plugin = (await flatten(loaded.config.plugins)).find((p) => p.name === 'clarusjs')
   // The plugins' setup, as a build runs it: what they provide, for check's .clarusjs/plugins.d.ts. A setup that throws
   // (it needs a secret, say) is reported and the rest still checks.
-  // ponytail: provide only, with apply as a build sees it; their ctx.extend() options aren't applied to the check yet.
   const state: PluginState = {}
   let setupError: string | undefined
   if (plugin) {
@@ -37,5 +73,15 @@ export async function loadProject(root: string): Promise<Project> {
       await setupPlugins(loaded.config.plugins, { root: resolve(root, loaded.config.root ?? '.'), command: 'build', mode: 'production' }, state, loaded.config, { command: 'build', mode: 'production', isSsrBuild: false, isPreview: false })
     } catch (e) { setupError = e instanceof Error ? e.message : String(e) }
   }
-  return { sources: plugin?.api?.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: plugin?.api?.lint, lintRules: plugin?.api?.lintRules ?? [], components: plugin?.api?.components, env: plugin?.api?.env, envPrefix: loaded.config.envPrefix, routes: plugin?.api?.routes, folders: plugin?.api?.folders, layouts: plugin?.api?.layouts, provides: state.provides, setupError }
+  const api = plugin?.api
+  // What plugins add with ctx.extend(), under the app's options, as the build merges them.
+  let own = { sources: api?.sources, lintRules: api?.lintRules, components: api?.components, env: api?.env, routes: api?.routes, layouts: api?.layouts } as ClarusOptions
+  // A clash between plugins' options fails the build: an error on the config, like the clashes below.
+  const found: string[] = []
+  if (state.extensions?.length) {
+    try { own = mergeOptions(own, state.extensions) } catch (e) { found.push((e as Error).message) }
+  }
+  if (find && plugin) found.push(...await clashes(state, resolve(root, loaded.config.root ?? '.'), api?.envModule))
+  const problems = find && plugin ? found.map((message) => ({ file: configName(root, loaded.path), message })) : undefined
+  return { ...(problems ? { problems } : {}), sources: own.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: api?.lint, lintRules: own.lintRules ?? [], components: own.components, env: own.env as Project['env'], envPrefix: loaded.config.envPrefix, routes: own.routes, folders: api?.folders, layouts: own.layouts as Project['layouts'], provides: state.provides, setupError }
 }

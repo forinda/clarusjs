@@ -7,6 +7,7 @@ import MarkdownIt from 'markdown-it'
 import { parse as parseYaml } from 'yaml'
 import type { LanguageRegistration } from 'shiki/core'
 import type { Source } from 'clarusjs/vite'
+import type { ClarusPlugin } from 'clarusjs/plugin'
 import { addLanguages, highlight } from './highlight.ts'
 import { expand } from './snippets.ts'
 
@@ -651,10 +652,13 @@ function protectTags(body: string, components: Set<string>, saved: string[]): { 
  * ```
  * @see https://clarusjs.com/reference/content#markdown
  */
-export default function markdown(options: MarkdownOptions = {}): Source {
+export default function markdown(options: MarkdownOptions = {}): Source & ClarusPlugin {
   if (options.langs?.length) addLanguages(options.langs)
   const md = renderer(options)
-  return {
+  const source: Source & ClarusPlugin = {
+    // Also a clarusjs plugin: plugins: [clarusjs(), markdown()] adds it as a page source (one in sources wins).
+    name: '@clarusjs/content',
+    clarusjs: { setup: (ctx) => ctx.extend({ sources: [source] }) },
     extension: '.md',
     toTscl(code, file, context) {
       const { route } = context
@@ -741,4 +745,5 @@ export default function markdown(options: MarkdownOptions = {}): Source {
       return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout [...]="{ ${props} }">${html}</cl-layout>`, ''].join('\n')
     },
   }
+  return source
 }
