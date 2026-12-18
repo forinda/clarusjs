@@ -46,7 +46,8 @@ test('#1530: matchRoute: a last [...k] takes the rest of the path, decoded and j
   const table = [{ p: '/docs/[...slug]', r: 'rest' }]
   expect(matchRoute(table, '/docs/a')).toEqual({ r: 'rest', params: { slug: 'a' } })
   expect(matchRoute(table, '/docs/a/b/c/')).toEqual({ r: 'rest', params: { slug: 'a/b/c' } })
-  expect(matchRoute(table, '/docs/a%20b/c%2Fd')).toEqual({ r: 'rest', params: { slug: 'a b/c/d' } })
+  expect(matchRoute(table, '/docs/a%20b/c/d')).toEqual({ r: 'rest', params: { slug: 'a b/c/d' } })
+  expect(matchRoute(table, '/docs/a%20b/c%2Fd')).toBeUndefined() // an escaped slash names no route, as on the server (#896·9)
   for (const no of ['/docs', '/docs/', '/docs/a//b', '/docs/%E0%A4%A/b', '/other/a']) expect(matchRoute(table, no), no).toBeUndefined()
 })
 test('#1530: matchRoute: [[...k]] also matches its folder, with ""', () => {
@@ -473,4 +474,10 @@ test('#1711 review: a navigation overtaken while its new sheets load leaves the 
   document.body.innerHTML = '<h1>Now</h1>'
   await swapIn(doc('<html><head><link rel="stylesheet" href="/slow.css"></head><body><h1>Late</h1></body></html>'), '%s', () => false)
   expect(document.body.textContent).toBe('Now')
+})
+
+// #896·9: the router matches as the server does: a param with an escaped slash, backslash or NUL names no route
+test('#896·9: matchRoute: an escaped slash, backslash or NUL in a param matches no route', () => {
+  for (const bad of ['/app/a%2Fb', '/app/a%5cb', '/app/a%00b']) expect(matchRoute(table, bad)).toBeUndefined()
+  expect(matchRoute(table, '/app/a%20b')).toEqual({ r: '/render/app-id.js', params: { id: 'a b' } })
 })

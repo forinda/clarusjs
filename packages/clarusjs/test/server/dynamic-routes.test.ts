@@ -58,3 +58,14 @@ test('review: matching and expansion share one parameter grammar ([$id] works; v
   const empty = createHandler({ '/src/pages/users/[$id].tscl': echo('user') }, { data: { '/src/pages/users/[$id].load.ts': async () => ({ entries: () => [{ $id: '' }] }) } })
   await expect(empty.paths()).rejects.toThrow(/entries\(\) gave "" for "\$id"/)
 })
+
+// #896·9: a param holding an escaped slash, backslash or NUL (a/b as a%2Fb) names no page: decoded, it would read as
+// two segments (or a path a file lookup trusts). A 404, as for a malformed escape; an escaped space still decodes.
+test('#896·9: an escaped slash, backslash or NUL in a param is a 404', async () => {
+  const h = createHandler({ '/src/pages/users/[id].tscl': echo('user'), '/src/pages/docs/[...rest].tscl': echo('docs') }, {
+    endpoints: { '/src/pages/api/items/[id].ts': async () => ({ GET: ({ params }: { params: Record<string, string> }) => new Response(params.id) }) },
+  })
+  for (const bad of ['/users/a%2Fb', '/users/a%2fb', '/users/a%5Cb', '/users/a%00b', '/docs/a/b%2Fc', '/api/items/a%2Fb']) expect([bad, await text(h, bad)]).toEqual([bad, 404])
+  expect(await text(h, '/users/a%20b')).toBe('<p>user {"id":"a b"}</p>')
+  expect(await text(h, '/docs/a/b')).toBe('<p>docs {"rest":"a/b"}</p>')
+})
