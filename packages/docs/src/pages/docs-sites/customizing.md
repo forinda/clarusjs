@@ -115,7 +115,7 @@ Dark mode sets the colour tokens again under `prefers-color-scheme: dark` and `[
 
 ### Prefixed tokens and parts {since=0.15.0}
 
-The theme's rules read prefixed tokens: `--td-bg`, `--td-fg`, `--td-muted`, `--td-rule`, `--td-accent`, `--td-accent-soft`, `--td-surface` and `--td-code-bg`. Each defaults to its name above (`--td-bg: var(--bg)`), so you can set either. The unprefixed names stay as aliases for now, and removing them later will be a breaking change. Set the prefixed names in new CSS, because `--bg` and `--accent` are names your own stylesheet may use too.
+The theme's rules read prefixed tokens: `--td-bg`, `--td-fg`, `--td-muted`, `--td-rule`, `--td-accent`, `--td-accent-soft`, `--td-surface` and `--td-code-bg`. Each defaults to its name above (`--td-bg: var(--bg)`), so you can set either. The unprefixed names stay as aliases for now, and removing them later will be a breaking change. Set the prefixed names in new CSS, because `--bg` and `--accent` are names your own stylesheet may use too. The prefixed names take their values on `:root`, so set an old name there too. Set on an inner element (`.hero { --accent: red }`), it no longer recolours the theme's parts inside that element. Set `--td-accent` there instead.
 
 Each part has its own background and text, which default to what it shows today:
 
@@ -140,7 +140,7 @@ A section can have its own accent, as one colour or one for light and one for da
 { key: 'learn', title: 'Learn', href: '/learn/first-page', accent: { light: '#8a6100', dark: '#ffd23f' }, groups: [] }
 ```
 
-The section's pages carry it on `<body>`, which gets `data-section="learn"` and sets `--td-accent` and its tint `--td-accent-soft`. Everything the theme colours with the accent follows: links, the current page, the crumb and focus rings. Your own CSS can key on `[data-section]` too. A light and dark pair is written with `light-dark()`, so it follows the toggle. On this site, the Learn section uses the XP gold.
+The section's pages carry it on `<body>`, which gets `data-section="learn"` and sets `--td-accent` and its tint `--td-accent-soft`. Everything the theme colours with the accent follows: links, the current page, the crumb and focus rings. Your own CSS can key on `[data-section]` too, and read `--td-accent` to follow the section. `--accent` keeps the site's accent. A light and dark pair is written with `light-dark()`, so it follows the toggle. On this site, the Learn section uses the XP gold.
 
 The value is set on `<body>`, and fragment navigation and client routes bring each new page's `<body>`, so the accent changes with the section. With a [`data-cl-swap`](/guide/fragment-navigation) region, `<body>` stays as it was, and so does its accent.
 

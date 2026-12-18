@@ -62,7 +62,7 @@ app.use(async (ctx, next) => {
 app.listen(3000)
 ```
 
-**Mount it before body parsers.** The site reads request bodies itself. A body that a parser in front already read is sent on from `req.body` when that is possible: a Buffer, a string, JSON, or a flat form. A nested form (`extended: true`) or a multipart body can't be rebuilt, so it is answered `500` with problem details saying so.
+**Mount it before body parsers.** The site reads request bodies itself. A body that a parser in front already read is sent on from `req.body` when that is possible: a Buffer, a string, JSON, or a flat form. A nested form (`extended: true`) or a multipart body can't be rebuilt, so it is answered `500` with problem details saying so. A rebuilt body is the parsed value written out again, not the bytes that were sent. An endpoint that checks a signature over the raw body, such as a webhook's, needs clarusjs mounted before the parser.
 
 **Under a path, mount it at the base.** A site built with `base: '/docs/'` mounts with `app.use('/docs', …)`. Mounted at any other path, each request is passed to your error handler with an error naming both paths. See [Deploy under a path](/guide/deploy-under-a-path).
 
@@ -87,19 +87,25 @@ serve({ fetch: app.fetch, port: 3000 })
 
 ```ts [Bun]
 import site from './dist/server/index.mjs'
+import { filesFor } from './files.ts' // from examples/hosts/hosts/site.ts
 
 Bun.serve({
   port: 3000,
   async fetch(request, server) {
     const { pathname } = new URL(request.url)
     if (site.isServerPath(pathname)) return site.fetch(request, { server })
-    const file = Bun.file(`./dist/client${pathname.replace(/\/$/, '/index.html')}`) // check the path stays inside dist/client
-    return (await file.exists()) ? new Response(file) : new Response('Not Found', { status: 404 })
+    for (const path of filesFor('./dist/client', pathname)) { // /about, then /about/index.html, inside dist/client
+      const file = Bun.file(path)
+      if ((await file.exists()) && !(await file.stat()).isDirectory()) return new Response(file)
+    }
+    return new Response('Not Found', { status: 404 })
   },
 })
 ```
 
-h3 2 (the server inside Nitro) and Deno follow the same pattern, with h3's `serveStatic` and `Deno.serve`. Their tested versions are in [`examples/hosts/hosts`](https://github.com/forinda/clarusjs/tree/main/examples/hosts/hosts), and each keeps file paths inside `dist/client`.
+h3 2 (the server inside Nitro) and Deno follow the same pattern, with h3's `serveStatic` and `Deno.serve`. Their tested versions are in [`examples/hosts/hosts`](https://github.com/forinda/clarusjs/tree/main/examples/hosts/hosts). Each one finds a page at its address without a trailing slash, keeps file paths inside `dist/client`, and sends a `Content-Type`: browsers refuse a module script that has none.
+
+**The build's headers are yours to send.** `clarusjs serve` and `createMiddleware()` apply the build's `_headers` file to the files they serve: the cache rules, your [`headers`](/guide/deploy#headers) and the [`csp`](/reference/vite-plugin#csp) policy. A fetch host's static helper, or `static: false`, doesn't apply them, so pages go out without that policy. Send them from the host, or keep the files on `createMiddleware()`.
 
 With a fetch handler, the host decides how large a request may be. A [`defineHandler()`](/reference/server#definehandler) endpoint still answers `413` past its own `bodyLimit` (1 MB by default). Plugin values, such as [`useLocals()`](/reference/server#uselocals) and `app`, work in every host above. Each request keeps its own values across `await`, including under concurrent requests.
 

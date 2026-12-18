@@ -52,6 +52,11 @@ describe.each(hosts)('%s', (_name, start, skip) => {
     expect(answers).toEqual(['ada', 'grace', 'linus', 'barbara'].map((v) => ({ body: { n: v }, visitor: v, greeting: 'hello from the plugin' })))
   })
 
+  test.skipIf(skip)('a page built ahead, at its address without a slash, as HTML', async () => {
+    const about = await at('/about')
+    expect([about.status, about.headers.get('content-type')?.split(';')[0], (await about.text()).includes('About</h1>')]).toEqual([200, 'text/html', true])
+  })
+
   test.skipIf(skip)('a static file, and the host\'s own route next to the site', async () => {
     expect(await (await at('/hello.txt')).text()).toBe('a static file\n')
     expect(await (await at('/healthz')).text()).toBe('ok from the host')

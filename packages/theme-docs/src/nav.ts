@@ -153,7 +153,6 @@ export type Versions = {
 const none: Item = { title: '', href: '' }
 const flat = (section: Section) => section.groups.flatMap((g) => pagesIn(g.items))
 
-/** The section a page belongs to ('' for pages outside every section, like a home page). */
 /**
  * The style `<body>` carries on a page of a section with an accent (#1707): `--td-accent`, and its tint from it on the
  * same element. Undefined elsewhere. On `<body>`, so a fragment swap or a client navigation brings the new page's.
@@ -165,6 +164,7 @@ export function sectionAccent(sections: readonly Section[], path: string): strin
   return `--td-accent: ${value}; --td-accent-soft: color-mix(in oklch, var(--td-accent) 12%, var(--td-bg))`
 }
 
+/** The section a page belongs to ('' for pages outside every section, like a home page). */
 export function sectionKey(sections: readonly Section[], path: string): string {
   // Not linked from any sidebar item: the section named by the page's first path segment (#1685), as VitePress does
   return (sections.find((s) => flat(s).some((i) => i.href === path)) ?? sections.find((s) => s.key === path.split('/')[1]))?.key ?? ''
