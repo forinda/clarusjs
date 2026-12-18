@@ -1,7 +1,8 @@
 {{--
   Form errors (#691): the summary a form shows after a failed submit, above it. Each message is a link that focuses
-  its field, and it's an alert, so a screen reader reads it as it appears (the forms engine focuses the first field).
-  Give it the engine's errors.
+  its field. It isn't an alert (#858): the forms engine focuses the first field, which reads that field's message, and an
+  alert would talk over it, then re-read the whole remaining list each time an error is fixed. Give it the engine's
+  errors.
 
   @if (tried) { <form-errors [errors]="f.errors" [ids]="{ email: 'signup-email' }" /> }
 --}}
@@ -28,7 +29,7 @@
   }
 </script>
 
-<div data-part="form-errors" role="alert" tabindex="-1" [hidden]="!errors.length" [use]="links">
+<div data-part="form-errors" tabindex="-1" [hidden]="!errors.length" [use]="links">
   @if (errors.length) {
     <p data-part="form-errors-title">{{ title }}</p>
     <ul>

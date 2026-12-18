@@ -36,7 +36,7 @@
     }
   </ol>
   @if (tried && f.errors.length) {
-    <div class="steps-summary" role="alert">
+    <div class="steps-summary">
       <p>Fix {{ f.errors.length === 1 ? 'this' : 'these' }}:</p>
       <ul>
         @for (e of f.errors; track e.path) {
@@ -113,7 +113,7 @@
     </div>
     <div class="steps-nav">
       <button type="button" (click)="f.back()">Back</button>
-      <button class="primary" [disabled]="f.submitting">Create account</button>
+      <button class="primary">Create account</button>
     </div>
   </fieldset>
   @if (welcome) {

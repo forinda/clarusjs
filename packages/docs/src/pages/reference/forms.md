@@ -87,7 +87,7 @@ A `Form<T>`:
 <form [engine]="f">
   <div data-cl-field><label>Name <input required [(value)]="signup.name"></label> <small data-cl-message></small></div>
   <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
-  <button [disabled]="f.submitting">Sign up</button>
+  <button>Sign up</button>
 </form>
 ```
 

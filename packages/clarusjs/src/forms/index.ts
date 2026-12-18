@@ -76,8 +76,8 @@ function pathOf(field: Element, root: Element): string {
  *   })
  * </script>
  * <form [engine]="f" novalidate>
- *   <label>Email <input type="email" required [(value)]="signup.email"> <small data-cl-message></small></label>
- *   <button [disabled]="f.submitting">Sign up</button>
+ *   <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
+ *   <button>Sign up</button>
  * </form>
  * ```
  * @stability stable

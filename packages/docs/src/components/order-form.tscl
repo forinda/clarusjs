@@ -75,7 +75,7 @@
   </fieldset>
   <p class="order-total">Total: {{ total }}</p>
   <div class="order-actions">
-    <button type="submit" class="primary" [disabled]="f.submitting">Send</button>
+    <button type="submit" class="primary">Send</button>
     <button type="button" class="order-reset" (click)="f.reset(); sent = ''">Reset</button>
     @if (f.dirty) {
       <span class="order-changed">Unsaved changes</span>

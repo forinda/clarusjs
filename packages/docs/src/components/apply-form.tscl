@@ -32,7 +32,7 @@
         <dd>{{ address.street }}, {{ address.city }} {{ address.postcode }}</dd>
       }
     </dl>
-    <button class="primary" [disabled]="f.submitting">Send application</button>
+    <button class="primary">Send application</button>
   </fieldset>
   <div class="steps-nav">
     @if (f.step !== 'apply-applicant') {
