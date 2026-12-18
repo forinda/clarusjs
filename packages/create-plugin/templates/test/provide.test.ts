@@ -5,8 +5,7 @@ import type { App as BrowserApp } from 'clarusjs/runtime'
 import { expect, expectTypeOf, test } from 'vitest'
 import server from '../src/server.ts'
 import request from '../src/request.ts'
-import browser from '../src/browser.ts'
-import '../src/index.ts' // its App and Locals declarations
+import browser from '../src/browser.ts' // each maker module declares its value's type
 
 test('each maker makes its value', () => {
   expect(server.__ID__({ env: {}, mode: 'production' })).toEqual({ greeting: 'hello' })

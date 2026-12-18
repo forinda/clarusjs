@@ -42,7 +42,7 @@ export function packageImports(parts: readonly (readonly [pkg: string, file: str
 export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
 export { gitDates } from './sitemap.ts'
-import { loadServerEnv, releaseServerEnv, writeEnvTypes, type EnvOption } from './env.ts'
+import { loadServerEnv, releaseServerEnv, writeEnvTypes, writePluginTypes, type EnvOption } from './env.ts'
 import { checkContracts, loadContracts } from './env-contracts.ts'
 import { pluginReport } from './plugin-report.ts'
 import type { EnvContract } from '../env.ts'
@@ -287,6 +287,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       plugins ??= (async () => {
         const ctx = { root: resolve(userConfig.root ?? process.cwd()), command: env.command, mode: env.mode }
         await setupPlugins(userConfig.plugins, ctx, pluginState, userConfig, env)
+        if (!env.isPreview) writePluginTypes(ctx.root, pluginState.provides)
         if (options.adapter) {
           const logger = createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false })
           await legacyAdapter(options.adapter, ctx, pluginState, (m) => logger.warn(m))

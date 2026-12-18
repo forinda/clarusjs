@@ -61,8 +61,9 @@ test('the generated plugin passes its own tests', async () => {
   run(['--noEmit'])
   run(['-p', 'tsconfig.build.json'])
   const dts = readFileSync(resolve(dir, 'dist/index.d.ts'), 'utf8')
-  expect(dts).toContain("declare module 'clarusjs/server'")
-  expect(dts).toContain("declare module 'clarusjs/runtime'")
+  expect(dts).not.toContain('declare module')
+  expect(readFileSync(resolve(dir, 'dist/server.d.ts'), 'utf8')).toContain("declare module 'clarusjs/server'")
+  expect(readFileSync(resolve(dir, 'dist/browser.d.ts'), 'utf8')).toContain("declare module 'clarusjs/runtime'")
   expect(existsSync(resolve(dir, 'dist/env.d.ts'))).toBe(true)
 }, 300_000)
 
@@ -92,9 +93,13 @@ test('kinds: provide writes typed makers and the augmentation; env a contract ex
   expect(written).toEqual(expect.arrayContaining(['src/server.ts', 'src/request.ts', 'src/browser.ts', 'src/env.ts']))
   const index = readFileSync(resolve(dir, 'src/index.ts'), 'utf8')
   for (const call of ['ctx.provide.server(', 'ctx.provide.request(', 'ctx.provide.browser(', 'ctx.env(']) expect(index).toContain(call)
-  expect(index).toContain("declare module 'clarusjs/server'")
+  expect(index).not.toContain('declare module') // each maker module declares its own value
+  expect(readFileSync(resolve(dir, 'src/request.ts'), 'utf8')).toContain("declare module 'clarusjs/server'")
   expect(index).not.toContain('ctx.hook(')
   expect(readFileSync(resolve(dir, 'src/server.ts'), 'utf8')).toContain('satisfies ServerMakers')
+  const pluginTest = readFileSync(resolve(dir, 'test/plugin.test.ts'), 'utf8')
+  expect(pluginTest).not.toMatch(/writes its files|existsSync/) // nothing of its own to check
+  expect(pluginTest.split('{').length).toBe(pluginTest.split('}').length) // a nested block is cut whole
   expect(readFileSync(resolve(dir, 'src/env.ts'), 'utf8')).toContain("name: 'clarusjs-db'")
   expect(JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8')).exports['./env']).toEqual({ types: './dist/env.d.ts', default: './dist/env.js' })
 })

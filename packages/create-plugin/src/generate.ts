@@ -56,12 +56,12 @@ export async function generate(dir: string, { name, kinds, clarusjsVersion }: { 
     const only = /^\/\/ @file-kind (\w+)\n/.exec(text)
     if (only) { if (!keep(only[1]!)) continue; text = text.slice(only[0].length) }
     const lines: string[] = []
-    let cut = false
+    const cuts: boolean[] = [] // one per open block: blocks nest, an inner one inside a cut one is cut too
     for (const line of text.split('\n')) {
       const start = /^\s*\/\/ @kind ([\w ]+?)\s*$/.exec(line) // kept when any of its kinds is chosen
-      if (start) { cut = !start[1]!.split(' ').some(keep); continue }
-      if (/^\s*\/\/ @end\s*$/.test(line)) { cut = false; continue }
-      if (!cut) lines.push(line)
+      if (start) { cuts.push(cuts.at(-1) === true || !start[1]!.split(' ').some(keep)); continue }
+      if (/^\s*\/\/ @end\s*$/.test(line)) { cuts.pop(); continue }
+      if (cuts.at(-1) !== true) lines.push(line)
     }
     const out = file === 'gitignore' ? '.gitignore' : file // npm leaves .gitignore out of a published package
     const target = resolve(dir, out)

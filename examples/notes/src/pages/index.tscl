@@ -1,0 +1,21 @@
+{{-- The notes app: every value on this page is the clarusjs-notes plugin's. --}}
+@import addNote from '../components/add-note.tscl'
+<script lang="ts">
+  const props = defProps<{ notes: string[]; visitor: string; mine: number; limit: number }>()
+</script>
+
+<html lang="en">
+<head><title>Notes</title></head>
+<body>
+  <main>
+    <h1>Notes</h1>
+    <p>You are {{ props.visitor }}, with {{ props.mine }} of your own. The store keeps {{ props.limit }}.</p>
+    <ul aria-label="Notes">
+      @for (line of props.notes; track line) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+    <add-note />
+  </main>
+</body>
+</html>

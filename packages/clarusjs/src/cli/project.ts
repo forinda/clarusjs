@@ -1,7 +1,8 @@
 // What `clarusjs check` needs from the app's Vite config: the clarusjs plugin's page sources (Markdown, …) and
 // resolve.alias, so check sees the same pages and imports as the build. Read with Vite's own config loader.
 import type { LibraryOption } from '../vite/libraries.ts'
-import type { EnvOption } from '../vite/env.ts'
+import { writePluginTypes, type EnvOption } from '../vite/env.ts'
+import { setupPlugins, type PluginState } from '../plugin.ts'
 import type { ModeTable } from '../server/modes.ts'
 import type { Folder } from '../server/folders.ts'
 import { resolve } from 'node:path'
@@ -26,5 +27,12 @@ export async function loadProject(root: string): Promise<Project> {
   const loaded = await vite.loadConfigFromFile({ command: 'build', mode: 'production' }, undefined, resolve(root), 'silent')
   if (!loaded) return none
   const plugin = (await flatten(loaded.config.plugins)).find((p) => p.name === 'clarusjs')
+  // The plugins' setup, as a build runs it: what they provide is typed for the check through .clarusjs/plugins.d.ts.
+  // ponytail: provide only; their ctx.extend() options (components, sources) aren't applied to the check yet.
+  if (plugin) {
+    const state: PluginState = {}
+    await setupPlugins(loaded.config.plugins, { root: resolve(root), command: 'build', mode: 'production' }, state, loaded.config, { command: 'build', mode: 'production', isSsrBuild: false, isPreview: false })
+    writePluginTypes(resolve(root), state.provides)
+  }
   return { sources: plugin?.api?.sources ?? [], viteAliases: loaded.config.resolve?.alias, lint: plugin?.api?.lint, lintRules: plugin?.api?.lintRules ?? [], components: plugin?.api?.components, env: plugin?.api?.env, envPrefix: loaded.config.envPrefix, routes: plugin?.api?.routes, folders: plugin?.api?.folders, layouts: plugin?.api?.layouts }
 }

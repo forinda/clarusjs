@@ -6,3 +6,8 @@ import type { RequestMakers } from 'clarusjs/server'
 export default {
   __ID__: ({ request }) => ({ path: new URL(request.url).pathname }),
 } satisfies RequestMakers
+
+// Its type in every app that uses the plugin: clarusjs writes .clarusjs/plugins.d.ts, importing this module.
+declare module 'clarusjs/server' {
+  interface Locals { __ID__: { path: string } }
+}

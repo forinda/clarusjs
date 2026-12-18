@@ -14,7 +14,7 @@ export default defineConfig({ plugins: [clarusjs(), __ID__()] })
 
 ## What it provides
 
-Typed in your app as soon as the plugin is installed:
+Typed in your app once `.clarusjs/plugins.d.ts` (written by the build, the dev server and `clarusjs check`) is in your tsconfig's `include`:
 
 ```ts
 import { app, useLocals } from 'clarusjs/server'

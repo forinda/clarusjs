@@ -53,14 +53,3 @@ export default function __ID__(options: Options = {}) {
 // A module of this package by name, without its extension: Vite finds src/<name>.ts in tests, dist/<name>.js built.
 const here = (name: string) => fileURLToPath(new URL(`./${name}`, import.meta.url))
 // @end
-// @kind provide
-
-// What it provides, typed in every app that uses the plugin (this ships in the built index.d.ts).
-declare module 'clarusjs/server' {
-  interface App { __ID__: { greeting: string } }
-  interface Locals { __ID__: { path: string } }
-}
-declare module 'clarusjs/runtime' {
-  interface App { __ID__: { mode: string } }
-}
-// @end

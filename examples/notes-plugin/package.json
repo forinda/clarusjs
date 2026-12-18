@@ -1,0 +1,45 @@
+{
+  "name": "clarusjs-notes",
+  "version": "0.0.0",
+  "description": "An example clarusjs plugin (not published): a notes store as app.notes, the visitor's notes in useLocals(), a browser client, and NOTES_LIMIT. Generated with pnpm create @clarusjs/plugin notes --kind provide,env.",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./env": {
+      "types": "./dist/env.d.ts",
+      "default": "./dist/env.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build",
+    "pretest": "tsc -p tsconfig.build.json"
+  },
+  "keywords": [
+    "clarusjs-plugin",
+    "clarusjs",
+    "vite-plugin"
+  ],
+  "peerDependencies": {
+    "clarusjs": "workspace:*",
+    "vite": "^8.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "clarusjs": "workspace:*",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}

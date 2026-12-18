@@ -1,6 +1,6 @@
 // clarusjs/env (experimental): clarusjs's own validators and env contracts, typed by inference, extendable.
 import { afterEach, expect, expectTypeOf, test } from 'vitest'
-import { defineEnv, parseEnv, v, type EnvContract, type Validator } from '../src/env.ts'
+import { envTable, defineEnv, parseEnv, v, type EnvContract, type Validator } from '../src/env.ts'
 
 const set: string[] = []
 const put = (vars: Record<string, string>) => { for (const [k, x] of Object.entries(vars)) { process.env[k] = x; set.push(k) } }
@@ -43,6 +43,13 @@ test('extends: a contract builds on others, types included; one key with two val
   expectTypeOf(app.server.T_DB).toEqualTypeOf<string>()
   expect(() => defineEnv({ extends: [db], server: { T_DB: v.string() }, name: 'app' })).toThrow('clarusjs: env: T_DB is declared by clarusjs-db and app with different validators')
   expect(() => defineEnv({ extends: [db], server: { T_DB: true }, name: 'app' })).not.toThrow() // true agrees with any
+})
+
+test('two copies of one contract (its module loaded twice: by package name and by path) are one declaration', () => {
+  put({ T_DB: 'https://db.test' })
+  const copy = () => defineEnv({ server: { T_DB: v.url() }, name: 'clarusjs-db' }) // a validator object per copy
+  const table = envTable([['app', defineEnv({ extends: [copy()] })], ['clarusjs-db', copy()]])
+  expect(table.owners.server).toEqual({ T_DB: 'clarusjs-db' })
 })
 
 test('any Standard Schema works in a contract slot', () => {

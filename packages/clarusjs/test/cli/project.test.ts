@@ -1,5 +1,5 @@
 // #142: clarusjs check reads the page sources and Vite aliases from the app's own Vite config.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
@@ -51,4 +51,17 @@ test("#847: the plugin's config layouts reach clarusjs check, so a page's @slot 
   ].join('\n'))
   const project = await loadProject(root)
   expect(project.layouts).toEqual([{ layout: '/src/layouts/site.tscl', include: ['/docs/*'] }])
+}, 30_000)
+
+test("the plugins' setup runs, so .clarusjs/plugins.d.ts imports what they provide (their App and Locals types)", async () => {
+  const root = app([
+    "import clarusjs from 'clarusjs/vite'",
+    "const x = { name: 'clarusjs-x', clarusjs: { setup(ctx) { ctx.provide.server(new URL('./x/server.js', import.meta.url)) } } }",
+    'export default { plugins: [clarusjs(), x] }',
+    '',
+  ].join('\n'))
+  mkdirSync(resolve(root, 'x'))
+  writeFileSync(resolve(root, 'x/server.js'), 'export default {}')
+  await loadProject(root)
+  expect(readFileSync(resolve(root, '.clarusjs/plugins.d.ts'), 'utf8')).toContain("import '../x/server'")
 }, 30_000)

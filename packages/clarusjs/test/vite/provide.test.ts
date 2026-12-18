@@ -89,3 +89,19 @@ test("review: the server's app keeps Object.prototype and prints (toJSON, String
   await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs()] })).buildApp()
   expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toContain('[object Object] {} false false')
 }, 120_000)
+
+test(".clarusjs/plugins.d.ts imports each provided module, so the app's tsconfig sees the plugins' App and Locals declarations", async () => {
+  const root = site({
+    'src/pages/index.tscl': '<h1>hi</h1>',
+    'node_modules/clarusjs-x/dist/server.js': 'export default {}',
+    'node_modules/clarusjs-x/dist/browser.js': 'export default {}',
+  })
+  const x = definePlugin({ name: 'clarusjs-x', clarusjs: { setup(ctx) {
+    ctx.provide.server(resolve(root, 'node_modules/clarusjs-x/dist/server.js'))
+    ctx.provide.browser(resolve(root, 'node_modules/clarusjs-x/dist/browser')) // named without its extension
+  } } })
+  await (await createBuilder({ root, configFile: false, customLogger: quiet, plugins: [clarusjs(), x] })).buildApp()
+  const types = readFileSync(resolve(root, '.clarusjs/plugins.d.ts'), 'utf8')
+  expect(types).toContain("import '../node_modules/clarusjs-x/dist/server'")
+  expect(types).toContain("import '../node_modules/clarusjs-x/dist/browser'")
+}, 120_000)

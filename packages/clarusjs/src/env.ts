@@ -133,7 +133,8 @@ export function defineEnv<const S extends Record<string, EnvEntry> = {}, const B
       const owner = typeof owners === 'string' ? owners : owners[key]!
       if (side === 'browser' && !key.startsWith(PREFIX)) throw new Error(`clarusjs: env: browser variable ${key} (${owner}) doesn't start with ${PREFIX}`)
       const had = contract[side][key]
-      if (had !== undefined && had !== entry && had !== true && entry !== true) throw new Error(`clarusjs: env: ${key} is declared by ${contract.owners[side][key]} and ${owner} with different validators`)
+      // The same owner twice is one declaration: its module loaded twice (by package name and by path) makes copies.
+      if (had !== undefined && had !== entry && had !== true && entry !== true && contract.owners[side][key] !== owner) throw new Error(`clarusjs: env: ${key} is declared by ${contract.owners[side][key]} and ${owner} with different validators`)
       if (had === undefined || had === true) { contract[side][key] = entry; contract.owners[side][key] = owner }
     }
   }

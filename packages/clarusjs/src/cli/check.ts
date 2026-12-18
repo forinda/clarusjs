@@ -405,7 +405,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // TypeScript 7.1's content mappers (an app's tsconfig may name clarusjs's): this check reads its own generated
     // files, and without --runExternalCode a mapper is TS18068.
     contentMappers: [],
-    include: ['../src', './virtual', './views.d.ts', './routes.d.ts', './endpoints.d.ts', './render.d.ts', './env.d.ts'],
+    include: ['../src', './virtual', './views.d.ts', './routes.d.ts', './endpoints.d.ts', './render.d.ts', './env.d.ts', './plugins.d.ts'],
   }
   const configPath = resolve(root, '.clarusjs/tsconfig.check.json')
   mkdirSync(dirname(configPath), { recursive: true })

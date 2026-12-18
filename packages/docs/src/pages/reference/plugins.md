@@ -34,7 +34,7 @@ It asks what the plugin does, any of `hooks` (build steps), `adapter` (a deploym
 | `src/index.ts` | The plugin: a function returning `definePlugin({ name, clarusjs: { setup(ctx) { … } } })`. |
 | `test/plugin.test.ts` | [`checkPlugin()`](#testing-a-plugin) on the fixture site, and a check of the plugin's own output. |
 | `test/fixture/` | A one-page site the tests build. |
-| `src/server.ts`, `src/request.ts`, `src/browser.ts` | With `provide`: the [maker modules](#provide), each typed with `satisfies`; `index.ts` declares their values on `App` and `Locals`, so apps get them typed from the built `index.d.ts`. `test/provide.test.ts` checks the values and the types. |
+| `src/server.ts`, `src/request.ts`, `src/browser.ts` | With `provide`: the [maker modules](#provide), each typed with `satisfies` and declaring its value on `App` or `Locals`, which apps see through [`.clarusjs/plugins.d.ts`](#provide). `test/provide.test.ts` checks the values and the types. |
 | `src/env.ts` | With `env`: its [env contract](/reference/env), exported as `<name>/env` so an app's contract can `extends` it. |
 | `package.json` | `clarusjs` and `vite` as peer dependencies, the `clarusjs-plugin` keyword. |
 
@@ -143,6 +143,12 @@ export type Session = { id: string; user: string }
 export default {
   session: ({ cookies, app }) => app.db.query<Session>('select id, user from sessions where id = $1', [cookies.get('sid')]).then((r) => r.rows[0]),
 } satisfies RequestMakers
+
+// Each maker module declares its values' types: the app sees them through .clarusjs/plugins.d.ts.
+declare module 'clarusjs/server' {
+  interface App { db: import('pg').Pool }
+  interface Locals { session: Promise<Session | undefined> }
+}
 ```
 
 ```ts
@@ -152,11 +158,6 @@ export default () => definePlugin({ name: 'clarusjs-db', clarusjs: { setup(ctx) 
   ctx.provide.server('clarusjs-db/server')
   ctx.provide.request('clarusjs-db/request')
 } } })
-
-declare module 'clarusjs/server' {
-  interface App { db: import('pg').Pool }
-  interface Locals { session: Promise<import('clarusjs-db/request').Session | undefined> }
-}
 ```
 
 The app reads them through `clarusjs/server`:
@@ -173,6 +174,7 @@ const session = await useLocals().session
 | `provide.request` | once per request, on first read | `useLocals().<key>`, or `locals` in `load()`, guards and `handle()` | `{ request, cookies, app, platform, env }` |
 | `provide.browser` | once per page, in the browser, on first read | `app.<key>` from `clarusjs/runtime` | `{ env }`: the `VITE_` variables |
 
+- **Typed in the app.** The build, the dev server and `clarusjs check` write `.clarusjs/plugins.d.ts`, which imports each provided module, so the `declare module` blocks in them type `app` and `useLocals()` with no import of your own. Add it to your tsconfig's `include` next to the other `.clarusjs/` files ([Getting started](/guide/getting-started#typescript-or-javascript)).
 - **Made on first read, then kept.** A value nothing reads is never made: a static page that doesn't read `app.db` builds without a database. A maker may return a promise; the reader awaits it. A maker that throws, or whose promise rejects, is made again on the next read.
 - **Request values on a route built once** (`'static'`, and a `'client'` route's page) are the build's: its prerender request has no visitor. Read visitor values (a session) on `'server'` routes.
 - **`handle()` can set a key** a plugin provides; its value then wins for that request.

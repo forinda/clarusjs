@@ -55,6 +55,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 | `packages/ui-site/` | ui.clarusjs.com, built with clarusjs; private. Styled components people copy (`src/registry/`), each on a page with a demo and its source, themed by `src/theme.css` (`@clarusjs/ui`'s tokens). Deployed as its own Netlify site (`netlify.toml` here) |
 | `packages/docs/` | the docs site, built with clarusjs; private. Its Playwright tests (`e2e/`) run against the built site and are the end-to-end proof of each framework feature |
 | `examples/counter/` | the POC app (private workspace package, depends on `clarusjs: workspace:*`) |
+| `examples/notes-plugin/`, `examples/notes/` | an example plugin made with `@clarusjs/create-plugin` (`--kind provide,env`) and an app using it: the proof that provided values and env contracts work, typed, end to end (`pnpm --filter @clarusjs/example-notes test:e2e`); the docs' "Writing a plugin" guide is built on it |
 | `.changeset/` | pending changesets and config |
 | `.claude/agents/` | specialised agents for Claude Code, one per area (compiler, runtime, build, server, forms and fetch, UI and themes, UI audits, security review, tooling, docs, review fixes, CI failures, batch planning, social posts): each carries its area's rules from this file |
 | `test/` | mirrors `src/`; `test/fixtures/` (components and small apps built by the build tests); `test/helpers.ts` (`importCode`) |
