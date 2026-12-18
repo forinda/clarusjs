@@ -10,7 +10,7 @@ description: "markdown(), slugify() and highlightTemplates(): Markdown pages as 
 <p class="lead">Markdown pages as a page source. For the how-to, see <a href="/docs-sites/markdown-pages">Markdown pages</a>.</p>
 
 ```ts
-import markdown, { slugify, highlightTemplates } from '@clarusjs/content'
+import markdown, { slugify, vitepressSlugify, highlightTemplates } from '@clarusjs/content'
 ```
 
 ## markdown()
@@ -46,6 +46,7 @@ It runs at build time only: nothing of it reaches the browser.
   - **`quiz`** (`{ tag, from, slot? }`): render `::: quiz` blocks through your quiz component (an island), as `<tag [name] [question] [options] [answer]>` with the explanation as its content. With `slot: true`, a question with inline Markdown (code, emphasis, links) also fills the component's `question` slot with that HTML. The component then needs `<slot name="question">{{ props.question }}</slot>`, which theme-docs' quiz has. Without `slot`, the question is plain text in `[question]`. Without the option, quizzes are static HTML that works without JavaScript.
   - **`quizzes`** (default `'lessons'`): `::: quiz` is for lessons (frontmatter `steps: true`); `'everywhere'` allows it on any page.
   - **`schema`**: validate each page's frontmatter, with one [Standard Schema](https://standardschema.dev) or one per folder (`{ 'guide/**': Guide, 'blog/*.md': Post }`, where the first matching glob wins).
+  - **`slugify`**: makes heading ids from the heading's text, `(text: string) => string`; default [`slugify()`](#slugify). A site moving from VitePress passes [`vitepressSlugify`](#vitepressslugify) to keep its anchors. A heading's `{#id}` still wins.
 
 ### Returns
 
@@ -79,6 +80,18 @@ A heading's anchor: lowercase, accents and punctuation removed, words joined by 
 
 ```ts
 slugify('Getting started!') // 'getting-started'
+```
+
+## vitepressSlugify()
+
+```ts
+vitepressSlugify(text: string): string
+```
+
+VitePress's heading ids, for `markdown({ slugify: vitepressSlugify })`: accents removed, each run of spaces and punctuation one `-`, an underscore before a leading digit. Where `slugify()` drops punctuation, this one keeps a dash in its place, so a site ported from VitePress keeps the anchors other pages link to.
+
+```ts
+vitepressSlugify('HTTPS and HTTP/2') // 'https-and-http-2' (slugify(): 'https-and-http2')
 ```
 
 ## highlightTemplates()

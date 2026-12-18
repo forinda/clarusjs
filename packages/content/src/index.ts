@@ -98,6 +98,12 @@ export type MarkdownOptions = {
    * @see https://clarusjs.com/docs-sites/frontmatter
    */
   schema?: StandardSchema | Record<string, StandardSchema>
+  /**
+   * Makes heading ids (and so their anchors) from the heading's text; default {@link slugify}. A site moving from
+   * VitePress passes {@link vitepressSlugify} to keep its anchors. `{#id}` on a heading still wins.
+   * @see https://clarusjs.com/reference/content#vitepressslugify
+   */
+  slugify?: (text: string) => string
 }
 
 /**
@@ -183,6 +189,20 @@ export function slugify(text: string): string {
 
 /** Before a `<` that starts a tag: an even number of backslashes. `\<` is CommonMark's escaped `<`, text (#1683). */
 const UNESCAPED = /(?<=(?:^|[^\\])(?:\\\\)*)/
+/**
+ * VitePress's heading ids (`@mdit-vue/shared`), for `markdown({ slugify })`: accents off, each run of spaces and
+ * punctuation one `-`, an underscore before a leading digit. 'HTTPS and HTTP/2' → 'https-and-http-2'.
+ * @example
+ * ```ts
+ * markdown({ slugify: vitepressSlugify })
+ * ```
+ * @see https://clarusjs.com/reference/content#vitepressslugify
+ */
+export function vitepressSlugify(text: string): string {
+  return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u0000-\u001f]/g, '')
+    .replace(/[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(\d)/, '_$1').toLowerCase()
+}
+
 /** A JavaScript string literal that is safe inside a double-quoted .tscl attribute. */
 const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\u0022').replace(/\n/g, '\\n')}'`
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -494,7 +514,7 @@ function renderer(options: MarkdownOptions): Md {
       if (token.type !== 'heading_open') return
       const inline = state.tokens[i + 1]!
       const text = (inline.children ?? []).filter((t: Tok) => t.type === 'text' || t.type === 'code_inline').map((t: Tok) => t.content).join('').trim()
-      const base = (token.meta as { id?: string } | null)?.id ?? slugify(text)
+      const base = (token.meta as { id?: string } | null)?.id ?? (options.slugify ?? slugify)(text)
       let id = base
       for (let n = 1; used.has(id); n++) id = `${base}-${n}`
       used.add(id)
