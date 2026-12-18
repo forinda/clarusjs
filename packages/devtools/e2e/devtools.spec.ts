@@ -9,6 +9,8 @@ const open = async (page: Page, path = '/') => {
   await page.getByRole('button', { name: 'clarusjs devtools' }).click()
   const panel = panelOf(page)
   await expect(panel.getByRole('tab', { name: 'Page' })).toBeVisible()
+  // The tabs answer clicks once their island has attached: a click before that is lost (a CI run under load).
+  await expect(panel.locator('cl-island[c="tabs"][data-cl-ready]')).toBeAttached()
   return panel
 }
 const tree = (page: Page) => panelOf(page).getByRole('list', { name: 'Components' })
