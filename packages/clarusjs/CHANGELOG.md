@@ -1,5 +1,119 @@
 # clarusjs
 
+## 0.35.0
+
+### Minor Changes
+
+- [#1705](https://github.com/forinda/clarusjs/pull/1705) [`e604dfb`](https://github.com/forinda/clarusjs/commit/e604dfb5a6f0fb769e78574f9af2e86b1c604075) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` reports plugin clashes as errors on `vite.config.ts`, the ones a build or server start would fail on:
+
+  - a key two plugins provide (for `app`, `useLocals()` or the browser `app`);
+  - an env variable declared with different validators by two plugins, or by a plugin and the app's own contract;
+  - two plugins adding the same option entry.
+
+  Before, a provide clash stopped the server at start-up, and a browser key clash showed up only in the browser. `check` also exits once its output is written, even if a plugin module it imported left a timer open.
+
+- [#1700](https://github.com/forinda/clarusjs/pull/1700) [`550d19f`](https://github.com/forinda/clarusjs/commit/550d19f07d75ae98b0552669da5ca78a2ffe3bd0) Thanks [@forinda](https://github.com/forinda)! - `pnpm create @clarusjs/plugin` has two more kinds, and kinds combine (`--kind provide,env`, or `all`). `provide` writes the server, request and browser maker modules, typed with `satisfies`, each declaring its value's type on `App` or `Locals`, which apps see through `.clarusjs/plugins.d.ts`; a test checks the values and the types. `env` writes the plugin's env contract, exported as `<name>/env` for apps to extend. clarusjs/runtime exports `BrowserMakers`, the browser counterpart of `ServerMakers` and `RequestMakers`; its `env` is typed as Vite gives it (`MODE` and `BASE_URL` strings, `DEV`, `PROD` and `SSR` booleans).
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`d018cc2`](https://github.com/forinda/clarusjs/commit/d018cc2fc2d3beac68801923578955cde7c309b0) Thanks [@forinda](https://github.com/forinda)! - `clarusjs({ csrf: { trustedOrigins: ['https://app.example.com'] } })` lets other origins of yours write to the site's endpoints; an entry that isn't an exact origin is an error when the server starts. An endpoint that takes writes from anywhere (a webhook) exports `csrf = false` to skip the cross-site check.
+
+- [#1706](https://github.com/forinda/clarusjs/pull/1706) [`2764b65`](https://github.com/forinda/clarusjs/commit/2764b653f851a7cb1b71c8c2dc0b31a85d3bf050) Thanks [@forinda](https://github.com/forinda)! - Plugins can add their own devtools panel with `ctx.devtools.panel({ id, title, icon, url })`: a page the plugin serves on the dev server. With Vite DevTools, each panel is a dock entry of its own; without it, the plugin's card on the Plugins tab opens the panel in a frame. `api.devtools.panels()` lists them, and each plugin's report carries its panels.
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`d3c4e41`](https://github.com/forinda/clarusjs/commit/d3c4e4187bae03a526f49a9405ee17e992020aa8) Thanks [@forinda](https://github.com/forinda)! - Events ([#832](https://github.com/forinda/clarusjs/issues/832)):
+
+  - `.stop` (or `stopPropagation()`) in a handler for an event that doesn't bubble (`focus`, `blur`, `mouseenter`…) no longer silences the element's own listeners, a `[use]` behaviour's or a widget's: the island's handlers for such an event now run at its target, after those listeners, not on the way down.
+  - `.passive`, a new modifier: the island listens passively, so a scroll that starts on it doesn't wait for a `(wheel)`, `(touchstart)` or `(touchmove)` handler. `.passive` with `.prevent` is a compile error (a passive listener can't prevent).
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`761d3a4`](https://github.com/forinda/clarusjs/commit/761d3a463cfad93a8bad109299bfb6449387abab) Thanks [@forinda](https://github.com/forinda)! - `form()`'s `submit` gets a second argument, `parsed`: the schema's output for the values (what `.trim()`, coercions, `.default()` and `.transform()` made of them), typed as the schema's output. The first argument stays the values as typed. Without a schema, `parsed` is the values.
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`59da9e8`](https://github.com/forinda/clarusjs/commit/59da9e80fb8c32d4e7422a94aff8df3c413db6f5) Thanks [@forinda](https://github.com/forinda)! - Typed form values ([#1012](https://github.com/forinda/clarusjs/issues/1012)):
+
+  - `form(values, { typed: true })`, opt-in: an empty field reaches the schema and `submit` as `undefined` instead of `''`, so a schema can be written for the real types (`z.number().optional()`). The state keeps `''`. Number and range fields already write numbers, `[(checked)]` booleans and date fields ISO strings; the Forms guide now lists them.
+  - `clarusjs check` reports a number or range field bound with `[(value)]` to state typed only as `string`: the field writes numbers. Type it `number`, or `number | ''` for one that can be empty.
+
+  The forms budget is 4,760 B (was 4,640 B).
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`d018cc2`](https://github.com/forinda/clarusjs/commit/d018cc2fc2d3beac68801923578955cde7c309b0) Thanks [@forinda](https://github.com/forinda)! - A page's `<cl-head>` tags now win over its layouts', wherever a layout puts its own `<cl-head>` (before, a layout's after its `<slot />` won). A page's `<cl-head>` `<title template>` gets the site's `head.titleTemplate`; `template="false"` keeps a title as written. From the next breaking minor the template wraps a page's title by default: in dev, a page title without `template` or `template="false"` warns once.
+
+- [#1713](https://github.com/forinda/clarusjs/pull/1713) [`9fb9c76`](https://github.com/forinda/clarusjs/commit/9fb9c760d5d4a49187de6a0e2639010c98ff8100) Thanks [@forinda](https://github.com/forinda)! - `clarusjs migrate` also rewrites the project's `vite.config` ([#1689](https://github.com/forinda/clarusjs/issues/1689)): the deprecated `adapter: 'netlify' | 'vercel' | 'cloudflare'` option of `clarusjs()` becomes the plugin from `@clarusjs/deploy`, imported and added after `clarusjs()` in `plugins`. A config it can't rewrite safely (the option computed, `clarusjs()` not in a `plugins: [...]` list, the name already taken) is left as it is, with a note. The build's deprecation warning says so.
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`6a72b34`](https://github.com/forinda/clarusjs/commit/6a72b346247b23f9b1ff5408577b3d00473f030b) Thanks [@forinda](https://github.com/forinda)! - List transitions (`@transition` around `@for`):
+
+  - A row that moves keeps its own inline `transform` and `transition-duration`: FLIP's inverse translate goes before the row's transform, and both come back as the move plays. Before, they were wiped after the first move ([#911](https://github.com/forinda/clarusjs/issues/911)).
+  - A row entering gets `--cl-enter`, its place among the rows entering in that update (0, 1, 2…), for staggers: `transition-delay: calc(var(--cl-enter) * 40ms)`. A delay from `$index` held a row added to the end of a long list back by the whole list ([#912](https://github.com/forinda/clarusjs/issues/912)).
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`948145c`](https://github.com/forinda/clarusjs/commit/948145c7d2a124f912ff9fa06b462171f9265a15) Thanks [@forinda](https://github.com/forinda)! - Fragment navigation and client routes:
+
+  - A link marked `data-cl-reload` or `rel="external"`, and a link to a file (an extension other than `.html`: `/feed.xml`, `/a.pdf`), load as the browser loads them. Before, each was asked for its fragment first, a wasted request before the real load ([#904](https://github.com/forinda/clarusjs/issues/904)).
+  - An island kept across a swap (`data-cl-persist`, or inside a kept element) takes the props the new page rendered it with, in place, its state kept. Before, it kept the first page's props, so a layout's `<badge data-cl-persist [label]="title">` showed the first page's title on every page ([#903](https://github.com/forinda/clarusjs/issues/903)).
+
+- [#1711](https://github.com/forinda/clarusjs/pull/1711) [`5f724da`](https://github.com/forinda/clarusjs/commit/5f724dad0635b3c9e03790eb952f9f420003aaf9) Thanks [@forinda](https://github.com/forinda)! - `createMiddleware(root?, { static, notFound, origin, allowedHosts })` from `clarusjs/node` (experimental): a `(req, res, next)` middleware for Express, Connect or Fastify (through `@fastify/middie`). It answers the built site's files and server routes and calls `next()` for anything else, so the host's own routes after it run (`notFound: true` answers the 404 page instead; `static: false` leaves files to the host). Mounted under a path, that path must be the build's `base`: otherwise each request gets an error naming both. A body a parser before it read and can't send on is answered with problem details saying to mount clarusjs first.
+
+  As a middleware it refuses (400) a path that only normalizes to another (`/x/../admin`, `//admin`, `/%61dmin`): the host's own routes and guards before it matched the path as sent.
+
+  An escaped slash or backslash (`/admin%2fsecret`) is refused too, so it can't get past a host's guard on `/admin`.
+
+- [#1711](https://github.com/forinda/clarusjs/pull/1711) [`5551d26`](https://github.com/forinda/clarusjs/commit/5551d26c35dc9e8c56a2533b36367cb63d6c4694) Thanks [@forinda](https://github.com/forinda)! - On Node, `load()`, guards and endpoints get the host's request and response as `platform`: `{ req, res }` (`NodePlatform`, exported from `clarusjs/node`), with whatever the host's middleware put on them (Express's `req.user`). It is passed by `createMiddleware()`, `createListener()`, `clarusjs serve`, `vite dev` and `vite preview`; type it with `declare module 'clarusjs/server' { interface Platform extends Partial<NodePlatform> {} }`.
+
+  The status page a guard's `error(403)` shows gets the same platform.
+
+- [#1711](https://github.com/forinda/clarusjs/pull/1711) [`93e944b`](https://github.com/forinda/clarusjs/commit/93e944ba36892d940a585bc518f754b39b914df4) Thanks [@forinda](https://github.com/forinda)! - `clarusjs/node` exports `toRequest(req, { origin, limit, res })` and `sendResponse(res, response)` (experimental), the Node ⇄ fetch bridge `clarusjs serve` uses, for serving the built handler from a server of your own (Express, Fastify, plain `node:http`). A body a parser in front already read (`req.body`: a Buffer, a string, JSON, a flat urlencoded form) is sent on from that; a nested form or multipart body throws, saying to mount clarusjs before body parsers.
+
+  A JSON body is sent on as parsed, so not byte for byte: an endpoint checking a signature over the raw body needs clarusjs mounted before the parser.
+
+  The body's media type decides how it is rebuilt, not its parameters (`multipart/form-data; boundary=json` is still refused).
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`c3b54ce`](https://github.com/forinda/clarusjs/commit/c3b54ceb32d6350f780d6e144a1c86a6584ea734) Thanks [@forinda](https://github.com/forinda)! - A page named like a folder counts as inside it: `src/pages/admin.tscl` (the page `/admin`) is now wrapped in `src/pages/admin/+layout.tscl`, as `admin/index.tscl` is, and as the folder's `+guard.ts` and the `layouts` option's `include: ['/admin/*']` already applied to it. A site with both `admin.tscl` and an `admin/+layout.tscl` sees that layout around `/admin` after updating; if that isn't wanted, give the page `@layout none` (no folder or config layouts) or move it out of the folder's name.
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`f01e40a`](https://github.com/forinda/clarusjs/commit/f01e40a7d87ffbc17b91b8695685d275efa77353) Thanks [@forinda](https://github.com/forinda)! - A route param holding an escaped slash, backslash or NUL (`/users/a%2Fb`, `%5C`, `%00`) matches no route: pages and endpoints answer 404, and the client router doesn't take the link. Decoded, such a value read as another path (`a/b`), which a file or permission lookup keyed by the param could trust. Escaped spaces and other characters still decode. A link that relied on `%2F` inside a param needs another separator.
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`c2dd7ac`](https://github.com/forinda/clarusjs/commit/c2dd7ac3ec4a49526deecfe7f6e4ef0c8c8a8c83) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` warns (`passed-attr`) at an attribute passed to a component that is dropped today: the component's root writes the same attribute itself (`<Btn type="submit">` on a root with `type="button"`), or the root has its own `[...]` spread, which takes no passed attributes. From the next breaking minor the passed attribute is kept: after the root's spread, and over the root's own value. `class`, `style`, ARIA id lists and declared inputs aren't affected.
+
+- [#1700](https://github.com/forinda/clarusjs/pull/1700) [`628ab12`](https://github.com/forinda/clarusjs/commit/628ab12ddcb401e11878532cad1496e82c0fb2dd) Thanks [@forinda](https://github.com/forinda)! - What plugins provide is typed in the app with no import of its own: the build, the dev server and `clarusjs check` write `.clarusjs/plugins.d.ts`, which imports each module a plugin provides, so the `declare module` blocks there type `app` and `useLocals()`. Add it to your tsconfig's `include` with the other `.clarusjs/` files. `clarusjs check` now runs the plugins' setup to find those modules; a setup that throws there is reported and the rest still checks. Generated plugins declare each value's type in its maker module. A plugin's env contract that an app also extends (`defineEnv({ extends: [notesEnv] })`) no longer clashes with itself when its module is loaded twice, once by package name and once by path. A key declared again by the same owner is one declaration. The generator no longer writes an empty "writes its files" test for a plugin without hooks or an adapter.
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`9767785`](https://github.com/forinda/clarusjs/commit/97677850da913ce2691c17b6ca1b52d2688cc9f9) Thanks [@forinda](https://github.com/forinda)! - A folder named in parentheses (`src/pages/(marketing)/pricing.tscl`) is still part of the URL (`/(marketing)/pricing`), but the dev server, the build and `clarusjs check` now warn once per such folder: from the next breaking minor it's a route group and leaves the URL (`/pricing`). Rename the folder to keep the segment.
+
+### Patch Changes
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`b6bdd52`](https://github.com/forinda/clarusjs/commit/b6bdd5241d3d54c5a1ef3177982ff4b7fffe61c8) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` checks an element spread (`[...]="{ … }"`) as it checks attributes written one by one: a name the element has no attribute for (`hreff`, `className`, a handler like `onclick`) and a value a single attribute would refuse (`disabled: 'nope'`) are reported. `data-*` and `aria-*` names, `class`, `style` and `for` pass; a spread of a `Record<string, …>` is accepted as before.
+
+- [#1704](https://github.com/forinda/clarusjs/pull/1704) [`7f816f1`](https://github.com/forinda/clarusjs/commit/7f816f12bc2a1ea8af357267e1531f55bf63c326) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` now sees what plugins add with `ctx.extend()`: their page sources, lint rules, components, routes and layouts, merged under the app's options as the build merges them.
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`4311476`](https://github.com/forinda/clarusjs/commit/4311476d02c129b226c250786a28cce60a054aec) Thanks [@forinda](https://github.com/forinda)! - Ahead of 1.0, the compiler's helpers are marked experimental: `parse()` and its node types, `componentIndex()`, `COMPONENT_DIRS`, `libraryNames()`, `withLibraries()` and `checkIcons()`. 1.0 freezes `compile()`, its options and result, `ClarusError` and the lint API. `clarusjs mapper` (started by TypeScript) is no longer listed in `clarusjs --help`; it still runs.
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`4013756`](https://github.com/forinda/clarusjs/commit/4013756b13ae9cebd1a4e109bf1f7940198c0fd5) Thanks [@forinda](https://github.com/forinda)! - Accessible form markup ([#858](https://github.com/forinda/clarusjs/issues/858)):
+
+  - `form-errors` (the error summary) is no longer `role="alert"`. The forms engine focuses the first field with an error, which reads its own message; an alert talked over that focus move, then read the whole remaining list again each time an error was fixed.
+  - The `form()` JSDoc example puts the message outside the `<label>` (inside it, the error became part of the field's name) and no longer disables the submit button while `f.submitting`: a disabled button loses focus, which drops to the page, and the engine already runs one submit at a time.
+
+- [#1711](https://github.com/forinda/clarusjs/pull/1711) [`cc43ca6`](https://github.com/forinda/clarusjs/commit/cc43ca64b303672dd7858459f1e989ae871b72d0) Thanks [@forinda](https://github.com/forinda)! - Fragment navigation runs the new region's inline scripts, as a page load does: an embed's or widget's `<script>` now works after a swap, and runs again on every arrival (Back included). Data scripts (`type="application/json"`) stay data. Under a CSP with hashes or nonces, a script the first page's policy doesn't allow is refused after a swap. A script inside `<noscript>` never runs, and on a page with a script nonce only scripts with that nonce run.
+
+  Scripts run in order, once the old region is gone, with a `<script src>` loaded before the script after it, and keep their nonce under a nonce-based policy. A client route's head scripts run before its body's.
+
+  A `nomodule` script is skipped, as a browser with modules skips it on a load; an external script keeps its own `onload` attribute; a script inside a kept (`data-cl-persist`) element doesn't run again; on a page without a nonce, a script carrying one runs.
+
+- [#1712](https://github.com/forinda/clarusjs/pull/1712) [`d3c4e41`](https://github.com/forinda/clarusjs/commit/d3c4e4187bae03a526f49a9405ee17e992020aa8) Thanks [@forinda](https://github.com/forinda)! - An island whose code fails to load while the browser is online (a tab opened before a deploy, the old chunk deleted) reloads the page once, to the new build, instead of staying dead. Once per URL per tab session, so a chunk that's really missing doesn't reload forever. A held submit, or a click in a form or a link, is still replayed natively instead (the form posts, the link goes); offline, the held event is replayed as before.
+
+- [#1711](https://github.com/forinda/clarusjs/pull/1711) [`9d622df`](https://github.com/forinda/clarusjs/commit/9d622dfb0025e1146a15f6cce79e497b2ab2acd7) Thanks [@forinda](https://github.com/forinda)! - Fixes from the review of the 0.36 changes, before release:
+
+  - Forms with `typed: true`: a radio group whose picked option has a value keeps it when another option's value is empty (emptiness is the bound value's, per path). `submit` gets the values typed as sent, `Typed<T>` (exported from `clarusjs/forms`): an empty text field is `undefined`, `number | ''` is `number | undefined`, nested fields and rows too.
+  - Events: `.passive` and ordinary handlers of one type in one island run in path order, so an inner `(wheel.passive.stop)` stops an outer `(wheel)`. An event that doesn't bubble, stopped before its target, leaves no listeners piling up there, and a `.passive` one stays passive at its target.
+  - The loader's reload on a removed chunk: not for an island a navigation took away, with its held events released first (a reload a `beforeunload` cancels leaves the native fallback working), and once per URL however many others reloaded.
+  - Client routes: `beforeSwap` hooks run once per navigation; a navigation overtaken while its stylesheets load changes nothing (title, `<html>` attributes, head tags); a page's new stylesheets go in its order around the ones kept. A link to a client route with a dot in a parameter (`/users/john.smith`) is taken over again; file links load natively with fragment navigation only.
+  - Fragment navigation: islands in a kept element take their new props by component, so a sibling come or gone doesn't shift them.
+  - Motion: a moved row with `transform: none` slides instead of jumping.
+  - `clarusjs check`: an element spread takes attributes without a DOM property (`itemprop`, `itemscope`, `itemtype`) and a readonly list of styles from props.
+  - Second round: a `.passive` handler can't cancel its event next to ordinary handlers of its type, and a target listener an event never reached is removed after dispatch. No reload for an island `@transition` is animating out. A swap cancelled with no other swap pending takes its stylesheets back out. Swapped scripts: `nomodule` applies to classic scripts only, and every JavaScript MIME type is waited for. A kept island that refuses new props (its import failed) keeps them for the retry. With a schema, `submit`'s `parsed` is the schema's output type even when it also fits the values' type. `clarusjs check` lets spreads give enumerated attributes (`draggable`, `spellcheck`, `translate`) their keywords as strings.
+
+- [#1713](https://github.com/forinda/clarusjs/pull/1713) [`1164299`](https://github.com/forinda/clarusjs/commit/11642994b72f71f4039540a8385608ba0db09533) Thanks [@forinda](https://github.com/forinda)! - Review fixes ([#1713](https://github.com/forinda/clarusjs/issues/1713)): a client navigation cancelled while another is still checking whether it's current no longer takes out the stylesheet that one waited on; a form whose schema declares an `unknown` output types `parsed` as `unknown` (only a form without a schema gets the values' type); `clarusjs migrate`'s `vite.config` rewrite handles comments, a trailing argument comma and semicolons, and leaves a config with a shadowed `clarusjs`, a taken adapter name, a spread or a repeated `adapter` key as it is, with a note.
+
+- [#1711](https://github.com/forinda/clarusjs/pull/1711) [`62eb226`](https://github.com/forinda/clarusjs/commit/62eb226a9e2bf2e3077f905113cd3ab2bdfb883b) Thanks [@forinda](https://github.com/forinda)! - A client route's body scripts run, on its first render and on every client navigation, as on a server-rendered page: an embed's `<script>` written by a component now works on client routes. Data scripts (`type="application/json"`) stay data, a script inside `<noscript>` never runs, and on a page with a script nonce only scripts with that nonce run.
+
+- [#1711](https://github.com/forinda/clarusjs/pull/1711) [`aa14eed`](https://github.com/forinda/clarusjs/commit/aa14eedf872cf93d9cb8abc376001ed04249da66) Thanks [@forinda](https://github.com/forinda)! - A client navigation swaps the head stylesheets a layout writes (`<link rel="stylesheet">`, `<style>`): the new page's go in, the last page's leave, and one both pages have stays as it is, so nothing flashes unstyled. An identical head tag is no longer put in twice.
+
+  The new stylesheets load before the old ones leave and the new page goes in, so nothing shows unstyled; the site's viewport always stays.
+
+  A navigation that reuses a stylesheet another one put in waits for it to load, and one overtaken while its sheets load doesn't put its page in.
+
 ## 0.34.0
 
 ### Minor Changes

@@ -1,5 +1,0 @@
----
-'@clarusjs/theme-docs': minor
----
-
-**Breaking:** every class the theme styles now starts with `td-`, so the theme's styles and a site's own classes no longer meet (a site's `.content`, `.lead` or `.more` used to pick up the theme's rules, and the theme's elements picked up the site's). Rename the classes you use or target: `class="lead"` becomes `class="td-lead"`, `.sample` and `.result` in lessons become `.td-sample` and `.td-result`, and selectors on the theme's parts move to their new names (`.sidebar` → `.td-sidebar`, `.site-header` → `.td-site-header`, `.content` → `.td-content`, `.toc` → `.td-toc`, `.pager` → `.td-pager`, `.page-footer` → `.td-page-footer` and so on: `td-` before each). A part you replace keeps working; give its root the `td-` class if your CSS or the theme's should style it. Modifier classes next to a prefixed one (`.td-callout.tip`, `.td-lesson-bar.ok`) and the classes `@clarusjs/content` writes into Markdown (`.code-block`, `.table-wrap`, `.custom-block`…) keep their names.
