@@ -56,7 +56,7 @@
   {{-- In numbers (#1376, the proof row of #1204): real figures, a strip without frames. --}}
   <section class="proof" aria-label="clarusjs in numbers">
     <dl>
-      <div><dt>runtime in the browser, gzipped</dt><dd>6.5 KB</dd></div>
+      <div><dt>runtime in the browser, gzipped</dt><dd>6.6 KB</dd></div>
       <div><dt>of JavaScript on a page without islands</dt><dd>0 KB</dd></div>
       <div><dt>rendering modes: static, server, client</dt><dd>3</dd></div>
       <div><dt>packages on npm, from content to an editor</dt><dd>13</dd></div>
