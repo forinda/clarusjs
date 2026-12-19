@@ -1,5 +1,17 @@
 # @clarusjs/ui
 
+## 0.7.5
+
+### Patch Changes
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`dd31028`](https://github.com/forinda/clarusjs/commit/dd31028506d845eb04a27e00945a306eb4e24ba1) Thanks [@forinda](https://github.com/forinda)! - A sheet's `data-part="sheet-handle"` has a hit area larger than its 40 × 4 px bar (72 × 28 px, transparent), so a finger can take it to drag the sheet.
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`62115b1`](https://github.com/forinda/clarusjs/commit/62115b1d3f598aaabdb3d33d17f7ee39b6628e33) Thanks [@forinda](https://github.com/forinda)! - A bottom or top sheet with `swipeToClose()` scrolls by touch again: `touch-action: pan-x` on the sheet stopped a finger scrolling its content. The sheet keeps the browser's touch handling, and its `data-part="sheet-handle"` takes the drag on touch (a mouse still drags it from anywhere).
+
+- [#1710](https://github.com/forinda/clarusjs/pull/1710) [`2ae0e9e`](https://github.com/forinda/clarusjs/commit/2ae0e9ead9758fdad6fad6ba327fa41b0c164851) Thanks [@forinda](https://github.com/forinda)! - One state attribute for the parts that open and close in JavaScript: `enter()` / `exit()` (and so toasts), the combobox, autocomplete and navigation menu roots write `data-state="open"` or `"closed"`. `data-open` and `data-closed` are still written, as aliases, until the next minor: move selectors on them to `[data-state='open']`. `@clarusjs/ui`'s navigation menu indicator now keys on `data-state`.
+- Updated dependencies [[`4013756`](https://github.com/forinda/clarusjs/commit/4013756b13ae9cebd1a4e109bf1f7940198c0fd5), [`cbbbe08`](https://github.com/forinda/clarusjs/commit/cbbbe0841cfef4204a1e9029dfd5a277bcf01737), [`2ae0e9e`](https://github.com/forinda/clarusjs/commit/2ae0e9ead9758fdad6fad6ba327fa41b0c164851)]:
+  - @clarusjs/ui-primitives@0.7.0
+
 ## 0.7.4
 
 ### Patch Changes
