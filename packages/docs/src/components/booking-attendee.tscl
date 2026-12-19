@@ -11,12 +11,12 @@
   <legend>Step 1 of 2: Who's coming</legend>
   <div class="field" data-cl-field>
     <label for="booking-name">Name</label>
-    <input id="booking-name" required autocomplete="off" [(value)]="values.attendee.name" />
+    <input id="booking-name" required autocomplete="name" [(value)]="values.attendee.name" />
     <small data-cl-message></small>
   </div>
   <div class="field" data-cl-field>
     <label for="booking-email">Email</label>
-    <input id="booking-email" type="email" required autocomplete="off" [(value)]="values.attendee.email" />
+    <input id="booking-email" type="email" required autocomplete="email" [(value)]="values.attendee.email" />
     <small data-cl-message></small>
   </div>
   <div class="steps-nav"><button type="button" class="primary" (click)="f.next()">Next</button></div>

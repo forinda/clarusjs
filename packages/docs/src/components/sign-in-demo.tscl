@@ -38,7 +38,7 @@
     <button type="button" (click)="call('DELETE')">Sign out</button>
   } @else {
     <form (submit.prevent)="signIn($values.name)">
-      <label>Name <input name="name" autocomplete="off" /></label>
+      <label>Name <input name="name" autocomplete="name" /></label>
       <button type="submit">Sign in</button>
     </form>
   }

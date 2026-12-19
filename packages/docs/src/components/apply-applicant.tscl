@@ -10,12 +10,12 @@
   <legend>Step 1 of 3: About you</legend>
   <div class="field" data-cl-field>
     <label for="apply-name">Full name</label>
-    <input id="apply-name" required minlength="2" autocomplete="off" [(value)]="value.name" />
+    <input id="apply-name" required minlength="2" autocomplete="name" [(value)]="value.name" />
     <small data-cl-message></small>
   </div>
   <div class="field" data-cl-field>
     <label for="apply-email">Email</label>
-    <input id="apply-email" type="email" required autocomplete="off" [(value)]="value.email" />
+    <input id="apply-email" type="email" required autocomplete="email" [(value)]="value.email" />
     <small data-cl-message></small>
   </div>
 </fieldset>

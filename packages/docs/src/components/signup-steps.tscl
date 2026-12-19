@@ -55,7 +55,7 @@
         id="signup-name"
         required
         minlength="2"
-        autocomplete="off"
+        autocomplete="name"
         placeholder="Ada Lovelace"
         [(value)]="signup.name"
       />
@@ -67,7 +67,7 @@
         id="signup-email"
         type="email"
         required
-        autocomplete="off"
+        autocomplete="email"
         placeholder="ada@example.com"
         [(value)]="signup.email"
       />
@@ -79,7 +79,7 @@
     <legend>Your account</legend>
     <div class="field" data-cl-field>
       <label for="signup-username">Username</label>
-      <input id="signup-username" required autocomplete="off" placeholder="ada" [(value)]="signup.username" />
+      <input id="signup-username" required autocomplete="username" placeholder="ada" [(value)]="signup.username" />
       <small data-cl-message></small>
     </div>
     <div class="field" data-cl-field>

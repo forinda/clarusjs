@@ -2162,6 +2162,12 @@ test('forms without a submit option (#859): the engine checks, then the browser 
   await expect(page).toHaveURL(/\/reference\/forms\?q=signals$/)
 })
 
+// #858 A6: the demos' personal fields say what they hold, so browsers and password managers can fill them (WCAG 1.3.5)
+test('#858 A6: the signup demo\'s fields carry autocomplete tokens', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  for (const [id, token] of [['signup-name', 'name'], ['signup-email', 'email'], ['signup-username', 'username']]) await expect(page.locator('#' + id)).toHaveAttribute('autocomplete', token!)
+})
+
 test('multistep forms (#722): each step legend takes focus as it shows; the review lists the values and Edit goes back; axe passes', async ({ page }) => {
   const demo = await stepsDemo(page, '/guide/multistep-forms')
   await demo.getByLabel('Name', { exact: true }).fill('Ada')

@@ -237,8 +237,21 @@ test.describe('login block', () => {
     await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByText('Enter your email address.')).toBeVisible()
-    await expect(page.getByText('Use at least 8 characters.')).toBeVisible()
+    await expect(page.getByText('Enter your password.')).toBeVisible()
     await expect(page.getByLabel('Email')).toBeFocused()
+  })
+
+  // #858 A6: password managers fill the fields, both are required, and signing in doesn't apply a signup rule (an old
+  // short password still signs in)
+  test('the fields carry autocomplete hints and required; a short password is the server\'s to judge', async ({ page }) => {
+    await gotoLogin(page)
+    await expect(page.getByLabel('Email')).toHaveAttribute('autocomplete', 'email')
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('autocomplete', 'current-password')
+    for (const f of [page.getByLabel('Email'), page.getByLabel('Password', { exact: true })]) await expect(f).toHaveAttribute('required', '')
+    await page.getByLabel('Email').fill('ada@example.com')
+    await page.getByLabel('Password', { exact: true }).fill('short')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.locator('[data-part="toast"][data-type="success"]')).toContainText('Signed in as ada@example.com.')
   })
 
   test('valid details sign in: the button waits, then a status says who', async ({ page }) => {
@@ -276,9 +289,9 @@ test.describe('login block', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.locator('[data-part="field"]').getByText('Wrong email or password.')).toBeVisible()
     await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
-    await page.getByLabel('Password', { exact: true }).fill('x')
+    await page.getByLabel('Password', { exact: true }).fill('')
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByText('Use at least 8 characters.')).toBeVisible()
+    await expect(page.getByText('Enter your password.')).toBeVisible()
     await expect(page.locator('[data-part="field"]').getByText('Wrong email or password.')).toBeHidden()
   })
 

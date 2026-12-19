@@ -9,7 +9,8 @@ export type LoginErrors = Partial<Record<keyof Credentials, string>>
 export function validateLogin(values: Credentials): LoginErrors {
   const errors: LoginErrors = {}
   if (!values.email.trim().includes('@')) errors.email = 'Enter your email address.'
-  if (values.password.length < 8) errors.password = 'Use at least 8 characters.'
+  // a length rule is for choosing a password (signup), not for signing in: it would refuse an older, shorter one
+  if (!values.password) errors.password = 'Enter your password.'
   return errors
 }
 
