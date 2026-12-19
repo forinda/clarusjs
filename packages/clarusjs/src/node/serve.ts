@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { basePath } from '../server/head.ts'
 import { canonical, headersFor, readHeaders } from '../vite/headers.ts'
 import { acceptsEncoding, bodyLimit, refused, requestUrl, sendRefusal, sendResponse, toRequest } from '../vite/node.ts'
+export { sendResponse, toRequest, type ToRequestOptions } from '../vite/node.ts'
 
 const TEXT = 'charset=utf-8'
 const TYPES: Record<string, string> = {
@@ -21,7 +22,7 @@ const TYPES: Record<string, string> = {
 // Files and folders the build leaves for hosts, not visitors (compared in lower case: some file systems ignore case).
 const HIDDEN = new Set(['_headers', '_redirects', '_routes.json', '.assetsignore', '_worker.js'])
 
-type App = { fetch(request: Request): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
+type App = { fetch(request: Request, platform?: NodePlatform): Promise<Response>; isServerPath(pathname: string): boolean; base?: string; site?: string; bodyLimit?: number; routeBodyLimit?(url: string, method: string): Promise<number | undefined> }
 
 /** @stability stable @see https://clarusjs.com/guide/deploy#node */
 export type ServeOptions = {
@@ -53,6 +54,26 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
 }
 
 /**
+ * What load(), guards and endpoints get as `platform` when served on Node (`clarusjs serve`, createListener(),
+ * createMiddleware(), vite dev and preview): the host's request and response, with whatever its middleware put on them
+ * (Express's `req.user`). Typed by augmenting Platform:
+ * `declare module 'clarusjs/server' { interface Platform extends Partial<NodePlatform> {} }`.
+ * @stability experimental
+ * @see https://clarusjs.com/guide/own-server
+ */
+export type NodePlatform = { req: IncomingMessage; res: ServerResponse }
+
+/** @stability experimental @see https://clarusjs.com/guide/own-server */
+export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts'> & {
+  /** Answer dist/client's files (default true); false leaves them to the host (a CDN, its own static middleware). */
+  static?: boolean
+  /** Answer what the site doesn't own with its 404 page (default false: next(), so the host's routes after it run). */
+  notFound?: boolean
+}
+
+type Next = (err?: unknown) => void
+
+/**
  * The request listener for a built site, for your own `http.createServer()` (or a framework that takes one). Each
  * request: a file under dist/client (a page at `<path>/index.html`), else a server route or endpoint, else 404.html.
  * @example
@@ -62,6 +83,29 @@ function hostAllowed(header: string | undefined, allowed: string[] | true): bool
  * @see https://clarusjs.com/guide/deploy#node
  */
 export async function createListener(root = '.', options: Pick<ServeOptions, 'origin' | 'allowedHosts'> = {}): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> {
+  const site = await siteHandler(root, { ...options, notFound: true })
+  return (req, res) => site(req, res)
+}
+
+/**
+ * A `(req, res, next)` middleware for a built site, for Express, Connect, or Fastify through `@fastify/middie`: it
+ * answers dist/client's files and the server routes and endpoints, and calls `next()` for anything else, so the host's
+ * own routes after it run. Mounted under a path (`app.use('/docs', …)`), that path must be the build's `base`.
+ * @example
+ * import express from 'express'
+ * import { createMiddleware } from 'clarusjs/node'
+ * const app = express()
+ * app.use(await createMiddleware('.'))
+ * app.get('/healthz', (req, res) => res.send('ok'))
+ * @stability experimental
+ * @see https://clarusjs.com/guide/own-server
+ */
+export async function createMiddleware(root = '.', options: MiddlewareOptions = {}): Promise<(req: IncomingMessage, res: ServerResponse, next: Next) => Promise<void>> {
+  const site = await siteHandler(root, options)
+  return (req, res, next) => site(req, res, next)
+}
+
+async function siteHandler(root: string, options: MiddlewareOptions) {
   bodyLimit() // a bad BODY_LIMIT fails first, naming it
   const client = resolve(root, 'dist/client')
   const entry = resolve(root, 'dist/server/index.mjs')
@@ -135,11 +179,29 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
     res.once('close', () => stream.destroy())
   }
 
-  return async (req, res) => {
-    if (!origin && !hostAllowed(req.headers.host, allowedHosts)) {
+  return async (req: IncomingMessage & { originalUrl?: string }, res: ServerResponse, next?: Next): Promise<void> => {
+    const forbidden = () => {
       res.statusCode = 403
       res.setHeader('content-type', `text/plain; ${TEXT}`)
-      return void res.end('Forbidden: unknown host. Set ORIGIN to the site URL, or allow the host with --allowed-hosts or ALLOWED_HOSTS.')
+      res.end('Forbidden: unknown host. Set ORIGIN to the site URL, or allow the host with --allowed-hosts or ALLOWED_HOSTS.')
+    }
+    // A listener refuses an unknown Host outright; a middleware only before a server route (files, and the host's
+    // routes after it, don't build URLs from it)
+    const unknownHost = !origin && !hostAllowed(req.headers.host, allowedHosts)
+    if (unknownHost && !next) return forbidden()
+    // Mounted under a path (Express: req.url without it, req.originalUrl with it), the whole path is the one to read,
+    // and the mount path must be the base's, or every URL would be off by it
+    // (the middleware's only: a listener reads req.url, as it always has)
+    const full = (next && req.originalUrl) || req.url || '/'
+    const own = (req.url ?? '/').split('?')[0]!
+    const path = full.split('?')[0]!
+    const mount = path.endsWith(own) ? path.slice(0, path.length - own.length) : own === '/' ? path : ''
+    if (mount && !base.startsWith(mount.replace(/\/$/, '') + '/')) {
+      const err = new Error(`clarusjs: mounted at ${mount}, but the build's base is ${base}: mount it at ${base.slice(0, -1) || '/'}, or build with base: '${mount.replace(/\/$/, '')}/'`)
+      if (next) return next(err)
+      console.error(err)
+      res.statusCode = 500
+      return void res.end()
     }
     const bad = () => {
       res.statusCode = 400
@@ -149,7 +211,7 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
     // One path for everything: the file lookup, the _headers rules, the route check and the handler. Dot segments
     // (%2e too) resolved as browsers do, and runs of / collapsed, as the file system reads them; so /x/../admin/ and
     // //admin/ are /admin/, with /admin/*'s headers, wherever they go.
-    const [raw, query] = (req.url ?? '/').split(/\?(.*)/s) as [string, string | undefined]
+    const [raw, query] = full.split(/\?(.*)/s) as [string, string | undefined]
     let encoded: string
     let pathname: string
     try {
@@ -161,13 +223,18 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
     }
     // Encoded slashes or backslashes that would make another path once decoded (/x/..%2fadmin): refused.
     if (canonical(pathname) !== pathname) return bad()
+    // As a middleware, the host's own routes and guards before it matched the path as sent: one that only normalizes to
+    // another (/x/../admin, //admin, an escaped letter /%61dmin, slash /admin%2fx or backslash) could have got past a guard
+    // on /admin. Refused.
+    if (next && (encoded !== raw || /%(?:2[def]|3\d|[46][1-9a-f]|[57][0-9a]|5[cf]|7e)/i.test(raw))) return bad()
     // The base as sent (%64ocs isn't docs): stripped from the encoded path, then decoded with it.
     const inBaseEncoded = encoded === base.slice(0, -1) ? '/' : encoded.startsWith(base) ? '/' + encoded.slice(base.length) : undefined
     const inBase = inBaseEncoded === undefined ? undefined : decodeURIComponent(inBaseEncoded)
     const readable = req.method === 'GET' || req.method === 'HEAD'
-    const file = inBase !== undefined && readable ? fileFor(inBase) : undefined
+    const file = inBase !== undefined && readable && options.static !== false ? fileFor(inBase) : undefined
     if (file) return sendFile(req, res, file, pathname)
     if (app && inBase !== undefined && app.isServerPath(inBase)) {
+      if (unknownHost) return forbidden()
       try {
         // The handler's routes are base-free, as in vite preview: the same path (still %-escaped), without the base.
         req.url = inBaseEncoded + (query === undefined ? '' : `?${query}`)
@@ -175,15 +242,20 @@ export async function createListener(root = '.', options: Pick<ServeOptions, 'or
         const most = (await app.routeBodyLimit?.(requestUrl(req, origin), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
-        const response = await app.fetch(toRequest(req, origin, most, res))
+        const response = await app.fetch(toRequest(req, { origin, limit: most, res }), { req, res })
         withRules(res, pathname)
         return await sendResponse(res, response)
       } catch (err) {
+        // A body a parser in front already read and can't be sent on: say so (the message is ours, nothing private)
+        if ((err as Record<symbol, unknown>)?.[Symbol.for('clarusjs.parsed-body')]) {
+          return void res.writeHead(500, { 'content-type': 'application/problem+json' }).end(JSON.stringify({ type: 'about:blank', title: 'Internal Server Error', status: 500, detail: (err as Error).message }))
+        }
         console.error(err)
         res.statusCode = 500
         return void res.end()
       }
     }
+    if (next && !options.notFound) return next()
     const notFound = fileFor('/404.html')
     if (notFound && readable) return sendFile(req, res, notFound, pathname, 404)
     res.statusCode = 404

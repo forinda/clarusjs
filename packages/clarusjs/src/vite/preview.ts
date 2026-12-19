@@ -42,14 +42,14 @@ export function configurePreview(server: PreviewServer): () => void {
       try {
         const entry = resolve(server.config.root, SERVER_OUT, 'index.mjs')
         if (!existsSync(entry)) return next()
-        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request): Promise<Response>; isServerPath(p: string): boolean; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
+        const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request, platform: object): Promise<Response>; isServerPath(p: string): boolean; bodyLimit?: number; routeBodyLimit?(p: string, m: string): Promise<number | undefined> } }
         if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!)) return next()
         // The build's limit (api.bodyLimit, BODY_LIMIT winning) (#1619)
         const most = (await app.default.routeBodyLimit?.(requestUrl(req), req.method ?? 'GET')) ?? bodyLimit(undefined, app.default.bodyLimit)
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
         // A server route's 404 is its answer (an endpoint's JSON, #872), as in production
-        const response = await app.default.fetch(toRequest(req, undefined, most, res))
+        const response = await app.default.fetch(toRequest(req, { limit: most, res }), { req, res })
         await sendResponse(res, response)
       } catch (err) {
         next(err)

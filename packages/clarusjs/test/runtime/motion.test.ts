@@ -717,3 +717,49 @@ test.each([['cur = undefined; open = false'], ['open = false; cur = undefined']]
   spy.mockRestore()
   expect(errors).toEqual([])
 })
+
+// #911·4: a row's own inline transform and transition-duration survive its move: the inverse translate goes before
+// its transform, and both come back as the move plays
+test('#911·4: @for: a moved row keeps its own inline transform and transition-duration', async () => {
+  const restore = stubLayout()
+  try {
+    const island = await mount(list())
+    for (const li of island.querySelectorAll<HTMLElement>('li')) li.style.cssText = 'transform: rotate(2deg); transition-duration: 1s'
+    press(island, 'rev')
+    const moved = [...island.querySelectorAll<HTMLElement>('li')].filter((li) => li.classList.contains('list-move'))
+    expect(moved.map((li) => [li.style.transform, li.style.transitionDuration])).toEqual([['rotate(2deg)', '1s'], ['rotate(2deg)', '1s']])
+  } finally {
+    restore()
+  }
+})
+
+// #912 P5: a stagger by $index delays a row appended to a long list by the whole list; --cl-enter is the row's place
+// among the rows entering in this update (0, 1, 2…), for calc(var(--cl-enter) * 30ms)
+test('#912 P5: @for: entering rows get --cl-enter, their index among the rows entering in this update', async () => {
+  const island = await mount(list().replace('<button type="button" class="drop"', '<button type="button" class="two" (click)="xs = [...xs, 10, 11]">Two</button><button type="button" class="drop"'))
+  press(island, 'two')
+  const at = (x: number) => (island.querySelector(`li[data-x="${x}"]`) as HTMLElement).style.getPropertyValue('--cl-enter')
+  expect([at(10), at(11)]).toEqual(['0', '1'])
+  press(island, 'add')
+  expect(at(12)).toBe('0') // a new update counts from 0
+})
+
+// #1711 review: transform: none is no transform to keep: `translate(…) none` isn't a transform, and the row would jump
+test('#1711 review: @for: a moved row with transform: none gets a plain inverse translate, and none back', async () => {
+  const restore = stubLayout()
+  try {
+    const island = await mount(list())
+    for (const li of island.querySelectorAll<HTMLElement>('li')) li.style.transform = 'none'
+    // the inverses are in place while the move's layout is read
+    const seen: string[] = []
+    Object.defineProperty(document.body, 'offsetHeight', { configurable: true, get: () => (seen.push(...[...island.querySelectorAll<HTMLElement>('li.list-move, li')].map((li) => li.style.transform)), 0) })
+    press(island, 'rev')
+    delete (document.body as { offsetHeight?: number }).offsetHeight
+    expect(seen.some((t) => t.startsWith('translate('))).toBe(true)
+    expect(seen.some((t) => / none/.test(t))).toBe(false)
+    const moved = [...island.querySelectorAll<HTMLElement>('li')].filter((li) => li.classList.contains('list-move'))
+    expect(moved.map((li) => li.style.transform)).toEqual(['none', 'none'])
+  } finally {
+    restore()
+  }
+})

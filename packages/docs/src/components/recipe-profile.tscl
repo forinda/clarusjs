@@ -48,11 +48,11 @@
     {{-- No edits while it saves: the answer becomes the form's values, and would overwrite them. Not f.submitting:
          that starts before the checks, and a disabled field isn't checked. --}}
     <fieldset [disabled]="saving">
-      <label>Name <input required [(value)]="edit.name" /> <small data-cl-message></small></label>
+      <div data-cl-field><label>Name <input required [(value)]="edit.name" /></label> <small data-cl-message></small></div>
       <label>Bio <textarea rows="2" [(value)]="edit.bio"></textarea></label>
     </fieldset>
     <p class="actions">
-      <button class="primary" [disabled]="!profile.value || f.submitting || !f.dirty">
+      <button class="primary" [disabled]="!profile.value || !f.dirty">
         {{ f.submitting ? 'Saving…' : 'Save' }}
       </button>
       <button type="button" [disabled]="!f.dirty" (click)="f.reset(); note = ''">Undo changes</button>

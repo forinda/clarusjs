@@ -26,6 +26,7 @@ The engine for a form. Connect it to a `<form>` with `[engine]="f"`. It validate
 - **`values`**: the form's state: a component's `state()`, or a store's. Fields bind to it with `[(value)]` and `[(checked)]`.
 - **`options`** (optional):
   - **`schema`**: a [Standard Schema](#standardschema) for the whole object. Its issues land on their fields by path. It can be sync or async.
+  - **`typed`** {since=0.36.0} (default `false`): an empty field reaches the schema and `submit` as `undefined`, not `''`; the state keeps `''`. Number and range fields write numbers and date fields ISO strings either way ([Forms](/guide/forms)). `submit` then gets `Typed<T>`: a string may be `undefined`, `number | ''` is `number | undefined`, nested fields and rows too.
   - **`show`** (default `'blur'`): when a field's error appears: after the field is left once (`'blur'`), as you type (`'input'`), or on submit (`'submit'`).
   - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …); `schema` for a [schema that failed](#the-form-couldnt-be-checked), `step` for a [step check](#step-checks) that failed. See [Rules](#rules).
   - **`steps`**: remote checks by step id, `(values, { signal }) => errors`, sync or async: run when `next()` leaves that step (once its fields are valid) and once per step on submit, never per keystroke. Errors by path land like the server's; a move to another step aborts the check through `signal`; one that throws keeps the step, with a form-level error. See [Checking a step on the server](/guide/multistep-forms#checking-a-step-on-the-server).
@@ -87,7 +88,7 @@ A `Form<T>`:
 <form [engine]="f">
   <div data-cl-field><label>Name <input required [(value)]="signup.name"></label> <small data-cl-message></small></div>
   <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
-  <button [disabled]="f.submitting">Sign up</button>
+  <button>Sign up</button>
 </form>
 ```
 

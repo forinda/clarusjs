@@ -122,12 +122,12 @@ test('#33: the manifest marks client routes and leaves data files out', () => {
 // 2,016 B (was 2,000): on a first load, a guarded client route's data redirect goes to its target (#1545): 1,986 B before,
 // 2,008 B after, approved by the maintainer, 2026-12-16.
 // 1,976 → 1,986 B, approved by the maintainer, 2026-12-15 (cap 2,000 B).
-test('size budget: the client router stays within 2,096 B gzip', async () => {
+test('size budget: the client router stays within 2,352 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const shell = readFileSync(resolve(root, 'dist/client/app/index.html'), 'utf8')
   const router = /<script type="module" src="([^"]+)"><\/script><\/head>/.exec(shell)![1]!
   const size = gzipSync(readFileSync(resolve(root, 'dist/client', router.slice(1))), { level: 9 }).length
-  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2096) // was 2,016: batch 39 review (#850·5), a client navigation applies the page's <cl-head> over its layout's and its title follows template as on the server, approved by the maintainer, 2026-12-18; measures 2,083 B (main 1,998). Was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
+  expect(size, `${size} B gzip`).toBeLessThanOrEqual(2352) // was 2,288: #1711 review (approved by the maintainer, 2026-12-19), beforeSwap runs once, an overtaken swap leaves the title, <html> and head alone, new sheets go in the page's order: 2,330 B. Was 2,240: batch 41 (approved by the maintainer, 2026-12-19), data-cl-reload, rel=external and file links load natively (#904·5): 2,264 B. Was 2,176: batch 40, #1678 (a client navigation swaps the layouts' head stylesheets), approved by the maintainer, 2026-12-19; measures 2,225 B. Was 2,096: batch 40, #904·8 (a client route's body scripts run; no <noscript> ones, nonce kept), approved by the maintainer, 2026-12-19; measures 2,158 B. Was 2,016: batch 39 review (#850·5), a client navigation applies the page's <cl-head> over its layout's and its title follows template as on the server, approved by the maintainer, 2026-12-18; measures 2,083 B (main 1,998). Was 1,984 before #1544; 1,920: catch-all client routes (#1530), 1,918 → 1,976 B, approved by the maintainer, 2026-12-15 (1,912 before batch 22)
 })
 
 test('review: an island with a bracketed file name inside a client page points at its real chunk', async () => {
@@ -198,12 +198,12 @@ test('#180: clarusjs/navigation ships only with islands that import it', async (
 // 1,608 B (was 1,584): batch 27, #904 (a swap sets <html lang> and dir): 1,601 B, raise pre-approved by the maintainer, 2026-12-16.
 // 1,584 B (was 1,568): async beforeNavigate (#1544), shared with the router: 1,567 → 1,575 B, approved by the
 // maintainer, 2026-12-15 (cap 1,584 B).
-test('#36: with fragments on, static pages load the navigation script, which stays within 1,608 B gzip', async () => {
+test('#36: with fragments on, static pages load the navigation script, which stays within 1,824 B gzip', async () => {
   const { gzipSync } = await import('node:zlib')
   const html = readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')
   const nav = /<script type="module" src="(\/assets\/cl-nav-[^"]+)"><\/script>/.exec(html)?.[1]
   expect(nav).toBeDefined()
-  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1608) // was 1,584 before #904, 1,568 before #1544; 1,528: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered from 1,592 to the measured 1,563 B
+  expect(gzipSync(readFileSync(resolve(root, 'dist/client', nav!.slice(1))), { level: 9 }).length).toBeLessThanOrEqual(1824) // was 1,784: #1711 review (approved by the maintainer, 2026-12-19), kept islands pair by component, the file-link check is the navigator's (a client route's dotted param isn't a file): 1,810 B. Was 1,688: batch 41 (approved by the maintainer, 2026-12-19), the link opt-out (#904·5) and kept islands' props (#903·2): 1,756 B. Was 1,656: batch 40, #904·8 hardening (no <noscript> scripts; on a nonced page, only scripts with its nonce), approved by the maintainer, 2026-12-19; measures 1,679 B. Was 1,608: batch 40, #904·8 (a swap runs the region's inline scripts), approved, 2026-12-19; measured 1,646 B. Was 1,584 before #904, 1,568 before #1544; 1,528: batch 22 (stability), approved by the maintainer, 2026-12-15; lowered from 1,592 to the measured 1,563 B
 })
 
 test('#307: collapseWhitespace: false keeps template text as written at build', () => {

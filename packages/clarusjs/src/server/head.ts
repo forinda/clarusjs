@@ -184,8 +184,7 @@ export function withPageTags(shell: string, page: string, mask: (html: string) =
   let head = shell.slice(...to)
   let added = '' // tags the shell has no key for: early in its head (after the viewport), where unfurlers look first
   let sheets = '' // the page's own stylesheets (a layout's <link rel="stylesheet">, <style>; #905): at the end
-  // ponytail: the first page's only; the router doesn't add another client page's head sheets (a different layout's).
-  // Every client page's imported CSS is linked already (handler.ts); carry head sheets in the router if a site needs it.
+  // The first page's; on a client navigation the router swaps them for the next page's (router.ts swapIn, #1678).
   for (const t of spansOf(page.slice(...from), mask)) {
     const k = key(t.text)
     if (k === undefined && /^<(?:style\b|link\b[^>]*\brel\s*=\s*["']?stylesheet\b)/i.test(t.text) && !head.includes(t.text)) sheets += t.text

@@ -35,7 +35,7 @@ test('an absolute request target keeps its path only, and // stays a path', () =
 })
 
 test('a trusted origin, when given, is the URL\'s origin whatever the Host header says', () => {
-  expect(toRequest(get('/api/x?a=1', 'elsewhere.example'), 'https://site.example').url).toBe('https://site.example/api/x?a=1')
+  expect(toRequest(get('/api/x?a=1', 'elsewhere.example'), { origin: 'https://site.example' }).url).toBe('https://site.example/api/x?a=1')
 })
 
 // Request bodies are bounded (1 MB unless set): a declared length over it is refused; a streamed one is cut off.
@@ -61,15 +61,15 @@ test('BODY_LIMIT: unset or empty is 1 MB, a positive whole number of bytes is th
 
 test('a body streamed past the limit fails to read instead of filling memory', async () => {
   const chunks = Array.from({ length: 5 }, () => Buffer.alloc(4))
-  await expect(toRequest(post(chunks), undefined, 10).arrayBuffer()).rejects.toThrow()
-  expect((await toRequest(post(chunks), undefined, 20).arrayBuffer()).byteLength).toBe(20)
+  await expect(toRequest(post(chunks), { limit: 10 }).arrayBuffer()).rejects.toThrow()
+  expect((await toRequest(post(chunks), { limit: 20 }).arrayBuffer()).byteLength).toBe(20)
 })
 
 test('request.signal aborts when the client goes away before the answer, and not after a full answer', async () => {
   const { createServer, request: send } = await import('node:http')
   const seen: string[] = []
   const server = createServer((req, res) => {
-    const request = toRequest(req, undefined, undefined, res)
+    const request = toRequest(req, { res })
     request.signal.addEventListener('abort', () => seen.push(req.url!))
     if (req.url === '/slow') return // never answers: the client gives up
     res.end('ok')
@@ -99,7 +99,7 @@ test("request.signal aborts behind a middleware that holds res.on listeners unti
       held.push([type, listener])
       return this
     } as typeof res.on
-    const request = toRequest(req, undefined, undefined, res)
+    const request = toRequest(req, { res })
     request.signal.addEventListener('abort', () => seen.push(req.url!))
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))

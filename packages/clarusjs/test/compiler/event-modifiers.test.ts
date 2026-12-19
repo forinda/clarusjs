@@ -157,3 +157,62 @@ test('#832 (document:keydown) on a custom element is an event it can dispatch: n
   const parent = `@import fancyButton from './fancy-button.tscl'\n<script>\n  let n = state(0)\n</script>\n<div><fancy-button (document:keydown)="n++" />{{ n }}</div>\n`
   expect(compile(parent, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).warnings).toEqual([])
 })
+
+// #832·10: .passive (touchstart, touchmove, wheel…): the island's listener for it is passive, so a scroll that starts
+// in the island doesn't wait for the handler. It can't prevent: .passive with .prevent is an error.
+test('#832·10: .passive listens passively; the handler runs; .passive with .prevent is an error', async () => {
+  const seen: (boolean | undefined)[] = []
+  // the prototype that holds addEventListener for elements (happy-dom's own, below EventTarget's)
+  let owner: any = document.createElement('cl-island')
+  while (!Object.hasOwn(owner, 'addEventListener')) owner = Object.getPrototypeOf(owner)
+  const add = owner.addEventListener
+  owner.addEventListener = function (this: EventTarget, type: string, fn: never, o?: AddEventListenerOptions | boolean) {
+    if (type === 'wheel' || type === 'touchstart') seen.push(typeof o === 'object' ? !!o.passive : false)
+    return add.call(this, type, fn, o)
+  }
+  try {
+    const { log } = await mount(`<script>
+  let n = state(0)
+</script>
+<div class="w" (wheel.passive)="n++" (touchstart)="n++"><output>{{ n }}</output></div>
+`, 'passive')
+    document.querySelector('.w')!.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true }))
+    expect(log()).toBe('1')
+    expect(seen).toEqual([true, true, false, false]) // wheel: passive (both phases); touchstart: not
+  } finally {
+    owner.addEventListener = add
+  }
+  const at = (s: string) => { try { compile(s, { file: 'x.tscl', target: 'client' }); return '' } catch (e) { return (e as ClarusError).message } }
+  expect(at('<script>\n  let n = state(0)\n</script>\n<div (wheel.passive.prevent)="n++"></div>\n')).toMatch(/^x\.tscl:4:6 .*\.passive can't \.prevent/)
+})
+
+// #1711 review: passive and ordinary handlers of one type in one island share one path: an inner (wheel.passive.stop)
+// runs before an outer (wheel) and stops it, as written
+test('#1711 review: an inner .passive.stop handler stops an outer ordinary one of the same type', async () => {
+  const { log } = await mount(`<script>
+  let n = state('')
+</script>
+<div (wheel)="n += 'outer'"><span class="in" (wheel.passive.stop)="n += 'inner'">x</span><output>{{ n }}</output></div>
+`, 'mixed')
+  document.querySelector('.in')!.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+  expect(log()).toBe('inner')
+})
+
+// #1711 review: an event that doesn't bubble, stopped before its target, leaves at most one listener waiting there; the
+// one that waits is passive for a .passive handler
+test('#1711 review: target listeners for stopped events don\'t pile up, and keep .passive', async () => {
+  await mount(`<script>
+  let n = state(0)
+</script>
+<div><p class="stopper"><input class="f" (focus.passive)="n++"></p><output>{{ n }}</output></div>
+`, 'pile')
+  const f = document.querySelector('.f')!
+  document.querySelector('.stopper')!.addEventListener('focus', (e) => e.stopPropagation(), true)
+  const added: boolean[] = [], removed: unknown[] = []
+  const add = f.addEventListener.bind(f), rm = f.removeEventListener.bind(f)
+  f.addEventListener = ((type: string, fn: never, o?: AddEventListenerOptions) => { added.push(!!o?.passive); add(type, fn, o) }) as never
+  f.removeEventListener = ((type: string, fn: never) => { removed.push(fn); rm(type, fn) }) as never
+  for (let i = 0; i < 3; i++) f.dispatchEvent(new FocusEvent('focus', { bubbles: false }))
+  expect(added).toEqual([true, true, true])
+  expect(removed).toHaveLength(2) // each new one takes the last one's away
+})

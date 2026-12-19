@@ -79,7 +79,7 @@ Submit checks everything. With errors it goes to the step holding the first one 
 
 ```tscl
 @if (f.errors.length) {
-  <div role="alert">
+  <div class="summary">
     @for (e of f.errors; track e.path) {
       <a [href]="'#' + e.id" (click.prevent)="f.focus(e.path)">{{ e.message }}</a>
     }
@@ -87,9 +87,11 @@ Submit checks everything. With errors it goes to the step holding the first one 
 }
 ```
 
-Show the summary after a submit attempt (`(submit)="tried = true"` on the form, then `@if (tried && f.errors.length)`), not as fields are left: a summary appearing above the form moves the buttons under the pointer.
+Show the summary after a submit attempt (`(submit)="tried = true"` on the form, then `@if (tried && f.errors.length)`), not as fields are left: a summary appearing above the form moves the buttons under the pointer. The summary isn't announced on its own: the focused field reads its message. For an error with no field to focus (a rule on the whole object), keep a `<p data-cl-message="form"></p>` inside the form: it's announced and takes focus.
 
-Without errors it calls your `submit(values)`. Server errors it returns, `{ errors: { email: '…' } }`, land on their fields the same way. One submit runs at a time (`f.submitting`).
+The summary isn't `role="alert"`: focus moves to the first field, which reads its own message, and an alert would talk over it, then read the whole remaining list again each time an error is fixed.
+
+Without errors it calls your `submit(values)`. Server errors it returns, `{ errors: { email: '…' } }`, land on their fields the same way. One submit runs at a time (`f.submitting`), so the submit button needn't be disabled while it runs, and shouldn't be: a disabled button loses focus, which drops to the page. Show the progress in its text instead (`{{ f.submitting ? 'Saving…' : 'Save' }}`).
 
 ## Editing existing data
 

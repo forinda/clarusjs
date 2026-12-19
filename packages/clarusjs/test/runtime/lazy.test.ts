@@ -285,6 +285,7 @@ test('PR #647 review: a restored field reaches state before a replayed submit ru
 
 // #923: a chunk deleted by a deploy, or first needed offline: the held click or submit was dropped.
 test('a chunk that fails to load: what was held back happens as it would without the island (the click is not lost)', async () => {
+  vi.stubGlobal('navigator', { ...navigator, onLine: false }) // first needed offline; online, a form's submit still posts (below)
   await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   await attachAll(document, async () => { throw new TypeError('Failed to fetch dynamically imported module') })
@@ -392,4 +393,65 @@ test('#834: before attach, a plain link in the island is not held; a (click) but
   await flush()
   expect(document.querySelector('button')!.textContent).toBe('1')
   expect(outside).toHaveBeenCalledTimes(2) // the button's replay; the link's click is not replayed
+})
+
+// #923: online, a chunk that fails to load is most likely one a deploy removed (this tab is from before it): the page
+// reloads once, to the new build, unless what was held would go on natively (a submit, a click in a form or link:
+// replayed, above). Once per URL per tab session, so a chunk that's really missing doesn't reload forever.
+test('#923: online, an island whose chunk fails to load reloads the page once; offline, or the second time, it doesn\'t', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', Object.assign(new URL(location.href), { reload }))
+  sessionStorage.clear()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const fail = async () => { throw new TypeError('Failed to fetch dynamically imported module') }
+  for (const [online, times] of [[false, 0], [true, 1], [true, 1]] as const) {
+    vi.stubGlobal('navigator', { ...navigator, onLine: online })
+    await page(`@import counter from './counter.tscl'\n<counter attach="interaction" />`)
+    await attachAll(document, fail)
+    button().click()
+    await flush(); await flush()
+    expect([online, reload.mock.calls.length]).toEqual([online, times])
+  }
+  // A submit is replayed (the form posts), never reloaded over
+  reload.mockClear(); sessionStorage.clear()
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  await attachAll(document, fail)
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  await flush(); await flush()
+  expect(reload).not.toHaveBeenCalled()
+  error.mockRestore()
+})
+
+// #1711 review: the reload is for the page the island is on: one that left (a navigation took its page away) while its
+// import failed reloads nothing. Recording stops first, so a reload a beforeunload handler cancels leaves the island's
+// native fallback working. Each URL reloads once per tab session, however many others did meanwhile.
+test('#1711 review: no reload for an island that left; recording stopped first; once per URL, not per last URL', async () => {
+  const reload = vi.fn()
+  const loc = Object.assign(new URL('http://x/a'), { reload })
+  vi.stubGlobal('location', loc)
+  vi.stubGlobal('navigator', { ...navigator, onLine: true })
+  sessionStorage.clear()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  // left before its import failed
+  await page(`@import counter from './counter.tscl'\n<counter attach="interaction" />`)
+  let fail!: (e: unknown) => void
+  await attachAll(document, () => new Promise((_, no) => (fail = no)))
+  button().click()
+  document.querySelector('cl-island')!.remove()
+  fail(new TypeError('Failed to fetch dynamically imported module'))
+  await flush(); await flush()
+  expect(reload).not.toHaveBeenCalled()
+  // a, b, a: two reloads, and recording stopped after each (the island's click goes natively after)
+  for (const href of ['http://x/a', 'http://x/b', 'http://x/a']) {
+    loc.href = href
+    await page(`@import counter from './counter.tscl'\n<counter attach="interaction" />`)
+    await attachAll(document, async () => { throw new TypeError('Failed to fetch dynamically imported module') })
+    button().click()
+    await flush(); await flush()
+    const later = new MouseEvent('click', { bubbles: true, cancelable: true })
+    button().dispatchEvent(later)
+    expect(later.defaultPrevented).toBe(false) // not held: the recording is gone
+  }
+  expect(reload).toHaveBeenCalledTimes(2)
+  error.mockRestore()
 })

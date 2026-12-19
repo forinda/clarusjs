@@ -1,0 +1,28 @@
+{
+  "name": "@clarusjs/example-hosts",
+  "private": true,
+  "type": "module",
+  "description": "A built clarusjs site served by other hosts (Express, Fastify, Koa, h3, Hono, Bun, Deno), each recipe tested: the docs' own-server guide is built on it.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "clarusjs": "workspace:*"
+  },
+  "devDependencies": {
+    "@fastify/middie": "9.4.0",
+    "@hono/node-server": "2.1.13",
+    "@types/express": "5.0.6",
+    "@types/koa": "3.0.6",
+    "@types/node": "^26.6.12",
+    "express": "5.3.0",
+    "fastify": "5.12.10",
+    "h3": "2.1.1",
+    "hono": "5.0.3",
+    "koa": "3.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

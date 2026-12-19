@@ -608,12 +608,18 @@ export function createHandler(
     .filter(([file]) => isPageFile(file)) // +guard.ts is a guard, not an endpoint
     .map(([file, load]) => ({ path: routeFromFile(file, folders), file: file.replace(/^\//, ''), load, ...compile(routeFromFile(file, folders), file) }))
     .sort(byOrder)
+  // A param's value, decoded; one holding an escaped slash, backslash or NUL names no route (#896·9): decoded it would
+  // read as other segments. Throws, as a malformed escape does.
+  const param = (raw: string) => {
+    if (/%(?:2f|5c|00)/i.test(raw)) throw new URIError(raw)
+    return decodeURIComponent(raw)
+  }
   const matchEndpoint = (pathname: string) => {
     for (const route of endpointRoutes) {
       const m = route.regex.exec(pathname)
       if (!m) continue
       // A malformed %-escape in a param names no endpoint: a 404, as for pages, never a crash.
-      try { return { route, params: Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(m[i + 1] ?? '')])) } } catch { return undefined }
+      try { return { route, params: Object.fromEntries(route.keys.map((k, i) => [k, param(m[i + 1] ?? '')])) } } catch { return undefined }
     }
     return undefined
   }
@@ -672,9 +678,9 @@ export function createHandler(
       if (!m) continue
       const params: Params = {}
       try {
-        route.keys.forEach((key, i) => { params[key] = decodeURIComponent(m[i + 1] ?? '') }) // '' for an empty [[...rest]]
+        route.keys.forEach((key, i) => { params[key] = param(m[i + 1] ?? '') }) // '' for an empty [[...rest]]
       } catch {
-        return null // a malformed %-escape names no page
+        return null // a malformed %-escape names no page, nor an escaped slash (#896·9)
       }
       return { route, params }
     }
@@ -863,7 +869,11 @@ export function createHandler(
    */
   async function sitePage(status: number, request: Request, cookies: Cookies, locals: Locals, visitor: { only: boolean }): Promise<Response | undefined> {
     visitor.only = true
-    const page = await answer(new Request(new URL(`/${status}`, request.url), { method: request.method, headers: request.headers, signal: request.signal }), cookies, locals, visitor, true)
+    const statusRequest = new Request(new URL(`/${status}`, request.url), { method: request.method, headers: request.headers, signal: request.signal })
+    // the same platform as the request it answers (#1711 review)
+    const platform = platforms.get(request)
+    if (platform) platforms.set(statusRequest, platform)
+    const page = await answer(statusRequest, cookies, locals, visitor, true)
     // 200, or the page's own HTML at this status (its load() called status()); never an error() or a failure.
     if (page.status !== 200 && (page.status !== status || errorStatus(page) || !page.headers.get('content-type')?.startsWith('text/html'))) return undefined
     return new Response(request.method === 'HEAD' ? null : rootLinks(await page.text(), options.base ?? '/'), { status, headers: page.headers })

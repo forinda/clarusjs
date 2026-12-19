@@ -1,5 +1,5 @@
 // form
-export declare function form<T extends object, Out = T>(values: Signal<T> | T, options?: FormOptions<T, Out>): Form<T>;
+export declare function form<T extends object, Out = T, Y extends boolean = false>(values: Signal<T> | T, options?: FormOptions<T, Out, Y>): Form<T>;
 
 // Form
 export type Form<T> = {
@@ -38,18 +38,13 @@ export type FormError<T = any> = {
 };
 
 // FormOptions
-export type FormOptions<T, Out = T> = {
-    schema?: StandardSchema<Out>;
-    show?: 'blur' | 'input' | 'submit';
-    steps?: Record<string, (values: T, context: {
-        signal: AbortSignal;
-    }) => StepErrors | Promise<StepErrors>>;
-    messages?: Record<string, string>;
-    submit?(values: T, parsed: Out): void | {
-        errors?: Record<string, string>;
-    } | Promise<void | {
-        errors?: Record<string, string>;
-    }>;
+export type FormOptions<T, Out = T, Y extends boolean = false> = FormBase<T, Out> & {
+    typed?: Y;
+    submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, Y extends true ? NoInfer<[
+        Out
+    ] extends [
+        T
+    ] ? Typed<T> : Out> : Out>;
 };
 
 // Path
@@ -62,6 +57,21 @@ export type StandardSchema<T = unknown> = {
         readonly vendor: string;
         validate(value: unknown): StandardResult<T> | Promise<StandardResult<T>>;
     };
+};
+
+// Typed
+export type Typed<T> = T extends '' ? undefined : T extends string ? T | undefined : T extends Date | Blob ? T : T extends readonly (infer U)[] ? Typed<U>[] : T extends object ? {
+    [K in keyof T]: Typed<T[K]>;
+} : T;
+
+// FormBase (not exported here, reached from the exports above)
+type FormBase<T, Out> = {
+    schema?: StandardSchema<Out>;
+    show?: 'blur' | 'input' | 'submit';
+    steps?: Record<string, (values: T, context: {
+        signal: AbortSignal;
+    }) => StepErrors | Promise<StepErrors>>;
+    messages?: Record<string, string>;
 };
 
 // PathOf (not exported here, reached from the exports above)
@@ -109,3 +119,10 @@ export type StandardResult<T> = {
 
 // StepErrors (not exported here, reached from the exports above)
 export type StepErrors = Record<string, string> | void | undefined;
+
+// Submit (not exported here, reached from the exports above)
+type Submit<V, P> = (values: V, parsed: P) => void | {
+    errors?: Record<string, string>;
+} | Promise<void | {
+    errors?: Record<string, string>;
+}>;

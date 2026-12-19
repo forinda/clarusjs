@@ -1,6 +1,24 @@
 // createListener
 export declare function createListener(root?: string, options?: Pick<ServeOptions, 'origin' | 'allowedHosts'>): Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>>;
 
+// createMiddleware
+export declare function createMiddleware(root?: string, options?: MiddlewareOptions): Promise<(req: IncomingMessage, res: ServerResponse, next: Next) => Promise<void>>;
+
+// MiddlewareOptions
+export type MiddlewareOptions = Pick<ServeOptions, 'origin' | 'allowedHosts'> & {
+    static?: boolean;
+    notFound?: boolean;
+};
+
+// NodePlatform
+export type NodePlatform = {
+    req: IncomingMessage;
+    res: ServerResponse;
+};
+
+// sendResponse
+export declare function sendResponse(res: ServerResponse, response: Response): Promise<void>;
+
 // serve
 export declare function serve(options?: ServeOptions): Promise<Server>;
 
@@ -12,3 +30,16 @@ export type ServeOptions = {
     origin?: string;
     allowedHosts?: string[] | true;
 };
+
+// toRequest
+export declare function toRequest(req: IncomingMessage, { origin, limit, res }?: ToRequestOptions): Request;
+
+// ToRequestOptions
+export type ToRequestOptions = {
+    origin?: string;
+    limit?: number;
+    res?: ServerResponse;
+};
+
+// Next (not exported here, reached from the exports above)
+type Next = (err?: unknown) => void;

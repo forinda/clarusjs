@@ -2348,7 +2348,7 @@ test('form validation: submit from the last step goes to the first error, with a
   await demo.getByRole('button', { name: 'Create account' }).click()
   await expect(demo.locator('#signup-details')).toBeVisible()
   await expect(demo.getByLabel('Name', { exact: true })).toBeFocused()
-  const summary = demo.getByRole('alert')
+  const summary = demo.locator('.steps-summary') // a summary, not an alert (#858 A3)
   await expect(summary.getByRole('link')).toHaveCount(5) // name, email, username, plan, terms
   await summary.getByRole('link', { name: /terms/i }).click()
   await expect(demo.locator('#signup-confirm')).toBeVisible()
@@ -4029,8 +4029,9 @@ const partChecks: Record<string, (demo: Locator, page: Page) => Promise<void>> =
   },
   'form-errors': async (demo) => {
     await demo.getByRole('button', { name: 'Sign up' }).click()
-    const alert = demo.getByRole('alert')
+    const alert = demo.locator('[data-part="form-errors"]') // a summary, not an alert (#858 A3)
     await expect(alert.getByRole('link')).toHaveText(['Enter your name.', 'Enter an email address.'])
+    await expect(alert).toBeFocused() // no forms engine to focus a field: the summary takes focus, so it's read (#1711 review)
     await alert.getByRole('link', { name: 'Enter an email address.' }).click()
     await expect(demo.getByRole('textbox', { name: 'Email' })).toBeFocused()
   },
@@ -5176,7 +5177,7 @@ test('#1376: the home mixes layouts: a number strip, a bento sized by importance
   expect(await page.evaluate(() => document.querySelector('.hero')!.nextElementSibling!.matches('.proof'))).toBe(true)
   const figures = strip.locator('dd')
   expect(await figures.count()).toBeGreaterThanOrEqual(3)
-  await expect(figures.first()).toHaveText('6.4 KB')
+  await expect(figures.first()).toHaveText('6.6 KB')
   for (const item of await strip.locator('dl > div').all()) {
     expect(await item.evaluate((el) => getComputedStyle(el).borderTopWidth + getComputedStyle(el).borderBottomWidth)).toBe('0px0px')
     expect(await item.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
@@ -5416,4 +5417,39 @@ test('#916·5: the current page is scrolled into view in the sidebar, and in the
     const box = bar.getBoundingClientRect(), at = document.activeElement!.getBoundingClientRect()
     return [bar.scrollTop > 0, document.activeElement!.getAttribute('aria-label'), at.top >= box.top && at.bottom <= box.bottom]
   })).toEqual([true, 'Close the menu', true])
+})
+
+test('#1709: at 320px no page scrolls sideways (long headings and their code wrap)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  for (const path of ['/reference/content', '/reference/navigation']) {
+    await page.goto(path)
+    const wide = await page.evaluate(() => {
+      const W = document.documentElement.clientWidth
+      // Anything past the right edge that no scroll box of its own holds
+      const scrolls = (e: Element) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(p).overflowX)) return true; return false }
+      return [...document.body.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > W + 1 && !scrolls(e))
+        .slice(0, 3).map((e) => `${e.tagName.toLowerCase()}#${e.id}.${e.className}: ${(e.textContent ?? '').slice(0, 40)}`)
+    })
+    expect(wide, path).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320)
+  }
+})
+
+test('#1708: opening and closing the phone drawer leaves the page where it was (by pointer and by keyboard)', async ({ page }) => {
+  // A real pointer and keys: locator.click() and .press() scroll their element into view first, a jump of their own
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/guide/components')
+  await page.evaluate(() => scrollTo(0, 3000))
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(3000)
+  const box = (await page.locator('.td-menu-button').first().boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(page.locator('#sidebar')).toBeVisible()
+  expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#sidebar')).toBeHidden()
+  expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
+  await page.evaluate(() => document.querySelector<HTMLElement>('.td-menu-button')!.focus({ preventScroll: true }))
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#sidebar')).toBeVisible()
+  expect(await page.evaluate(() => Math.round(scrollY))).toBe(3000)
 })

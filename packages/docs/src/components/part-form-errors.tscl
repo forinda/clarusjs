@@ -8,6 +8,9 @@
   let errors = state<{ path: string; message: string }[]>([])
   function submit(event: SubmitEvent) {
     event.preventDefault()
+    const form = event.currentTarget as HTMLFormElement
+    // Without the forms engine nothing focuses a field: the summary takes focus once shown, so it's read
+    requestAnimationFrame(() => errors.length && form.querySelector<HTMLElement>('[data-part="form-errors"]')?.focus())
     errors = [
       ...(name.trim() ? [] : [{ path: 'name', message: 'Enter your name.' }]),
       ...(email.includes('@') ? [] : [{ path: 'email', message: 'Enter an email address.' }]),

@@ -6,6 +6,8 @@ export const sidebar: Section[] = [
   {
     key: 'learn',
     title: 'Learn',
+    // #1707: the learning path in the XP gold, light and dark (the theme's --xp values: AA as text on the page)
+    accent: { light: '#8a6100', dark: '#ffd23f' },
     href: '',
     groups: [{ title: 'Your first site', icon: 'rocket', items: [] }, { title: 'You', icon: 'sparkles', items: [{ title: 'Your progress', href: '/learn/progress' }] }],
   },

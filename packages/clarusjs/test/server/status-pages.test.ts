@@ -156,3 +156,10 @@ test("HEAD for an endpoint its guard answers with error() gets no body, with or 
     expect([res.status, await res.text()]).toEqual([403, ''])
   }
 })
+
+// #1711 review: the status page a guard's error(403) shows gets the same platform as asking for it directly
+test("#1711 review: the 403 page a guard's error(403) shows reads the request's platform", async () => {
+  const h = app({ data: { '/src/pages/403.load.ts': async () => ({ load: ({ platform }: any) => ({ user: platform?.who }) }) } })
+  const res = await h.fetch(new Request('https://x.test/admin'), { who: 'ada' } as never)
+  expect([res.status, (await res.text()).includes('signed in as ada')]).toEqual([403, true])
+})

@@ -17,7 +17,7 @@ You work on clarusjs's developer tooling:
 - **Hovers and messages read in the user's terms:** `$event` shows the event type, not an internal `__cl_` type.
 
 ## Verify
-`pnpm --filter <package> test` (the extension's tests include the bundled language server answering over LSP), `pnpm typecheck`, and for the extension `pnpm --filter clarusjs-vscode release` (it only packages when no tokens are set).
+`pnpm --filter <package> test` (the extension's tests include the bundled language server answering over LSP), `pnpm typecheck`, and for the extension `pnpm --filter clarusjs-vscode package` (never `release`: it publishes when marketplace tokens are set).
 
 ## Working rules (every agent in this repo)
 

@@ -18,7 +18,7 @@ export type Transition = { from: URL; to: URL; type: string; phase: 'guarding' |
 // navigation waits for the promise it returns.
 type Step = Transition['phase'] | 'swapped' | undefined
 type Hub = (step: Step, t: Transition) => unknown
-type Pick = (url: URL) => Render | false | null | undefined
+export type Pick = (url: URL) => Render | false | null | undefined
 
 type NavigateEvent = {
   canIntercept: boolean
@@ -30,6 +30,7 @@ type NavigateEvent = {
   signal: AbortSignal
   intercept(options: { handler(): Promise<void>; precommitHandler?(): Promise<void>; scroll?: 'after-transition' | 'manual' }): void
   info?: unknown
+  sourceElement?: Element | null
   scroll(): void
 }
 
@@ -101,6 +102,10 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     return
   }
   const url = new URL(e.destination.url)
+  // A link marked data-cl-reload or rel="external" loads as the browser loads it (#904·5; files: fragments.ts).
+  // ponytail: another app on this origin is still asked for its fragment (refused by its build id, then loaded); a
+  // base check would skip the request.
+  if (e.sourceElement?.closest('[data-cl-reload],[rel~=external]')) return
   const render = url.href != fallback && pick(url)
   if (!render) return
   const id = ++latest

@@ -162,12 +162,12 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           const to = redirectFor(options.redirects, pathname.startsWith(prefix + '/') ? pathname.slice(prefix.length) : pathname, prefix)
           if (to !== undefined) return void res.writeHead(301, { location: to }).end()
         }
-        const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined>; isServerPath(p: string): boolean } }>(ENTRY)
+        const app = await env.runner.import<{ default: { fetch(r: Request, platform: object): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined>; isServerPath(p: string): boolean } }>(ENTRY)
         // The route's own limit, which may be above the site's (#1609), for the URL fetch() gets.
         const most = (await app.default.routeBodyLimit(requestUrl(req), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
-        let response = await app.default.fetch(toRequest(req, undefined, most, res))
+        let response = await app.default.fetch(toRequest(req, { limit: most, res }), { req, res })
         const html = response.headers.get('content-type')?.startsWith('text/html')
         // The 404 page (HTML) is the answer, and so is a server route's own 404 (an endpoint's JSON, #872); a plain 404
         // for any other path falls through to Vite (a file it serves).

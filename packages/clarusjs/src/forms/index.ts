@@ -8,7 +8,7 @@ import { keepSlots, marked, openSlots, owner } from '../runtime/dom.ts'
 import { browser } from '../runtime/env.ts'
 import type { Form, FormError, FormOptions } from './types.ts'
 
-export type { Form, FormError, FormOptions, Path, StandardSchema } from './types.ts'
+export type { Form, FormError, FormOptions, Path, StandardSchema, Typed } from './types.ts'
 
 type Engine<T> = Form<T> & { connect(el: Element): () => void }
 
@@ -29,6 +29,9 @@ const dotted = (path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
  * and the walk goes on from that island.
  */
 /** Equal plain values, compared through objects and arrays: a form typed into and back is not dirty. */
+// #1012: the value with the one at `keys` replaced by undefined, copied along the path (the original stays as it is)
+const blank = (v: any, [k, ...rest]: string[]): unknown =>
+  v == null || typeof v != 'object' ? v : Object.assign(Array.isArray(v) ? [...v] : { ...v }, { [k!]: rest.length ? blank(v[k!], rest) : undefined })
 const same = (a: unknown, b: unknown): boolean =>
   a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b) &&
     // Arrays by length too: a sparse one has fewer keys.
@@ -76,14 +79,14 @@ function pathOf(field: Element, root: Element): string {
  *   })
  * </script>
  * <form [engine]="f" novalidate>
- *   <label>Email <input type="email" required [(value)]="signup.email"> <small data-cl-message></small></label>
- *   <button [disabled]="f.submitting">Sign up</button>
+ *   <div data-cl-field><label>Email <input type="email" required [(value)]="signup.email"></label> <small data-cl-message></small></div>
+ *   <button>Sign up</button>
  * </form>
  * ```
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export function form<T extends object, Out = T>(values: Signal<T> | T, options: FormOptions<T, Out> = {}): Form<T> {
+export function form<T extends object, Out = T, Y extends boolean = false>(values: Signal<T> | T, options: FormOptions<T, Out, Y> = {}): Form<T> {
   // On the server (a plain value from the compiler, or a store's signal in a module) it only renders.
   if (!browser || !values || typeof (values as Signal<T>).get !== 'function') return inert<T>()
   const signal = values as Signal<T>
@@ -199,12 +202,15 @@ export function form<T extends object, Out = T>(values: Signal<T> | T, options: 
   }
 
   /** Run the schema (latest check wins); resolves once its result is applied. A schema that throws or rejects fails. */
+  // #1012, typed: an empty field's value is undefined for the schema and submit (the state keeps ''). Empty is the bound
+  // value, '' (a radio group's options share its path: one option's own value says nothing about the group's)
+  const typed = (v: T): T => (options.typed ? fields().reduce((o, { path }) => (read(o, path) === '' ? blank(o, path.split('.')) : o), v as unknown) : v) as T
   async function check(): Promise<void> {
     const schema = options.schema
     if (!schema) return
     const seq = ++checkSeq
     try {
-      const input = untrack(() => signal.get())
+      const input = typed(untrack(() => signal.get()))
       let result = schema['~standard'].validate(input)
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
@@ -505,7 +511,8 @@ export function form<T extends object, Out = T>(values: Signal<T> | T, options: 
           if (!toFirstError()) return false
         }
         const sent = untrack(() => signal.get())
-        const answer = await options.submit?.(sent, (parsed ? parsed[1] : sent) as never)
+        const values = typed(sent)
+        const answer = await options.submit?.(values as never, (parsed ? parsed[1] : values) as never)
         // Errors for values changed while the server answered are about values no longer there: dropped.
         const now = untrack(() => signal.get())
         const errors = Object.entries(answer?.errors ?? {}).filter(([path]) => !path || read(now, path) === read(sent, path))

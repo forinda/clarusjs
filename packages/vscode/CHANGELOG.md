@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The bundled compiler accepts the `.passive` event modifier, and reports `.passive` with `.prevent`.
+- A number or range field bound with `[(value)]` to state typed only as `string` is reported: the field writes numbers.
+- Element spreads (`[...]="{ … }"`) are checked: an unknown attribute name or a wrong value is reported, as for single attributes.
+- Element spreads take attributes without a DOM property (`itemprop`, `itemscope`, `itemtype`) and a readonly list of styles from props.
 - The bundled `clarusjs check` warns at an attribute passed to a component that is dropped today (the root writes it, or has its own `[...]`): from the next breaking minor the passed one is kept.
 - The bundled `clarusjs check` warns at a page in a `(name)` folder: from the next breaking minor such a folder is a route group and leaves the URL.
 - `admin.tscl` is typed with `admin/+layout.tscl`'s slots and inputs, as the build now wraps it in that layout.

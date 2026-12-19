@@ -310,10 +310,15 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
   // Each key's row still leaving: gone at once when the key comes back, so it never shows twice (#912 P4; as
   // transitionBlock's branches, #909).
   const leaving = new Map<unknown, Node[]>()
+  // Rows entering in this update, counted for --cl-enter (#912 P5): a stagger by $index would delay a row appended to a
+  // long list by the whole list
+  let entered = 0
   forBlock(ctx, index, list, keyOf, row, empty, {
     in(nodes, initial, key) {
       for (const n of leaving.get(key) ?? []) (n as ChildNode).remove()
       if (initial && !o.appear) return
+      for (const n of nodes) (n as HTMLElement).style?.setProperty('--cl-enter', '' + entered)
+      entered++
       void enter(nodes, initial)
     },
     out(nodes, key) {
@@ -326,6 +331,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
       // drops the counts once all its rows are out (#911).
     },
     frame(start, end, update) {
+      entered = 0
       // Nothing slides under reduced motion: the rows take their places at once.
       if (reduced() || o.css === false) return update()
       // Each row's place before the update; `top` is the row's top-level node, marked gone once the row leaves.
@@ -342,20 +348,26 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
         before.delete(el)
       }
       // All the reads, then all the writes: a read after a write forces a layout (#912).
-      const moved: [HTMLElement, number, number][] = []
+      const moved: [HTMLElement, number, number, string?, string?][] = []
       for (const [el, [was]] of before) {
         if (!el.isConnected) continue
         const now = el.getBoundingClientRect()
         if (was.left !== now.left || was.top !== now.top) moved.push([el, was.left - now.left, was.top - now.top])
       }
       if (!moved.length) return
-      for (const [el, dx, dy] of moved) { el.style.transform = `translate(${dx}px, ${dy}px)`; el.style.transitionDuration = '0s' }
+      // The row's own inline transform and duration (#911·4): the inverse goes before its transform; both come back below
+      for (const m of moved) {
+        const s = m[0].style
+        m.push(s.transform, s.transitionDuration)
+        s.transform = `translate(${m[1]}px, ${m[2]}px) ${m[3] == 'none' ? '' : m[3]}` // none isn't one to keep (#1711 review)
+        s.transitionDuration = '0s'
+      }
       void document.body.offsetHeight // the inverse transforms take effect before the move starts
       const cls = `${name}-move`
-      for (const [el] of moved) {
+      for (const [el, , , t, d] of moved) {
         el.classList.add(cls)
-        el.style.transform = ''
-        el.style.transitionDuration = ''
+        el.style.transform = t!
+        el.style.transitionDuration = d!
         void (async () => {
           await nextFrame()
           await capped(settled(el), 5000)

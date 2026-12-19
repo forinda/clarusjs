@@ -582,18 +582,23 @@ const registry = new WeakMap<Element, Map<string, WeakMap<EventTarget, Handlers>
  */
 export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Element) => void): void {
   const root = rootOf(ctx)
+  // 'wheel.passive' (#832·10): its own listeners, passive, so a scroll starting in the island doesn't wait for them
+  const [t, passive] = type.split('.')
   const els = allMarked(ctx, `[data-cl-e="${index}"]`)
   if (!els.length) return
   let types = registry.get(root)
   if (!types) registry.set(root, (types = new Map()))
-  let handlers = types.get(type)
-  if (!handlers) {
-    const own: WeakMap<EventTarget, Handlers> = (handlers = new WeakMap())
-    types.set(type, own)
+  // One registry per type, passive or not (#1711 review): handlers run in path order whichever way they listen. a, p:
+  // an ordinary, a passive root listener is in; s takes away the target listener still waiting (see below).
+  let own = types.get(t!) as (WeakMap<EventTarget, Handlers> & { a?: 1; p?: 1; s?: () => void }) | undefined
+  if (!own) types.set(t!, (own = new WeakMap()))
+  const handlers = own
+  const mode = passive ? 'p' : 'a'
+  if (!own[mode]) {
+    own[mode] = 1
     // Two listeners (#832): one catching events that don't bubble (focus, mouseenter, a default CustomEvent, media
     // events) on the way down, one for the rest as they bubble.
-    for (const c of [0, 1]) root.addEventListener(type, (e) => {
-      if (e.bubbles == !!c) return
+    const go = (e: Event) => {
       // The path as dispatched (#832): a handler that removes its own element (a row's delete button) doesn't cut off
       // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone. All of its
       // handlers' writes update the page once, after them (#1299): one batch.
@@ -604,14 +609,27 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
             // listener of their own (and as check types it).
             Object.defineProperty(e, 'currentTarget', { value: at, configurable: true })
             // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
-            for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
+            for (const h of handlers.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
             if (at === root || e.cancelBubble) break
           }
         })
       } finally {
         delete (e as { currentTarget?: EventTarget }).currentTarget // the island's again, for its other listeners
       }
-    }, !!c)
+    }
+    for (const c of [0, 1]) root.addEventListener(t!, (e) => {
+      // with ordinary handlers too, the ordinary listener runs them all: a passive one can't prevent for them
+      if (e.bubbles == !!c || (passive && handlers.a)) return
+      // One that doesn't bubble is caught here on its way down (#832·8): its handlers run at its target, after the
+      // target's own listeners ([use], a widget), so a .stop there leaves those alone. One waits at a time: if the
+      // event never gets there (stopped further out), the next one takes it away.
+      if (e.bubbles) return go(e)
+      const at = e.target!
+      const run = (x: Event) => { handlers.s!(); x == e && go(e) }
+      handlers.s?.()
+      handlers.s = () => at.removeEventListener(t!, run)
+      at.addEventListener(t!, run, { passive: !!passive })
+    }, { capture: !!c, passive: !!passive })
   }
   // A handler runs in the scope it was wired in (#1299): what it creates (an effect, onDispose) ends with its island,
   // branch or row. ponytail: after an await it has none; a handler keeps scope()'s dispose for that.

@@ -39,6 +39,8 @@ A segment in square brackets matches any one segment of the URL. Its value reach
 
 A file without brackets wins over a dynamic one, so `src/pages/users/new.tscl` handles `/users/new`.
 
+The value is decoded, so `/users/a%20b` gives `a b`. A value holding an escaped slash, backslash or NUL (`%2F`, `%5C`, `%00`) matches no route and answers 404 {since=0.36.0}: decoded, it would read as another path.
+
 ## Catch-all routes {since=0.28.0}
 
 A last segment written `[...name]` matches the rest of the URL, one or more segments deep. Its value is the rest of the path, decoded, with its segments joined by `/`: `src/pages/docs/[...slug].tscl` gets `slug: 'guide/install'` at `/docs/guide/install`.

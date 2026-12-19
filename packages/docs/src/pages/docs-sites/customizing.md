@@ -113,6 +113,37 @@ Corners, shadows, font weights and the focus ring read the same scales (`--ui-ra
 
 Dark mode sets the colour tokens again under `prefers-color-scheme: dark` and `[data-theme='dark']` (the toggle); set yours in the same places. The derived ones follow.
 
+### Prefixed tokens and parts {since=0.15.0}
+
+The theme's rules read prefixed tokens: `--td-bg`, `--td-fg`, `--td-muted`, `--td-rule`, `--td-accent`, `--td-accent-soft`, `--td-surface` and `--td-code-bg`. Each defaults to its name above (`--td-bg: var(--bg)`), so you can set either. The unprefixed names stay as aliases for now, and removing them later will be a breaking change. Set the prefixed names in new CSS, because `--bg` and `--accent` are names your own stylesheet may use too. The prefixed names take their values on `:root`, so set an old name there too. Set on an inner element (`.hero { --accent: red }`), it no longer recolours the theme's parts inside that element. Set `--td-accent` there instead.
+
+Each part has its own background and text, which default to what it shows today:
+
+| Token | Default | Where |
+|---|---|---|
+| `--td-header-bg`, `--td-header-fg` | `--td-bg`, `--td-fg` | the header |
+| `--td-sidebar-bg`, `--td-sidebar-fg` | `--td-bg`, `--td-fg` | the sidebar, and its drawer on phones |
+| `--td-toc-bg`, `--td-toc-fg` | `--td-bg`, `--td-fg` | "On this page" |
+| `--td-footer-bg`, `--td-footer-fg` | `--td-bg`, `--td-muted` | the site footer |
+
+```css
+:root { --td-sidebar-bg: var(--td-surface); }
+```
+
+A part's own links and labels keep their colours (`--td-muted`, `--td-accent`), so check their contrast on a background you set.
+
+### An accent per section {since=0.15.0}
+
+A section can have its own accent, as one colour or one for light and one for dark:
+
+```ts [src/sidebar.ts]
+{ key: 'learn', title: 'Learn', href: '/learn/first-page', accent: { light: '#8a6100', dark: '#ffd23f' }, groups: [] }
+```
+
+The section's pages carry it on `<body>`, which gets `data-section="learn"` and sets `--td-accent` and its tint `--td-accent-soft`. Everything the theme colours with the accent follows: links, the current page, the crumb and focus rings. Your own CSS can key on `[data-section]` too, and read `--td-accent` to follow the section. `--accent` keeps the site's accent. A light and dark pair is written with `light-dark()`, so it follows the toggle. On this site, the Learn section uses the XP gold.
+
+The value is set on `<body>`, and fragment navigation and client routes bring each new page's `<body>`, so the accent changes with the section. With a [`data-cl-swap`](/guide/fragment-navigation) region, `<body>` stays as it was, and so does its accent.
+
 The theme's styles are written with Tailwind and shipped as a built stylesheet, so your site needs no Tailwind to use it. Its utilities are built on these tokens, so changing a token restyles them too. Only the utilities its own parts use are in it (`flex`, `bg-surface`…), with Tailwind's names: a site using Tailwind gets the same meaning for the same class.
 
 All of the theme's CSS is in one cascade layer, `components.theme-docs`, ordered after Tailwind's `base` and before its `utilities` (`@layer theme, base, components, utilities`). So your Tailwind utilities win over the theme (`class="text-6xl"` on a heading, `lg:hidden` on an element the theme makes `flex`), and so does any CSS of yours outside a layer, whatever its specificity and whichever stylesheet loads first. The theme's rules still win over Tailwind's reset (`base`).

@@ -20,7 +20,7 @@
   </div>
   <div class="steps-nav">
     <button type="button" (click)="f.back()">Back</button>
-    <button class="primary" [disabled]="f.submitting">Book</button>
+    <button class="primary">Book</button>
   </div>
   @if (done) {
     <p role="status">{{ done }}</p>

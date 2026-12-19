@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
+// @vitest-environment-options {"settings":{"disableCSSFileLoading":true,"handleDisabledFileLoadingAsSuccess":true}}
+// (a <link> fires load there, as in a browser: the router waits for new sheets, #1678 review)
 // #33: the client router renders client routes in the browser.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+// happy-dom has no HTMLElement#nonce, which every browser has (the router reads it, scripts.ts)
+if (!('nonce' in HTMLElement.prototype)) Object.defineProperty(HTMLElement.prototype, 'nonce', { get() { return (this as Element).getAttribute('nonce') ?? '' }, set(v: string) { (this as Element).setAttribute('nonce', v) } })
 import { matchRoute, show, swapIn } from '../../src/runtime/router.ts'
 import { stringify } from '../../src/runtime/serialize.ts'
 import { onNavigate } from '../../src/runtime/navigate.ts'
@@ -42,7 +46,8 @@ test('#1530: matchRoute: a last [...k] takes the rest of the path, decoded and j
   const table = [{ p: '/docs/[...slug]', r: 'rest' }]
   expect(matchRoute(table, '/docs/a')).toEqual({ r: 'rest', params: { slug: 'a' } })
   expect(matchRoute(table, '/docs/a/b/c/')).toEqual({ r: 'rest', params: { slug: 'a/b/c' } })
-  expect(matchRoute(table, '/docs/a%20b/c%2Fd')).toEqual({ r: 'rest', params: { slug: 'a b/c/d' } })
+  expect(matchRoute(table, '/docs/a%20b/c/d')).toEqual({ r: 'rest', params: { slug: 'a b/c/d' } })
+  expect(matchRoute(table, '/docs/a%20b/c%2Fd')).toBeUndefined() // an escaped slash names no route, as on the server (#896·9)
   for (const no of ['/docs', '/docs/', '/docs/a//b', '/docs/%E0%A4%A/b', '/other/a']) expect(matchRoute(table, no), no).toBeUndefined()
 })
 test('#1530: matchRoute: [[...k]] also matches its folder, with ""', () => {
@@ -351,7 +356,7 @@ test('swapIn: a light and a dark theme-color are two tags, each replaced by the 
 test('swapIn: a <cl-head> tag wins over the page head\'s tag with the same key', async () => {
   await swapIn(doc('<html><head><title>A</title><meta name="description" content="layout"><meta charset="utf-8"></head><body><cl-head><meta name="description" content="page"><meta charset="utf-8"></cl-head><h1>A</h1></body></html>'))
   expect([...document.head.querySelectorAll('meta[name=description]')].map((m) => m.getAttribute('content'))).toEqual(['page'])
-  expect(document.head.querySelectorAll('meta[charset]')).toHaveLength(2)
+  expect(document.head.querySelectorAll('meta[charset]')).toHaveLength(1) // the same tag twice is put in once (#1678)
 })
 
 test('review (#186): show() resolves once the new page\'s islands that attach right away are attached', async () => {
@@ -361,8 +366,9 @@ test('review (#186): show() resolves once the new page\'s islands that attach ri
   expect(attached).toBe(true)
 })
 
-test('swapIn runs a page\'s inline scripts, never its data (JSON-LD, JSON): those aren\'t JavaScript', async () => {
-  // happy-dom doesn't run scripts: what the router appends to run them is checked (Playwright checks they run)
+test('swapIn runs a page\'s inline head scripts in order; data ones (JSON-LD, JSON) are made again as data, as a load leaves them', async () => {
+  // happy-dom doesn't run scripts: what the router appends to run them is checked (Playwright checks they run, and that
+  // a data script never does: its type isn't JavaScript)
   const appended: [string, string][] = []
   const append = vi.spyOn(document.head, 'append').mockImplementation((...nodes) => {
     for (const n of nodes) if (n instanceof HTMLScriptElement) appended.push([n.type, n.textContent ?? ''])
@@ -373,8 +379,9 @@ test('swapIn runs a page\'s inline scripts, never its data (JSON-LD, JSON): thos
     + '<script type="application/ld+json">{"@context":"https://schema.org","name":"x"}</script>'
     + '<script type="application/json" id="data">{"a":1}</script>'
     + '</head><body><p>x</p></body></html>'))
+  await new Promise((done) => setTimeout(done)) // run one at a time, not waited for by swapIn()
   append.mockRestore()
-  expect(appended).toEqual([['', 'run("plain")'], ['module', 'run("module")']])
+  expect(appended).toEqual([['', 'run("plain")'], ['module', 'run("module")'], ['application/ld+json', '{"@context":"https://schema.org","name":"x"}'], ['application/json', '{"a":1}']])
 })
 
 test('a client route scrolls into place as it is swapped in, before its islands load', async () => {
@@ -429,4 +436,81 @@ test('#850·5: on a client navigation the page\'s <cl-head> wins over its layout
   expect(document.title).toBe('Home')
   await swapIn(doc('<html><head><title>L</title></head><body><h1>x</h1></body></html>'), '%s · Site')
   expect(document.title).toBe('L · Site')
+})
+
+test('#1678: a client navigation swaps the layouts\' head stylesheets: the new one\'s go in, the old one\'s leave, one already there stays', async () => {
+  const sheets = () => [...document.head.querySelectorAll('link[rel=stylesheet], style')].map((e) => e.getAttribute('href') ?? e.textContent)
+  for (const e of document.head.querySelectorAll('link, style')) e.remove()
+  // The shell as the server wrote it: the first page's layout sheets in its head
+  document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/docs.css"><style>.a{}</style>')
+  const kept = document.head.querySelector('link')
+  const page = (sheet: string) => doc(`<html><head><title>T</title>${sheet}</head><body><h1>x</h1></body></html>`)
+  await swapIn(page('<link rel="stylesheet" href="/docs.css"><style>.a{}</style>')) // the first render: nothing doubled
+  expect(sheets()).toEqual(['/docs.css', '.a{}'])
+  expect(document.head.querySelector('link')).toBe(kept) // the same node: no flash of an unstyled page
+  await swapIn(page('<link rel="stylesheet" href="/app.css">')) // another layout
+  expect(sheets()).toEqual(['/app.css'])
+  await swapIn(page('<link rel="stylesheet" href="/docs.css"><style>.a{}</style>'))
+  expect(sheets()).toEqual(['/docs.css', '.a{}'])
+})
+
+// #1711 review: a sheet another navigation put in and is still loading is waited for too, not taken as loaded.
+test('#1711 review: a navigation that reuses a still-loading sheet waits for it before its page goes in', async () => {
+  const page = (h: string) => doc(`<html><head><link rel="stylesheet" href="/shared.css"></head><body><h1>${h}</h1></body></html>`)
+  const seen: string[] = []
+  const loaded = (e: Event) => (e.target as Element).matches?.('link') && seen.push('loaded')
+  document.addEventListener('load', loaded, true) // load doesn't bubble: caught on the way down
+  const a = swapIn(page('A'))
+  const b = swapIn(page('B'))
+  await b
+  seen.push(document.body.textContent!)
+  await a
+  document.removeEventListener('load', loaded, true)
+  expect(seen).toEqual(['loaded', 'B'])
+})
+
+// #1711 review: a navigation overtaken while its sheets load doesn't put its page in afterwards.
+test('#1711 review: a navigation overtaken while its new sheets load leaves the page alone', async () => {
+  document.body.innerHTML = '<h1>Now</h1>'
+  await swapIn(doc('<html><head><link rel="stylesheet" href="/slow.css"></head><body><h1>Late</h1></body></html>'), '%s', () => false)
+  expect(document.body.textContent).toBe('Now')
+})
+
+// #896·9: the router matches as the server does: a param with an escaped slash, backslash or NUL names no route
+test('#896·9: matchRoute: an escaped slash, backslash or NUL in a param matches no route', () => {
+  for (const bad of ['/app/a%2Fb', '/app/a%5cb', '/app/a%00b', '/app/x%2F41']) expect(matchRoute(table, bad)).toBeUndefined() // %2F41: not read as %41
+  expect(matchRoute(table, '/app/a%20b')).toEqual({ r: '/render/app-id.js', params: { id: 'a b' } })
+})
+
+// #1711 review: show()'s gate runs the beforeSwap hooks and starts the view transition: once per navigation. The check
+// after the sheets load is its own, without side effects.
+test('#1711 review: show() calls its gate once, and its page still goes in', async () => {
+  const gate = vi.fn(() => true)
+  const load = async () => ({ render: () => '<html><head><link rel="stylesheet" href="/s.css"></head><body><h1>In</h1></body></html>' })
+  expect(await show(...at('http://x/app/'), gate, undefined, load)).toBe(true)
+  expect(gate).toHaveBeenCalledTimes(1)
+  expect(document.body.textContent).toBe('In')
+})
+
+// #1711 review: overtaken while its sheets load, a navigation changes nothing else either: title, <html> attributes and
+// the head's keyed tags stay the page's
+test('#1711 review: an overtaken navigation leaves the title, <html> attributes and head tags alone', async () => {
+  document.title = 'Now'
+  document.documentElement.setAttribute('lang', 'en')
+  document.head.insertAdjacentHTML('beforeend', '<meta name="description" content="now">')
+  await swapIn(doc('<html lang="fr"><head><title>Late</title><meta name="description" content="late"><link rel="stylesheet" href="/slow2.css"></head><body><h1>Late</h1></body></html>'), '%s', () => false)
+  expect([document.title, document.documentElement.lang, document.head.querySelector('meta[name=description]')!.getAttribute('content')]).toEqual(['Now', 'en', 'now'])
+})
+
+// #1711 review: a new sheet goes in before the kept one that follows it in the destination, so the cascade is the
+// page's: A has blue; B has red, then that blue: red goes before blue, and blue (kept, not moved) wins as on a load.
+// <cl-head> styles too.
+test('#1711 review: a client navigation puts new sheets in the destination\'s order around kept ones', async () => {
+  const sheets = () => [...document.head.querySelectorAll('link[rel=stylesheet], style')].map((e) => e.getAttribute('href') ?? e.textContent)
+  for (const e of document.head.querySelectorAll('link, style')) e.remove()
+  await swapIn(doc('<html><head><style>.x{color:blue}</style><link rel="stylesheet" href="/k.css"></head><body></body></html>'))
+  const blue = document.head.querySelector('style')
+  await swapIn(doc('<html><head><style>.x{color:red}</style><style>.x{color:blue}</style><link rel="stylesheet" href="/n.css"><link rel="stylesheet" href="/k.css"></head><body><cl-head data-cl-page><style>.y{}</style></cl-head></body></html>'))
+  expect(sheets()).toEqual(['.x{color:red}', '.x{color:blue}', '/n.css', '/k.css', '.y{}'])
+  expect(document.head.querySelector('style:nth-of-type(2)')).toBe(blue) // kept in place, not moved
 })

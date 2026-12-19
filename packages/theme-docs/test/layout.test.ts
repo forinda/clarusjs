@@ -24,7 +24,7 @@ beforeAll(async () => {
   lang: 'en-GB',
   learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' },
   codeGroups: 'scroll',
-  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
+  sections: [{ key: 'learn', title: 'Learn', href: '/learn/one', accent: { light: '#8a6100', dark: '#ffd23f' }, groups: [{ title: 'First site', items: [{ title: 'One', href: '/learn/one', xp: 90, minutes: 5 }, { title: 'Two', href: '/learn/two', xp: 60 }] }, { title: 'You', items: [{ title: 'Progress', href: '/learn/progress' }] }] }, { key: 'guide', title: 'Guide', href: '/guide/start', accent: '#5b3fd1', groups: [{ title: 'Basics', icon: 'book', items: [{ title: 'Start', href: '/guide/start', badge: 'New' }, { title: 'Next', href: '/guide/next' }] }, { title: 'Tools', icon: 'wrench', collapsed: true, items: [{ title: 'Extra', href: '/guide/extra' }, { title: 'Deep', collapsed: true, items: [{ title: 'Deeper', collapsed: true, items: [{ title: 'Inner', href: '/guide/inner' }] }] }] }] }, { key: 'api', title: 'API', href: '/guide/next', switch: false, groups: [] }],
   social: [{ label: 'GitHub', href: 'https://github.com/acme/x', icon: 'github' }],
   menuLinks: [{ label: 'Releases', href: '/guide/next' }, { label: 'Guide', href: 'https://example.com/guide' }],
   editLink: 'https://example.com/edit/:file',
@@ -255,4 +255,16 @@ test('codeGroups: \'scroll\' marks the body of pages and lessons, for the one-ro
 
 test('#915: config.lang is the page\'s <html lang> (default en)', () => {
   expect(html).toMatch(/<html lang="en-GB"/)
+})
+
+// #1707: a section's accent, on <body> (a swap or client navigation brings the new page's body, so it follows)
+test('#1707: a page in a section with an accent carries data-section and that accent on <body>; light and dark through light-dark()', () => {
+  expect(html).toMatch(/<body[^>]*data-section="guide"/)
+  // its tint from it too, on the same element (the :root one is the site accent's)
+  expect(html).toMatch(/<body[^>]*style="--td-accent: #5b3fd1; --td-accent-soft: color-mix\(in oklab, var\(--td-accent\) 12%, var\(--td-bg\)\)"/)
+  const lesson = unscoped(readFileSync(resolve(root, 'dist/client/learn/one/index.html'), 'utf8'))
+  expect(lesson).toMatch(/<body[^>]*data-section="learn"/)
+  expect(lesson).toMatch(/<body[^>]*style="--td-accent: light-dark\(#8a6100, #ffd23f\);/)
+  const home = unscoped(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8'))
+  expect(home).not.toMatch(/<body[^>]*(data-section|style=)/) // no section, nothing set
 })
