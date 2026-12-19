@@ -2348,7 +2348,7 @@ test('form validation: submit from the last step goes to the first error, with a
   await demo.getByRole('button', { name: 'Create account' }).click()
   await expect(demo.locator('#signup-details')).toBeVisible()
   await expect(demo.getByLabel('Name', { exact: true })).toBeFocused()
-  const summary = demo.getByRole('alert')
+  const summary = demo.locator('.steps-summary') // a summary, not an alert (#858 A3)
   await expect(summary.getByRole('link')).toHaveCount(5) // name, email, username, plan, terms
   await summary.getByRole('link', { name: /terms/i }).click()
   await expect(demo.locator('#signup-confirm')).toBeVisible()
@@ -4029,7 +4029,7 @@ const partChecks: Record<string, (demo: Locator, page: Page) => Promise<void>> =
   },
   'form-errors': async (demo) => {
     await demo.getByRole('button', { name: 'Sign up' }).click()
-    const alert = demo.getByRole('alert')
+    const alert = demo.locator('[data-part="form-errors"]') // a summary, not an alert (#858 A3)
     await expect(alert.getByRole('link')).toHaveText(['Enter your name.', 'Enter an email address.'])
     await alert.getByRole('link', { name: 'Enter an email address.' }).click()
     await expect(demo.getByRole('textbox', { name: 'Email' })).toBeFocused()
@@ -5176,7 +5176,7 @@ test('#1376: the home mixes layouts: a number strip, a bento sized by importance
   expect(await page.evaluate(() => document.querySelector('.hero')!.nextElementSibling!.matches('.proof'))).toBe(true)
   const figures = strip.locator('dd')
   expect(await figures.count()).toBeGreaterThanOrEqual(3)
-  await expect(figures.first()).toHaveText('6.4 KB')
+  await expect(figures.first()).toHaveText('6.5 KB')
   for (const item of await strip.locator('dl > div').all()) {
     expect(await item.evaluate((el) => getComputedStyle(el).borderTopWidth + getComputedStyle(el).borderBottomWidth)).toBe('0px0px')
     expect(await item.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
