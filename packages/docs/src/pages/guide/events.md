@@ -35,7 +35,8 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 | `.self` | Runs only when the event started on this element, not in a child |
 | `.once` | Runs the first time only |
 | `.prevent` | `$event.preventDefault()`: a form doesn't post, a link doesn't go |
-| `.stop` | `$event.stopPropagation()`: handlers further out don't hear it |
+| `.stop` | `$event.stopPropagation()`: handlers further out don't hear it. On an event that doesn't bubble (`focus`, `mouseenter`) the element's own listeners still run, a `[use]`'s or a widget's {since=0.36.0} |
+| `.passive` {since=0.36.0} | Listens passively, for `(wheel)`, `(touchstart)` and `(touchmove)`: a scroll that starts on the island doesn't wait for the handler. It can't prevent, so `.passive.prevent` is an error |
 
 ```tscl
 <form (submit.prevent)="send($values)">…</form>
@@ -43,7 +44,7 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 <div class="backdrop" (click.self)="close()">…</div>
 ```
 
-An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Once the island loader is running (a module script: it starts when the page has been read), a submit on an island that hasn't attached yet, or a click on an element in it with a handler or a `[use]` or inside a form, is held (a plain link goes at once) and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)); one before that happens the usual way, as without JavaScript. If the island's code fails to load (a deploy removed its file, the visitor went offline), the held submit or click happens without it: the form posts and the link goes, as without JavaScript. A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so are `.capture`, `.passive` and `.exact`, which clarusjs doesn't have.
+An event a key or `.self` skips isn't prevented or stopped either. Modifiers are the island's. Without JavaScript, a form posts the usual way. Once the island loader is running (a module script: it starts when the page has been read), a submit on an island that hasn't attached yet, or a click on an element in it with a handler or a `[use]` or inside a form, is held (a plain link goes at once) and happens once, after attach, so the modifiers apply then (see [lazy attach](/guide/lazy-attach)); one before that happens the usual way, as without JavaScript. If the island's code fails to load (a deploy removed its file, the visitor went offline), the held submit or click happens without it: the form posts and the link goes, as without JavaScript. A misspelled modifier, or a key on `(click)`, is an error where you wrote it; so are `.capture` and `.exact`, which clarusjs doesn't have.
 
 ## $values {since=0.17.0}
 

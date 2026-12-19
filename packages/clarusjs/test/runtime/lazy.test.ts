@@ -285,6 +285,7 @@ test('PR #647 review: a restored field reaches state before a replayed submit ru
 
 // #923: a chunk deleted by a deploy, or first needed offline: the held click or submit was dropped.
 test('a chunk that fails to load: what was held back happens as it would without the island (the click is not lost)', async () => {
+  vi.stubGlobal('navigator', { ...navigator, onLine: false }) // first needed offline; online, a form's submit still posts (below)
   await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   await attachAll(document, async () => { throw new TypeError('Failed to fetch dynamically imported module') })
@@ -392,4 +393,31 @@ test('#834: before attach, a plain link in the island is not held; a (click) but
   await flush()
   expect(document.querySelector('button')!.textContent).toBe('1')
   expect(outside).toHaveBeenCalledTimes(2) // the button's replay; the link's click is not replayed
+})
+
+// #923: online, a chunk that fails to load is most likely one a deploy removed (this tab is from before it): the page
+// reloads once, to the new build, unless what was held would go on natively (a submit, a click in a form or link:
+// replayed, above). Once per URL per tab session, so a chunk that's really missing doesn't reload forever.
+test('#923: online, an island whose chunk fails to load reloads the page once; offline, or the second time, it doesn\'t', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', Object.assign(new URL(location.href), { reload }))
+  sessionStorage.clear()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const fail = async () => { throw new TypeError('Failed to fetch dynamically imported module') }
+  for (const [online, times] of [[false, 0], [true, 1], [true, 1]] as const) {
+    vi.stubGlobal('navigator', { ...navigator, onLine: online })
+    await page(`@import counter from './counter.tscl'\n<counter attach="interaction" />`)
+    await attachAll(document, fail)
+    button().click()
+    await flush(); await flush()
+    expect([online, reload.mock.calls.length]).toEqual([online, times])
+  }
+  // A submit is replayed (the form posts), never reloaded over
+  reload.mockClear(); sessionStorage.clear()
+  await page(`@import form from './form.tscl'\n<form attach="interaction" />`)
+  await attachAll(document, fail)
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  await flush(); await flush()
+  expect(reload).not.toHaveBeenCalled()
+  error.mockRestore()
 })

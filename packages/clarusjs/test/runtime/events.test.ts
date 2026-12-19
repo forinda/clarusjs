@@ -205,3 +205,19 @@ test('#832 item 2: $event.currentTarget is the handler\'s element (as check type
     expect(click.currentTarget).toBe(null) // after dispatch, as without delegation
   } finally { g.reportError = had }
 })
+
+// #832·8: an event that doesn't bubble reaches the island root first, on the way down: a .stop there (or
+// stopPropagation()) ended it before the target, so the target's own listeners ([use], a widget) never heard it. Its
+// handlers run at the target now, after the target's own listeners.
+test('#832·8: (focus.stop) leaves the target\'s own focus listener running', async () => {
+  const src = "<script>\n  let log = state([])\n  const add = (x) => { log = [...log, x] }\n  const mine = (el) => { el.addEventListener('focus', () => add('use')) }\n</script>\n<div><input class=\"f\" [use]=\"mine\" (focus.stop)=\"add('focus')\"><p class=\"log\">{{ log.join(',') }}</p></div>\n"
+  const s = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x' }).code, 'ev-stop-s')
+  const c = await importCode(compile(src, { file: 'x.tscl', target: 'client' }).code, 'ev-stop-c')
+  document.body.innerHTML = s.render({})
+  c.attach(document.querySelector('cl-island')!, {})
+  await new Promise((r) => setTimeout(r))
+  const f = document.querySelector('.f')!
+  f.dispatchEvent(new FocusEvent('focus', { bubbles: false }))
+  f.dispatchEvent(new FocusEvent('focus', { bubbles: false }))
+  expect(document.querySelector('.log')!.textContent).toBe('use,focus,use,focus')
+})

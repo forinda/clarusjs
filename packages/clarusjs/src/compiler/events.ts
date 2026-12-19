@@ -7,7 +7,7 @@ const KEYS: Record<string, string> = {
 }
 const SYSTEM = ['ctrl', 'shift', 'alt', 'meta']
 const KEY_EVENTS = new Set(['keydown', 'keyup', 'keypress'])
-const ORDER = ['prevent', 'stop', 'self', 'once']
+const ORDER = ['prevent', 'stop', 'self', 'once', 'passive']
 
 /** (name.mods): the event type, and its modifiers in the order written. */
 export function splitEvent(name: string): { type: string; mods: string[] } {
@@ -17,6 +17,9 @@ export function splitEvent(name: string): { type: string; mods: string[] } {
 
 /** Why a modifier list is wrong for this event, or null. */
 export function modifierError(type: string, mods: string[]): string | null {
+  const keys = mods.map((m) => m.toLowerCase())
+  // #832·10: a passive listener's preventDefault() does nothing
+  if (keys.includes('passive') && keys.includes('prevent')) return ".passive can't .prevent: a passive listener's preventDefault() does nothing; drop one"
   for (const m of mods) {
     const key = m.toLowerCase()
     if (ORDER.includes(key)) continue

@@ -582,6 +582,8 @@ const registry = new WeakMap<Element, Map<string, WeakMap<EventTarget, Handlers>
  */
 export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Element) => void): void {
   const root = rootOf(ctx)
+  // 'wheel.passive' (#832·10): its own listeners, passive, so a scroll starting in the island doesn't wait for them
+  const [t, passive] = type.split('.')
   const els = allMarked(ctx, `[data-cl-e="${index}"]`)
   if (!els.length) return
   let types = registry.get(root)
@@ -592,8 +594,7 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
     types.set(type, own)
     // Two listeners (#832): one catching events that don't bubble (focus, mouseenter, a default CustomEvent, media
     // events) on the way down, one for the rest as they bubble.
-    for (const c of [0, 1]) root.addEventListener(type, (e) => {
-      if (e.bubbles == !!c) return
+    const go = (e: Event) => {
       // The path as dispatched (#832): a handler that removes its own element (a row's delete button) doesn't cut off
       // the ones further out. An event that doesn't bubble (mouseenter, focus) is its target's alone. All of its
       // handlers' writes update the page once, after them (#1299): one batch.
@@ -611,7 +612,15 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
       } finally {
         delete (e as { currentTarget?: EventTarget }).currentTarget // the island's again, for its other listeners
       }
-    }, !!c)
+    }
+    for (const c of [0, 1]) root.addEventListener(t!, (e) => {
+      if (e.bubbles == !!c) return
+      // One that doesn't bubble is caught here on its way down (#832·8): its handlers run at its target, after the
+      // target's own listeners ([use], a widget), so a .stop there leaves those alone. Once: if the event never gets
+      // there (stopped further out), the next one of its type takes the listener away, running nothing.
+      if (!e.bubbles) e.target!.addEventListener(t!, (x) => x == e && go(e), { once: true })
+      else go(e)
+    }, { capture: !!c, passive: !!passive })
   }
   // A handler runs in the scope it was wired in (#1299): what it creates (an effect, onDispose) ends with its island,
   // branch or row. ponytail: after an await it has none; a handler keeps scope()'s dispose for that.
