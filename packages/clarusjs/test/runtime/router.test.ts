@@ -529,3 +529,15 @@ test('#1711 review: a cancelled swap takes its provisional sheets out when no ot
   await Promise.all([a, b])
   expect([sheets(), document.body.textContent]).toEqual([['/shared2.css'], 'B'])
 })
+
+// #1713 review: a swap stays counted while it checks whether it's still current, so a cancelled one that resumes first
+// doesn't take out the sheet the current one waited on (and the current one then put a new copy in, unwaited)
+test('#1713 review: a cancelled swap keeps the shared sheet while the current swap is still checking', async () => {
+  for (const e of document.head.querySelectorAll('link, style')) e.remove()
+  const later = (ms: number, v: boolean) => () => new Promise<boolean>((done) => setTimeout(() => done(v), ms))
+  const a = swapIn(doc('<html><head><link rel="stylesheet" href="/shared3.css"></head><body><h1>A</h1></body></html>'), '%s', later(0, false))
+  const b = swapIn(doc('<html><head><link rel="stylesheet" href="/shared3.css"></head><body><h1>B</h1></body></html>'), '%s', later(20, true))
+  const waited = document.head.querySelector('link[href="/shared3.css"]')!
+  await Promise.all([a, b])
+  expect([waited.isConnected, document.head.querySelectorAll('link[href="/shared3.css"]').length, document.body.textContent]).toEqual([true, 1, 'B'])
+})

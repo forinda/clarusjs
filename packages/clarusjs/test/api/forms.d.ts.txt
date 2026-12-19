@@ -1,5 +1,5 @@
 // form
-export declare function form<T extends object, Out = unknown, Y extends boolean = false>(values: Signal<T> | T, options?: FormOptions<T, Out, Y>): Form<T>;
+export declare function form<T extends object, Out = NoSchema, Y extends boolean = false>(values: Signal<T> | T, options?: FormOptions<T, Out, Y>): Form<T>;
 
 // Form
 export type Form<T> = {
@@ -38,9 +38,13 @@ export type FormError<T = any> = {
 };
 
 // FormOptions
-export type FormOptions<T, Out = unknown, Y extends boolean = false> = FormBase<T, Out> & {
+export type FormOptions<T, Out = NoSchema, Y extends boolean = false> = FormBase<T, Out> & {
     typed?: Y;
-    submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, NoInfer<unknown extends Out ? (Y extends true ? Typed<T> : T) : Out>>;
+    submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, NoInfer<[
+        Out
+    ] extends [
+        NoSchema
+    ] ? (Y extends true ? Typed<T> : T) : Out>>;
 };
 
 // Path
@@ -62,7 +66,11 @@ export type Typed<T> = T extends '' ? undefined : T extends string ? T | undefin
 
 // FormBase (not exported here, reached from the exports above)
 type FormBase<T, Out> = {
-    schema?: StandardSchema<Out>;
+    schema?: StandardSchema<[
+        Out
+    ] extends [
+        NoSchema
+    ] ? unknown : Out>;
     show?: 'blur' | 'input' | 'submit';
     steps?: Record<string, (values: T, context: {
         signal: AbortSignal;

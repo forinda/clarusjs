@@ -2168,6 +2168,17 @@ test('#858 A6: the signup demo\'s fields carry autocomplete tokens', async ({ pa
   for (const [id, token] of [['signup-name', 'name'], ['signup-email', 'email'], ['signup-username', 'username']]) await expect(page.locator('#' + id)).toHaveAttribute('autocomplete', token!)
 })
 
+// #1713 review: each address row is its own autocomplete section, so a browser fills one saved address per row
+test('#1713 review: the application demo\'s address fields carry a section per row', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const fields = page.locator('[id^="apply-street-"], [id^="apply-city-"], [id^="apply-postcode-"]')
+  expect(await fields.count()).toBeGreaterThan(0)
+  for (const f of await fields.all()) {
+    const row = (await f.getAttribute('id'))!.replace(/^apply-\w+-/, '')
+    await expect(f).toHaveAttribute('autocomplete', new RegExp(`^section-a${row} (street-address|address-level2|postal-code)$`))
+  }
+})
+
 test('multistep forms (#722): each step legend takes focus as it shows; the review lists the values and Edit goes back; axe passes', async ({ page }) => {
   const demo = await stepsDemo(page, '/guide/multistep-forms')
   await demo.getByLabel('Name', { exact: true }).fill('Ada')

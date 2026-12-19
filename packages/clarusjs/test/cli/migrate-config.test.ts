@@ -54,3 +54,35 @@ test('#1689: migrateFiles() lists and writes vite.config with the .tscl files', 
   migrateFiles([resolve(root, 'src')], true, root)
   expect(readFileSync(resolve(root, 'vite.config.ts'), 'utf8')).toContain('plugins: [clarusjs(), netlify()]')
 })
+
+// #1713 review: what the rewrite must not break. Each output parses; a case it can't be sure of is left with a note.
+test('#1713 review: comments, trailing commas and semicolons give valid configs', () => {
+  const cases: [string, string][] = [
+    [`import clarusjs from 'clarusjs/vite'\nexport default { plugins: [clarusjs({ adapter: 'netlify' /* hosting */, fragments: true })] }\n`, `clarusjs({ fragments: true }), netlify()`],
+    [`import clarusjs from 'clarusjs/vite'\nexport default { plugins: [clarusjs({ adapter: 'netlify' },)] }\n`, `clarusjs(), netlify()`],
+    [`import clarusjs from 'clarusjs/vite'; export default { plugins: [clarusjs({ adapter: 'netlify' })] }\n`, `import netlify from '@clarusjs/deploy/netlify';`],
+  ]
+  for (const [source, has] of cases) {
+    const out = migrateConfig(source, 'vite.config.ts')
+    expect(out.code).toContain(has)
+    expect(() => new Function(out.code.replace(/^import .*$/gm, '').replace(/export default/, 'return'))).not.toThrow()
+  }
+})
+
+test('#1713 review: a shadowed clarusjs, a taken adapter name, spreads and repeated keys are left with a note', () => {
+  const left = [
+    `import clarusjs from 'clarusjs/vite'\nfunction make(clarusjs) { return { plugins: [clarusjs({ adapter: 'netlify' })] } }\nexport default make(clarusjs)\n`,
+    `import clarusjs from 'clarusjs/vite'\nfunction netlify() {}\nexport default { plugins: [clarusjs({ adapter: 'netlify' })] }\n`,
+    `import clarusjs from 'clarusjs/vite'\nclass netlify {}\nexport default { plugins: [clarusjs({ adapter: 'netlify' })] }\n`,
+    `import clarusjs from 'clarusjs/vite'\nconst { netlify } = await import('./x.js')\nexport default { plugins: [clarusjs({ adapter: 'netlify' })] }\n`,
+    `import clarusjs from 'clarusjs/vite'\nexport default (netlify) => ({ plugins: [clarusjs({ adapter: 'netlify' })] })\n`,
+    `import clarusjs from 'clarusjs/vite'\nconst shared = { adapter: 'netlify' }\nexport default { plugins: [clarusjs({ ...shared, adapter: 'netlify' })] }\n`,
+    `import clarusjs from 'clarusjs/vite'\nexport default { plugins: [clarusjs({ adapter: 'netlify', adapter: 'vercel' })] }\n`,
+    `import clarusjs from 'clarusjs/vite'\nexport default { plugins: [clarusjs({ ['adapter']: 'vercel', adapter: 'netlify' })] }\n`,
+  ]
+  for (const source of left) {
+    const out = migrateConfig(source, 'vite.config.ts')
+    expect(out.code, source).toBe(source)
+    expect(out.notes, source).toEqual([expect.stringMatching(/^vite\.config\.ts: .*by hand/)])
+  }
+})

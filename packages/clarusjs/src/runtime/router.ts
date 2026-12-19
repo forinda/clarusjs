@@ -97,9 +97,11 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
     if (!l) (l = t.cloneNode(true) as Element), t.localName == 'link' && (l.l = new Promise((done) => ['load', 'error'].map((e) => l!.addEventListener(e, done)))), document.head.insertBefore(l, kept.find((e, j) => j > i && e) ?? null), added.push(l)
     return l.l
   }))
+  // Overtaken, and no other swap left to commit (#1711 review): the sheets put in since the page's go again. Counted
+  // until its check returns (#1713 review): one still checking may be the current one, waiting on the same sheets.
+  const now = await isCurrent()
   busy--
-  // Overtaken, and no other swap left to commit (#1711 review): the sheets put in since the page's go again
-  if (!(await isCurrent())) return void (busy || (added.map((e) => cur.includes(e) || e.remove()), (added = [...cur])))
+  if (!now) return void (busy || (added.map((e) => cur.includes(e) || e.remove()), (added = [...cur])))
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)

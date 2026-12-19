@@ -303,7 +303,9 @@ test('#857·V5: submit gets the schema\'s output too (coerced, defaulted), besid
 test('#857·V5: parsed is typed as the schema\'s output', () => {
   const schema = { '~standard': { version: 1 as const, vendor: 't', validate: () => ({ value: { age: 1 } }) } }
   form({ age: '1' }, { schema, submit: (values, parsed) => { expectTypeOf(values).toEqualTypeOf<{ age: string }>(); expectTypeOf(parsed).toEqualTypeOf<{ age: number }>() } })
-  form({ age: '1' }, { submit: (_values, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ age: string }>() } })
+  form({ age: '1' }, { submit: (_values, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ age: string }>() } })  // #1713 review: a schema whose output is unknown keeps parsed unknown; only no schema at all gives the values' type
+  const opaque = schema as unknown as import('../../src/forms/types.ts').StandardSchema<unknown>
+  form({ age: '1' }, { schema: opaque, submit: (_values, parsed) => { expectTypeOf(parsed).toEqualTypeOf<unknown>() } })
 })
 
 // #1012: typed values, opt-in. Number and range fields already write numbers, [(checked)] booleans and date fields
