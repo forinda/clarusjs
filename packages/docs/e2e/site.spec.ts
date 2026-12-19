@@ -6,8 +6,10 @@ import { readPages } from '@clarusjs/theme-docs/vite.js'
 import { sidebar } from '../src/sidebar.ts'
 import AxeBuilder from '@axe-core/playwright'
 
-// The site's sidebar, built the way themeDocs() and nav.ts build it.
-const sections = pagesNav(sidebar, readPages(resolve(import.meta.dirname, '../src/pages')))
+// The site's sidebar, built the way themeDocs() and nav.ts build it, from the pages as read before the run started
+// (pages.setup.ts, #1672: hmr.spec edits a page meanwhile); read here when run without the setup.
+const read = process.env.DOCS_PAGES ? (JSON.parse(readFileSync(process.env.DOCS_PAGES, 'utf8')) as ReturnType<typeof readPages>) : readPages(resolve(import.meta.dirname, '../src/pages'))
+const sections = pagesNav(sidebar, read)
 
 // Docs (Guide, Reference) have the sidebar, edit links and pager; Learn's lessons use the lesson layout, and the
 // playground is an app (the theme's `app` layout: no sidebar). Both are still among `pages` below.
