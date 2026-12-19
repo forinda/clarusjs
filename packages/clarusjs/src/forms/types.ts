@@ -32,7 +32,7 @@ type PathOf<T, D extends number> = [D] extends [never] ? never
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export type FormOptions<T, Out = T, Y extends boolean = false> = FormBase<T, Out> & {
+export type FormOptions<T, Out = unknown, Y extends boolean = false> = FormBase<T, Out> & {
   /**
    * Typed values (#1012): an empty field reaches the schema and `submit` as `undefined`, not `''` (the state keeps
    * `''`). Number and range fields already write numbers, `[(checked)]` booleans, and date fields ISO strings
@@ -44,7 +44,8 @@ export type FormOptions<T, Out = T, Y extends boolean = false> = FormBase<T, Out
    * Called once everything is valid, with the values as typed and `parsed`, the schema's output for them (trimmed,
    * coerced, defaulted; the values themselves without a schema). May return server errors by path.
    */
-  submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, Y extends true ? NoInfer<[Out] extends [T] ? Typed<T> : Out> : Out>
+  // parsed: the schema's output with a schema (Out inferred from it), else the values as sent (Out stays unknown)
+  submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, NoInfer<unknown extends Out ? (Y extends true ? Typed<T> : T) : Out>>
 }
 
 /**

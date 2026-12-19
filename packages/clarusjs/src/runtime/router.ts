@@ -72,7 +72,8 @@ export async function show(
  * attaches its islands (the loader also releases the old page's). The head stays. Resolves once the islands that
  * attach right away are attached.
  */
-let added: Element[] = []
+// added: what swaps put in, committed or not; cur: the committed page's; busy: swaps waiting on their sheets
+let added: Element[] = [], cur: Element[] = [], busy = 0
 // A head tag's key (server/head.ts): two tags with the same one are the same tag. False: never replaced. A meta's media
 // is part of its key: a light and a dark theme-color are two tags (#1188).
 const key = (e: Element) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
@@ -89,13 +90,16 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   // a kept one isn't moved (moving a <link> re-creates its sheet).
   // ponytail: kept sheets in another order among themselves stay in the last page's; moveBefore() once it's everywhere.
   const sheets = tags.filter((t) => t.matches('style,link[rel=stylesheet]')), kept = sheets.map((t) => [...document.head.children].find((e) => e.isEqualNode(t)))
+  busy++
   await Promise.all(sheets.map((t, i) => {
     let l = kept[i] as (Element & { l?: Promise<unknown> }) | undefined
     // listening before it goes in: a cached sheet can load as it's added
     if (!l) (l = t.cloneNode(true) as Element), t.localName == 'link' && (l.l = new Promise((done) => ['load', 'error'].map((e) => l!.addEventListener(e, done)))), document.head.insertBefore(l, kept.find((e, j) => j > i && e) ?? null), added.push(l)
     return l.l
   }))
-  if (!(await isCurrent())) return
+  busy--
+  // Overtaken, and no other swap left to commit (#1711 review): the sheets put in since the page's go again
+  if (!(await isCurrent())) return void (busy || (added.map((e) => cur.includes(e) || e.remove()), (added = [...cur])))
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
@@ -119,7 +123,7 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
     same !== site && next.push(same ?? (document.head.append(t), t))
   }
   for (const e of added) next.includes(e) || e.remove()
-  added = next
+  added = [...(cur = next)]
   for (const e of doc.querySelectorAll('cl-head')) e.remove()
   document.body.replaceWith(doc.body)
   // Its scripts run as on a server-rendered page (#904·8): parsed into another document they never would, so each

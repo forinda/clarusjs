@@ -17,7 +17,8 @@ export async function start(root: string) {
     const at = event.url.pathname.replace(/\/$/, '')
     let h3 = at, path = ''
     try { h3 = decodeURI(at) } catch {}
-    try { path = decodeURIComponent(at) } catch {}
+    // an escaped separator (%2F, %5C) isn't one: no file
+    try { path = /%(2f|5c)/i.test(at) ? '' : decodeURIComponent(at) } catch {}
     const file = (id: string) => { const p = resolve(client, `.${id.startsWith(h3) ? path + id.slice(h3.length) : id}`); return path && p.startsWith(client + sep) ? p : '' }
     return serveStatic(event, {
       fallthrough: true, // a missing file goes on to the routes

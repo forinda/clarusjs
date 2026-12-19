@@ -514,3 +514,18 @@ test('#1711 review: a client navigation puts new sheets in the destination\'s or
   expect(sheets()).toEqual(['.x{color:red}', '.x{color:blue}', '/n.css', '/k.css', '.y{}'])
   expect(document.head.querySelector('style:nth-of-type(2)')).toBe(blue) // kept in place, not moved
 })
+
+// #1711 review: a navigation overtaken while its sheets load, with no other swap left to commit, takes the sheets it
+// put in back out; the page's own stay. One another swap still waits on stays for it.
+test('#1711 review: a cancelled swap takes its provisional sheets out when no other swap is pending', async () => {
+  const sheets = () => [...document.head.querySelectorAll('link[rel=stylesheet]')].map((e) => e.getAttribute('href'))
+  for (const e of document.head.querySelectorAll('link, style')) e.remove()
+  await swapIn(doc('<html><head><link rel="stylesheet" href="/now.css"></head><body><h1>Now</h1></body></html>'))
+  await swapIn(doc('<html><head><link rel="stylesheet" href="/now.css"><link rel="stylesheet" href="/late.css"></head><body><h1>Late</h1></body></html>'), '%s', () => false)
+  expect(sheets()).toEqual(['/now.css'])
+  // two pending: the first cancelled leaves the shared sheet for the second, which commits with it
+  const a = swapIn(doc('<html><head><link rel="stylesheet" href="/shared2.css"></head><body><h1>A</h1></body></html>'), '%s', () => false)
+  const b = swapIn(doc('<html><head><link rel="stylesheet" href="/shared2.css"></head><body><h1>B</h1></body></html>'))
+  await Promise.all([a, b])
+  expect([sheets(), document.body.textContent]).toEqual([['/shared2.css'], 'B'])
+})

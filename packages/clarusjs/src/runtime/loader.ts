@@ -127,11 +127,13 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     // Online, a module that won't load is most likely one a deploy removed, this tab being from before it (#923): the
     // page reloads, to the new build, once per URL per tab session (a chunk really missing doesn't loop). Not over
     // what goes on natively: a submit or a click in a form (its target is in one), or in a link, is replayed.
-    // Only for an island still on the page (#1711 review: one a navigation took away isn't this page's), and with its
+    // Only for an island still on the page and not leaving it (#1711 review: one a navigation took away, or one
+    // @transition is animating out, marked ready, isn't this page's: it's going, recording stopped), and with its
     // recording stopped first, so a reload a beforeunload handler cancels leaves the native fallback working. Each URL
     // is remembered on its own key.
     // ponytail: a guess from TypeError + online (browsers don't say 404); a build id per chunk would know.
     const k = 'cl-reload ' + location.href
+    if (el.hasAttribute('data-cl-ready')) return recorded.stop(), 1
     if (err instanceof TypeError && navigator.onLine && el.isConnected && !recorded.events.some((r) => r.target.closest('a[href],form')))
       try { if (!sessionStorage[k]) return (sessionStorage[k] = 1), recorded.stop(), location.reload(), 1 } catch {}
     replay(recorded) // no longer held: a link click or a form post happens as without the island (#923)

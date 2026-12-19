@@ -10,15 +10,18 @@ export const nonce = globalThis.document?.querySelector<HTMLScriptElement>('scri
 
 export async function runScripts(scripts: Iterable<HTMLScriptElement>): Promise<void> {
   for (const o of [...scripts]) {
-    // nomodule: a browser with modules never runs it (nor fires its load, #1711 review)
-    if (o.closest('noscript') || o.noModule || (nonce && o.nonce != nonce)) continue
+    // its type as the HTML standard reads it; nomodule: a browser with modules never runs a classic one (nor fires its
+    // load, #1711 review), a module one it runs
+    const type = o.type.trim().toLowerCase()
+    if (o.closest('noscript') || (o.noModule && type != 'module') || (nonce && o.nonce != nonce)) continue
     const n = document.createElement('script')
     for (const a of o.attributes) n.setAttribute(a.name, a.value)
     n.nonce = nonce
     n.text = o.text
     // waited for only if it is JavaScript that loads (a data script's src loads nothing); by listeners, so its own
     // onload attribute still runs
-    const loaded = n.src && /^(|module|(text|application)\/(java|ecma)script)$/i.test(n.type) && new Promise((done) => ['load', 'error'].map((e) => n.addEventListener(e, done)))
+    // (any JavaScript MIME type the standard runs: text/javascript1.5, text/jscript…)
+    const loaded = n.src && /^(|module|(text|application)\/(x-)?(java|ecma)script|text\/(javascript1\.[0-5]|jscript|livescript))$/.test(type) && new Promise((done) => ['load', 'error'].map((e) => n.addEventListener(e, done)))
     // in the page: in its place; another document's (a head): at the head's end, then gone once it has run
     const here = o.ownerDocument == document
     here ? o.replaceWith(n) : document.head.append(n)

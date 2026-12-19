@@ -21,3 +21,22 @@ test('a page without a nonce runs a swapped script that carries one (no policy t
 test('a nomodule script is left out, as a browser with modules leaves it on a load', async () => {
   expect(await made('<script nomodule>old()</script><script>b()</script>')).toEqual(['b()'])
 })
+
+// #1711 review: nomodule is a classic script's attribute: a module script with it still runs
+test('a module script with nomodule still runs', async () => {
+  expect(await made('<script type="module" nomodule>m()</script>')).toEqual(['m()'])
+})
+
+// #1711 review: every JavaScript MIME type the HTML standard runs is waited for (text/javascript1.5, text/jscript…),
+// so the next script goes in after its load
+test('an external script of any JavaScript MIME type is waited for before the next', async () => {
+  let loads = 0
+  const at: number[] = [] // the loads fired before each script went in
+  const append = vi.spyOn(document.head, 'append').mockImplementation((...nodes) => {
+    for (const n of nodes) at.push(loads), setTimeout(() => { loads++; (n as Node).dispatchEvent(new Event('load')) })
+  })
+  const types = ['text/javascript1.5', 'text/jscript', 'text/livescript', 'application/x-javascript', ' TEXT/JavaScript ']
+  await runScripts(new DOMParser().parseFromString(types.map((t) => `<script type="${t}" src="/x.js"></script>`).join('') + '<script>last()</script>', 'text/html').querySelectorAll('script'))
+  append.mockRestore()
+  expect(at).toEqual([0, 1, 2, 3, 4, 5])
+})

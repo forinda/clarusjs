@@ -214,5 +214,18 @@ test('#1711 review: target listeners for stopped events don\'t pile up, and keep
   f.removeEventListener = ((type: string, fn: never) => { removed.push(fn); rm(type, fn) }) as never
   for (let i = 0; i < 3; i++) f.dispatchEvent(new FocusEvent('focus', { bubbles: false }))
   expect(added).toEqual([true, true, true])
-  expect(removed).toHaveLength(2) // each new one takes the last one's away
+  await new Promise((done) => setTimeout(done))
+  expect(removed).toHaveLength(3) // each one that never ran is taken away once its dispatch is over
+})
+
+// #1711 review: with ordinary handlers of its type in the island, a .passive one still can't cancel the event (the
+// ordinary listener runs both); the ordinary one can. Bubbling or not.
+test('#1711 review: a .passive handler can\'t cancel the event next to ordinary ones; an ordinary one can', async () => {
+  await mount(`<script>
+  let n = state(0)
+</script>
+<div (x)="n++"><p class="p" (x.passive)="$event.preventDefault()">p</p><p class="o" (x)="$event.preventDefault()">o</p><output>{{ n }}</output></div>
+`, 'mixedcancel')
+  const fire = (sel: string, bubbles: boolean) => { const e = new Event('x', { bubbles, cancelable: true }); document.querySelector(sel)!.dispatchEvent(e); return e.defaultPrevented }
+  expect([fire('.p', true), fire('.p', false), fire('.o', true), fire('.o', false)]).toEqual([false, false, true, true])
 })

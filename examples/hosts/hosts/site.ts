@@ -13,10 +13,12 @@ export const builtSite = async (root: string): Promise<Site> => (await import(pa
 
 /**
  * For a host without a static helper (Bun, Deno): the files a path may be, in order (`/about` is about, then
- * about/index.html), each inside dist/client (`..` can't leave it). A malformed escape is no file.
+ * about/index.html), each inside dist/client (`..` can't leave it). A malformed escape is no file, and neither is an
+ * escaped separator (%2F, %5C): it isn't one.
  */
 export function filesFor(client: string, pathname: string): string[] {
   let path: string
+  if (/%(2f|5c)/i.test(pathname)) return []
   try { path = decodeURIComponent(pathname) } catch { return [] }
   return [path, `${path.replace(/\/?$/, '/')}index.html`].map((p) => resolve(client, `.${p}`)).filter((f) => f.startsWith(client + sep))
 }

@@ -366,3 +366,18 @@ test('#1711 review: a kept element\'s islands pair by component when a sibling i
     g.__clUpdate = before
   }
 })
+
+// #1711 review: a kept island the loader refuses new props for (its import failed: neither attached nor loading) keeps
+// them in its p, so the loader's retry attaches it with the new page's props, not the old
+test('#1711 review: a refused update leaves the new props on the kept island', async () => {
+  const g = globalThis as { __clUpdate?: unknown }
+  const before = g.__clUpdate
+  g.__clUpdate = () => false
+  try {
+    document.body.innerHTML = '<main data-cl-swap><div id="w" data-cl-persist="side"><cl-island id="a" c="a" p="{}"></cl-island></div></main>'
+    await swap(new URL('http://x/two'), async () => new Response('<title>Two</title><main data-cl-swap><div data-cl-persist="side"><cl-island c="a" p="{&quot;at&quot;:2}"></cl-island></div></main>'))
+    expect([document.querySelector('#a')!.getAttribute('p'), document.querySelector('#w')!.hasAttribute('p')]).toEqual(['{"at":2}', false])
+  } finally {
+    g.__clUpdate = before
+  }
+})

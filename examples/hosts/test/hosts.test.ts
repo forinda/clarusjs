@@ -61,6 +61,7 @@ describe.each(hosts)('%s', (_name, start, skip) => {
     const file = await at('/hash%23.txt')
     expect([file.status, await file.text()]).toEqual([200, 'a hash\n'])
     expect((await at('/..%2Fpackage.json')).status).toBeGreaterThanOrEqual(400) // an escaped slash still leaves nothing
+    for (const sep of ['/%2Fhello.txt', '/%5Chello.txt']) expect((await at(sep)).status, sep).toBeGreaterThanOrEqual(400) // nor names a file inside: escaped separators aren't separators
   })
 
   test.skipIf(skip)('a page built ahead, at its address without a slash, as HTML', async () => {

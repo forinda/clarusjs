@@ -1,5 +1,5 @@
 // form
-export declare function form<T extends object, Out = T, Y extends boolean = false>(values: Signal<T> | T, options?: FormOptions<T, Out, Y>): Form<T>;
+export declare function form<T extends object, Out = unknown, Y extends boolean = false>(values: Signal<T> | T, options?: FormOptions<T, Out, Y>): Form<T>;
 
 // Form
 export type Form<T> = {
@@ -38,13 +38,9 @@ export type FormError<T = any> = {
 };
 
 // FormOptions
-export type FormOptions<T, Out = T, Y extends boolean = false> = FormBase<T, Out> & {
+export type FormOptions<T, Out = unknown, Y extends boolean = false> = FormBase<T, Out> & {
     typed?: Y;
-    submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, Y extends true ? NoInfer<[
-        Out
-    ] extends [
-        T
-    ] ? Typed<T> : Out> : Out>;
+    submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, NoInfer<unknown extends Out ? (Y extends true ? Typed<T> : T) : Out>>;
 };
 
 // Path

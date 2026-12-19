@@ -355,4 +355,10 @@ test('#1711 review: typed: true types submit\'s values with empty fields as unde
   form(values, { submit: (v) => { expectTypeOf(v.note).toEqualTypeOf<string>() } })
   const schema = { '~standard': { version: 1 as const, vendor: 't', validate: () => ({ value: { n: 1 } }) } }
   form(values, { typed: true, schema, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ n: number }>() } })
+  // a schema whose output also fits the values' type is still the schema's: parsed.id is there
+  const note = state({ note: '' })
+  const more = { '~standard': { version: 1 as const, vendor: 't', validate: () => ({ value: { note: '', id: 1 } }) } }
+  form(note, { typed: true, schema: more, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ note: string; id: number }>() } })
+  form(note, { schema: more, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ note: string; id: number }>() } })
+  form(note, { typed: true, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ note: string | undefined }>() } })
 })

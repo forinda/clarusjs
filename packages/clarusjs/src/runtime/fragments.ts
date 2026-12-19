@@ -66,7 +66,10 @@ export async function swap(
     const mine = islands(live), id = (e: Element) => e.getAttribute('c') + ' ' + e.getAttribute('src')
     for (const n of islands(spot)) {
       const i = mine.findIndex((e) => id(e) == id(n))
-      i < 0 || (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(mine.splice(i, 1)[0]!, n)
+      if (i < 0) continue
+      // refused (not attached and not loading: its import failed), it keeps the new props for the loader's retry
+      const m = mine.splice(i, 1)[0]!
+      ;(globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(m, n) || !n.hasAttribute('p') || m.setAttribute('p', n.getAttribute('p')!)
     }
   }
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)

@@ -1171,9 +1171,12 @@ test('#1711 review: an element spread takes attributes without DOM properties an
 <p [...]="{ itemprop: 'name', itemscope: true, itemtype: 'https://schema.org/Person' }"></p>
 <p [...]="{ style: styles }"></p>
 <p [...]="{ itempropp: 'x' }"></p>
+<p [...]="{ draggable: 'true', spellcheck: 'false', translate: 'no' }"></p>
+<button [...]="{ disabled: 'yes' }"></button>
 `,
   })
-  expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:6:13 .*'itempropp'/)])
+  // enumerated attributes take their keywords as text, as [draggable] does; a boolean one (disabled) still doesn't
+  expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:6:13 .*'itempropp'/), expect.stringMatching(/^src\/a\.tscl:8:18 .*'string' is not assignable to type 'boolean/)])
 })
 
 // #1012: a number or range field writes numbers (or '' while empty): bound to state typed only as string, it's reported
