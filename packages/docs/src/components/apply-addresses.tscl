@@ -28,17 +28,17 @@
       <legend>Address {{ $index + 1 }}{{ address.main ? ' (default)' : '' }}</legend>
       <div class="field" data-cl-field>
         <label [for]="'apply-street-' + address.id">Street</label>
-        <input [id]="'apply-street-' + address.id" required autocomplete="off" [(value)]="value[$index].street" />
+        <input [id]="'apply-street-' + address.id" required [autocomplete]="'section-a' + address.id + ' street-address'" [(value)]="value[$index].street" />
         <small data-cl-message></small>
       </div>
       <div class="field" data-cl-field>
         <label [for]="'apply-city-' + address.id">City</label>
-        <input [id]="'apply-city-' + address.id" required autocomplete="off" [(value)]="value[$index].city" />
+        <input [id]="'apply-city-' + address.id" required [autocomplete]="'section-a' + address.id + ' address-level2'" [(value)]="value[$index].city" />
         <small data-cl-message></small>
       </div>
       <div class="field" data-cl-field>
         <label [for]="'apply-postcode-' + address.id">Postcode</label>
-        <input [id]="'apply-postcode-' + address.id" required autocomplete="off" [(value)]="value[$index].postcode" />
+        <input [id]="'apply-postcode-' + address.id" required [autocomplete]="'section-a' + address.id + ' postal-code'" [(value)]="value[$index].postcode" />
         <small data-cl-message></small>
       </div>
       <div class="steps-nav">

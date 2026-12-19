@@ -6,7 +6,7 @@
 import { effect, onDispose, state, untrack, type Ctx, type Signal } from '../runtime/index.ts'
 import { keepSlots, marked, openSlots, owner } from '../runtime/dom.ts'
 import { browser } from '../runtime/env.ts'
-import type { Form, FormError, FormOptions } from './types.ts'
+import type { Form, FormError, FormOptions, NoSchema } from './types.ts'
 
 export type { Form, FormError, FormOptions, Path, StandardSchema, Typed } from './types.ts'
 
@@ -86,7 +86,7 @@ function pathOf(field: Element, root: Element): string {
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export function form<T extends object, Out = T, Y extends boolean = false>(values: Signal<T> | T, options: FormOptions<T, Out, Y> = {}): Form<T> {
+export function form<T extends object, Out = NoSchema, Y extends boolean = false>(values: Signal<T> | T, options: FormOptions<T, Out, Y> = {}): Form<T> {
   // On the server (a plain value from the compiler, or a store's signal in a module) it only renders.
   if (!browser || !values || typeof (values as Signal<T>).get !== 'function') return inert<T>()
   const signal = values as Signal<T>

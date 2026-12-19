@@ -5,7 +5,7 @@ order: 4
 description: "Serve a built clarusjs site from Express, Fastify, Koa, Hono, h3, Bun or Deno, next to your own routes."
 ---
 
-# Your own server {since=0.36.0}
+# Your own server {since=0.35.0}
 
 <p class="td-lead">A built site can run inside a server you already have. Node frameworks (Express, Fastify, Koa) mount it as middleware. Fetch-based hosts (Hono, h3 and Nitro, Bun, Deno) call its handler's <code>fetch()</code>. Your own routes keep working next to it.</p>
 

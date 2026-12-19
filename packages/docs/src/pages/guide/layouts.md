@@ -149,7 +149,7 @@ A page under `src/pages/docs/` uses the docs layout because it imports it, which
 
 ## Folder layouts
 
-A `+layout.tscl` in a folder of `src/pages` wraps every page in that folder and below it. A deeper folder's layout goes inside the outer one's. A page named like the folder counts as inside it: `admin.tscl` (the page `/admin`) gets `admin/+layout.tscl` too, as `admin/index.tscl` would, and as the folder's guards already apply to it {since=0.36.0}.
+A `+layout.tscl` in a folder of `src/pages` wraps every page in that folder and below it. A deeper folder's layout goes inside the outer one's. A page named like the folder counts as inside it: `admin.tscl` (the page `/admin`) gets `admin/+layout.tscl` too, as `admin/index.tscl` would, and as the folder's guards already apply to it {since=0.35.0}.
 
 ```text
 src/pages/

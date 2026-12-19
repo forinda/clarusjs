@@ -34,7 +34,7 @@ It's headless: the engine finds fields, decides errors and moves focus; how fiel
 
 ## Where errors come from
 
-1. **The fields' own constraints:** `required`, `type`, `min`/`max`, `minlength`, `pattern`. The message is the browser's own, in the visitor's language, unless you give one: `form(values, { messages: { valueMissing: 'Required.', 'email': 'Enter your email.' } })` (by constraint, or by path).
+1. **The fields' own constraints:** `required`, `type`, `min`/`max`, `minlength`, `pattern`. The message is the browser's own, in the visitor's language, unless you give one: `form(values, { messages: { valueMissing: 'Required.', 'email': 'Enter your email.' } })` (by constraint, or by path). A `pattern` deserves its own: the browser's "Please match the requested format." doesn't say which format, so say how to fix it, by path: `messages: { 'address.postcode': 'Enter a postcode like SW1A 1AA.' }` (a path's message is used for every constraint that field fails).
 2. **A [Standard Schema](https://standardschema.dev)** (Zod, Valibot, ArkType…) for the whole object: `form(values, { schema })`. Its issues land on their fields by path. It may be async (a username check against a server): the latest check wins, and `f.pending` is true meanwhile.
 3. **The server:** errors returned from `submit`, or set with `f.setErrors({ email: 'Already registered.' })`. They show until that field's value changes.
 

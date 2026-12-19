@@ -11,7 +11,7 @@
 @import pageFooter from './parts/page-footer.tscl'
 @import siteFooter from './parts/footer.tscl'
 <script lang="ts">
-  import { sectionKey, sectionAccent, crumb } from './nav.ts'
+  import { en, sectionKey, sectionAccent, crumb } from './nav.ts'
   import type { ThemeConfig, Heading } from './nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -37,7 +37,7 @@
   </head>
   <body [data-code-groups]="props.config.codeGroups" [data-section]="sectionKey(props.config.sections, props.path) || undefined" [style]="sectionAccent(props.config.sections, props.path)">
     {{-- First in the tab order: keyboard and screen reader users jump past the header and page list. --}}
-    <a class="td-skip-link" href="#content">Skip to content</a>
+    <a class="td-skip-link" href="#content" [lang]="en(props.config)">Skip to content</a>
     <siteHeader [config]="props.config" [path]="props.path" [app]="props.app">@slot('end') {<slot name="header-end"></slot>}</siteHeader>
     @if (props.app) {
       <main class="td-content td-app" id="content" tabindex="-1"><slot /></main>

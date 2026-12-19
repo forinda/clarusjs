@@ -589,8 +589,8 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
   let types = registry.get(root)
   if (!types) registry.set(root, (types = new Map()))
   // One registry per type, passive or not (#1711 review): handlers run in path order whichever way they listen. a, p:
-  // an ordinary, a passive root listener is in; s takes away the target listener still waiting (see below).
-  let own = types.get(t!) as (WeakMap<EventTarget, Handlers> & { a?: 1; p?: 1; s?: () => void }) | undefined
+  // an ordinary, a passive root listener is in.
+  let own = types.get(t!) as (WeakMap<EventTarget, Handlers> & { a?: 1; p?: 1 }) | undefined
   if (!own) types.set(t!, (own = new WeakMap()))
   const handlers = own
   const mode = passive ? 'p' : 'a'
@@ -621,20 +621,22 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
       // with ordinary handlers too, the ordinary listener runs them all: a passive one can't prevent for them
       if (e.bubbles == !!c || (passive && handlers.a)) return
       // One that doesn't bubble is caught here on its way down (#832·8): its handlers run at its target, after the
-      // target's own listeners ([use], a widget), so a .stop there leaves those alone. One waits at a time: if the
-      // event never gets there (stopped further out), the next one takes it away.
+      // target's own listeners ([use], a widget), so a .stop there leaves those alone. Once; one the event never got
+      // to (stopped further out) is taken away when its dispatch is over (#1711 review).
       if (e.bubbles) return go(e)
-      const at = e.target!
-      const run = (x: Event) => { handlers.s!(); x == e && go(e) }
-      handlers.s?.()
-      handlers.s = () => at.removeEventListener(t!, run)
-      at.addEventListener(t!, run, { passive: !!passive })
+      const at = e.target!, run = (x: Event) => x == e && go(e)
+      at.addEventListener(t!, run, { once: true, passive: !!passive })
+      setTimeout(() => at.removeEventListener(t!, run))
     }, { capture: !!c, passive: !!passive })
   }
   // A handler runs in the scope it was wired in (#1299): what it creates (an effect, onDispose) ends with its island,
   // branch or row. ponytail: after an await it has none; a handler keeps scope()'s dispose for that.
   const o = currentOwner()
-  const h = (e: Event, el: Element) => within(o, () => fn(e, el))
+  // A .passive handler can't cancel the event, also when an ordinary listener runs it next to ordinary ones (#1711 review)
+  const h = (e: Event, el: Element) => within(o, () => {
+    if (passive) e.preventDefault = () => {}
+    try { fn(e, el) } finally { delete (e as { preventDefault?: unknown }).preventDefault }
+  })
   for (const el of els) {
     let list = handlers.get(el)
     if (!list) handlers.set(el, (list = []))

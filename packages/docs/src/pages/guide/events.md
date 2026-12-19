@@ -35,8 +35,8 @@ A dot after the event's name adds a modifier. They run before the handler, in th
 | `.self` | Runs only when the event started on this element, not in a child |
 | `.once` | Runs the first time only |
 | `.prevent` | `$event.preventDefault()`: a form doesn't post, a link doesn't go |
-| `.stop` | `$event.stopPropagation()`: handlers further out don't hear it. On an event that doesn't bubble (`focus`, `mouseenter`) the element's own listeners still run, a `[use]`'s or a widget's {since=0.36.0} |
-| `.passive` {since=0.36.0} | Listens passively, for `(wheel)`, `(touchstart)` and `(touchmove)`: a scroll that starts on the island doesn't wait for the handler. It can't prevent, so `.passive.prevent` is an error |
+| `.stop` | `$event.stopPropagation()`: handlers further out don't hear it. On an event that doesn't bubble (`focus`, `mouseenter`) the element's own listeners still run, a `[use]`'s or a widget's {since=0.35.0} |
+| `.passive` {since=0.35.0} | Listens passively, for `(wheel)`, `(touchstart)` and `(touchmove)`: a scroll that starts on the island doesn't wait for the handler. It can't prevent, so `.passive.prevent` is an error |
 
 ```tscl
 <form (submit.prevent)="send($values)">…</form>

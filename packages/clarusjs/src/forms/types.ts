@@ -27,12 +27,17 @@ type PathOf<T, D extends number> = [D] extends [never] ? never
   : T extends object ? { [K in keyof T & string]: K | `${K}.${PathOf<T[K], Prev[D]>}` }[keyof T & string]
   : never
 
+// Out's default: no schema given (#1713 review), told apart from a schema whose output is unknown
+declare const __cl_noSchema: unique symbol
+/** @internal */
+export type NoSchema = typeof __cl_noSchema
+
 /**
  * `form()`'s options: a schema, when errors show, messages, and the submit callback.
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export type FormOptions<T, Out = T, Y extends boolean = false> = FormBase<T, Out> & {
+export type FormOptions<T, Out = NoSchema, Y extends boolean = false> = FormBase<T, Out> & {
   /**
    * Typed values (#1012): an empty field reaches the schema and `submit` as `undefined`, not `''` (the state keeps
    * `''`). Number and range fields already write numbers, `[(checked)]` booleans, and date fields ISO strings
@@ -44,7 +49,8 @@ export type FormOptions<T, Out = T, Y extends boolean = false> = FormBase<T, Out
    * Called once everything is valid, with the values as typed and `parsed`, the schema's output for them (trimmed,
    * coerced, defaulted; the values themselves without a schema). May return server errors by path.
    */
-  submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, Y extends true ? NoInfer<[Out] extends [T] ? Typed<T> : Out> : Out>
+  // parsed: the schema's output with a schema (Out inferred from it, unknown included), else the values as sent
+  submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, NoInfer<[Out] extends [NoSchema] ? (Y extends true ? Typed<T> : T) : Out>>
 }
 
 /**
@@ -60,7 +66,7 @@ type Submit<V, P> = (values: V, parsed: P) => void | { errors?: Record<string, s
 
 type FormBase<T, Out> = {
   /** Validates the whole object; its issues land on their fields by path. Sync or async. Its output goes to `submit`. */
-  schema?: StandardSchema<Out>
+  schema?: StandardSchema<[Out] extends [NoSchema] ? unknown : Out>
   /** When a field's error appears: after it's been left once ('blur', the default), on input, or on submit. */
   show?: 'blur' | 'input' | 'submit'
   /**

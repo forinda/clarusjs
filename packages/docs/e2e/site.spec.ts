@@ -6,8 +6,10 @@ import { readPages } from '@clarusjs/theme-docs/vite.js'
 import { sidebar } from '../src/sidebar.ts'
 import AxeBuilder from '@axe-core/playwright'
 
-// The site's sidebar, built the way themeDocs() and nav.ts build it.
-const sections = pagesNav(sidebar, readPages(resolve(import.meta.dirname, '../src/pages')))
+// The site's sidebar, built the way themeDocs() and nav.ts build it, from the pages as read before the run started
+// (pages.setup.ts, #1672: hmr.spec edits a page meanwhile); read here when run without the setup.
+const read = process.env.DOCS_PAGES ? (JSON.parse(readFileSync(process.env.DOCS_PAGES, 'utf8')) as ReturnType<typeof readPages>) : readPages(resolve(import.meta.dirname, '../src/pages'))
+const sections = pagesNav(sidebar, read)
 
 // Docs (Guide, Reference) have the sidebar, edit links and pager; Learn's lessons use the lesson layout, and the
 // playground is an app (the theme's `app` layout: no sidebar). Both are still among `pages` below.
@@ -2158,6 +2160,23 @@ test('forms without a submit option (#859): the engine checks, then the browser 
   await island.getByRole('textbox', { name: 'Search' }).fill('signals')
   await button.click()
   await expect(page).toHaveURL(/\/reference\/forms\?q=signals$/)
+})
+
+// #858 A6: the demos' personal fields say what they hold, so browsers and password managers can fill them (WCAG 1.3.5)
+test('#858 A6: the signup demo\'s fields carry autocomplete tokens', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  for (const [id, token] of [['signup-name', 'name'], ['signup-email', 'email'], ['signup-username', 'username']]) await expect(page.locator('#' + id)).toHaveAttribute('autocomplete', token!)
+})
+
+// #1713 review: each address row is its own autocomplete section, so a browser fills one saved address per row
+test('#1713 review: the application demo\'s address fields carry a section per row', async ({ page }) => {
+  await page.goto('/guide/multistep-forms')
+  const fields = page.locator('[id^="apply-street-"], [id^="apply-city-"], [id^="apply-postcode-"]')
+  expect(await fields.count()).toBeGreaterThan(0)
+  for (const f of await fields.all()) {
+    const row = (await f.getAttribute('id'))!.replace(/^apply-\w+-/, '')
+    await expect(f).toHaveAttribute('autocomplete', new RegExp(`^section-a${row} (street-address|address-level2|postal-code)$`))
+  }
 })
 
 test('multistep forms (#722): each step legend takes focus as it shows; the review lists the values and Edit goes back; axe passes', async ({ page }) => {

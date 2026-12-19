@@ -2,9 +2,10 @@
 import { expect, test } from 'vitest'
 import { signIn, validateLogin } from '../src/registry/blocks/login/data.ts'
 
-test('validateLogin: an email with an @, and a password of 8 or more', () => {
-  expect(validateLogin({ email: '', password: '' })).toEqual({ email: 'Enter your email address.', password: 'Use at least 8 characters.' })
-  expect(validateLogin({ email: 'ada', password: '1234567' })).toEqual({ email: 'Enter your email address.', password: 'Use at least 8 characters.' })
+// #858 A6: signing in checks only that a password was given; a length rule is signup's, and would refuse an older one
+test('validateLogin: an email with an @, and a password', () => {
+  expect(validateLogin({ email: '', password: '' })).toEqual({ email: 'Enter your email address.', password: 'Enter your password.' })
+  expect(validateLogin({ email: 'ada', password: '1234567' })).toEqual({ email: 'Enter your email address.' })
   expect(validateLogin({ email: ' ada@example.com ', password: '12345678' })).toEqual({})
 })
 

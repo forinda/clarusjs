@@ -455,3 +455,25 @@ test('#1711 review: no reload for an island that left; recording stopped first; 
   expect(reload).toHaveBeenCalledTimes(2)
   error.mockRestore()
 })
+
+// #1711 review: an island @transition marks as leaving (data-cl-ready before it attached) is still in the page while
+// it animates out: its import failing reloads nothing, and its recording stops
+test('#1711 review: no reload for an island leaving under @transition', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', Object.assign(new URL('http://x/leaving'), { reload }))
+  vi.stubGlobal('navigator', { ...navigator, onLine: true })
+  sessionStorage.clear()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await page(`@import counter from './counter.tscl'\n<counter attach="interaction" />`)
+  let fail!: (e: unknown) => void
+  await attachAll(document, () => new Promise((_, no) => (fail = no)))
+  button().click()
+  document.querySelector('cl-island')!.setAttribute('data-cl-ready', '') // as neutralise() marks it
+  fail(new TypeError('Failed to fetch dynamically imported module'))
+  await flush(); await flush()
+  expect(reload).not.toHaveBeenCalled()
+  const later = new MouseEvent('click', { bubbles: true, cancelable: true })
+  button().dispatchEvent(later)
+  expect(later.defaultPrevented).toBe(false) // not held
+  error.mockRestore()
+})

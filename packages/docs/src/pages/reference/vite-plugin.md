@@ -262,7 +262,7 @@ clarusjs({
 })
 ```
 
-## csrf {since=0.36.0}
+## csrf {since=0.35.0}
 
 **Type:** `{ trustedOrigins?: string[] }` · **Default:** none
 

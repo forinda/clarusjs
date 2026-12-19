@@ -3,7 +3,7 @@
   pages. Replace it with themeDocs({ components: { pageFooter } }) (#361).
 --}}
 <script lang="ts">
-  import { editHref, updatedOf, pager } from '../nav.ts'
+  import { editHref, updatedOf, pager, en } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -14,7 +14,7 @@
 </script>
 
 <footer class="td-page-footer">
-  @if (editHref(props.config, props.source || props.path)) {<a class="td-edit" [href]="editHref(props.config, props.source || props.path)">Edit this page on GitHub</a>}
+  @if (editHref(props.config, props.source || props.path)) {<a class="td-edit" [href]="editHref(props.config, props.source || props.path)" [lang]="en(props.config)">Edit this page on GitHub</a>}
   @if (updatedOf(props.config, props.source || props.path)) {
     <p class="td-updated">
       Last updated

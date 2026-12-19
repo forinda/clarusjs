@@ -14,7 +14,7 @@
 @import drawerModal from './drawer-modal.tscl'
 @import sidebarItems from './sidebar-items.tscl'
 <script lang="ts">
-  import { groupsOf, holds, sectionKey } from '../nav.ts'
+  import { en, groupsOf, holds, sectionKey } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -26,7 +26,7 @@
   <drawerModal />
   <div class="td-sidebar-head">
     <span>Menu</span>
-    <button type="button" popovertarget="sidebar" popovertargetaction="hide" aria-label="Close the menu">
+    <button type="button" popovertarget="sidebar" popovertargetaction="hide" aria-label="Close the menu" [lang]="en(props.config)">
       <svg
         width="20"
         height="20"

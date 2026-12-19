@@ -39,7 +39,7 @@ A segment in square brackets matches any one segment of the URL. Its value reach
 
 A file without brackets wins over a dynamic one, so `src/pages/users/new.tscl` handles `/users/new`.
 
-The value is decoded, so `/users/a%20b` gives `a b`. A value holding an escaped slash, backslash or NUL (`%2F`, `%5C`, `%00`) matches no route and answers 404 {since=0.36.0}: decoded, it would read as another path.
+The value is decoded, so `/users/a%20b` gives `a b`. A value holding an escaped slash, backslash or NUL (`%2F`, `%5C`, `%00`) matches no route and answers 404 {since=0.35.0}: decoded, it would read as another path.
 
 ## Catch-all routes {since=0.28.0}
 
@@ -103,7 +103,7 @@ On a host, the adapters send a server catch-all's paths to the server:
 This site has a catch-all endpoint: [/api/demo-rest/a/b](/api/demo-rest/a/b) answers `{"path":"a/b"}`, from `src/pages/api/demo-rest/[...path].ts`.
 :::
 
-## Folders in parentheses {since=0.36.0}
+## Folders in parentheses {since=0.35.0}
 
 A folder named in parentheses, `src/pages/(marketing)/pricing.tscl`, is part of the URL today: that page is `/(marketing)/pricing`. From the next breaking minor it becomes a route group: it organises pages and their [folder layouts](/guide/layouts) without adding a segment, so the page is `/pricing`. Until then, the dev server, the build and `clarusjs check` warn once per such folder; rename it if you want the segment kept.
 

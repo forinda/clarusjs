@@ -71,7 +71,7 @@ program
 
 program
   .command('migrate')
-  .description('move @input, @model and @event (and @type, @interface, @import type) into each component\'s <script lang="ts"> as defProps(), defModel() and defEvents(); reads of an input become props.name; and rename the old factories (props(), model(), events(), context()) to their new names. Without --write it only lists what would change')
+  .description('move @input, @model and @event (and @type, @interface, @import type) into each component\'s <script lang="ts"> as defProps(), defModel() and defEvents(); reads of an input become props.name; and rename the old factories (props(), model(), events(), context()) to their new names; in vite.config, the deprecated adapter option becomes its @clarusjs/deploy plugin. Without --write it only lists what would change')
   .argument('[paths...]', '.tscl files or folders (default: src)', ['src'])
   .option('--write', 'write the changed files')
   .action((paths: string[], options: { write?: boolean }) => {
