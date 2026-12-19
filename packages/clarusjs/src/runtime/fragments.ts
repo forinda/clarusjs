@@ -6,7 +6,8 @@ import { preload, swapped, takeOver } from './navigate.ts'
 import { runScripts } from './scripts.ts'
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
-const islands = (e: Element) => [e, ...e.querySelectorAll('cl-island')].filter((x) => x.localName == 'cl-island')
+// The element and its islands; __clUpdate refuses one that isn't an attached island (#903·2)
+const islands = (e: Element) => [e, ...e.querySelectorAll('cl-island')]
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
 /** Fetch the page's fragment and swap it in. Throws its status when there is none to swap in (under 500: the caller then loads the page normally, unreported, #904). */

@@ -337,7 +337,7 @@ test('#903·2: kept islands take the new page\'s props in place', async () => {
   const updates: [string, string][] = []
   const g = globalThis as { __clUpdate?: unknown }
   const before = g.__clUpdate
-  g.__clUpdate = (el: Element, next: Element) => (updates.push([el.id, next.getAttribute('p')!]), true)
+  g.__clUpdate = (el: Element, next: Element) => el.localName == 'cl-island' && (updates.push([el.id, next.getAttribute('p')!]), true) // as the loader's: only an island takes props
   try {
     document.body.innerHTML = '<main data-cl-swap><cl-island id="b" c="badge" p="{&quot;label&quot;:&quot;One&quot;}" data-cl-persist="badge"></cl-island><div data-cl-persist="side"><cl-island id="s" c="nav" p="{}"></cl-island></div></main>'
     await swap(new URL('http://x/two'), async () => new Response('<title>Two</title><main data-cl-swap><cl-island c="badge" p="{&quot;label&quot;:&quot;Two&quot;}" data-cl-persist="badge"></cl-island><div data-cl-persist="side"><cl-island c="nav" p="{&quot;at&quot;:2}"></cl-island></div></main>'))
