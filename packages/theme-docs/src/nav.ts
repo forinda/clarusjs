@@ -165,6 +165,16 @@ export function sectionAccent(sections: readonly Section[], path: string): strin
 }
 
 /** The section a page belongs to ('' for pages outside every section, like a home page). */
+/**
+ * The theme's own labels are English ("Open menu", "On this page"…): `'en'` for their `lang` on a site in another
+ * language (#1671), so screen readers read them as English; nothing on an English site.
+ * ponytail: search, copy, "On this page" (contents has no config), "Last updated" and the lesson controls aren't
+ * marked yet; a `labels` config entry would translate them all.
+ */
+export function en(config: Pick<ThemeConfig, 'lang'>): 'en' | undefined {
+  return config.lang && !/^en(-|$)/i.test(config.lang) ? 'en' : undefined
+}
+
 export function sectionKey(sections: readonly Section[], path: string): string {
   // Not linked from any sidebar item: the section named by the page's first path segment (#1685), as VitePress does
   return (sections.find((s) => flat(s).some((i) => i.href === path)) ?? sections.find((s) => s.key === path.split('/')[1]))?.key ?? ''

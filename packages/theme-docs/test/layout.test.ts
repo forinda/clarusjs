@@ -255,6 +255,7 @@ test('codeGroups: \'scroll\' marks the body of pages and lessons, for the one-ro
 
 test('#915: config.lang is the page\'s <html lang> (default en)', () => {
   expect(html).toMatch(/<html lang="en-GB"/)
+  expect(html).not.toMatch(/<(?!html)[^>]* lang="en"/) // an English site's labels need no lang of their own (#1671)
 })
 
 // #1707: a section's accent, on <body> (a swap or client navigation brings the new page's body, so it follows)

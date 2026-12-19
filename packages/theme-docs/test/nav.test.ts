@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { crumb, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig } from '../src/nav.ts'
+import { crumb, groupOf, groupsOf, holds, isGroup, lessonOf, lessonLayoutOf, pager, sectionKey, topNav, type Section, type ThemeConfig, en } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -110,4 +110,9 @@ test('#1685: a page no sidebar item links to falls back to the section named by 
   const config: ThemeConfig = { brand: { text: 'x' }, sections }
   expect(lessonOf(config, '/guide/old-migration')).toMatchObject({ prev: '', next: '', label: '', total: 0 }) // total 0: the lesson layout shows no "Lesson N of M"
   expect(crumb(sections, '/guide/old-migration')).toBe('')
+})
+
+// #1671: the theme's own English labels say so on a site in another language; on an English one they add nothing
+test('#1671: en(config) is "en" for the theme\'s labels only when the site is not in English', () => {
+  expect([undefined, 'en', 'en-GB', 'EN-us', 'fr', 'sw-KE', 'eno'].map((lang) => en({ lang } as never))).toEqual([undefined, undefined, undefined, undefined, 'en', 'en', 'en'])
 })
