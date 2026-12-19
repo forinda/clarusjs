@@ -26,8 +26,8 @@ export function matchRoute(table: Entry[], pathname: string): { r: string; param
         const [, all, rest, key = all] = /^\[(?:\[\.{3}([A-Za-z_$][\w$]*)]|(\.{3})?([A-Za-z_$][\w$]*))]$/.exec(w) ?? []
         if (!key) return w == got[i]
         const tail = got.slice(i, all ?? rest ? (n = got.length) : i + 1)
-        // as the server: an escaped slash, backslash or NUL names no route (#896·9), thrown as a malformed escape is
-        params[key] = decodeURIComponent(tail.join('/').replace(/%(2f|5c|00)/i, '%'))
+        // as the server: an escaped slash, backslash or NUL names no route (#896·9): '%%' never decodes, so it throws
+        params[key] = decodeURIComponent(tail.join('/').replace(/%(2f|5c|00)/i, '%%'))
         return (all ?? tail[0]) && tail.every(Boolean)
       })
       if (hit && n == got.length) return { r, params }

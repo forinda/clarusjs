@@ -478,6 +478,6 @@ test('#1711 review: a navigation overtaken while its new sheets load leaves the 
 
 // #896·9: the router matches as the server does: a param with an escaped slash, backslash or NUL names no route
 test('#896·9: matchRoute: an escaped slash, backslash or NUL in a param matches no route', () => {
-  for (const bad of ['/app/a%2Fb', '/app/a%5cb', '/app/a%00b']) expect(matchRoute(table, bad)).toBeUndefined()
+  for (const bad of ['/app/a%2Fb', '/app/a%5cb', '/app/a%00b', '/app/x%2F41']) expect(matchRoute(table, bad)).toBeUndefined() // %2F41: not read as %41
   expect(matchRoute(table, '/app/a%20b')).toEqual({ r: '/render/app-id.js', params: { id: 'a b' } })
 })
