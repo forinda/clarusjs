@@ -1161,6 +1161,21 @@ test('#830 P9: an element spread is checked: unknown attribute names and values 
   ])
 })
 
+// #1711 review: an attribute without a reflected DOM property (itemprop, itemscope, itemtype) is one a spread may set;
+// a style list from props (readonly, as props are) passes as [style] does
+test('#1711 review: an element spread takes attributes without DOM properties and readonly style lists', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  const { styles } = defProps<{ styles: { color: string }[] }>()
+</script>
+<p [...]="{ itemprop: 'name', itemscope: true, itemtype: 'https://schema.org/Person' }"></p>
+<p [...]="{ style: styles }"></p>
+<p [...]="{ itempropp: 'x' }"></p>
+`,
+  })
+  expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:6:13 .*'itempropp'/)])
+})
+
 // #1012: a number or range field writes numbers (or '' while empty): bound to state typed only as string, it's reported
 test('#1012: [(value)] on a number or range field takes state that holds a number', () => {
   const errors = check({

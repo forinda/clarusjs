@@ -2,7 +2,7 @@
 // instead of reloading. Browser only. Each page's fragment is <path>/index.frag.html; elements marked
 // data-cl-persist="key" are kept across swaps, and the island loader attaches whatever islands arrive.
 import './loader.ts'
-import { preload, swapped, takeOver } from './navigate.ts'
+import { preload, swapped, takeOver, type Pick } from './navigate.ts'
 import { runScripts } from './scripts.ts'
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
@@ -61,9 +61,13 @@ export async function swap(
     // Not a spot inside one already taken (#1512 review): its live element moves in with that one.
     if (!live || !doc.contains(spot)) continue
     spot.replaceWith(at), kept.set(live, at)
-    // Its islands take the props the new page rendered them with, in place, state kept (#903·2), paired in order
-    const mine = islands(live)
-    islands(spot).map((n, i) => mine[i] && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(mine[i], n))
+    // Its islands take the props the new page rendered them with, in place, state kept (#903·2): each new one pairs with
+    // the first kept one of its component (#1711 review: a sibling come or gone doesn't shift the pairs)
+    const mine = islands(live), id = (e: Element) => e.getAttribute('c') + ' ' + e.getAttribute('src')
+    for (const n of islands(spot)) {
+      const i = mine.findIndex((e) => id(e) == id(n))
+      i < 0 || (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(mine.splice(i, 1)[0]!, n)
+    }
   }
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
   const scripts = [...next.querySelectorAll('script')]
@@ -89,4 +93,7 @@ export async function swap(
 
 // Every navigation the shared guard takes over. A guard's redirect isn't followed (#1543): followed, one to another
 // origin (a sign-in provider) failed as a CORS error, reported, and one on this origin ran the guard twice.
-takeOver(() => (url, isCurrent, signal) => swap(url, (src) => fetch(src, { signal, redirect: 'manual' }), isCurrent))
+// A file (a feed, a PDF: an extension other than .html) loads as the browser loads it, no fragment asked for first
+// (#904·5); here, not in the shared guard, so a client route's dotted param (/users/john.smith) is still taken over
+export const pick: Pick = (url) => !/\.(?!html?$)[a-z]\w*$/i.test(url.pathname) && ((url, isCurrent, signal) => swap(url, (src) => fetch(src, { signal, redirect: 'manual' }), isCurrent))
+takeOver(pick)

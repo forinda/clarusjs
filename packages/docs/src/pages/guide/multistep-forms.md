@@ -97,7 +97,7 @@ The demo above does this on its Confirm step.
 
 ## Submitting
 
-Submit checks every step, not only the last one. With an error anywhere, it goes to the step holding the first one and focuses that field. `f.errors` lists every error shown (`{ path, message, id, step }`), for a summary above the form:
+Submit checks every step, not only the last one. With an error anywhere, it goes to the step holding the first one and focuses that field. An error with no field (a rule on the whole list, such as `addresses`) goes to the form's `[data-cl-message="form"]` element, announced and focused, so keep one inside the form. `f.errors` lists every error shown (`{ path, message, id, step }`), for a summary above the form:
 
 ```tscl
 @if (tried && f.errors.length) {

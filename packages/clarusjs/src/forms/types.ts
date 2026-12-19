@@ -32,15 +32,35 @@ type PathOf<T, D extends number> = [D] extends [never] ? never
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export type FormOptions<T, Out = T> = {
-  /** Validates the whole object; its issues land on their fields by path. Sync or async. Its output goes to `submit`. */
-  schema?: StandardSchema<Out>
+export type FormOptions<T, Out = T, Y extends boolean = false> = FormBase<T, Out> & {
   /**
    * Typed values (#1012): an empty field reaches the schema and `submit` as `undefined`, not `''` (the state keeps
    * `''`). Number and range fields already write numbers, `[(checked)]` booleans, and date fields ISO strings
-   * (`'2026-12-19'`), so a schema can be written for the real types (`z.number().optional()`).
+   * (`'2026-12-19'`), so a schema can be written for the real types (`z.number().optional()`). `submit` then gets
+   * `Typed<T>`.
    */
-  typed?: boolean
+  typed?: Y
+  /**
+   * Called once everything is valid, with the values as typed and `parsed`, the schema's output for them (trimmed,
+   * coerced, defaulted; the values themselves without a schema). May return server errors by path.
+   */
+  submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, Y extends true ? NoInfer<[Out] extends [T] ? Typed<T> : Out> : Out>
+}
+
+/**
+ * What `typed: true` sends for values typed `T` (#1012): an empty field is `undefined`, so a string may be `undefined`
+ * and `number | ''` is `number | undefined`; nested fields and rows likewise. Dates, files, booleans and numbers stay.
+ * @stability experimental
+ * @see https://clarusjs.com/reference/forms#form
+ */
+export type Typed<T> = T extends '' ? undefined : T extends string ? T | undefined : T extends Date | Blob ? T : T extends readonly (infer U)[] ? Typed<U>[] : T extends object ? { [K in keyof T]: Typed<T[K]> } : T
+
+/** The submit callback, with the values sent and the schema's output for them (the values themselves without one). */
+type Submit<V, P> = (values: V, parsed: P) => void | { errors?: Record<string, string> } | Promise<void | { errors?: Record<string, string> }>
+
+type FormBase<T, Out> = {
+  /** Validates the whole object; its issues land on their fields by path. Sync or async. Its output goes to `submit`. */
+  schema?: StandardSchema<Out>
   /** When a field's error appears: after it's been left once ('blur', the default), on input, or on submit. */
   show?: 'blur' | 'input' | 'submit'
   /**
@@ -52,11 +72,6 @@ export type FormOptions<T, Out = T> = {
   steps?: Record<string, (values: T, context: { signal: AbortSignal }) => StepErrors | Promise<StepErrors>>
   /** Messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`…). */
   messages?: Record<string, string>
-  /**
-   * Called once everything is valid, with the values as typed and `parsed`, the schema's output for them (trimmed,
-   * coerced, defaulted; the values themselves without a schema). May return server errors by path.
-   */
-  submit?(values: T, parsed: Out): void | { errors?: Record<string, string> } | Promise<void | { errors?: Record<string, string> }>
 }
 
 /** What a step check returns: errors by path, or nothing when the step is fine. */

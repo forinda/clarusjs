@@ -316,7 +316,7 @@ test('#1012: typed: an empty field is undefined for the schema and submit; the s
     const schema = { '~standard': { version: 1 as const, vendor: 'test', validate: (v: unknown) => (seen.push(v), { value: v }) } }
     const got: unknown[] = []
     const values = state<Order>({ qty: '', note: { text: '' }, name: 'Ada' })
-    const f = form(values, { typed, schema, submit: (v, parsed) => { got.push(v, parsed) } } as FormOptions<Order>)
+    const f = form(values, { typed, schema, submit: (v: unknown, parsed: unknown) => { got.push(v, parsed) } } as FormOptions<Order, Order, boolean>)
     scope(() => connect(document.body, 0, () => f))
     expect(await f.submit()).toBe(true)
     const want = typed ? { qty: undefined, note: { text: undefined }, name: 'Ada' } : { qty: '', note: { text: '' }, name: 'Ada' }
@@ -324,4 +324,35 @@ test('#1012: typed: an empty field is undefined for the schema and submit; the s
     expect(got).toEqual([want, want])
     expect(values.get()).toEqual({ qty: '', note: { text: '' }, name: 'Ada' })
   }
+})
+
+// #1711 review: emptiness is the bound value's, once per path, not each element's: a radio group's options each carry
+// its path, and one with value="" mustn't empty the picked one
+test('#1711 review: typed: a radio group with an empty option keeps the picked value; an empty group is undefined', async () => {
+  type V = { plan: string; size: string; tags: string[] }
+  document.body.innerHTML = `<form data-cl-form="0"><input type="radio" value="" data-cl-path="plan"><input type="radio" value="pro" checked data-cl-path="plan"><input type="radio" value="s" data-cl-path="size"><input type="checkbox" value="" data-cl-path="tags"><button>Send</button></form>`
+  const got: unknown[] = []
+  const f = form(state<V>({ plan: 'pro', size: '', tags: [] }), { typed: true, submit: (v) => { got.push(v) } } as FormOptions<V, V, true>)
+  scope(() => connect(document.body, 0, () => f))
+  expect(await f.submit()).toBe(true)
+  expect(got).toEqual([{ plan: 'pro', size: undefined, tags: [] }])
+})
+
+// #1711 review: with typed: true, submit's values say what they are: a text field may be undefined, a number field
+// typed number | '' is number | undefined, nested fields and rows too; without typed, the declared type. A schema's
+// output stays the schema's.
+test('#1711 review: typed: true types submit\'s values with empty fields as undefined', () => {
+  type V = { note: string; qty: number | ''; lines: { item: string }[]; when: Date; ok: boolean }
+  const values = state<V>({ note: '', qty: '', lines: [], when: new Date(0), ok: false })
+  form(values, { typed: true, submit: (v, parsed) => {
+    expectTypeOf(v.note).toEqualTypeOf<string | undefined>()
+    expectTypeOf(v.qty).toEqualTypeOf<number | undefined>()
+    expectTypeOf(v.lines[0]!.item).toEqualTypeOf<string | undefined>()
+    expectTypeOf(v.when).toEqualTypeOf<Date>()
+    expectTypeOf(v.ok).toEqualTypeOf<boolean>()
+    expectTypeOf(parsed).toEqualTypeOf(v)
+  } })
+  form(values, { submit: (v) => { expectTypeOf(v.note).toEqualTypeOf<string>() } })
+  const schema = { '~standard': { version: 1 as const, vendor: 't', validate: () => ({ value: { n: 1 } }) } }
+  form(values, { typed: true, schema, submit: (_v, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ n: number }>() } })
 })

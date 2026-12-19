@@ -2,7 +2,7 @@
 // TypeScript that has the same meaning (@if → if, @for → for…of, a component → an object typed as its Inputs), and
 // every copied span is recorded so tsc's errors can be mapped back to the template. Pure: string in, string out.
 import { bindable, fragmentRoot } from '../compiler/parse.ts'
-import { ARIA, extendedAttrs, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
+import { ARIA, extendedAttrs, HTML_ATTRS, knownElement, propertyOf, ROLES } from '../compiler/element-attrs.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
 import { parseExpressionAt } from 'acorn'
 import { routeFromFile } from '../server/handler.ts'
@@ -181,11 +181,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // is read as true or false, so it takes anything.
   emit(`export type __cl_Class = ${text} | readonly __cl_Class[] | { [name: string]: unknown }\n`)
   // style (#404): a string, an object of properties (or an array of those); one property ([style.x]) takes text.
-  emit(`export type __cl_Style = ${text} | __cl_Style[] | { [property: string]: ${text} }\n`)
+  emit(`export type __cl_Style = ${text} | readonly __cl_Style[] | { readonly [property: string]: ${text} }\n`)
   // An element spread (#830·P9): its keys are that element's attribute names (the DOM's property names lowercased,
   // without handlers and the ones whose attribute is spelt otherwise: className, htmlFor), each taking what [name]
   // takes; class, style, for, data-* and aria-* too. An element the DOM doesn't know takes anything.
-  emit(`type __cl_Spread<T extends string> = T extends keyof HTMLElementTagNameMap ? { [K in keyof HTMLElementTagNameMap[T] as K extends 'className' | 'htmlFor' | 'style' | 'innerHTML' | 'outerHTML' | 'innerText' | 'outerText' | 'textContent' ? never : HTMLElementTagNameMap[T][K] extends ((...a: never[]) => unknown) | null ? never : K extends string ? Lowercase<K> : never]?: HTMLElementTagNameMap[T][K] extends boolean ? boolean | null | undefined : ${text} } & { class?: __cl_Class; style?: __cl_Style; for?: ${text}; [name: \`data-\${string}\`]: unknown; [name: \`aria-\${string}\`]: unknown } : { [name: string]: unknown }\n`)
+  emit(`type __cl_Spread<T extends string> = T extends keyof HTMLElementTagNameMap ? { [K in keyof HTMLElementTagNameMap[T] as K extends 'className' | 'htmlFor' | 'style' | 'innerHTML' | 'outerHTML' | 'innerText' | 'outerText' | 'textContent' ? never : HTMLElementTagNameMap[T][K] extends ((...a: never[]) => unknown) | null ? never : K extends string ? Lowercase<K> : never]?: HTMLElementTagNameMap[T][K] extends boolean ? boolean | null | undefined : ${text} } & { class?: __cl_Class; style?: __cl_Style; for?: ${text}; [name: \`data-\${string}\`]: unknown; [name: \`aria-\${string}\`]: unknown } & { [K in __cl_HtmlAttr]?: ${text} } : { [name: string]: unknown }\n`)
+  // HTML's attribute names (#1711 review): those without a reflected property (itemprop, itemscope) are a spread's too
+  emit(`type __cl_HtmlAttr = ${[...HTML_ATTRS].filter((a) => !/^(class|style|for)$/.test(a)).map((a) => `'${a}'`).join(' | ')}\n`)
   emit(`type __cl_AttrOf<T extends string, P extends string> = P extends '...' ? __cl_Spread<T> | null | undefined : P extends 'class' ? __cl_Class : P extends \`class.\${string}\` ? unknown : P extends 'style' ? __cl_Style : T extends keyof HTMLElementTagNameMap ? P extends keyof HTMLElementTagNameMap[T] ? (HTMLElementTagNameMap[T][P] extends boolean ? boolean | null | undefined : ${text}) : ${text} : ${text}\n`)
   emit('declare function __cl_attr<T extends string, P extends string>(value: __cl_AttrOf<T, P>): void\n')
   // A binding the browser sets as a property (#831): the DOM's type for it; on a custom element, its declared one

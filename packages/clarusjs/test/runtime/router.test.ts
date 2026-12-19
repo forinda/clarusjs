@@ -481,3 +481,36 @@ test('#896·9: matchRoute: an escaped slash, backslash or NUL in a param matches
   for (const bad of ['/app/a%2Fb', '/app/a%5cb', '/app/a%00b', '/app/x%2F41']) expect(matchRoute(table, bad)).toBeUndefined() // %2F41: not read as %41
   expect(matchRoute(table, '/app/a%20b')).toEqual({ r: '/render/app-id.js', params: { id: 'a b' } })
 })
+
+// #1711 review: show()'s gate runs the beforeSwap hooks and starts the view transition: once per navigation. The check
+// after the sheets load is its own, without side effects.
+test('#1711 review: show() calls its gate once, and its page still goes in', async () => {
+  const gate = vi.fn(() => true)
+  const load = async () => ({ render: () => '<html><head><link rel="stylesheet" href="/s.css"></head><body><h1>In</h1></body></html>' })
+  expect(await show(...at('http://x/app/'), gate, undefined, load)).toBe(true)
+  expect(gate).toHaveBeenCalledTimes(1)
+  expect(document.body.textContent).toBe('In')
+})
+
+// #1711 review: overtaken while its sheets load, a navigation changes nothing else either: title, <html> attributes and
+// the head's keyed tags stay the page's
+test('#1711 review: an overtaken navigation leaves the title, <html> attributes and head tags alone', async () => {
+  document.title = 'Now'
+  document.documentElement.setAttribute('lang', 'en')
+  document.head.insertAdjacentHTML('beforeend', '<meta name="description" content="now">')
+  await swapIn(doc('<html lang="fr"><head><title>Late</title><meta name="description" content="late"><link rel="stylesheet" href="/slow2.css"></head><body><h1>Late</h1></body></html>'), '%s', () => false)
+  expect([document.title, document.documentElement.lang, document.head.querySelector('meta[name=description]')!.getAttribute('content')]).toEqual(['Now', 'en', 'now'])
+})
+
+// #1711 review: a new sheet goes in before the kept one that follows it in the destination, so the cascade is the
+// page's: A has blue; B has red, then that blue: red goes before blue, and blue (kept, not moved) wins as on a load.
+// <cl-head> styles too.
+test('#1711 review: a client navigation puts new sheets in the destination\'s order around kept ones', async () => {
+  const sheets = () => [...document.head.querySelectorAll('link[rel=stylesheet], style')].map((e) => e.getAttribute('href') ?? e.textContent)
+  for (const e of document.head.querySelectorAll('link, style')) e.remove()
+  await swapIn(doc('<html><head><style>.x{color:blue}</style><link rel="stylesheet" href="/k.css"></head><body></body></html>'))
+  const blue = document.head.querySelector('style')
+  await swapIn(doc('<html><head><style>.x{color:red}</style><style>.x{color:blue}</style><link rel="stylesheet" href="/n.css"><link rel="stylesheet" href="/k.css"></head><body><cl-head data-cl-page><style>.y{}</style></cl-head></body></html>'))
+  expect(sheets()).toEqual(['.x{color:red}', '.x{color:blue}', '/n.css', '/k.css', '.y{}'])
+  expect(document.head.querySelector('style:nth-of-type(2)')).toBe(blue) // kept in place, not moved
+})

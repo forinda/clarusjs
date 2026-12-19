@@ -588,10 +588,14 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
   if (!els.length) return
   let types = registry.get(root)
   if (!types) registry.set(root, (types = new Map()))
-  let handlers = types.get(type)
-  if (!handlers) {
-    const own: WeakMap<EventTarget, Handlers> = (handlers = new WeakMap())
-    types.set(type, own)
+  // One registry per type, passive or not (#1711 review): handlers run in path order whichever way they listen. a, p:
+  // an ordinary, a passive root listener is in; s takes away the target listener still waiting (see below).
+  let own = types.get(t!) as (WeakMap<EventTarget, Handlers> & { a?: 1; p?: 1; s?: () => void }) | undefined
+  if (!own) types.set(t!, (own = new WeakMap()))
+  const handlers = own
+  const mode = passive ? 'p' : 'a'
+  if (!own[mode]) {
+    own[mode] = 1
     // Two listeners (#832): one catching events that don't bubble (focus, mouseenter, a default CustomEvent, media
     // events) on the way down, one for the rest as they bubble.
     const go = (e: Event) => {
@@ -605,7 +609,7 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
             // listener of their own (and as check types it).
             Object.defineProperty(e, 'currentTarget', { value: at, configurable: true })
             // One element's handlers share its scope: once one disposes it, the list is empty and the rest don't run.
-            for (const h of own.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
+            for (const h of handlers.get(at) ?? []) try { h(e, at as Element) } catch (err) { reportError(err) }
             if (at === root || e.cancelBubble) break
           }
         })
@@ -614,12 +618,17 @@ export function on(ctx: Ctx, index: number, type: string, fn: (e: Event, el: Ele
       }
     }
     for (const c of [0, 1]) root.addEventListener(t!, (e) => {
-      if (e.bubbles == !!c) return
+      // with ordinary handlers too, the ordinary listener runs them all: a passive one can't prevent for them
+      if (e.bubbles == !!c || (passive && handlers.a)) return
       // One that doesn't bubble is caught here on its way down (#832·8): its handlers run at its target, after the
-      // target's own listeners ([use], a widget), so a .stop there leaves those alone. Once: if the event never gets
-      // there (stopped further out), the next one of its type takes the listener away, running nothing.
-      if (!e.bubbles) e.target!.addEventListener(t!, (x) => x == e && go(e), { once: true })
-      else go(e)
+      // target's own listeners ([use], a widget), so a .stop there leaves those alone. One waits at a time: if the
+      // event never gets there (stopped further out), the next one takes it away.
+      if (e.bubbles) return go(e)
+      const at = e.target!
+      const run = (x: Event) => { handlers.s!(); x == e && go(e) }
+      handlers.s?.()
+      handlers.s = () => at.removeEventListener(t!, run)
+      at.addEventListener(t!, run, { passive: !!passive })
     }, { capture: !!c, passive: !!passive })
   }
   // A handler runs in the scope it was wired in (#1299): what it creates (an effect, onDispose) ends with its island,

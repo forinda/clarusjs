@@ -743,3 +743,23 @@ test('#912 P5: @for: entering rows get --cl-enter, their index among the rows en
   press(island, 'add')
   expect(at(12)).toBe('0') // a new update counts from 0
 })
+
+// #1711 review: transform: none is no transform to keep: `translate(…) none` isn't a transform, and the row would jump
+test('#1711 review: @for: a moved row with transform: none gets a plain inverse translate, and none back', async () => {
+  const restore = stubLayout()
+  try {
+    const island = await mount(list())
+    for (const li of island.querySelectorAll<HTMLElement>('li')) li.style.transform = 'none'
+    // the inverses are in place while the move's layout is read
+    const seen: string[] = []
+    Object.defineProperty(document.body, 'offsetHeight', { configurable: true, get: () => (seen.push(...[...island.querySelectorAll<HTMLElement>('li.list-move, li')].map((li) => li.style.transform)), 0) })
+    press(island, 'rev')
+    delete (document.body as { offsetHeight?: number }).offsetHeight
+    expect(seen.some((t) => t.startsWith('translate('))).toBe(true)
+    expect(seen.some((t) => / none/.test(t))).toBe(false)
+    const moved = [...island.querySelectorAll<HTMLElement>('li')].filter((li) => li.classList.contains('list-move'))
+    expect(moved.map((li) => li.style.transform)).toEqual(['none', 'none'])
+  } finally {
+    restore()
+  }
+})

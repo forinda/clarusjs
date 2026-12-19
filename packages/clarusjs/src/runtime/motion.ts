@@ -359,7 +359,7 @@ export function transitionFor(ctx: Ctx, index: number, list: () => unknown, keyO
       for (const m of moved) {
         const s = m[0].style
         m.push(s.transform, s.transitionDuration)
-        s.transform = `translate(${m[1]}px, ${m[2]}px) ${m[3]}`
+        s.transform = `translate(${m[1]}px, ${m[2]}px) ${m[3] == 'none' ? '' : m[3]}` // none isn't one to keep (#1711 review)
         s.transitionDuration = '0s'
       }
       void document.body.offsetHeight // the inverse transforms take effect before the move starts

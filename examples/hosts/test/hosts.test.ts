@@ -57,6 +57,12 @@ describe.each(hosts)('%s', (_name, start, skip) => {
     expect([file.status, await file.text()]).toEqual([200, 'a hundred percent\n'])
   })
 
+  test.skipIf(skip)('a file with a reserved character in its name, escaped (#1711 review: hash#.txt as /hash%23.txt)', async () => {
+    const file = await at('/hash%23.txt')
+    expect([file.status, await file.text()]).toEqual([200, 'a hash\n'])
+    expect((await at('/..%2Fpackage.json')).status).toBeGreaterThanOrEqual(400) // an escaped slash still leaves nothing
+  })
+
   test.skipIf(skip)('a page built ahead, at its address without a slash, as HTML', async () => {
     const about = await at('/about')
     expect([about.status, about.headers.get('content-type')?.split(';')[0], (await about.text()).includes('About</h1>')]).toEqual([200, 'text/html', true])

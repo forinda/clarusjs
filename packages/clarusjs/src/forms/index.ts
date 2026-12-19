@@ -8,7 +8,7 @@ import { keepSlots, marked, openSlots, owner } from '../runtime/dom.ts'
 import { browser } from '../runtime/env.ts'
 import type { Form, FormError, FormOptions } from './types.ts'
 
-export type { Form, FormError, FormOptions, Path, StandardSchema } from './types.ts'
+export type { Form, FormError, FormOptions, Path, StandardSchema, Typed } from './types.ts'
 
 type Engine<T> = Form<T> & { connect(el: Element): () => void }
 
@@ -86,7 +86,7 @@ function pathOf(field: Element, root: Element): string {
  * @stability stable
  * @see https://clarusjs.com/reference/forms#form
  */
-export function form<T extends object, Out = T>(values: Signal<T> | T, options: FormOptions<T, Out> = {}): Form<T> {
+export function form<T extends object, Out = T, Y extends boolean = false>(values: Signal<T> | T, options: FormOptions<T, Out, Y> = {}): Form<T> {
   // On the server (a plain value from the compiler, or a store's signal in a module) it only renders.
   if (!browser || !values || typeof (values as Signal<T>).get !== 'function') return inert<T>()
   const signal = values as Signal<T>
@@ -202,8 +202,9 @@ export function form<T extends object, Out = T>(values: Signal<T> | T, options: 
   }
 
   /** Run the schema (latest check wins); resolves once its result is applied. A schema that throws or rejects fails. */
-  // #1012, typed: an empty field's value is undefined for the schema and submit (the state keeps '')
-  const typed = (v: T): T => (options.typed ? fields().reduce((o, { el, path }) => (el.value ? o : blank(o, path.split('.'))), v as unknown) : v) as T
+  // #1012, typed: an empty field's value is undefined for the schema and submit (the state keeps ''). Empty is the bound
+  // value, '' (a radio group's options share its path: one option's own value says nothing about the group's)
+  const typed = (v: T): T => (options.typed ? fields().reduce((o, { path }) => (read(o, path) === '' ? blank(o, path.split('.')) : o), v as unknown) : v) as T
   async function check(): Promise<void> {
     const schema = options.schema
     if (!schema) return
@@ -511,7 +512,7 @@ export function form<T extends object, Out = T>(values: Signal<T> | T, options: 
         }
         const sent = untrack(() => signal.get())
         const values = typed(sent)
-        const answer = await options.submit?.(values, (parsed ? parsed[1] : values) as never)
+        const answer = await options.submit?.(values as never, (parsed ? parsed[1] : values) as never)
         // Errors for values changed while the server answered are about values no longer there: dropped.
         const now = untrack(() => signal.get())
         const errors = Object.entries(answer?.errors ?? {}).filter(([path]) => !path || read(now, path) === read(sent, path))

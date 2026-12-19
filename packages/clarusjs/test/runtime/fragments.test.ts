@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // #36: fragment navigation swaps the page's region, keeps persisted elements, and lets islands attach.
 import { afterEach, expect, test, vi } from 'vitest'
-import { swap as swapIn } from '../../src/runtime/fragments.ts'
+import { pick as fragmentsPick, swap as swapIn } from '../../src/runtime/fragments.ts'
 import { onNavigate } from '../../src/runtime/navigate.ts'
 
 // Current unless a test says otherwise (the navigator always passes both)
@@ -315,12 +315,12 @@ test('#904·5: data-cl-reload, rel="external" and file URLs are not taken over',
     document.body.innerHTML = `<a href="/next/" ${attrs}><span>go</span></a>`
     return document.querySelector('span')!
   }
-  const taken = (url: string, source?: Element) => {
+  const taken = (url: string, source?: Element, by: Parameters<typeof onNavigate>[1] = fragmentsPick) => {
     const { e } = navigateEvent(url, [])
     let intercepted = false
     e.intercept = () => { intercepted = true }
     ;(e as { sourceElement?: Element }).sourceElement = source
-    onNavigate(e as never, () => () => Promise.resolve())
+    onNavigate(e as never, by)
     return intercepted
   }
   expect(taken('http://x/next/', link(''))).toBe(true)
@@ -329,6 +329,9 @@ test('#904·5: data-cl-reload, rel="external" and file URLs are not taken over',
   expect(taken('http://x/next/', link('data-cl-reload'))).toBe(false)
   expect(taken('http://x/next/', link('rel="noopener external"'))).toBe(false)
   for (const file of ['http://x/feed.xml', 'http://x/notes/file.txt?x=1', 'http://x/a.pdf']) expect([file, taken(file)]).toEqual([file, false])
+  // A client route's dotted param is the router's to take (#1711 review): only the fragment navigator skips files
+  expect(taken('http://x/users/john.smith', undefined, () => () => Promise.resolve())).toBe(true)
+  expect(taken('http://x/users/john.smith', link('data-cl-reload'), () => () => Promise.resolve())).toBe(false)
 })
 
 // #903·2: a kept island, and each island in a kept element, gets the props the new page rendered it with, in place
@@ -343,6 +346,22 @@ test('#903·2: kept islands take the new page\'s props in place', async () => {
     await swap(new URL('http://x/two'), async () => new Response('<title>Two</title><main data-cl-swap><cl-island c="badge" p="{&quot;label&quot;:&quot;Two&quot;}" data-cl-persist="badge"></cl-island><div data-cl-persist="side"><cl-island c="nav" p="{&quot;at&quot;:2}"></cl-island></div></main>'))
     expect(updates).toEqual([['b', '{"label":"Two"}'], ['s', '{"at":2}']])
     expect(document.querySelector('#b')).not.toBeNull() // the same element, kept
+  } finally {
+    g.__clUpdate = before
+  }
+})
+
+// #1711 review: islands in a kept element pair with the new page's by component, not by place: [A, B] kept, the new
+// page rendering only B, B gets B's props
+test('#1711 review: a kept element\'s islands pair by component when a sibling is gone', async () => {
+  const updates: [string, string][] = []
+  const g = globalThis as { __clUpdate?: unknown }
+  const before = g.__clUpdate
+  g.__clUpdate = (el: Element, next: Element) => el.localName == 'cl-island' && el.getAttribute('c') == next.getAttribute('c') && (updates.push([el.id, next.getAttribute('p')!]), true)
+  try {
+    document.body.innerHTML = '<main data-cl-swap><div data-cl-persist="side"><cl-island id="a" c="a" p="{}"></cl-island><cl-island id="b" c="b" p="{}"></cl-island></div></main>'
+    await swap(new URL('http://x/two'), async () => new Response('<title>Two</title><main data-cl-swap><div data-cl-persist="side"><cl-island c="b" p="{&quot;at&quot;:2}"></cl-island></div></main>'))
+    expect(updates).toEqual([['b', '{"at":2}']])
   } finally {
     g.__clUpdate = before
   }

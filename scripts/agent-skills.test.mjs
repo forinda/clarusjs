@@ -18,6 +18,9 @@ test('skills from CRLF briefs in a folder with a space: generated, fresh, valid 
   cpSync(new URL('agent-skills.mjs', here), join(root, 'scripts/agent-skills.mjs'))
   const agents = new URL('../.claude/agents/', import.meta.url)
   for (const f of readdirSync(agents)) writeFileSync(join(root, '.claude/agents', f), readFileSync(new URL(f, agents), 'utf8').replace(/\r?\n/g, '\r\n'))
+  // a quoted description in the brief: the skill's is its value, without the quotes
+  writeFileSync(join(root, '.claude/agents/quoted.md'), '---\r\nname: quoted\r\ndescription: "A long description: for a tooling agent."\r\n---\r\nBody\r\n')
+  writeFileSync(join(root, '.claude/agents/single.md'), "---\nname: single\ndescription: 'It''s quoted: once, in single quotes'\n---\nBody\n")
   const run = (...args) => execFileSync(process.execPath, [join(root, 'scripts/agent-skills.mjs'), ...args], { encoding: 'utf8' })
   run()
   run('--check') // throws while stale
@@ -27,4 +30,7 @@ test('skills from CRLF briefs in a folder with a space: generated, fresh, valid 
     assert.equal(front.name, name)
     assert.ok(front.description.length > 20, name)
   }
+  const desc = (n) => parse(/^---\n([\s\S]*?)\n---\n/.exec(readFileSync(join(root, '.claude/skills', n, 'SKILL.md'), 'utf8'))[1]).description
+  assert.equal(desc('quoted'), 'A long description: for a tooling agent.')
+  assert.equal(desc('single'), "It's quoted: once, in single quotes")
 })

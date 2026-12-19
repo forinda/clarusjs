@@ -49,6 +49,7 @@ export async function show(
   signal?: AbortSignal,
   load: (src: string) => Promise<Page> = (src) => import(/* @vite-ignore */ src),
 ): Promise<boolean> {
+  const id = latest
   const [page, props] = await Promise.all([
     load(found.r),
     // <path>/ and <path> both ask for <path>/__data.json. A redirect isn't followed (#1543): it's another page's data.
@@ -60,7 +61,8 @@ export async function show(
   if (!(await isCurrent())) return false
   // The head stays (its stylesheets are every client page's, linked by the shell); the title gets the site's
   // titleTemplate, from the shell (always set: '%s' without one).
-  await swapIn(doc, document.getElementById('cl-routes')!.dataset.title, isCurrent)
+  // After its sheets load, a check without the gate's side effects (#1711 review: the gate runs beforeSwap once)
+  await swapIn(doc, document.getElementById('cl-routes')!.dataset.title, () => latest == id && !signal?.aborted)
   return true
 }
 
@@ -76,13 +78,30 @@ let added: Element[] = []
 const key = (e: Element) => ((e as HTMLMetaElement).name && (e as HTMLMetaElement).name + e.getAttribute('media')) || e.getAttribute('property') || (e as HTMLLinkElement).rel == 'canonical'
 
 export async function swapIn(doc: Document, template = '%s', isCurrent: () => Promise<boolean> | boolean = () => true): Promise<void> {
+  // The page's own tags (data-cl-page) last, so they win over its layouts' whatever the order, as on the server (#850·5)
+  const own = 'cl-head[data-cl-page]>'
+  const tags = [...doc.querySelectorAll('head>:is(meta,style,link[rel=stylesheet]),cl-head:not([data-cl-page])>:not(title)'), ...doc.querySelectorAll(own + ':not(title)')]
+  // Its layouts' head stylesheets (#1678) go in first and load before anything else changes: no moment unstyled. One
+  // already in the head (the shell's, the last page's, one another navigation put in, still loading) is waited for as
+  // it is. What goes in counts as added, so the navigation that overtakes this one takes it out; overtaken, this one
+  // changes nothing else (#1711 review): not the title, <html>'s attributes or the head's other tags.
+  // A new one goes in before the kept one that follows it in the page (#1711 review), so the cascade is the page's;
+  // a kept one isn't moved (moving a <link> re-creates its sheet).
+  // ponytail: kept sheets in another order among themselves stay in the last page's; moveBefore() once it's everywhere.
+  const sheets = tags.filter((t) => t.matches('style,link[rel=stylesheet]')), kept = sheets.map((t) => [...document.head.children].find((e) => e.isEqualNode(t)))
+  await Promise.all(sheets.map((t, i) => {
+    let l = kept[i] as (Element & { l?: Promise<unknown> }) | undefined
+    // listening before it goes in: a cached sheet can load as it's added
+    if (!l) (l = t.cloneNode(true) as Element), t.localName == 'link' && (l.l = new Promise((done) => ['load', 'error'].map((e) => l!.addEventListener(e, done)))), document.head.insertBefore(l, kept.find((e, j) => j > i && e) ?? null), added.push(l)
+    return l.l
+  }))
+  if (!(await isCurrent())) return
   const root = document.documentElement
   for (const { name } of [...root.attributes]) root.removeAttribute(name)
   for (const { name, value } of [...doc.documentElement.attributes]) root.setAttribute(name, value)
   newRoot(root)
-  // The page's own tags (data-cl-page) last, so they win over its layouts' whatever the order, as on the server (#850·5);
   // its own <title> is used as written, or with the template for <title template> (not template="false")
-  const own = 'cl-head[data-cl-page]>', t = doc.querySelector<HTMLTitleElement>(own + 'title')
+  const t = doc.querySelector<HTMLTitleElement>(own + 'title')
   document.title = t && !t.matches('[template]:not([template=false]),[data-cl-template]') ? t.text : template.replace('%s', () => (t ? t.text : doc.title)) // before islands attach: the loader announces it
   // The page's <cl-head> tags and its own head's <meta>s (a layout's description, its viewport) go into the head, as on
   // a full load (server/head.ts), in place of the head's tags with the same key (description, canonical, og:*…; the
@@ -91,28 +110,14 @@ export async function swapIn(doc: Document, template = '%s', isCurrent: () => Pr
   // ponytail: what they replaced isn't put back (it was the shell's: the first page's own, or a site default), so a
   // page that doesn't set a key has none after a navigation, never another page's; keep the replaced tags to restore site defaults.
   const site = document.head.querySelector('meta[name=viewport]')
-  // Its layouts' head stylesheets too (#1678): one already in the head (the shell's, the last page's) stays as it is, so
-  // nothing flashes unstyled; the last page's others leave once the new ones are in.
   const next: Element[] = []
-  const loading: (Promise<unknown> | undefined)[] = []
   // one at a time, so a <cl-head> tag (after the page head's) replaces the one put in just before it with the same key
-  // ponytail: a new sheet goes at the head's end, after any kept one; the cascade follows the page's order only when
-  // its kept sheets come first (fragments.ts inserts in order; the router's budget has no room for it).
-  for (const t of [...doc.querySelectorAll('head>:is(meta,style,link[rel=stylesheet]),cl-head:not([data-cl-page])>:not(title)'), ...doc.querySelectorAll(own + ':not(title)')]) {
+  for (const t of tags) {
     let same: Element | undefined
     for (const e of document.head.querySelectorAll('*')) e.isEqualNode(t) ? (same = e) : e != site && key(t) && key(t) == key(e) && e.remove()
-    // a sheet keeps its load (or error) on itself: one another navigation put in, still loading, is waited for too
-    const l = (same ?? t) as Element & { l?: Promise<unknown> }
-    if (!same && t.matches('link[rel=stylesheet]')) l.l = new Promise((done) => ['load', 'error'].map((e) => t.addEventListener(e, done)))
-    loading.push(l.l)
     // the site's viewport is never the page's to take out
     same !== site && next.push(same ?? (document.head.append(t), t))
   }
-  // The new sheets loaded before the old ones leave and the body changes: no moment unstyled. What this one put in
-  // counts as added meanwhile, so the navigation that overtakes it takes it out again; overtaken, it stops there.
-  added = [...added, ...next]
-  await Promise.all(loading)
-  if (!(await isCurrent())) return
   for (const e of added) next.includes(e) || e.remove()
   added = next
   for (const e of doc.querySelectorAll('cl-head')) e.remove()

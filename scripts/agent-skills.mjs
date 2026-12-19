@@ -19,7 +19,9 @@ for (const file of readdirSync(agents).filter((f) => f.endsWith('.md')).sort()) 
   // a description may be quoted in the brief; JSON-quoted in the skill, so ': ' in it stays valid YAML
   const field = (k) => new RegExp(`^${k}:\\s*(.*)$`, 'm').exec(m[1])?.[1]?.trim()
   const name = field('name') ?? file.replace(/\.md$/, '')
-  const description = field('description')
+  // a quoted scalar is its value: "…" as JSON (YAML's double quotes are JSON's escapes), '…' with '' for '
+  const raw = field('description')
+  const description = raw?.startsWith('"') ? JSON.parse(raw) : raw?.startsWith("'") ? raw.slice(1, -1).replaceAll("''", "'") : raw
   if (!description) throw new Error(`${file}: no description`)
   want.set(name, `---
 name: ${name}

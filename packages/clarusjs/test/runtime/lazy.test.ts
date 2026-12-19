@@ -421,3 +421,37 @@ test('#923: online, an island whose chunk fails to load reloads the page once; o
   expect(reload).not.toHaveBeenCalled()
   error.mockRestore()
 })
+
+// #1711 review: the reload is for the page the island is on: one that left (a navigation took its page away) while its
+// import failed reloads nothing. Recording stops first, so a reload a beforeunload handler cancels leaves the island's
+// native fallback working. Each URL reloads once per tab session, however many others did meanwhile.
+test('#1711 review: no reload for an island that left; recording stopped first; once per URL, not per last URL', async () => {
+  const reload = vi.fn()
+  const loc = Object.assign(new URL('http://x/a'), { reload })
+  vi.stubGlobal('location', loc)
+  vi.stubGlobal('navigator', { ...navigator, onLine: true })
+  sessionStorage.clear()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  // left before its import failed
+  await page(`@import counter from './counter.tscl'\n<counter attach="interaction" />`)
+  let fail!: (e: unknown) => void
+  await attachAll(document, () => new Promise((_, no) => (fail = no)))
+  button().click()
+  document.querySelector('cl-island')!.remove()
+  fail(new TypeError('Failed to fetch dynamically imported module'))
+  await flush(); await flush()
+  expect(reload).not.toHaveBeenCalled()
+  // a, b, a: two reloads, and recording stopped after each (the island's click goes natively after)
+  for (const href of ['http://x/a', 'http://x/b', 'http://x/a']) {
+    loc.href = href
+    await page(`@import counter from './counter.tscl'\n<counter attach="interaction" />`)
+    await attachAll(document, async () => { throw new TypeError('Failed to fetch dynamically imported module') })
+    button().click()
+    await flush(); await flush()
+    const later = new MouseEvent('click', { bubbles: true, cancelable: true })
+    button().dispatchEvent(later)
+    expect(later.defaultPrevented).toBe(false) // not held: the recording is gone
+  }
+  expect(reload).toHaveBeenCalledTimes(2)
+  error.mockRestore()
+})
