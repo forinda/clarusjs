@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A number or range field bound with `[(value)]` to state typed only as `string` is reported: the field writes numbers.
 - Element spreads (`[...]="{ … }"`) are checked: an unknown attribute name or a wrong value is reported, as for single attributes.
 - The bundled `clarusjs check` warns at an attribute passed to a component that is dropped today (the root writes it, or has its own `[...]`): from the next breaking minor the passed one is kept.
 - The bundled `clarusjs check` warns at a page in a `(name)` folder: from the next breaking minor such a folder is a route group and leaves the URL.

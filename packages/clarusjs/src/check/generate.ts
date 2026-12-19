@@ -765,8 +765,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
             // A radio in a group writes its own value: check that value against the bound type.
             const type = node.attrs.find((x) => x.kind === 'static' && x.name === 'type')
             const own = node.attrs.find((x) => x.kind === 'static' && x.name === 'value')
-            const radio = node.tag === 'input' && a.name === 'value' && type?.kind === 'static' && String(type.value).toLowerCase() === 'radio' && own?.kind === 'static'
-            writable(a, radio ? JSON.stringify(own.value === true ? '' : own.value) : undefined)
+            const kind = node.tag === 'input' && a.name === 'value' && type?.kind === 'static' ? String(type.value).toLowerCase() : ''
+            const radio = kind === 'radio' && own?.kind === 'static'
+            // A number or range field writes numbers (#1012; '' while empty, left out so number state passes)
+            writable(a, radio ? JSON.stringify(own.value === true ? '' : own.value) : kind === 'number' || kind === 'range' ? '0 as number' : undefined)
           }
           else if (a.kind === 'prop' && node.tag === 'slot') {
             continue // data the slot passes to its fill (#455): checked above, any value, whatever its name

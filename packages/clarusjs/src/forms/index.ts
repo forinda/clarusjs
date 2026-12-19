@@ -29,6 +29,9 @@ const dotted = (path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
  * and the walk goes on from that island.
  */
 /** Equal plain values, compared through objects and arrays: a form typed into and back is not dirty. */
+// #1012: the value with the one at `keys` replaced by undefined, copied along the path (the original stays as it is)
+const blank = (v: any, [k, ...rest]: string[]): unknown =>
+  v == null || typeof v != 'object' ? v : Object.assign(Array.isArray(v) ? [...v] : { ...v }, { [k!]: rest.length ? blank(v[k!], rest) : undefined })
 const same = (a: unknown, b: unknown): boolean =>
   a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b) &&
     // Arrays by length too: a sparse one has fewer keys.
@@ -199,12 +202,14 @@ export function form<T extends object, Out = T>(values: Signal<T> | T, options: 
   }
 
   /** Run the schema (latest check wins); resolves once its result is applied. A schema that throws or rejects fails. */
+  // #1012, typed: an empty field's value is undefined for the schema and submit (the state keeps '')
+  const typed = (v: T): T => (options.typed ? fields().reduce((o, { el, path }) => (el.value ? o : blank(o, path.split('.'))), v as unknown) : v) as T
   async function check(): Promise<void> {
     const schema = options.schema
     if (!schema) return
     const seq = ++checkSeq
     try {
-      const input = untrack(() => signal.get())
+      const input = typed(untrack(() => signal.get()))
       let result = schema['~standard'].validate(input)
       // A sync schema's result applies now; an async one's when it answers.
       if (result instanceof Promise) { pending.set(true); result = await result }
@@ -505,7 +510,8 @@ export function form<T extends object, Out = T>(values: Signal<T> | T, options: 
           if (!toFirstError()) return false
         }
         const sent = untrack(() => signal.get())
-        const answer = await options.submit?.(sent, (parsed ? parsed[1] : sent) as never)
+        const values = typed(sent)
+        const answer = await options.submit?.(values, (parsed ? parsed[1] : values) as never)
         // Errors for values changed while the server answered are about values no longer there: dropped.
         const now = untrack(() => signal.get())
         const errors = Object.entries(answer?.errors ?? {}).filter(([path]) => !path || read(now, path) === read(sent, path))

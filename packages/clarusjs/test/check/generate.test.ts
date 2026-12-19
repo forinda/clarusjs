@@ -1160,3 +1160,19 @@ test('#830 P9: an element spread is checked: unknown attribute names and values 
     expect.stringMatching(/^src\/a\.tscl:6:17 .*'string' is not assignable to type 'boolean/),
   ])
 })
+
+// #1012: a number or range field writes numbers (or '' while empty): bound to state typed only as string, it's reported
+test('#1012: [(value)] on a number or range field takes state that holds a number', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  let qty = state(1)
+  let maybe = state<number | ''>('')
+  let text = state('')
+</script>
+<input type="number" [(value)]="qty" /><input type="range" [(value)]="maybe" />
+<input type="number" [(value)]="text" />
+<input [(value)]="text" />
+`,
+  })
+  expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:33 .*'number' is not assignable to type 'string'/)])
+})
