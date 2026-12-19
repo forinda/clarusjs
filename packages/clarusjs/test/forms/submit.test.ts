@@ -305,3 +305,23 @@ test('#857·V5: parsed is typed as the schema\'s output', () => {
   form({ age: '1' }, { schema, submit: (values, parsed) => { expectTypeOf(values).toEqualTypeOf<{ age: string }>(); expectTypeOf(parsed).toEqualTypeOf<{ age: number }>() } })
   form({ age: '1' }, { submit: (_values, parsed) => { expectTypeOf(parsed).toEqualTypeOf<{ age: string }>() } })
 })
+
+// #1012: typed values, opt-in. Number and range fields already write numbers, [(checked)] booleans and date fields
+// ISO strings; with typed, an empty field reaches the schema and submit as undefined, not '' (the state keeps '').
+test('#1012: typed: an empty field is undefined for the schema and submit; the state keeps \'\'', async () => {
+  type Order = { qty: number | ''; note: { text: string }; name: string }
+  for (const typed of [true, false]) {
+    document.body.innerHTML = `<form data-cl-form="0"><input type="number" data-cl-path="qty"><input data-cl-path="note.text"><input required data-cl-path="name" value="Ada"><button>Send</button></form>`
+    const seen: unknown[] = []
+    const schema = { '~standard': { version: 1 as const, vendor: 'test', validate: (v: unknown) => (seen.push(v), { value: v }) } }
+    const got: unknown[] = []
+    const values = state<Order>({ qty: '', note: { text: '' }, name: 'Ada' })
+    const f = form(values, { typed, schema, submit: (v, parsed) => { got.push(v, parsed) } } as FormOptions<Order>)
+    scope(() => connect(document.body, 0, () => f))
+    expect(await f.submit()).toBe(true)
+    const want = typed ? { qty: undefined, note: { text: undefined }, name: 'Ada' } : { qty: '', note: { text: '' }, name: 'Ada' }
+    expect(seen.at(-1)).toEqual(want)
+    expect(got).toEqual([want, want])
+    expect(values.get()).toEqual({ qty: '', note: { text: '' }, name: 'Ada' })
+  }
+})

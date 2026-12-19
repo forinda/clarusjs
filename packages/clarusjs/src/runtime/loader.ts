@@ -122,9 +122,15 @@ async function attachOne(el: Element, load: Load, recorded: ReturnType<typeof re
     const s = el.getAttribute('s')
     state = s === null ? undefined : (parse(s) as Record<string, unknown>)
   } catch (err) {
-    replay(recorded) // no longer held: a link click or a form post happens as without the island (#923)
     loading.delete(el) // network or parse failure: the next attachAll() retries
     console.error(`[clarusjs] island "${el.getAttribute('c')}" failed to load`, err)
+    // Online, a module that won't load is most likely one a deploy removed, this tab being from before it (#923): the
+    // page reloads, to the new build, once per URL per tab session (a chunk really missing doesn't loop). Not over
+    // what goes on natively: a submit or a click in a form (its target is in one), or in a link, is replayed.
+    // ponytail: a guess from TypeError + online (browsers don't say 404); a build id per chunk would know.
+    if (err instanceof TypeError && navigator.onLine && !recorded.events.some((r) => r.target.closest('a[href],form')))
+      try { if (sessionStorage.clReload != location.href) return (sessionStorage.clReload = location.href), location.reload(), 1 } catch {}
+    replay(recorded) // no longer held: a link click or a form post happens as without the island (#923)
     return 1 // to islands it holds content for
   }
   // Taken out while it loaded (a swap, an @if, a row): not wired to detached DOM; put back, the next attachAll retries.

@@ -165,7 +165,7 @@ export const starters: Starter[] = [
     <p>Card •••• {{ order.card.replace(/\\s/g, '').slice(-4) }}</p>
     <div>
       <button type="button" (click)="f.back()">Back</button>
-      <button [disabled]="f.submitting">Place order</button>
+      <button>Place order</button>
     </div>
   </fieldset>
   <p role="status">{{ placed }}</p>

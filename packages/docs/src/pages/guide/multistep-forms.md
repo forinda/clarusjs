@@ -101,7 +101,7 @@ Submit checks every step, not only the last one. With an error anywhere, it goes
 
 ```tscl
 @if (tried && f.errors.length) {
-  <div role="alert">
+  <div class="summary">
     <p>Fix these:</p>
     <ul>
       @for (e of f.errors; track e.path) {
@@ -278,7 +278,7 @@ Here each step is an island of its own, on one store. The `<form>` around them i
 
 - **The step's name:** a `<legend>` (or a heading) for each step. When a step shows, the engine focuses it (making it focusable with `tabindex="-1"` if it isn't), so a screen reader says which step it is ("Step 2 of 2: Your plan"). A step without one focuses its first control.
 - **Where you are:** `aria-current="step"` on the step list's current item. Put the step's number in its legend ("Step 2 of 3") for those who don't see the list.
-- **Errors:** each field gets `aria-invalid` and `aria-describedby` pointing to its message. The summary is `role="alert"`, read as it appears.
+- **Errors:** each field gets `aria-invalid` and `aria-describedby` pointing to its message. The summary is a plain list, not `role="alert"`: the focus move to the first field reads its message, and an alert would talk over it.
 - **Focus after a failed Next or submit** goes to the first field with an error, on its step.
 
 See the [forms reference](/reference/forms#attributes) for every attribute the engine reads and sets.

@@ -1141,3 +1141,38 @@ test('unknownEventMessage reads a name holding the suggestion text', () => {
   const ts = `Type '"nope"' is not assignable to type '"x'. Did you mean z" | "close"'. Did you mean '"close"'?`
   expect(unknownEventMessage({ name: 'nope', owner: '<x-a>' } as never, ts)).toBe('"nope" is not an event of <x-a>: close, x\'. Did you mean z')
 })
+
+// #830·P9: an element spread's keys are attribute names of that element, checked as written one by one: a misspelt
+// name, a DOM property name (className), a handler (onclick) or a wrong value is reported. data-*/aria-* pass.
+test('#830 P9: an element spread is checked: unknown attribute names and values a single attribute would refuse', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  const rest: Record<string, string> = {}
+</script>
+<a [...]="{ href: '/x', 'data-id': '1', 'aria-label': 'x', class: ['a'], style: { color: 'red' }, tabindex: 0 }"></a>
+<a [...]="{ hreff: '/x' }"></a>
+<input [...]="{ disabled: 'nope' }" />
+<p [...]="rest"></p>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:5:13 .*'hreff'/),
+    expect.stringMatching(/^src\/a\.tscl:6:17 .*'string' is not assignable to type 'boolean/),
+  ])
+})
+
+// #1012: a number or range field writes numbers (or '' while empty): bound to state typed only as string, it's reported
+test('#1012: [(value)] on a number or range field takes state that holds a number', () => {
+  const errors = check({
+    'src/a.tscl': `<script lang="ts">
+  let qty = state(1)
+  let maybe = state<number | ''>('')
+  let text = state('')
+</script>
+<input type="number" [(value)]="qty" /><input type="range" [(value)]="maybe" />
+<input type="number" [(value)]="text" />
+<input [(value)]="text" />
+`,
+  })
+  expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:33 .*'number' is not assignable to type 'string'/)])
+})

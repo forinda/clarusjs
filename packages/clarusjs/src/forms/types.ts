@@ -35,6 +35,12 @@ type PathOf<T, D extends number> = [D] extends [never] ? never
 export type FormOptions<T, Out = T> = {
   /** Validates the whole object; its issues land on their fields by path. Sync or async. Its output goes to `submit`. */
   schema?: StandardSchema<Out>
+  /**
+   * Typed values (#1012): an empty field reaches the schema and `submit` as `undefined`, not `''` (the state keeps
+   * `''`). Number and range fields already write numbers, `[(checked)]` booleans, and date fields ISO strings
+   * (`'2026-12-19'`), so a schema can be written for the real types (`z.number().optional()`).
+   */
+  typed?: boolean
   /** When a field's error appears: after it's been left once ('blur', the default), on input, or on submit. */
   show?: 'blur' | 'input' | 'submit'
   /**

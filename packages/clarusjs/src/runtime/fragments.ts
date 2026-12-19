@@ -6,6 +6,8 @@ import { preload, swapped, takeOver } from './navigate.ts'
 import { runScripts } from './scripts.ts'
 
 const region = (doc: Document) => doc.querySelector('[data-cl-swap]') ?? doc.body
+// The element and its islands; __clUpdate refuses one that isn't an attached island (#903·2)
+const islands = (e: Element) => [e, ...e.querySelectorAll('cl-island')]
 const build = (doc: Document) => doc.querySelector<HTMLMetaElement>('meta[name=cl-build]')?.content
 
 /** Fetch the page's fragment and swap it in. Throws its status when there is none to swap in (under 500: the caller then loads the page normally, unreported, #904). */
@@ -57,7 +59,11 @@ export async function swap(
     const at = new Text()
     const live = [...document.querySelectorAll(`[data-cl-persist="${CSS.escape(spot.getAttribute('data-cl-persist')!)}"]`)].find((e) => !kept.has(e))
     // Not a spot inside one already taken (#1512 review): its live element moves in with that one.
-    if (live && doc.contains(spot)) spot.replaceWith(at), kept.set(live, at)
+    if (!live || !doc.contains(spot)) continue
+    spot.replaceWith(at), kept.set(live, at)
+    // Its islands take the props the new page rendered them with, in place, state kept (#903·2), paired in order
+    const mine = islands(live)
+    islands(spot).map((n, i) => mine[i] && (globalThis as { __clUpdate?: (el: Element, next: Element) => boolean }).__clUpdate?.(mine[i], n))
   }
   // Its scripts, taken now: a kept element's, which come in with it, already ran (#1711 review)
   const scripts = [...next.querySelectorAll('script')]

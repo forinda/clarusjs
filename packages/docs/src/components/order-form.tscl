@@ -6,7 +6,7 @@
 <script>
   import { form } from 'clarusjs/forms'
   import { orderSchema } from '~/order.ts'
-  let order = state({ customer: { name: '', email: '' }, lines: [{ id: 1, item: 'Notebook', qty: '1', price: '4' }] })
+  let order = state({ customer: { name: '', email: '' }, lines: [{ id: 1, item: 'Notebook', qty: 1, price: 4 }] })
   const total = derived(() => order.lines.reduce((sum, line) => sum + Number(line.qty) * Number(line.price), 0))
   let sent = state('')
   const f = form(order, {
@@ -24,7 +24,7 @@
     // each line's key, so rows follow their line when one above is removed; worked out from the lines, which an edit
     // in development keeps (a plain counter would start again)
     const id = Math.max(0, ...order.lines.map((l) => l.id)) + 1
-    order = { ...order, lines: [...order.lines, { id, item: '', qty: '1', price: '0' }] }
+    order = { ...order, lines: [...order.lines, { id, item: '', qty: 1, price: 0 }] }
   }
   function removeLine(index) {
     order = { ...order, lines: order.lines.filter((_, i) => i !== index) }
@@ -75,7 +75,7 @@
   </fieldset>
   <p class="order-total">Total: {{ total }}</p>
   <div class="order-actions">
-    <button type="submit" class="primary" [disabled]="f.submitting">Send</button>
+    <button type="submit" class="primary">Send</button>
     <button type="button" class="order-reset" (click)="f.reset(); sent = ''">Reset</button>
     @if (f.dirty) {
       <span class="order-changed">Unsaved changes</span>

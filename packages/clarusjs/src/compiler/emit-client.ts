@@ -168,7 +168,7 @@ function wiring(ir: ComponentIR, scoped: IRNode[], scope: string | undefined, ct
     const guard = guardCode(e.mods ?? [])
     const end = body.includes('//') ? '\n  ' : ' ' // a trailing line comment must not swallow the closing `})`
     const fn = `${handlerAwaits(e.handler) ? 'async ' : ''}(${/__cl_el\b/.test(guard + body) ? '$event, __cl_el' : '$event'}) => { ${guard}${body}${end}}`
-    lines.push(`__cl_on(${ctx}, ${e.index}, ${JSON.stringify(e.type)}, ${e.mods?.some((m) => m.toLowerCase() === 'once') ? `((__cl_done) => ${fn})(false)` : fn})`)
+    lines.push(`__cl_on(${ctx}, ${e.index}, ${JSON.stringify(e.type + (e.mods?.some((m) => m.toLowerCase() === 'passive') ? '.passive' : ''))}, ${e.mods?.some((m) => m.toLowerCase() === 'once') ? `((__cl_done) => ${fn})(false)` : fn})`)
   }
   const fn = (args: string, inner: string[]) =>
     inner.length ? `(${args}) => {\n${inner.map((l) => `      ${l};`).join('\n')}\n    }` : `(${args}) => {}`
