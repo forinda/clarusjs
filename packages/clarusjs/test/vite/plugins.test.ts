@@ -138,7 +138,7 @@ test("adapter: 'netlify' (deprecated) loads @clarusjs/deploy/netlify, with a war
   const warned: string[] = []
   await (await createBuilder({ root, configFile: false, customLogger: { ...quiet, warn: (m: string) => warned.push(m) }, plugins: [clarusjs({ adapter: 'netlify', routes: { '/docs/*': 'server' } })] })).buildApp()
   expect(readFileSync(resolve(root, 'dist/client/stub.txt'), 'utf8')).toBe('netlify')
-  expect(warned).toContain("clarusjs: the adapter option is deprecated: import netlify from '@clarusjs/deploy/netlify' and add netlify() to plugins")
+  expect(warned).toContain("clarusjs: the adapter option is deprecated: import netlify from '@clarusjs/deploy/netlify' and add netlify() to plugins (clarusjs migrate --write does it)")
 }, 120_000)
 
 test("adapter: 'vercel' without @clarusjs/deploy installed: an error with the install line", async () => {

@@ -277,7 +277,7 @@ export async function legacyAdapter(name: string, ctx: Omit<PluginContext, 'adap
   } catch {
     throw new Error(`clarusjs: adapter '${name}' is now in @clarusjs/deploy: install it (pnpm add -D @clarusjs/deploy), then import ${name} from '${id}' and add ${name}() to plugins`)
   }
-  warn(`clarusjs: the adapter option is deprecated: import ${name} from '${id}' and add ${name}() to plugins`)
+  warn(`clarusjs: the adapter option is deprecated: import ${name} from '${id}' and add ${name}() to plugins (clarusjs migrate --write does it)`)
   const make = (await import(pathToFileURL(file).href) as { default: () => unknown }).default
   await setupPlugins([make()], ctx, state)
 }
