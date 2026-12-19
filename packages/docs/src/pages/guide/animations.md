@@ -51,7 +51,7 @@ Try it:
 <enterDemo />
 
 - **It runs on first render too**: an element's first style comes from `@starting-style`, whether `@if` or `@for` inserts it later or the server rendered it, so what the page loads with animates in as well. Scope the rules to a class you add after load if only later insertions should animate.
-- **Each element animates on its own**: give rows a `transition-delay` from a custom property (`style="--i: {{ $index }}"`, `transition-delay: calc(var(--i) * 40ms)`) to stagger them.
+- **Each element animates on its own**: to stagger rows, give them a `transition-delay` from `--cl-enter` {since=0.36.0}, which a row entering a `@transition` list gets: its place among the rows entering in that update, from 0 (`.list-enter-active { transition-delay: calc(var(--cl-enter) * 40ms) }`). A delay from `$index` would hold a row added to the end of a long list back by the whole list. A row moved by FLIP keeps its own inline `transform` and `transition-duration`.
 - **Browsers without `@starting-style`** show the element at once, in its final style: nothing breaks.
 
 ### A flip clock
@@ -141,7 +141,7 @@ Around a `@for`, each row added enters and each row removed leaves, with the sam
 
 clarusjs measures each row before and after the change, puts a moved row back with an inverse `transform`, then takes it off with `-move` added, so your `transition: transform` animates the move. A leaving row is pinned where it was (`position: absolute` at its place and width), so rows removed together each leave from their own spot and the rows below move up at once. Under reduced motion, rows take their places at once. A row whose key comes back while its old copy is still leaving (filtering as you type) shows once: the old copy goes at once and a fresh one enters. `mode` doesn't apply to lists, and `@empty` content comes and goes at once.
 
-`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.7 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
+`@transition` needs an island (a `<script>` or a `@model` input), and wraps one `@if` or one `@for`. The transition code (2.8 KB gzip) loads only in islands that use it. A transition ends when the element's finite animations do, its descendants' included: an infinite one, such as a spinner inside the branch, is not waited for.
 
 ## Page changes: view transitions
 
