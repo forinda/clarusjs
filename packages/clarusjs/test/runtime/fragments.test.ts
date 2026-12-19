@@ -307,3 +307,43 @@ test('#904: swap() sets <html lang> and dir from the new page, and clears them w
     expect(root.lang).toBe('')
   } finally { root.removeAttribute('lang'); root.removeAttribute('dir') }
 })
+
+// #904·5: a link marked data-cl-reload or rel="external", and a URL to a file (a feed, a text file, a PDF), load as the
+// browser loads them: no fragment request first. A page's URL (no extension, or .html) is taken over.
+test('#904·5: data-cl-reload, rel="external" and file URLs are not taken over', () => {
+  const link = (attrs: string) => {
+    document.body.innerHTML = `<a href="/next/" ${attrs}><span>go</span></a>`
+    return document.querySelector('span')!
+  }
+  const taken = (url: string, source?: Element) => {
+    const { e } = navigateEvent(url, [])
+    let intercepted = false
+    e.intercept = () => { intercepted = true }
+    ;(e as { sourceElement?: Element }).sourceElement = source
+    onNavigate(e as never, () => () => Promise.resolve())
+    return intercepted
+  }
+  expect(taken('http://x/next/', link(''))).toBe(true)
+  expect(taken('http://x/next.html')).toBe(true)
+  expect(taken('http://x/v1.2')).toBe(true) // a dot and digits: a version, not a file
+  expect(taken('http://x/next/', link('data-cl-reload'))).toBe(false)
+  expect(taken('http://x/next/', link('rel="noopener external"'))).toBe(false)
+  for (const file of ['http://x/feed.xml', 'http://x/notes/file.txt?x=1', 'http://x/a.pdf']) expect([file, taken(file)]).toEqual([file, false])
+})
+
+// #903·2: a kept island, and each island in a kept element, gets the props the new page rendered it with, in place
+// (the loader's __clUpdate: state and DOM stay), so a layout's <badge data-cl-persist [label]="title"> follows the page.
+test('#903·2: kept islands take the new page\'s props in place', async () => {
+  const updates: [string, string][] = []
+  const g = globalThis as { __clUpdate?: unknown }
+  const before = g.__clUpdate
+  g.__clUpdate = (el: Element, next: Element) => (updates.push([el.id, next.getAttribute('p')!]), true)
+  try {
+    document.body.innerHTML = '<main data-cl-swap><cl-island id="b" c="badge" p="{&quot;label&quot;:&quot;One&quot;}" data-cl-persist="badge"></cl-island><div data-cl-persist="side"><cl-island id="s" c="nav" p="{}"></cl-island></div></main>'
+    await swap(new URL('http://x/two'), async () => new Response('<title>Two</title><main data-cl-swap><cl-island c="badge" p="{&quot;label&quot;:&quot;Two&quot;}" data-cl-persist="badge"></cl-island><div data-cl-persist="side"><cl-island c="nav" p="{&quot;at&quot;:2}"></cl-island></div></main>'))
+    expect(updates).toEqual([['b', '{"label":"Two"}'], ['s', '{"at":2}']])
+    expect(document.querySelector('#b')).not.toBeNull() // the same element, kept
+  } finally {
+    g.__clUpdate = before
+  }
+})

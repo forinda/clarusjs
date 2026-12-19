@@ -30,6 +30,7 @@ type NavigateEvent = {
   signal: AbortSignal
   intercept(options: { handler(): Promise<void>; precommitHandler?(): Promise<void>; scroll?: 'after-transition' | 'manual' }): void
   info?: unknown
+  sourceElement?: Element | null
   scroll(): void
 }
 
@@ -101,6 +102,10 @@ export function onNavigate(e: NavigateEvent, pick: Pick): void {
     return
   }
   const url = new URL(e.destination.url)
+  // A link marked data-cl-reload or rel="external", and a file (a feed, a PDF: an extension other than .html), load as
+  // the browser loads them (#904·5). ponytail: another app on this origin is still asked for its fragment (refused by
+  // its build id, then loaded); a base check would skip the request.
+  if (e.sourceElement?.closest('[data-cl-reload],[rel~=external]') || /\.(?!html?$)[a-z]\w*$/i.test(url.pathname)) return
   const render = url.href != fallback && pick(url)
   if (!render) return
   const id = ++latest
