@@ -165,8 +165,8 @@ test('#1653: the Components and Routes lists can be searched', async ({ page }) 
 
   await panel.getByRole('tab', { name: 'Routes' }).click()
   const routes = panel.getByRole('list', { name: 'Routes' })
-  await expect(routes.getByRole('button')).toHaveCount(5) // /, /admin, /items/[id], /api/items, /api/ping
-  await panel.getByRole('searchbox', { name: 'Search routes' }).fill('get')
+  await expect(routes.getByRole('button')).toHaveCount(6) // /, /admin, /items/[id], /api/items GET and POST (#1726), /api/ping
+  await panel.getByRole('searchbox', { name: 'Search routes' }).fill('ping')
   await expect(routes.getByRole('button')).toHaveText([/^\/api\/ping/])
 })
 
@@ -178,8 +178,8 @@ const runner = async (page: Page, pattern: RegExp) => {
 }
 
 test('#1656: the endpoint runner sends a typed request: a bad body shows the 400\'s issues, a good one the answer', async ({ page }) => {
-  const run = await runner(page, /^\/api\/items/)
-  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveValue('POST')
+  const run = await runner(page, /^\/api\/items endpoint · POST/)
+  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveCount(0) // the row is the method (#1726)
   // prefilled from the body schema: qty's default, and a coerced date as the ISO string it's sent as
   const body = run.getByRole('textbox', { name: 'Body (JSON)' })
   const prefilled = JSON.parse(await body.inputValue())
@@ -198,11 +198,11 @@ test('#1656: the endpoint runner sends a typed request: a bad body shows the 400
 
 test('#1656: a sent request is kept per endpoint; it shows as fetch() and curl, each copied from its tab', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  let run = await runner(page, /^\/api\/items/)
+  let run = await runner(page, /^\/api\/items endpoint · POST/)
   await run.getByRole('textbox', { name: 'Body (JSON)' }).fill('{ "name": "kept", "qty": 5 }')
   await run.getByRole('button', { name: 'Run' }).click()
   await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('201')
-  const fetchCode = 'await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: "{ \\"name\\": \\"kept\\", \\"qty\\": 5 }",\n})'
+  const fetchCode = 'await fetch("/api/items", {\n  method: "POST",\n  headers: {"content-type":"application/json"},\n  body: JSON.stringify({ "name": "kept", "qty": 5 }),\n})' // #1723: a JSON body as the object it is
   await expect(run.getByTestId('code-fetch')).toHaveText(fetchCode)
   await run.getByRole('button', { name: 'Copy fetch' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(fetchCode)
@@ -213,7 +213,7 @@ test('#1656: a sent request is kept per endpoint; it shows as fetch() and curl, 
   await run.getByRole('button', { name: 'Copy curl' }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(curl)
   await page.reload()
-  run = await runner(page, /^\/api\/items/)
+  run = await runner(page, /^\/api\/items endpoint · POST/)
   await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveValue('{ "name": "kept", "qty": 5 }')
 })
 
@@ -243,7 +243,7 @@ test('#1659 review: the bridge carries the app base, so the panel can put it bef
 })
 
 test('the runner\'s shared headers go with every endpoint\'s request (its own headers win), are named under the copy, and are kept', async ({ page }) => {
-  let run = await runner(page, /^\/api\/items/)
+  let run = await runner(page, /^\/api\/items endpoint · POST/)
   await run.locator('summary', { hasText: 'Shared headers' }).click()
   await run.getByRole('textbox', { name: 'Shared headers (JSON)' }).fill('{ "authorization": "Bearer dev", "x-team": "core" }')
   await run.getByRole('textbox', { name: 'Headers (JSON)', exact: true }).fill('{ "x-team": "mine" }')
@@ -336,4 +336,18 @@ test("a plugin's own devtools panel opens from its card on the Plugins tab, in a
   await expect(card.frameLocator('iframe[title="Fixture data"]').getByRole('heading', { name: 'Fixture panel' })).toBeVisible()
   await button.click()
   await expect(card.locator('iframe')).toHaveCount(0)
+})
+
+// #1726: each method an endpoint file exports is its own row, run on its own (not one row with the methods mixed)
+test('#1726: an endpoint file\'s methods are rows of their own, each run alone', async ({ page }) => {
+  const panel = await open(page)
+  await panel.getByRole('tab', { name: 'Routes' }).click()
+  const routes = panel.getByRole('list', { name: 'Routes' })
+  await expect(routes.getByRole('button', { name: /^\/api\/items/ })).toHaveText([/^\/api\/items\s*endpoint · GET$/, /^\/api\/items\s*endpoint · POST$/])
+  await routes.getByRole('button', { name: /^\/api\/items endpoint · GET/ }).click()
+  const run = panel.getByRole('region', { name: 'Run a request' })
+  await expect(run.getByRole('combobox', { name: 'Method' })).toHaveCount(0)
+  await expect(run.getByRole('textbox', { name: 'Body (JSON)' })).toHaveCount(0)
+  await run.getByRole('button', { name: 'Run' }).click()
+  await expect(run.getByRole('region', { name: 'Response' }).getByTestId('status')).toHaveText('200')
 })

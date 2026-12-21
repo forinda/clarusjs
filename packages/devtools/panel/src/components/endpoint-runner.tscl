@@ -13,7 +13,7 @@
   import { bridge } from '#devtools/bridge.ts'
   import { asCurl, asFetch, fillPath, issuesOf, mergeHeaders, readStore, writeStore, sampleOf, statusTone, timingsOf, toQuery, withBase, type EndpointEntry } from '#devtools/runner.ts'
 
-  const props = defProps<{ /** The endpoint's route pattern. */ pattern: string }>()
+  const props = defProps<{ /** The endpoint's route pattern. */ pattern: string; /** Its method (#1726: a row per method); without one, a Method field picks it. */ method?: string }>()
 
   type Method = EndpointEntry['methods'][number]
   type Saved = { params: Record<string, string>; query: string; headers: string; body: string }
@@ -38,15 +38,15 @@
   const KEY = (m: string) => `clarusjs-devtools:run:${props.pattern}:${m}`
   const json = (value: unknown) => JSON.stringify(value, null, 2)
 
-  async function load(pattern: string) {
+  async function load(pattern: string, fixed = '') {
     answer = null
     problem = ''
     shared = readStore(localStorage, SHARED, '{}')
     const entries = await bridge()?.call<EndpointEntry[]>('endpoints').catch(() => [] as EndpointEntry[]) ?? []
-    if (pattern !== props.pattern) return
+    if (pattern !== props.pattern || fixed !== (props.method ?? '')) return
     all.entry = entries.find((e) => e.route === pattern)
     methods = (all.entry?.methods ?? []).map((m) => ({ value: m.method, label: m.method }))
-    prepare(methods.find((m) => m.value !== 'GET')?.value ?? methods[0]?.value ?? 'GET')
+    prepare(fixed || (methods.find((m) => m.value !== 'GET')?.value ?? methods[0]?.value ?? 'GET'))
   }
 
   // The form for a method: the last request sent with it, else its schemas' shape.
@@ -147,13 +147,13 @@
   }
 
   // Another endpoint selected: its methods and form (read outside the effect, so only the pattern is tracked)
-  if (browser) effect(() => { const p = props.pattern; queueMicrotask(() => void load(p)) })
+  if (browser) effect(() => { const p = props.pattern, m = props.method ?? ''; queueMicrotask(() => void load(p, m)) })
 </script>
 
 <section class="dt-run" aria-label="Run a request">
   <form class="dt-card-body dt-run-form" (submit)="send($event)">
     <div class="dt-run-row">
-      @if (methods.length) {
+      @if (methods.length && !props.method) {
         <ui-combobox id="run-method" label="Method" placeholder="Method" [options]="methods" [(value)]="method" (change)="prepare($event.value)" />
       }
       @for (p of params; track p.name) {
