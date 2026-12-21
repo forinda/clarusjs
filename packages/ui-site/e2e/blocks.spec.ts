@@ -332,6 +332,7 @@ test.describe('checkout block', () => {
     await page.getByLabel('City').fill('London')
     await page.getByLabel('State / province').fill('Greater London')
     await page.getByLabel('Postal code').fill('SW1Y 4JH')
+    await expect(page.getByLabel('Country')).toHaveAttribute('autocomplete', 'country') // #858 A6: a browser fills a saved address's country
     await page.getByLabel('Country').selectOption('GB')
     await next(page)
     await page.getByLabel('Name on card').fill('Ada Lovelace')

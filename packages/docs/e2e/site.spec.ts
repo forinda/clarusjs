@@ -2175,6 +2175,8 @@ test('forms without a submit option (#859): the engine checks, then the browser 
 test('#858 A6: the signup demo\'s fields carry autocomplete tokens', async ({ page }) => {
   await page.goto('/guide/multistep-forms')
   for (const [id, token] of [['signup-name', 'name'], ['signup-email', 'email'], ['signup-username', 'username']]) await expect(page.locator('#' + id)).toHaveAttribute('autocomplete', token!)
+  // and each step's legend says where it is, as the guide asks
+  await expect(page.locator('form.steps-form legend')).toHaveText(['Step 1 of 3: Your details', 'Step 2 of 3: Your account', 'Step 3 of 3: Confirm'])
 })
 
 // #1713 review: each address row is its own autocomplete section, so a browser fills one saved address per row
