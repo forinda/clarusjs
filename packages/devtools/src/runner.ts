@@ -53,13 +53,21 @@ export function toQuery(query: unknown): string {
   return s ? `?${s}` : ''
 }
 
+// JSON that pastes as the same object: every number in it reads back as written (9007199254740993 wouldn't: it stays
+// a string; a number inside a string counts too, so such a body is a string, the safe side)
+const isJson = (s: string) => {
+  try { JSON.parse(s) } catch { return false }
+  return /^\s*[[{]/.test(s) && (s.match(/-?\d+(\.\d+)?([eE][+-]?\d+)?/g) ?? []).every((n) => String(Number(n)) === n)
+}
+
 /** The request as a fetch() call to paste. */
 export function asFetch({ method, url, headers, body }: { method: string; url: string; headers: Record<string, string>; body?: string }): string {
   const lines: string[] = []
   if (method !== 'GET') lines.push(`  method: ${JSON.stringify(method)},`)
   if (Object.keys(headers).length) lines.push(`  headers: ${JSON.stringify(headers)},`)
-  // The body as typed, as Run sends it: parsing and re-printing would round big numbers
-  if (body !== undefined) lines.push(`  body: ${JSON.stringify(body)},`)
+  // The body as typed, as Run sends it: parsing and re-printing would round big numbers. JSON goes as the object it
+  // is, in JSON.stringify(), to read and edit (#1723); anything else as a string.
+  if (body !== undefined) lines.push(`  body: ${isJson(body) ? `JSON.stringify(${body.trim().replace(/\n/g, '\n  ')})` : JSON.stringify(body)},`)
   return lines.length ? `await fetch(${JSON.stringify(url)}, {\n${lines.join('\n')}\n})` : `await fetch(${JSON.stringify(url)})`
 }
 
