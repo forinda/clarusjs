@@ -18,7 +18,7 @@ const TS = Parser.extend(tsPlugin() as never)
 export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; /** Destructured, const { name } = defProps<T>(): where the pattern names it. */ bindingStart?: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number; doc?: string }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
-export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** Each factory call's name, where it is (for check's hovers). */ calls: { name: string; start: number }[]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
+export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = defEvents<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** Each factory call's name, where it is, and where its type argument list is (for check's hovers, and so the types it names count as used, #1715). */ calls: { name: string; start: number; typeArgs?: [number, number] }[]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[]; /** Old-name calls (#944) */ old: { name: string; start: number }[] }
 
 // #944: each factory by its name, the old ones (one minor, deprecated) by the new name they stand for.
 export const OLD: Record<string, 'defProps' | 'defModel' | 'defEvents' | 'defContext'> = { props: 'defProps', model: 'defModel', events: 'defEvents', context: 'defContext' }
@@ -185,7 +185,8 @@ export function factories(code: string, js: string = code, options: { js?: boole
     if (!call || call.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !Object.hasOwn(FACTORIES, call.callee.name)) continue
     const kind = FACTORIES[call.callee.name]!
     if (Object.hasOwn(OLD, call.callee.name)) out.old.push({ name: call.callee.name, start: call.callee.start })
-    out.calls.push({ name: call.callee.name, start: call.callee.start })
+    const args = call.typeArguments ?? call.typeParameters
+    out.calls.push({ name: call.callee.name, start: call.callee.start, ...(args ? { typeArgs: [args.start, args.end] as [number, number] } : {}) })
     if (stmt.declarations.length > 1) fail(`${kind}(): one declaration per statement`, stmt.start)
     const t = options.js ? jsdocType(stmt.start) : ((call.typeArguments ?? call.typeParameters)?.params?.[0] as N | undefined)
     // JavaScript: its JSDoc goes with it (left alone it would type whatever statement comes next)

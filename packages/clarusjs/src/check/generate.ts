@@ -455,13 +455,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // (in JavaScript, #734, the code already has them as spaces: the cut is the same length)
     for (const [s, e] of from.factories ?? []) moved.push({ text: (from.ts ?? from.code).slice(s, e), start: s })
     // ...but the factory's name stays, as `void defProps;` at its place, so it hovers with its docs (declared there).
-    const named = new Map<number, { name: string; at: number }>() // statement start → its factory call's name, where it is
+    const named = new Map<number, { name: string; at: number; typeArgs?: [number, number] }>() // statement start → its factory call's name, where it is
     for (const [s, e] of from.factories ?? []) {
       const call = from.factoryCalls?.find((c) => c.start >= s && c.start < e && factoryNames.has(c.name))
-      if (call) named.set(s, { name: call.name, at: call.start })
+      if (call) named.set(s, { name: call.name, at: call.start, ...(call.typeArgs ? { typeArgs: call.typeArgs } : {}) })
     }
     if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
-    const cuts: { at: number; end: number; text: string; factory?: { name: string; at: number } }[] = [
+    const cuts: { at: number; end: number; text: string; factory?: { name: string; at: number; typeArgs?: [number, number] } }[] = [
       ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' '), factory: named.get(t.start) })),
       // `export` on a type that stays here (export type Row = typeof item): the keyword can't be inside the check function
       ...(from.ts ? (from.stayingExports ?? []).map((at) => ({ at, end: at + 'export'.length, text: '      ' })) : []),
@@ -485,8 +485,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
       if (cut.at > pos) copyGuarded(pos, cut.at)
       if (cut.factory) {
         const doc = FACTORY_DOCS.find(([n]) => n === cut.factory!.name)![1]
-        emit(`;{\n/** ${doc} */\nfunction ${cut.factory.name}(...__cl_args: unknown[]): unknown { return undefined } void `)
+        emit(`;{\n/** ${doc} */\nfunction ${cut.factory.name}<__cl_T = unknown>(...__cl_args: unknown[]): unknown { return undefined } void `)
         copy(cut.factory.name, from.start + cut.factory.at) // verbatim: it hovers (and renames) as written
+        // its type argument as written (#1715): what it names is used, and hovers there
+        const ta = cut.factory.typeArgs
+        if (ta && from.ts) copy(from.ts.slice(ta[0], ta[1]), from.start + ta[0])
         emit('; }')
       }
       emit(cut.text)

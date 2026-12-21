@@ -1194,3 +1194,19 @@ test('#1012: [(value)] on a number or range field takes state that holds a numbe
   })
   expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:33 .*'number' is not assignable to type 'string'/)])
 })
+
+// #1715: a type the script declares and passes to defProps<T>() (or defEvents<T>(), defModel<T>()) is used: check keeps
+// the call's type argument where it is, so noUnusedLocals (and the editor's "declared but never used") doesn't flag it
+test('#1715: a type passed to defProps<T>() in the script is not unused', () => {
+  expect(check({
+    'src/components/task.tscl': `<script lang="ts">
+  type TaskItemProps = { title: string; completed: boolean }
+  interface TaskEvents { toggle: boolean }
+  const props = defProps<TaskItemProps>()
+  const emit = defEvents<TaskEvents>()
+</script>
+
+<div><span>{{ props.title }}</span><button (click)="emit('toggle', !props.completed)">toggle</button></div>
+`,
+  })).toEqual([])
+})
