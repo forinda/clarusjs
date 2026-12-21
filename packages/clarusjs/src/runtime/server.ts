@@ -131,16 +131,31 @@ export function withLoaded<T>(data: Map<string, object>, render: () => T): T {
 
 /**
  * #1717: the copy `shared(x)` renders from on the server (x.initial), so a render can't change what the next request
- * sees. structuredClone's, else (a store keeping its actions in its state, as Zustand's getState() does) plain objects
- * and arrays copied around what can't be: functions, and anything else structuredClone refuses, by reference. @internal
+ * sees. structuredClone's, else (a store keeping its actions in its state, as Zustand's getState() does) the data
+ * copied around its functions, which are kept by reference: plain objects, arrays, Maps and Sets are rebuilt, and any
+ * other value structuredClone refuses is an error, never shared between requests. @internal
  */
 export function snapshot<T>(v: T, seen = new Map<object, unknown>()): T {
   if (!seen.size) try { return structuredClone(v) } catch {}
   if (typeof v != 'object' || v === null) return v
   if (seen.has(v)) return seen.get(v) as T
   const proto = Object.getPrototypeOf(v)
+  if (v instanceof Map) {
+    const out = new Map()
+    seen.set(v, out)
+    for (const [k, x] of v) out.set(snapshot(k, seen), snapshot(x, seen))
+    return out as T
+  }
+  if (v instanceof Set) {
+    const out = new Set()
+    seen.set(v, out)
+    for (const x of v) out.add(snapshot(x, seen))
+    return out as T
+  }
   if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) {
-    try { return structuredClone(v) } catch { return v }
+    try { return structuredClone(v) } catch {
+      throw new Error(`[clarusjs] shared(): a ${proto?.constructor?.name || 'value'} in the store's starting value can't be copied for a server render (plain objects, arrays, Maps, Sets, functions and what structuredClone copies can)`)
+    }
   }
   const out: Record<string, unknown> = Array.isArray(v) ? ([] as never) : Object.create(proto)
   seen.set(v, out)

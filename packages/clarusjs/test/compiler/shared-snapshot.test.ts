@@ -34,3 +34,20 @@ test('#1717: snapshot() copies data, keeps functions by reference and keeps cycl
   expect(snapshot(m)).not.toBe(m)
   expect(snapshot(m).get('k')).toEqual({ n: 1 })
 })
+
+// #1717 review: nothing mutable is shared between requests. A Map or Set structuredClone refuses (it holds a function)
+// is rebuilt around its entries; any other value it refuses is an error naming it, never the store's own object.
+test('#1717 review: Maps and Sets holding functions are copied; other uncopyable values are refused, not shared', () => {
+  const fn = () => 1
+  const m = new Map<string, unknown>([['a', { n: 1, fn }]])
+  const s = new Set<unknown>([fn, { n: 2 }])
+  const c = snapshot({ m, s })
+  expect(c.m).not.toBe(m)
+  expect(c.m.get('a')).not.toBe(m.get('a'))
+  expect((c.m.get('a') as { fn: unknown }).fn).toBe(fn)
+  expect(c.s).not.toBe(s)
+  expect([...c.s][0]).toBe(fn)
+  expect([...c.s][1]).toEqual({ n: 2 })
+  class Store { act = () => 1 }
+  expect(() => snapshot({ store: new Store() })).toThrow(/shared\(\).*Store/)
+})
