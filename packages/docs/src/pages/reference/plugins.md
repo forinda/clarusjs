@@ -294,3 +294,18 @@ test('images keeps the plugin rules', () => checkPlugin(images({ sizes: [640, 12
 ```
 
 It takes the plugin, not its factory: pass the options it needs. It is Node only (it runs Vite), for tests; nothing in it reaches a browser.
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `Adapter` | `clarusjs/plugin` | A deployment target: its `pages` and `package` hooks join the build pipeline (see `BuildStep`) where the adapter registers, in `plugins` order. |
+| `BuildHook` | `clarusjs/plugin` | A build hook: one step of the pipeline (see `BuildStep`), may be async. |
+| `BuildStep` | `clarusjs/plugin` | A step of `vite build` plugins join: `pages` (site files, before the CSP, headers, secret check and precompression), then `package` (host output; dist/client is then sealed but for `hostFiles`). |
+| `DevtoolsPanel` | `clarusjs/plugin` | A plugin's devtools panel: a page the plugin serves on the dev server (its own middleware), shown in an iframe. With Vite DevTools it is a dock entry; without, it opens from the plugin's card in the clarusjs devtools' Plugins tab. |
+| `PluginContext` | `clarusjs/plugin` | What a plugin's `setup` gets. |
+| `PluginOptions` | `clarusjs/plugin` | What a plugin may add to clarusjs's options: lists and maps, merged under the app's. |
+| `RouteSegment` | `clarusjs/plugin` | One segment of a route as its file names it: `[id]` is a param, `[...rest]` rest 1, `[[...rest]]` rest 2. |
+| `SiteBuild` | `clarusjs/plugin` | What a build hook gets: the built site, its server bundle and routes, and helpers that keep it off clarusjs internals. |

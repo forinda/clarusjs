@@ -594,3 +594,19 @@ export default { fetch: (request: Request) => handler.fetch(request) }
 Pages answer `GET` and `HEAD`. Any other method gets 405 with `Allow: GET, HEAD`, and `OPTIONS` gets 204 with the same header.
 
 With `netlify()` from `@clarusjs/deploy` in `plugins`, the build writes that function for you (see [Deploy](/guide/deploy#netlify)).
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `Endpoint` | `clarusjs/server` | A handler made by `defineHandler()`: a `RequestHandler` whose type also carries its schemas and what it returns, for the client's typed `api()`. |
+| `EventStream` | `clarusjs/server` | What an event stream's source gets: `send()` writes one event; `signal` aborts when the reader goes away. |
+| `InferInput` | `clarusjs/server` | What a schema accepts. |
+| `InferOutput` | `clarusjs/server` | What a schema gives back once valid. |
+| `ViewName` | `clarusjs/server` | Without the generated registry any name is accepted; with it, only real views. |
+| `ViewProps` | `clarusjs/server` | A view's props: its inputs, from the generated registry. |
+| `Views` | `clarusjs/server` | View name → inputs. Filled in by the generated .clarusjs/views.d.ts (declaration merging). |
+| `IslandInfo` | `clarusjs/manifest` | An island on a page, in the manifest: its component, chunk, attach mode, how many, and its gzip size. |
+| `RouteInfo` | `clarusjs/manifest` | A route in the manifest: its mode, islands, JavaScript and CSS. |

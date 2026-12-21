@@ -184,3 +184,16 @@ import { resolveIcon, iconSets, iconNames, iconSvg } from 'clarusjs/icons'
 
 `checkIcons(parsed, file, source, icon)` from `clarusjs/compiler` returns every `<icon>` error in a file (compiling stops at the first). Experimental.
 
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `IconResolver` | `clarusjs/compiler` | Finds an icon by `set:name` for `<icon>`: `resolveIcon` from clarusjs/icons, bound to the file being compiled. |
+| `Library` | `clarusjs/compiler` | A component library an app uses, resolved: its package `name`, the `prefix` of its tags, and its `.tscl` files (posix, relative to the folder its package.json's `clarusjs.components` names). |
+| `LintContext` | `clarusjs/compiler` | What a rule's check() gets: the file, its syntax tree, every element in it, and report(). |
+| `LintElement` | `clarusjs/compiler` | A template element, as `parse` returns it. |
+| `LintLevel` | `clarusjs/compiler` | A rule's level: 'warn' (the default), 'error', or 'off'. |
+| `LintRule` | `clarusjs/compiler` | The built-in rules' names. |
+| `IconData` | `clarusjs/icons` | An icon as the compiler draws it: its SVG body and its box (`viewBox="left top width height"`). |

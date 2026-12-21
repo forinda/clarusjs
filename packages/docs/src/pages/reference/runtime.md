@@ -566,3 +566,13 @@ styleValue({ fontSize: '2em', '--accent': 'teal', color: null }) // 'font-size: 
 ### Caveats
 
 - **On the server, a value that could reach past its place is left out**: an object's value with a `;`, and a string or value with `{`, `}`, a comment, a `\` escape, an unpaired quote or parenthesis, or a `url()` the URL check refuses (see [`attrValue()`](#attrvalue)). In the browser, values are written as they are.
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `BrowserMakers` | `clarusjs/runtime` | A browser maker module's default export: each key's maker, run on first read of `app.<key>` in the browser, with `env` (the build's `import.meta.env`, as Vite gives it). |
+| `PublicContextKey` | `clarusjs/runtime` | A context key islands may read, from `contextKey(name, { public: true })`: its value is written into the page. Interfaces, not type aliases or intersections, so editors show both keys by name. |
+| `FromOptions` | `clarusjs/interop` | Options for `from()`: `get` reads the store, `set` writes it, `initial` is the value before it first calls back. |

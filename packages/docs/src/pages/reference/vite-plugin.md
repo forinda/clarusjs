@@ -338,3 +338,15 @@ clarusjs({ sources: [markdown()] })
 - **vite**, other plugins: what a Vite plugin adds to pages with `transformIndexHtml` (the Vite DevTools dock, an inspector) is added to every full page in dev {since=0.33.0}. It is added, not applied to the page's own markup, and only in dev: built pages don't run that hook.
 - **vite build**: builds the client, then the server, then prerenders every static page to `dist/client`. Server routes are left to `dist/server/index.mjs`. `dist/client` holds only the site: Vite's own manifest is removed once the build has used it.
 - **vite preview**: serves the built pages at their routes, and server routes through the built handler. A malformed URL gets a 400, and no path reaches outside `dist/client`.
+
+## Types
+
+Types these entry points export for your own code to use, beside the ones above. Your editor shows each one's full shape.
+
+| Type | From | What it is |
+|---|---|---|
+| `ApiFolder` | `clarusjs/vite` | A folder of endpoints, under `api.dirs` in the plugin's options. |
+| `ApiOptions` | `clarusjs/vite` | Options for the app's endpoints, under `api` in the plugin's options. |
+| `HeadTag` | `clarusjs/vite` | A head tag as data: ['meta', { name: 'theme-color', content: '#fff' }], ['script', { src }, '']. |
+| `LinkLevel` | `clarusjs/vite` | How a build reports a broken link: fail (`'error'`), print a warning, or skip the check. |
+| `PagesFolder` | `clarusjs/vite` | A folder of pages, under `pages` in the plugin's options. |
