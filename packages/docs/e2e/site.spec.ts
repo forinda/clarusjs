@@ -1039,6 +1039,30 @@ test("#916: the inline contents' links are 24px targets, the first one too (it s
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(24)
 })
 
+// #1728: a long block shown full screen, for reading or presenting: it fills the window and scrolls both ways inside
+// it; the page behind doesn't scroll; Esc or the button puts it back
+test('#1728: a code block can be shown full screen, scrolling inside the window', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 600 })
+  await page.goto('/reference/server')
+  const block = page.locator('.code-block').filter({ has: page.locator('code > .line:nth-child(10)'), visible: true }).first()
+  const full = block.getByRole('button', { name: /^Show .+ full screen$/ })
+  // only long blocks have it (from 10 lines): a one-line command doesn't
+  await expect(page.locator('.code-block').filter({ hasNot: page.locator('code > .line:nth-child(10)') }).first().locator('.td-full-button')).toBeHidden()
+  await full.click()
+  await expect(full).toHaveAttribute('aria-pressed', 'true')
+  expect(await block.boundingBox()).toEqual({ x: 0, y: 0, width: 800, height: 600 })
+  const pre = block.locator('pre')
+  expect(await pre.evaluate((el) => getComputedStyle(el).overflow)).toBe('auto')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden')
+  await page.keyboard.press('Escape')
+  await expect(full).toHaveAttribute('aria-pressed', 'false')
+  expect((await block.boundingBox())!.width).toBeLessThan(800)
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden')
+  await full.click()
+  await full.click()
+  await expect(full).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('#916: copy buttons are named by their block, and "Copied" is announced politely', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/guide/getting-started')
