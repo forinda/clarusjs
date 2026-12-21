@@ -82,6 +82,22 @@ export function routeGroupWarnings(pages: string[], folders: Folder[] = PAGES): 
   })
 }
 
+/**
+ * #1724: a [param] takes a whole segment, so a file or folder name mixing one with other text ([id].task.create.ts,
+ * [id]-old.tscl, a dotted naming from another framework) is one literal segment. One warning per file.
+ */
+export function segmentWarnings(files: string[], folders: Folder[] = PAGES): { file: string; message: string }[] {
+  const out: { file: string; message: string }[] = []
+  for (const file of files) {
+    const parts = file.replace(/\.[^./]+$/, '').split('/')
+    const bad = parts.find((s) => s.includes('[') && !/^\[{1,2}(\.\.\.)?[A-Za-z_$][\w$]*\]{1,2}$/.test(s))
+    if (!bad) continue
+    const fix = bad.includes('.') ? `; for separate segments use folders: ${bad.split('.').join('/')}` : ''
+    out.push({ file, message: `${bad} is one literal segment of ${routeFromFile(`/${file}`, folders)}, not a param: a [param] must be a whole file or folder name${fix}` })
+  }
+  return out
+}
+
 /** The build's error for the first of routeProblems, or undefined. */
 export const routeClash = (pages: string[], folders: Folder[] = PAGES): string | undefined => routeProblems(pages, folders)[0]?.text
 
@@ -116,6 +132,10 @@ export function endpointFiles(root: string, folders: Folder[] = PAGES): string[]
   const walk = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(resolve(dir, e.name)) : [resolve(dir, e.name)])) : [])
   return folders.flatMap((f) => walk(resolve(root, f.dir))).map((f) => relative(root, f).split(sep).join('/')).filter((f) => isEndpointFile(f, folders))
 }
+
+/** #1724: the files segmentWarnings reads for endpoints: those exporting a method (or re-exporting), not helpers. */
+export const routeEndpointFiles = (root: string, folders: Folder[] = PAGES): string[] =>
+  endpointFiles(root, folders).filter((f) => exportedMethods(readFileSync(resolve(root, f), 'utf8'))?.length !== 0)
 
 /** The route folders' .ts files that export no method (helper modules), as /src/… ids. */
 function helperModules(root: string, folders: Folder[]): string[] {

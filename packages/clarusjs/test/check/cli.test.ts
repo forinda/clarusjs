@@ -1207,6 +1207,15 @@ test('#847·3: check warns at the first page of a (name) folder that it leaves t
   expect(result.exitCode).toBe(0)
 })
 
+test('#1724: check warns at a page or endpoint whose name mixes a [param] with other text', () => {
+  const root = project({ 'src/pages/index.tscl': '<h1>Hi</h1>\n', 'src/pages/api/[id].task.create.ts': 'export const POST = () => new Response()\n', 'src/pages/api/[id].ts': 'export const GET = () => new Response()\n', 'src/pages/users/[id].load.ts': 'export const load = () => ({})\n', 'src/pages/users/[id].tscl': '<h1>U</h1>\n', 'src/pages/api/[id].helpers.ts': 'export const x = 1\n' })
+  const result = check({ root, typescript })
+  const found = result.diagnostics.filter((d) => d.code === 'route-segment')
+  expect(found.map((d) => [d.file, d.severity])).toEqual([['src/pages/api/[id].task.create.ts', 'warning']])
+  expect(found[0]!.message).toContain('[id]/task/create')
+  expect(result.exitCode).toBe(0)
+})
+
 test('#830·P3/P4: check warns where a passed attribute is dropped today (the root writes it, or has its own [...]): the caller\'s wins next breaking minor', () => {
   const root = project({
     'src/components/btn.tscl': '<button type="button" class="b" aria-describedby="hint"><slot /></button>\n',
