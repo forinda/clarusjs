@@ -5,19 +5,20 @@
   <version-list [versions]="versions" />   (import versions from 'virtual:theme-docs/versions')
 --}}
 <script lang="ts">
-  import type { Versions } from './nav.ts'
-  const { versions } = defProps<{
+  import { en, say, type Versions, type LabelsOf } from './nav.ts'
+  const { labels, versions } = defProps<{
     /** The versions, as themeDocs({ versions }) serves them (virtual:theme-docs/versions). */
     versions: Versions
+    /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf
   }>()
 </script>
 
 <table class="version-list">
   <thead>
-    <tr><th scope="col">Version</th><th scope="col">Release</th></tr>
+    <tr><th scope="col" [lang]="en(labels, 'version')">{{ say(labels, 'version') }}</th><th scope="col" [lang]="en(labels, 'release')">{{ say(labels, 'release') }}</th></tr>
   </thead>
   <tbody>
-    <tr><td><a href="/">{{ versions.current }}</a> (latest)</td><td>{{ versions.current }}</td></tr>
+    <tr><td><a href="/">{{ versions.current }}</a> (<span [lang]="en(labels, 'latest')">{{ say(labels, 'latest') }}</span>)</td><td>{{ versions.current }}</td></tr>
     @for (v of versions.archived; track v.version) {
       <tr><td><a [href]="`/v${v.version}/`">v{{ v.version }}</a></td><td>{{ v.tag }}</td></tr>
     }

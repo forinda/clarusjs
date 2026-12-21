@@ -10,7 +10,7 @@
 @import learnPath from './learn-path.tscl'
 @import pageHead from './page-head.tscl'
 <script lang="ts">
-  import { holds, lessonOf, lessonsOf, lessonLayoutOf, sectionKey, sectionAccent } from './nav.ts'
+  import { en, say, holds, lessonOf, lessonsOf, lessonLayoutOf, sectionKey, sectionAccent } from './nav.ts'
   import type { ThemeConfig, Heading } from './nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -31,7 +31,7 @@
     <pageHead [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.path" />
   </head>
   <body class="td-lesson-page" [data-code-groups]="props.config.codeGroups" [data-section]="sectionKey(props.config.sections, props.path) || undefined" [style]="sectionAccent(props.config.sections, props.path)">
-    <a class="td-skip-link" href="#content">Skip to content</a>
+    <a class="td-skip-link" href="#content" [lang]="en(props.config, 'skipToContent')">{{ say(props.config, 'skipToContent') }}</a>
     <header class="td-lesson-header">
       <a class="td-leave" [href]="lessonOf(props.config, props.path).leave" aria-label="Leave the lesson">
         <svg

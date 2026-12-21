@@ -66,6 +66,42 @@ export const config: ThemeConfig = {
 
 A page belongs to the section whose sidebar lists it: the section is marked in the header, its groups fill the sidebar, and previous/next follow its order. Pages in no section, like a home page, get the header and footer only.
 
+## Translating the theme {since=0.15.0}
+
+The theme's own text (Skip to content, the menu buttons, On this page, the search, the copy button, the theme toggle, Last updated, the pager and the version menu) is English. On a site in another language, give it in `labels`, by key; `{n}`, `{query}`, `{label}` and `{version}` are filled in:
+
+```ts
+export const config = {
+  lang: 'fr',
+  labels: {
+    onThisPage: 'Sur cette page',
+    search: 'Rechercher',
+    searchDocs: 'Rechercher dans la doc',
+    noResults: 'Aucun résultat pour « {query} »',
+    results: '{n} résultats',
+    copy: 'Copier',
+    copied: 'Copié',
+    previous: 'Précédent',
+    next: 'Suivant',
+  },
+  // …
+}
+```
+
+A label you leave out stays English, marked `lang="en"` so screen readers read it as English. The keys and their English text are `LABELS`, exported from `@clarusjs/theme-docs/nav.ts`. The learn section's lesson and quiz controls aren't translatable yet.
+
+The layout passes the labels to its own parts. The copy button that [`markdown()`](/reference/content) puts in every code block gets none, so on a translated site point its `copy` option at a component of your own that passes them on:
+
+```tscl [src/components/copy.tscl]
+@import themeCopy from '@clarusjs/theme-docs/copy.tscl'
+<script lang="ts">
+  import { labelsOf } from '@clarusjs/theme-docs/nav.ts'
+  import { config } from '../config.ts'
+  const props = defProps<{ label?: string }>()
+</script>
+<themeCopy [label]="props.label" [labels]="labelsOf(config)" />
+```
+
 ## Config reference
 
 ### ThemeConfig
@@ -78,6 +114,7 @@ What the layout's `config` input takes (`import type { ThemeConfig } from '@clar
 | `sections` | `Section[]` | | The header's sections, each with its sidebar `groups`; `menu` groups sections under one header button, `switch: false` leaves one out of the drawer's switch ([Sidebar](/docs-sites/sidebar)) |
 | `siteUrl` | `string` | | The public address, for each page's structured data (no trailing slash) |
 | `lang` {since=0.13.0} | `string` | `'en'` | The pages' language, as `<html lang>` (`'en-GB'`, `'fr'`) |
+| `labels` {since=0.15.0} | `Partial<Labels>` | English | The theme's own text in the site's language: see [Translating the theme](#translating-the-theme) |
 | `social` | `{ label, href, icon }[]` | `[]` | Icon links at the right of the header and the bottom of the drawer; `icon` is `'github'`, `'npm'` or `'link'` |
 | `links` | `{ label, href }[]` | `[]` | Links to your other sites in the header, with ↗, from 700px wide ([Sidebar](/docs-sites/sidebar)) |
 | `menuLinks` | `{ label, href }[]` | `[]` | Links at the bottom of the phone drawer, before `social` |

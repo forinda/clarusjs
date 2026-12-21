@@ -2,7 +2,8 @@
      label names the code (a file title, a language), so each button has its own name; "Copied" is announced. --}}
 
 <script lang="ts">
-  const props = defProps<{ label?: string }>()
+  import { en, say, type LabelsOf } from './nav.ts'
+  const props = defProps<{ label?: string; /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let copied = state(false)
   async function copy(button: Element) {
     const block = button.closest('.td-sample, .code-block')?.querySelector('code')
@@ -24,4 +25,4 @@
   }
 </script>
 
-<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? 'Copy code: ' + props.label : 'Copy code'" (click)="copy($event.currentTarget)">{{ copied ? 'Copied' : 'Copy' }}</button><span class="td-status-note" role="status">{{ copied ? 'Copied' : '' }}</span></span>
+<span class="td-copy-root"><button type="button" class="td-copy" [aria-label]="props.label ? say(props.labels, 'copyCodeOf', { label: props.label }) : say(props.labels, 'copyCode')" [lang]="en(props.labels, 'copyCode')" (click)="copy($event.currentTarget)">{{ say(props.labels, copied ? 'copied' : 'copy') }}</button><span class="td-status-note" role="status" [lang]="en(props.labels, 'copied')">{{ copied ? say(props.labels, 'copied') : '' }}</span></span>

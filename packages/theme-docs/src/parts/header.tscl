@@ -9,7 +9,7 @@
 @import drawerModal from './drawer-modal.tscl'
 @import versionMenu from './version-menu.tscl'
 <script lang="ts">
-  import { en, sectionKey, lessonsOf, topNav } from '../nav.ts'
+  import { en, say, labelsOf, sectionKey, lessonsOf, topNav } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
   const props = defProps<{
     config: ThemeConfig
@@ -21,7 +21,7 @@
 
 <header class="td-site-header">
   @if (!props.app && sectionKey(props.config.sections, props.path)) {
-    <button type="button" class="td-menu-button" popovertarget="sidebar" aria-label="Open menu" [lang]="en(props.config)">
+    <button type="button" class="td-menu-button" popovertarget="sidebar" [aria-label]="say(props.config, 'openMenu')" [lang]="en(props.config, 'openMenu')">
       <svg
         width="22"
         height="22"
@@ -38,16 +38,16 @@
   } @else {
     {{-- No sidebar (the home page, a page outside every section, an app page): on phones, where the section links are hidden, ☰
          opens them as a drawer of their own (#1168). --}}
-    <button type="button" class="td-menu-button td-site-menu-button" popovertarget="site-menu" aria-label="Open menu" [lang]="en(props.config)">
+    <button type="button" class="td-menu-button td-site-menu-button" popovertarget="site-menu" [aria-label]="say(props.config, 'openMenu')" [lang]="en(props.config, 'openMenu')">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <path d="M4 7h16M4 12h16M4 17h16"></path>
       </svg>
     </button>
-    <nav id="site-menu" class="td-site-menu" aria-label="Sections" data-wide="(width >= 700px)" popover>
-      <drawerModal />
+    <nav id="site-menu" class="td-site-menu" [aria-label]="say(props.config, 'sections')" data-wide="(width >= 700px)" popover>
+      <drawerModal [labels]="labelsOf(props.config)" />
       <div class="td-sidebar-head">
-        <span>Menu</span>
-        <button type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Close the menu" [lang]="en(props.config)">
+        <span [lang]="en(props.config, 'menu')">{{ say(props.config, 'menu') }}</span>
+        <button type="button" popovertarget="site-menu" popovertargetaction="hide" [aria-label]="say(props.config, 'closeMenu')" [lang]="en(props.config, 'closeMenu')">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18"></path>
           </svg>
@@ -63,14 +63,14 @@
   >
   {{-- Sections that share a `menu` are one entry (#1354): a button and a popover, which closes on Escape and on a click
        outside, without JavaScript. Anchored under its button; without anchor positioning, under the header. --}}
-  <nav class="td-top-nav" aria-label="Main">@for (e of topNav(props.config.sections); track e.sections[0]!.key) {@if (e.menu) {<span class="td-top-menu"><button type="button" [popovertarget]="'top-menu-' + e.sections[0]!.key" [style.anchor-name]="'--top-menu-' + e.sections[0]!.key" [data-current]="e.sections.some((s) => sectionKey(props.config.sections, props.path) === s.key) ? '' : false">{{ e.menu }}</button><span popover [id]="'top-menu-' + e.sections[0]!.key" [style.position-anchor]="'--top-menu-' + e.sections[0]!.key">@for (s of e.sections; track s.key) {<a [href]="s.href" [aria-current]="sectionKey(props.config.sections, props.path) === s.key ? 'true' : false">{{ s.title }}</a>}</span></span>} @else {<a [href]="e.sections[0]!.href" [aria-current]="sectionKey(props.config.sections, props.path) === e.sections[0]!.key ? 'true' : false">{{ e.sections[0]!.title }}</a>}}@for (l of props.config.links ?? []; track l.href) {<a class="top-link" [href]="l.href">{{ l.label }}<span aria-hidden="true"> ↗</span></a>}</nav>
+  <nav class="td-top-nav" [aria-label]="say(props.config, 'main')">@for (e of topNav(props.config.sections); track e.sections[0]!.key) {@if (e.menu) {<span class="td-top-menu"><button type="button" [popovertarget]="'top-menu-' + e.sections[0]!.key" [style.anchor-name]="'--top-menu-' + e.sections[0]!.key" [data-current]="e.sections.some((s) => sectionKey(props.config.sections, props.path) === s.key) ? '' : false">{{ e.menu }}</button><span popover [id]="'top-menu-' + e.sections[0]!.key" [style.position-anchor]="'--top-menu-' + e.sections[0]!.key">@for (s of e.sections; track s.key) {<a [href]="s.href" [aria-current]="sectionKey(props.config.sections, props.path) === s.key ? 'true' : false">{{ s.title }}</a>}</span></span>} @else {<a [href]="e.sections[0]!.href" [aria-current]="sectionKey(props.config.sections, props.path) === e.sections[0]!.key ? 'true' : false">{{ e.sections[0]!.title }}</a>}}@for (l of props.config.links ?? []; track l.href) {<a class="top-link" [href]="l.href">{{ l.label }}<span aria-hidden="true"> ↗</span></a>}</nav>
   <div class="td-header-end">
     {{-- On Learn pages: the XP chip, and the sidebar's lessons marked done, current or locked. --}}
     @if (props.config.learn && sectionKey(props.config.sections, props.path) === props.config.learn.section) {<learnStatus [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
     {{-- Kept across fragment navigations, like the theme toggle: its shortcut listener is added once. --}}
     {{-- The version menu, then search: in the header on every page, where readers look for them. --}}
-    @if (props.config.versions) {<versionMenu [versions]="props.config.versions" [path]="props.path" [header]="true" />}
-    @if (props.config.search) {<span class="td-persist" data-cl-persist="search"><siteSearch /></span>}
+    @if (props.config.versions) {<versionMenu [labels]="labelsOf(props.config)" [versions]="props.config.versions" [path]="props.path" [header]="true" />}
+    @if (props.config.search) {<span class="td-persist" data-cl-persist="search"><siteSearch [labels]="labelsOf(props.config)" /></span>}
     @if ((props.config.social ?? []).length) {
       <span class="td-social">
         @for (link of props.config.social ?? []; track link.href) {
@@ -78,7 +78,7 @@
         }
       </span>
       {{-- When the header runs out of room, the social links fold into this menu (native popover). --}}
-      <button type="button" class="td-more-button" popovertarget="more" aria-label="More links" [lang]="en(props.config)">
+      <button type="button" class="td-more-button" popovertarget="more" [aria-label]="say(props.config, 'moreLinks')" [lang]="en(props.config, 'moreLinks')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="12" r="2"></circle>
           <circle cx="12" cy="12" r="2"></circle>
@@ -90,7 +90,7 @@
     {{-- What a site adds (slot "end"; the layout's "header-end"), kept across fragment navigations too. --}}
     <span class="td-persist" data-cl-persist="header-end"><slot name="end"></slot></span>
     {{-- Kept across fragment navigations: the same element, with its state. --}}
-    <span class="td-persist" data-cl-persist="theme" [lang]="en(props.config)"><themeToggle /></span>
+    <span class="td-persist" data-cl-persist="theme"><themeToggle [labels]="labelsOf(props.config)" /></span>
     @if (props.config.viewTransitions) {<span class="td-persist" data-cl-persist="view-transitions"><pageTransitions /></span>}
   </div>
 </header>

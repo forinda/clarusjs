@@ -7,6 +7,8 @@
 --}}
 
 <script lang="ts">
+  import { say, type LabelsOf } from '../nav.ts'
+  const props = defProps<{ /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   function modal(el: Element) {
     const drawer = el.closest<HTMLElement>('[popover]')
     if (!drawer) return
@@ -28,7 +30,7 @@
       for (const node of outside) node.inert = false
       outside = []
       // A dialog while open (the WAI-ARIA modal dialog pattern); its own role and name again once closed.
-      for (const [name, on, off] of [['role', 'dialog', role], ['aria-label', 'Menu', label], ['aria-modal', 'true', null]] as const) {
+      for (const [name, on, off] of [['role', 'dialog', role], ['aria-label', say(props.labels, 'menu'), label], ['aria-modal', 'true', null]] as const) {
         const v = open ? on : off
         if (v === null) drawer!.removeAttribute(name)
         else drawer!.setAttribute(name, v)

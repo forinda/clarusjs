@@ -1,8 +1,10 @@
 {{-- Light or dark (#1380). With no choice saved it shows the system's scheme and follows it; a click flips to the
      other and remembers it in localStorage, applied as data-theme on <html>. --}}
 
-<script>
+<script lang="ts">
   import { browser, onDispose } from 'clarusjs/runtime'
+  import { en, say, type LabelsOf } from './nav.ts'
+  const props = defProps<{ /** The site's language and labels (#1671), as labelsOf(config) gives them; none: English. */ labels?: LabelsOf }>()
   let mode = state('light')
   let chosen = state(false)
   // A saved light or dark wins; anything else (nothing, or "system" from the old three-state toggle) is the system's.
@@ -37,8 +39,8 @@
   // another tab, or in the system while nothing is chosen.
   if (browser) {
     read()
-    const changed = (e) => {
-      if (!e.key || e.key === 'clarusjs-theme') read()
+    const changed = (e: StorageEvent | MediaQueryListEvent) => {
+      if (!('key' in e) || !e.key || e.key === 'clarusjs-theme') read()
     }
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     const system = () => {
@@ -57,8 +59,9 @@
   type="button"
   class="td-theme-toggle"
   (click)="flip()"
-  [aria-label]="mode === 'dark' ? 'Dark theme (switch to light)' : 'Light theme (switch to dark)'"
-  [title]="mode === 'dark' ? 'Dark theme' : 'Light theme'"
+  [aria-label]="say(props.labels, mode === 'dark' ? 'darkThemeSwitch' : 'lightThemeSwitch')"
+  [title]="say(props.labels, mode === 'dark' ? 'darkTheme' : 'lightTheme')"
+  [lang]="en(props.labels, mode === 'dark' ? 'darkThemeSwitch' : 'lightThemeSwitch')"
 >
   {{-- the scheme showing (lucide's moon, sun) --}}
   @if (mode === 'dark') {

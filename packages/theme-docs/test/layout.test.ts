@@ -109,7 +109,7 @@ test('content and "On this page": crumb, both forms of the table of contents, ed
   expect(html).toMatch(/<aside class="td-toc" aria-label="On this page">.*<a href="#one">One<\/a>.*<li class="sub">\s*<a href="#two">Two<\/a>/s)
   expect(html).toMatch(/<details class="td-toc-inline">\s*<summary>On this page<\/summary>/)
   expect(html).toContain('<a class="td-edit" href="https://example.com/edit/guide/start.tscl">')
-  expect(html).toMatch(/<p class="td-updated">\s*Last updated\s+<time datetime="2023-11-14T22:13:20\.000Z">Nov 14, 2023<\/time>\s*<\/p>/)
+  expect(html).toMatch(/<p class="td-updated">\s*<span>Last updated<\/span>\s+<time datetime="2023-11-14T22:13:20\.000Z">Nov 14, 2023<\/time>\s*<\/p>/)
   expect(html).toMatch(/<a class="td-next" href="\/guide\/next"><small>Next<\/small>Next<\/a>/)
   expect(html).toMatch(/<footer class="td-site-footer">\s*<p>Custom footer<\/p>\s*<\/footer>/)
 })
