@@ -225,7 +225,7 @@ export function say(of: LabelsOf | undefined, key: LabelKey, values: Record<stri
 /**
  * `'en'` for the `lang` of the theme's English text on a site in another language (#1671), so screen readers read it as
  * English: with a key, only while the site hasn't translated that label. Nothing on an English site.
- * ponytail: the learn, lesson and quiz controls aren't in LABELS yet (English on every site): see the follow-up to #1671.
+ * ponytail: the learn, lesson and quiz controls aren't in LABELS yet (English on every site): #1727.
  */
 export function en(of: LabelsOf | undefined, key?: LabelKey): 'en' | undefined {
   if (key && of?.labels?.[key]) return undefined
