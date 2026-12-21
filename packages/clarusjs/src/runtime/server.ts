@@ -128,3 +128,22 @@ export function withLoaded<T>(data: Map<string, object>, render: () => T): T {
     scope.__clLoaded = outer
   }
 }
+
+/**
+ * #1717: the copy `shared(x)` renders from on the server (x.initial), so a render can't change what the next request
+ * sees. structuredClone's, else (a store keeping its actions in its state, as Zustand's getState() does) plain objects
+ * and arrays copied around what can't be: functions, and anything else structuredClone refuses, by reference. @internal
+ */
+export function snapshot<T>(v: T, seen = new Map<object, unknown>()): T {
+  if (!seen.size) try { return structuredClone(v) } catch {}
+  if (typeof v != 'object' || v === null) return v
+  if (seen.has(v)) return seen.get(v) as T
+  const proto = Object.getPrototypeOf(v)
+  if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) {
+    try { return structuredClone(v) } catch { return v }
+  }
+  const out: Record<string, unknown> = Array.isArray(v) ? ([] as never) : Object.create(proto)
+  seen.set(v, out)
+  for (const k of Object.keys(v)) out[k] = snapshot((v as Record<string, unknown>)[k], seen)
+  return out as T
+}

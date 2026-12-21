@@ -1093,7 +1093,8 @@ export function rewriteServer(code: string, browser = false): string {
       // A store's current value lives across requests on the server; render from its initial value instead, and from
       // a copy, so a render that mutates it can't change what the next request sees. In the browser there is one visitor:
       // its current value, as the island shows it, and no copy (a URL, currentUrl's value, can't be cloned: #904).
-      if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `structuredClone((${inner}).initial)`
+      // #1717: __cl_snapshot keeps a store's functions (its actions) by reference, where structuredClone throws
+      if (node.callee.name === 'shared') return browser ? `(${inner}).get()` : `__cl_snapshot((${inner}).initial)`
       return undefined
     }
     return hook

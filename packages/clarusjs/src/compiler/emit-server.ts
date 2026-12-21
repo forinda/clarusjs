@@ -31,6 +31,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     html.includes('__cl_regionIds(') && 'regionIds as __cl_regionIds',
     loader && 'loaded as __cl_loaded',
     html.includes('__cl_join(') && 'join as __cl_join',
+    script.includes('__cl_snapshot(') && 'snapshot as __cl_snapshot',
     html.includes('__cl_sync(') && 'sync as __cl_sync',
     html.includes('__cl_attrs') && 'passed as __cl_passed',
     html.includes('d: __cl_d') && 'depth as __cl_depth',
