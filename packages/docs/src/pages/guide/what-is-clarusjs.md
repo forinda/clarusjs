@@ -14,6 +14,7 @@ description: clarusjs compiles templates to server HTML and ships JavaScript onl
 - **No hydration.** Interactive components (islands) attach to the HTML the server already sent. Nothing re-renders, so nothing can mismatch.
 - **Errors at build time.** Template mistakes fail the build with a file, line and column, and `clarusjs check` type-checks templates with TypeScript.
 - **Readable output.** The compiled JavaScript is short and plain. You can open it and follow it.
+- **An API layer built in.** A `.ts` file in the pages folder is an endpoint, with typed, checked params, query and body, and a typed client to call it: see [API routes](/guide/api-routes).
 
 <!-- @include: ../../parts/requirements.md -->
 

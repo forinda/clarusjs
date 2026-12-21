@@ -103,6 +103,15 @@ test('#917: a missing path, at any depth, gets the 404 page with status 404, its
   await expect(page).toHaveURL(/\/guide\/getting-started\/?$/)
 })
 
+// The API layer is easy to miss: the home page and the intro both point at it
+test('home and intro: API routes have a feature of their own, linking the guide', async ({ page }) => {
+  await page.goto('/')
+  const row = page.locator('.feature-row', { has: page.getByRole('heading', { name: 'API routes, typed end to end' }) })
+  await expect(row.getByRole('link', { name: 'API routes →' })).toHaveAttribute('href', '/guide/api-routes')
+  await page.goto('/guide/what-is-clarusjs')
+  await expect(page.locator('main').getByRole('link', { name: 'API routes' })).toHaveAttribute('href', '/guide/api-routes')
+})
+
 test('home: only the loader and island code load, and the counter island works', async ({ page }) => {
   const { scripts, errors } = await visit(page, '/')
   expect(scripts.some((s) => /cl-loader-.+\.js$/.test(s))).toBe(true)

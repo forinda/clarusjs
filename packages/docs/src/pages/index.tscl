@@ -112,7 +112,7 @@ src/pages/index.tscl:3:13 error TS2339:
   </section>
 
   {{-- Two features in depth (#1376): text beside its visual, sides alternating, no frame. --}}
-  <section class="feature-rows" aria-label="Rendering and AI agents">
+  <section class="feature-rows" aria-label="Rendering, API routes and AI agents">
     <div class="feature-row">
       <div class="feature-text">
         <p class="bento-kicker"><icon name="lucide:route" /> Rendering</p>
@@ -126,6 +126,24 @@ src/pages/index.tscl:3:13 error TS2339:
           <li><code>/account/*</code><span>server</span></li>
           <li><code>/app/*</code><span>client</span></li>
         </ul>
+      </div>
+    </div>
+    <div class="feature-row">
+      <div class="feature-text">
+        <p class="bento-kicker"><icon name="lucide:server" /> API</p>
+        <h3>API routes, typed end to end</h3>
+        <p>A <code>.ts</code> file in the pages folder is an endpoint: export <code>GET</code>, <code>POST</code> and the rest. <code>defineHandler()</code> checks params, query and body with your schema library, and <code>api()</code> calls it typed from an island. Uploads, streaming and an OpenAPI document come with it.</p>
+        <a class="bento-link" href="/guide/api-routes">API routes →</a>
+      </div>
+      <div class="feature-visual">
+        <pre class="bento-code" tabindex="0"><code verbatim>// src/pages/api/users/[id].ts
+export const PATCH = defineHandler(
+  { body: z.object({ name: z.string() }) },
+  async ({ params, body }) => ({ user: await rename(params.id, body.name) }),
+)
+
+// in an island
+const { user } = await api('/api/users/[id]', 'PATCH', { params: { id: '7' }, body: { name: 'Ada' } })</code></pre>
       </div>
     </div>
     <div class="feature-row">
