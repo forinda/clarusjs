@@ -1,7 +1,7 @@
 ---
 title: "Streaming"
-group: "Build & deploy"
-order: 9
+group: "Server & APIs"
+order: 5
 description: "Sending an answer as it's made: server-sent events with eventStream(), NDJSON, streamed downloads, and each host's limits."
 ---
 

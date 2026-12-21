@@ -1,7 +1,7 @@
 ---
 title: "Storage"
-group: "Build & deploy"
-order: 8
+group: "Server & APIs"
+order: 4
 description: "Files in S3, R2 and S3-compatible stores: the endpoint signs an upload URL and the browser sends the file straight to the bucket."
 ---
 

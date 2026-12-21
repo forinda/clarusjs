@@ -2663,6 +2663,17 @@ test('#369: the sidebar as designed: groups collapse, the current one is open; s
   await expect(page.locator('dialog.td-search-dialog input')).toBeFocused()
 })
 
+// API routes and the server pages have their own group, open, after Interactivity: not the end of Build & deploy
+test('the Guide sidebar has a Server & APIs group, open, listing the endpoint pages', async ({ page }) => {
+  await page.goto('/guide/islands')
+  const groups = page.locator('#sidebar details[data-group]')
+  const names = await groups.evaluateAll((all) => all.map((d) => d.getAttribute('data-group')))
+  expect(names.indexOf('Server & APIs')).toBe(names.indexOf('Interactivity') + 1)
+  const api = page.locator('#sidebar details[data-group="Server & APIs"]')
+  await expect(api).toHaveAttribute('open', '')
+  await expect(api.locator('a')).toHaveText(['API routes', 'Auth and cookies', 'Uploads', 'Storage', 'Streaming'])
+})
+
 test('#369: a page in a collapsed group opens it', async ({ page }) => {
   await page.goto('/guide/deploy')
   await expect(page.locator('#sidebar details[data-group="Build & deploy"]')).toHaveAttribute('open', '')

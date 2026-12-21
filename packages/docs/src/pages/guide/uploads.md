@@ -1,7 +1,7 @@
 ---
 title: "Uploads"
-group: "Build & deploy"
-order: 7
+group: "Server & APIs"
+order: 3
 description: "Files in an endpoint: a schema that checks them, a body limit per route, large files streamed, progress, hosts' limits and the checks uploads need."
 ---
 
