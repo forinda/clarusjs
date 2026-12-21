@@ -16,6 +16,20 @@ import { propKey } from '../compiler/shared.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
 import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, type GuardCall, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
+function propsTypeReference(source: string, at: number): { start: number; end: number } | undefined {
+  type TypeNode = { type: string; start: number; end: number }
+  type TypeArguments = { params: TypeNode[] }
+  try {
+    const call = tsParser.parseExpressionAt(source, at, { ecmaVersion: 'latest', sourceType: 'module' }) as unknown as {
+      typeArguments?: TypeArguments; typeParameters?: TypeArguments
+    }
+    const arg = (call.typeArguments ?? call.typeParameters)?.params[0]
+    return arg?.type === 'TSTypeReference' ? arg : undefined
+  } catch {
+    return undefined // The compiler already reported any syntax error; keep the editor's virtual file usable.
+  }
+}
+
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
  * one); other spans stand for a whole template construct (a component's tag, a binding's name): the source length
@@ -487,6 +501,15 @@ export function generateTs(source: string, file: string, options: { loader?: str
         const doc = FACTORY_DOCS.find(([n]) => n === cut.factory!.name)![1]
         emit(`;{\n/** ${doc} */\nfunction ${cut.factory.name}(...__cl_args: unknown[]): unknown { return undefined } void `)
         copy(cut.factory.name, from.start + cut.factory.at) // verbatim: it hovers (and renames) as written
+        // Inputs flatten a named props type to its members, so keep the source type use as well.
+        if (from.ts && cut.factory.name === 'defProps') {
+          const arg = propsTypeReference(from.ts, cut.factory.at)
+          if (arg) {
+            emit('; void ({} as ')
+            copy(from.ts.slice(arg.start, arg.end), from.start + arg.start)
+            emit(')')
+          }
+        }
         emit('; }')
       }
       emit(cut.text)

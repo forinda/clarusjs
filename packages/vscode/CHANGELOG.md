@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Named types used by `defProps<T>()` no longer get an incorrect unused-type diagnostic (#1715).
+
 - The bundled compiler accepts the `.passive` event modifier, and reports `.passive` with `.prevent`.
 - A number or range field bound with `[(value)]` to state typed only as `string` is reported: the field writes numbers.
 - Element spreads (`[...]="{ … }"`) are checked: an unknown attribute name or a wrong value is reported, as for single attributes.

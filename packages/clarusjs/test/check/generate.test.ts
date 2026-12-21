@@ -1194,3 +1194,16 @@ test('#1012: [(value)] on a number or range field takes state that holds a numbe
   })
   expect(errors).toEqual([expect.stringMatching(/^src\/a\.tscl:7:33 .*'number' is not assignable to type 'string'/)])
 })
+
+
+test.each([
+  'type CardProps = { title: string }',
+  'interface CardProps { title: string }',
+])('keeps a named defProps type used in the virtual checker: %s', (declaration) => {
+  const source = `<script lang="ts">
+  ${declaration}
+  const props = defProps<CardProps>()
+</script>
+<p>{{ props.title }}</p>`
+  expect(check({ 'src/card.tscl': source })).toEqual([])
+})
