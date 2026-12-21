@@ -14,7 +14,7 @@ const headers = { 'cache-control': 'no-store' }
 const fail = (message: string) => Response.json({ error: message }, { status: 503, headers })
 
 // A defineHandler() returning data: api('/api/demo-posts', 'GET') is typed { posts: Post[] } from it.
-export const GET = defineHandler({}, () => ({ posts }))
+export const GET = defineHandler(() => ({ posts }))
 
 type Body = { text?: string; like?: number; on?: boolean }
 // A Standard Schema written by hand, as the site uses no schema library: Zod, Valibot or ArkType work the same.

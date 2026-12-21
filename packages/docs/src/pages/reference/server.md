@@ -267,6 +267,28 @@ export const PATCH = defineHandler({
 })
 ```
 
+### Forms
+
+Each form is typed from what it's given: pass only what the endpoint checks.
+
+| Call | When | The handler's context |
+|---|---|---|
+| `defineHandler(handler)` | nothing to check: a plain `GET`, a `DELETE` by id | `params`: the route's params as `Record<string, string>`; `query`: its values as strings (an array for a repeated key); no `body` |
+| `defineHandler({ params, query, body }, handler)` | some parts checked (each schema optional) | each part with a schema: its schema's output; the others as above |
+| `defineHandler({ …, response }, handler)` | the answer's shape fixed too | as above, and the handler must return what `response` describes (or a `Response`) |
+
+```ts
+// src/pages/api/tasks/[id].ts: three endpoints in one file, each its own form
+import { defineHandler } from 'clarusjs/server'
+import { z } from 'zod'
+
+export const GET = defineHandler(({ params }) => findTask(params.id)) // params.id: string
+export const PATCH = defineHandler({ body: z.object({ done: z.boolean() }) }, ({ params, body }) => update(params.id, body.done))
+export const DELETE = defineHandler(({ params }) => void remove(params.id)) // no data: 204
+```
+
+There is no need for an empty schemas object: `defineHandler({}, handler)` is the same as `defineHandler(handler)`.
+
 ### Parameters
 
 - **`params`:** the route's params (`[id]` in the file name), as strings.
