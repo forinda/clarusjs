@@ -2,7 +2,7 @@
 // redirects, and pages compiled again when a component or a +layout.tscl is added or removed.
 import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from './endpoint-manifest.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
@@ -87,20 +87,31 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     }, (err: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(`clarusjs: couldn't list the endpoints: ${err.message}`))
   })
   guardForwardConsole(server)
-  // The headers rules (#869·7), as `clarusjs serve` applies the build's _headers: set first, so what a page or endpoint
-  // sets itself wins. Two left out: Cache-Control (dev's files change under the same name, so Vite's revalidation
-  // stands; an immutable public/assets/ file would stay stale), and Content-Security-Policy (dev's pages load Vite's
-  // client and inject styles a built site's policy blocks; the csp option's hashes come from the built pages).
+  // The headers rules (#869·7), as `clarusjs serve` applies the build's _headers, on the app's own answers only: pages,
+  // endpoints (in the middleware below; what they set themselves wins) and public/ files (here, before Vite serves
+  // them). Never on Vite's modules, source, /@fs/ or client. Left out in dev: Access-Control-* (CORS stays Vite's
+  // server.cors), Cache-Control (dev's files change under one name, so they revalidate; an immutable public/assets/ file
+  // would stay stale) and Content-Security-Policy (dev's pages load Vite's client and inject styles a built site's
+  // policy blocks; the csp option's hashes come from the built pages).
+  let withRules = (_req: { url?: string; originalUrl?: string }, _res: { hasHeader(n: string): boolean; setHeader(n: string, v: string): unknown }) => {}
   if (options.headers !== false) {
     if (options.headers) checkHeaders(options.headers)
     const prefix = basePath(server.config.base).replace(/\/$/, '')
     // As writeHeaders writes them (under the base), read back as serve reads them.
     const rules = parseHeaders([...Object.entries(defaultHeaders(server.config.build.assetsDir)), ...Object.entries(options.headers ?? {})]
-      .map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).filter(([n]) => !/^(content-security-policy|cache-control$)/i.test(n)).map(([n, v]) => `  ${n}: ${v}\n`).join('')}`).join(''))
-    server.middlewares.use((req, res, next) => {
-      let path: string | undefined
-      try { path = canonical(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)) } catch {}
-      if (path) for (const [name, value] of headersFor(rules, path)) res.setHeader(name, value)
+      .map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).filter(([n]) => !/^(content-security-policy|cache-control$|access-control-)/i.test(n)).map(([n, v]) => `  ${n}: ${v}\n`).join('')}`).join(''))
+    const pathOf = (url = '/') => { try { return canonical(decodeURIComponent(new URL(url, 'http://x').pathname)) } catch { return undefined } }
+    // The URL as sent (Vite strips the base from req.url before later middlewares).
+    withRules = (req, res) => {
+      const path = pathOf(req.originalUrl ?? req.url)
+      if (path) for (const [name, value] of headersFor(rules, path)) if (!res.hasHeader(name)) res.setHeader(name, value)
+    }
+    const publicDir = server.config.publicDir && resolve(server.config.publicDir)
+    if (publicDir) server.middlewares.use((req, res, next) => {
+      const path = pathOf(req.url)
+      const inBase = path === prefix ? '/' : path?.startsWith(prefix + '/') ? path.slice(prefix.length) : undefined
+      const file = inBase && resolve(publicDir, `.${inBase}`)
+      if (file && file.startsWith(publicDir + sep) && statSync(file, { throwIfNoEntry: false })?.isFile()) withRules(req, res)
       next()
     })
   }
@@ -232,6 +243,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
             response = new Response(page, { status: response.status, statusText: response.statusText, headers })
           }
         }
+        withRules(req, res)
         await sendResponse(res, response)
       } catch (err) {
         next(err)

@@ -76,3 +76,27 @@ test('dev under a base: rules match the path inside it; headers: false sends non
     await off.server.close()
   }
 }, 30_000)
+
+// Review: the rules are the app's, for the app's own answers (pages, endpoints, public/ files). Vite's module, source,
+// /@fs/ and client responses keep Vite's headers, and CORS stays Vite's (server.cors): a '*' rule must never let any
+// site the developer visits read the app's source.
+test('dev: rules never reach Vite\'s own responses, and Access-Control-* rules are left to Vite', async () => {
+  const { server, url } = await dev({ headers: { '/*': { 'Access-Control-Allow-Origin': '*', 'X-Frame-Options': 'DENY' } } })
+  try {
+    const cross = { headers: { origin: 'https://elsewhere.example' } }
+    for (const path of ['/src/pages/index.tscl', `/@fs${server.config.root}/src/pages/index.tscl`, '/@vite/client']) {
+      const res = await fetch(new URL(path, url), cross)
+      expect(res.status, path).toBe(200)
+      expect(res.headers.get('access-control-allow-origin'), path).toBeNull()
+      expect(res.headers.get('x-frame-options'), path).toBeNull()
+    }
+    const page = await fetch(new URL('/', url), cross)
+    expect(page.headers.get('x-frame-options')).toBe('DENY')
+    expect(page.headers.get('access-control-allow-origin')).toBeNull()
+    const file = await fetch(new URL('/robots.txt', url), cross)
+    expect(file.headers.get('x-frame-options')).toBe('DENY')
+    expect(file.headers.get('access-control-allow-origin')).toBeNull()
+  } finally {
+    await server.close()
+  }
+}, 30_000)
