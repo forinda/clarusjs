@@ -1,0 +1,10 @@
+{{-- A component imported in the script is the component, as with @import (#1765): <InfoCard> and <info-card> render it, and a script that only declares ships nothing. --}}
+<script lang="ts">
+import InfoCard from './info-card.tscl'
+const props = defProps<{ title: string }>()
+</script>
+
+<section>
+  <InfoCard [title]="props.title" />
+  <info-card title="Also in kebab case" />
+</section>
