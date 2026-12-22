@@ -480,3 +480,21 @@ test('#868 C4: a keyed request is aborted when its last resource goes (dispose o
   expect(f).toHaveBeenCalledTimes(5) // the prefetch joined the request
   expect(signals[4]!.aborted).toBe(false)
 })
+
+test('#1741 review: an abort listener that asks for the same key again starts a new request, not the aborted one', async () => {
+  const name = uniq()
+  const f = vi.fn(({ signal }: { signal: AbortSignal }) => {
+    if (f.mock.calls.length === 1) {
+      signal.addEventListener('abort', () => { again = resource(f, { key: () => [name] }) })
+      return new Promise<string>(() => {})
+    }
+    return Promise.resolve('again')
+  })
+  let again: ReturnType<typeof resource<string>> | undefined
+  const close = scope(() => { resource(f, { key: () => [name] }) })
+  close()
+  await flush()
+  expect(f).toHaveBeenCalledTimes(2)
+  expect(again!.error).toBeUndefined()
+  expect(again!.value).toBe('again')
+})

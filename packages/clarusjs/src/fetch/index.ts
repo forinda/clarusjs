@@ -457,7 +457,9 @@ const entryOf = (key: unknown[]): Entry => {
 const release = (e: Entry, leaving?: User) => {
   e.keep = e.users.size ? Math.max(...[...e.users].map((u) => u.keep)) : leaving?.keep ?? e.keep
   if (e.users.size) return
-  if (e.ac) e.ac.abort(), (e.pending = e.ac = undefined)
+  // Detached before the abort (the argument is evaluated after `e.ac.abort` is looked up, abort(undefined) = abort()):
+  // an abort listener asking for the key again starts its own request rather than joining this aborted one
+  e.ac?.abort(e.pending = e.ac = undefined)
   clearTimeout(e.drop)
   e.drop = setTimeout(() => { if (!e.users.size) cache.delete(hash(e.key)) }, e.keep ?? KEEP)
 }
