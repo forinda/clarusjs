@@ -138,3 +138,26 @@ test('#1734: a base with pattern characters is escaped in the function paths, th
   for (const path of ['/v(2)/account/3', '/v(2)/account/3/', '/v(2)', '/v(2)/']) expect(matches(path), path).toBe(true)
   for (const path of ['/v2/account/3', '/v2', '/v2/']) expect(matches(path), path).toBe(false)
 }, 120_000)
+
+// forceRedirects: the build writes a forwarding page at each old path, and Netlify serves a file before a plain 301
+// line (shadowing); `301!` makes the redirect win, so visitors and crawlers get one real 301. The site's own lines stay.
+test('forceRedirects: the redirects option\'s lines get 301!, under a base too; public/_redirects lines stay as written', async () => {
+  for (const base of ['/', '/docs/']) {
+    const dir = site({ 'src/pages/index.tscl': '<h1>Home</h1>\n', 'src/pages/new.tscl': '<h1>New</h1>\n', 'public/_redirects': '/mine /new 301\n' }, 'clarus-netlify-force-')
+    await (await createBuilder({ root: dir, base, configFile: false, customLogger: quiet, plugins: [
+      clarusjs({ redirects: { '/old': '/new', '/away': 'https://example.com/' } }),
+      netlify({ forceRedirects: true }),
+    ] })).buildApp()
+    const p = base.replace(/\/$/, '')
+    const lines = readFileSync(resolve(dir, 'dist/client/_redirects'), 'utf8').split('\n')
+    expect(lines, base).toContain(`${p}/old ${p}/new 301!`)
+    expect(lines, base).toContain(`${p}/away https://example.com/ 301!`)
+    expect(lines, base).toContain('/mine /new 301')
+    // The forwarding page is still written, for hosts that don't read _redirects.
+    expect(readFileSync(resolve(dir, 'dist/client/old/index.html'), 'utf8'), base).toContain('http-equiv="refresh"')
+  }
+  // Without the option: as before.
+  const dir = site({ 'src/pages/index.tscl': '<h1>Home</h1>\n', 'src/pages/new.tscl': '<h1>New</h1>\n' }, 'clarus-netlify-plain-')
+  await (await createBuilder({ root: dir, configFile: false, customLogger: quiet, plugins: [clarusjs({ redirects: { '/old': '/new' } }), netlify()] })).buildApp()
+  expect(readFileSync(resolve(dir, 'dist/client/_redirects'), 'utf8')).toContain('/old /new 301\n')
+}, 120_000)

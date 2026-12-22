@@ -4,12 +4,22 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { dirname, relative, resolve, sep } from 'node:path'
 import type { AdapterRoute, ClarusPlugin } from 'clarusjs/plugin'
 
+/** @experimental */
+export interface NetlifyOptions {
+  /**
+   * Write the `redirects` option's lines as `301!`. The build writes a forwarding page at each old path for hosts that
+   * don't read `_redirects`, and Netlify serves a file before a plain `301` line; forced, the redirect wins, so
+   * visitors and crawlers get one real 301. Lines in the site's own `public/_redirects` stay as written.
+   */
+  forceRedirects?: boolean
+}
+
 /**
  * Deploy to Netlify: `plugins: [clarusjs(), netlify()]`. Server routes become one Netlify Function next to the static
  * files; each page is also written as `<path>.html`, so Netlify serves `/path` without a redirect.
  * @experimental
  */
-export default function netlify(): ClarusPlugin {
+export default function netlify(options: NetlifyOptions = {}): ClarusPlugin {
   return {
     name: '@clarusjs/deploy/netlify',
     clarusjs: {
@@ -24,6 +34,7 @@ export default function netlify(): ClarusPlugin {
           // The function (outside dist/client) applies the final _headers.
           package: (build) => {
             const prefix = build.base.replace(/\/$/, '')
+            if (options.forceRedirects) forceRedirects(build.client, prefix)
             if (prefix) writeBaseRewrite(build.client, prefix)
             writeNetlifyFunction(build.root, build.server.entry, build.serverRoutes, build.fragments, build.headersCode(), prefix)
             if (prefix) writeBaseFreeHeaders(build.client, prefix)
@@ -45,6 +56,23 @@ function writeBaseRewrite(client: string, prefix: string): void {
   const file = resolve(client, '_redirects')
   const lead = existsSync(file) && !readFileSync(file, 'utf8').endsWith('\n') && readFileSync(file, 'utf8') ? '\n' : ''
   appendFileSync(file, `${lead}${prefix} / 200\n${prefix}/* /:splat 200\n`)
+}
+
+/**
+ * A plain 301 line whose old path has the build's forwarding page (the `redirects` option's) becomes `301!`.
+ * ponytail: knows that page by its opening markup (clarusjs/src/vite/redirects.ts); the forceRedirects test breaks if it
+ * changes. Upgrade: the adapter build lists the redirects.
+ */
+function forceRedirects(client: string, prefix: string): void {
+  const file = resolve(client, '_redirects')
+  if (!existsSync(file)) return
+  const forwards = (from: string) => {
+    if (prefix && from !== prefix && !from.startsWith(`${prefix}/`)) return false
+    const path = from.slice(prefix.length).replace(/^\/+|\/+$/g, '').split('/').map((seg) => { try { return decodeURIComponent(seg) } catch { return seg } }).join('/')
+    const page = resolve(client, path, 'index.html')
+    return page.startsWith(resolve(client) + sep) && existsSync(page) && readFileSync(page, 'utf8').startsWith('<!doctype html><html><head><meta charset="utf-8"><title>Moved</title>')
+  }
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/^(\S+) (\S+) 301$/gm, (line, from) => (forwards(from) ? `${line}!` : line)))
 }
 
 /**

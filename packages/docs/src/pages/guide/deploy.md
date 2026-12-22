@@ -132,6 +132,8 @@ For server routes, add `netlify()` from `@clarusjs/deploy/netlify` to `plugins`.
 
 Under a [base](#a-site-under-a-path), `netlify()` puts the function's paths under it and adds a rewrite to the end of `_redirects` (`/docs/* /:splat 200`), since Netlify serves `dist/client` at the site's root. Static and server routes then answer under the base; the same files also answer without it, so it also writes each `_headers` rule without the base, and those paths get the same headers.
 
+Netlify serves a file before a plain `301` line in `_redirects`, and each old path of the [redirects](/guide/routing) option has a page that sends visitors on, so Netlify serves that page instead. With `netlify({ forceRedirects: true })` the build writes those lines as `301!`: the redirect wins, and visitors and crawlers get one real 301. Lines from your own `public/_redirects` stay as written.
+
 In a monorepo, set the site's package directory, in Netlify's settings, to the folder with `vite.config.ts`, where the adapter writes its function, and don't also set Netlify's `base` to it. This site deploys that way:
 
 ```toml [netlify.toml]
