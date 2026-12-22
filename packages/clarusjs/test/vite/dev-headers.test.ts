@@ -112,7 +112,7 @@ test('dev: rules never reach Vite\'s own responses, and Access-Control-* rules a
       expect(res.headers.get('content-type'), path).toMatch(/javascript/)
       expect(res.headers.get('x-frame-options'), path).toBeNull()
     }
-    for (const path of ['/robots.txt?v=2', '/robots.txt?raw']) {
+    for (const path of ['/robots.txt?v=2', '/robots.txt?raw', '/robots.txt?url=']) {
       const res = await fetch(new URL(path, url))
       expect(await res.text(), path).toBe('User-agent: *')
       expect(res.headers.get('x-frame-options'), path).toBe('DENY')
