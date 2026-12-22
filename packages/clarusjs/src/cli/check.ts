@@ -16,7 +16,7 @@ import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { documentIn, droppedAttrs, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
-import { layoutsFor } from '../vite/graph.ts'
+import { layoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
@@ -204,9 +204,12 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // hold a <script server>. They are what an island reaches, the island itself aside. An island as the compiler decides
   // it (isIsland): a script that only declares (imports, types, defProps()) is not one, and ships nothing (#767).
   const readRaw = (p: string) => readFileSync(p, 'utf8')
+  // #887 P4: one parse per file and text for check's own reads, the build's shared one (read only); undefined on an
+  // error, which the caller's own parse then reports as before. lint() and compile() still parse for themselves.
+  const parsedOf = (p: string, source: string) => { try { return parseFile(p, source, names) } catch { return undefined } }
   const islands = pageFiles.filter((p) => {
     if (!p.endsWith('.tscl')) return false
-    try { const source = readRaw(p); return isIsland(parse(source, p), p, source) } catch { return false }
+    try { const source = readRaw(p); return isIsland(parsedOf(p, source) ?? parse(source, p), p, source) } catch { return false }
   })
   // One walk (#887 P9): what an island imports, and each client route's page (the plugin's routes table renders the page
   // and everything it uses in the browser), and all they reach.
@@ -268,7 +271,8 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       diagnostics.push({ file, line: 1, column: 1, severity: 'error', code: 'clarus', message: (err as Error).message })
       continue
     }
-    views.push({ file, source })
+    const parsed = parsedOf(path, source)
+    views.push({ file, source, ...(parsed ? { parsed } : {}) })
     // Lint (#304): .tscl files only, a page source's generated text isn't what its author wrote. A syntax error is
     // reported once, below.
     if (!src) {
@@ -288,7 +292,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     let generatedOk = true
     try {
       const loader = loaderOf(path)
-      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts })
+      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts, ...(parsed ? { parsed } : {}) })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
       generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, events, ...(src ? { original } : {}) })
@@ -314,7 +318,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     }
     // <icon> names, against the sets installed for this package (a template error was reported above).
     try {
-      for (const err of checkIcons(parse(source, file), file, source, (name) => resolveIcon(name, path))) located(err)
+      for (const err of checkIcons(parsed ?? parse(source, file), file, source, (name) => resolveIcon(name, path))) located(err)
     } catch {}
   }
 
