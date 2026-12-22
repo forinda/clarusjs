@@ -162,16 +162,15 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           const to = redirectFor(options.redirects, pathname.startsWith(prefix + '/') ? pathname.slice(prefix.length) : pathname, prefix)
           if (to !== undefined) return void res.writeHead(301, { location: to }).end()
         }
-        const app = await env.runner.import<{ default: { fetch(r: Request, platform: object): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined>; isServerPath(p: string): boolean } }>(ENTRY)
+        const app = await env.runner.import<{ default: { fetch(r: Request, platform: object): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined> } }>(ENTRY)
         // The route's own limit, which may be above the site's (#1609), for the URL fetch() gets.
         const most = (await app.default.routeBodyLimit(requestUrl(req), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
         let response = await app.default.fetch(toRequest(req, { limit: most, res }), { req, res })
         const html = response.headers.get('content-type')?.startsWith('text/html')
-        // The 404 page (HTML) is the answer, and so is a server route's own 404 (an endpoint's JSON, #872); a plain 404
-        // for any other path falls through to Vite (a file it serves).
-        if (response.status === 404 && !html && !app.default.isServerPath(new URL(req.url ?? '/', 'http://x').pathname)) return next()
+        // A 404 is the answer: the 404 page, a server route's own (an endpoint's JSON, #872), or the handler's plain one
+        // (#889: no 404 page). Vite's files were tried before this middleware; next() would only be its "Cannot GET".
         // Every page loads Vite's client in dev, islands or not: a page that ships no JavaScript would otherwise
         // never hear a change (a <style> edit, a layout edit) and keep showing the old one until a manual reload.
         // And the dev script (runtime/dev.ts), first: it records the page as served before islands attach, and morphs
