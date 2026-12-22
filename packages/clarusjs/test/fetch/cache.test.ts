@@ -534,3 +534,16 @@ test('#1748: invalidate() aborts the request in flight for the key; the value co
   await flush()
   expect([r.value, r.loading, r.error]).toEqual(['fresh', false, undefined])
 })
+
+test('#1748: invalidate() during a prefetch (no controller of its own) still makes a fresh request, and shows its answer', async () => {
+  const name = uniq()
+  const old = deferred<string>()
+  void prefetch([name], () => old.promise)
+  const f = vi.fn(() => Promise.resolve('fresh'))
+  const r = resource(f, { key: () => [name] }) // joins the prefetch
+  invalidate([name]) // while the prefetch is in flight
+  old.resolve('old')
+  await flush()
+  expect(f).toHaveBeenCalledTimes(1)
+  expect(r.value).toBe('fresh')
+})
