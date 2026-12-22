@@ -9,6 +9,7 @@ import { themeDocs } from '../src/vite.js'
 
 let html = ''
 let first = ''
+let lessonPage = ''
 // island markers and attribute ids aren't what these tests read
 const plain = (h: string) => h.replace(/<!--[^>]*-->/g, '').replace(/ data-cl-[a-z]+="[^"]*"/g, '')
 
@@ -21,9 +22,9 @@ beforeAll(async () => {
   w('src/config.ts', `export const config = {
   brand: { text: 'acme' },
   lang: 'fr',
-  labels: { onThisPage: 'Sur cette page', search: 'Rechercher', copy: 'Copier', openMenu: 'Ouvrir le menu', previous: 'Précédent', lastUpdated: 'Mis à jour le', latest: 'actuelle', lightTheme: 'Thème clair' },
+  labels: { leaveLesson: 'Quitter la leçon', lessonOf: '{section} · Leçon {n} sur {total}', back: 'Retour', onThisPage: 'Sur cette page', search: 'Rechercher', copy: 'Copier', openMenu: 'Ouvrir le menu', previous: 'Précédent', lastUpdated: 'Mis à jour le', latest: 'actuelle', lightTheme: 'Thème clair' },
   versions: { current: 'v2.0.0', archived: [], links: [] },
-  sections: [{ key: 'guide', title: 'Guide', href: '/guide/a', groups: [{ title: 'Base', items: [{ title: 'A', href: '/guide/a' }, { title: 'B', href: '/guide/b' }] }] }],
+  sections: [{ key: 'guide', title: 'Guide', href: '/guide/a', groups: [{ title: 'Base', items: [{ title: 'A', href: '/guide/a' }, { title: 'B', href: '/guide/b' }, { title: 'C', href: '/guide/c' }] }] }],
   pages: [{ href: '/guide/b', title: 'B', file: 'guide/b.tscl', updated: 1700000000 }],
   search: true,
 }
@@ -32,9 +33,11 @@ beforeAll(async () => {
   w('src/pages/index.tscl', "@import layout from '@clarusjs/theme-docs/layout.tscl'\n@import { config } from '../config.ts'\n<layout [config]=\"config\" [title]=\"'Accueil'\"><h1>Accueil</h1></layout>\n")
   w('src/pages/guide/a.tscl', page('A', '/guide/a', '<h1>A</h1>'))
   w('src/pages/guide/b.tscl', page('B', '/guide/b', '<h1>B</h1><div class="td-sample"><pre><code>x</code></pre><copy [labels]="labelsOf(config)" /></div>'))
+  w('src/pages/guide/c.tscl', "@import lesson from '@clarusjs/theme-docs/lesson.tscl'\n@import { config } from '../../config.ts'\n<lesson [config]=\"config\" [title]=\"'C'\" [path]=\"'/guide/c'\" [headings]=\"[{ id: 'one', text: 'Un', level: 2 }]\"><h1>C</h1><section class=\"step\" aria-labelledby=\"one\"><h2 id=\"one\">Un</h2></section></lesson>\n")
   await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [themeDocs(), clarusjs()] })).buildApp()
   html = plain(readFileSync(resolve(root, 'dist/client/guide/b/index.html'), 'utf8'))
   first = plain(readFileSync(resolve(root, 'dist/client/guide/a/index.html'), 'utf8'))
+  lessonPage = plain(readFileSync(resolve(root, 'dist/client/guide/c/index.html'), 'utf8'))
   if (process.env.DUMP) writeFileSync(process.env.DUMP, html)
 }, 120_000)
 
@@ -66,4 +69,13 @@ test('#1671: the theme toggle\'s title and name each carry their own language', 
   expect(button).toMatch(/title="Thème clair"/)
   expect(button).not.toMatch(/<button[^>]*lang="en"/) // the button (its title) is the site's language
   expect(button).toMatch(/<span class="td-visually-hidden" lang="en">Light theme \(switch to dark\)<\/span>/)
+})
+
+test("#1727: a lesson's controls say the site's labels; what it leaves out stays English, marked lang=\"en\"", () => {
+  expect(lessonPage).toMatch(/aria-label="Quitter la leçon"(?![^>]*lang="en")/)
+  expect(lessonPage).toContain('Guide · Leçon 3 sur 3')
+  expect(lessonPage).toMatch(/class="td-back"[^>]*>Retour</)
+  expect(lessonPage).toMatch(/aria-label="Steps"[^>]*lang="en"|lang="en"[^>]*aria-label="Steps"/)
+  expect(lessonPage).toMatch(/aria-label="Lesson actions"[^>]*lang="en"|lang="en"[^>]*aria-label="Lesson actions"/)
+  expect(lessonPage).toMatch(/class="td-primary"[^>]*lang="en"[^>]*>Continue</) // the bar counts the steps when it attaches
 })

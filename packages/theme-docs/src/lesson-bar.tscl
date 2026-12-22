@@ -8,13 +8,15 @@
   import { answer, finish, load, save, step, type Progress } from './progress.ts'
   import { browser } from 'clarusjs/runtime'
   import { withBase } from 'clarusjs/navigation'
-  import type { LessonLayout } from './nav.ts'
+  import { enWithin, say, type LabelKey, type LabelsOf, type LessonLayout } from './nav.ts'
   const props = defProps<{
     lesson?: string
     prev?: string
     next?: string
     leave?: string
     layout?: LessonLayout
+    /** The site's language and labels (#1727), as labelsOf(config) gives them; none: English. */
+    labels?: LabelsOf
   }>(() => ({ lesson: '', prev: '', next: '', leave: '/', layout: 'split' }))
   // Progress lives in this browser; the XP chip and the progress page listen for learn:progress.
   function record(update: (p: Progress) => Progress): void {
@@ -27,10 +29,12 @@
   // On a step with an unanswered quiz the main button is Check; the quiz's answer shows here, green or red.
   let checking = state(false)
   let result = state('')
-  let title = state('')
+  let title = state<LabelKey | ''>('') // the verdict's label: pickAnswer, correct, notQuite
   let text = state('')
   const bar = () => document.querySelector('.td-lesson-bar')
-  function verdict(kind: string, heading: string, detail: string): void {
+  // The main button's label: Check, Next lesson or Finish on the last step, else Continue
+  const primary = derived((): LabelKey => (checking ? 'check' : total && current === total - 1 ? (props.next ? 'nextLesson' : 'finish') : 'continue'))
+  function verdict(kind: string, heading: LabelKey | '', detail: string): void {
     result = kind
     title = heading
     text = detail
@@ -136,25 +140,25 @@
       )
         return
       const { ok, done, text: detail } = event.detail
-      if (!done) return verdict('', 'Pick an answer', detail)
+      if (!done) return verdict('', 'pickAnswer', detail)
       const quiz = event.target.dataset.quiz
       record((p) => answer(p, props.lesson + '#' + quiz, ok))
       checking = !!steps()[current].querySelector('[data-quiz]:not([data-answered])')
-      verdict(ok ? 'ok' : 'bad', ok ? 'Correct!' : 'Not quite', detail)
+      verdict(ok ? 'ok' : 'bad', ok ? 'correct' : 'notQuite', detail)
     })
     window.addEventListener('hashchange', reveal)
   }
 </script>
 
 <div class="td-lesson-actions">
-  <button type="button" class="td-back" (click)="back()" [disabled]="current === 0 && !props.prev">Back</button>
+  <button type="button" class="td-back" (click)="back()" [disabled]="current === 0 && !props.prev" [lang]="enWithin(props.labels, 'back', 'lessonActions')">{{ say(props.labels, 'back') }}</button>
   <div class="td-feedback" role="status">
     @if (title) {
-      <p class="td-feedback-title">{{ title }}</p>
+      <p class="td-feedback-title" [lang]="enWithin(props.labels, title, 'lessonActions')">{{ say(props.labels, title) }}</p>
       <p class="td-feedback-text">{{ text }}</p>
     } @else if (total) {
-      <p class="td-feedback-title">Step {{ current + 1 }} of {{ total }}: {{ name }}</p>
+      <p class="td-feedback-title" [lang]="enWithin(props.labels, 'stepOf', 'lessonActions')">{{ say(props.labels, 'stepOf', { n: current + 1, total, name }) }}</p>
     }
   </div>
-  <button type="button" class="td-primary" (click)="forward()">@if (checking) {Check} @else if (total && current === total - 1) {@if (props.next) {Next lesson} @else {Finish}} @else {Continue}</button>
+  <button type="button" class="td-primary" (click)="forward()" [lang]="enWithin(props.labels, primary, 'lessonActions')">{{ say(props.labels, primary) }}</button>
 </div>
