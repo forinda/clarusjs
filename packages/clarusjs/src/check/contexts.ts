@@ -84,7 +84,8 @@ export function missingContexts(root: string, roots: { file: string; around: str
     for (const l of r.around) for (const k of provides(l)) around.add(k)
     if (around.has(ANY)) continue
     for (const c of parsedOf(r.file)?.contexts ?? []) {
-      if (c.default !== undefined || c.optional || c.key || around.has(c.name)) continue
+      if (c.default !== undefined || c.optional || c.key || around.has(c.name) || said.has(`${r.file}:${c.start}:${c.name}`)) continue
+      said.add(`${r.file}:${c.start}:${c.name}`)
       out.push({ file: r.file, start: c.start, message: `this reads context "${c.name}" and nothing around it provides it: render it inside a layout that calls provide('${c.name}', …), or give the read a default` })
     }
     for (const k of ownProvides(r.file)) around.add(k)

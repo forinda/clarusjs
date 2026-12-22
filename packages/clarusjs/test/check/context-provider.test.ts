@@ -67,3 +67,27 @@ test('#864: provide() is read from the script syntax: a comment inside the call 
   })
   expect(warnings(root).map((w) => `${w.line}:${w.column}`)).toEqual(['6:13'])
 })
+
+test('#864: a layout shared by routes with different config layouts is checked under each of them', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/layouts/menu.tscl': "<script lang=\"ts\">\n  provide('menu', { id: 'm' })\n</script>\n<main><slot /></main>\n",
+    'src/pages/+layout.tscl': `${imp('../components/', 'menu-item')}<div><menuitem /><slot /></div>\n`,
+    'src/pages/a.tscl': '<p>a</p>\n',
+    'src/pages/b.tscl': '<p>b</p>\n',
+  })
+  const out = check({ root, typescript, lint: { 'multi-word-name': 'off' }, layouts: [{ layout: '/src/layouts/menu.tscl', include: ['/a'] }] }).diagnostics.filter((d) => d.code === 'context-provider')
+  expect(out.map((w) => `${w.file}:${w.line}:${w.column}`)).toEqual(['src/pages/+layout.tscl:2:6'])
+})
+
+test('#864: a layout missing a context under two chains is said once', () => {
+  const root = project({
+    'src/layouts/x.tscl': '<main><slot /></main>\n',
+    'src/layouts/y.tscl': '<main><slot /></main>\n',
+    'src/pages/+layout.tscl': '@context menu: { id: string }\n<div>{{ menu.id }}<slot /></div>\n',
+    'src/pages/a.tscl': '<p>a</p>\n',
+    'src/pages/b.tscl': '<p>b</p>\n',
+  })
+  const out = check({ root, typescript, lint: { 'multi-word-name': 'off' }, layouts: [{ layout: '/src/layouts/x.tscl', include: ['/a'] }, { layout: '/src/layouts/y.tscl', include: ['/b'] }] }).diagnostics.filter((d) => d.code === 'context-provider')
+  expect(out.map((w) => `${w.file}:${w.line}`)).toEqual(['src/pages/+layout.tscl:1'])
+})
