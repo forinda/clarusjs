@@ -472,3 +472,24 @@ test('#1752: a keystroke re-checks only its field, unless another field changed 
   expect(f.error('a')).not.toBe('')
   expect(f.error('b')).not.toBe('')
 })
+
+test('#1755: an error shown on blur is said once in the page\'s polite status region, not on each keystroke', async () => {
+  const { f } = mount(`<form data-cl-form="0"><label><input class="a" required data-cl-path="a"><small data-cl-message></small></label><label><input class="b" data-cl-path="b"></label></form>`, { a: '', b: '' })
+  const a = document.querySelector('.a') as HTMLInputElement
+  const live = () => document.querySelector('[data-cl-live]')
+  expect(live()?.getAttribute('role')).toBe('status') // there before anything is said, so it's heard
+  leave(a)
+  await tick()
+  expect(f.error('a')).not.toBe('')
+  expect(live()!.textContent).toBe(f.error('a'))
+  // Typing again in the field (still empty here: the same message) says nothing new
+  live()!.textContent = ''
+  a.dispatchEvent(new Event('input', { bubbles: true }))
+  await tick()
+  expect(live()!.textContent).toBe('')
+  // Leaving it again with the same message doesn't repeat it
+  leave(a)
+  await tick()
+  expect(live()!.textContent).toBe('')
+  expect(document.querySelectorAll('[data-cl-live]').length).toBe(1)
+})

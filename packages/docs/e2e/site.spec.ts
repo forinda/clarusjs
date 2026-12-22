@@ -2422,6 +2422,21 @@ test('form validation: submit from the last step goes to the first error, with a
   await expect(demo.getByLabel(/terms/i)).toBeFocused()
 })
 
+test('#1755 form validation: an error shown on blur is said once in the page\'s polite status region', async ({ page }) => {
+  const demo = await stepsDemo(page)
+  const live = page.locator('[data-cl-live]')
+  await expect(live).toHaveRole('status') // in the accessibility tree before anything is said, so a screen reader hears it
+  const name = demo.getByLabel('Name', { exact: true })
+  await name.fill('A')
+  await name.fill('')
+  await name.blur()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  const message = await name.evaluate((el) => document.getElementById(el.getAttribute('aria-describedby')!.split(' ').at(-1)!)!.textContent)
+  expect(message).not.toBe('')
+  await expect(live).toHaveText(message!)
+  await expect(page.getByRole('status').filter({ hasText: message! })).toHaveCount(1)
+})
+
 test('form validation: an async check (a taken username) and a server error land on their fields', async ({ page }) => {
   const demo = await stepsDemo(page)
   await demo.getByLabel('Name', { exact: true }).fill('Ada')

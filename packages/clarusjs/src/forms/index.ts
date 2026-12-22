@@ -18,6 +18,9 @@ const FIELDS = 'input[data-cl-path],select[data-cl-path],textarea[data-cl-path]'
 const FORM_BOX = '[data-cl-message=form]'
 const FLAGS = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput'] as const
 let ids = 0
+// #1755: the page's polite status region, made when the first form connects (there before anything is said, so it's
+// heard); an error shown when a field is left is said in it once
+let live: HTMLElement | undefined
 
 const read = (value: unknown, path: string): unknown => path.split('.').reduce<any>((v, k) => (v == null ? v : v[k]), value)
 const dotted = (path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> = []) =>
@@ -203,6 +206,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     version.set(untrack(() => version.get()) + 1)
   }
 
+  const said = new WeakMap<Element, string>() // what the status region last said for each field
+  let leaving: Element | undefined // the field just left, until it's typed in again
   /** A field and its message element, as `message` says. */
   function paint(el: HTMLInputElement, box: HTMLElement | undefined, message: string): void {
     if (box) {
@@ -214,6 +219,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     }
     if (message) el.setAttribute('aria-invalid', 'true')
     else el.removeAttribute('aria-invalid')
+    if (!message) said.delete(el)
+    else if (el === leaving && said.get(el) !== message) said.set(el, (live!.textContent = message))
   }
 
   /** Run the schema (latest check wins); resolves once its result is applied. A schema that throws or rejects fails. */
@@ -368,6 +375,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     const field = eventField(e)
     if (!field) return
     dirty.add(field)
+    if (field === leaving) leaving = undefined
     revision++
     refreshSoon(field)
     checkSoon()
@@ -376,6 +384,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     const field = eventField(e)
     if (!field) return
     touched.add(field)
+    leaving = field
     refresh()
     check()
   }
@@ -578,6 +587,12 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
       const root = el.closest('form') ?? el
       const count = roots.get(root) ?? 0
       roots.set(root, count + 1)
+      if (!live?.isConnected) { // again once a swap or a test removed it
+        live = document.body.appendChild(document.createElement('div'))
+        live.setAttribute('role', 'status')
+        live.dataset.clLive = ''
+        live.style.cssText = 'position:fixed;clip-path:inset(50%)' // unseen, still read
+      }
       if (!count) {
         if (root instanceof HTMLFormElement) root.noValidate = true
         for (const [type, fn] of listeners) root.addEventListener(type, fn)

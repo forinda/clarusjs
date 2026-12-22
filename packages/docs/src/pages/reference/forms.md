@@ -117,6 +117,7 @@ What the engine reads in the form's markup, and what it sets:
 | `data-cl-steps` | the form (set by the engine) | the form has steps, for CSS that hides the others before the engine connects |
 | `data-cl-current` | the shown step (set by the engine) | the step being shown; the others get `hidden` |
 | `aria-invalid`, `aria-describedby` | a field (set by the engine) | the field has an error, and which element says it |
+| `data-cl-live` | one per page (made by the engine) | a hidden `role="status"` region: an error that shows when a field is left is said there once, politely, so a screen reader hears it without going back to the field. Typing in the field again says nothing new, and leaving it with the same error doesn't repeat it |
 | `novalidate` | the form (set by the engine) | the engine checks the native constraints itself |
 
 The current step is also in the URL hash (`#plan`): Back and Forward move between steps, and a reload stays on the step. When Back or Forward hides the step holding focus (or focus was on no element), the step it lands on is focused as `go()` does; focus elsewhere on the page stays.
