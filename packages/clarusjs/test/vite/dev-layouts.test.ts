@@ -81,3 +81,31 @@ test("dev server (#1735): a layout that gains a named slot takes a page's fill f
     await server.close()
   }
 }, 60_000)
+
+test("dev server (#850 P2): a section layout that gains a fill for its parent's slot shows it without its pages being edited", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-devfills-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/pages/+layout.tscl', '<div class="outer"><nav><slot name="side" /></nav><slot /></div>\n')
+  w('src/pages/docs/+layout.tscl', '<section class="inner"><slot /></section>\n')
+  w('src/pages/docs/index.tscl', '<h1>Docs</h1>\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs()] })
+  await server.listen()
+  const url = server.resolvedUrls!.local[0]!
+  const get = async () => {
+    const res = await fetch(new URL('/docs', url))
+    const html = await res.text()
+    expect(res.status, html.slice(0, 300)).toBe(200)
+    return html
+  }
+  try {
+    expect(await get()).toMatch(/<nav><\/nav>/)
+    w('src/pages/docs/+layout.tscl', "@slot('side') {<b>S</b>}\n<section class=\"inner\"><slot /></section>\n")
+    let html = ''
+    for (let i = 0; i < 50 && !/<nav><b/.test(html); i++) { html = await get(); await new Promise((r) => setTimeout(r, 100)) }
+    expect(html).toMatch(/<nav><b[^>]*>S<\/b><\/nav>/)
+  } finally {
+    await server.close()
+  }
+}, 60_000)

@@ -43,7 +43,7 @@ export function styleEdits(): StyleEdits {
     const tags = [...new Set(JSON.stringify(parsed.nodes).match(/"tag":"[^"]*"/g) ?? [])].sort()
     const specs = (list: { from: string }[]) => list.map((i) => i.from)
     const entry = JSON.stringify([specs(parsed.imports), specs(parsed.cssImports), specs(parsed.dataImports), parsed.layout, parsed.extends?.tag, styles.some((s) => s.css.trim()), tags])
-    return { rest: rest + text.slice(from), styled: styles.length > 0, slots: slotNames(parsed.nodes).join(), entry }
+    return { rest: rest + text.slice(from), styled: styles.length > 0, slots: slotNames(parsed.nodes).join() + '|' + parsed.nodes.flatMap((n) => (n.type === 'fill' ? [n.name] : [])).join(), entry }
   }
   const verdict = (file: string) => {
     let text: string
