@@ -153,14 +153,14 @@ The same pieces scale: one state object for the whole form, sections as nested o
 <form method="post" action="/api/orders" [engine]="f">
 <text-field [label]="'Name'" [error]="f.error('customer.name')" [show]="f.shown('customer.name')" [(value)]="order.customer.name" />
 @for (line of order.lines; track line.id) {
-  <input [(value)]="order.lines[$index].item">
+  <input [name]="'lines.' + $index + '.item'" [(value)]="order.lines[$index].item">
   <button type="button" (click)="removeLine($index)">×</button>
 }
 <button>Send</button>
 </form>
 ```
 
-- **Repeating groups.** Bind a row's field through the list and its index: `[(value)]="order.lines[$index].item"`. A write replaces that one line and the list around it, copy-on-write. Binding the row variable itself (`line.item`) is an error, because it would only change the row's copy. In a nested loop, name the outer row's index with `let s = $index` and bind through both indexes ([Nested loops](/guide/lists#nested-loops)).
+- **Repeating groups.** Bind a row's field through the list and its index: `[(value)]="order.lines[$index].item"`. A write replaces that one line and the list around it, copy-on-write. Binding the row variable itself (`line.item`) is an error, because it would only change the row's copy. In a nested loop, name the outer row's index with `let s = $index` and bind through both indexes ([Nested loops](/guide/lists#nested-loops)). Give each row's field a `name` too, built from the index (`[name]="'lines.' + $index + '.item'"`), or the form posts without that line when JavaScript is off; the dotted path is the one the engine uses for the field's errors.
 - **Adding and removing** replaces the list: `[...lines, next]`, `lines.filter(…)`. Give each line an id and key the rows by it (`track line.id`). With `track $index`, removing line 1 keeps the first row and gives it line 2's values, and that row's touched state and errors stay with it, so an untouched line can show an error.
 - **Derived values** such as totals are `derived()`. They recompute when the parts they read change, and nothing else does.
 - **Validation** is the forms engine's: `form(order, { schema })` on `[engine]` puts each error on the field with its path, once the field was left or after a submit ([Form validation](/guide/form-validation)). Keep the schema in a `.ts` module so the server can run the same rules. A component that shows its own error, like `text-field`, gets the message from `f.error(path)` and when to show it from `f.shown(path)`. `f.dirty` says whether anything differs from the start, for an "unsaved changes" note.
