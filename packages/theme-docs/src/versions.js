@@ -213,6 +213,22 @@ export function markSnapshot(html, { version, path, base, name }) {
   return out.replace('</head>', '<meta name="robots" content="noindex"></head>')
 }
 
+/**
+ * An archived page's banner link, kept to a page the latest docs have (#1750): the same page, else their home, for a
+ * page removed since that version. Its other links are left as they are.
+ * @param {string} html
+ * @param {string} base the site's base ('/')
+ * @param {Set<string>} live the latest docs' paths, as archivePaths gives them
+ */
+export function linkLatest(html, base, live) {
+  return html.replace(new RegExp(`(<div class="${BANNER}"[^>]*>[^<]*<a href=")([^"]*)`), (all, start, href) => {
+    const path = href.startsWith(base) ? '/' + href.slice(base.length) : href
+    let named = path.replace(/(.)\/$/, '$1')
+    try { named = decodeURI(named) } catch {}
+    return live.has(named) ? all : start + base
+  })
+}
+
 /** A page's path from its file in the built site: 'guide/lists/index.html' → '/guide/lists'. @param {string} file */
 export function pagePath(file) {
   const p = file.replace(/(^|\/)index(\.frag)?\.html$/, '').replace(/\.html$/, '')
