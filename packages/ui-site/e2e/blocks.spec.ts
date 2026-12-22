@@ -291,7 +291,7 @@ test.describe('login block', () => {
     await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
     await page.getByLabel('Password', { exact: true }).fill('')
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByText('Enter your password.')).toBeVisible()
+    await expect(page.locator('[data-part="field"]').getByText('Enter your password.')).toBeVisible() // (also said in the page's status region, #1755)
     await expect(page.locator('[data-part="field"]').getByText('Wrong email or password.')).toBeHidden()
   })
 
@@ -396,7 +396,7 @@ test.describe('checkout block', () => {
     await page.getByRole('button', { name: 'Continue to Shipping' }).click()
     await expect(steps.locator('[aria-current="step"]')).toHaveText(/Shipping/)
     const address = page.getByLabel('Address', { exact: true })
-    await expect(address).toBeFocused()
+    await expect(page.locator('legend', { hasText: 'Shipping' })).toBeFocused() // the step's name is said first (#722)
     await expect(address).not.toHaveAttribute('aria-invalid', 'true') // not shown before this step's Continue
     await page.getByRole('button', { name: 'Continue to Payment' }).click()
     await expect(address).toHaveAttribute('aria-invalid', 'true')

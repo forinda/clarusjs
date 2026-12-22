@@ -1,49 +1,37 @@
 {{--
-  The login form: errors show on their fields after a submit, the first one focused; signIn (data.ts) runs as an
-  action() (clarusjs/fetch): the button waits while it runs, and a toast says when it worked, or why not. Its own
-  island, so typing never re-renders the page around it.
+  The login form, on the forms engine (clarusjs/forms): its rules (loginSchema, data.ts) show on their fields after a
+  submit, the first one focused; signIn runs as the form's submit: the button waits while it runs, its errors land on
+  their fields (and stand until that value changes), and a toast says when it worked, or why not. Its own island, so
+  typing never re-renders the page around it.
 --}}
 @import uiField from '~/components/ui/field.tscl'
 @import uiButton from '~/components/ui/button.tscl'
 
 <script>
-  import { action } from 'clarusjs/fetch'
+  import { form } from 'clarusjs/forms'
   import { toast } from '@clarusjs/ui-primitives'
-  import { signIn, validateLogin } from './data.ts'
-  let email = state('')
-  let password = state('')
-  let tried = state(false)
-  // The call: pending while it runs, one at a time, its answer in .result and a thrown error in .error. The
-  // credentials it sent are kept, so its errors stand only while those are unchanged; the first one is focused.
-  let sent = state({ email: '', password: '' })
-  const login = action(
-    async (_, { signal }) => {
-      sent = { email, password }
-      const answer = await signIn({ email, password }, { signal })
-      const found = answer.errors ?? {}
-      const first = Object.keys(found)[0]
-      if (first) {
-        toast(found[first], { type: 'error' })
-        // After the answer is shown (showing it renders the fields again): the next frame.
-        requestAnimationFrame(() => document.getElementById('login-' + first)?.focus())
-      } else toast('Signed in as ' + answer.user + '.', { type: 'success' })
-      return answer
+  import { loginSchema, signIn } from './data.ts'
+  let login = state({ email: '', password: '' })
+  const f = form(login, {
+    schema: loginSchema,
+    show: 'submit',
+    async submit(values) {
+      try {
+        const answer = await signIn(values)
+        const first = Object.values(answer.errors ?? {})[0]
+        if (first) {
+          toast(first, { type: 'error' })
+          return { errors: answer.errors }
+        }
+        toast('Signed in as ' + answer.user + '.', { type: 'success' })
+      } catch {
+        toast("Couldn't sign in. Check your connection and try again.", { type: 'error' })
+      }
     },
-    { onError: () => toast("Couldn't sign in. Check your connection and try again.", { type: 'error' }) },
-  )
-  const server = () => (email === sent.email && password === sent.password ? (login.result?.errors ?? {}) : {})
-  // This page's own rules first: an old answer never hides what's wrong now.
-  const errors = () => ({ ...server(), ...validateLogin({ email, password }) })
-  function submit(event) {
-    event.preventDefault()
-    tried = true
-    const found = validateLogin({ email, password })
-    if (Object.keys(found).length) return document.getElementById('login-' + Object.keys(found)[0])?.focus()
-    login.run()
-  }
+  })
 </script>
 
-<form class="login-form" novalidate (submit)="submit($event)">
+<form class="login-form" novalidate [engine]="f">
   <uiField
     id="login-email"
     label="Email"
@@ -52,9 +40,7 @@
     placeholder="you@example.com"
     autocomplete="email"
     [required]="true"
-    [error]="errors().email ?? ''"
-    [show]="tried"
-    [(value)]="email"
+    [(value)]="login.email"
   />
   <uiField
     id="login-password"
@@ -64,10 +50,8 @@
     placeholder="••••••••"
     autocomplete="current-password"
     [required]="true"
-    [error]="errors().password ?? ''"
-    [show]="tried"
-    [(value)]="password"
+    [(value)]="login.password"
   />
   <a class="login-forgot" href="#">Forgot password?</a>
-  <uiButton type="submit" [disabled]="login.pending">{{ login.pending ? 'Signing in…' : 'Sign in' }}</uiButton>
+  <uiButton type="submit" [disabled]="f.submitting">{{ f.submitting ? 'Signing in…' : 'Sign in' }}</uiButton>
 </form>

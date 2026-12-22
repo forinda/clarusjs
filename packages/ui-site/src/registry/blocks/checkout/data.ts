@@ -151,6 +151,12 @@ export const steps = [
   },
 ]
 
+/**
+ * The whole order's schema, every step's together, for form()'s `schema` (clarusjs/forms): a Standard Schema, as Zod
+ * is. The engine checks a step's fields when it's left, and every field on submit.
+ */
+export const orderSchema = (now: Date = new Date()) => z.object(Object.assign({}, ...steps.map((s) => s.schema(now).shape)))
+
 /** The step a field is on. */
 export const stepOf = (field: string): number => steps.findIndex((s) => s.fields.includes(field as keyof Order))
 
