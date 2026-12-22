@@ -39,3 +39,50 @@ test('fewer items in the browser than the server rendered: attaches, and shows t
   ;(document.querySelector('button') as HTMLButtonElement).click()
   expect(items()).toEqual(['none']) // and it keeps working
 })
+
+test('#1753: a list that lost a row before attach keeps the server\'s other rows (by track key), not all re-rendered', async () => {
+  const src2 = `<script>
+  const all = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]
+  const shown = state(all.filter((x) => globalThis.__keep.includes(x.id)))
+</script>
+<ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>}</ul>
+<button (click)="shown = [...shown, { id: 'e' }]">add</button>
+`
+  const s = await importCode(compile(src2, { file: 'y.tscl', target: 'server', clientUrl: '/y.js' }).code, `fad-s-${n}`)
+  const c = await importCode(compile(src2, { file: 'y.tscl', target: 'client' }).code, `fad-c-${n++}`)
+  ;(globalThis as { __keep?: string[] }).__keep = ['a', 'b', 'c', 'd']
+  document.body.innerHTML = s.render({})
+  const before = new Map([...document.querySelectorAll('li')].map((l) => [l.textContent, l]))
+  ;(globalThis as { __keep?: string[] }).__keep = ['a', 'c', 'd'] // b went between the server render and attach
+  document.querySelector('cl-island')!.removeAttribute('s') // the browser's own state, as from storage
+  await attachAll(document, async () => c)
+  const lis = [...document.querySelectorAll('li')]
+  expect(lis.map((l) => l.textContent)).toEqual(['a', 'c', 'd'])
+  expect(lis.map((l) => before.get(l.textContent!) === l)).toEqual([true, true, true])
+  ;(document.querySelector('button') as HTMLButtonElement).click()
+  expect(items()).toEqual(['a', 'c', 'd', 'e']) // and the adopted rows stay wired in the list
+})
+
+test('#1753: kept rows are put in the browser\'s order, and a key with --> in it stays inside its marker', async () => {
+  const src3 = `<script>
+  const all = [{ id: 'a-->' }, { id: 'b' }, { id: 'c' }]
+  const shown = state(globalThis.__order.map((i) => all[i]))
+</script>
+<ul>@for (x of shown; track x.id) {<li>{{ x.id }}</li>}</ul>
+<button (click)="shown = []">clear</button>
+`
+  const s = await importCode(compile(src3, { file: 'z.tscl', target: 'server', clientUrl: '/z.js' }).code, `fad-s-${n}`)
+  const c = await importCode(compile(src3, { file: 'z.tscl', target: 'client' }).code, `fad-c-${n++}`)
+  ;(globalThis as { __order?: number[] }).__order = [0, 1, 2]
+  document.body.innerHTML = s.render({})
+  expect(document.querySelectorAll('li')).toHaveLength(3) // the key didn't end its comment early
+  const before = new Map([...document.querySelectorAll('li')].map((l) => [l.textContent, l]))
+  ;(globalThis as { __order?: number[] }).__order = [2, 0]
+  document.querySelector('cl-island')!.removeAttribute('s')
+  await attachAll(document, async () => c)
+  const lis = [...document.querySelectorAll('li')]
+  expect(lis.map((l) => l.textContent)).toEqual(['c', 'a-->'])
+  expect(lis.every((l) => before.get(l.textContent!) === l)).toBe(true)
+  ;(document.querySelector('button') as HTMLButtonElement).click()
+  expect(items()).toEqual([])
+})

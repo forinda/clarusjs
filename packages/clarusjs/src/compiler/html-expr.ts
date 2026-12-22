@@ -72,7 +72,10 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
       const list = wrapExpr(rw.expr(n.list))
       const row = `(${rowParams(n)}) => ${htmlExpr(n.nodes, rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]), ctx)}`
       const empty = n.empty ? `() => ${htmlExpr(n.empty, rw, ctx)}` : 'null'
-      if (n.block >= 0) return `__cl_forHtml(${n.block}, ${list}, ${row}, ${empty})`
+      // With track, each row's marker carries its key, for the browser to adopt rows by (#1753).
+      const keyParams = [n.item, '$index', ...n.aliases.filter((a) => a.of === '$index').map((a) => `${a.name} = $index`)].join(', ')
+      const key = n.track === null ? '' : `, (${keyParams}) => ${wrapExpr(rw.without([n.item, ...FOR_IMPLICIT, ...n.aliases.map((a) => a.name)]).expr(n.track))}`
+      if (n.block >= 0) return `__cl_forHtml(${n.block}, ${list}, ${row}, ${empty}${key})`
       // Outside islands: a plain loop, no markers. Rows that may await are joined (a promise if one does).
       const rows = ctx && !ctx.island && mayWait(n.nodes) ? `__cl_join(__cl_l.map(${row}))` : `__cl_l.map(${row}).join("")`
       return `((__cl_l) => __cl_l.length ? ${rows} : ${n.empty ? `(${htmlExpr(n.empty, rw, ctx)})` : '""'})([...(${list} ?? [])])`

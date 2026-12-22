@@ -60,11 +60,15 @@ export function blockHtml(index: number, k: number, branches: (() => string)[]):
   return `<!--[b${index}:${k}-->${k >= 0 ? branches[k]!() : ''}<!--]-->`
 }
 
-/** A @for list inside an island: one marker pair around the list, one per row, one around @empty content. @internal */
-export function forHtml(index: number, list: unknown, row: (item: any, i: number, list: unknown[]) => string, empty: (() => string) | null): string {
+/**
+ * A @for list inside an island: one marker pair around the list, one per row, one around @empty content. With
+ * `track`, each row's marker carries its key (`<!--[r:KEY-->`, URI-encoded, so nothing in it can end the comment):
+ * the browser adopts the server's rows by key when its list differs (#1753). @internal
+ */
+export function forHtml(index: number, list: unknown, row: (item: any, i: number, list: unknown[]) => string, empty: (() => string) | null, key?: (item: any, i: number) => unknown): string {
   const items = [...((list ?? []) as Iterable<unknown>)]
   const body = items.length
-    ? items.map((item, i) => `<!--[r-->${row(item, i, items)}<!--]-->`).join('')
+    ? items.map((item, i) => `<!--[r${key ? ':' + encodeURIComponent(String(key(item, i))) : ''}-->${row(item, i, items)}<!--]-->`).join('')
     : empty ? `<!--[e-->${empty()}<!--]-->` : ''
   return `<!--[f${index}-->${body}<!--]-->`
 }

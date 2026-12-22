@@ -275,7 +275,7 @@ with.
 | `data-cl-a="n"` | element whose attributes read state; the client keeps them in sync |
 | `<!--[bn:k-->…<!--]-->` | `@if` or `@await` block `n` inside an island; `k` is the branch the server rendered (`-1` for none). An `@await` is always rendered at `k = 0` (pending); in the browser 1 is `@then`, 2 is `@catch` |
 | `<!--[cn-->…<!--]-->` | a child component inside an island whose props or slot content read state; the browser re-renders it, or, when it is a nested island, passes it the new props in place (its inputs are read-only signals; its state is kept) |
-| `<!--[fn-->…<!--]-->` | `@for` list `n` inside an island; each row is wrapped in `<!--[r-->…<!--]-->`, `@empty` content in `<!--[e-->…<!--]-->`. Markers inside a row repeat per row and are looked up within that row |
+| `<!--[fn-->…<!--]-->` | `@for` list `n` inside an island; each row is wrapped in `<!--[r-->…<!--]-->` (with `track`, `<!--[r:KEY-->`: the row's key, `encodeURIComponent(String(key))`, so a list that changed before attach keeps the server's rows it still has, by key), `@empty` content in `<!--[e-->…<!--]-->`. Markers inside a row repeat per row and are looked up within that row |
 | `<!--[s-->…<!--]s-->` | content an island places at a `<slot />`: owned by the island around this one (see below) |
 
 An island's slot content (#465) sits in a slot range, `<!--[s-->…<!--]s-->`, one per `<slot />`. A `<slot />` in an
