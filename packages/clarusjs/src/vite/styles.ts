@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { clientCompile, type Files } from './graph.ts'
 import { normalizePath } from 'vite'
-import { real, scopeFor, STYLES_FILE } from './shared.ts'
+import { real, STYLES_FILE } from './shared.ts'
 
 /** A component's compiled CSS ('' without a top-level <style>), from the cache while its source is unchanged. */
 export function componentCss(root: string, files: Files, file: string, text = files.read(file, root)): string {
@@ -13,7 +13,7 @@ export function componentCss(root: string, files: Files, file: string, text = fi
   // The scope comes from the path relative to the app root: one file in two apps (a workspace) has two.
   // Cached by its source (clientCompile): a change recompiles only the file that changed (a site with hundreds of
   // styled components otherwise compiles all of them on every edit).
-  return clientCompile(file, text, scopeFor(root, file), files.layouts(file, root), files.names(root)).css
+  return clientCompile(file, text, files.compileOptions(file, root)).css
 }
 
 /**

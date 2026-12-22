@@ -48,7 +48,7 @@ test('build: each page is parsed and checked for state once per source, though t
   const parses = count(vi.mocked(parse).mock.calls.map(([, file]) => name(file ?? '')!))
   expect(parses.get('pages/a.note')).toBe(2)
   expect(parses.get('pages/+layout.tscl')).toBe(2)
-  expect(parses.get('components/counter.tscl')).toBe(4) // 5 before #887 P3 (a file's server and client compiles share one parse and lowering), 7 before #887
+  expect(parses.get('components/counter.tscl')).toBe(2) // 4 before #1745 (the graph's options differed; the island's reason parsed again), 5 before #887 P3 (a file's server and client compiles share one parse and lowering), 7 before #887
 }, 60_000)
 
 test('build: an island with a <style> is client-compiled once for its CSS and stateful check together (#887)', async () => {
@@ -65,23 +65,48 @@ test('build: an island with a <style> is client-compiled once for its CSS and st
   expect(calls).toHaveLength(2)
 }, 60_000)
 
+test('build: the graph and the transform lower each file once, with the same compile options (#1745)', async () => {
+  const root = realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-build-work-front-')))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  w('src/pages/+layout.tscl', '<main><slot /><slot name="aside" /></main>\n')
+  // A styled page under a layout (the transform passes its layouts' slots), a styled component, and an island.
+  w('src/pages/index.tscl', '@import Card from "../components/card.tscl"\n@import Counter from "../components/counter.tscl"\n<section>\n  <Card />\n  <Counter />\n</section>\n<style>\nsection { color: red }\n</style>\n')
+  w('src/components/card.tscl', '<p>card</p>\n<style>\np { color: blue }\n</style>\n')
+  w('src/components/counter.tscl', '<script lang="ts">\nlet n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n<style>\nbutton { color: green }\n</style>\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  vi.mocked(parse).mockClear()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  const parses = vi.mocked(parse).mock.calls.map(([, file]) => (file ?? '').replace(/\\/g, '/').split('/src/')[1]).reduce((m, f) => m.set(f, (m.get(f) ?? 0) + 1), new Map<string | undefined, number>())
+  // One shared parse (parseFile, the island's reason too), then one lowering for the graph's client compile (CSS, the
+  // stateful check) and every transform: before #1745 the graph's options differed (no collapseWhitespace, base or
+  // layout slots), a second lowering; the island's reason (build manifest) parsed it again.
+  expect(parses.get('pages/index.tscl')).toBe(2)
+  expect(parses.get('components/card.tscl')).toBe(2)
+  expect(parses.get('components/counter.tscl')).toBe(2)
+}, 60_000)
+
 test('the shared client compile is redone when the source, scope, layouts or names change (dev edits)', async () => {
   const { clientCompile } = await import('../../src/vite/graph.ts')
   const file = resolve(tmpdir(), 'clarus-client-compile/a.tscl')
   const v1 = '<script>\nlet n = state(0)\n</script>\n<b (click)="n++">{{ n }}</b>\n<style>\nb { color: red }\n</style>\n'
   const names = {}
   vi.mocked(compile).mockClear()
-  expect(clientCompile(file, v1, 'x', undefined, names).css).toContain('red')
-  expect(clientCompile(file, v1, 'x', undefined, names).stateful).toBe(true)
+  expect(clientCompile(file, v1, { scope: 'x', components: names }).css).toContain('red')
+  expect(clientCompile(file, v1, { scope: 'x', components: names }).stateful).toBe(true)
   expect(compile).toHaveBeenCalledTimes(1)
   // An edit: the style and the script change.
   const v2 = '<b>static</b>\n<style>\nb { color: blue }\n</style>\n'
-  expect(clientCompile(file, v2, 'x', undefined, names)).toEqual({ stateful: false, css: expect.stringContaining('blue') })
+  expect(clientCompile(file, v2, { scope: 'x', components: names })).toEqual({ stateful: false, css: expect.stringContaining('blue') })
   // Another scope, other layouts, new names (a component added): each compiles again.
-  clientCompile(file, v2, 'y', undefined, names)
-  clientCompile(file, v2, 'y', ['/l.tscl'], names)
-  clientCompile(file, v2, 'y', ['/l.tscl'], {})
-  expect(compile).toHaveBeenCalledTimes(5)
+  clientCompile(file, v2, { scope: 'y', components: names })
+  clientCompile(file, v2, { scope: 'y', layouts: ['/l.tscl'], components: names })
+  const added = {}
+  clientCompile(file, v2, { scope: 'y', layouts: ['/l.tscl'], components: added })
+  // Whitespace collapsed (a build): its own lowering too.
+  clientCompile(file, v2, { scope: 'y', layouts: ['/l.tscl'], components: added, collapseWhitespace: true })
+  clientCompile(file, v2, { scope: 'y', layouts: ['/l.tscl'], components: added, collapseWhitespace: true })
+  expect(compile).toHaveBeenCalledTimes(6)
 })
 
 test('build: a project reached through another name for its folder (a symlink; on Windows backslashes or a short name) still parses each page once per use', async () => {
