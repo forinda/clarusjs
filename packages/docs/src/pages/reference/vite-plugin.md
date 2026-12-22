@@ -350,3 +350,4 @@ Types these entry points export for your own code to use, beside the ones above.
 | `HeadTag` | `clarusjs/vite` | A head tag as data: ['meta', { name: 'theme-color', content: '#fff' }], ['script', { src }, '']. |
 | `LinkLevel` | `clarusjs/vite` | How a build reports a broken link: fail (`'error'`), print a warning, or skip the check. |
 | `PagesFolder` | `clarusjs/vite` | A folder of pages, under `pages` in the plugin's options. |
+| `ClarusOptions` | `clarusjs/vite` | The plugin's options: when routes render, the deploy adapter, fragment navigation, link checks, head tags, the site's address, sitemap and robots, redirects, and page sources. |

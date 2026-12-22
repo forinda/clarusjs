@@ -95,12 +95,13 @@ Writes a fetch `Response` to a Node response: its status and headers (added to t
 ```ts
 import { createServer } from 'node:http'
 import { sendResponse, toRequest } from 'clarusjs/node'
+import handler from './dist/server/index.mjs' // the built server (vite build)
 
 createServer(async (req, res) => {
   // toRequest() throws for a request fetch can't carry (TRACE): catch it, or Node stops on the unhandled rejection
   try { await sendResponse(res, await handler.fetch(toRequest(req, { res }))) }
   catch { res.headersSent ? res.destroy() : res.writeHead(500).end() }
-})
+}).listen(3000)
 ```
 
 ## NodePlatform {since=0.35.0}
@@ -112,6 +113,8 @@ type NodePlatform = { req: IncomingMessage; res: ServerResponse }
 What `load()`, guards and endpoints get as `platform` when served on Node (`clarusjs serve`, `createListener()`, `createMiddleware()`, `vite dev` and `vite preview`): the host's request and response, with whatever its middleware put on them, such as Express's `req.user`. Type it by augmenting `Platform`:
 
 ```ts
+import type { NodePlatform } from 'clarusjs/node'
+
 declare module 'clarusjs/server' {
   interface Platform extends Partial<NodePlatform> {}
 }

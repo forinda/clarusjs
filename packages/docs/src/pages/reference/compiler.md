@@ -197,3 +197,10 @@ Types these entry points export for your own code to use, beside the ones above.
 | `LintLevel` | `clarusjs/compiler` | A rule's level: 'warn' (the default), 'error', or 'off'. |
 | `LintRule` | `clarusjs/compiler` | The built-in rules' names. |
 | `IconData` | `clarusjs/icons` | An icon as the compiler draws it: its SVG body and its box (`viewBox="left top width height"`). |
+| `ComponentNames` | `clarusjs/compiler` | A tag name's component: its root path (`/src/components/forms/text-field.tscl`), or every candidate when the name is ambiguous. What `componentIndex()` builds. |
+| `LintConfig` | `clarusjs/compiler` | Each lint rule's level, built-in or a project's, keyed by rule name: what `lint()` takes. |
+| `LintMessage` | `clarusjs/compiler` | A lint finding, at its 1-based line and column (`start`: its offset in the source). |
+| `IconLookup` | `clarusjs/icons` | What an icon lookup found: the icon, or what's missing (the set, or the icon in it, with the closest names). |
+| `LintConfig` | `clarusjs/compiler` | Each lint rule's level, built-in or a project's, keyed by rule name: what `lint()` takes. |
+| `LintMessage` | `clarusjs/compiler` | A lint finding, at its 1-based line and column (`start`: its offset in the source). |
+| `IconLookup` | `clarusjs/icons` | What an icon lookup found: the icon, or what's missing (the set, or the icon in it, with the closest names). |

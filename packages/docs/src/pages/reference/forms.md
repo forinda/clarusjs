@@ -190,6 +190,10 @@ form(signup, { schema, messages: { schema: 'We could not check the form. Try aga
 
 ## Types
 
+### FormOptions
+
+`form()`'s options: a schema, when errors show, messages, and the submit callback. Each is described under [`form()`](#form) above.
+
 ### FormError
 
 ```ts

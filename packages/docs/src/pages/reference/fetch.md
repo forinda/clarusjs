@@ -456,7 +456,7 @@ Types these entry points export for your own code to use, beside the ones above.
 |---|---|---|
 | `ActionOptions` | `clarusjs/fetch` | `action()`'s options: `timeout`, `concurrency`, and the callbacks and `meta` a resource takes. |
 | `ApiInput` | `clarusjs/fetch` | What `api()` sends: `params` (the route's), `query` and `body`, typed by the endpoint's schemas when it's a `defineHandler()`; values a schema coerces (`z.coerce.number()`) take strings, numbers or booleans. |
-| `ApiOutput` | `clarusjs/fetch` | What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`. |
+| `ApiOutput` | `clarusjs/fetch` | What `api()` resolves to: a `defineHandler()`'s data as JSON gives it back (`undefined` for nothing, and for HEAD); `unknown` for a plain handler or one that returns only a `Response`. These types come from the endpoint registry the plugin generates in a project; without it (`api()` outside one) `ApiOutput` is `any`. |
 | `Batch` | `clarusjs/fetch` | Keys asked of one endpoint at the same moment, answered by one request: what `batch()` gives. |
 | `CacheKey` | `clarusjs/fetch` | A cache key: one of `Keys`', else any array. |
 | `Callbacks` | `clarusjs/fetch` | What happens after a request settles, once per request (an event, so the same error twice is two calls; an effect on `error` is for state). A cancel calls none of them; with `retry`, after the last attempt. Browser only. |
@@ -468,3 +468,6 @@ Types these entry points export for your own code to use, beside the ones above.
 | `ServerSentEvent` | `clarusjs/fetch` | One server-sent event: its `event` ('message' when the frame names none), `data` (its data lines joined with newlines: JSON.parse it for an object) and `id` (the last id the stream sent). |
 | `StreamSource` | `clarusjs/fetch` | What events() and ndjson() read: a URL (requested with request()), or a body already fetched. |
 | `UploadOptions` | `clarusjs/fetch` | `upload()`'s options: request()'s, plus `onProgress`, told how much of the body has been sent (`total` is 0 when the browser can't tell). |
+| `EndpointRoute` | `clarusjs/fetch` | A route `api()` takes: one of the generated endpoints, or any string without them. |
+| `RequestOptions` | `clarusjs/fetch` | `request()`'s options: `fetch`'s, plus `body` (a plain object or array is sent as JSON), `as`, `parse` and `timeout`. |
+| `RequestOptions` | `clarusjs/fetch` | `request()`'s options: `fetch`'s, plus `body` (a plain object or array is sent as JSON), `as`, `parse` and `timeout`. |

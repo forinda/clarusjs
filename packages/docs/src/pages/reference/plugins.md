@@ -309,3 +309,5 @@ Types these entry points export for your own code to use, beside the ones above.
 | `PluginOptions` | `clarusjs/plugin` | What a plugin may add to clarusjs's options: lists and maps, merged under the app's. |
 | `RouteSegment` | `clarusjs/plugin` | One segment of a route as its file names it: `[id]` is a param, `[...rest]` rest 1, `[[...rest]]` rest 2. |
 | `SiteBuild` | `clarusjs/plugin` | What a build hook gets: the built site, its server bundle and routes, and helpers that keep it off clarusjs internals. |
+| `AdapterRoute` | `clarusjs/plugin` | A route as its file names it (`/docs/[...slug]`), segment by segment, as an adapter gets it. |
+| `ClarusPlugin` | `clarusjs/plugin` | A Vite plugin with a `clarusjs` key: what `definePlugin()` returns. |

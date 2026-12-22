@@ -387,7 +387,7 @@ selects a fragment, so it works on static hosts and caches like any file.
 | `<meta name="cl-build" content="ID">` | in built pages and fragments: the build's id, a hash of the client entries' URLs. A fragment whose id differs from the page's comes from another deploy: the navigator loads the page normally instead of mixing two builds' modules (#923) |
 | `data-cl-persist="key"` | an element kept across swaps: the one already on the page moves into the new region, in place of the new page's element with the same key. Written on a component's tag, it goes on the island's `<cl-island>` (the island moves whole, wiring and all), or on a static component's root element |
 | `data-cl-reload` or `rel="external"` on a link (or around it) | the link loads as the browser loads it: no fragment is asked for, and no client route takes it |
-| a link to a file | a path ending in an extension other than `.html` or `.htm` (a feed, a PDF) loads as the browser loads it, with no fragment asked for first |
+| a link to a file (fragment navigation) | a path whose last segment ends in a dot and an extension starting with a letter, other than `.html` or `.htm` (`/feed.xml`, `/guide.pdf`), loads as the browser loads it, with no fragment asked for first. Only the fragment navigator skips these: a client route whose pattern matches the path still takes it (a dotted param, `/users/john.smith`), and an extension starting with a digit (`.7z`) is asked for as a fragment first |
 
 Each static and server page loads the navigation script (`cl-nav`), which
 brings the island loader. It intercepts same-site navigations with the

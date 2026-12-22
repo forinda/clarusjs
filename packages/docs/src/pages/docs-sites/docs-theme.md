@@ -96,7 +96,7 @@ The layout passes the labels to its own parts. The copy button that [`markdown()
 @import themeCopy from '@clarusjs/theme-docs/copy.tscl'
 <script lang="ts">
   import { labelsOf } from '@clarusjs/theme-docs/nav.ts'
-  import { config } from '../config.ts'
+  import { config } from '../theme.config.ts'
   const props = defProps<{ label?: string }>()
 </script>
 <themeCopy [label]="props.label" [labels]="labelsOf(config)" />

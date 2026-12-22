@@ -576,3 +576,5 @@ Types these entry points export for your own code to use, beside the ones above.
 | `BrowserMakers` | `clarusjs/runtime` | A browser maker module's default export: each key's maker, run on first read of `app.<key>` in the browser, with `env` (the build's `import.meta.env`, as Vite gives it). |
 | `PublicContextKey` | `clarusjs/runtime` | A context key islands may read, from `contextKey(name, { public: true })`: its value is written into the page. Interfaces, not type aliases or intersections, so editors show both keys by name. |
 | `FromOptions` | `clarusjs/interop` | Options for `from()`: `get` reads the store, `set` writes it, `initial` is the value before it first calls back. |
+| `ContextKey` | `clarusjs/runtime` | A context's name with its value's type (type checking only): provide with it, `provide(tabsKey, { value })`, and read with it, `defContext(tabsKey)`; a value of another shape is a type error on either side. |
+| `ReadSignal` | `clarusjs/runtime` | A value to read, not write: what `derived()` gives. |
