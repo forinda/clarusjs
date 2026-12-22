@@ -168,14 +168,13 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     return message
   }
   const boxes = new WeakMap<Element, [HTMLElement | undefined, string]>() // each field's message element and path, as the last refresh found them
-  let count = -1 // how many fields the last refresh saw
+  let known: Element[] = [] // the fields the last refresh saw, in order
   let seen: unknown // the values the last refresh saw
-  const fieldCount = () => [...roots.keys()].reduce((n, r) => n + r.querySelectorAll(FIELDS).length, 0)
   /** Recompute every field's error (sources in order of precedence) and put each on its element. */
   function refresh(): void {
     const next: Record<string, string> = none()
     const list = keepSlots(fields) // every field's path: slot counts kept across them (a long list costs one pass)
-    count = list.length
+    known = list.map((f) => f.el)
     seen = untrack(() => signal.get())
     for (const { el, path } of list) {
       const message = messageOf(el, path, next[path])
@@ -318,7 +317,10 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         const before = seen
         seen = untrack(() => signal.get())
         const rest = (v: unknown) => list.reduce((v, [, b]) => blank(v, b![1].split('.')), v) // the values, typed paths blanked
-        if (!list.length || list.some(([, b]) => !b) || fieldCount() != count || !same(rest(before), rest(seen))) return refresh()
+        // The same fields as the last refresh (not only as many, #1774 review), none of the typed ones sharing its path
+        // with another (a radio group's), and the values changed only at the typed paths
+        const now = fields()
+        if (!list.length || list.some(([, b]) => !b || now.filter((f) => f.path == b[1])[1]) || now.length != known.length || now.some((f, i) => f.el != known[i]) || !same(rest(before), rest(seen))) return refresh()
         for (const [el, [box, path]] of list as [HTMLInputElement, [HTMLElement | undefined, string]][]) {
           const message = messageOf(el, path)
           if (message) errorsNow[path] = message
@@ -379,8 +381,9 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     revision++
     refreshSoon(field)
     // A field showing an error is checked at once: the error goes as it's fixed, not 300 ms later, when a click below
-    // it could land as the message leaves and the layout moves
-    field.hasAttribute('aria-invalid') ? check() : checkSoon()
+    // it could land as the message leaves and the layout moves. A task later: an island's binding writes the value
+    // after this listener (#1774 review)
+    field.hasAttribute('aria-invalid') ? setTimeout(check) : checkSoon()
   }
   const onLeave = (e: Event) => {
     const field = eventField(e)
@@ -478,8 +481,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     const first = fields().find((f) => errorsNow[f.path])
     const summary = [...roots.keys()].map((r) => r.querySelector<HTMLElement>('[data-cl-summary]')).find(Boolean)
     if (summary) {
-      // The errors as engine.errors lists them now, each a link that focuses its field
-      const list = engine.errors.filter((e) => e.id)
+      // The errors as engine.errors lists them now, each a link that focuses its field (one without an id too)
+      const list = engine.errors
       summary.hidden = !list.length
       summary.tabIndex = -1
       summary.replaceChildren(...list.map(({ path, message, id }) => {
@@ -490,7 +493,8 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
         return a
       }))
     }
-    if (first) summary && !summary.hidden ? summary.focus() : engine.focus(first.path as never)
+    // The summary only where it's seen: not hidden, nor in a hidden step (#1774 review)
+    if (first) summary?.closest('[hidden]') === null ? summary.focus() : engine.focus(first.path as never)
     else toBox()
     return !Object.keys(errorsNow).length // errors with no field count too
   }
