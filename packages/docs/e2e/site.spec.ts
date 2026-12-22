@@ -1242,21 +1242,17 @@ test('transitions: beforeSwap holds the page change, the navigating store shows 
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
 })
 
-test('#1354: "Playground" is one page: /playground goes to the playground (/repl); the server demo is /server-demo', async ({ page }) => {
+test('#1354: "Playground" is one page (/repl); the server demo is /server-demo', async ({ page }) => {
   await page.goto('/')
   const links = await page.locator('header nav a', { hasText: 'Playground' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))
   expect(links.length).toBeGreaterThan(0)
   expect(new Set(links)).toEqual(new Set(['/repl']))
-  await page.goto('/playground')
-  await expect(page).toHaveURL(/\/repl$/)
   await page.goto('/server-demo')
   await expect(page.locator('h1')).toHaveText('Server demo')
 })
 
-test('redirects: a static redirect forwards to its page; a server page\'s load() redirects', async ({ page, request }) => {
-  await page.goto('/docs')
-  await expect(page).toHaveURL(/\/guide\/getting-started$/)
-  await expect(page.locator('h1')).toHaveText(/Getting started/)
+// The site has no static redirects any more (its old paths are gone): those are covered by test/vite/redirects.test.ts.
+test('redirects: a server page\'s load() redirects', async ({ page, request }) => {
   // The playground (a server page) sends a name of only spaces to the plain page.
   const res = await request.get('/server-demo?name=%20%20', { maxRedirects: 0 })
   expect([res.status(), res.headers().location]).toEqual([303, '/server-demo'])

@@ -176,7 +176,7 @@ A page that moved gets a redirect in `vite.config.ts`. The old path keeps workin
 clarusjs({ redirects: { '/docs': '/guide/getting-started' } })
 ```
 
-The build writes a small page at each old path that sends visitors on, and a `_redirects` file, which Netlify and Cloudflare Pages answer with a real `301`. The dev server answers `301` too. This site has that one: try [/docs](/docs).
+The build writes a small page at each old path that sends visitors on, and a `_redirects` file, which Netlify and Cloudflare Pages answer with a real `301`. The dev server answers `301` too.
 
 A server page's `load()` can redirect on each request instead, for example to a login page:
 
