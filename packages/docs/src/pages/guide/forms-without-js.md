@@ -2,7 +2,7 @@
 title: "Forms without JavaScript"
 group: "Interactivity"
 order: 8
-description: "Forms that post before and without JavaScript: method and action on every form, post/redirect/get through an endpoint, the site's address behind a proxy, and uploads."
+description: "Forms that post without JavaScript: method and action on every form, post/redirect/get through an endpoint, the site address behind a proxy, uploads."
 ---
 
 # Forms without JavaScript
