@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The bundled `clarusjs check` types `$event` from the element's own event map: `<video (enterpictureinpicture)>` is a `PictureInPictureEvent`, `<body (hashchange)>` a `HashChangeEvent`, no longer a `CustomEvent` (#832).
 - The bundled compiler warns at a `<style scoped>` rule that starts outside the component (`html.dark .card`, `:root`, `:global(…)`), which matches nothing, and suggests `.card:is(html.dark *)` (#826).
 - A page's `@slot('x')` fill for a slot of an outer layout (the root shell's `sidebar` from a page in a folder with its own layout) is no longer reported: fills are checked against the innermost layout that has each slot (#850).
 - `clarusjs check` warns at a page or endpoint whose name mixes a `[param]` with other text (`[id].task.create.ts`), which is one literal segment (#1724).
