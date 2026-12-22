@@ -14,6 +14,7 @@ import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
+import { missingContexts } from '../check/contexts.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { documentIn, droppedAttrs, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
 import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
@@ -221,6 +222,18 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // #830·P3/P4: attributes passed to a component and dropped today (the next breaking minor keeps them)
   for (const f of pageFiles.filter((x) => x.endsWith('.tscl'))) {
     for (const d of droppedAttrs(root, realpathSync(f), readRaw, aliases, names)) diagnostics.push({ file: posix(relative(root, f)), ...position(readRaw(f), d.start), severity: 'warning', code: 'passed-attr', message: d.message })
+  }
+  // #864 P4: a context read below a page or layout that nothing around it provides
+  const contextRoots = new Map<string, string[]>()
+  for (const page of pageFiles) {
+    if (!page.endsWith('.tscl') || !inPages(page) || !isPageFile(posix(page))) continue
+    const chain = (layoutsFor(root, page, options.layouts ?? [], folders) ?? []).flatMap((l) => { try { return [realpathSync(resolve(root, l.slice(1)))] } catch { return [] } })
+    if (parsedOf(page, readRaw(page))?.layout === 'none') chain.length = 0
+    contextRoots.set(realpathSync(page), chain)
+    chain.forEach((l, k) => { if (!contextRoots.has(l)) contextRoots.set(l, chain.slice(0, k)) })
+  }
+  for (const m of missingContexts(root, [...contextRoots].map(([file, around]) => ({ file, around })), (f) => { try { return parsedOf(f, readRaw(f)) } catch { return undefined } }, aliases)) {
+    diagnostics.push({ file: posix(relative(root, m.file)), ...position(readRaw(m.file), m.start), severity: 'warning', code: 'context-provider', message: m.message })
   }
   // #1642: an island page that renders the document never attaches
   for (const page of islands) {
