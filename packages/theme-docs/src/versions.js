@@ -218,3 +218,31 @@ export function pagePath(file) {
   const p = file.replace(/(^|\/)index(\.frag)?\.html$/, '').replace(/\.html$/, '')
   return /^(404|500)$/.test(p) ? '/' : '/' + p
 }
+
+/**
+ * What a link into an archive may point at: each page's path ('/guide/lists', as pagePath gives it) and each file's own
+ * ('/guide/lists/index.html', '/assets/app.css'). @param {string[]} files the archive's files, relative to it
+ */
+export const archivePaths = (files) =>
+  new Set([...files.filter((f) => f.endsWith('.html')).map(pagePath), ...files.map((f) => '/' + f)])
+
+/**
+ * The live site's links into archived versions, kept to pages each has: the version menu links the page being read to
+ * the same path in every version, and a page newer than one of them would be a 404 there; such a link goes to that
+ * version's home instead. Other links, and links to a file the archive has, are left as they are.
+ * @param {string} html
+ * @param {string} base the site's base ('/')
+ * @param {Map<string, Set<string>>} pages each served version's paths, as archivePaths gives them
+ */
+export function linkArchived(html, base, pages) {
+  return html.replace(/href="([^"]*)"/g, (all, href) => {
+    const m = /^v(\d+(?:\.\d+)?)(\/[^?#]*)?/.exec(href.startsWith(base) ? href.slice(base.length) : '')
+    const has = m && pages.get(/** @type {string} */ (m[1]))
+    if (!has) return all
+    const path = (m[2] ?? '/').replace(/(.)\/$/, '$1')
+    // The archive's paths are file names; a link spells them as a URL (a%20b): compare decoded (#1741 review).
+    let named = path
+    try { named = decodeURI(path) } catch {}
+    return has.has(named) ? all : `href="${base}v${m[1]}/"`
+  })
+}

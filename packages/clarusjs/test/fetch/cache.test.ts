@@ -434,3 +434,83 @@ test('review: an initial object with its own $cl key is not taken for a written-
   await flush()
   expect(first.value).toBe(nested)
 })
+
+test('#838·8: interval refetches of one key share the request in flight; refetch() still makes its own', async () => {
+  vi.useFakeTimers()
+  const name = uniq()
+  const f = vi.fn(() => new Promise<number>((res) => setTimeout(() => res(f.mock.calls.length), 10)))
+  const a = resource(f, { key: () => [name], refetch: { interval: 1000 } })
+  resource(f, { key: () => [name], refetch: { interval: 1000 } })
+  await vi.advanceTimersByTimeAsync(10)
+  expect(f).toHaveBeenCalledTimes(1) // the first runs share a request
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(f).toHaveBeenCalledTimes(2) // both intervals fired: one request
+  await vi.advanceTimersByTimeAsync(10)
+  void a.refetch()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f).toHaveBeenCalledTimes(3)
+})
+
+test('#868 C4: a keyed request is aborted when its last resource goes (dispose or a new key), not while another waits', async () => {
+  const name = uniq()
+  const signals: AbortSignal[] = []
+  const f = vi.fn(({ signal }: { signal: AbortSignal }) => { signals.push(signal); return new Promise<number>(() => {}) })
+  const where = state('one')
+  const closeA = scope(() => { resource(f, { key: () => [name, 'shared'] }) })
+  const closeB = scope(() => { resource(f, { key: () => [name, 'shared'] }) })
+  expect(f).toHaveBeenCalledTimes(1)
+  closeA()
+  expect(signals[0]!.aborted).toBe(false) // b still waits for it
+  closeB()
+  expect(signals[0]!.aborted).toBe(true)
+  // A new key: the old key's request goes with its last waiter.
+  resource(f, { key: () => [name, where.get()] })
+  where.set('two')
+  expect(signals[1]!.aborted).toBe(true)
+  expect(signals[2]!.aborted).toBe(false)
+  // Asked again right after: a new request, not the aborted one.
+  scope(() => { resource(f, { key: () => [name, 'shared'] }) })
+  expect(f).toHaveBeenCalledTimes(4)
+  expect(signals[3]!.aborted).toBe(false)
+  // A prefetch waiting on a resource's request keeps it going.
+  const p = uniq()
+  const closeP = scope(() => { resource(f, { key: () => [p] }) })
+  void prefetch([p], f)
+  closeP()
+  expect(f).toHaveBeenCalledTimes(5) // the prefetch joined the request
+  expect(signals[4]!.aborted).toBe(false)
+})
+
+test('#1741 review: an abort listener that asks for the same key again starts a new request, not the aborted one', async () => {
+  const name = uniq()
+  const f = vi.fn(({ signal }: { signal: AbortSignal }) => {
+    if (f.mock.calls.length === 1) {
+      signal.addEventListener('abort', () => { again = resource(f, { key: () => [name] }) })
+      return new Promise<string>(() => {})
+    }
+    return Promise.resolve('again')
+  })
+  let again: ReturnType<typeof resource<string>> | undefined
+  const close = scope(() => { resource(f, { key: () => [name] }) })
+  close()
+  await flush()
+  expect(f).toHaveBeenCalledTimes(2)
+  expect(again!.error).toBeUndefined()
+  expect(again!.value).toBe('again')
+})
+
+test('#1741 review: a prefetch answered from a fresh value leaves a refresh in flight abortable by the last resource', async () => {
+  const name = uniq()
+  const signals: AbortSignal[] = []
+  const f = vi.fn(({ signal }: { signal: AbortSignal }) => { signals.push(signal); return signals.length === 1 ? Promise.resolve(1) : new Promise<number>(() => {}) })
+  let r!: ReturnType<typeof resource<number>>
+  const close = scope(() => { r = resource(f, { key: () => [name] }) })
+  await flush()
+  void r.refetch()
+  await flush()
+  expect(f).toHaveBeenCalledTimes(2)
+  await prefetch([name], f) // fresh: answered at once, the refresh not joined
+  expect(f).toHaveBeenCalledTimes(2)
+  close()
+  expect(signals[1]!.aborted).toBe(true)
+})

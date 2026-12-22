@@ -42,3 +42,14 @@ test('#826·3: the warning doesn\'t change the CSS', () => {
   const css = compile('<div class="t"></div>\n<style scoped>html.dark .t { color: red }</style>\n', { file: 'x.tscl', target: 'server', scope: 'x-1' }).css
   expect(css).toContain('html.dark:where(:scope, :scope *) .t { color: red }')
 })
+
+// #1736: <html> never gets the scope class (it's the document, not the component's markup), so a full-document
+// layout's <style scoped> matches nothing at all.
+test('#1736: <style scoped> in a component whose top-level element is <html> warns once, located, suggesting <style global>', () => {
+  const doc = '<html>\n<head><title>t</title></head>\n<body><main class="t"><slot /></main></body>\n</html>\n'
+  expect(compile(`${doc}<style scoped>.t { color: red }</style>\n<style scoped>main { margin: 0 }</style>\n`, { file: 'x.tscl', target: 'client' }).warnings.map((w) => w.message))
+    .toEqual([expect.stringMatching(/^x\.tscl:5:1 <style scoped> matches nothing here: .*<html>.*<style global>/)])
+  expect(compile(`${doc}<style global>.t { color: red }</style>\n`, { file: 'x.tscl', target: 'client' }).warnings).toEqual([])
+  expect(warnings('.t { color: red }', '<body><main class="t"><slot /></main></body>\n')).toEqual([])
+  expect(warnings('.t { color: red }')).toEqual([])
+})

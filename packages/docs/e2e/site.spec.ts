@@ -1242,21 +1242,17 @@ test('transitions: beforeSwap holds the page change, the navigating store shows 
   await expect(page.locator('html')).not.toHaveAttribute('data-cl-navigating')
 })
 
-test('#1354: "Playground" is one page: /playground goes to the playground (/repl); the server demo is /server-demo', async ({ page }) => {
+test('#1354: "Playground" is one page (/repl); the server demo is /server-demo', async ({ page }) => {
   await page.goto('/')
   const links = await page.locator('header nav a', { hasText: 'Playground' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))
   expect(links.length).toBeGreaterThan(0)
   expect(new Set(links)).toEqual(new Set(['/repl']))
-  await page.goto('/playground')
-  await expect(page).toHaveURL(/\/repl$/)
   await page.goto('/server-demo')
   await expect(page.locator('h1')).toHaveText('Server demo')
 })
 
-test('redirects: a static redirect forwards to its page; a server page\'s load() redirects', async ({ page, request }) => {
-  await page.goto('/docs')
-  await expect(page).toHaveURL(/\/guide\/getting-started$/)
-  await expect(page.locator('h1')).toHaveText(/Getting started/)
+// The site has no static redirects any more (its old paths are gone): those are covered by test/vite/redirects.test.ts.
+test('redirects: a server page\'s load() redirects', async ({ page, request }) => {
   // The playground (a server page) sends a name of only spaces to the plain page.
   const res = await request.get('/server-demo?name=%20%20', { maxRedirects: 0 })
   expect([res.status(), res.headers().location]).toEqual([303, '/server-demo'])
@@ -4922,16 +4918,7 @@ test('code groups: :scroll keeps many tabs on one row that scrolls, the code sta
   await expect(group.locator('> .code-block:visible')).toContainText('server.zig')
 })
 
-test('Docs sites: the old Markdown and docs theme guides send readers to their new pages', async ({ page }) => {
-  for (const [from, to] of [
-    ['/guide/markdown', '/docs-sites/markdown-pages'],
-    ['/guide/docs-theme', '/docs-sites/docs-theme'],
-    ['/guide/writing-a-theme', '/docs-sites/writing-a-theme'],
-  ]) {
-    await page.goto(from)
-    await expect(page, from).toHaveURL(new RegExp(`${to}$`))
-    await expect(page.locator('h1')).toBeVisible()
-  }
+test('Docs sites: sections that moved to pages of their own forward their old #anchors', async ({ page }) => {
   // An old link to a section that moved to a page of its own (the 301 keeps the #anchor) goes on to that page
   await page.goto('/docs-sites/markdown-pages#head-tags')
   await expect(page).toHaveURL(/\/docs-sites\/head-and-seo$/)
@@ -5485,7 +5472,7 @@ test('#916·5: the current page is scrolled into view in the sidebar, and in the
     return at.top >= bar.top && at.bottom <= bar.bottom
   }).catch(() => false) // mid-navigation
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/guide/writing-a-theme')
+  await page.goto('/docs-sites/writing-a-theme')
   await expect.poll(inView).toBe(true)
   expect(await page.evaluate(() => scrollY)).toBe(0)
   await page.setViewportSize({ width: 375, height: 740 })

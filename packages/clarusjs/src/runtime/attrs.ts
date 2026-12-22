@@ -45,7 +45,7 @@ export const ENUMERATED = new Set(['contenteditable', 'draggable', 'spellcheck',
  * A class from a string (as written), an object (its truthy keys) or an array (flattened, falsy entries dropped), like
  * clsx. Templates use it for `[class]` values and `[class.name]` toggles.
  * @example
- * classValue(['a', on && 'b', { c: true, d: false }]) // 'a b c' when on
+ * classValue(['a', active && 'b', { c: true, d: false }]) // 'a b c' when active
  * @stability stable
  * @see https://clarusjs.com/guide/attributes
  */

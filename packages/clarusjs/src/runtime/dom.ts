@@ -332,7 +332,7 @@ const onlyIsland = (nodes: Node[]): Element | null => {
  * An @await's promise in an island (#430): `k()` is 0 while it's pending, 1 once it resolved, 2 once it rejected
  * (tracked, so a block follows it); `v()` is the value or error. When the expression's signals change, a new
  * promise starts (back to pending) and only the newest one's answer counts. Without @catch the compiler passes the
- * island's `ctx`: a rejection is then logged in development, naming the component (#867). @internal
+ * island's `ctx`: a rejection is then logged in development, naming the component (#867), and reported in production. @internal
  */
 export function awaited(fn: () => unknown, ctx?: Ctx): { k(): number; v(): unknown } {
   const k = state(0)
@@ -347,9 +347,10 @@ export function awaited(fn: () => unknown, ctx?: Ctx): { k(): number; v(): unkno
       (x) => { if (id === run) { v = x; k.set(1) } },
       (e) => {
         if (id !== run) return // superseded, or the island is gone: nothing shows it, nothing to say
-        // Development only (Vite replaces import.meta.env.DEV): no @catch shows it, so say so
-        if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && ctx) console.error(`[clarusjs] ${rootOf(ctx).getAttribute('c')}: @await rejected and has no @catch`, e)
-        v = e; k.set(2)
+        // No @catch shows it, so say so: in development naming the component (Vite replaces import.meta.env.DEV), in
+        // production through reportError (#867·4: the console and window 'error', as an uncaught error would be)
+        if (ctx) (import.meta as { env?: { DEV?: boolean } }).env?.DEV ? console.error(`[clarusjs] ${rootOf(ctx).getAttribute('c')}: @await rejected and has no @catch`, e) : reportError(e)
+        if (id === run) { v = e; k.set(2) } // a window 'error' listener may have started a newer run meanwhile
       },
     )
   })

@@ -7,7 +7,7 @@
   import { execFile } from 'node:child_process'
   import { promisify } from 'node:util'
   import { readManifest } from 'clarusjs/manifest'
-  import { explain } from '~/explained.ts'
+  import { explain, pack } from '~/explained.ts'
   const site = explain(readManifest())
   const commit = (await promisify(execFile)('git', ['rev-parse', '--short', 'HEAD'])).stdout.trim()
 </script>
@@ -25,7 +25,7 @@
   </p>
 
   {{-- On both build passes, so the first manifest already counts this table's own JavaScript. --}}
-  <explainedTable [stats]="site.stats" [rows]="site.rows" />
+  <explainedTable [stats]="site.stats" [rows]="pack(site.rows)" />
   <p class="explained-commit">
     Built from commit <code>{{ commit }}</code
     >.

@@ -1015,6 +1015,23 @@ test("#850: an outer layout's default slot doesn't take a page's default fill", 
   ])
 })
 
+// #850 P2: a folder layout's own top-level fills go to the layouts around it, as the build routes them.
+test("#850 P2: a section layout filling its parent's slot checks clean, typed by it; one no layout around it has is located", () => {
+  const root = project({
+    'src/pages/+layout.tscl': '<div><aside><slot name="sidebar" [width]="2" /></aside><slot /></div>\n',
+    'src/pages/docs/+layout.tscl': "@slot('sidebar', { width }) {\n  <p>{{ width.toFixed(1) }}</p>\n}\n<section><nav><slot name=\"crumbs\" /></nav><slot /></section>\n",
+    'src/pages/docs/intro.tscl': "@slot('crumbs') {\n  <p>Docs</p>\n}\n<h1>Intro</h1>\n",
+    'src/pages/blog/+layout.tscl': "@slot('sidbar') {\n  x\n}\n<section><slot /></section>\n",
+    'src/pages/blog/index.tscl': '<h1>Blog</h1>\n',
+    'src/pages/shop/+layout.tscl': "@slot('sidebar', { width }) {\n  <p>{{ width.toUpperCase() }}</p>\n}\n<section><slot /></section>\n",
+    'src/pages/shop/index.tscl': '<h1>Shop</h1>\n',
+  })
+  expect(check({ root, typescript }).diagnostics).toEqual([
+    { file: 'src/pages/blog/+layout.tscl', line: 1, column: 7, severity: 'error', code: 'clarus', message: 'its layout src/pages/+layout.tscl has no slot "sidbar": did you mean "sidebar"? (its slots: sidebar)' },
+    expect.objectContaining({ file: 'src/pages/shop/+layout.tscl', line: 2, message: expect.stringContaining("'toUpperCase' does not exist on type 'number'") }),
+  ])
+})
+
 // #833: an island's inputs go to the browser as data (runtime/serialize.ts), so a function passed to one fails the render.
 test('#833: a function passed to an island is a located error naming the input', () => {
   const root = project({
@@ -1095,6 +1112,25 @@ test('#833: (rtae) on a component with events: "rtae" is not an event of <star-r
   writeFileSync(resolve(root, 'src/pages/index.tscl'), '<script lang="ts">\n  let n = state(0)\n</script>\n\n<star-rating (value-change)="n = $event" (click)="n++" />\n<plain-box (opne)="n++" />\n<p>{{ n }}</p>\n')
   writeFileSync(resolve(root, 'src/components/plain-box.tscl'), '<div class="box"><slot /></div>\n')
   expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.message}`)).toEqual(['src/pages/index.tscl:6 "opne" is not an event of <plain-box>, which sends none'])
+}, 30_000) // tsc processes: slow on Windows runners
+
+// #1737: a native event on a component tag is typed by the component's root element's event map, not HTMLElementEventMap.
+test('#1737: (enterpictureinpicture) on a <video>-root component is a PictureInPictureEvent; a <div>-root one is unchanged', () => {
+  const root = project({
+    'src/components/video-player.tscl': '<video src="a.mp4"></video>\n',
+    'src/components/plain-box.tscl': '<div class="box"><slot /></div>\n',
+    'src/pages/index.tscl': [
+      '<script lang="ts">',
+      '  function f(x: unknown) { return x }',
+      '</script>',
+      '<video-player (enterpictureinpicture)="f($event.pictureInPictureWindow)" (click)="f($event.clientX)" />',
+      '<plain-box (click)="f($event.clientX)" (keydown)="f($event.nope)" />',
+      '',
+    ].join('\n'),
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/pages/index.tscl:5 TS2339'])
 }, 30_000) // tsc processes: slow on Windows runners
 
 // #1590 review: a near miss (TypeScript's TS2820, "Did you mean…") gets the same message, its suggestion not listed

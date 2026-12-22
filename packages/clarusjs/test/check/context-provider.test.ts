@@ -1,0 +1,93 @@
+// #864 P4: check warns where a page or layout uses a component that reads a context (without a default) and nothing
+// around that use provides it, which fails at render. Silent wherever it can't tell (a typed key, a package).
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, resolve } from 'node:path'
+import { expect, test, vi } from 'vitest'
+import { check } from '../../src/cli/check.ts'
+
+vi.setConfig({ testTimeout: 30_000 })
+const typescript = resolve(import.meta.dirname, '../../node_modules/typescript')
+
+function project(files: Record<string, string>): string {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-context-'))
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(resolve(root, file)), { recursive: true })
+    writeFileSync(resolve(root, file), text)
+  }
+  return root
+}
+
+const ITEM = '@context menu: { id: string }\n<li>{{ menu.id }}</li>\n'
+const MENU = "<script lang=\"ts\">\n  provide('menu', { id: 'm' })\n</script>\n<ul><slot /></ul>\n"
+const imp = (from: string, ...names: string[]) => names.map((n) => `@import ${n.replace(/-/g, '')} from '${from}${n}.tscl'\n`).join('')
+const warnings = (root: string) => check({ root, typescript, lint: { 'multi-word-name': 'off' } }).diagnostics.filter((d) => d.code === 'context-provider')
+
+test('#864: a reader used with no provider around it warns at the use, also through a component that uses it', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/components/bad-nav.tscl': `${imp('./', 'menu-item')}<nav><menuitem /></nav>\n`,
+    'src/pages/index.tscl': `${imp('../components/', 'menu-item', 'bad-nav')}<div>\n  <menuitem />\n  <badnav />\n</div>\n`,
+  })
+  expect(warnings(root)).toEqual([
+    { file: 'src/pages/index.tscl', line: 4, column: 3, severity: 'warning', code: 'context-provider', message: `<menuitem> reads context "menu" and nothing around it here provides it: put it inside a component that calls provide('menu', …), or give the read a default` },
+    { file: 'src/pages/index.tscl', line: 5, column: 3, severity: 'warning', code: 'context-provider', message: `<badnav> reads context "menu" (through <menuitem>) and nothing around it here provides it: put it inside a component that calls provide('menu', …), or give the read a default` },
+  ])
+})
+
+test('#864: a provider around the use, in a parent component, or in a layout, is silent; so is a read with a default', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/components/menu.tscl': MENU,
+    'src/components/good-nav.tscl': `${imp('./', 'menu', 'menu-item')}<nav><menu><menuitem /></menu></nav>\n`,
+    'src/components/soft-item.tscl': "@context menu: { id: string } = { id: 'none' }\n<li>{{ menu.id }}</li>\n",
+    'src/pages/index.tscl': `${imp('../components/', 'menu', 'menu-item', 'good-nav', 'soft-item')}<div>\n  <menu><menuitem /></menu>\n  <goodnav />\n  <softitem />\n</div>\n`,
+    'src/pages/app/+layout.tscl': "<script lang=\"ts\">\n  provide('menu', { id: 'app' })\n</script>\n<main><slot /></main>\n",
+    'src/pages/app/index.tscl': `${imp('../../components/', 'menu-item')}<div><menuitem /></div>\n`,
+  })
+  expect(warnings(root)).toEqual([])
+})
+
+test("#864: a provider whose key can't be read (a typed key) around the use is silent", () => {
+  const root = project({
+    'src/components/keys.ts': "import { contextKey } from 'clarusjs/runtime'\nexport const menuKey = contextKey<{ id: string }>('menu')\n",
+    'src/components/menu-item.tscl': ITEM,
+    'src/components/typed-menu.tscl': "<script lang=\"ts\">\n  import { menuKey } from './keys.ts'\n  provide(menuKey, { id: 'm' })\n</script>\n<ul><slot /></ul>\n",
+    'src/pages/index.tscl': `${imp('../components/', 'menu-item', 'typed-menu')}<typedmenu><menuitem /></typedmenu>\n`,
+  })
+  expect(warnings(root)).toEqual([])
+})
+
+test('#864: provide() is read from the script syntax: a comment inside the call counts, a call in a comment does not', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/components/spaced-menu.tscl': "<script lang=\"ts\">\n  provide /* the menu */ ('menu', { id: 'm' })\n</script>\n<ul><slot /></ul>\n",
+    'src/components/fake-menu.tscl': "<script lang=\"ts\">\n  // provide('menu', { id: 'm' })\n  /* provide('menu', { id: 'm' }) */\n  const x = 1\n</script>\n<ul>{{ x }}<slot /></ul>\n",
+    'src/pages/index.tscl': `${imp('../components/', 'menu-item', 'spaced-menu', 'fake-menu')}<div>\n  <spacedmenu><menuitem /></spacedmenu>\n  <fakemenu><menuitem /></fakemenu>\n</div>\n`,
+  })
+  expect(warnings(root).map((w) => `${w.line}:${w.column}`)).toEqual(['6:13'])
+})
+
+test('#864: a layout shared by routes with different config layouts is checked under each of them', () => {
+  const root = project({
+    'src/components/menu-item.tscl': ITEM,
+    'src/layouts/menu.tscl': "<script lang=\"ts\">\n  provide('menu', { id: 'm' })\n</script>\n<main><slot /></main>\n",
+    'src/pages/+layout.tscl': `${imp('../components/', 'menu-item')}<div><menuitem /><slot /></div>\n`,
+    'src/pages/a.tscl': '<p>a</p>\n',
+    'src/pages/b.tscl': '<p>b</p>\n',
+  })
+  const out = check({ root, typescript, lint: { 'multi-word-name': 'off' }, layouts: [{ layout: '/src/layouts/menu.tscl', include: ['/a'] }] }).diagnostics.filter((d) => d.code === 'context-provider')
+  expect(out.map((w) => `${w.file}:${w.line}:${w.column}`)).toEqual(['src/pages/+layout.tscl:2:6'])
+})
+
+test('#864: a layout missing a context under two chains is said once', () => {
+  const root = project({
+    'src/layouts/x.tscl': '<main><slot /></main>\n',
+    'src/layouts/y.tscl': '<main><slot /></main>\n',
+    'src/pages/+layout.tscl': '@context menu: { id: string }\n<div>{{ menu.id }}<slot /></div>\n',
+    'src/pages/a.tscl': '<p>a</p>\n',
+    'src/pages/b.tscl': '<p>b</p>\n',
+  })
+  const out = check({ root, typescript, lint: { 'multi-word-name': 'off' }, layouts: [{ layout: '/src/layouts/x.tscl', include: ['/a'] }, { layout: '/src/layouts/y.tscl', include: ['/b'] }] }).diagnostics.filter((d) => d.code === 'context-provider')
+  expect(out.map((w) => `${w.file}:${w.line}`)).toEqual(['src/pages/+layout.tscl:1'])
+})

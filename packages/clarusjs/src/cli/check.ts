@@ -14,9 +14,10 @@ import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
+import { missingContexts } from '../check/contexts.ts'
 import { generateTs, islandInputMessage, toSourceOffset, unknownEventMessage, unknownSlotMessage, viewsDeclaration, type Fill, type Mapping } from '../check/generate.ts'
 import { documentIn, droppedAttrs, documentIslandMessage, findClarusFiles, importedComponents, reachableComponents } from '../vite/build.ts'
-import { layoutsFor } from '../vite/graph.ts'
+import { layoutsFor, parentLayoutsFor, parseFile } from '../vite/graph.ts'
 import { projectAliases, resolveAlias } from '../vite/aliases.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { folderOf, PAGES, type Folder } from '../server/folders.ts'
@@ -204,9 +205,12 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // hold a <script server>. They are what an island reaches, the island itself aside. An island as the compiler decides
   // it (isIsland): a script that only declares (imports, types, defProps()) is not one, and ships nothing (#767).
   const readRaw = (p: string) => readFileSync(p, 'utf8')
+  // #887 P4: one parse per file and text for check's own reads, the build's shared one (read only); undefined on an
+  // error, which the caller's own parse then reports as before. lint() and compile() still parse for themselves.
+  const parsedOf = (p: string, source: string) => { try { return parseFile(p, source, names) } catch { return undefined } }
   const islands = pageFiles.filter((p) => {
     if (!p.endsWith('.tscl')) return false
-    try { const source = readRaw(p); return isIsland(parse(source, p), p, source) } catch { return false }
+    try { const source = readRaw(p); return isIsland(parsedOf(p, source) ?? parse(source, p), p, source) } catch { return false }
   })
   // One walk (#887 P9): what an island imports, and each client route's page (the plugin's routes table renders the page
   // and everything it uses in the browser), and all they reach.
@@ -218,6 +222,20 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
   // #830·P3/P4: attributes passed to a component and dropped today (the next breaking minor keeps them)
   for (const f of pageFiles.filter((x) => x.endsWith('.tscl'))) {
     for (const d of droppedAttrs(root, realpathSync(f), readRaw, aliases, names)) diagnostics.push({ file: posix(relative(root, f)), ...position(readRaw(f), d.start), severity: 'warning', code: 'passed-attr', message: d.message })
+  }
+  // #864 P4: a context read below a page or layout that nothing around it provides
+  // Each layout under every distinct chain above it: config layouts differ per route (missingContexts says each once)
+  const contextRoots = new Map<string, { file: string; around: string[] }>()
+  const addRoot = (file: string, around: string[]) => contextRoots.set([file, ...around].join('\0'), { file, around })
+  for (const page of pageFiles) {
+    if (!page.endsWith('.tscl') || !inPages(page) || !isPageFile(posix(page))) continue
+    const chain = (layoutsFor(root, page, options.layouts ?? [], folders) ?? []).flatMap((l) => { try { return [realpathSync(resolve(root, l.slice(1)))] } catch { return [] } })
+    if (parsedOf(page, readRaw(page))?.layout === 'none') chain.length = 0
+    addRoot(realpathSync(page), chain)
+    chain.forEach((l, k) => addRoot(l, chain.slice(0, k)))
+  }
+  for (const m of missingContexts(root, [...contextRoots.values()], (f) => { try { return parsedOf(f, readRaw(f)) } catch { return undefined } }, aliases)) {
+    diagnostics.push({ file: posix(relative(root, m.file)), ...position(readRaw(m.file), m.start), severity: 'warning', code: 'context-provider', message: m.message })
   }
   // #1642: an island page that renders the document never attaches
   for (const page of islands) {
@@ -268,7 +286,8 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
       diagnostics.push({ file, line: 1, column: 1, severity: 'error', code: 'clarus', message: (err as Error).message })
       continue
     }
-    views.push({ file, source })
+    const parsed = parsedOf(path, source)
+    views.push({ file, source, ...(parsed ? { parsed } : {}) })
     // Lint (#304): .tscl files only, a page source's generated text isn't what its author wrote. A syntax error is
     // reported once, below.
     if (!src) {
@@ -285,10 +304,12 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     }
     // Its folder and config layouts wrap a page (#847): its top-level @slot fills are theirs, as in the build.
     const layouts = layoutsFor(root, path, options.layouts ?? [], folders)
+    // A folder layout's own fills are the layouts' around it (#850 P2), typed by their slots.
+    const parentLayouts = layouts ? undefined : parentLayoutsFor(root, path, options.layouts ?? [], folders)
     let generatedOk = true
     try {
       const loader = loaderOf(path)
-      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts })
+      const { code, mappings, loaderSpan, fills, events } = generateTs(source, file, { ...(loader ? { loader } : {}), components: names, layouts: layouts ?? parentLayouts, ...(parsed ? { parsed } : {}) })
       const vpath = resolve(virtualRoot, `${file}.ts`)
       put(vpath, code)
       generated.set(vpath, { file, source, code, mappings, loaderSpan, fills, events, ...(src ? { original } : {}) })
@@ -302,7 +323,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     // Its warnings too (#874: @for without track, a state changed in place…), as the build prints them; one lint
     // reports at the same place (one-root) is lint's, as in the editor.
     if (generatedOk) try {
-      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts })
+      const { warnings } = compile(source, { file, target: 'client', components: names, icon: (name) => resolveIcon(name, path), renderImports: inIslands.has(realpathSync(path)), layouts, parentLayouts })
       const before = diagnostics.length
       for (const w of warnings) located(w, 'warning')
       compilerOnly.push(...diagnostics.splice(before).filter((w) => !diagnostics.some((d) => d.file === w.file && d.line === w.line && d.column === w.column && d.message === w.message)))
@@ -314,7 +335,7 @@ function checkLocked(options: { root: string; typescript?: string; sources?: Che
     }
     // <icon> names, against the sets installed for this package (a template error was reported above).
     try {
-      for (const err of checkIcons(parse(source, file), file, source, (name) => resolveIcon(name, path))) located(err)
+      for (const err of checkIcons(parsed ?? parse(source, file), file, source, (name) => resolveIcon(name, path))) located(err)
     } catch {}
   }
 

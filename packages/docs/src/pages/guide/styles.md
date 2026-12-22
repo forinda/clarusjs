@@ -47,10 +47,12 @@ clarusjs uses the browser's own `@scope`. Every component's top-level elements c
 </style>
 ```
 
-Pass a class to a component with `class="…"` on its tag: it lands on the component's top-level elements, after their own, so the parent's rules can use it.
+Pass a class to a component with `class="…"` on its tag: it lands on the component's top-level elements, after their own. The parent's scoped rules match it when the component is written inside one of the parent's own elements, as `<card>` is inside `<div class="list">` here.
 
 ```tscl
-<card class="featured" />
+<div class="list">
+  <card class="featured" />
+</div>
 
 <style scoped>
   .featured { border-color: gold; }
@@ -64,6 +66,37 @@ Rendering only `<card />` and writing `:scope {}` styles nothing: `:scope` is th
 <scopeDemo />
 
 The `cl-c-` class prefix is reserved for these marks.
+
+### Parts of a compound component
+
+A parent's scoped rules reach the top-level element of each component it writes inside one of its own elements, and stop there. A component at the top of the parent's template has no element of the parent's around it, so wrap it in one (a `<div>` here) for its class to match. A component written directly inside another component's tag, such as a menu's trigger, list and items inside `<uiMenu>`, sits inside that component's top-level element, so the parent's rules don't match it. Its class still lands, but only a global rule can use it. The same goes for the parts a component renders inside itself, such as a dialog's title.
+
+```tscl
+<div class="file-menu">
+  <uiMenu id="file" class="file">
+    <uiMenuTrigger class="trigger">File</uiMenuTrigger>
+    …
+  </uiMenu>
+</div>
+
+<style scoped>
+  .file { margin-block: 1rem; }       /* matches: the menu's top-level element */
+  .trigger { font-weight: 600; }      /* matches nothing: the trigger is inside the menu */
+</style>
+```
+
+To style the parts, write a global rule that you scope yourself: a `@scope` block in a `<style global>` block (or in a stylesheet), on the parts' `data-part` and state attributes.
+
+```tscl
+<style global>
+  @scope (.file) {
+    [data-part='menu-item'] { padding-inline: 12px; }
+    [data-part='trigger'][aria-expanded='true'] { color: var(--accent); }
+  }
+</style>
+```
+
+`@scope (.file)` keeps the rules to that one menu. A rule in a `<style global>` block applies to the whole page, so give the root a class no other element uses.
 
 ### A page inside its layout
 

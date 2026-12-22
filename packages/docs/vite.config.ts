@@ -51,16 +51,6 @@ export default defineConfig({
       lintRules: [noInlineStyle],
       // ui-primitives' parts are used by name, without @import (`<ui-tabs>`; see Components from libraries).
       components: { libraries: ['@clarusjs/ui-primitives'] },
-      // Paths people type out of habit (see the Routing guide): a 301 on Netlify, a forwarding page anywhere else.
-      // Pages that moved: the Markdown and docs theme guides became the Docs sites section; /playground, the server
-      // demo until #1354, now names the playground itself.
-      redirects: {
-        '/playground': '/repl',
-        '/docs': '/guide/getting-started',
-        '/guide/markdown': '/docs-sites/markdown-pages',
-        '/guide/docs-theme': '/docs-sites/docs-theme',
-        '/guide/writing-a-theme': '/docs-sites/writing-a-theme',
-      },
       // The public address: canonical URLs and social cards on every page (public/og.png unless a page sets its own).
       site: { url: 'https://clarusjs.com', name: 'clarusjs', image: '/og.png' },
       // Every page's <head>: the title template and tags all pages share (src/head.ts adds the rest).

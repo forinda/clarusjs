@@ -79,3 +79,21 @@ test('a second buildApp() on the same builder sees a component added since the f
   await builder.buildApp()
   expect(readFileSync(resolve(root, 'dist/client/index.html'), 'utf8')).toContain('class="tag')
 }, 60_000)
+
+test("layoutWarnings' <html> check keeps a layout's parse with its names, not a names-less one in its place", async () => {
+  const { parseFile, layoutWarnings } = await import('../../src/vite/graph.ts')
+  const { PAGES } = await import('../../src/server/folders.ts')
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-parse-html-'))
+  const layout = resolve(root, 'src/layouts/main.tscl')
+  const page = resolve(root, 'src/pages/index.tscl')
+  const text = '<html><body><my-badge /><slot /></body></html>\n'
+  const names = { 'my-badge': '/src/components/my-badge.tscl' }
+  const sources: Record<string, string> = { [layout]: text, [page]: '<main>hi</main>\n' }
+  const files = {
+    find: () => [], folders: PAGES, pages: () => [page], layouts: () => ['/src/layouts/main.tscl'],
+    names: () => names, read: (file: string) => sources[file]!, components: () => [],
+  } as unknown as Parameters<typeof layoutWarnings>[1]
+  const first = parseFile(layout, text, names)
+  layoutWarnings(root, files, [{ layout: '/src/layouts/main.tscl' }])
+  expect(parseFile(layout, text, names)).toBe(first)
+})

@@ -600,7 +600,7 @@ API, and a browser without it loads pages normally. The parts they read are in ย
 - **`client` routes**: the shell ships the router, and only shells do. Between a client route and any other page,
   the browser loads the page (the server answers a client route's fragment address with 404).
 - **Budgets** (`packages/clarusjs/test/modes-build.test.ts`): the client router at most 2,384 B gzip, the
-  fragment navigator script at most 1,848 B gzip.
+  fragment navigator script at most 1,856 B gzip.
 
 ## 10. Vite integration
 
@@ -853,9 +853,11 @@ reload, content mapper, MCP.
 
 ## 17. Later stages
 
+The plan the POC started from. Stages 1 to 3 have shipped; stage 3's persistence is `data-cl-persist` (ยง5).
+
 1. `@if`/`@for` with block markers, nested islands, state serialization, `clarusjs check` + `views.d.ts`.
 2. Route modes, loaders with type contracts, `buildApp` prerender, `clarusjs-manifest.json`, `clarusjs explain`.
-3. Fragment navigation, auto re-attach, `cl-persist`, client router, lazy attach with event replay.
+3. Fragment navigation, auto re-attach, `data-cl-persist`, client router, lazy attach with event replay.
 4. TS 7.1 content mapper (editor support), `llms.txt`, MCP server.
 5. Only if profiling demands: `oxc-parser` or a Rust compiler core.
 

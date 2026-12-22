@@ -1,12 +1,13 @@
-// #1110 stage 1: the ```ts and ```js code in the @example JSDoc of the published packages type-checks against their
+// #1110 stage 1: the ```ts and ```js code (and bare code, see examplesIn) in the @example JSDoc of the published packages type-checks against their
 // public entry points. Each example becomes a module: its imports stay at the top, the rest goes in a function body,
 // and the public names it mentions without importing them are imported from the package's entry points (the entry
-// that declares the documented export first). Examples are snippets: their relative imports (`./stores/cart.ts`) are
-// not errors, nor the names PLACEHOLDERS leaves to the reader (`count`, `toast`). Any other undeclared name is, such as
+// that declares the documented export first). Examples are snippets: their imports of the reader's own modules
+// (`./stores/cart.ts`, `express`: anything but clarusjs's) are not errors, nor the names PLACEHOLDERS leaves to the
+// reader (`count`, `toast`), and PROVIDED types what the plugins they assume provide (`app.db`). Any other undeclared name is, such as
 // a misspelt export, and so is a wrong signature or option.
 // Not run yet (stage 2).
 import { readdirSync, readFileSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import ts from 'typescript6' // TypeScript 7 has no JavaScript API yet
 import { expect, test } from 'vitest'
 
@@ -17,42 +18,71 @@ const packages = ['clarusjs', 'content', 'ui-primitives']
 
 /** The names each file's examples leave to the reader (the reader's own data and helpers), not imported or declared. */
 const PLACEHOLDERS: Record<string, string[]> = {
+  'clarusjs/src/compiler/components.ts': ['files', 'libraries'],
+  'clarusjs/src/compiler/icon.ts': ['file', 'source'],
   'clarusjs/src/compiler/errors.ts': ['file', 'report', 'source'],
   'clarusjs/src/compiler/index.ts': ['source'],
   'clarusjs/src/compiler/lint.ts': ['source'],
   'clarusjs/src/compiler/parse.ts': ['source'],
   'clarusjs/src/fetch/index.ts': ['body', 'file', 'id', 'Item', 'page', 'percent', 'Row', 'rows', 'sent', 'signedUrl', 'title', 'toast', 'User'],
+  'clarusjs/src/icons.ts': ['data'],
+  'clarusjs/src/plugin-testing.ts': ['myPlugin'],
+  'clarusjs/src/runtime/attrs.ts': ['active', 'c'],
   'clarusjs/src/runtime/env.ts': ['tick'],
-  'clarusjs/src/runtime/navigation.ts': ['analytics', 'confirmLeave', 'dirty', 'input', 'post', 'report', 'signedIn'],
+  'clarusjs/src/runtime/navigation.ts': ['analytics', 'confirmLeave', 'dirty', 'input', 'link', 'post', 'report', 'signedIn'],
   'clarusjs/src/runtime/signals.ts': ['count', 'delay', 'first', 'last', 'log', 'page', 'query', 'tick', 'width'],
   'clarusjs/src/server/endpoint.ts': ['rename'],
   'clarusjs/src/server/handler.ts': ['db', 'isAdmin', 'listItemsFor', 'save', 'Sentry', 'sessions', 'userFrom'],
   'clarusjs/src/server/views.ts': ['getWidgets'],
+  'clarusjs/src/vite/node.ts': ['handler'],
+  'ui-primitives/src/transition.ts': ['el'],
 }
+/** What the plugins the examples assume provide, typed as a plugin types them (examples/notes-plugin). */
+const PROVIDED = `declare module 'clarusjs/runtime' { interface App { analytics: { track(event: string): void } } }
+declare module 'clarusjs/server' {
+  interface App { db: { query(sql: string): Promise<{ rows: unknown[] }> } }
+  interface Locals { supabase: unknown }
+}
+export {}
+`
 /** "Cannot find name 'x'" (2304, 2552 with a suggestion, 18004 as `{ x }`) for one of the file's PLACEHOLDERS. */
 const placeholder = (d: ts.Diagnostic, where: string) => [2304, 2552, 18004].includes(d.code)
   && (PLACEHOLDERS[where.split(':')[0]!] ?? []).includes(/'([^']+)'/.exec(ts.flattenDiagnosticMessageText(d.messageText, '\n'))?.[1] ?? '')
-/** A relative import of the reader's own file. */
-const relativeImport = (d: ts.Diagnostic) => (d.code === 2307 || d.code === 2792) && /'\.\.?\//.test(ts.flattenDiagnosticMessageText(d.messageText, '\n'))
+/** An import of the reader's own module: a relative path, or a package that isn't clarusjs or @clarusjs/*. */
+const readersImport = (d: ts.Diagnostic) => (d.code === 2307 || d.code === 2792)
+  && /'(?!clarusjs['/]|@clarusjs\/)[^']+'/.test(ts.flattenDiagnosticMessageText(d.messageText, '\n'))
 
 type Example = { where: string; dir: string; lang: 'ts' | 'js'; code: string }
 
-/** Every ```ts / ```js fence inside an @example of a package's src (not its tests' fixtures). */
+/** Every example in a package's src (not its tests' fixtures). */
 function examples(pkg: string): Example[] {
   const dir = slash(resolve(packagesDir, pkg))
+  return readdirSync(resolve(dir, 'src'), { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.ts') && !name.endsWith('.d.ts'))
+    .flatMap((name) => examplesIn(readFileSync(resolve(dir, 'src', name), 'utf8'), `${pkg}/src/${slash(name)}`, dir))
+}
+
+/**
+ * A file's examples: each ```ts / ```js fence inside an @example, or the whole @example when it has no fence (a bare
+ * one), unless it starts with `<` or `@` (a template). Other fences (```tscl, ```sh) are skipped, and so is
+ * ```ts no-check, the opt-out for TypeScript that is deliberately not a module (none yet).
+ */
+function examplesIn(source: string, file: string, dir: string): Example[] {
+  const text = source.replace(/\r\n/g, '\n') // a checkout with CRLF line endings
   const out: Example[] = []
-  for (const name of readdirSync(resolve(dir, 'src'), { recursive: true, encoding: 'utf8' })) {
-    if (!name.endsWith('.ts') || name.endsWith('.d.ts')) continue
-    const file = resolve(dir, 'src', name)
-    const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n') // a checkout with CRLF line endings
-    for (const doc of text.matchAll(/\/\*\*[\s\S]*?\*\//g)) {
-      const lines = doc[0].split('\n').map((l) => l.replace(/^\s*\/?\*{1,2}\/?(?: ?)/, ''))
-      const body = lines.join('\n')
-      for (const ex of body.matchAll(/@example\b([\s\S]*?)(?=\n@\w|$)/g)) {
-        for (const fence of ex[1]!.matchAll(/```(ts|typescript|js|javascript)\n([\s\S]*?)```/g)) {
-          const line = text.slice(0, doc.index! + doc[0].indexOf(fence[2]!.split('\n')[0]!)).split('\n').length
-          out.push({ where: `${pkg}/${slash(relative(dir, file))}:${line}`, dir, lang: fence[1]!.startsWith('t') ? 'ts' : 'js', code: fence[2]! })
-        }
+  const at = (doc: RegExpExecArray | RegExpMatchArray, code: string) =>
+    `${file}:${text.slice(0, doc.index! + doc[0].indexOf(code.split('\n')[0]!)).split('\n').length}`
+  for (const doc of text.matchAll(/\/\*\*[\s\S]*?\*\//g)) {
+    const lines = doc[0].split('\n').map((l) => l.replace(/^\s*\/?\*{1,2}\/?(?: ?)/, ''))
+    const body = lines.join('\n')
+    for (const ex of body.matchAll(/@example\b([\s\S]*?)(?=\n@\w|$)/g)) {
+      if (!ex[1]!.includes('```')) {
+        const code = ex[1]!.replace(/^[ \t]*\n/, '').trimEnd()
+        if (code.trim() && !/^\s*[<@]/.test(code)) out.push({ where: at(doc, code), dir, lang: 'ts', code })
+        continue
+      }
+      for (const fence of ex[1]!.matchAll(/```(ts|typescript|js|javascript)\n([\s\S]*?)```/g)) {
+        out.push({ where: at(doc, fence[2]!), dir, lang: fence[1]!.startsWith('t') ? 'ts' : 'js', code: fence[2]! })
       }
     }
   }
@@ -122,16 +152,17 @@ function check(list: Example[]): string[] {
     const text = [...top, ...add, `export async function __cl_example() {`, ...rest, `}`, ''].join('\n')
     files.set(slash(resolve(ex.dir, `__cl_example_${i}.${ex.lang}`)), { text, where: ex.where, source: ex.code })
   })
+  const provided = slash(resolve(packagesDir, 'clarusjs/__cl_examples_provided.ts'))
   const host = ts.createCompilerHost(options)
   const { fileExists, readFile } = host
-  host.fileExists = (f) => files.has(slash(f)) || fileExists(f)
-  host.readFile = (f) => files.get(slash(f))?.text ?? readFile(f)
-  const program = ts.createProgram([...files.keys()], options, host, entries) // reuses the entries' parsed files
+  host.fileExists = (f) => files.has(slash(f)) || slash(f) === provided || fileExists(f)
+  host.readFile = (f) => files.get(slash(f))?.text ?? (slash(f) === provided ? PROVIDED : readFile(f))
+  const program = ts.createProgram([...files.keys(), provided], options, host, entries) // reuses the entries' parsed files
   const out: string[] = []
   for (const [file, ex] of files) {
     for (const d of ts.getPreEmitDiagnostics(program, program.getSourceFile(file))) {
       if (d.file && slash(d.file.fileName) !== file) continue
-      if (placeholder(d, ex.where) || relativeImport(d)) continue
+      if (placeholder(d, ex.where) || readersImport(d)) continue
       const line = d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line : 0
       out.push(`${ex.where}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')} (example line: ${d.file?.text.split('\n')[line]?.trim()})`)
     }
@@ -145,16 +176,29 @@ test('an example that misuses the API is reported', () => {
   const broken = [
     { where: 'clarusjs/src/runtime/signals.ts:1', dir, lang: 'ts' as const, code: 'const n = state(1)\nn.set("one")\nn.push(2)' },
     { where: 'content/src/index.ts:159', dir: content, lang: 'ts' as const, code: "slugfy('Getting started!')" }, // for slugify
+    { where: 'clarusjs/src/runtime/signals.ts:2', dir, lang: 'ts' as const, code: "import { state } from 'clarusjs/runtim'\nstate(1)" },
   ]
   const problems = check(broken)
   expect(problems.join('\n')).toMatch(/TS2345 .*"one"/) // a string for a number
   expect(problems.join('\n')).toMatch(/TS2339 .*'push'/) // no such method
   expect(problems.join('\n')).toMatch(/content\/src\/index\.ts:159: TS2304 .*'slugfy'/) // a misspelt export
-  expect(problems).toHaveLength(3)
+  expect(problems.join('\n')).toMatch(/signals\.ts:2: TS2307 .*'clarusjs\/runtim'/) // a misspelt entry point
+  expect(problems).toHaveLength(4)
 }, 60_000)
+
+test('bare examples are checked, templates and opt-outs are not', () => {
+  const dir = slash(resolve(packagesDir, 'clarusjs'))
+  const doc = (example: string) => `/**\n * x\n * @example\n${example.split('\n').map((l) => ` * ${l}`).join('\n')}\n * @see y\n */\nexport const x = 1\n`
+  const found = (example: string) => examplesIn(doc(example), 'clarusjs/src/x.ts', dir).map((e) => [e.where, e.code])
+  expect(found("state(1).set('a')")).toEqual([['clarusjs/src/x.ts:4', "state(1).set('a')"]])
+  expect(found('<p>{{ x }}</p>')).toEqual([])
+  expect(found('@if (open) { <p /> }')).toEqual([])
+  expect(found('```ts no-check\nnot a module\n```')).toEqual([])
+  expect(found('```tscl\n<p />\n```\n```ts\nconst a = 1\n```')).toEqual([['clarusjs/src/x.ts:8', 'const a = 1\n']])
+})
 
 test('the @example code in the published packages type-checks against their public API', () => {
   const list = packages.flatMap(examples)
-  expect(list.length).toBeGreaterThan(40)
+  expect(list.length).toBeGreaterThan(90) // 94: 65 fenced, 29 bare
   expect(check(list)).toEqual([])
 }, 60_000)

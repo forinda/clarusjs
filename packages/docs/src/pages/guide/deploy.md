@@ -130,6 +130,10 @@ For a static site, publish `dist/client`:
 
 For server routes, add `netlify()` from `@clarusjs/deploy/netlify` to `plugins`. The build then also writes `.netlify/v1/functions/clarusjs-server.mjs`, one function for every server route and endpoint, through Netlify's Frameworks API. Static files are served first. Netlify reads `_headers` and `_redirects` from the published folder itself.
 
+Under a [base](#a-site-under-a-path), `netlify()` puts the function's paths under it and adds a rewrite to the end of `_redirects` (`/docs/* /:splat 200`), since Netlify serves `dist/client` at the site's root. Static and server routes then answer under the base; the same files also answer without it, so it also writes each `_headers` rule without the base, and those paths get the same headers.
+
+Netlify serves a file before a plain `301` line in `_redirects`, and each old path of the [redirects](/guide/routing) option has a page that sends visitors on, so Netlify serves that page instead. With `netlify({ forceRedirects: true })` the build writes those lines as `301!`: the redirect wins, and visitors and crawlers get one real 301. Lines from your own `public/_redirects` stay as written.
+
 In a monorepo, set the site's package directory, in Netlify's settings, to the folder with `vite.config.ts`, where the adapter writes its function, and don't also set Netlify's `base` to it. This site deploys that way:
 
 ```toml [netlify.toml]
@@ -364,7 +368,7 @@ The example tracks no lockfile, so copy it into your own project and run `npm in
 
 ## Headers {since=0.17.0}
 
-Set response headers in the plugin's [`headers`](/reference/vite-plugin#headers) option. The build writes them to `_headers`. Netlify and Cloudflare Pages read that file as it is for static files, and the Netlify function and the Cloudflare worker apply it to the responses they make (a header a route sets itself wins). `clarusjs serve` and `vite preview` apply it, and the Vercel adapter turns it into routes. Every site already sends `X-Content-Type-Options: nosniff`, a `Referrer-Policy`, and immutable caching for hashed assets. A pattern applies to its path with and without the trailing slash, and its case is ignored.
+Set response headers in the plugin's [`headers`](/reference/vite-plugin#headers) option. The build writes them to `_headers`. Netlify and Cloudflare Pages read that file as it is for static files, and the Netlify function and the Cloudflare worker apply it to the responses they make (a header a route sets itself wins). `clarusjs serve` and `vite preview` apply it, and the Vercel adapter turns it into routes. `vite dev` applies the rules too {since=0.36.0}, to pages, endpoints and `public/` files (not Vite's own module responses), except `Cache-Control` (dev's files change under one name, so they revalidate), `Content-Security-Policy` (dev's pages load Vite's client, which a built site's policy blocks) and `Access-Control-*` (CORS in dev is Vite's `server.cors`). Every site already sends `X-Content-Type-Options: nosniff`, a `Referrer-Policy`, and immutable caching for hashed assets. A pattern applies to its path with and without the trailing slash, and its case is ignored.
 
 Set `Strict-Transport-Security` and the like there. For a Content-Security-Policy, use the `csp` option below.
 

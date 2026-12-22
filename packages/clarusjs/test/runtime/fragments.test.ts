@@ -381,3 +381,20 @@ test('#1711 review: a refused update leaves the new props on the kept island', a
     g.__clUpdate = before
   }
 })
+
+test('#868·5: a superseded swap takes away the stylesheets it added, unless a newer swap uses them; the page\'s own stay', async () => {
+  document.head.innerHTML = '<link rel="stylesheet" href="/base.css">'
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  const page = (...css: string[]) => async () => new Response(`<title>N</title>${css.map((c) => `<link rel="stylesheet" href="${c}">`).join('')}<main data-cl-swap>new</main>`)
+  await loadAdded(swap(new URL('http://x/a'), page('/base.css', '/a.css'), () => false))
+  expect(hrefs()).toEqual(['/base.css'])
+  expect(document.querySelector('main')!.textContent).toBe('old')
+  // a newer swap reuses the link the stale one added: it stays
+  let current = true
+  const stale = swap(new URL('http://x/a'), page('/a.css', '/b.css'), () => !current)
+  await new Promise((r) => setTimeout(r, 0))
+  const newer = swap(new URL('http://x/c'), page('/a.css'), () => current)
+  await loadAdded(Promise.all([stale, newer]) as unknown as Promise<void>)
+  expect(hrefs()).toEqual(['/base.css', '/a.css'])
+  expect(document.querySelector('main')!.textContent).toBe('new')
+})

@@ -2,13 +2,14 @@
 // redirects, and pages compiled again when a component or a +layout.tscl is added or removed.
 import { endpointEntries, fromModules, toOpenApi, type EndpointEntry } from './endpoint-manifest.ts'
 import { writeRouteTypes } from '../check/route-types.ts'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
 import { routeFromFile } from '../server/handler.ts'
 import type { Folder } from '../server/folders.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
+import { canonical, checkHeaders, defaultHeaders, headersFor, parseHeaders } from './headers.ts'
 import type { Files } from './graph.ts'
 import type { DevtoolsApi } from './devtools.ts'
 import type { TraceRecord } from '../server/trace.ts'
@@ -66,7 +67,7 @@ export function privatePageWarnings(root: string, files: Files): string[] {
     .map((f) => `clarusjs: ${f} isn't a page: files starting with _ are private (#1649). Rename it to serve it.`)
 }
 
-export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client' | 'record'>): () => void {
+export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api' | 'headers'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client' | 'record'>): () => void {
   // Each request's trace (#1655), from the dev server entry's handler: kept for devtools, and sent to the browser once a
   // devtools plugin is in. Keyed by root: several dev servers can share a process.
   const hooks = ((globalThis as { __clTraces?: Map<string, (record: TraceRecord) => void> }).__clTraces ??= new Map())
@@ -86,6 +87,37 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     }, (err: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(`clarusjs: couldn't list the endpoints: ${err.message}`))
   })
   guardForwardConsole(server)
+  // The headers rules (#869·7), as `clarusjs serve` applies the build's _headers, on the app's own answers only: pages,
+  // endpoints (in the middleware below; what they set themselves wins) and public/ files (here, before Vite serves
+  // them). Never on Vite's modules, source, /@fs/ or client. Left out in dev: Access-Control-* (CORS stays Vite's
+  // server.cors), Cache-Control (dev's files change under one name, so they revalidate; an immutable public/assets/ file
+  // would stay stale) and Content-Security-Policy (dev's pages load Vite's client and inject styles a built site's
+  // policy blocks; the csp option's hashes come from the built pages).
+  let withRules = (_req: { url?: string; originalUrl?: string }, _res: { hasHeader(n: string): boolean; setHeader(n: string, v: string): unknown }) => {}
+  if (options.headers !== false) {
+    if (options.headers) checkHeaders(options.headers)
+    const prefix = basePath(server.config.base).replace(/\/$/, '')
+    // As writeHeaders writes them (under the base), read back as serve reads them.
+    const rules = parseHeaders([...Object.entries(defaultHeaders(server.config.build.assetsDir)), ...Object.entries(options.headers ?? {})]
+      .map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).filter(([n]) => !/^(content-security-policy|cache-control$|access-control-)/i.test(n)).map(([n, v]) => `  ${n}: ${v}\n`).join('')}`).join(''))
+    const pathOf = (url = '/') => { try { return canonical(decodeURIComponent(new URL(url, 'http://x').pathname)) } catch { return undefined } }
+    // The URL as sent (Vite strips the base from req.url before later middlewares).
+    withRules = (req, res) => {
+      const path = pathOf(req.originalUrl ?? req.url)
+      if (path) for (const [name, value] of headersFor(rules, path)) if (!res.hasHeader(name)) res.setHeader(name, value)
+    }
+    const publicDir = server.config.publicDir && resolve(server.config.publicDir)
+    if (publicDir) server.middlewares.use((req, res, next) => {
+      // Vite's own test (servePublicMiddleware): an import (?import, as the browser asks for '/x?url' or '/x?raw') or a
+      // ?url request isn't the file but a module Vite generates, which its headers would mislabel.
+      if (/[?&](?:import=?|url)(?:&|$)/.test(req.url ?? '')) return next()
+      const path = pathOf(req.url)
+      const inBase = path === prefix ? '/' : path?.startsWith(prefix + '/') ? path.slice(prefix.length) : undefined
+      const file = inBase && resolve(publicDir, `.${inBase}`)
+      if (file && file.startsWith(publicDir + sep) && statSync(file, { throwIfNoEntry: false })?.isFile()) withRules(req, res)
+      next()
+    })
+  }
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
   const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`, files.folders))
@@ -162,16 +194,15 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
           const to = redirectFor(options.redirects, pathname.startsWith(prefix + '/') ? pathname.slice(prefix.length) : pathname, prefix)
           if (to !== undefined) return void res.writeHead(301, { location: to }).end()
         }
-        const app = await env.runner.import<{ default: { fetch(r: Request, platform: object): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined>; isServerPath(p: string): boolean } }>(ENTRY)
+        const app = await env.runner.import<{ default: { fetch(r: Request, platform: object): Promise<Response>; routeBodyLimit(p: string, m: string): Promise<number | undefined> } }>(ENTRY)
         // The route's own limit, which may be above the site's (#1609), for the URL fetch() gets.
         const most = (await app.default.routeBodyLimit(requestUrl(req), req.method ?? 'GET')) ?? limit
         const no = refused(req, most)
         if (no) return sendRefusal(res, no)
         let response = await app.default.fetch(toRequest(req, { limit: most, res }), { req, res })
         const html = response.headers.get('content-type')?.startsWith('text/html')
-        // The 404 page (HTML) is the answer, and so is a server route's own 404 (an endpoint's JSON, #872); a plain 404
-        // for any other path falls through to Vite (a file it serves).
-        if (response.status === 404 && !html && !app.default.isServerPath(new URL(req.url ?? '/', 'http://x').pathname)) return next()
+        // A 404 is the answer: the 404 page, a server route's own (an endpoint's JSON, #872), or the handler's plain one
+        // (#889: no 404 page). Vite's files were tried before this middleware; next() would only be its "Cannot GET".
         // Every page loads Vite's client in dev, islands or not: a page that ships no JavaScript would otherwise
         // never hear a change (a <style> edit, a layout edit) and keep showing the old one until a manual reload.
         // And the dev script (runtime/dev.ts), first: it records the page as served before islands attach, and morphs
@@ -215,6 +246,7 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
             response = new Response(page, { status: response.status, statusText: response.statusText, headers })
           }
         }
+        withRules(req, res)
         await sendResponse(res, response)
       } catch (err) {
         next(err)

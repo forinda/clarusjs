@@ -111,7 +111,8 @@ export type ClarusOptions = {
    * vite preview), after `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
    * immutable caching for hashed assets. A name set by several matching patterns gets their values joined (the build warns about a
    * Cache-Control two patterns set on a shared path, testing one sample path per pattern, so it can miss a pair). `false`: no
-   * `_headers` written.
+   * `_headers` written. `vite dev` applies them to pages, endpoints and `public/` files, without `Access-Control-*`,
+   * Content-Security-Policy and Cache-Control.
    * @see https://clarusjs.com/guide/deploy#headers
    */
   headers?: HeaderRules | false

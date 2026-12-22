@@ -40,6 +40,9 @@ export function guardCode(mods: string[]): string {
   const named = keys.filter((k) => KEYS[k] || /^[a-z0-9]$/.test(k))
   if (named.length) tests.push(`(${named.map((k) => (KEYS[k] ? `$event.key === ${JSON.stringify(KEYS[k])}` : `$event.key?.toLowerCase() === ${JSON.stringify(k)}`)).join(' || ')})`)
   for (const s of SYSTEM) if (keys.includes(s)) tests.push(`$event.${s}Key`)
+  // #832·11: a keystroke an IME is composing (CJK input) isn't the key: Safari sends the Enter that confirms it with
+  // isComposing false but keyCode 229. Only with key modifiers: Android keyboards send 229 for every key.
+  if (tests.length) tests.unshift('!$event.isComposing && $event.keyCode != 229')
   if (keys.includes('self')) tests.push('$event.target === __cl_el')
   let code = tests.length ? `if (!(${tests.join(' && ')})) return; ` : ''
   if (keys.includes('once')) code += 'if (__cl_done) return; __cl_done = true; '

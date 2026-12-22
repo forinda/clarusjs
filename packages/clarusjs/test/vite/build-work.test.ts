@@ -3,7 +3,7 @@
 // times, and each run parsed and client-compiled every page again (reachable components, layouts, the stateful
 // check). One page was parsed 32 times in one build. Each file's parse and its stateful check are done once per
 // source text, however many times the config is resolved.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createBuilder } from 'vite'
@@ -22,7 +22,9 @@ vi.mock('../../src/compiler/parse.ts', async (original) => {
 import clarusjs, { type Source } from '../../src/vite/plugin.ts'
 
 test('build: each page is parsed and checked for state once per source, though the config hook runs per environment', async () => {
-  const root = mkdtempSync(resolve(tmpdir(), 'clarus-build-work-'))
+  // The real path: under a Windows 8.3 short TEMP the two builds see an island by two spellings and lower it twice
+  // (a follow-up); this test counts the sharing itself.
+  const root = realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-build-work-')))
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   const note: Source = { extension: '.note', toTscl: (code) => `<p>${code.trim()}</p>\n` }
   for (const n of ['a', 'b', 'c']) w(`src/pages/${n}.note`, `Page ${n}.`)
@@ -46,7 +48,7 @@ test('build: each page is parsed and checked for state once per source, though t
   const parses = count(vi.mocked(parse).mock.calls.map(([, file]) => name(file ?? '')!))
   expect(parses.get('pages/a.note')).toBe(2)
   expect(parses.get('pages/+layout.tscl')).toBe(2)
-  expect(parses.get('components/counter.tscl')).toBe(5) // 7 before #887
+  expect(parses.get('components/counter.tscl')).toBe(4) // 5 before #887 P3 (a file's server and client compiles share one parse and lowering), 7 before #887
 }, 60_000)
 
 test('build: an island with a <style> is client-compiled once for its CSS and stateful check together (#887)', async () => {

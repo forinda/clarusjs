@@ -1,13 +1,18 @@
 // IR → server module: `render(props) → string`. Runs at build time or per request.
-import type { ComponentIR } from './ir.ts'
-import { asWritten, htmlExpr, walk } from './html-expr.ts'
+import type { ComponentIR, IRNode } from './ir.ts'
+import { asWritten, htmlExpr, slotsObject, walk } from './html-expr.ts'
 import { valueClause } from './parse.ts'
 import { rewriteServer, useIdNames } from './script.ts'
 import { contextLines, contextName, indentScript, inputsLine, propKey, propLocal, renderName } from './shared.ts'
 
 export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
-  const all = walk(ir.nodes)
+  // A folder layout's fills for the layouts around it (#850 P2): its `fills` export, by each layout's specifier.
+  const given = ir.nodes.filter((n): n is Extract<typeof n, { kind: 'component' }> => n.kind === 'component' && n.name.startsWith('__cl_fills_'))
+  if (given.length) ir = { ...ir, nodes: ir.nodes.filter((n) => !given.includes(n as never)), imports: ir.imports.filter((i) => !i.name.startsWith('__cl_fills_')) }
+  const fills = given.length ? `{ ${given.map((n) => `${n.props.find((p) => p.name === 'for')!.expr}: ${slotsObject(n, asWritten, { island: null })}`).join(', ')} }` : ''
+  const all = walk([...ir.nodes, ...given])
   const html = htmlExpr(ir.nodes, asWritten, { island: ir.stateful ? ir.name : null, top: true })
+  const used = html + fills
   const script = ir.script ? rewriteServer(ir.script, renderImports) : ''
   const runtime = [
     script.includes('__cl_at(') && 'at as __cl_at',
@@ -15,8 +20,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     all.some((n) => n.kind === 'hole' && n.json) && 'json as __cl_json',
     ir.stateful && 'island as __cl_island',
     all.some((n) => n.kind === 'attr' && n.name !== '...' && !n.prop?.only) && 'attr as __cl_attrHtml',
-    html.includes('__cl_spreadHtml(') && 'spreadHtml as __cl_spreadHtml',
-    html.includes('__cl_passedHtml(') && 'passedHtml as __cl_passedHtml',
+    used.includes('__cl_spreadHtml(') && 'spreadHtml as __cl_spreadHtml',
+    used.includes('__cl_passedHtml(') && 'passedHtml as __cl_passedHtml',
     all.some((n) => n.kind === 'attr' && JSON.stringify(n.value).includes('__cl_classValue(')) && 'classValue as __cl_classValue',
     all.some((n) => n.kind === 'attr' && n.name !== '...' && !!n.base) && 'baseUrl as __cl_baseUrl',
     all.some((n) => n.kind === 'attr' && n.name === '...' && !!n.base) && 'baseAttrs as __cl_baseAttrs',
@@ -27,17 +32,17 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
     all.some((n) => n.kind === 'for' && n.block >= 0) && 'forHtml as __cl_forHtml',
     all.some((n) => n.kind === 'component' && n.region >= 0) && 'regionHtml as __cl_regionHtml',
     all.some((n) => n.kind === 'slot') && 'slot as __cl_slot',
-    html.includes('__cl_persistIds(') && 'persistIds as __cl_persistIds',
-    html.includes('__cl_regionIds(') && 'regionIds as __cl_regionIds',
+    used.includes('__cl_persistIds(') && 'persistIds as __cl_persistIds',
+    used.includes('__cl_regionIds(') && 'regionIds as __cl_regionIds',
     loader && 'loaded as __cl_loaded',
-    html.includes('__cl_join(') && 'join as __cl_join',
+    used.includes('__cl_join(') && 'join as __cl_join',
     script.includes('__cl_snapshot(') && 'snapshot as __cl_snapshot',
-    html.includes('__cl_sync(') && 'sync as __cl_sync',
-    html.includes('__cl_attrs') && 'passed as __cl_passed',
-    html.includes('d: __cl_d') && 'depth as __cl_depth',
+    used.includes('__cl_sync(') && 'sync as __cl_sync',
+    used.includes('__cl_attrs') && 'passed as __cl_passed',
+    used.includes('d: __cl_d') && 'depth as __cl_depth',
   ].filter(Boolean).join(', ')
   let out = `import { ${runtime} } from 'clarusjs/runtime/server'\n`
-  for (const imp of ir.imports) out += `import { render as ${renderName(imp.name)} } from '${imp.from}${renderImports ? '?render' : ''}'\n`
+  for (const imp of ir.imports) out += `import { render as ${renderName(imp.name)}${used.includes(`__cl_fills_${imp.name}(`) ? `, fills as __cl_fills_${imp.name}` : ''} } from '${imp.from}${renderImports ? '?render' : ''}'\n`
   for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
   for (const line of ir.scriptImports) out += `${line}\n`
   // effect() used without an import: the runtime's, as on the client (it runs once while the script runs)
@@ -54,36 +59,49 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   const props = `{ ${[...ir.inputs.map((i) => (propLocal(ir, i.name) === i.name ? i.name : `${propKey(i.name)}: ${propLocal(ir, i.name)}`)), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
 
   // A <script server> that awaits makes render async (#430): its parents join what it returns.
-  out += `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
-  out += unknownSlotCheck(ir)
+  const head = `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`
+  let checks = unknownSlotCheck(ir)
   if (!ir.stateful) {
     // A script that only declares (no state, no browser work) still leaves the component stateless: say so, not "no script".
     // Short: a component an island re-renders ships this in its render module (the fixture site's budget: a longer
     // "its script only declares" cost 6 to 42 B gzip).
     const why = ir.script !== undefined ? ' only declares' : ' has no <script>'
-    out += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}>${why}, so attach="`)} + __cl_opts.attach + '" does nothing');\n`
+    checks += `  if (__cl_opts?.attach) throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}>${why}, so attach="`)} + __cl_opts.attach + '" does nothing');\n`
   }
+  // What render and fills both run first: the inputs, the script.
+  let pre = ''
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
-  if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
-  out += inputsLine(ir)
-  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => (propLocal(ir, k) === k ? k : `${propKey(k)}: ${propLocal(ir, k)}`)).join(', ')} };\n` // defProps<T>(): read as props.name
-  out += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";\n`
+  if (loader) pre += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props };\n`
+  pre += inputsLine(ir)
+  if (ir.props) pre += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => (propLocal(ir, k) === k ? k : `${propKey(k)}: ${propLocal(ir, k)}`)).join(', ')} };\n` // defProps<T>(): read as props.name
+  pre += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : "";\n`
   // What the parent passed as attributes (#463), for the root element.
   // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
   const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
   // The data-cl- attributes authors write (TAG_MARKS in ir.ts), written on this component's tag, come in the options (__cl_opts.marks), never from props.
-  if (html.includes('__cl_attrs')) out += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
-  out += contextLines(ir, '__cl_opts?.cx')
+  if (used.includes('__cl_attrs')) pre += `  const __cl_attrs = { ...__cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''}), ...__cl_opts?.marks };\n`
+  pre += contextLines(ir, '__cl_opts?.cx')
   // How deep in components this render is: nested data (or a cycle) stops at a limit with this component's name.
-  if (html.includes('d: __cl_d')) out += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)});\n`
+  if (used.includes('d: __cl_d')) pre += `  const __cl_d = __cl_depth(__cl_opts, ${JSON.stringify(ir.name)});\n`
   // #833: no parent island on the server: emit() does nothing.
-  if (ir.sends) out += `  const emit = () => true;\n`
-  if (ir.script) out += indentScript(script)
-  if (ir.server) out += indentScript(ir.server.body)
+  if (ir.sends) pre += `  const emit = () => true;\n`
+  if (ir.script) pre += indentScript(script)
+  if (ir.server) pre += indentScript(ir.server.body)
+  out += head + checks + pre
   out += ir.stateful
     ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"]);\n`
     : `  return ${html};\n`
-  return out + '}\n'
+  out += '}\n'
+  // Set up where a fill renders, inside the layouts around it: once per context they provide there (#850 P2).
+  if (fills) {
+    // A fill that only forwards one of this layout's slots, with no fallback, is absent unless that slot was given, so
+    // the parent's fallback still shows (#1741 review).
+    const blank = (x: IRNode) => x.kind === 'static' && !x.html.trim()
+    const forwards = (nodes: IRNode[]) => { const real = nodes.filter((x) => !blank(x)); return real.length === 1 && real[0]!.kind === 'slot' && real[0]!.fallback.every(blank) ? real[0]!.name : undefined }
+    const lazy = given.map((n) => { const k = n.props.find((p) => p.name === 'for')!.expr; return `${k}: { ${n.fills.map((f) => { const fn = `(_, __cl_cx) => __cl_setUp(__cl_cx)[${k}][${JSON.stringify(f.name)}]?.(_, __cl_cx) ?? ""`; const fw = forwards(f.nodes); return `${JSON.stringify(f.name)}: ${fw === undefined ? fn : `__cl_slots?.[${JSON.stringify(fw)}] ? ${fn} : undefined`}` }).join(', ')} }` })
+    out += `\nexport function fills(__cl_props = {}, __cl_slots, __cl_opts) {\n  const __cl_set = new Map();\n  const __cl_setUp = (__cl_cx) => __cl_set.get(__cl_cx) ?? __cl_set.set(__cl_cx, ((__cl_opts) => {\n${pre}  return ${fills};\n  })({ ...__cl_opts, cx: __cl_cx })).get(__cl_cx);\n  return { ${lazy.join(', ')} };\n}\n`
+  }
+  return out
 }
 
 /** Content for a slot this component doesn't have is an error (at render, so a build fails naming it). */

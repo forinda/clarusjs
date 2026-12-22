@@ -1,6 +1,6 @@
 @import docsLayout from '~/layouts/docs.tscl'
 <script lang="ts">
-  import type { Release } from '~/releases.ts'
+  import { summary, type Release } from '~/releases.ts'
   const props = defProps<{
     version: string
     release: Release
@@ -12,7 +12,7 @@
   [path]="'/releases'"
   [source]="'/releases/[version]'"
   [url]="'/releases/' + props.version"
-  [description]="'What changed in clarusjs ' + props.version + '.'"
+  [description]="summary(props.release)"
 >
   <h1>clarusjs {{ props.version }}</h1>
   <p class="td-lead">

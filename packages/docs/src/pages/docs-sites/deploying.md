@@ -42,7 +42,7 @@ Links in your pages are written from the site's root (`/guide/install`); the bui
 Both hosts serve `dist/client` at the site's root, not under the base:
 
 - **Cloudflare:** add [`cloudflare()`](/guide/deploy#cloudflare) to `plugins`. Under a base the build writes a worker even for a static site: it takes the base's requests and serves the files without it. The worker runs clarusjs's server, so turn on the `nodejs_compat` compatibility flag. On Workers, also list the base in `run_worker_first` (`["/my-lib", "/my-lib/*"]`).
-- **Netlify:** the [`netlify()`](/guide/deploy#netlify) adapter doesn't map a base, so there's no recipe for a site under a path there yet.
+- **Netlify:** add [`netlify()`](/guide/deploy#netlify) to `plugins`. Under a base it adds a rewrite to the end of `_redirects` that serves the base's paths from the folder's root, and puts its function's paths under the base.
 
 ## With archived versions
 

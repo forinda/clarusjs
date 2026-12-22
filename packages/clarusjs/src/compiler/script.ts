@@ -977,14 +977,15 @@ export function rewriteClientExpr(expr: string, signals: Signals): string {
 
 /**
  * provide(key, value) calls (#465): the key must be a string literal naming a value; provide itself is reserved (a
- * script may not declare or import its own). True when the script provides anything. Shared by build and check.
+ * script may not declare or import its own). Each call's key, undefined for a typed key (none: it provides nothing). Shared by
+ * build and check.
  */
-export function providesIn(split: { imports: { text: string; start: number }[]; body: string }, file: string, source: string, offset: number): boolean {
+export function providesIn(split: { imports: { text: string; start: number }[]; body: string }, file: string, source: string, offset: number): (string | undefined)[] {
   for (const imp of split.imports) {
     if ((parseScript(imp.text).body[0] as N).specifiers.some((x: N) => x.local.name === 'provide')) throw new ClarusError('provide is reserved for context: rename this import (import { provide as other } …)', file, source, offset + imp.start)
   }
   const code = split.body
-  let found = false
+  const found: (string | undefined)[] = []
   const usage = "provide is called with a key and a value: provide('tabs', { value }), or provide(tabsKey, { value }) with a key from contextKey()"
   const hook: Hook = (node, parent, key) => {
     if (node.type === 'Identifier' && node.name === 'provide' && !(parent?.type === 'CallExpression' && key === 'callee') && (!isBinding(parent, key) || parent?.shorthand)) {
@@ -993,7 +994,6 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
     const declared = (node.type === 'FunctionDeclaration' || node.type === 'VariableDeclarator' || node.type === 'ClassDeclaration') && node.id?.type === 'Identifier' && node.id.name === 'provide'
     if (declared) throw new ClarusError('provide is reserved for context: give this function another name', file, source, offset + node.start)
     if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'provide') {
-      found = true
       const key = (node.arguments as N[])[0]
       // a string, or a typed key (contextKey<T>('tabs'), imported: provide(tabsKey, value))
       const typed = key && (key.type === 'Identifier' || key.type === 'MemberExpression')
@@ -1002,6 +1002,7 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
       }
       // @context reads it by name, so the key must be one.
       if (!typed && !/^[A-Za-z_$][\w$]*$/.test(key.value)) throw new ClarusError(`provide's key "${key.value}" isn't a name @context can read: use letters, digits, _ or $, like 'tabs'`, file, source, offset + node.start)
+      found.push(typed ? undefined : key.value)
     }
     return undefined
   }

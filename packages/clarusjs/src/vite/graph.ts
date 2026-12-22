@@ -180,15 +180,47 @@ export function pageLayouts(root: string, file: string, files: Files): string[] 
 /**
  * Each of a page's layouts' named slots (#850), in order, for compile(): a top-level fill goes to the innermost layout
  * with its slot. Undefined when one doesn't parse (its own compile reports it).
- * ponytail: in dev, a page compiled before its layout gained a slot keeps its routing until the page compiles again.
+ * In dev, a layout edit that changes its slots compiles its pages again (hotUpdate in hmr.ts, #1735).
  */
 export function layoutSlotsOf(root: string, layouts: string[] | undefined, files: Files): string[][] | undefined {
   if (!layouts?.length) return undefined
   try {
-    return layouts.map((l) => { const file = resolve(root, l.replace(/^\//, '')); return slotNames(parseFile(file, files.read(file, root), files.names(root)).nodes) })
+    // Not the slots in a folder layout's own fills (#850 P2): those are its parents' content.
+    return layouts.map((l) => slotNames(layoutNodes(root, l, files).filter((n) => n.type !== 'fill')))
   } catch {
     return undefined
   }
+}
+
+const layoutNodes = (root: string, layout: string, files: Files) => {
+  const file = resolve(root, layout.replace(/^\//, ''))
+  return parseFile(file, files.read(file, root), files.names(root)).nodes
+}
+
+/**
+ * Which of a page's layouts fill slots of the layouts around them (#850 P2), for compile(): the page passes those their
+ * fills. Undefined when none does, or one doesn't parse.
+ */
+export function layoutFillsOf(root: string, layouts: string[] | undefined, files: Files): boolean[] | undefined {
+  try {
+    const fills = (layouts ?? []).map((l) => /\/\+layout\.tscl$/.test(l) && layoutNodes(root, l, files).some((n) => n.type === 'fill' && n.name !== 'default'))
+    return fills.includes(true) ? fills : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A folder layout's layouts around it (#850 P2), outermost first, as root paths: those before it in its folder's index
+ * page's chain. Undefined for a file that isn't a folder layout.
+ * ponytail: config layouts as they match the folder's own route; a deeper page whose patterns differ gets the fill only
+ * if its chain has that layout too (the page passes fills by the layout's path).
+ */
+export function parentLayoutsFor(root: string, file: string, config: LayoutConfig[], folders: Folder[] = PAGES): string[] | undefined {
+  if (!/(^|[\\/])\+layout\.tscl$/.test(file)) return undefined
+  const chain = layoutsFor(root, resolve(dirname(file), 'index.tscl'), config, folders)
+  const at = chain?.indexOf(`/${relative(root, file).split(sep).join('/')}`) ?? -1
+  return at < 0 ? undefined : chain!.slice(0, at)
 }
 
 /** Each page's layouts and guards (#472), for the route manifest: what `clarusjs explain` lists. Paths from the root. */
@@ -255,7 +287,8 @@ export function layoutWarnings(root: string, files: Files, config: LayoutConfig[
       try {
         const walk = (x: unknown): boolean => Array.isArray(x) ? x.some(walk) : !!x && typeof x === 'object' &&
           (((x as { type?: string; tag?: string }).type === 'element' && (x as { tag?: string }).tag === 'html') || Object.values(x).some(walk))
-        found = walk(parseFile(file, files.read(file, root), undefined).nodes)
+        // With the names, as every other read of it: a names-less parse would replace the cached one.
+        found = walk(parseFile(file, files.read(file, root), files.names(root)).nodes)
       } catch {} // a missing or broken layout is reported when it compiles
       html.set(layout, found)
     }

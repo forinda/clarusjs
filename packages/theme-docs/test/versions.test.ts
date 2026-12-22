@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archivedGuard, downloadUrl, LATEST_GUARD, lineOf, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
+import { archivedGuard, archivePaths, downloadUrl, LATEST_GUARD, lineOf, linkArchived, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
 
 const page = (head: string, body = '<main>Lists</main>') =>
   `<!doctype html><html lang="en"><head><title>Lists</title>${head}</head><body class="x">${body}</body></html>`
@@ -180,6 +180,9 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
     mkdirSync(join(arch, 'guide/lists'), { recursive: true })
     writeFileSync(join(arch, 'guide/lists/index.html'), 'lists 0.19')
     writeFileSync(join(arch, 'index.html'), 'home 0.19')
+    // A live page newer than 0.19: its version menu links to the same path there, which 0.19 doesn't have
+    mkdirSync(join(site, 'dist/client/guide/security'), { recursive: true })
+    writeFileSync(join(site, 'dist/client/guide/security/index.html'), '<a href="/v0.19/guide/security">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/guide">g</a>')
     mkdirSync(join(site, 'archives'))
     execFileSync('tar', ['-czf', join(site, 'archives/docs-v0.19.tar.gz'), '-C', arch, '.'])
     writeFileSync(join(site, 'versions.json'), JSON.stringify({ versions: [{ version: '0.19', tag: 'v0.19.1' }, { version: '0.18', tag: 'v0.18.0', retired: true }] }))
@@ -191,6 +194,7 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   execFileSync(process.execPath, [cli, 'fetch', '--from', 'archives'], { cwd: site, stdio: 'ignore' })
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/lists/index.html'), 'utf8')).toBe('lists 0.19')
   expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.18/* /:splat 301\n/v0.19/* /v0.19/404.html 404\n')
+  expect(readFileSync(join(site, 'dist/client/guide/security/index.html'), 'utf8')).toBe('<a href="/v0.19/">v0.19</a><a href="/v0.19/guide/lists">l</a><a href="/v0.19/">g</a>')
   // Vercel (adapter: 'vercel'): into .vercel/output/static, with routes and overrides in its config.json
   const vsite = make()
   mkdirSync(join(vsite, '.vercel/output/static'), { recursive: true })
@@ -205,6 +209,31 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   const error = config.routes.findIndex((r: any) => r.handle === 'error')
   expect(config.routes[error + 1]).toEqual({ src: '^/v0\\.19/.*', status: 404, dest: '/v0.19/404.html' })
   expect(config.routes.at(-1)).toEqual({ src: '.*', status: 404, dest: '/404.html' })
+})
+
+test('linkArchived: a link into an archived version keeps its page when that version has it, else goes to the version\'s home', () => {
+  const pages = new Map([['0.30', new Set(['/', '/guide/lists'])]])
+  const html = '<a href="/v0.30/guide/lists">v0.30</a><a href="/v0.30/guide/security">v0.30</a><a href="/v0.30/guide/security#x">x</a>' +
+    '<a href="/v0.30/">home</a><a href="/v0.29/guide/security">other</a><a href="/guide/security">live</a>'
+  expect(linkArchived(html, '/', pages)).toBe('<a href="/v0.30/guide/lists">v0.30</a><a href="/v0.30/">v0.30</a><a href="/v0.30/">x</a>' +
+    '<a href="/v0.30/">home</a><a href="/v0.29/guide/security">other</a><a href="/guide/security">live</a>')
+  // Under a base
+  expect(linkArchived('<a href="/docs/v0.30/guide/security">', '/docs/', pages)).toBe('<a href="/docs/v0.30/">')
+  expect(linkArchived('<a href="/docs/v0.30/guide/lists">', '/docs/', pages)).toBe('<a href="/docs/v0.30/guide/lists">')
+})
+
+test('linkArchived: a percent-encoded link matches the archive page it names (a space in a folder name)', () => {
+  const pages = new Map([['0.30', new Set(['/', '/guide/a b'])]])
+  expect(linkArchived('<a href="/v0.30/guide/a%20b">x</a><a href="/v0.30/guide/a%20c">y</a>', '/', pages)).toBe('<a href="/v0.30/guide/a%20b">x</a><a href="/v0.30/">y</a>')
+})
+
+test('linkArchived: an explicit link to a file the archive has (an index.html, an asset, a .txt) is kept', () => {
+  const pages = new Map([['0.30', archivePaths(['index.html', 'guide/lists/index.html', 'assets/app.css', 'llms.txt', '404.html'])]])
+  const kept = '<a href="/v0.30/guide/lists/index.html"><a href="/v0.30/assets/app.css"><a href="/v0.30/llms.txt"><a href="/v0.30/guide/lists/">'
+  expect(linkArchived(kept, '/', pages)).toBe(kept)
+  expect(linkArchived('<a href="/v0.30/guide/security/index.html"><a href="/v0.30/missing.json">', '/', pages)).toBe(
+    '<a href="/v0.30/"><a href="/v0.30/">',
+  )
 })
 
 test('lines: "major" with `minors` keeps the newest major\'s latest minors too; "minor" every minor; auto by minor before 1.0', () => {

@@ -78,6 +78,7 @@ type Next = (err?: unknown) => void
  * The request listener for a built site, for your own `http.createServer()` (or a framework that takes one). Each
  * request: a file under dist/client (a page at `<path>/index.html`), else a server route or endpoint, else 404.html.
  * @example
+ * import { createServer } from 'node:http'
  * const site = await createListener('.')
  * createServer((req, res) => (req.url === '/healthz' ? res.end('ok') : site(req, res))).listen(3000)
  * @stability stable

@@ -1,6 +1,6 @@
 // "This site, explained": the route manifest as stats, and one row per route for the table island.
 import { expect, test } from 'vitest'
-import { explain } from '../src/explained.ts'
+import { explain, pack, unpack } from '../src/explained.ts'
 
 const route = (initialGzip: number, gzip: number, islands: { component: string; count: number; attach: string }[] = []) => ({ islands, js: { initialGzip, gzip } })
 const manifest = {
@@ -32,4 +32,12 @@ test('#414 review: a server route\'s JavaScript is decided per request, so it is
   expect(stats.noJs).toBe(2) // /guide/a and /reference/x, not /playground
   expect(rows.find((r) => r.route === '/playground')).toMatchObject({ mode: 'server', measured: false })
   expect(rows.find((r) => r.route === '/guide/a')).toMatchObject({ measured: true })
+})
+
+test('the table island\'s props: rows packed (each island list once, a row as a tuple) and unpacked to the same rows', () => {
+  const m = { routes: { ...manifest.routes, '/guide/c': route(1024, 3072, [{ component: 'copy', count: 3, attach: 'interaction' }]), '/playground': { mode: 'server', islands: [], js: { initialGzip: 0, gzip: 0 } } } }
+  const { rows } = explain(m)
+  const packed = pack(rows)
+  expect(packed.islands).toEqual([['counter', 1], ['none', 0], ['copy ×3 (interaction)', 3], ['repl', 1]]) // once each
+  expect(unpack(packed)).toEqual(rows.map(({ mode, ...row }) => row))
 })
