@@ -99,6 +99,7 @@ Wraps a `derived()`'s function so that it keeps its last value while the new one
 
 ```tscl :playground
 <script>
+  import { stable } from 'clarusjs/runtime'
   let items = state([{ id: 1, done: false }, { id: 2, done: false }])
   const sameIds = (a, b) => a.length == b.length && a.every((x, i) => x.id == b[i].id)
   const ids = derived(stable(() => items.map((x) => ({ id: x.id })), sameIds))

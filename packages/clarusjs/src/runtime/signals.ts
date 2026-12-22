@@ -398,6 +398,7 @@ export function derived<T>(fn: () => T): ReadSignal<T> {
  * @example
  * ```tscl
  * <script lang="ts">
+ *   import { stable } from 'clarusjs/runtime'
  *   let items = state([{ id: 1, done: false }])
  *   const sameIds = (a: { id: number }[], b: { id: number }[]) => a.length == b.length && a.every((x, i) => x.id == b[i].id)
  *   const ids = derived(stable(() => items.map((x) => ({ id: x.id })), sameIds)) // still when only done changes

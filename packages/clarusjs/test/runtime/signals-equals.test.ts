@@ -39,3 +39,12 @@ test('on the server (a request scope is active) stable() keeps nothing: a module
     expect(ids.get()).not.toBe(first) // equal by id, but each read is its own
   } finally { delete g.__clScope }
 })
+
+test('#1777 review: on the server, a derived over stable() is computed from the script\'s final state, as a plain derived is', async () => {
+  const { compile } = await import('../../src/compiler/index.ts')
+  const { importCode } = await import('../helpers.ts')
+  const src = `<script lang="ts">\nimport { stable } from 'clarusjs/runtime'\nlet n = state(1)\nconst d = derived(stable(() => [n], (a, b) => a[0] === b[0]))\nn = 2\n</script>\n<p>{{ d[0] }}</p>\n`
+  const { render } = await importCode(compile(src, { file: 'x.tscl', target: 'server', clientUrl: '/x.js' }).code, 'stable-ssr')
+  const html = await render({})
+  expect(html).toContain('<p><!--[0-->2<!--]--></p>') // not 1, the value before n = 2
+})
