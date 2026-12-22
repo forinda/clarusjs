@@ -47,10 +47,12 @@ clarusjs uses the browser's own `@scope`. Every component's top-level elements c
 </style>
 ```
 
-Pass a class to a component with `class="…"` on its tag: it lands on the component's top-level elements, after their own. The parent's scoped rules match it when the component is written in the parent's own markup, as `<card>` here.
+Pass a class to a component with `class="…"` on its tag: it lands on the component's top-level elements, after their own. The parent's scoped rules match it when the component is written inside one of the parent's own elements, as `<card>` is inside `<div class="list">` here.
 
 ```tscl
-<card class="featured" />
+<div class="list">
+  <card class="featured" />
+</div>
 
 <style scoped>
   .featured { border-color: gold; }
@@ -67,13 +69,15 @@ The `cl-c-` class prefix is reserved for these marks.
 
 ### Parts of a compound component
 
-A parent's scoped rules reach the top-level element of each component it writes, and stop there. A component written directly inside another component's tag, such as a menu's trigger, list and items inside `<uiMenu>`, sits inside that component's top-level element, so the parent's rules don't match it. Its class still lands, but only a global rule can use it. The same goes for the parts a component renders inside itself, such as a dialog's title.
+A parent's scoped rules reach the top-level element of each component it writes inside one of its own elements, and stop there. A component at the top of the parent's template has no element of the parent's around it, so wrap it in one (a `<div>` here) for its class to match. A component written directly inside another component's tag, such as a menu's trigger, list and items inside `<uiMenu>`, sits inside that component's top-level element, so the parent's rules don't match it. Its class still lands, but only a global rule can use it. The same goes for the parts a component renders inside itself, such as a dialog's title.
 
 ```tscl
-<uiMenu id="file" class="file">
-  <uiMenuTrigger class="trigger">File</uiMenuTrigger>
-  …
-</uiMenu>
+<div class="file-menu">
+  <uiMenu id="file" class="file">
+    <uiMenuTrigger class="trigger">File</uiMenuTrigger>
+    …
+  </uiMenu>
+</div>
 
 <style scoped>
   .file { margin-block: 1rem; }       /* matches: the menu's top-level element */
