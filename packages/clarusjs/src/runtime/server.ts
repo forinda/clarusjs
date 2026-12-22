@@ -1,6 +1,6 @@
 // Server-side helpers used by compiled render() functions. Runs at build time or per request, never in the browser.
 import { attrHtml, escape, HTML } from './html.ts'
-import { stringify } from './serialize.ts'
+import { deepest, stringify } from './serialize.ts'
 
 export { escape, json, blockHtml, forHtml, regionHtml, spreadHtml, passedHtml } from './html.ts'
 export { classValue, styleValue, styleWithout, passed, baseUrl, baseAttrs } from './attrs.ts'
@@ -90,17 +90,29 @@ export function sync(html: string | Promise<string>, child: string, island: stri
 export const attr = attrHtml
 
 /**
- * Serialize data for the browser (an island's props and state, a client route's data), refusing h() output first: it's
- * HTML for server-rendered pages, and serialized it would only be a confusing "it is a function" error.
+ * Serialize data for the browser (an island's props and state, a client route's data), refusing h() output: it's HTML
+ * for server-rendered pages, and serialized it would only be a confusing "it is a function" error. On the server
+ * (#837·2) that is stringify()'s one walk, and data nested deep enough to overflow the stack is a RangeError naming where.
  * @internal clarusjs's own server code calls this; apps don't.
  */
 export function toBrowser(value: unknown, path = '', seen = new Set<object>()): string {
-  if (value && typeof value === 'object' && !seen.has(value)) {
-    if ((value as { [HTML]?: unknown })[HTML] === true) throw new TypeError(`[clarusjs] cannot send ${path || 'the value'} to the browser: it is h() output (HTML for server-rendered pages); an island's props and a client route's data can only be data`)
-    seen.add(value)
-    for (const [key, item] of Object.entries(value)) toBrowser(item, path ? `${path}.${key}` : key, seen)
+  // A browser build (SSR false: an island re-rendering a child, the docs playground, DOM tests) walks for h() output
+  // itself, as before #837·2, and the rest goes; stringify() refuses it on the server.
+  if ((import.meta as { env?: { SSR?: boolean } }).env?.SSR === false) {
+    if (value && typeof value === 'object' && !seen.has(value)) {
+      if ((value as { [HTML]?: unknown })[HTML] === true) throw new TypeError(`[clarusjs] cannot send ${path || 'the value'} to the browser: it is h() output (HTML for server-rendered pages); an island's props and a client route's data can only be data`)
+      seen.add(value)
+      for (const [key, item] of Object.entries(value)) toBrowser(item, path ? `${path}.${key}` : key, seen)
+    }
+    return path ? '' : stringify(value)
   }
-  return path ? '' : stringify(value)
+  try {
+    return stringify(value)
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err
+    const at = deepest.length > 100 ? `${deepest.slice(0, 100)}...` : deepest || 'the value'
+    throw new RangeError(`[clarusjs] cannot send ${at} to the browser: it is nested too deep; flatten the data, or cap its depth`, { cause: err })
+  }
 }
 
 /**

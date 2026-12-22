@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest'
-import { escape, island } from '../../src/runtime/server.ts'
+import { describe, expect, test, vi } from 'vitest'
+import { escape, island, toBrowser } from '../../src/runtime/server.ts'
 
 describe('escape', () => {
   test('escapes HTML-significant characters', () => {
@@ -35,4 +35,26 @@ test('#14: island state goes in an s attribute, escaped; no state, no attribute'
   const out = island('c', '/c', {}, '', { label: '"><script>', when: new Date(0) })
   expect(out).toContain(' s="{&quot;label&quot;:&quot;\\&quot;&gt;&lt;script&gt;&quot;,&quot;when&quot;:{&quot;$cl&quot;:&quot;d&quot;,&quot;v&quot;:&quot;1970-01-01T00:00:00.000Z&quot;}}"')
   expect(island('c', '/c', {}, '')).not.toContain(' s=')
+})
+
+// #837·2: the server encodes island data in one walk, refusing h() output on the way, and says where data nests too deep.
+describe('#837·2 toBrowser', () => {
+  const htmlOut = { [Symbol.for('clarusjs.html')]: true, html: '<b>x</b>', toString: () => '<b>x</b>' }
+  test('reads each value once', () => {
+    let reads = 0
+    const props = { get rows() { reads++; return [1, 2] } }
+    island('c', '/c', props, '')
+    expect(reads).toBe(1)
+  })
+  test('refuses h() output by its path, in a Map too', () => {
+    expect(() => toBrowser({ a: { b: htmlOut } })).toThrow(/cannot send a\.b to the browser: it is h\(\) output/)
+    expect(() => toBrowser({ m: new Map([['k', htmlOut]]) })).toThrow(/cannot send m\.0 to the browser: it is h\(\) output/)
+  })
+  test('data nested too deep is a RangeError naming its path', () => {
+    let deep: Record<string, unknown> = {}
+    const top = deep
+    for (let i = 0; i < 100_000; i++) deep = (deep.a = {}) as Record<string, unknown>
+    expect(() => toBrowser({ tree: top })).toThrow(RangeError)
+    expect(() => toBrowser({ tree: top })).toThrow(/\[clarusjs\] cannot send tree\.a\.a\.a[a.]*\.\.\. to the browser: it is nested too deep/)
+  })
 })
