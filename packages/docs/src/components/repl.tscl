@@ -388,6 +388,7 @@
         return
       }
       editor.error(null)
+      editor.notes(reply.notes)
       editor.where(reply.where)
       gzip = reply.gzip
       if (typing.started()) checkTypes()
