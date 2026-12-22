@@ -74,6 +74,9 @@ function writeBaseFreeHeaders(client: string, prefix: string): void {
   writeFileSync(file, out.join('\n'))
 }
 
+// Literal text in a URLPattern path, not pattern syntax.
+const literal = (text: string) => text.replace(/[:*?+(){}\\]/g, '\\$&')
+
 /**
  * '/account/[id]' → ['/account/:id', '/account/:id/'] (Netlify paths use URLPattern syntax); a catch-all [...rest] is
  * :rest+ (one or more segments), [[...rest]] :rest* (zero or more: the folder too).
@@ -94,7 +97,7 @@ export function netlifyPaths(route: AdapterRoute, fragments = false): string[] {
   const path = segments.map((seg) => {
     const key = keyOf(seg)
     if (key !== undefined) return `:${valid(key) ? key : fresh()}${['', '+', '*'][seg.param!.rest]}`
-    return seg.text.replace(/[:*?+(){}\\]/g, '\\$&') // literal text, not pattern syntax
+    return literal(seg.text)
   }).join('/')
   // A guarded client route's data (#1545) is a file name: no folder, no fragment.
   if (route.path.endsWith('/__data.json')) return [path]
@@ -130,7 +133,7 @@ function writeNetlifyFunction(root: string, serverEntry: string, serverRoutes: A
     '  return withHeaders(await handler.fetch(base ? new Request(url, request) : request), path)',
     '}',
     '',
-    `export const config = ${JSON.stringify({ path: serverRoutes.flatMap((r) => netlifyPaths(r, fragments).flatMap((p) => prefix && p === '/' ? [prefix, `${prefix}/`] : prefix + p)), preferStatic: true })}`,
+    `export const config = ${JSON.stringify({ path: serverRoutes.flatMap((r) => netlifyPaths(r, fragments).flatMap((p) => prefix && p === '/' ? [literal(prefix), `${literal(prefix)}/`] : literal(prefix) + p)), preferStatic: true })}`,
     '',
   ].join('\n'))
 }

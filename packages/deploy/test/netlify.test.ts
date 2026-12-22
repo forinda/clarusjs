@@ -120,3 +120,17 @@ test('#1734: under a base, the function answers at the base and the static files
     expect(headersFor(headers, path).get('cache-control'), path).toBe('public, max-age=31536000, immutable')
   }
 }, 120_000)
+
+// Review: the base is literal text in the function's URLPattern paths, escaped like a route's literal segments.
+test('#1734: a base with pattern characters is escaped in the function paths, the root route too', async () => {
+  const dir = site({}, 'clarus-netlify-base-chars-')
+  cpSync(resolve(import.meta.dirname, '../../clarusjs/test/fixtures/site-modes/src'), resolve(dir, 'src'), { recursive: true })
+  await (await createBuilder({ root: dir, base: '/v(2)/', configFile: false, customLogger: quiet, plugins: [
+    clarusjs({ routes: { '/': 'server', '/account/*': 'server', '/app/*': 'client' }, collapseWhitespace: false }),
+    netlify(),
+  ] })).buildApp()
+  const fn = await import(`${pathToFileURL(resolve(dir, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
+  const matches = (path: string) => (fn.config.path as string[]).some((p) => new URLPattern({ pathname: p }).test({ pathname: path }))
+  for (const path of ['/v(2)/account/3', '/v(2)/account/3/', '/v(2)', '/v(2)/']) expect(matches(path), path).toBe(true)
+  for (const path of ['/v2/account/3', '/v2', '/v2/']) expect(matches(path), path).toBe(false)
+}, 120_000)
