@@ -600,7 +600,7 @@ API, and a browser without it loads pages normally. The parts they read are in Â
 - **`client` routes**: the shell ships the router, and only shells do. Between a client route and any other page,
   the browser loads the page (the server answers a client route's fragment address with 404).
 - **Budgets** (`packages/clarusjs/test/modes-build.test.ts`): the client router at most 2,384 B gzip, the
-  fragment navigator script at most 1,848 B gzip.
+  fragment navigator script at most 1,856 B gzip.
 
 ## 10. Vite integration
 
