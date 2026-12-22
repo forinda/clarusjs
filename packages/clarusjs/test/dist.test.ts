@@ -283,6 +283,7 @@ test('the built package has clarusjs/forms, with its types', async () => {
   expect(typeof forms.form).toBe('function')
   expect(typeof forms.connect).toBe('function')
   expect(readFileSync(`${dist}/forms/index.d.ts`, 'utf8')).toContain('export declare function form')
+  expect(readFileSync(`${dist}/forms/testing.d.ts`, 'utf8')).toContain('export declare function mountForm') // tests only (#1759)
 })
 
 test('the built package has clarusjs/fetch, with its types, in its published exports', async () => {

@@ -1,0 +1,146 @@
+// MountedForm
+export type MountedForm<T> = {
+    form: Form<T>;
+    values: Signal<T>;
+    root: HTMLElement;
+    field(path: string): HTMLInputElement;
+    type(path: string, value: string | boolean): void;
+    leave(path: string): void;
+    submit(): Promise<boolean>;
+    flush(): Promise<void>;
+    dispose(): void;
+};
+
+// mountForm
+export declare function mountForm<T extends object, Out = NoSchema, Y extends boolean = false>(html: string, values: T | Signal<T>, options?: FormOptions<T, Out, Y>): MountedForm<T>;
+
+// Form (not exported here, reached from the exports above)
+export type Form<T> = {
+    error(path: Path<T>): string;
+    issues(path: Path<T>): string[];
+    readonly errors: FormError<T>[];
+    touched(path: Path<T>): boolean;
+    changed(path: Path<T>): boolean;
+    readonly dirty: boolean;
+    shown(path: Path<T>): boolean;
+    readonly valid: boolean;
+    readonly pending: boolean;
+    setErrors(errors: Record<string, string>): void;
+    focus(path: Path<T>): void;
+    reset(values?: T): void;
+    readonly step: string;
+    readonly steps: {
+        id: string;
+        current: boolean;
+        done: boolean;
+        errors: number;
+    }[];
+    next(): Promise<boolean>;
+    back(): void;
+    go(id: string): void;
+    readonly submitting: boolean;
+    readonly submitted: boolean;
+    submit(): Promise<boolean>;
+};
+
+// FormBase (not exported here, reached from the exports above)
+type FormBase<T, Out> = {
+    schema?: StandardSchema<[
+        Out
+    ] extends [
+        NoSchema
+    ] ? unknown : Out>;
+    show?: 'blur' | 'input' | 'submit';
+    steps?: Record<string, (values: T, context: {
+        signal: AbortSignal;
+    }) => StepErrors | Promise<StepErrors>>;
+    messages?: Record<string, string>;
+};
+
+// FormError (not exported here, reached from the exports above)
+export type FormError<T = any> = {
+    path: Path<T>;
+    message: string;
+    id: string;
+    step: string | null;
+};
+
+// FormOptions (not exported here, reached from the exports above)
+export type FormOptions<T, Out = NoSchema, Y extends boolean = false> = FormBase<T, Out> & {
+    typed?: Y;
+    submit?: Submit<Y extends true ? NoInfer<Typed<T>> : T, NoInfer<[
+        Out
+    ] extends [
+        NoSchema
+    ] ? (Y extends true ? Typed<T> : T) : Out>>;
+};
+
+// Path (not exported here, reached from the exports above)
+export type Path<T> = 0 extends 1 & T ? string : PathOf<T, 6>;
+
+// PathOf (not exported here, reached from the exports above)
+type PathOf<T, D extends number> = [
+    D
+] extends [
+    never
+] ? never : T extends readonly (infer U)[] ? `${number}` | `${number}.${PathOf<U, Prev[D]>}` : T extends object ? {
+    [K in keyof T & string]: K | `${K}.${PathOf<T[K], Prev[D]>}`;
+}[keyof T & string] : never;
+
+// Prev (not exported here, reached from the exports above)
+type Prev = [
+    never,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+];
+
+// Signal (not exported here, reached from the exports above)
+export interface Signal<T> {
+    get(): T;
+    set(v: T): void;
+    readonly initial: T;
+}
+
+// StandardIssue (not exported here, reached from the exports above)
+export type StandardIssue = {
+    readonly message: string;
+    readonly path?: ReadonlyArray<PropertyKey | {
+        readonly key: PropertyKey;
+    }>;
+};
+
+// StandardResult (not exported here, reached from the exports above)
+export type StandardResult<T> = {
+    readonly value: T;
+    readonly issues?: undefined;
+} | {
+    readonly issues: ReadonlyArray<StandardIssue>;
+};
+
+// StandardSchema (not exported here, reached from the exports above)
+export type StandardSchema<T = unknown> = {
+    readonly '~standard': {
+        readonly version: 1;
+        readonly vendor: string;
+        validate(value: unknown): StandardResult<T> | Promise<StandardResult<T>>;
+    };
+};
+
+// StepErrors (not exported here, reached from the exports above)
+export type StepErrors = Record<string, string> | void | undefined;
+
+// Submit (not exported here, reached from the exports above)
+type Submit<V, P> = (values: V, parsed: P) => void | {
+    errors?: Record<string, string>;
+} | Promise<void | {
+    errors?: Record<string, string>;
+}>;
+
+// Typed (not exported here, reached from the exports above)
+export type Typed<T> = T extends '' ? undefined : T extends string ? T | undefined : T extends Date | Blob ? T : T extends readonly (infer U)[] ? Typed<U>[] : T extends object ? {
+    [K in keyof T]: Typed<T[K]>;
+} : T;
