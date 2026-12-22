@@ -176,12 +176,14 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     const list = keepSlots(fields) // every field's path: slot counts kept across them (a long list costs one pass)
     known = list.map((f) => f.el)
     seen = untrack(() => signal.get())
+    const off = new Set<string>() // the paths of fields in a skipped step (#1010): their errors, the schema's too, don't count
     for (const { el, path } of list) {
+      if (el.closest('[data-cl-step][disabled]')) { off.add(path); continue }
       const message = messageOf(el, path, next[path])
       if (message) next[path] = message
     }
     // Errors on paths no field shows (a whole-object rule, a server error by another name) still count, and list.
-    for (const path of new Set([...Object.keys(schemaIssues), ...Object.keys(server)])) next[path] ??= server[path] || schemaIssues[path]![0]!
+    for (const path of new Set([...Object.keys(schemaIssues), ...Object.keys(server)])) if (!off.has(path)) next[path] ??= server[path] || schemaIssues[path]![0]!
     if (failed) next[''] ??= options.messages?.schema ?? "The form couldn't be checked. Try again."
     errorsNow = next
     shownPaths = new Set(list.filter((f) => shownField(f.el, f.path)).map((f) => f.path))
@@ -263,13 +265,16 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     }
   }
 
-  // Steps: [data-cl-step][id] sections of the covered form, one shown at a time, the current one in the URL hash.
-  const steps = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll<HTMLElement>('[data-cl-step][id]')])
+  // Steps: [data-cl-step][id] sections of the covered form, one shown at a time, the current one in the URL hash. A
+  // disabled one (<fieldset disabled>: a branch the visitor doesn't take, #1010) is no step: hidden, passed over, and its
+  // fields' errors don't count (the browser leaves its controls out of validation and of the posted data too).
+  const all = () => [...roots.keys()].flatMap((root) => [...root.querySelectorAll<HTMLElement>('[data-cl-step][id]')])
+  const steps = () => all().filter((s) => !(s as HTMLFieldSetElement).disabled)
   function showStep(id: string, push: boolean, focus?: unknown): void {
     // Another step: a step check still running is about a move that is no longer happening.
     if (run) { run.abort(); run = undefined; checking.set(false) }
     current.set(id)
-    for (const step of steps()) {
+    for (const step of all()) {
       step.hidden = step.id !== id
       step.toggleAttribute('data-cl-current', step.id === id)
     }

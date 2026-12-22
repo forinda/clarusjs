@@ -78,6 +78,21 @@ Without JavaScript, nothing sets `data-cl-steps`, and the form is one long form 
 </ol>
 ```
 
+## A step you skip {since=0.38.0}
+
+A branch the visitor may not take, like company details for business accounts only, is a step that's `disabled` when it doesn't apply:
+
+```tscl
+<fieldset id="company" data-cl-step [disabled]="account.kind !== 'business'">
+  <legend>Company</legend>
+  <label>Name <input required [(value)]="account.company" /></label>
+</fieldset>
+```
+
+- **It's no step while disabled:** it isn't in `f.steps`, Next, Back and the hash pass over it, and it stays hidden.
+- **Its fields don't block submit:** the browser leaves a disabled fieldset's controls out of validation and out of the posted data, and the engine leaves out their errors, the schema's on their paths included. A schema issue on a path no field shows still counts: say the condition in the schema too if it checks the whole object.
+- **What was typed in it stays.** Enabled again, it's a step once more, with its values.
+
 ## A review step
 
 The last step can show what was entered before it's sent, each part with a way back to its step. The values are the form's state, so the review reads them directly:
