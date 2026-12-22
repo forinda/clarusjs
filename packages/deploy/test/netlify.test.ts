@@ -130,7 +130,11 @@ test('#1734: a base with pattern characters is escaped in the function paths, th
     netlify(),
   ] })).buildApp()
   const fn = await import(`${pathToFileURL(resolve(dir, '.netlify/v1/functions/clarusjs-server.mjs')).href}?t=${Date.now()}`)
-  const matches = (path: string) => (fn.config.path as string[]).some((p) => new URLPattern({ pathname: p }).test({ pathname: path }))
+  const paths = fn.config.path as string[]
+  // Every path starts with the escaped base; URLPattern (Node 23.8+, not Node 22) checks what they match.
+  for (const p of paths) expect(p.startsWith('/v\\(2\\)'), p).toBe(true)
+  if (!('URLPattern' in globalThis)) return
+  const matches = (path: string) => paths.some((p) => new URLPattern({ pathname: p }).test({ pathname: path }))
   for (const path of ['/v(2)/account/3', '/v(2)/account/3/', '/v(2)', '/v(2)/']) expect(matches(path), path).toBe(true)
   for (const path of ['/v2/account/3', '/v2', '/v2/']) expect(matches(path), path).toBe(false)
 }, 120_000)

@@ -1,7 +1,7 @@
 // #869·7: vite dev sends the headers rules as `clarusjs serve` does: on pages, server routes and static files, after the
 // built-in ones, under the base. Vite's own Cache-Control wins on the files it serves (no immutable source in dev), and
 // no Content-Security-Policy is sent: dev's pages load Vite's client and inject styles a built site's policy blocks.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createServer, normalizePath } from 'vite'
@@ -10,7 +10,8 @@ import clarusjs from '../../src/vite/plugin.ts'
 import type { ClarusOptions } from '../../src/vite/options.ts'
 
 async function dev(options: ClarusOptions, base = '/') {
-  const root = mkdtempSync(resolve(tmpdir(), 'clarus-devheaders-'))
+  // The real path: a Windows runner's TEMP is an 8.3 short name, and /@fs/ answers files by their real path (#1742).
+  const root = realpathSync.native(mkdtempSync(resolve(tmpdir(), 'clarus-devheaders-')))
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   w('src/pages/index.tscl', '<h1>Home</h1>')
   w('src/pages/guide/intro.tscl', '<h1>Intro</h1>')
