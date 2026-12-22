@@ -15,6 +15,27 @@ pnpm changeset:status   # see pending changesets and the versions they will prod
 
 Commit the generated `.changeset/*.md` file with the change. Docs-, test- and CI-only changes don't need one.
 
+## Versioning
+
+Until 1.0, a minor version may change anything not yet stable (the plugin's options, the documented exports, the CLI,
+the HTML contract), and its changeset says so; a patch only fixes. The template syntax and the script form already
+change only by adding, or through a deprecation (docs: Stability).
+
+From 1.0, semver:
+
+- **patch:** fixes, with no change to what the public API accepts or returns;
+- **minor:** additions only: a new export, option, flag or HTML contract part that older code and older pages ignore;
+  a deprecation, with a warning and `clarusjs migrate` support, lasting at least one minor;
+- **major:** removals and changes to anything 1.0 froze (the template syntax and script form, the plugin's options,
+  the documented exports, the CLI's commands, flags and exit codes, the HTML contract in `docs/architecture.md` §5).
+
+Exports tagged `@stability experimental` may change in a minor even after 1.0, marked **Breaking** in the changeset.
+Internals, `@internal` exports, generated `__cl_` names, compiled output's text and the size budgets aren't covered.
+
+The archived docs follow the same lines: `packages/docs/versions.json` keeps the default `lines: 'auto'`, so each 0.x
+minor has its own docs version (`/v0.34/`) and, from 1.0, each major has one (`/v1/`), since a major's minors are
+compatible.
+
 ## What happens on main
 
 `.github/workflows/release.yml` runs on every push to `main`:
