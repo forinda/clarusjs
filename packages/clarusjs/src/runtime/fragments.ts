@@ -42,13 +42,17 @@ export async function swap(
   // Each of the new page's is <head>'s link for it, or its own link moved in before the next sheet the page lists
   // (#824), so the cascade keeps the page's order (the last one goes last). From the end, so that next one is known.
   // ponytail: sheets the new page doesn't list stay on (the navigator's budget has no room to turn them off, #824).
-  let after: HTMLLinkElement | null = null
-  for (const link of [...doc.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].reverse()) {
+  // A link this swap adds is marked (u) until a newer swap reuses it: superseded, the swap takes away those still
+  // marked (#868·5), never one a newer swap wants or the page's own.
+  let after: HTMLLinkElement & { u?: boolean } | null = null
+  const links = [...doc.querySelectorAll<HTMLLinkElement & { u?: boolean }>('link[rel=stylesheet]')].reverse()
+  for (const link of links) {
     link.remove()
     after = have.find((l) => sheet(l) == sheet(link)) ?? (loading.push(new Promise((done) => { link.onload = link.onerror = done })), document.head.insertBefore(link, after))
+    after.u = after == link
   }
   await Promise.all(loading)
-  if (!(await isCurrent())) return
+  if (!(await isCurrent())) return links.forEach((l) => l.u && l.remove())
   // Persisted elements move into the new page as they are, with their state and attached islands: each of the new
   // page's spots takes the first live element with its key, if any. By spot, so a key used twice never swaps out
   // the element just moved in (#903). The spot becomes an empty text node (the page's own copy never connects: its
