@@ -29,7 +29,8 @@ const LAYOUT = '__cl_layout'
 // Boolean attributes whose DOM property is spelled differently (the rest match their lowercase name).
 // Enumerated attributes whose DOM property happens to be a boolean: the attribute takes strings ("true"/"false").
 // #832 P10: the tags with their own event map in lib.dom (the rest: HTMLElementEventMap, or SVGElementEventMap)
-const EVENT_MAPS: Record<string, string> = { video: 'HTMLVideoElementEventMap', audio: 'HTMLMediaElementEventMap', body: 'HTMLBodyElementEventMap', frameset: 'HTMLFrameSetElementEventMap', svg: 'SVGSVGElementEventMap' }
+// Prototype-free: a tag like constructor isn't a map
+const EVENT_MAPS: Record<string, string | undefined> = Object.assign(Object.create(null), { video: 'HTMLVideoElementEventMap', audio: 'HTMLMediaElementEventMap', body: 'HTMLBodyElementEventMap', frameset: 'HTMLFrameSetElementEventMap', svg: 'SVGSVGElementEventMap' })
 const ENUMERATED = new Set(['draggable', 'spellcheck', 'translate', 'autocorrect', 'contenteditable'])
 const PROPERTY: Record<string, string> = { readonly: 'readOnly', novalidate: 'noValidate', formnovalidate: 'formNoValidate', allowfullscreen: 'allowFullscreen', playsinline: 'playsInline', nomodule: 'noModule', ismap: 'isMap' }
 

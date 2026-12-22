@@ -1210,3 +1210,9 @@ test('#1715: a type passed to defProps<T>() in the script is not unused', () => 
 `,
   })).toEqual([])
 })
+
+test('#1737: a root named like an Object property (constructor) gets the plain event map, not a function source', () => {
+  const out = generateTs('<constructor>x</constructor>\n', 'c.tscl')
+  expect(out.code).toContain('export type DomEventMap = __cl_MapOf<"constructor">')
+  expect(out.code).not.toContain('[native code]')
+})
