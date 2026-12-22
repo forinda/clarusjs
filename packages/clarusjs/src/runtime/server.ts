@@ -153,12 +153,16 @@ export function snapshot<T>(v: T, seen = new Map<object, unknown>()): T {
     return out as T
   }
   if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) {
-    try { return structuredClone(v) } catch {
+    let out: unknown
+    try { out = structuredClone(v) } catch {
       throw new Error(`[clarusjs] shared(): a ${proto?.constructor?.name || 'value'} in the store's starting value can't be copied for a server render (plain objects, arrays, Maps, Sets, functions and what structuredClone copies can)`)
     }
+    seen.set(v, out) // the same value met again (a Date as a Map key too) is the same copy
+    return out as T
   }
-  const out: Record<string, unknown> = Array.isArray(v) ? ([] as never) : Object.create(proto)
+  const out: Record<string, unknown> = Array.isArray(v) ? (new Array(v.length) as never) : Object.create(proto)
   seen.set(v, out)
-  for (const k of Object.keys(v)) out[k] = snapshot((v as Record<string, unknown>)[k], seen)
+  // defined, not assigned: an own __proto__ key (JSON.parse makes them) stays a key, not the copy's prototype
+  for (const k of Object.keys(v)) Object.defineProperty(out, k, { value: snapshot((v as Record<string, unknown>)[k], seen), enumerable: true, writable: true, configurable: true })
   return out as T
 }

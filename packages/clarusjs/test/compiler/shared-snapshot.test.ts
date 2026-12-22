@@ -51,3 +51,19 @@ test('#1717 review: Maps and Sets holding functions are copied; other uncopyable
   class Store { act = () => 1 }
   expect(() => snapshot({ store: new Store() })).toThrow(/shared\(\).*Store/)
 })
+
+// #1730 review: the copy around functions keeps identity, length and own keys as the original has them
+test('#1717: snapshot() keeps a repeated Date one value, sparse arrays their length, and an own __proto__ key', () => {
+  const key = new Date(0)
+  const copy = snapshot({ key, values: new Map([[key, 'found']]), act() {} })
+  expect(copy.key).not.toBe(key)
+  expect(copy.values.get(copy.key)).toBe('found')
+  const slots = snapshot({ slots: new Array(3), tail: [1, , ,], act() {} })
+  expect(slots.slots.length).toBe(3)
+  expect(slots.tail.length).toBe(3)
+  const parsed = JSON.parse('{"__proto__": {"x": 1}, "y": 2}')
+  const own = snapshot({ parsed, act() {} })
+  expect(Object.getPrototypeOf(own.parsed)).toBe(Object.prototype)
+  expect(Object.hasOwn(own.parsed, '__proto__')).toBe(true)
+  expect((own.parsed as { x?: number }).x).toBeUndefined()
+})
