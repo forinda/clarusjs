@@ -124,7 +124,7 @@
   <div data-sample="radio-group"><uiRadioGroup name="size" label="Size" [options]="sizes" value="m" /></div>
   <div data-sample="field">
     <uiField id="p-email" label="Email" type="email" placeholder="you@example.com" description="We never share it." />
-    <uiField id="p-err" label="Name" placeholder="Ada" error="Enter your name." [show]="true" />
+    <uiField id="p-err" label="Name" placeholder="Ada" required error="Enter your name." [show]="true" />
   </div>
   <div data-sample="select"><uiSelect id="p-size" label="Size" [options]="sizes" value="m" /></div>
   <div data-sample="combobox">

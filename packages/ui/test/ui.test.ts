@@ -506,3 +506,10 @@ test('a ::before or ::after with its own transition has none under reduced motio
   expect(moving.length).toBeGreaterThan(0)
   for (const sel of moving) expect(reduced, sel).toMatch(new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{[^}]*transition: none`))
 })
+
+test('#1760: a required field marks its label (required or aria-required on its control), in --ui-required, falling back to --ui-danger, with no spoken text', () => {
+  const rule = /:where\(\[data-part='field'\], \[data-part='select'\]\):where\(:has\(> \[data-part='control'\]:is\(\[required\], \[aria-required='true'\]\)\)\) > :where\(\[data-part='label'\]\)::after \{([^}]*)\}/.exec(css)?.[1]
+  expect(rule).toBeDefined()
+  expect(rule).toContain("content: '*' / ''") // decoration: the control's own required state is what's announced
+  expect(rule).toContain('color: var(--ui-required, var(--ui-danger))')
+})

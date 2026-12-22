@@ -85,6 +85,13 @@
       font-size: var(--ui-text-sm);
       color: var(--ui-fg);
     }
+    /* A required field (required, or aria-required, on its control): a marker after its label, in --ui-required (the
+         danger colour unless set). It's decoration, with no spoken text: the control's own required state is announced. */
+    :where([data-part='field'], [data-part='select']):where(:has(> [data-part='control']:is([required], [aria-required='true']))) > :where([data-part='label'])::after {
+      content: '*' / '';
+      margin-inline-start: var(--ui-space-1);
+      color: var(--ui-required, var(--ui-danger));
+    }
     :where([data-part='control']) {
       min-height: var(--ui-control-h, var(--ui-control-md));
       padding: var(--ui-space-1) calc(var(--ui-space) * 2.5);

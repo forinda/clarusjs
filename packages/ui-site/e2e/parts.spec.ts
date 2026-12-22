@@ -348,3 +348,25 @@ test('#910: right to left, the tabs indicator follows when the list narrows', as
   await list.evaluate((el) => { (el as HTMLElement).style.width = '500px' })
   await expect.poll(offset).toBe(0)
 })
+
+test('field (#1760): a required field marks its label in the danger colour; the marker isn\'t read, the control says required', async ({ page }) => {
+  await page.goto('/components/form')
+  const demo = page.locator('.demo:not(.example)').first()
+  const label = demo.locator('label[for="acct-name"]')
+  const marker = await label.evaluate((el) => {
+    const after = getComputedStyle(el, '::after')
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--ui-danger)'
+    el.append(probe)
+    const danger = getComputedStyle(probe).color
+    probe.remove()
+    return { content: after.content, color: after.color, danger }
+  })
+  expect(marker.content).toBe('"*" / ""')
+  expect(marker.color).toBe(marker.danger)
+  await expect(demo.getByRole('textbox', { name: 'Name', exact: true })).toHaveAttribute('required', '')
+  // a field that isn't required has no marker
+  await page.goto('/components/field')
+  const plain = await page.locator('.demo:not(.example) label[for="demo-email"]').evaluate((el) => getComputedStyle(el, '::after').content)
+  expect(plain).toBe('none')
+})

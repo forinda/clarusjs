@@ -47,6 +47,11 @@
   :where([data-part='label']) {
     @apply font-semibold text-(length:--ui-text-sm) text-(color:--ui-fg);
   }
+  /* A required field (required, or aria-required, on its control): a marker after its label, in --ui-required (the
+       danger colour unless set). It's decoration, with no spoken text: the control's own required state is announced. */
+  :where([data-part='field'], [data-part='select']):where(:has(> [data-part='control']:is([required], [aria-required='true']))) > :where([data-part='label'])::after {
+    @apply [content:'*'_/_''] ms-(--ui-space-1) text-[color:var(--ui-required,_var(--ui-danger))];
+  }
   :where([data-part='control']) {
     @apply min-h-[var(--ui-control-h,_var(--ui-control-md))] py-(--ui-space-1) px-[calc(var(--ui-space)_*_2.5)] border border-solid border-(color:--ui-input) rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-[length:var(--ui-control-font,_var(--ui-font-size))] leading-[normal] font-(family-name:--ui-font);
   }
