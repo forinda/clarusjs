@@ -70,7 +70,9 @@ export function clientCompile(file: string, text: string, options: FrontOptions)
   const key = JSON.stringify({ ...options, components: undefined })
   const known = clientCompiles.get(id(file))
   if (known?.text === text && known.key === key && known.names === options.components) return known.out
-  const { stateful, css } = compile(text, { ...options, file, target: 'client', icon: iconsFor(file) })
+  // The path spelled as the transform's Vite id (forward slashes on Windows): compile's front cache is keyed by it, so
+  // the graph's compile and the transform's share one lowering (#1745) there too.
+  const { stateful, css } = compile(text, { ...options, file: sep === '\\' ? file.replace(/\\/g, '/') : file, target: 'client', icon: iconsFor(file) })
   clientCompiles.set(id(file), { text, key, names: options.components, out: { stateful, css } })
   return { stateful, css }
 }
