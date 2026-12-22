@@ -135,7 +135,7 @@ function scan(ctx: Ctx): Scan {
     const push = (kind: string, index = 0, k = 0) => open.push({ kind, index, k, start: c, rows: [], empty: null })
     const m = /^\[(?:b(\d+):(-?\d+)|([fc]?)(\d+))$/.exec(data)
     if (m) push(m[1] ? 'b' : m[3]!, +(m[1] ?? m[4]!), +m[2]!)
-    else if (/^\[[re]/.test(data)) push(data[1]!) // a row (<!--[r--> or, keyed, <!--[r:KEY-->) or @empty
+    else if (/^\[(r(:|$)|e$)/.test(data)) push(data[1]!) // a row (<!--[r--> or, keyed, <!--[r:KEY-->) or @empty, not an author's <!--[x]-->
     else if (data === ']' && open.length) {
       const o = open.pop()!
       const parent = open[open.length - 1]
@@ -476,7 +476,9 @@ export function forBlock(
         // rows as for any change. Rows are detached from the island's scope: one that throws undoes those wired before
         // it (#1311 review).
         const all = f.rows.length == items.length
-        const at = new Map(all ? [] : keys.map((k, i) => [rowKey(k), i]))
+        let at = new Map(all ? [] : keys.map((k, i) => [rowKey(k), i]))
+        // Two keys one marker (1 and "1"): which server row is whose isn't known, so none is adopted (#1777 review)
+        if (at.size < keys.length) at = new Map()
         try {
           f.rows.forEach((range, i) => {
             const key = range.start.data.slice(3)

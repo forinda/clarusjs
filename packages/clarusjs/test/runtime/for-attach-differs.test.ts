@@ -118,3 +118,40 @@ test('#1753: a track key with markup in it writes none into the marker (raw text
   expect(markers).toHaveLength(2)
   for (const m of markers) expect(m.slice(4, -3)).not.toMatch(/[<>&"']/)
 })
+
+/** A keyed list rendered on the server with `server`'s ids, attached in a browser that sees `browser`'s. */
+async function keyed(row: string, server: unknown[], browser: unknown[]) {
+  const src = `<script>\n  const shown = state(globalThis.__ids)\n</script>\n<ul>@for (x of shown; track x) {${row}}</ul>\n`
+  const s = await importCode(compile(src, { file: 'k.tscl', target: 'server', clientUrl: '/k.js' }).code, `fad-s-${n}`)
+  const c = await importCode(compile(src, { file: 'k.tscl', target: 'client' }).code, `fad-c-${n++}`)
+  ;(globalThis as { __ids?: unknown[] }).__ids = server
+  document.body.innerHTML = s.render({})
+  ;(globalThis as { __ids?: unknown[] }).__ids = browser
+  document.querySelector('cl-island')!.removeAttribute('s')
+  await attachAll(document, async () => c)
+}
+
+test('#1777 review: a comment the author wrote in a row (<!--[example]-->) is no row or @empty marker', async () => {
+  await keyed('<li><!--[example]--><!--[e]x-->{{ x }}</li>', ['a', 'b', 'c'], ['a', 'c'])
+  expect(items()).toEqual(['a', 'c'])
+  expect(document.querySelector('cl-island')!.hasAttribute('data-cl-ready')).toBe(true)
+})
+
+test('#1777 review: keys that differ only by type (1 and "1") never adopt each other\'s row', async () => {
+  const seen: Element[] = []
+  const observe = new MutationObserver(() => { if (!seen.length) seen.push(...document.querySelectorAll('li')) })
+  observe.observe(document.body, { childList: true })
+  await keyed('<li>{{ typeof x }}</li>', [1, '1'], [1, '1', 2])
+  observe.disconnect()
+  const [serverNumber] = seen
+  expect(items()).toEqual(['number', 'string', 'number'])
+  // The server's number row is never the string item's row: what it held before attach stays with its own key
+  expect(document.querySelectorAll('li')[1]).not.toBe(serverNumber)
+})
+
+test('#1777 review: a row key is written without CR or NUL, which HTML parsing would change (CR to LF, NUL to U+FFFD)', async () => {
+  const { rowKey } = await import('../../src/runtime/display.ts')
+  expect(rowKey('a\rb\u0000c')).not.toMatch(/[\r\u0000]/)
+  expect(rowKey('a\rb')).not.toBe(rowKey('a\nb'))
+  expect(new Set(['\r', '\u0000', '%d', '%0', '%', '-'].map(rowKey)).size).toBe(6) // still one marker per key
+})
