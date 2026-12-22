@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0
+
 - The bundled compiler's error for an imported type in `defProps<T>()` or `defEvents<T>()` names the import and what to write instead: the members with the imported types (`defProps<{ name: Task['name'] }>()`), or the object as one prop (`defProps<{ task: Task }>()`) (#1716).
 - The bundled `clarusjs check`'s `context-provider` warning covers context reads through a typed key (`defContext(menuKey)`, with `menuKey = contextKey('menu')` in the script or the project module it's imported from), and a provider with such a key provides only that context (#1749).
 - The bundled compiler and `clarusjs check` treat a default import of a `.tscl` file in `<script>` (`import Card from './card.tscl'`) as a component, as `@import` is: `<Card>` renders it and its props are checked, and importing one name twice is an error (#1765).
