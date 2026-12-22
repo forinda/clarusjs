@@ -9,6 +9,7 @@ import { basePath } from '../server/head.ts'
 import { routeFromFile } from '../server/handler.ts'
 import type { Folder } from '../server/folders.ts'
 import { baseClashes, checkPublicGuards, publicFiles } from './base-clash.ts'
+import { canonical, checkHeaders, defaultHeaders, headersFor, parseHeaders } from './headers.ts'
 import type { Files } from './graph.ts'
 import type { DevtoolsApi } from './devtools.ts'
 import type { TraceRecord } from '../server/trace.ts'
@@ -66,7 +67,7 @@ export function privatePageWarnings(root: string, files: Files): string[] {
     .map((f) => `clarusjs: ${f} isn't a page: files starting with _ are private (#1649). Rename it to serve it.`)
 }
 
-export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client' | 'record'>): () => void {
+export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects' | 'api' | 'headers'>, isComponent: (file: string) => boolean, devtools?: Pick<DevtoolsApi, 'client' | 'record'>): () => void {
   // Each request's trace (#1655), from the dev server entry's handler: kept for devtools, and sent to the browser once a
   // devtools plugin is in. Keyed by root: several dev servers can share a process.
   const hooks = ((globalThis as { __clTraces?: Map<string, (record: TraceRecord) => void> }).__clTraces ??= new Map())
@@ -86,6 +87,23 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
     }, (err: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(`clarusjs: couldn't list the endpoints: ${err.message}`))
   })
   guardForwardConsole(server)
+  // The headers rules (#869·7), as `clarusjs serve` applies the build's _headers: set first, so what a page or endpoint
+  // sets itself wins. Two left out: Cache-Control (dev's files change under the same name, so Vite's revalidation
+  // stands; an immutable public/assets/ file would stay stale), and Content-Security-Policy (dev's pages load Vite's
+  // client and inject styles a built site's policy blocks; the csp option's hashes come from the built pages).
+  if (options.headers !== false) {
+    if (options.headers) checkHeaders(options.headers)
+    const prefix = basePath(server.config.base).replace(/\/$/, '')
+    // As writeHeaders writes them (under the base), read back as serve reads them.
+    const rules = parseHeaders([...Object.entries(defaultHeaders(server.config.build.assetsDir)), ...Object.entries(options.headers ?? {})]
+      .map(([pattern, set]) => `${prefix}${pattern}\n${Object.entries(set).filter(([n]) => !/^(content-security-policy|cache-control$)/i.test(n)).map(([n, v]) => `  ${n}: ${v}\n`).join('')}`).join(''))
+    server.middlewares.use((req, res, next) => {
+      let path: string | undefined
+      try { path = canonical(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)) } catch {}
+      if (path) for (const [name, value] of headersFor(rules, path)) res.setHeader(name, value)
+      next()
+    })
+  }
   // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
   // dynamic ones too), public files and redirects.
   const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`, files.folders))
