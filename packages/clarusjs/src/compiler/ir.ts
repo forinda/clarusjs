@@ -321,7 +321,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   let useCount = 0
   const attributeOnly = new WeakSet<object>() // bindings the compiler adds that stay attributes in the browser
   let selectModel: string | undefined // inside a <select [value]> or [(value)]: its bound value, for its options' `selected`
-  let postForm = false // inside a <form method="post">: a field that may hold a secret may be named (#1754)
   let letCount = 0
   // A value read once, by a generated name, for the element being lowered (its nodes go in a `let`). Reactive when what
   // it reads is: the name counts as a row name, so what uses it is reactive too.
@@ -836,13 +835,16 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     })
     // A bound field posts under its path, before JavaScript and without it (#1754): named by it, unless it has a name
     // of its own, or its path is the whole value ("") or comes from a parent (a @model's "@x").
-    // A field that may hold a secret (a password, a [type] only known when rendered, a one-time code, a card) only in a
-    // form that posts: a GET (a form without method, sent before the island attaches) puts its fields in the URL.
+    // Never one that may hold a secret: a GET (a form without method, or a button's formmethod, sent before the island
+    // attaches) puts its fields in the URL. A password, a type or autocomplete known only when rendered, a sensitive
+    // autocomplete, a spread (a component root's passed attributes among them) may carry one: its author names it.
     const bound = node.attrs.find((a) => a.kind === 'model')
-    const own = (name: string) => node.attrs.find((a) => a.kind !== 'model' && a.kind !== 'event' && 'name' in a && a.name === name)
+    const own = (name: string) => node.attrs.find((a) => a.kind !== 'model' && a.kind !== 'event' && 'name' in a && a.name.toLowerCase() === name)
     const auto = own('autocomplete'), kind = own('type')
-    const secret = (kind && (kind.kind !== 'static' || String(kind.value).toLowerCase() === 'password')) || (auto && (auto.kind !== 'static' || /\b(current-password|new-password|one-time-code|cc-[\w-]+)\b/i.test(String(auto.value))))
-    if (bound && !own('name') && (postForm || !secret)) {
+    const secret = node.attrs.some((a) => a.kind === 'prop' && a.name === '...') ||
+      (kind && (kind.kind !== 'static' || String(kind.value).trim().toLowerCase() === 'password')) ||
+      (auto && (auto.kind !== 'static' || /(^|\s)(current-password|new-password|one-time-code|cc-[\w-]+)(\s|$)/i.test(String(auto.value))))
+    if (bound && !own('name') && !secret) {
       const p = modelPath(bound.expr, modelNames)
       // A path of plain literal keys is written as it is (a static attribute's text isn't escaped: only word characters,
       // dots and dashes); one with a computed key ($index) or other characters is rendered, escaped, from it.
@@ -1002,8 +1004,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     // A select's value is read once, where the select is (#1017 review): inside, a @for item may have its name.
     const selectLets: { name: string; expr: string }[] = []
     selectModel = tag === 'select' ? (selectValue === undefined ? undefined : bindOnce(selectLets, 'sel', selectValue)) : tag === 'optgroup' || tag === 'option' ? selectModel : undefined
-    const outerPost = postForm
-    if (tag === 'form') postForm = node.attrs.some((a) => a.kind === 'static' && a.name === 'method' && String(a.value).toLowerCase() === 'post')
     const beforeContent = out
     if (selectLets.length) out = []
     // #1570: a data-cl-persist element's content, and the data-cl-swap region's, make ids in their own space.
@@ -1028,7 +1028,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     if (keeps) keep--
     engineScope = outer
     selectModel = outerSelect
-    postForm = outerPost
     loopNames = outerLoop
     if (space !== undefined) {
       const inner = out
