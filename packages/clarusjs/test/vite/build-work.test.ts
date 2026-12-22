@@ -46,7 +46,7 @@ test('build: each page is parsed and checked for state once per source, though t
   const parses = count(vi.mocked(parse).mock.calls.map(([, file]) => name(file ?? '')!))
   expect(parses.get('pages/a.note')).toBe(2)
   expect(parses.get('pages/+layout.tscl')).toBe(2)
-  expect(parses.get('components/counter.tscl')).toBe(5) // 7 before #887
+  expect(parses.get('components/counter.tscl')).toBe(4) // 5 before #887 P3 (a file's server and client compiles share one parse and lowering), 7 before #887
 }, 60_000)
 
 test('build: an island with a <style> is client-compiled once for its CSS and stateful check together (#887)', async () => {

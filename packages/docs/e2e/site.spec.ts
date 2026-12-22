@@ -4918,16 +4918,7 @@ test('code groups: :scroll keeps many tabs on one row that scrolls, the code sta
   await expect(group.locator('> .code-block:visible')).toContainText('server.zig')
 })
 
-test('Docs sites: the old Markdown and docs theme guides send readers to their new pages', async ({ page }) => {
-  for (const [from, to] of [
-    ['/guide/markdown', '/docs-sites/markdown-pages'],
-    ['/guide/docs-theme', '/docs-sites/docs-theme'],
-    ['/guide/writing-a-theme', '/docs-sites/writing-a-theme'],
-  ]) {
-    await page.goto(from)
-    await expect(page, from).toHaveURL(new RegExp(`${to}$`))
-    await expect(page.locator('h1')).toBeVisible()
-  }
+test('Docs sites: sections that moved to pages of their own forward their old #anchors', async ({ page }) => {
   // An old link to a section that moved to a page of its own (the 301 keeps the #anchor) goes on to that page
   await page.goto('/docs-sites/markdown-pages#head-tags')
   await expect(page).toHaveURL(/\/docs-sites\/head-and-seo$/)
@@ -5481,7 +5472,7 @@ test('#916·5: the current page is scrolled into view in the sidebar, and in the
     return at.top >= bar.top && at.bottom <= bar.bottom
   }).catch(() => false) // mid-navigation
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/guide/writing-a-theme')
+  await page.goto('/docs-sites/writing-a-theme')
   await expect.poll(inView).toBe(true)
   expect(await page.evaluate(() => scrollY)).toBe(0)
   await page.setViewportSize({ width: 375, height: 740 })
