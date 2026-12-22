@@ -132,15 +132,13 @@ type Front = { page: Lowered; wrapper?: Lowered }
 // target, so the second compile only emits. Keyed by everything but what only the emit reads; the icon resolver (a new
 // function per call) by what it answered: asked again, it must answer the same.
 // ponytail: one entry per file (its latest source and options), for the life of the process.
-// The automatic names by what they hold: each Vite environment resolves the config, so each has its own object.
+// The automatic names by what they hold (a record that may change between calls), serialized with the rest.
 const EMIT_ONLY = new Set(['target', 'clientUrl', 'hot', 'loader', 'icon', 'renderImports'])
-const names = new WeakMap<ComponentNames, string>()
 const fronts = new Map<string, { source: string; key: string; icons: Map<string, string>; front: Front }>()
 
 function frontOf(source: string, options: CompileOptions): Front {
   const key = JSON.stringify(options, (k, v) => {
     if (EMIT_ONLY.has(k)) return undefined
-    if (k === 'components' && v) return names.get(v) ?? (names.set(v, JSON.stringify(v)), names.get(v))
     return k === 'base' && v === '/' ? undefined : v // the same as none
   }) + (options.icon ? ' icon' : '')
   const known = fronts.get(options.file)

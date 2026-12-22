@@ -34,3 +34,11 @@ test('#887 P3: an error is thrown for each target, never cached as a result', ()
   expect(() => compile('<p>{{ </p>\n', { ...o, target: 'server' })).toThrow(ClarusError)
   expect(() => compile('<p>{{ </p>\n', { ...o, target: 'client' })).toThrow(ClarusError)
 })
+
+test('#887 P3: a components record changed between compiles lowers again (it is compared by content, not identity)', () => {
+  const components: Record<string, string> = { 'site-menu': '/src/a.tscl' }
+  const o = { file: 'src/components/share-e.tscl', scope: 's', target: 'server' as const, components }
+  expect(compile('<div><site-menu /></div>\n', o).code).toContain('/src/a.tscl')
+  components['site-menu'] = '/src/b.tscl'
+  expect(compile('<div><site-menu /></div>\n', o).code).toContain('/src/b.tscl')
+})
