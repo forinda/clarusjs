@@ -1223,3 +1223,25 @@ test('#1765: a component imported in the script is typed as an @imported one', (
   const errors = check({ ...badge, 'src/pages/index.tscl': page(`[lable]="'x'" `) })
   expect(errors).toEqual([expect.stringMatching(/^src\/pages\/index\.tscl:4:9 .*'lable'/)])
 })
+
+test('#1758: form() messages keys are the values\' paths, the validity flags, schema and step', () => {
+  const forms = resolve(import.meta.dirname, '../../src/forms/index.ts')
+  const errors = check({
+    'node_modules/clarusjs/package.json': JSON.stringify({ name: 'clarusjs', exports: { './forms': './forms.ts' } }),
+    'node_modules/clarusjs/forms.ts': `export * from ${JSON.stringify(forms)}\n`,
+    'src/a.tscl': `<script lang="ts">
+  import { form } from 'clarusjs/forms'
+  let order = state({ customer: { email: '' }, lines: [{ item: '' }] })
+  const f = form(order, { messages: { 'customer.email': 'a', 'lines.0.item': 'b', valueMissing: 'c', schema: 'd', step: 'e', 'customer.emial': 'x', valueMising: 'y' } })
+  let free: any = state({})
+  const g = form(free, { messages: { anything: 'ok' } })
+</script>
+<form [engine]="f"><input [(value)]="order.customer.email"></form>
+<form [engine]="g"></form>
+`,
+  })
+  expect(errors).toEqual([
+    expect.stringMatching(/^src\/a\.tscl:4:126 Object literal may only specify known properties, and ''customer\.emial'' does not exist/),
+    expect.stringMatching(/^src\/a\.tscl:4:149 .*'valueMising'/),
+  ])
+})

@@ -14,7 +14,7 @@ import { outerIndexIn } from '../compiler/loops.ts'
 import { isIsland } from '../compiler/ir.ts'
 import { propKey } from '../compiler/shared.ts'
 import { FOR_IMPLICIT, parse, type Attr, type ParsedFile, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, type GuardCall, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
+import { checkScript, formName, handlerAwaits, importedAs, runtimeBindings, scriptDeclarations, handlerFunction, guardCallees, type GuardCall, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -78,6 +78,9 @@ const FACTORY_DOCS: [string, string][] = [
 ]
 
 const SIGNAL_CALLS = new Set(['state', 'derived', 'shared'])
+// form()'s messages keys besides paths (clarusjs/forms' FLAGS, then its form-level messages)
+const FLAGS = "'valueMissing' | 'typeMismatch' | 'patternMismatch' | 'tooLong' | 'tooShort' | 'rangeUnderflow' | 'rangeOverflow' | 'stepMismatch' | 'badInput' | 'schema' | 'step'"
+type N = { type: string; start: number; end: number; [key: string]: any }
 
 /**
  * `layouts`: a page's folder and config layouts (#847), outermost first, as import specifiers (the plugin's root paths):
@@ -516,6 +519,24 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   if (parsed.serverScript && serverScript) copyScript(parsed.serverScript, serverScript)
   if (parsed.script && script) copyScript(parsed.script, script)
+  // #1758: `const f = form(values, { messages: { … } })`: each key is one of the values' paths, a validity flag, schema
+  // or step, so a misspelt one is an excess property at the key (the forms types take any string there)
+  const formFn = script && formName(script.imports.map((i) => i.text))
+  if (formFn) {
+    let body: N[] = []
+    try { body = (tsParser.parse(parsed.script!.ts ?? parsed.script!.code, { ecmaVersion: 'latest', sourceType: 'module' }) as unknown as { body: N[] }).body } catch { /* the compiler reports it */ }
+    for (const d of body.flatMap((s) => (s.type === 'ExportNamedDeclaration' ? s.declaration : s)?.declarations ?? [])) {
+      const msgs = d.init?.type === 'CallExpression' && d.init.callee.name === formFn && d.id.type === 'Identifier'
+        ? d.init.arguments[1]?.properties?.find((p: N) => !p.computed && (p.key?.name ?? p.key?.value) === 'messages')?.value : undefined
+      if (msgs?.type !== 'ObjectExpression' || msgs.properties.some((p: N) => p.type !== 'Property' || p.computed)) continue
+      // one object per key: tsc reports one excess property per literal
+      for (const p of msgs.properties) {
+        emit(`  ;((__cl_m: { [K in (typeof ${d.id.name} extends import('clarusjs/forms').Form<infer T> ? import('clarusjs/forms').Path<T> : string) | ${FLAGS}]?: 0 }) => __cl_use(__cl_m))({ `)
+        copy(source.slice(parsed.script!.start + p.key.start, parsed.script!.start + p.key.end), parsed.script!.start + p.key.start)
+        emit(': 0 });\n')
+      }
+    }
+  }
 
   const use = (expr: string, start: number) => {
     emit('  __cl_use((')
