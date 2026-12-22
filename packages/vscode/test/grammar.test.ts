@@ -130,6 +130,15 @@ test('#430: @await, @then and @catch are control keywords, with TypeScript in th
   expect(scopesOf(src, 'load')).toContain('meta.embedded.expression.tscl')
 })
 
+test('<script lang="ts"> and <script server>: the attributes are coloured like any HTML attribute', () => {
+  const src = '<script lang="ts" server>\n  let n = 1\n</script>\n<p></p>\n'
+  expect(scopesOf(src, 'lang')).toContain('entity.other.attribute-name')
+  expect(scopesOf(src, 'ts')).toContain('string.quoted.double')
+  expect(scopesOf(src, 'server')).toContain('entity.other.attribute-name')
+  // The body is still TypeScript.
+  expect(scopesOf(src, 'let')).toContain('source.ts')
+})
+
 test('#430: <script server> is TypeScript, like <script>', () => {
   const src = "<script server>\n  const posts = await load()\n</script>\n<p>{{ posts.length }}</p>\n"
   expect(scopesOf(src, 'const')).toContain('source.ts')
