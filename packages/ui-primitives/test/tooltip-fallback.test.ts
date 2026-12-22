@@ -12,6 +12,7 @@ const clarus = (path: string) => pathToFileURL(resolve(import.meta.dirname, '../
 test('the trigger shows its tooltip on focus and hover, and hides it on blur and Escape', async () => {
   const source = readFileSync(resolve(import.meta.dirname, '../src/tooltip-trigger.tscl'), 'utf8')
   const code = compile(source, { file: 'tooltip-trigger.tscl', target: 'client' }).code.replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+    .replaceAll("'./tooltip-trigger.ts'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/tooltip-trigger.ts')).href}'`)
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, '.tmp/tip-'))
   writeFileSync(resolve(dir, 'trigger.mjs'), code)
@@ -43,6 +44,7 @@ test('the trigger shows its tooltip on focus and hover, and hides it on blur and
 test('#465 review: focus keeps the tooltip open when the pointer passes over the trigger and leaves', async () => {
   const source = readFileSync(resolve(import.meta.dirname, '../src/tooltip-trigger.tscl'), 'utf8')
   const code = compile(source, { file: 'tooltip-trigger.tscl', target: 'client' }).code.replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+    .replaceAll("'./tooltip-trigger.ts'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/tooltip-trigger.ts')).href}'`)
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, '.tmp/tip-'))
   writeFileSync(resolve(dir, 'trigger.mjs'), code)
@@ -103,4 +105,36 @@ test('#681 preview card trigger, without interest invokers: opens after its dela
   link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   expect(open).toBe(false)
   vi.useRealTimers()
+})
+
+test('#1256: tooltipTrigger() describes any element: a focusable wrapper around a disabled button shows the tooltip on hover and focus, hides it on Escape and blur', async () => {
+  const { tooltipTrigger } = await import('../src/tooltip-trigger.ts')
+  document.body.innerHTML = '<span tabindex="0"><button type="submit" disabled>Publish</button></span><div id="why" popover="hint" role="tooltip">Add a title first</div>'
+  const tip = document.getElementById('why')! as HTMLElement & { showPopover(): void; hidePopover(): void }
+  let open = false
+  tip.showPopover = vi.fn(() => { open = true })
+  tip.hidePopover = vi.fn(() => { open = false })
+  tip.matches = ((s: string) => (s === ':popover-open' ? open : false)) as typeof tip.matches
+  const wrap = document.querySelector('span')!
+  const stop = tooltipTrigger(wrap, { target: 'why', delay: 50 })
+  expect(wrap.getAttribute('aria-describedby')).toBe('why')
+  expect(wrap.style.getPropertyValue('anchor-name')).toBe('--why')
+  wrap.focus()
+  expect(open).toBe(true)
+  wrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(open).toBe(false)
+  wrap.blur()
+  vi.useFakeTimers()
+  wrap.dispatchEvent(new PointerEvent('pointerenter'))
+  vi.advanceTimersByTime(49)
+  expect(open).toBe(false)
+  vi.advanceTimersByTime(1)
+  expect(open).toBe(true)
+  wrap.dispatchEvent(new PointerEvent('pointerleave'))
+  vi.advanceTimersByTime(100)
+  expect(open).toBe(false)
+  vi.useRealTimers()
+  stop()
+  wrap.focus()
+  expect(open).toBe(false) // stopped
 })

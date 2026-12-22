@@ -76,6 +76,17 @@ One state attribute across the parts that open and close in JavaScript {since=0.
 
 `resizeColumn(handle, { min, max, step, target, onResize })` makes `handle`, inside a `<th>`, the column's resize handle: a focusable vertical `separator` with the width as its value. Drag it, or use the arrow keys (by `step`, 16 px), Home and End (to `min` and `max`); right to left, they follow the line. It sets the column's `style.width` as it goes (`target` sizes another element), and `onResize(width)` gets the width to keep at the end of a drag and on each key. Name the handle (`aria-label="Resize Name"`). It isn't in the package's index, to keep that small: import it as `@clarusjs/ui-primitives/resize-column.js`.
 
+### tooltipTrigger {since=0.8.0}
+
+`tooltipTrigger(el, { target, delay })` makes any element the trigger of the `<tooltip>` whose id is `target`: it sets `aria-describedby` and the anchor, then shows the tooltip on hover (after `delay`, 300 ms) and focus, keeps it while the pointer is on it, and closes it on Escape, blur or leaving. `<tooltip-trigger>` is a button built on it (`type="submit"` in a form); use the function for what a button can't be, such as the "why is this disabled?" hint, where a disabled button gets no hover or focus: wrap it in a focusable element.
+
+```tscl
+<span tabindex="0" [use]="(el) => tooltipTrigger(el, { target: 'why' })"><button type="submit" disabled>Publish</button></span>
+<tooltip id="why">Add a title first</tooltip>
+```
+
+Import it as `@clarusjs/ui-primitives/tooltip-trigger.js`.
+
 ### The others
 
 These aren't in the index either: import each from its own path. Their pages on ui.clarusjs.com show them working, with their options.
