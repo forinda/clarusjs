@@ -130,7 +130,7 @@ export const guard: Guard = ({ locals, url }) => {
 - **`url` is the address as requested, trailing slash included.** `/admin/` reaches the `/admin` page, but its `url.pathname` is `/admin/`, so `next` carries the slash and a comparison misses it: an exemption written `url.pathname === '/admin/sign-in'` redirects `/admin/sign-in/` back to itself, in a loop. Compare the path without it: `url.pathname.replace(/\/+$/, '') || '/'`.
 - **Guards fail closed.** A `+guard.ts` (or `.js`) that exports no `guard` function, or a `guard()` that returns anything but a `Response` or nothing (`false`, say), is an error, so the page answers 500 rather than showing.
 - **Files in `public/` are served before any route,** so a guard never sees them: one under a guarded folder fails the build (and the dev server). Serve private files from an endpoint under the guard.
-- **Only `+guard.ts` protects.** A check in a layout's or page's `load()` doesn't run for a page with `@layout none` or an endpoint, and an unguarded client route's data is a public file.
+- **Only `+guard.ts` protects.** A check in a layout's or page's `load()` doesn't run for a page with `@layout none` or an endpoint, comes too late for the page's component and layout loaders (they run alongside it), and an unguarded client route's data is a public file.
 - **`+` files are never routes**, so `+guard.ts` is never an endpoint itself.
 
 This site's [/members](/members) page is guarded this way: sign in with the demo below, then open it. Signed out, it sends you back here.
