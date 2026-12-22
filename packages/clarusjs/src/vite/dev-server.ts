@@ -165,6 +165,22 @@ export function configureDev(server: ViteDevServer, files: Files, options: Pick<
   }
   server.watcher.on('add', addedOrRemoved)
   server.watcher.on('unlink', addedOrRemoved)
+  // A second save less than 50 ms after the first (#1743): Vite's watcher (chokidar) drops a file's change events for
+  // 50 ms after one it emits, so the page would keep the first save. A component's text is read at each change and again
+  // once that window has passed; if it moved on with no change heard since, the change is emitted for it.
+  // ponytail: components and page sources only (the files this plugin compiles); other files keep chokidar's throttle.
+  const heard = new Map<string, string | undefined>()
+  const read = (file: string) => { try { return readFileSync(file, 'utf8') } catch { return undefined } }
+  server.watcher.on('change', (file) => {
+    if (!isComponent(normalizePath(file))) return
+    const text = read(file)
+    heard.set(file, text)
+    setTimeout(() => {
+      if (heard.get(file) !== text) return // a later change was heard: its own check follows
+      heard.delete(file)
+      if (read(file) !== text) server.watcher.emit('change', file)
+    }, 60).unref()
+  })
   // .clarusjs/routes.d.ts and endpoints.d.ts (#1594): href() and api() typed without running clarusjs check, kept
   // current as src/pages changes; clarusjs:routes tells the browser (devtools) the routes changed.
   let typesTimer: ReturnType<typeof setTimeout> | undefined
