@@ -1056,6 +1056,29 @@ export function createHandler(
       }
       // The client gone (#868): request.signal aborts, and no phase after the one that was running starts.
       if (request.signal.aborted) return gone()
+      // Component and layout loaders (#97) start now, alongside the page's load() (a data request renders nothing).
+      // load()'s Response or failure is the answer: theirs are dropped then (caught here, never unhandled).
+      let components: Promise<Map<string, object>> | undefined
+      if (componentFiles.length && !wantsData) {
+        const once = mode !== 'server'
+        const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
+        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
+        components = Promise.all(componentFiles.map(async (file) => {
+          const name = file.replace(/^\//, '')
+          const mod = await options.componentData?.[file]?.()
+          let value: unknown
+          try {
+            value = request.signal.aborted ? {} : await mod?.load?.(context) // gone: answered below
+          } catch (err) {
+            throw Object.assign(new Error(`${name}: load() failed: ${(err as Error)?.message ?? err}`), { cause: err })
+          }
+          if (value === null || typeof value !== 'object' || Array.isArray(value) || value instanceof Response) {
+            throw new Error(`${name}: load() must return an object of the component's inputs, got ${value instanceof Response ? 'a Response' : Array.isArray(value) ? 'an array' : value === null ? 'null' : typeof value}`)
+          }
+          return [name.replace(/\.load\.ts$/, '.tscl'), value as object] as const
+        })).then((entries) => new Map(entries))
+        components.catch(() => {})
+      }
       // ctx.status() (#1531): the status the page's own HTML is served with.
       let status = 200
       let props: object = found.route.path === '/500' ? { status: 500, ...found.params } : found.params
@@ -1112,27 +1135,11 @@ export function createHandler(
         checkData(`${found.route.path} data`, props, data)
         return new Response(head ? null : safeJson(data), { headers: { 'content-type': 'application/json; charset=utf-8' } })
       }
-      // Every component loader the page uses, side by side; then a synchronous render that reads their results.
+      // Every component loader the page uses, side by side with load(); then a render that reads their results.
       let componentData = new Map<string, object>()
-      if (componentFiles.length) {
-        const once = mode !== 'server'
-        const refuse = () => { throw new Error("status() sets a page's status: call it in the page's own load()") }
-        const context = { params: found.params, locals, status: refuse, platform: platforms.get(request), ...(once ? builtOnce(found.route.path, pageRequest, url) : { request: pageRequest, cookies, url }) }
+      if (components) {
         try {
-          componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
-            const name = file.replace(/^\//, '')
-            const mod = await options.componentData?.[file]?.()
-            let value: unknown
-            try {
-              value = request.signal.aborted ? {} : await mod?.load?.(context) // gone: answered below
-            } catch (err) {
-              throw Object.assign(new Error(`${name}: load() failed: ${(err as Error)?.message ?? err}`), { cause: err })
-            }
-            if (value === null || typeof value !== 'object' || Array.isArray(value) || value instanceof Response) {
-              throw new Error(`${name}: load() must return an object of the component's inputs, got ${value instanceof Response ? 'a Response' : Array.isArray(value) ? 'an array' : value === null ? 'null' : typeof value}`)
-            }
-            return [name.replace(/\.load\.ts$/, '.tscl'), value as object] as const
-          })))
+          componentData = await components
         } catch (err) {
           return fail((err as Error).message, err)
         }
