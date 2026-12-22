@@ -35,7 +35,7 @@ export function missingContexts(root: string, roots: { file: string; around: str
     for (const [s, server] of [[parsed.script, false], [parsed.serverScript, true]] as const) {
       if (!s) continue
       // the compiler's own reading of provide() calls; one it refuses is compile's to report: anything, here
-      try { for (const k of providesIn(splitImports(s.code, file, s.code, 0, server), file, s.code, 0)) out.add(typeof k === 'string' ? k : keyName(file, s.code, k.key) ?? ANY) } catch { out.add(ANY) }
+      try { for (const k of providesIn(splitImports(s.code, file, s.code, 0, server), file, s.code, 0)) out.add(typeof k === 'string' ? k : (k.key && keyName(file, s.code, k.key)) ?? ANY) } catch { out.add(ANY) }
     }
     return out
   }

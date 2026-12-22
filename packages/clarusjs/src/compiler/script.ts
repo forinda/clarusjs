@@ -977,17 +977,23 @@ export function rewriteClientExpr(expr: string, signals: Signals): string {
 
 /**
  * provide(key, value) calls (#465): the key must be a string literal naming a value; provide itself is reserved (a
- * script may not declare or import its own). Each call's key, undefined for a typed key (none: it provides nothing). Shared by
- * build and check.
+ * script may not declare or import its own). Each call's key: a typed key's text, undefined where a block or function
+ * declares that name for itself (not the top level's key: unread). Shared by build and check.
  */
-export function providesIn(split: { imports: { text: string; start: number }[]; body: string }, file: string, source: string, offset: number): (string | { key: string })[] {
+export function providesIn(split: { imports: { text: string; start: number }[]; body: string }, file: string, source: string, offset: number): (string | { key: string | undefined })[] {
   for (const imp of split.imports) {
     if ((parseScript(imp.text).body[0] as N).specifiers.some((x: N) => x.local.name === 'provide')) throw new ClarusError('provide is reserved for context: rename this import (import { provide as other } …)', file, source, offset + imp.start)
   }
   const code = split.body
-  const found: (string | { key: string })[] = []
+  const found: (string | { key: string | undefined })[] = []
   const usage = "provide is called with a key and a value: provide('tabs', { value }), or provide(tabsKey, { value }) with a key from contextKey()"
-  const hook: Hook = (node, parent, key) => {
+  // `hidden`: the names the functions and blocks around declare for themselves, as rewriteServer's scoped hook tracks them
+  const scoped = (hidden: ReadonlySet<string>, entered: WeakSet<N>): Hook => (node, parent, key) => {
+    const own = entered.has(node) ? undefined : scopeNames(node, parent)
+    if (own?.size) {
+      entered.add(node)
+      try { return print(node, code, scoped(new Set([...hidden, ...own]), entered), parent, key) } finally { entered.delete(node) }
+    }
     if (node.type === 'Identifier' && node.name === 'provide' && !(parent?.type === 'CallExpression' && key === 'callee') && (!isBinding(parent, key) || parent?.shorthand)) {
       throw new ClarusError(usage, file, source, offset + node.start)
     }
@@ -1002,11 +1008,11 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
       }
       // @context reads it by name, so the key must be one.
       if (!typed && !/^[A-Za-z_$][\w$]*$/.test(key.value)) throw new ClarusError(`provide's key "${key.value}" isn't a name @context can read: use letters, digits, _ or $, like 'tabs'`, file, source, offset + node.start)
-      found.push(typed ? { key: code.slice(key.start, key.end) } : key.value)
+      found.push(typed ? { key: key.type === 'Identifier' && hidden.has(key.name) ? undefined : code.slice(key.start, key.end) } : key.value)
     }
     return undefined
   }
-  print(parseScript(code, file, source, offset), code, hook)
+  print(parseScript(code, file, source, offset), code, scoped(new Set(), new WeakSet()))
   return found
 }
 

@@ -143,3 +143,14 @@ test('#1749: a keys.ts folder is read as its index.ts, and check does not stop a
     `<menuitem> reads context "menu" and nothing around it here provides it: put it inside a component that calls provide('menu', …), or give the read a default`,
   ])
 })
+
+const OTHER_ITEM = '@context other: { id: string }\n<li>{{ other.id }}</li>\n'
+
+test('#1749: a provided key shadowed in a block is not read as the top-level one', () => {
+  const root = project({
+    'src/components/other-item.tscl': OTHER_ITEM,
+    'src/components/inner-menu.tscl': "<script lang=\"ts\">\n  import { contextKey } from 'clarusjs/runtime'\n  const key = contextKey<{ id: string }>('menu')\n  {\n    const key = contextKey<{ id: string }>('other')\n    provide(key, { id: 'm' })\n  }\n</script>\n<ul><slot /></ul>\n",
+    'src/pages/index.tscl': `${imp('../components/', 'other-item', 'inner-menu')}<innermenu><otheritem /></innermenu>\n`,
+  })
+  expect(warnings(root)).toEqual([])
+})
