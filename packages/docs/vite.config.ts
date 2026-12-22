@@ -11,8 +11,9 @@ import pkg from '../clarusjs/package.json' with { type: 'json' }
 export default defineConfig({
   // The playground's Format loads Prettier in the browser: the clarusjs plugin's `prettier` import is its browser build.
   resolve: { alias: [{ find: /^prettier$/, replacement: 'prettier/standalone' }] },
-  // ES-module workers split: Format's Prettier loads on its first use, not with the compile worker.
-  worker: { format: 'es' },
+  // ES-module workers split: Format's Prettier loads on its first use, not with the compile worker. The types worker
+  // imports clarusjs's declarations (virtual:repl-types), so workers get the playground's plugin too.
+  worker: { format: 'es', plugins: () => [replRuntime()] },
   // Fonts stay files: Vite would inline the small subsets as data: URIs, which the site's CSP (font-src 'self') refuses.
   build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   plugins: [

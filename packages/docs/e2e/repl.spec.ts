@@ -940,6 +940,33 @@ test.describe('/repl', () => {
     await expect(source(page)).toHaveValue(/\{\{ name\.toUpperCase/)
   })
 
+  test('#1769: types: clarusjs imports are typed, with hover on form() and completions after f.', async ({ page }) => {
+    await open(page)
+    await type(page, `<script>\n  import { form } from 'clarusjs/forms'\n  let values = state({ name: '' })\n  const f = form(values)\n</script>\n<p>{{ f.valid }}</p>\n`)
+    await expect(page.locator('.repl[data-types]')).toBeAttached({ timeout: 30_000 })
+    const at = await page.locator('.cm-line', { hasText: 'const f = form' }).evaluate((line) => {
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const i = node.textContent!.indexOf('form')
+        if (i === -1) continue
+        const range = document.createRange()
+        range.setStart(node, i + 1)
+        range.setEnd(node, i + 2)
+        const r = range.getBoundingClientRect()
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      }
+      return null
+    })
+    await page.mouse.move(at!.x, at!.y)
+    await expect(page.locator('.cm-type-hover')).toContainText('FormOptions')
+    await expect(page.locator('.cm-type-hover')).toContainText("A form's engine")
+    await page.mouse.move(0, 0)
+    await code(page).focus()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type('{{ f.subm', { delay: 20 })
+    await expect(page.locator('.cm-tooltip-autocomplete')).toContainText('submitting', { timeout: 15_000 })
+  })
+
   test('#1386: Format tidies the code (button or Shift+Alt+F), undo brings it back, and errors are said', async ({ page }) => {
     await open(page)
     const messy = '<script>\nlet n=state(1)\n</script>\n<div><p>{{n}}</p></div>\n'

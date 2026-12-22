@@ -1,6 +1,9 @@
 // The preview frame's runtime as one script: runtime-entry.ts bundled with clarusjs/runtime. Used by the Vite plugin
 // below (virtual:repl-runtime) and by the e2e tests, which build it the same way.
+import { readFileSync } from 'node:fs'
+import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript6'
 import { build, type Plugin } from 'vite'
 import { EDITOR_MODULES } from './prepare.ts'
 
@@ -59,15 +62,46 @@ export async function bundleReplEditor(): Promise<string> {
   return outputs[0]!.output.filter((o) => o.type === 'chunk').map((o) => o.code).join('\n')
 }
 
+// The clarusjs entry points a component imports, typed in the playground (#1769).
+const TYPED = ['./runtime', './forms', './fetch', './navigation', './motion', './env']
+const clarusjsDir = fileURLToPath(new URL('../../../clarusjs', import.meta.url))
+
+/**
+ * clarusjs's declarations for the playground's TypeScript (types.ts): TYPED's, emitted from its source with their
+ * docs, by path under /node_modules/clarusjs/, with a package.json whose `exports` name every entry point (the rest
+ * have no file there, so an import of one is still `any`; a name that isn't an entry point is an error).
+ */
+export function clarusjsDeclarations(): Record<string, string> {
+  const pkg = JSON.parse(readFileSync(`${clarusjsDir}/package.json`, 'utf8')) as { exports: Record<string, string> }
+  const entries = TYPED.map((name) => `${clarusjsDir}/${pkg.exports[name]}`)
+  const program = ts.createProgram(entries, {
+    target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ['lib.es2023.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'], types: [], strict: true, skipLibCheck: true,
+    allowImportingTsExtensions: true, rewriteRelativeImportExtensions: true, declaration: true, emitDeclarationOnly: true,
+    rootDir: clarusjsDir, outDir: '/out',
+  })
+  const files: Record<string, string> = {}
+  program.emit(undefined, (file, text) => { files['/node_modules/clarusjs/' + relative('/out', file)] = text })
+  const exports = Object.fromEntries(Object.entries(pkg.exports).map(([name, path]) => [name, { types: path.replace(/\.ts$/, '.d.ts') }]))
+  files['/node_modules/clarusjs/package.json'] = JSON.stringify({ name: 'clarusjs', type: 'module', exports })
+  return files
+}
+
 const ID = 'virtual:repl-runtime'
 const EDITOR_ID = 'virtual:repl-editor'
+const TYPES_ID = 'virtual:repl-types'
 
-/** `import runtime from 'virtual:repl-runtime'`: the bundle above, as a string; `virtual:repl-editor`, the editor's. */
+/**
+ * `import runtime from 'virtual:repl-runtime'`: the bundle above, as a string; `virtual:repl-editor`, the editor's;
+ * `virtual:repl-types`, clarusjs's declarations by path (only the types worker imports it).
+ */
 export function replRuntime(): Plugin {
   return {
     name: 'docs:repl-runtime',
-    resolveId: (id) => (id === ID || id === EDITOR_ID ? '\0' + id : undefined),
+    resolveId: (id) => (id === ID || id === EDITOR_ID || id === TYPES_ID ? '\0' + id : undefined),
     async load(id) {
+      // ponytail: read once per dev server; edits to clarusjs's types reach the playground after a restart
+      if (id === '\0' + TYPES_ID) return `export default ${JSON.stringify(clarusjsDeclarations())}`
       if (id === '\0' + EDITOR_ID) return `export default ${JSON.stringify(await bundleReplEditor())}`
       if (id !== '\0' + ID) return
       this.addWatchFile(entry) // ponytail: edits to clarusjs's runtime itself need a dev-server restart to reach the frame

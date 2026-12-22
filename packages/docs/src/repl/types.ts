@@ -7,7 +7,8 @@ import { generateTolerant, generateTs, toSourceOffset, type Mapping } from '../.
 const FILE = 'src/pages/App.tscl' // as the preview compiles it: the page
 const VIRTUAL = '/App.tscl.ts'
 const HOLE = '__cl_complete' // stands where the cursor is while the code there is half typed
-// Imports the playground can't read (it has no packages): their names are `any`, not an error.
+// Imports the playground can't read (it has no packages but clarusjs): their names are `any`, not an error. An
+// import of clarusjs is an error only when its entry point doesn't exist (`clarusjs/froms`).
 const IGNORED = new Set([2307, 2792])
 
 export type TypeDiagnostic = { from: number; to: number; message: string }
@@ -34,7 +35,16 @@ const KINDS: Record<string, string> = {
   interface: 'interface', type: 'type', enum: 'enum', keyword: 'keyword', module: 'namespace',
 }
 
-export function createTypes(ts: typeof TS, libs: Record<string, string>) {
+/**
+ * `libs`: TypeScript's lib files, by name. `modules`: packages' files by path (`/node_modules/clarusjs/…`), from
+ * bundle.ts's clarusjsDeclarations().
+ */
+export function createTypes(ts: typeof TS, libs: Record<string, string>, modules: Record<string, string> = {}) {
+  const entries = modules['/node_modules/clarusjs/package.json'] ? Object.keys(JSON.parse(modules['/node_modules/clarusjs/package.json']).exports) : []
+  const missing = (message: string) => {
+    const name = /'(clarusjs(?:\/[^']*)?)'/.exec(message)?.[1]
+    return name !== undefined && !entries.includes('.' + name.slice('clarusjs'.length))
+  }
   let code = ''
   let mappings: Mapping[] = []
   let current: string | null = null // the source `code` is for
@@ -50,7 +60,7 @@ export function createTypes(ts: typeof TS, libs: Record<string, string>) {
     skipLibCheck: true,
     allowImportingTsExtensions: true,
   }
-  const text = (file: string) => (file === VIRTUAL ? code : libs[file.slice(file.lastIndexOf('/') + 1)])
+  const text = (file: string) => (file === VIRTUAL ? code : modules[file] ?? libs[file.slice(file.lastIndexOf('/') + 1)])
   const host: TS.LanguageServiceHost = {
     getScriptFileNames: () => [VIRTUAL],
     getScriptVersion: (file) => (file === VIRTUAL ? String(version) : '0'),
@@ -85,9 +95,10 @@ export function createTypes(ts: typeof TS, libs: Record<string, string>) {
     diagnostics(source: string): TypeDiagnostic[] {
       if (!use(source)) return []
       return [...service.getSyntacticDiagnostics(VIRTUAL), ...service.getSemanticDiagnostics(VIRTUAL)].flatMap((d) => {
-        if (IGNORED.has(d.code) || d.start === undefined) return []
+        const message = ts.flattenDiagnosticMessageText(d.messageText, '\n')
+        if ((IGNORED.has(d.code) && !(entries.length && missing(message))) || d.start === undefined) return []
         const at = toSource(mappings, d.start, d.length ?? 1)
-        return at ? [{ ...at, message: ts.flattenDiagnosticMessageText(d.messageText, '\n') }] : []
+        return at ? [{ ...at, message }] : []
       })
     },
     hover(source: string, offset: number): TypeHover | null {
