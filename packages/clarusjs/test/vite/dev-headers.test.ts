@@ -4,7 +4,7 @@
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { createServer } from 'vite'
+import { createServer, normalizePath } from 'vite'
 import { expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 import type { ClarusOptions } from '../../src/vite/options.ts'
@@ -84,7 +84,8 @@ test('dev: rules never reach Vite\'s own responses, and Access-Control-* rules a
   const { server, url } = await dev({ headers: { '/*': { 'Access-Control-Allow-Origin': '*', 'X-Frame-Options': 'DENY' } } })
   try {
     const cross = { headers: { origin: 'https://elsewhere.example' } }
-    for (const path of ['/src/pages/index.tscl', `/@fs${server.config.root}/src/pages/index.tscl`, '/@vite/client']) {
+    // Vite's /@fs/ form: /@fs/home/x on POSIX, /@fs/C:/Users/x on Windows.
+    for (const path of ['/src/pages/index.tscl', `/@fs/${normalizePath(server.config.root).replace(/^\//, '')}/src/pages/index.tscl`, '/@vite/client']) {
       const res = await fetch(new URL(path, url), cross)
       expect(res.status, path).toBe(200)
       expect(res.headers.get('access-control-allow-origin'), path).toBeNull()
