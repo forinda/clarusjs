@@ -108,6 +108,35 @@ pnpm exec vitest run       # what components render, islands, pages and endpoint
 pnpm exec playwright test  # islands and accessibility, in a browser
 ```
 
+On GitHub Actions, one job does it. Playwright's browser and the system libraries it needs are installed in the job, and on a failure its `test-results` folder is kept as an artifact you can download from the run:
+
+```yaml [.github/workflows/test.yml]
+name: Test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # pnpm's version: "packageManager" in package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec clarusjs check
+      - run: pnpm exec vitest run
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: test-results
+```
+
+`pnpm/action-setup` fails when `package.json` has no `packageManager` field (`"packageManager": "pnpm@10.0.0"`); without one, give the version in the step: `with: { version: 10 }`.
+
 `clarusjs check` type-checks the tests in `src/` as well: a `render()` called with a prop the component doesn't take is an error. Props passed to an `x.tscl?render` import aren't checked, so test what a component renders in a `node` test, which imports `x.tscl`. For your editor, add `.clarusjs/render.d.ts` (written by `clarusjs check`) to your tsconfig's `include`, next to `views.d.ts`.
 
 Run `clarusjs check` rather than plain `tsc`: `tsc` can't resolve a test's `.tscl` imports (TS2307) unless TypeScript 7.1's content mapper is set up. See [plain tsc](./type-checking.md#plain-tsc).
