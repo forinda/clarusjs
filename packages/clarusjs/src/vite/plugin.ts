@@ -610,7 +610,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       async handler(raw, id) {
         // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
         if (/[?&](raw|url|inline)\b/.test(id)) return null
-        const file = id.replace(/\?.*$/, '')
+        const file = normalizePath(real(id.replace(/\?.*$/, '')))
         // The baseline is the file as on disk, as the next edit is read (hmr.ts): `raw` comes after `enforce: 'pre'`
         // plugins (highlightTemplates), which made every style-only edit look like a markup change (#889).
         edits.compiled(file, ((): string => { try { return readFileSync(file, 'utf8') } catch { return raw } })())
