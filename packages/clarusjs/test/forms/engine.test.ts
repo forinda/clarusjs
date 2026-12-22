@@ -449,3 +449,26 @@ test('review: a native reset still resets the controls the engine doesn\'t bind,
   expect(v.get()).toEqual({ name: 'start' })
   expect([note.value, ok.checked, s.value, el('button').getAttribute('value')]).toEqual(['n0', true, 'b', null])
 })
+
+test('#1752: a keystroke re-checks only its field, unless another field changed with it (code, a row added)', async () => {
+  const { f, v } = mount(`<form data-cl-form="0"><label><input class="a" data-cl-path="a"><small data-cl-message></small></label><label><input class="b" required data-cl-path="b"><small data-cl-message></small></label></form>`, { a: '', b: '' })
+  const [a, b] = ['.a', '.b'].map((s) => document.querySelector(s) as HTMLInputElement)
+  leave(b!)
+  expect(f.error('b')).not.toBe('')
+  // b changes with a's keystroke (code filling it in): the refresh sees b too
+  a!.value = '1'; b!.value = 'x'
+  v.set({ a: '1', b: 'x' })
+  a!.dispatchEvent(new Event('input', { bubbles: true }))
+  await tick()
+  expect(f.error('b')).toBe('')
+  expect(b!.hasAttribute('aria-invalid')).toBe(false)
+  // Only a changes: b's error (shown) stays as it is, a's own is checked
+  b!.value = ''; v.set({ a: '1', b: '' }); await tick()
+  expect(f.error('b')).not.toBe('')
+  a!.setAttribute('minlength', '3'); a!.value = '12'; v.set({ a: '12', b: '' })
+  a!.dispatchEvent(new Event('input', { bubbles: true }))
+  leave(a!)
+  await tick()
+  expect(f.error('a')).not.toBe('')
+  expect(f.error('b')).not.toBe('')
+})

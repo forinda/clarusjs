@@ -151,21 +151,32 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     shownAll.on || forced.has(path) || checked.has(el) || (show === 'input' ? touched.has(el) || dirty.has(el) : show === 'blur' && touched.has(el))
   const shown = (path: string) => shownAll.on || forced.has(path) || shownPaths.has(path)
 
+  /** A field's error: the server's, the schema's, its native constraint's, else `before` (another field's on its path). */
+  const messageOf = (el: HTMLInputElement, path: string, before = '') => {
+    el.setCustomValidity('')
+    let native = ''
+    if (!el.validity.valid) {
+      const flag = FLAGS.find((f) => el.validity[f])
+      native = options.messages?.[path] ?? (flag && options.messages?.[flag]) ?? el.validationMessage
+    }
+    const message = server[path] || schemaIssues[path]?.[0] || native || before
+    // The browser agrees (and :invalid matches) when the message isn't its own.
+    if (server[path] || schemaIssues[path]) el.setCustomValidity(message)
+    return message
+  }
+  const boxes = new WeakMap<Element, [HTMLElement | undefined, string]>() // each field's message element and path, as the last refresh found them
+  let count = -1 // how many fields the last refresh saw
+  let seen: unknown // the values the last refresh saw
+  const fieldCount = () => [...roots.keys()].reduce((n, r) => n + r.querySelectorAll(FIELDS).length, 0)
   /** Recompute every field's error (sources in order of precedence) and put each on its element. */
   function refresh(): void {
     const next: Record<string, string> = none()
     const list = keepSlots(fields) // every field's path: slot counts kept across them (a long list costs one pass)
+    count = list.length
+    seen = untrack(() => signal.get())
     for (const { el, path } of list) {
-      el.setCustomValidity('')
-      let native = ''
-      if (!el.validity.valid) {
-        const flag = FLAGS.find((f) => el.validity[f])
-        native = options.messages?.[path] ?? (flag && options.messages?.[flag]) ?? el.validationMessage
-      }
-      const message = server[path] || schemaIssues[path]?.[0] || native || next[path] || ''
+      const message = messageOf(el, path, next[path])
       if (message) next[path] = message
-      // The browser agrees (and :invalid matches) when the message isn't its own.
-      if (server[path] || schemaIssues[path]) el.setCustomValidity(message)
     }
     // Errors on paths no field shows (a whole-object rule, a server error by another name) still count, and list.
     for (const path of new Set([...Object.keys(schemaIssues), ...Object.keys(server)])) next[path] ??= server[path] || schemaIssues[path]![0]!
@@ -174,7 +185,11 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     shownPaths = new Set(list.filter((f) => shownField(f.el, f.path)).map((f) => f.path))
     touchedPaths = new Set(list.filter((f) => touched.has(f.el)).map((f) => f.path))
     const paths = new Map(list.map((f) => [f.el as Element, f.path]))
-    for (const { el, path } of list) paint(el, boxOf(el, path, paths), shown(path) ? errorsNow[path] ?? '' : '')
+    for (const { el, path } of list) {
+      const box = boxOf(el, path, paths)
+      boxes.set(el, [box, path])
+      paint(el, box, shown(path) ? errorsNow[path] ?? '' : '')
+    }
     // Errors no field shows (a whole-object rule, a parent path, a schema that failed): the form's own message
     // element, [data-cl-message="form"], announced when it changes (#857)
     const have = new Set(list.map((f) => f.path))
@@ -279,9 +294,34 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
   }
   const go = (id: string) => showStep(id, true, 1)
   const errorsIn = (step: Element) => new Set(fields().filter((f) => step.contains(f.el) && shown(f.path) && errorsNow[f.path]).map((f) => f.path)).size
-  /** One refresh on the next microtask, for every change until then (a keystroke's input and its value write). */
-  const refreshSoon = () => {
-    if (!queued) { queued = true; queueMicrotask(() => { queued = false; if (roots.size) refresh() }) }
+  const typedIn = new Set<Element>()
+  /**
+   * One refresh on the next microtask, for every change until then (a keystroke's input and its value write). Only
+   * the fields typed in (#1752), when nothing else changed: the same fields, the values changed only at their paths.
+   */
+  const refreshSoon = (el?: Element) => {
+    el && typedIn.add(el)
+    if (!queued) {
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        const list = [...typedIn].map((el) => [el as HTMLInputElement, boxes.get(el)] as const)
+        typedIn.clear()
+        if (!roots.size) return
+        const before = seen
+        seen = untrack(() => signal.get())
+        const rest = (v: unknown) => list.reduce((v, [, b]) => blank(v, b![1].split('.')), v) // the values, typed paths blanked
+        if (!list.length || list.some(([, b]) => !b) || fieldCount() != count || !same(rest(before), rest(seen))) return refresh()
+        for (const [el, [box, path]] of list as [HTMLInputElement, [HTMLElement | undefined, string]][]) {
+          const message = messageOf(el, path)
+          if (message) errorsNow[path] = message
+          else delete errorsNow[path]
+          if (shownField(el, path)) shownPaths.add(path)
+          paint(el, box, shown(path) ? message : '')
+        }
+        version.set(untrack(() => version.get()) + 1)
+      })
+    }
   }
   const checkSoon = () => {
     clearTimeout(timer)
@@ -329,7 +369,7 @@ export function form<T extends object, Out = NoSchema, Y extends boolean = false
     if (!field) return
     dirty.add(field)
     revision++
-    refreshSoon()
+    refreshSoon(field)
     checkSoon()
   }
   const onLeave = (e: Event) => {
