@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { assetName, downloadUrl, lineOf, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
+import { assetName, downloadUrl, lineOf, linkArchived, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
 
 const site = process.cwd()
 const listFile = join(site, 'versions.json')
@@ -149,6 +149,8 @@ async function fetchCommand() {
   /** @param {string} v */
   const re = (v) => `^${siteBase}v${v.replaceAll('.', '\\.')}`
   const { served, retired } = plan(file)
+  /** @type {Map<string, Set<string>>} each served version's pages, for linkArchived */
+  const pages = new Map()
   for (const { version, to } of retired) {
     // Old links and bookmarks go on to the same page: in its major's archive if served (/v2.3/x → /v2/x), else the
     // latest docs
@@ -170,15 +172,25 @@ async function fetchCommand() {
     rmSync(dir, { recursive: true, force: true })
     mkdirSync(dir, { recursive: true })
     run('tar', ['-xzf', archive, '-C', dir])
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/'))
+    pages.set(version, new Set(files.filter((f) => f.endsWith('.html')).map(pagePath)))
     // A page that didn't exist yet in that version: its own 404 (hosts serve files first, so only missing ones)
     if (onVercel) {
       notFound.push({ src: `${re(version)}/.*`, status: 404, dest: `${siteBase}v${version}/404.html` })
-      for (const f of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
-        const rel = `${siteBase.slice(1)}v${version}/${f.replaceAll('\\', '/')}`
+      for (const f of files) {
+        const rel = `${siteBase.slice(1)}v${version}/${f}`
         if (rel.endsWith('/index.html')) config.overrides[rel] = { path: rel.replace(/\/index\.html$/, '') }
       }
     } else appendFileSync(join(out, '_redirects'), `${siteBase}v${version}/* ${siteBase}v${version}/404.html 404\n`)
     console.log(`v${version} (${entry.tag})`)
+  }
+  // The live pages' links into the archives (the version menu's), to pages each archive has
+  for (const f of readdirSync(out, { recursive: true, encoding: 'utf8' })) {
+    const rel = f.replaceAll('\\', '/')
+    if (!rel.endsWith('.html') || pages.has(/^v([^/]+)\//.exec(rel)?.[1] ?? '')) continue
+    const html = readFileSync(join(out, f), 'utf8')
+    const linked = linkArchived(html, siteBase, pages)
+    if (linked !== html) writeFileSync(join(out, f), linked)
   }
   if (!onVercel) return
   // Retired versions first (before the filesystem); each version's 404 before the site's own
